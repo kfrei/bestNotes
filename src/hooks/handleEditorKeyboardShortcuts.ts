@@ -20,6 +20,7 @@ export interface EditorKeyboardShortcutsContext {
   setSelectedLassoTextIds: React.Dispatch<React.SetStateAction<string[]>>;
   heatSim: any;
   selectedSpringGraphKey: 'xt' | 'vt' | 'at' | 'hooke' | null;
+  handleCloseCurrentTab: () => void;
   [key: string]: any;
 }
 
@@ -39,6 +40,7 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
     focusAndPlaceCaretInTextBox,
     getWeightChainIds,
     handleAlignSelected,
+    handleCloseCurrentTab,
     handleCopySelected,
     handleCutSelected,
     handleDuplicateSelected,
@@ -1068,6 +1070,19 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
           pendingRulerTimerRef.current = null;
           toggleRuler();
         }, 280);
+        return;
+      }
+
+      // X / Χ -> Close (Κλείσιμο ενεργού αρχείου / καρτέλας)
+      if (
+        (code === 'KeyX' || key === 'x' || key === 'χ') &&
+        !showSettingsModal &&
+        !showThumbnailsModal &&
+        !showMathModal
+      ) {
+        e.preventDefault();
+        if (e.repeat) return;
+        handleCloseCurrentTab();
         return;
       }
 }

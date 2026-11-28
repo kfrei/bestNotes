@@ -465,7 +465,7 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                         }
                       }, 110);
                     }}
-                    title="Κλείσιμο καρτέλας εγγράφου (Ctrl+W / Alt+W / Cmd+W)"
+                    title="Κλείσιμο καρτέλας εγγράφου (X / Χ ή Ctrl+W / Alt+W / Cmd+W)"
                     className="shrink-0 ml-0.5 opacity-65 hover:opacity-100 hover:bg-black/10 p-0.5 rounded transition cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />

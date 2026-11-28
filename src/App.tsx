@@ -29527,6 +29527,7 @@ export default function App() {
       focusAndPlaceCaretInTextBox,
       getWeightChainIds,
       handleAlignSelected,
+      handleCloseCurrentTab,
       handleCopySelected,
       handleCutSelected,
       handleDuplicateSelected,
