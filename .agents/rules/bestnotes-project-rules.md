@@ -20,7 +20,7 @@ description: Permanent project rules, deploy workflow, architecture invariants, 
   *(Do NOT clone to `mybestnotes` or `bestnotes-2026` — `mybestnotes` was deleted and `bestnotes-2026` is intentionally disabled to stay under the 10 GB free tier.)*
 
 ## 3. Documentation & Indexing Rule
-- Whenever asked to update documentation or codebase indexing, **ALWAYS update `README.md` FIRST** (it is the GitHub repo homepage), alongside `CODEBASE_INDEX.md` and `docs/CODEBASE_INDEX.md` (plus `SHORTCUTS.md` / `docs/SIMULATIONS_GUIDE.md` when relevant).
+- Whenever asked to update documentation or codebase indexing, **ALWAYS update `README.md` FIRST** (it is the GitHub repo homepage), alongside `CODEBASE_INDEX.md` and `docs/CODEBASE_INDEX.md` (plus `SHORTCUTS.md` / `docs/SIMULATIONS_GUIDE.md` / `docs/VIDEO_CREATION_GUIDE.md` when relevant).
 
 ## 4. Undo-First Guarantee
 - Every feature that adds, modifies, merges, slices, or deletes strokes, shapes, images, texts, or `angleMarks` **MUST** support 100% 1-click Undo: always reset `suppressNextUndoRecordRef.current = false` before `updateActivePage(..., true)` (or explicitly push an Undo snapshot).
@@ -58,3 +58,7 @@ description: Permanent project rules, deploy workflow, architecture invariants, 
   - Cloud/Drive/IDB/Storage sync & persistence → `src/services/`
   - Pure algorithms, math, AI helpers & utilities → `src/utils/`
 - **Create a new module for anything new:** Whenever a task introduces a new feature, modal, panel, tool, controller, or distinct sub-responsibility, **create a new dedicated module file** (and prefer `React.lazy` for heavy panels/modals) rather than appending to existing large files — wiring only minimal props/calls in `src/App.tsx` or the relevant parent controller.
+
+## 10. Screen-Record Video Creation Workflow (`docs/VIDEO_CREATION_GUIDE.md`)
+- **Script-First Gate (Πρώτα Ελέγχουμε το Κείμενο):** Whenever creating or updating a narrated demo video, **ALWAYS present the Greek voice-over script (broken down by scene) to the user FIRST and wait for approval/edits BEFORE generating TTS audio or building the video**.
+- **Voice, Font & Audio Standard:** Follow `docs/VIDEO_CREATION_GUIDE.md` — use `gemini-3.8-flash-tts` (fallback `gemini-3.8-flash-lite-tts`) with the designed native `el-GR` female persona **`voice_ckna8fkwednk`** (*ExplainBoards Warm Greek Educator*, encoded as lossless `24 kHz FLAC`), genuine stroke-by-stroke messy handwriting pre-OCR, full untouched `public/fonts/ExplainBoardsPen.otf` & `ExplainBoardsPenBold.otf` (`Πένα`) loaded via `FontFace` API post-OCR, and soft neutral WebAudio music (`< 950 Hz` low-pass + automatic voice ducking).
