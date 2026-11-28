@@ -444,9 +444,17 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
               ? '#2563eb'
               : 'rgba(100, 116, 139, 0.78)';
             ctx.font = `${isLockedHere ? '800' : '600'} 9.5px system-ui, -apple-system, sans-serif`;
-            ctx.textAlign = 'right';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(lbl, tx - perpUx * (tickLen + 3.5), ty - perpUy * (tickLen + 3.5));
+            const isHorizontalScale = Math.abs(oscUx) > Math.abs(oscUy);
+            if (isHorizontalScale) {
+              ctx.textAlign = 'center';
+              ctx.textBaseline = -perpUy <= 0 ? 'bottom' : 'top';
+              const labelOffset = tickLen + 8.5;
+              ctx.fillText(lbl, tx - perpUx * labelOffset, ty - perpUy * labelOffset);
+            } else {
+              ctx.textAlign = -perpUx <= 0 ? 'right' : 'left';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(lbl, tx - perpUx * (tickLen + 3.5), ty - perpUy * (tickLen + 3.5));
+            }
           }
         }
 
