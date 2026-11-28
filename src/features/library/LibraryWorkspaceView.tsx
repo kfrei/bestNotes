@@ -1588,32 +1588,32 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                     </div>
 
                     <div className="flex gap-2 flex-wrap items-center">
-                      <button
-                        type="button"
-                        data-library-folder-drop="__TRASH__"
-                        onClick={() => setShowRecycleBinBar((v: any) => !v)}
-                        className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border text-[14px] font-semibold transition-all cursor-pointer ${
-                          dragOverFolderName === '__TRASH__'
-                            ? 'bg-rose-100 border-rose-500 text-rose-800 ring-2 ring-rose-500/80 scale-105 shadow-md'
-                            : draggingLibraryNbId
-                            ? 'bg-rose-50/90 border-dashed border-rose-400 text-rose-700 shadow-xs'
-                            : deletedCloudNotebooks.length > 0
-                            ? 'bg-rose-50 hover:bg-rose-100 border-rose-300 text-rose-700 shadow-2xs'
-                            : 'bg-white hover:bg-rose-50/60 border-slate-300/90 hover:border-rose-300 text-slate-600 hover:text-rose-700 shadow-2xs'
-                        }`}
-                        title="Κάδος Ανακύκλωσης (προσωρινός φάκελος — σύρε εδώ οποιοδήποτε αρχείο ή πάτησε για άνοιγμα)"
-                      >
-                        <Trash2
-                          className={`w-[17px] h-[17px] shrink-0 transition-transform ${
-                            dragOverFolderName === '__TRASH__' ? 'scale-110 text-rose-700' : ''
+                      {(deletedCloudNotebooks.length > 0 || Boolean(draggingLibraryNbId)) && (
+                        <button
+                          type="button"
+                          data-library-folder-drop="__TRASH__"
+                          onClick={() => setShowRecycleBinBar((v: any) => !v)}
+                          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border text-[14px] font-semibold transition-all cursor-pointer ${
+                            dragOverFolderName === '__TRASH__'
+                              ? 'bg-rose-100 border-rose-500 text-rose-800 ring-2 ring-rose-500/80 scale-105 shadow-md'
+                              : draggingLibraryNbId
+                              ? 'bg-rose-50/90 border-dashed border-rose-400 text-rose-700 shadow-xs'
+                              : 'bg-rose-50 hover:bg-rose-100 border-rose-300 text-rose-700 shadow-2xs'
                           }`}
-                        />
-                        <span>
-                          {deletedCloudNotebooks.length > 0
-                            ? `Κάδος (${deletedCloudNotebooks.length})`
-                            : 'Κάδος'}
-                        </span>
-                      </button>
+                          title="Κάδος Ανακύκλωσης (προσωρινός φάκελος — σύρε εδώ οποιοδήποτε αρχείο ή πάτησε για άνοιγμα)"
+                        >
+                          <Trash2
+                            className={`w-[17px] h-[17px] shrink-0 transition-transform ${
+                              dragOverFolderName === '__TRASH__' ? 'scale-110 text-rose-700' : ''
+                            }`}
+                          />
+                          <span>
+                            {deletedCloudNotebooks.length > 0
+                              ? `Κάδος (${deletedCloudNotebooks.length})`
+                              : 'Κάδος'}
+                          </span>
+                        </button>
+                      )}
 
                       <button
                         type="button"
@@ -1736,7 +1736,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                   </div>
 
                   {/* Cloud Recycle Bin Recovery Bar */}
-                  {showRecycleBinBar && (
+                  {showRecycleBinBar && deletedCloudNotebooks.length > 0 && (
                     <div className="bg-white border border-rose-300 rounded-2xl p-3.5 shadow-md space-y-2">
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <span className="text-xs font-bold text-rose-700 flex items-center gap-1.5">
