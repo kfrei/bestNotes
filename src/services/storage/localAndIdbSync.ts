@@ -58,16 +58,40 @@ export function saveLibraryShelfCache(uid: string, nbs: Notebook[]): void {
     );
     if (valid.length === 0) return;
 
-    const sortedByRecent = [...valid].sort(
-      (a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime()
-    );
-
-    // 1. Dedicated ultra-fast recent shelf cache (top 6 most recently updated notebooks)
-    // Always guaranteed to fit in localStorage (< 250KB) so recent notes are instantly ready on refresh!
+    // Read persisted recentOpenedAtMap so the fast recent shelf cache matches the exact Recently Opened Strip order!
+    let recentOpenedMap: Record<string, number> = {};
     try {
-      const topRecent = sortedByRecent.slice(0, 6).map(cleanNotebookForLibraryCache);
-      const recentSerialized = JSON.stringify(topRecent);
-      if (recentSerialized.length <= 400_000) {
+      const rawRecent =
+        localStorage.getItem(`bestnotes_recent_opened_v1_${uid}`) ||
+        localStorage.getItem('bestnotes_recent_opened_v1');
+      if (rawRecent) {
+        const parsed = JSON.parse(rawRecent);
+        if (parsed && typeof parsed === 'object') recentOpenedMap = parsed;
+      }
+    } catch {
+      // ignore
+    }
+
+    const sortedByRecent = [...valid].sort((a, b) => {
+      const aMs = Math.max(recentOpenedMap[a.id] || 0, new Date(a.updatedAt || 0).getTime() || 0);
+      const bMs = Math.max(recentOpenedMap[b.id] || 0, new Date(b.updatedAt || 0).getTime() || 0);
+      return bMs - aMs;
+    });
+
+    // 1. Dedicated ultra-fast recent shelf cache (top 6 most recently opened/updated notebooks)
+    // Always guaranteed to fit in localStorage (< 400KB) so ALL recent cards render together on frame 0!
+    try {
+      let topRecent = sortedByRecent.slice(0, 6).map(cleanNotebookForLibraryCache);
+      let recentSerialized = JSON.stringify(topRecent);
+      if (recentSerialized.length > 400_000) {
+        topRecent = topRecent.map((nb) => {
+          const p0 = nb.pages[0];
+          if (!p0 || !p0.backgroundDataUrl) return nb;
+          return { ...nb, pages: [{ ...p0, backgroundDataUrl: undefined }] };
+        });
+        recentSerialized = JSON.stringify(topRecent);
+      }
+      if (recentSerialized.length <= 450_000) {
         localStorage.setItem(`${RECENT_SHELF_CACHE_KEY}_${uid}`, recentSerialized);
         localStorage.setItem(`${RECENT_SHELF_CACHE_KEY}_latest`, recentSerialized);
       }

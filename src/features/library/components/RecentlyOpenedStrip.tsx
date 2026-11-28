@@ -122,7 +122,8 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
   };
 
   // Skeleton shimmer placeholder while library data is loading (0px CLS, instant frame-0 reservation, YouTube/Facebook gray wave)
-  if (isLoading && recentlyOpenedNotebooks.length === 0) {
+  // Always hold the full shimmer row while isLoading is true so all recent cards reveal together in sync (never 1 card first, then 4 later!)
+  if (isLoading) {
     return (
       <div
         ref={containerRef}

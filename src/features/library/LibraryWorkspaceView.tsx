@@ -486,13 +486,29 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
               const isRecentStripHydrating = Boolean(
                 isEffectiveSignedIn && (!isAuthResolved || !isIndexedDbLoaded)
               );
+              const personalNotebooksLoadedCount = notebooks.filter(
+                (n) =>
+                  !isShowcaseNotebook(n) &&
+                  !(n.id === 'nb-blank-1' && getNotebookContentScore(n) === 0)
+              ).length;
+              const cachedRecentTopIds = Object.entries(recentOpenedAtMap)
+                .sort((a, b) => Number(b[1] || 0) - Number(a[1] || 0))
+                .slice(0, 6)
+                .map(([id]) => id);
+              const loadedNotebookIdSet = new Set(notebooks.map((n) => n.id));
+              const hasAllCachedTopRecentsLoaded =
+                cachedRecentTopIds.length > 0
+                  ? cachedRecentTopIds.every((id) => loadedNotebookIdSet.has(id))
+                  : personalNotebooksLoadedCount >= 5;
               const shouldShowRecentLoadingSkeleton =
                 currentFolderPath === '' &&
                 !query &&
                 !showLibraryFavoritesOnly &&
                 effSubjectFilter === 'all' &&
                 isRecentStripHydrating &&
-                recentlyOpenedNotebooks.length === 0;
+                (recentlyOpenedNotebooks.length === 0 ||
+                  personalNotebooksLoadedCount === 0 ||
+                  !hasAllCachedTopRecentsLoaded);
 
               const totalVisibleBytes = visibleNotebooks.reduce(
                 (acc, nb) => acc + getNotebookSizeBytes(nb),
