@@ -1,5 +1,6 @@
 import type React from "react";
 import { NotePage, getPageLogicalHeight, getPageLogicalWidth } from "../types/note";
+import { refitPageContentToOrientation } from "../utils/pageOrientationRefit";
 import { getMonotonicIsoTimestamp, saveUserEditedSessionIds } from "../services/storage";
 import type { Notebook } from "../types/note";
 
@@ -1123,7 +1124,7 @@ export function createHandleRotatePage(fnCtx: createHandleRotatePageCtx) {
     zoomRef
   } = fnCtx;
 
-  const handleRotatePage = (direction: 'left' | 'right', targetPageIndex?: number) => {
+  const handleRotatePage = (_direction: 'left' | 'right', targetPageIndex?: number) => {
       if (typeof targetPageIndex === 'number') {
         activeDrawingPageIndexRef.current = targetPageIndex;
         setActivePageIndex(targetPageIndex);
@@ -1132,63 +1133,20 @@ export function createHandleRotatePage(fnCtx: createHandleRotatePageCtx) {
         typeof targetPageIndex === 'number'
           ? activeNotebook.pages[targetPageIndex] || activePage
           : activePage;
-      const oldW = getPageLogicalWidth(pageToRotate);
-      const oldH = getPageLogicalHeight(pageToRotate);
-      const nextOrientation: 'portrait' | 'landscape' =
-        pageToRotate.orientation === 'landscape' ? 'portrait' : 'landscape';
+      const previewRefit = refitPageContentToOrientation(pageToRotate);
 
-      const mapPt = (x: number, y: number) =>
-        direction === 'right' ? { x: oldH - y, y: x } : { x: y, y: oldW - x };
-
-      updateActivePage((page) => ({
-        ...page,
-        orientation: nextOrientation,
-        customWidth: page.customHeight,
-        customHeight: page.customWidth,
-        rotation: (((page.rotation || 0) + (direction === 'right' ? 90 : 270)) % 360),
-        strokes: page.strokes.map((s) => ({
-          ...s,
-          points: s.points.map((p) => {
-            const np = mapPt(p.x, p.y);
-            const nc = p.cx !== undefined && p.cy !== undefined ? mapPt(p.cx, p.cy) : null;
-            return {
-              ...p,
-              x: np.x,
-              y: np.y,
-              cx: nc ? nc.x : undefined,
-              cy: nc ? nc.y : undefined,
-            };
-          }),
-        })),
-        images: (page.images || []).map((im) => {
-          const center = mapPt(im.x + im.width / 2, im.y + im.height / 2);
-          return {
-            ...im,
-            x: center.x - im.height / 2,
-            y: center.y - im.width / 2,
-            width: im.height,
-            height: im.width,
-            clipPolygon: im.clipPolygon?.map((cp) =>
-              direction === 'right' ? { x: im.height - cp.y, y: cp.x } : { x: cp.y, y: im.width - cp.x }
-            ),
-          };
-        }),
-        texts: (page.texts || []).map((t) => {
-          const nt = mapPt(t.x, t.y);
-          return { ...t, x: nt.x, y: nt.y };
-        }),
-        tapes: (page.tapes || []).map((tp) => {
-          const p1 = mapPt(tp.x1, tp.y1);
-          const p2 = mapPt(tp.x2, tp.y2);
-          return { ...tp, x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y };
-        }),
-      }));
+      updateActivePage((page) => refitPageContentToOrientation(page).nextPage, true);
 
       applyPaperTransformDirect(zoomRef.current, 0, panRef.current.y, true);
+      const scalePct = Math.round(previewRefit.scale * 100);
       showToast(
-        direction === 'right'
-          ? `↻ Περιστροφή σελίδας +90° (${nextOrientation === 'landscape' ? 'Landscape' : 'Portrait'})`
-          : `↺ Περιστροφή σελίδας -90° (${nextOrientation === 'landscape' ? 'Landscape' : 'Portrait'})`
+        previewRefit.nextOrientation === 'landscape'
+          ? scalePct < 100
+            ? `↔️ Οριζόντια Σελίδα (Landscape) · προσαρμογή περιεχομένου στο ${scalePct}%`
+            : '↔️ Οριζόντια Σελίδα (Landscape) — όλο το περιεχόμενο παρέμεινε όρθιο!'
+          : scalePct < 100
+            ? `↕️ Κατακόρυφη Σελίδα (Portrait) · προσαρμογή περιεχομένου στο ${scalePct}%`
+            : '↕️ Κατακόρυφη Σελίδα (Portrait) — όλο το περιεχόμενο παρέμεινε όρθιο!'
       );
     };
 
