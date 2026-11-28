@@ -5308,7 +5308,7 @@ export default function App() {
   }, [showSimulationPanel, simActiveCategory, activePage.id]);
 
   // Strictly-gated 60/120fps Gravity Physics RAF Loop (0 RAF when paused or panel closed!)
-  useEffect(() => runAppEffect_18({ activeNotebookLiveRef, activePageIndexLiveRef, gravityBodiesRef, gravityConfigRef, gravityOffsetsRef, gravitySegmentsRef, isGravityRunning, renderStaticSceneRef, setGravityEnergyStats, showSimulationPanel, simActiveCategory }), [isGravityRunning, showSimulationPanel, simActiveCategory]);
+  useEffect(() => runAppEffect_18({ activeNotebookLiveRef, activePageIndexLiveRef, gravityBodiesRef, gravityConfigRef, gravityOffsetsRef, gravitySegmentsRef, isGravityRunning, renderStaticSceneRef, setGravityEnergyStats, setIsGravityRunning, showSimulationPanel, simActiveCategory }), [isGravityRunning, showSimulationPanel, simActiveCategory]);
   const eraserUndoRecordedRef = useRef<boolean>(false);
   const commitLiveEraserStateIfNeeded = useCallback(() => {
     if (eraserRenderRafRef.current !== null) {

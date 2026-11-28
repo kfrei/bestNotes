@@ -1675,6 +1675,7 @@ export function runAppEffect_18(fnCtx: Record<string, any> & {
     isGravityRunning,
     renderStaticSceneRef,
     setGravityEnergyStats,
+    setIsGravityRunning,
     showSimulationPanel,
     simActiveCategory
   } = fnCtx;
@@ -1684,11 +1685,13 @@ export function runAppEffect_18(fnCtx: Record<string, any> & {
     let cancelled = false;
     let lastTs = performance.now();
     let lastUiTs = 0;
+    let outOfBoundsSinceMs: number | null = null;
 
     void loadGravityEngine().then((gravityEng) => {
       if (cancelled) return;
       lastTs = performance.now();
       const tick = (now: number) => {
+        if (cancelled) return;
         const dtSec = Math.min(0.033, Math.max(0.001, (now - lastTs) / 1000));
         lastTs = now;
         const curPage =
@@ -1708,8 +1711,22 @@ export function runAppEffect_18(fnCtx: Record<string, any> & {
 
         const offsets = gravityOffsetsRef.current;
         offsets.clear();
+        let hasDynamicBody = false;
+        let allDynamicOutOfPage = true;
         for (const b of gravityBodiesRef.current) {
           if (!b.pinned) {
+            hasDynamicBody = true;
+            const halfW = b.shapeKind === 'ball' ? b.radius : b.halfW;
+            const halfH = b.shapeKind === 'ball' ? b.radius : b.halfH;
+            const isOutsidePage =
+              b.cx + halfW < 0 ||
+              b.cx - halfW > pW ||
+              b.cy + halfH < 0 ||
+              b.cy - halfH > pH;
+            if (!isOutsidePage) {
+              allDynamicOutOfPage = false;
+            }
+
             const dx = b.cx - b.initCx;
             const dy = b.cy - b.initCy;
             const dAngle =
@@ -1730,6 +1747,27 @@ export function runAppEffect_18(fnCtx: Record<string, any> & {
         }
 
         renderStaticSceneRef.current();
+
+        // Auto-pause 1 second after all dynamic bodies have exited the page bounds
+        if (hasDynamicBody && allDynamicOutOfPage) {
+          if (outOfBoundsSinceMs === null) {
+            outOfBoundsSinceMs = now;
+          } else if (now - outOfBoundsSinceMs >= 1000) {
+            setGravityEnergyStats(
+              gravityEng.computeGravityEnergyStats(
+                gravityBodiesRef.current,
+                gravitySegmentsRef.current,
+                gravityConfigRef.current,
+                pH
+              )
+            );
+            cancelled = true;
+            setIsGravityRunning(false);
+            return;
+          }
+        } else {
+          outOfBoundsSinceMs = null;
+        }
 
         if (now - lastUiTs >= 70) {
           lastUiTs = now;
