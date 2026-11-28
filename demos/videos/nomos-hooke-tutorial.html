@@ -246,88 +246,81 @@
       ];
 
       // =========================================================================
-      // SCREEN-STUDIO VIRTUAL CAMERA KEYFRAMES (TIGHT PENCIL CLOSE-UP & LIVE TRACKING!)
+      // SCREEN-STUDIO VIRTUAL CAMERA KEYFRAMES (STEADY TRIPOD GLIDE, BALANCED ~1.62x WRITING FRAME!)
+      // Zero per-letter stroke tracking -> 0.00px tremor/jitter on accents or line breaks!
       // =========================================================================
       const CAM_KEYFRAMES = [
-        // Scene 1: Full -> Snappy 2.26x Toolbar Pencil -> Tight 1.86x Title Write -> 2.26x Lasso -> Title OCR
+        // Scene 1: Full -> 2.10x Toolbar Pencil -> Balanced 1.62x Title Write -> 2.10x Lasso -> Title OCR
         { t: 0.00,        x: 640, y: 455, scale: 1.00 },
-        { t: st(0, 0.06), x: 230, y: 95,  scale: 2.26 },
-        { t: st(0, 0.15), x: 230, y: 95,  scale: 2.26 },
-        { t: st(0, 0.22), x: 545, y: 196, scale: 1.86 },
-        { t: st(0, 0.51), x: 885, y: 196, scale: 1.86 },
-        { t: st(0, 0.56), x: 385, y: 95,  scale: 2.26 },
-        { t: st(0, 0.64), x: 385, y: 95,  scale: 2.26 },
-        { t: st(0, 0.71), x: 760, y: 185, scale: 1.68 },
-        { t: st(0, 0.96), x: 760, y: 192, scale: 1.56 },
+        { t: st(0, 0.07), x: 235, y: 105, scale: 2.10 },
+        { t: st(0, 0.15), x: 235, y: 105, scale: 2.10 },
+        { t: st(0, 0.24), x: 695, y: 205, scale: 1.62 },
+        { t: st(0, 0.51), x: 765, y: 205, scale: 1.62 },
+        { t: st(0, 0.57), x: 385, y: 105, scale: 2.10 },
+        { t: st(0, 0.64), x: 385, y: 105, scale: 2.10 },
+        { t: st(0, 0.72), x: 755, y: 198, scale: 1.56 },
+        { t: st(0, 0.96), x: 755, y: 198, scale: 1.52 },
 
-        // Scene 2: Dynamic 1.68x Tracking Ceiling Line -> Hold-to-Snap -> 2.26x Toolbar Library -> Ready Springs
-        { t: st(1, 0.05), x: 290, y: 225, scale: 1.68 },
-        { t: st(1, 0.31), x: 960, y: 225, scale: 1.78 },
-        { t: st(1, 0.41), x: 960, y: 225, scale: 1.78 },
-        { t: st(1, 0.50), x: 556, y: 95,  scale: 2.26 },
-        { t: st(1, 0.61), x: 556, y: 95,  scale: 2.26 },
-        { t: st(1, 0.67), x: 545, y: 275, scale: 1.52 },
-        { t: st(1, 0.96), x: 345, y: 295, scale: 1.44 },
+        // Scene 2: Steady Ceiling Line -> Hold-to-Snap -> 2.10x Toolbar Library -> Ready Springs
+        { t: st(1, 0.06), x: 560, y: 240, scale: 1.36 },
+        { t: st(1, 0.31), x: 865, y: 235, scale: 1.56 },
+        { t: st(1, 0.41), x: 865, y: 235, scale: 1.56 },
+        { t: st(1, 0.50), x: 556, y: 105, scale: 2.10 },
+        { t: st(1, 0.61), x: 556, y: 105, scale: 2.10 },
+        { t: st(1, 0.68), x: 535, y: 285, scale: 1.44 },
+        { t: st(1, 0.96), x: 365, y: 305, scale: 1.38 },
 
-        // Scene 3: 2.26x Toolbar Sim -> Sim Panel -> Tight Dynamic Magnetic Weight Hanging
-        { t: st(2, 0.08), x: 685, y: 95,  scale: 2.26 },
-        { t: st(2, 0.18), x: 685, y: 95,  scale: 2.26 },
-        { t: st(2, 0.25), x: 745, y: 265, scale: 1.54 },
-        { t: st(2, 0.37), x: 745, y: 265, scale: 1.54 },
-        { t: st(2, 0.45), x: 365, y: 390, scale: 1.62 },
-        { t: st(2, 0.97), x: 265, y: 445, scale: 1.54 },
+        // Scene 3: 2.10x Toolbar Sim -> Sim Panel -> Magnetic Weight Hanging
+        { t: st(2, 0.08), x: 685, y: 105, scale: 2.10 },
+        { t: st(2, 0.18), x: 685, y: 105, scale: 2.10 },
+        { t: st(2, 0.26), x: 715, y: 280, scale: 1.46 },
+        { t: st(2, 0.37), x: 715, y: 280, scale: 1.46 },
+        { t: st(2, 0.46), x: 355, y: 400, scale: 1.52 },
+        { t: st(2, 0.97), x: 315, y: 435, scale: 1.48 },
 
-        // Scene 4: 2.26x Toolbar Ruler -> Ruler Close-up -> 1.72x Sim Switches -> Graph Line
-        { t: st(3, 0.07), x: 594, y: 95,  scale: 2.26 },
-        { t: st(3, 0.17), x: 594, y: 95,  scale: 2.26 },
-        { t: st(3, 0.25), x: 525, y: 420, scale: 1.56 },
-        { t: st(3, 0.41), x: 525, y: 420, scale: 1.56 },
-        { t: st(3, 0.47), x: 815, y: 340, scale: 1.72 },
-        { t: st(3, 0.77), x: 815, y: 340, scale: 1.72 },
-        { t: st(3, 0.82), x: 315, y: 745, scale: 1.64 },
-        { t: st(3, 0.97), x: 315, y: 745, scale: 1.64 },
+        // Scene 4: 2.10x Toolbar Ruler -> Ruler View -> Sim Switches -> Graph Line
+        { t: st(3, 0.07), x: 594, y: 105, scale: 2.10 },
+        { t: st(3, 0.17), x: 594, y: 105, scale: 2.10 },
+        { t: st(3, 0.25), x: 515, y: 425, scale: 1.46 },
+        { t: st(3, 0.41), x: 515, y: 425, scale: 1.46 },
+        { t: st(3, 0.48), x: 795, y: 340, scale: 1.60 },
+        { t: st(3, 0.77), x: 795, y: 340, scale: 1.60 },
+        { t: st(3, 0.83), x: 325, y: 735, scale: 1.54 },
+        { t: st(3, 0.97), x: 325, y: 735, scale: 1.54 },
 
-        // Scene 5: 2.26x Toolbar Pencil -> TIGHT 1.90x Hooke Handwriting -> OCR -> 2.26x Highlighter -> 1.94x Highlight
-        { t: st(4, 0.05), x: 215, y: 95,  scale: 2.26 },
-        { t: st(4, 0.13), x: 215, y: 95,  scale: 2.26 },
-        { t: st(4, 0.20), x: 880, y: 395, scale: 1.90 },
-        { t: st(4, 0.52), x: 935, y: 455, scale: 1.90 },
-        { t: st(4, 0.60), x: 925, y: 405, scale: 1.66 },
-        { t: st(4, 0.72), x: 925, y: 405, scale: 1.66 },
-        { t: st(4, 0.76), x: 235, y: 95,  scale: 2.26 },
-        { t: st(4, 0.83), x: 235, y: 95,  scale: 2.26 },
-        { t: st(4, 0.87), x: 925, y: 428, scale: 1.94 },
-        { t: st(4, 0.98), x: 955, y: 438, scale: 1.90 },
+        // Scene 5: 2.10x Toolbar Pencil -> Balanced 1.64x Hooke Handwriting -> OCR -> 2.10x Highlighter -> 1.66x Highlight
+        { t: st(4, 0.05), x: 220, y: 105, scale: 2.10 },
+        { t: st(4, 0.13), x: 220, y: 105, scale: 2.10 },
+        { t: st(4, 0.21), x: 895, y: 415, scale: 1.64 },
+        { t: st(4, 0.53), x: 925, y: 435, scale: 1.64 },
+        { t: st(4, 0.70), x: 920, y: 420, scale: 1.58 },
+        { t: st(4, 0.77), x: 235, y: 105, scale: 2.10 },
+        { t: st(4, 0.82), x: 235, y: 105, scale: 2.10 },
+        { t: st(4, 0.89), x: 920, y: 430, scale: 1.66 },
+        { t: st(4, 0.98), x: 925, y: 430, scale: 1.64 },
 
-        // Scene 6: TIGHT 1.92x Stathera Handwriting -> 2.26x Toolbar Lasso -> OCR Pop
-        { t: st(5, 0.05), x: 875, y: 575, scale: 1.92 },
-        { t: st(5, 0.55), x: 935, y: 615, scale: 1.92 },
-        { t: st(5, 0.60), x: 385, y: 95,  scale: 2.24 },
-        { t: st(5, 0.67), x: 385, y: 95,  scale: 2.24 },
-        { t: st(5, 0.73), x: 915, y: 585, scale: 1.70 },
-        { t: st(5, 0.97), x: 915, y: 585, scale: 1.66 },
+        // Scene 6 (62s..71s): Rock-Steady 1.64x Stathera Handwriting -> 2.08x Toolbar Lasso -> OCR Pop
+        { t: st(5, 0.06), x: 895, y: 590, scale: 1.64 },
+        { t: st(5, 0.54), x: 915, y: 605, scale: 1.64 },
+        { t: st(5, 0.61), x: 385, y: 105, scale: 2.08 },
+        { t: st(5, 0.66), x: 385, y: 105, scale: 2.08 },
+        { t: st(5, 0.75), x: 910, y: 590, scale: 1.60 },
+        { t: st(5, 0.97), x: 910, y: 590, scale: 1.58 },
 
-        // Scene 7: TIGHT 1.92x Math Formula Handwriting -> 1.96x Math OCR Transformation!
-        { t: st(6, 0.06), x: 855, y: 795, scale: 1.92 },
-        { t: st(6, 0.52), x: 895, y: 835, scale: 1.92 },
-        { t: st(6, 0.66), x: 895, y: 795, scale: 1.74 },
-        { t: st(6, 0.73), x: 885, y: 785, scale: 1.88 },
-        { t: st(6, 0.96), x: 865, y: 815, scale: 1.72 },
+        // Scene 7: Balanced 1.65x Math Formula Handwriting -> 1.70x Math OCR Transformation!
+        { t: st(6, 0.07), x: 865, y: 800, scale: 1.65 },
+        { t: st(6, 0.53), x: 885, y: 815, scale: 1.65 },
+        { t: st(6, 0.73), x: 885, y: 795, scale: 1.70 },
+        { t: st(6, 0.96), x: 875, y: 805, scale: 1.62 },
 
         // Scene 8: Majestic Smooth Cinematic Zoom-Out to Full 1.00x Worksheet!
         { t: st(7, 0.34), x: 640, y: 455, scale: 1.00 },
         { t: TOTAL_DUR,   x: 640, y: 455, scale: 1.00 },
       ];
 
-      // Energetic easeInOutQuart for dynamic Screen-Studio whip-glide transitions
-      const easeDynamicCam = (u) => {
-        const x = clamp01(u);
-        return x < 0.5 ? 8 * x * x * x * x : 1 - Math.pow(-2 * x + 2, 4) / 2;
-      };
-
-      // Natural human hand curved Bézier arc between two UI points (never dead-straight!)
-      function arcPoint(x0, y0, x1, y1, rawU, liftPx = 42) {
-        const u = easeDynamicCam(rawU);
+      // Natural human hand curved Bézier arc between two UI points
+      function arcPoint(x0, y0, x1, y1, rawU, liftPx = 40) {
+        const u = smootherstep(rawU);
         const arc = 4 * u * (1 - u);
         return {
           x: lerp(x0, x1, u),
@@ -341,7 +334,7 @@
           const a = CAM_KEYFRAMES[i];
           const b = CAM_KEYFRAMES[i + 1];
           if (t >= a.t && t <= b.t) {
-            const u = easeDynamicCam(prog(t, a.t, b.t));
+            const u = smootherstep(prog(t, a.t, b.t));
             return {
               x: lerp(a.x, b.x, u),
               y: lerp(a.y, b.y, u),
@@ -1829,6 +1822,7 @@
       }
 
       let prevCursorPos = { x: 640, y: 455 };
+      let smoothedStylusTilt = 0;
       function drawStylusCursor(x, y, mode = 'pen', clicking = false, tNow = 0) {
         if (x < -20 || y < -20) return;
         const dx = x - prevCursorPos.x;
@@ -1879,10 +1873,11 @@
           ctx.arc(0, 0, mode === 'highlighter' ? 6.5 : 3.8, 0, Math.PI * 2);
           ctx.fill();
 
-          // Dynamic wrist micro-rocking + velocity tilt while writing!
-          const velTilt = Math.max(-0.14, Math.min(0.14, dx * 0.018));
-          const writeRock = spd > 0.2 ? 0.038 * Math.sin(tNow * 28) : 0;
-          ctx.rotate(-0.62 + velTilt + writeRock);
+          // Smooth, natural wrist tilt while writing (clamped on newline jumps)
+          const rawTilt = Math.abs(dx) < 35 ? Math.max(-0.07, Math.min(0.07, dx * 0.010)) : 0;
+          smoothedStylusTilt = lerp(smoothedStylusTilt, rawTilt, 0.16);
+          const writeRock = spd > 0.15 && spd < 35 ? 0.012 * Math.sin(tNow * 14) : 0;
+          ctx.rotate(-0.62 + smoothedStylusTilt + writeRock);
           ctx.shadowColor = 'rgba(15, 23, 42, 0.25)';
           ctx.shadowBlur = 8;
           ctx.shadowOffsetX = 2;
@@ -1986,71 +1981,9 @@
         ctx.restore();
       }
 
-      // Pure math tip sampler so the Virtual Camera tracks the live moving pencil tip on the SAME frame!
-      function sampleStrokeTip(strokeList, u) {
-        if (u <= 0 || u >= 1 || strokeList.length === 0) return null;
-        let totalLen = 0;
-        const lengths = strokeList.map((pts) => {
-          let l = 0;
-          for (let i = 0; i < pts.length - 1; i++) {
-            l += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
-          }
-          totalLen += l + 8;
-          return l;
-        });
-        let budget = totalLen * clamp01(u);
-        for (let si = 0; si < strokeList.length; si++) {
-          const pts = strokeList[si];
-          const sLen = lengths[si];
-          if (budget >= sLen + 8) {
-            budget -= sLen + 8;
-          } else {
-            let rem = Math.min(sLen, budget);
-            for (let i = 0; i < pts.length - 1; i++) {
-              const seg = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
-              if (rem >= seg) rem -= seg;
-              else {
-                const f = seg > 0 ? rem / seg : 0;
-                return { x: lerp(pts[i][0], pts[i + 1][0], f), y: lerp(pts[i][1], pts[i + 1][1], f) };
-              }
-            }
-            return { x: pts[pts.length - 1][0], y: pts[pts.length - 1][1] };
-          }
-        }
-        return null;
-      }
-
-      function getLivePencilTipAt(t) {
-        if (t >= st(0, 0.22) && t < st(0, 0.52)) return sampleStrokeTip(messyMainTitle, prog(t, st(0, 0.22), st(0, 0.52)));
-        if (t >= st(1, 0.06) && t < st(1, 0.32)) return sampleStrokeTip([wobCeiling], prog(t, st(1, 0.06), st(1, 0.32)));
-        if (t >= st(4, 0.17) && t < st(4, 0.28)) return sampleStrokeTip(messyHookeHeader, prog(t, st(4, 0.17), st(4, 0.28)));
-        if (t >= st(4, 0.32) && t < st(4, 0.53)) return sampleStrokeTip(messyHookeBody, prog(t, st(4, 0.32), st(4, 0.53)));
-        if (t >= st(5, 0.04) && t < st(5, 0.20)) return sampleStrokeTip(messyStatheraHead, prog(t, st(5, 0.04), st(5, 0.20)));
-        if (t >= st(5, 0.24) && t < st(5, 0.56)) return sampleStrokeTip(messyStatheraBody, prog(t, st(5, 0.24), st(5, 0.56)));
-        if (t >= st(6, 0.04) && t < st(6, 0.30)) return sampleStrokeTip(messyForceCaps, prog(t, st(6, 0.04), st(6, 0.30)));
-        if (t >= st(6, 0.34) && t < st(6, 0.52)) return sampleStrokeTip(messyMathFormula, prog(t, st(6, 0.34), st(6, 0.52)));
-        return null;
-      }
-
-      let dampedCam = null;
+      // Pure tripod-smooth keyframe camera (0% per-stroke jitter on accents or line breaks!)
       function getCameraAt(t) {
-        const base = getBaseCameraAt(t);
-        const liveTip = getLivePencilTipAt(t);
-        let tx = base.x;
-        let ty = base.y;
-        if (liveTip) {
-          tx = lerp(base.x, liveTip.x, 0.52);
-          ty = lerp(base.y, liveTip.y - 12, 0.52);
-        }
-        if (!dampedCam || Math.abs(dampedCam.lastT - t) > 0.25) {
-          dampedCam = { x: tx, y: ty, scale: base.scale, lastT: t };
-          return dampedCam;
-        }
-        dampedCam.x = lerp(dampedCam.x, tx, 0.16);
-        dampedCam.y = lerp(dampedCam.y, ty, 0.16);
-        dampedCam.scale = lerp(dampedCam.scale, base.scale, 0.18);
-        dampedCam.lastT = t;
-        return dampedCam;
+        return getBaseCameraAt(t);
       }
 
       // =========================================================================
