@@ -7,6 +7,7 @@ import {
 } from '../constants/folderPresets';
 
 export interface EditingFolderModalData {
+  mode?: 'create' | 'edit';
   name: string;
   originalPath: string;
   parentPath: string;
@@ -50,6 +51,9 @@ export const FolderEditModal: React.FC<FolderEditModalProps> = ({
 }) => {
   if (!editingFolderModal) return null;
 
+  const isCreateMode =
+    editingFolderModal.mode === 'create' || !editingFolderModal.originalPath;
+
   return (
     <div
       onClick={onClose}
@@ -77,7 +81,7 @@ export const FolderEditModal: React.FC<FolderEditModalProps> = ({
             </div>
             <div className="min-w-0">
               <h3 className="text-base font-extrabold text-[#234978] truncate">
-                Επεξεργασία Φακέλου
+                {isCreateMode ? 'Δημιουργία Φακέλου' : 'Επεξεργασία Φακέλου'}
               </h3>
               <p className="text-xs text-[#64748b] truncate">
                 {editingFolderModal.parentPath
@@ -87,7 +91,7 @@ export const FolderEditModal: React.FC<FolderEditModalProps> = ({
                     )} › `
                   : 'Βιβλιοθήκη › '}
                 <span className="font-bold text-[#234978]">
-                  {editingFolderModal.name || 'Φάκελος'}
+                  {editingFolderModal.name || (isCreateMode ? 'Νέος Φάκελος' : 'Φάκελος')}
                 </span>
               </p>
             </div>
@@ -255,7 +259,9 @@ export const FolderEditModal: React.FC<FolderEditModalProps> = ({
             className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#efebe3] hover:bg-[#e4ded2] border border-[#dfd8cb] text-xs font-bold text-[#234978] transition cursor-pointer focus:outline-none"
           >
             <span className="flex items-center gap-2 min-w-0 truncate">
-              <span className="text-[#64748b] font-semibold">Μετακίνηση σε:</span>
+              <span className="text-[#64748b] font-semibold">
+                {isCreateMode ? 'Τοποθεσία σε:' : 'Μετακίνηση σε:'}
+              </span>
               <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-[#fdfbf7] border border-[#dfd8cb] text-[#234978] font-bold truncate">
                 {editingFolderModal.parentPath ? (
                   <>
@@ -288,10 +294,11 @@ export const FolderEditModal: React.FC<FolderEditModalProps> = ({
                 color?: string;
                 icon?: string;
               };
-              const externalFolders = Array.from(folderMap.values()).filter(
-                (f) =>
-                  f.path !== editingFolderModal.originalPath &&
-                  !f.path.startsWith(`${editingFolderModal.originalPath}/`)
+              const externalFolders = Array.from(folderMap.values()).filter((f) =>
+                isCreateMode
+                  ? true
+                  : f.path !== editingFolderModal.originalPath &&
+                    !f.path.startsWith(`${editingFolderModal.originalPath}/`)
               );
               const childrenByParent = new Map<string, typeof externalFolders>();
               for (const f of externalFolders) {
@@ -352,7 +359,7 @@ export const FolderEditModal: React.FC<FolderEditModalProps> = ({
                       </span>
                     ) : (
                       <span className="text-[10px] font-semibold text-[#234978] opacity-85">
-                        Μετακίνηση εδώ
+                        {isCreateMode ? 'Επιλογή' : 'Μετακίνηση εδώ'}
                       </span>
                     )}
                   </button>
@@ -400,7 +407,7 @@ export const FolderEditModal: React.FC<FolderEditModalProps> = ({
                           </span>
                         ) : (
                           <span className="text-[10px] font-semibold text-[#234978] opacity-85 shrink-0 ml-2">
-                            Μετακίνηση εδώ
+                            {isCreateMode ? 'Επιλογή' : 'Μετακίνηση εδώ'}
                           </span>
                         )}
                       </button>
@@ -435,7 +442,7 @@ export const FolderEditModal: React.FC<FolderEditModalProps> = ({
             }}
             className="px-4 py-2.5 rounded-xl bg-[#234978] hover:bg-[#1c3c63] text-white text-xs font-bold shadow-xs transition cursor-pointer"
           >
-            Αποθήκευση
+            {isCreateMode ? 'Δημιουργία' : 'Αποθήκευση'}
           </button>
         </div>
       </div>

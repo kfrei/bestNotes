@@ -4344,6 +4344,7 @@ export default function App() {
     return createDefaultFolders();
   });
   const [editingFolderModal, setEditingFolderModal] = useState<{
+    mode?: 'create' | 'edit';
     originalPath: string;
     name: string;
     parentPath: string;
@@ -60734,7 +60735,52 @@ export default function App() {
                 nextFav?: boolean
               ) => {
                 const normOrig = normalizeFolderPath(originalPath);
-                if (!normOrig) return;
+                if (!normOrig) {
+                  // Create-folder mode from FolderEditModal ("Δημιουργία Φακέλου")
+                  const rawInput =
+                    newLeafName.trim().replace(/^\/+|\/+$/g, '') ||
+                    `Νέος Φάκελος ${customFolders.filter((f) => !f.deleted).length + 1}`;
+                  const subNames = rawInput
+                    .split(',')
+                    .map((s) => normalizeFolderPath(s.replace(/\//g, '-')))
+                    .filter(Boolean);
+                  const namesToCreate =
+                    subNames.length > 0 ? subNames : [normalizeFolderPath(rawInput.replace(/\//g, '-'))];
+                  const cleanParent = normalizeFolderPath(newParentPath);
+                  const nowIso = new Date().toISOString();
+                  const createdPaths = namesToCreate.map((n) =>
+                    cleanParent ? `${cleanParent}/${n}` : n
+                  );
+                  if (
+                    !isAdminUser &&
+                    createdPaths.some((p) => isShowcaseFolderPath(p, showcaseFolderName))
+                  ) {
+                    showToast(
+                      '🔒 Δεν επιτρέπεται η δημιουργία φακέλου μέσα ή με το όνομα του φακέλου Demo.'
+                    );
+                    return;
+                  }
+                  const nextCustom: CustomFolderMeta[] = [
+                    ...createdPaths.map((p) => ({
+                      name: p,
+                      color: nextColor || '#f59e0b',
+                      icon: nextIcon || 'folder',
+                      favorite: Boolean(nextFav),
+                      deleted: false,
+                      updatedAt: nowIso,
+                    })),
+                    ...customFolders.filter(
+                      (f) => !createdPaths.includes(normalizeFolderPath(f.name))
+                    ),
+                  ];
+                  commitUserFoldersChange(nextCustom);
+                  showToast(
+                    createdPaths.length > 1
+                      ? `📁 Δημιουργήθηκαν οι φάκελοι: ${namesToCreate.join(', ')}!`
+                      : `📁 Δημιουργήθηκε ο φάκελος "${createdPaths[0]}"!`
+                  );
+                  return;
+                }
                 const editingShowcaseRoot = isExactShowcaseRootFolder(normOrig, showcaseFolderName);
                 const editingInsideShowcase = isShowcaseFolderPath(normOrig, showcaseFolderName);
                 if (!isAdminUser && editingInsideShowcase) {
@@ -61621,7 +61667,24 @@ export default function App() {
                       </button>
 
                       <button
-                        onClick={() => setIsCreatingFolder((v) => !v)}
+                        type="button"
+                        onClick={() => {
+                          setIsCreatingFolder(false);
+                          setEditingFolderModal({
+                            mode: 'create',
+                            originalPath: '',
+                            name: '',
+                            parentPath:
+                              !isAdminUser &&
+                              isShowcaseFolderPath(currentFolderPath, showcaseFolderName)
+                                ? ''
+                                : currentFolderPath,
+                            color: '#f59e0b',
+                            icon: 'folder',
+                            favorite: false,
+                            showMoveTree: false,
+                          });
+                        }}
                         className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300/90 text-slate-700 text-[14px] font-semibold shadow-2xs transition cursor-pointer"
                       >
                         <FolderPlus className="w-[17px] h-[17px] text-slate-600 stroke-[2]" />
