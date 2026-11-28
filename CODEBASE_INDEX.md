@@ -1,73 +1,97 @@
-# 🗺️ BestNotes / ExplainBoards — Master Codebase Index & Χάρτης Ενοτήτων (`v1.1.5`)
+# 🗺️ BestNotes / ExplainBoards — Master Codebase Index & Χάρτης Ενοτήτων (`v1.2.0 — coderRstructure`)
 
-> **Έκδοση:** **`precisionNodes & inclineFlex v1.1.5`** (26 Νοεμβρίου 2026)  
+> **Έκδοση:** **`coderRstructure v1.2.0`** (28 Νοεμβρίου 2026)  
 > **Συγχρονισμός:** Το ευρετήριο αυτό διατηρείται 100% ταυτόσημο σε [`CODEBASE_INDEX.md`](./CODEBASE_INDEX.md) και [`docs/CODEBASE_INDEX.md`](./docs/CODEBASE_INDEX.md).  
 > **Κανόνας Απόδοσης (`Zero-Slowdown Charter`):** Κάθε προσομοίωση/διάγραμμα πρέπει να συμμορφώνεται με το [`docs/SIMULATION_GUIDELINES.md`](./docs/SIMULATION_GUIDELINES.md) (`0.00 ms / 0 RAF` σε παύση, `< 4.0 ms` ενεργό, lazy `simCanvas`, viewport culling, αυτόματο πάγωμα όταν κλείνει το Sim ή αλλάζει σελίδα/σημείωση).  
 > **Υποχρεωτικός Κανόνας Αναίρεσης (`Undo-First Guarantee`):** ΚΑΘΕ feature που προσθέτει, τροποποιεί, συνδυάζει, κόβει ή διαγράφει strokes, σχήματα, εικόνες, γωνίες ή κείμενα **ΠΡΕΠΕΙ** να υποστηρίζει 100% 1-click Undo (`suppressNextUndoRecordRef.current = false` πριν το `updateActivePage(..., true)`).
 
 ---
 
-## 🧭 1. Πίνακας Πλοήγησης & Χάρτης Ενοτήτων του `src/App.tsx` (~79.000 γραμμές)
+## 🧭 1. Πίνακας Πλοήγησης & Χάρτης του Slim `src/App.tsx` (`18.728` γραμμές — από `79.140`, `-76,3%`)
 
-| Ενότητα | Γραμμές (περίπου) | Περιγραφή & Βασικά Σύμβολα |
+| Ενότητα | Γραμμές | Περιγραφή & Delegated Domain Modules |
 | :--- | :---: | :--- |
-| **Imports, Constants & Helper Types** | `L1 – L1464` | Imports domains, `getMonotonicIsoTimestamp`, constants χαρτιού/πλέγματος (`A4_GRID_STEP_PX`). |
-| **App State, Refs & Plans/Quotas** | `L1465 – L5856` | `export default function App()`, state editor/library/sim, **Subscription Plans & AI Entitlements** (`L1651`), Undo/Redo stacks, IndexedDB hydration. |
-| **Cloud Sync, Firestore & Showcase** | `L5857 – L14226` | `pushNotebookToCloudTracked` (`L5857`), `10s` idle debounce, instant flush (delete/rename/move/tags), **Public Showcase `Σημειώσεις`** (`L7622`), Google Drive Delta Sync. |
-| **Static Canvas 2D Renderer** | `L14227 – L22087` | `renderStaticScene` (`L14354`), rendering strokes/shapes, `twist === 888` subpath breaks (`L13982`), `angleMarks`, 3D shapes, images & `KaTeX` overlays. |
-| **Simulation Helpers (Circuits / Springs / Forces / Atom)** | `L22088 – L30905` | Named Circuits (`L22089`), Springs (`L22359`), `getValidForceSims` (`L22404`), **`attachBlockToInclineForSim` (`L22976`)** & **`registerOrActivateForceSimFromLasso` (`L23171`)** (ανοιχτό `∠` + με/χωρίς σώμα), Atom/Bohr (`L24836`). |
-| **60/120fps Simulation Overlays** | `L30906 – L38443` | Circuit Overlay (`L30907`), Spring/AAT Overlay (`L32377`), Force/Incline/Pendulum Overlays (`L34018`, `incline` at `L34692`), Atom/3D Molecule Overlay (`L35673`). |
-| **Live 16:9 TV Sync Engine** | `L38444 – L41386` | WebRTC-first P2P (`<15ms`, 0 Firestore writes) + Firestore fallback, πάντα OFF στην εκκίνηση. |
-| **Pointer Events, Precision Nodes & Gestures** | `L41387 – L54957` | `handlePointerDown` (`L41387`), `handlePointerMove` (`L45623`, `incline-peak` drag με `twist: 888` at `L46665`), `handlePointerUp` (`L51665`), **Precision Nodes 1000% zoom**, magnetic midpoint `+`, symmetric Bézier (`⇄` / `Shift`), Retina Liquid Glass node capsule. |
-| **Global Keyboard Shortcuts (EN/GR)** | `L54958 – L59412` | `GLOBAL KEYBOARD SHORTCUTS` (`L54958`), εργαλεία `P/E/O/L/F/S/C/N/I/R/H/T/G/A/B` (`O`=Πλαίσιο με Σκιά, `B`=Μπαταρία, `G`=Ελατήριο / Group 2+), Micro-Nudge `↑↓←→`, Copy/Paste/Duplicate/Undo/Redo. |
-| **Top Bar & Library View (GPU FLIP)** | `L59413 – L64593` | Top Navy Bar (`L59414`), Profile Dropdown με Google Avatar & Animated BG selector, **Library Icons/List View** (`L62604`) με GPU FLIP `scaleX` sidebar animation & 6-column sleek folder cards. |
-| **Live PDF Bar & Main Toolbars** | `L64594 – L67920` | Live PDF Player (`L64595`), Light Main Toolbar (`L64687`), Contextual Sub-Toolbars, OCR (`textOCR`, `Σ Math ▾`, `⚗ Chem ▾`), Pathfinder & Slice dropdowns. |
-| **Dual-Canvas 120Hz Workspace & Sim Panel** | `L67921 – L77642` | Dual-Canvas Workspace (`L67922`), Floating Dashboards (Forces/Incline UI at `L71040`, Circuits, Springs, Gravity, Heat, Atom), Layers, Periodic Table. |
-| **Multi-Page Thumbnail Grid & Modals** | `L77643 – EOF` | Virtualized Multi-Page Grid (`L77644`) για 170+ σελίδες PDF, Upgrade/Export/Settings modals. |
+| **Imports, Lazy Panels & Helper Constants** | `L1 – L1291` | Lazy imports (`LandingPage`, `AuthModal`, `SimulationHostPanel`, `ShapeLibraryPanel`, `LayersFloatingPanel`, `PeriodicTableWindow`, `PageThumbnailsModal`, `MathLatexModal`, `AiAnimateStudioModal`, `PageSettingsModal`, `AdminPortal`), constants (`A4_GRID_STEP_PX`, `CANVAS_DPR`), `repairNotebookPagesAndMetrisiMazas`. |
+| **App State, Refs, Plans & Auth Bootstrap** | `L1292 – L6108` | `function App()`, editor/library/sim state, `runAuthBootstrapEffect` (`L1786`), Subscription Plans & Quotas, Undo/Redo stacks, `recentOpenedAtMap` (0-CLS guarded), session snapshot, `pushNotebookToCloudTracked`, folder management. |
+| **Cloud Sync, Showcase & Google Drive Bindings** | `L6109 – L7500` | `runCloudFirestoreSyncEffect` (`L6109`), `runPublicShowcaseSyncEffect`, `createPerformDrivePdfSync` (`L6496`), `createPerformAllNotebooksDrivePdfSync`, `createSyncFolderTreeToGoogleDrive`, `runSimBenchmarkEffect`. |
+| **Hit-Testing, Static Renderer & Selection Bindings** | `L7501 – L12415` | `pauseAndReleaseSimulations`, `handleUndo`/`handleRedo`, `canvasHitTestHelpers` bindings, `renderStaticSceneImpl` (`L9224`), `applyPaperTransformDirect`, `selectionTransformAndCrop` bindings, `textInteractionHelpers` bindings. |
+| **120Hz Gestures & Sim Engine Bindings** | `L12416 – L16394` | `runCanvasTouchAndWheelEffect` (`L12416`), `simAttachAndRegistration`, `createOrActivateForceSim`, `executeForceSimAction`, `executeAtomSimAction`, `createCircuitCompletionController` (`L15221`), `runSimCanvasLoopEffect` (`L15435`), `runLiveTvReceiverEffect`, `nodeAndOverlayHelpers`. |
+| **Pointer, Lasso, Shortcuts & OCR/AI Bindings** | `L16395 – L18236` | `createCanvasPointerDownHandler` (`L16395`), `createFinalizeLassoSelection`, `createCanvasPointerMoveHandler`, `createCanvasPointerUpHandler`, `handleEditorKeyboardShortcuts` (`L17247`), `lassoOcrAndMathHandlers`, `createImportFilesAsDocument`. |
+| **Top-Level View Composition & Modals JSX** | `L18237 – L18728` | `<EditorNavHeader />` (`L18237`), `<LibraryWorkspaceView />` (`L18241`), `<EditorTopToolbar />` (`L18244`), `<LazyShapeLibraryPanel />`, `<LazySimulationHostPanel />` (`L18365`), `<EditorPagesWorkspace />` (`L18495`), lazy modals & `<FullscreenLaserCanvas />`. |
 
 ---
 
-## 🏛️ 2. Πίνακας Πλοήγησης Domains & Αρχείων
+## 🏛️ 2. Πίνακας Πλοήγησης Domains & Αρχείων (Waves 1–5 Modular Architecture)
 
-| Domain / Φάκελος | Chunk / Loading | Βασικά Αρχεία & Αρμοδιότητες |
-| :--- | :--- | :--- |
-| **`src/simulations/`** | `feature-simulations` | Πυρήνας προσομοιώσεων (`core/`, `registry/`, `ui/`) + Modules: `circuits/`, `gravity/`, `heat/`, `mechanics/pendulum/`. |
-| **`src/features/admin/`** | `feature-admin` (lazy) | `AdminPortal`, `AdminDashboard`, `AdminUsersTable`, `AdminPlansView`, `AdminFirebaseBillingView`, `AdminUsageCharts`, `AdminOcrAnalyticsView`, `AdminPerformanceView`, `AdminTrafficView`. |
-| **`src/features/plans/`** | Core | `types.ts`, `quotaLogic.ts`, `plansService.ts`, `components/LiquidUpgradeModal.tsx` (`ULTRA`, `PLUS`, `FREE`, Guest). |
-| **`src/features/library/`** | Core | `RecentlyOpenedStrip.tsx`, `LibraryDeleteModal.tsx`, `FolderEditModal.tsx`, `constants/folderPresets.tsx`. |
-| **`src/services/storage/`** | Core | `indexedDb.ts` (singleton IDB), `firestoreSync.ts` (chunk diffing), `localAndIdbSync.ts`, `storageCleaners.ts` (240Hz lossless compaction), `publicShowcaseLogic.ts`, `publicShowcaseSync.ts`. |
-| **`src/stem-engines/`** | Core | `ocr/OcrPrompts.ts`, `chemistry/periodicTableData.ts`, `math/physicsEquationsLibrary.ts`, `ui/LassoOcrButtons.tsx`, `ui/OcrHoverPreviewCard.tsx`. |
-| **`src/canvas-tools/`** | Core | `palette/colorPresets.ts`, `tools/toolCatalog.ts`, `geometry/index.ts`. |
-| **`src/components/`** | Core | `LandingPage.tsx`, `LibraryAmbientArcDial.tsx`, `LibraryNoteMiniThumb.tsx`, `PageHeatSimsThumbCanvas.tsx`, `RichHoverTooltip.tsx`, `ShapeBooleanDropdown.tsx`, `ShapeSliceDropdown.tsx`, `WarmStudioToggle.tsx`, `AdminPerfPill.tsx`, `modals/` (`NativeShareSheetModal`, `WaveDiagramChoiceModal`). |
-| **`src/utils/`** | Core | `geometryAndAlgorithms.ts` (Gemini 7-model chain + geometry), `googleDrivePdfSync.ts` (PDF/Live PDF/Drive Sync), `liveTvSync.ts`, `extrude3DRenderer.ts`, `goodnotesParser.ts`, `pdfAndImageImporter.ts`, `interactiveAngleTool.ts`, `shapeBooleanOps.ts`, `shapeSliceOps.ts`, `notebookStorageSize.ts`, `perfTelemetry.ts`, `libraryUiHelpers.ts`, `simBenchmarkHud.ts` *(+ 11 `*Seed.ts` backward-compatibility forwarding shims προς `src/data/seeds/`)*. |
-| **`src/data/`** | `data-seeds` (lazy) | `seedIds.ts` (lightweight IDs, `-888.7 KB` gzip boot), `seeds/` (11 εκπαιδευτικά τετράδια), `vectors/` (`physics`, `chemistry`, `biology`, `geography`, `dimotiko` Native SVGs), `mindMapsCatalog.ts` (1.154 WebP), `stickersCatalog.ts` (incl. `public/sketches/springs/`), `stickFiguresSvg.ts`. |
-| **`functions/src/`** | Cloud Functions (`europe-west1`) | `index.ts`: Drive OAuth token refresh (`exchangeDriveAuthCode`, `getFreshDriveAccessToken`) & `getAdminFirebaseUsageStats` (Cloud Monitoring Firestore, Hosting Storage GB, Functions, cross-project Gemini API). |
-| **Root Config & Rules** | Deploy | `firestore.rules` (security rules, `app_plans`, `public_showcase_*`, `daily_traffic` incl. `ocrApi1Count/2/CustomKey`), `firebase.json`, `vite.config.ts`, `index.html`. |
+### 2.1 Canvas Engine, Pointer, Selection & Text (`src/canvas-tools/`)
+| Αρχείο | Γραμμές | Αρμοδιότητα |
+| :--- | :---: | :--- |
+| `renderer/drawStrokeOnContext.ts` | `1.106` | 2D stroke/shape renderer (συμπαγή/διακεκομμένα, 3D, `twist: 888`, βέλη, κυκλώματα, ελατήρια). |
+| `renderer/renderStaticScene.ts` | `1.885` | Κύριος static scene renderer όλων των σελίδων (χαρτί, layers, εικόνες, strokes, `angleMarks`, heat/gravity overlays). |
+| `pointer/handleCanvasPointerDown.ts` | `3.409` | 120Hz pointer-down router (Apple Pencil, Lasso, Nodes 1000%, Sim handles, Angles, Ruler, Eraser). |
+| `pointer/finalizeLassoSelection.ts` | `851` | Κλείσιμο επιλογής Lasso / Rect-Lasso / Magnetic Lasso (strokes, images, texts, sims). |
+| `pointer/handleCanvasPointerMove.ts` | `6.016` | 120Hz pointer-move hot path (0 React re-renders στο drawing, Bézier/parallel node snap, incline-peak drag, spring/pendulum drag). |
+| `pointer/handleCanvasPointerUp.ts` | `2.114` | Ολοκλήρωση stroke/shape/drag, shape recognition, auto-arrowhead weld & Undo snapshot commit. |
+| `nodes/nodeAndOverlayHelpers.ts` | `2.190` | Live overlay ink, `computeHoverAddNodePoint`, `insertNodeAtHoverPreview`, `drawParallelSnapGuidesOverlay`, `handleToggleNodeBezier`, `handleDeleteSingleNode`, `drawSmartAlignmentGuidesForBox`, `eraseAtPoints`, `tryMatchManualArrowheadOnLine`. |
+| `selection/selectionTransformAndCrop.ts` | `1.639` | `handleDuplicateSelected`, `handleMirrorSelected`, `handleAlignSelected`, `applyTightLassoCropToImage`, `applySideEdgeCropToImage`, `pasteFromInternalClipboard`, `toggleFillStyleToSelection`. |
+| `selection/handleZOrderSelected.ts` | `390` | Z-Order (μπροστά/πίσω ±1 επίπεδο & άκρα) για strokes, images, texts & heat objects. |
+| `selection/applyColorToSelection.ts` | `402` | Άμεση αλλαγή χρώματος/πάχους/στυλ σε επιλεγμένα σχήματα, κείμενα ή active stroke. |
+| `selection/convertSelectedStrokesToPolygon.ts` | `422` | Ένωση επιλεγμένων ευθειών σε κλειστό πολύγωνο με intersection corner snapping. |
+| `hitTest/canvasHitTestHelpers.ts` | `1.207` | `isPointNearStroke`, `getSelectionBounds`, `isClientPointInLassoSelection`, `findSelectableObjectAtPagePoint`, `isClientPointOnSelectableOrLasso`. |
+| `gestures/canvasTouchAndWheelEffect.ts` | `694` | 120Hz 2-finger pinch-to-zoom & pan, 1-finger outside-page scroll & trackpad wheel handler. |
+| `geometry/computeParallelNodeSnap.ts` | `497` | Μαγνητικό snap παραλληλίας/συμμετρίας κορυφών (`ParallelSnapGuide`). |
+| `text/textInteractionHelpers.tsx` | `876` | `renderSvgPageTextsPreview`, `applyTextDragMove`, `getTextCaretAndWordAtPoint`. |
+| `palette/colorPresets.ts` & `tools/toolCatalog.ts` | Core | Χρωματικές παλέτες Warm Studio & μεταδεδομένα εργαλείων. |
+
+### 2.2 Προσομοιώσεις Φυσικής & Χημείας (`src/simulations/`)
+| Αρχείο / Φάκελος | Γραμμές / Loading | Αρμοδιότητα |
+| :--- | :---: | :--- |
+| `engine/simCanvasLoopEffect.ts` | `1.746` | Κύριος `simCanvas` RAF βρόχος με `0.00 ms / 0 RAF` idle pause & viewport culling. |
+| `engine/simAttachAndRegistration.ts` | `2.045` | Εκκρεμές/Κεκλιμένο/Δυνάμεις/Άτομο/Ελατήρια Lasso registration, Periodic Table assignment & Ruler readout. |
+| `modules/circuits/circuitCompletionController.ts` | `2.458` | Αυτόματη ολοκλήρωση/ευθυγράμμιση κυκλωμάτων & μετατροπή εικονιστικού ↔ σχηματικού. |
+| `modules/circuits/` (`circuitEngine.ts`, `CircuitControlPanel.tsx`) | Lazy Panel (`13,9 kB`) | `O(1)` LRU Kirchhoff solver, `m.active` (`V_πηγής`), `bulb-bridge`, UI control panel. |
+| `modules/springs/renderSpringOverlay.ts` | `1.725` | 60/120fps overlay Α.Α.Τ., Hooke, σταθμών, χάρακα & live διαγραμμάτων `x(t), v(t), a(t), F-Δl`. |
+| `modules/forces/` (`renderForceOverlay.ts`, `forceSimActions.ts`, `createOrActivateForceSim.ts`) | `1.700` / `779` / `500` | Δυνάμεις (Ανάλυση, Σύνθεση, Κεκλιμένο ανοιχτό `∠` / κλειστό, Εκκρεμές) overlays & actions. |
+| `modules/atoms/` (`renderAtomOverlay.ts`, `atomSimActions.ts`) | `2.322` / `914` | Bohr τροχιές, Lewis/Hund δεσμοί, στοιχειομετρία αντιδράσεων & 3D μόρια. |
+| `modules/gravity/` (`lazyGravityEngine.ts`, `GravityLabEngine`, `GravityControlPanel`) | **Lazy (`21,9 kB` + `14,4 kB`)** | OBB κεκλιμένο (`getOrientedHalfExtents`), symplectic physics step, inline `u₀`. |
+| `modules/heat/` (`heatPhysicsEngine`, `HeatRenderer`, `HeatControlPanel`, modals) | **Lazy (`12,8 kB` + modals)** | Θερμότητα & αλλαγές φάσης νερού/υγρών, γραφήματα `T(t)`. |
+| `core/`, `registry/`, `mechanics/pendulum/`, `ui/` | Core | `StopwatchWidget`, `FullscreenLaserCanvas`, `SimulationObjectRibbon`, `pendulumPhysics`. |
+
+### 2.3 UI Views, Lazy Panels, Βιβλιοθήκη & Shortcuts (`src/components/`, `src/features/`, `src/hooks/`)
+| Αρχείο / Φάκελος | Γραμμές / Loading | Αρμοδιότητα |
+| :--- | :---: | :--- |
+| `src/features/library/LibraryWorkspaceView.tsx` | `4.205` | Ολόκληρη η Βιβλιοθήκη (Sidebar GPU FLIP, 0-CLS Recents, Φάκελοι, Grid/List, έξυπνος Κάδος drag-drop, `+ Νέος Φάκελος` modal). |
+| `src/features/library/components/` | Core | `RecentlyOpenedStrip.tsx` (`336` γρ., 0-CLS synchronized reveal), `LibraryFolderTreeSidebar.tsx`, `FolderEditModal.tsx` (Create & Edit modes), `LibraryDeleteModal.tsx`. |
+| `src/components/workspace/EditorPagesWorkspace.tsx` | `4.126` | Multi-page A4/PDF canvas stack, pull-to-add-page peeks, text/image overlays & page scrubber. |
+| `src/components/toolbar/EditorTopToolbar.tsx` | `3.662` | Live PDF bar, Goodnotes pill toolbar, thickness/color/fill popovers & contextual sub-bars. |
+| `src/components/header/EditorNavHeader.tsx` | `1.448` | Sticky navy top bar, document tabs, undo/redo, zoom, Live TV/PDF & Google Drive/Profile dropdown. |
+| `src/components/panels/SimulationHostPanel.tsx` | `2.687` (**Lazy `62,5 kB`**) | Πλωτό παράθυρο προσομοιώσεων (φορτώνεται μόνο όταν ανοίξει το `Sim`). |
+| `src/components/panels/ShapeLibraryPanel.tsx` | `1.942` (**Lazy `45,7 kB`**) | Συλλογή Εικόνων, Σκίτσων, Mind Maps, Stickers & Custom Shapes. |
+| `src/components/panels/` & `modals/` (Lazy) | **Lazy chunks** | `LayersFloatingPanel` (`14,5 kB`), `PeriodicTableWindow` (`7,3 kB`), `PageThumbnailsModal` (`6,4 kB`), `MathLatexModal` (`11,0 kB`), `AiAnimateStudioModal` (`6,4 kB`), `PageSettingsModal` (`16,3 kB`), `LandingPage` (`67,5 kB`), `AuthModal`. |
+| `src/hooks/handleEditorKeyboardShortcuts.ts` | `1.089` | EN/GR shortcuts (`X/Χ` Close, `P/E/O/L/F/S/C/N/I/R/H/T/G/A/B`, `BB/RR/GG/CC` double-tap colors, Micro-Nudge, Copy/Paste/Undo/Redo). |
+| `src/features/admin/` (`feature-admin`) | **Lazy (`158,7 kB`)** | `AdminPortal`, `AdminDashboard`, `AdminPlansView`, `AdminUsersTable`, `AdminFirebaseBillingView`, `AdminUsageCharts`, `AdminOcrAnalyticsView`, `AdminPerformanceView` (+ 30d Daily Usage Log). |
+| `src/features/plans/` | Core | `ULTRA`, `PLUS`, `FREE`, custom plans, Guest Mode & `LiquidUpgradeModal.tsx`. |
+
+### 2.4 STEM Engines, Services, Utilities, Data & Cloud (`src/stem-engines/`, `src/services/`, `src/utils/`, `src/data/`, `functions/`)
+| Αρχείο / Φάκελος | Γραμμές / Loading | Αρμοδιότητα |
+| :--- | :---: | :--- |
+| `src/stem-engines/ocr/lassoOcrAndMathHandlers.ts` | `2.642` | Calligraphic, Code, Math, Chem, 3D Molecule OCR, Math/Wave Graphs, Shape Library save & AI Animate trigger. |
+| `src/stem-engines/mathGraphs/oscillationAndGraphPlotter.ts` | `8.270` (**Lazy `127,7 kB`**) | Σχεδίαση διαγραμμάτων Φυσικής/Μαθηματικών, ταλαντώσεων, κυμάτων & αερίων (`lazyMathGraphs.ts`). |
+| `src/stem-engines/ai/smartSketchAnimator.ts` | `1.627` (**Lazy `28,2 kB`**) | AI Sketch Animator + lazy `AiAnimatedImageOverlay` (`4,6 kB`). |
+| `src/services/storage/` | Core | `authBootstrapEffect.ts` (`381`), `cloudFirestoreSyncEffect.ts` (`1.003`), `publicShowcaseSyncEffect.ts` (`228`), `indexedDb.ts`, `firestoreSync.ts` (chunk diffing), `localAndIdbSync.ts` (`RECENT_SHELF_CACHE_KEY` top-6 sort), `storageCleaners.ts`, `publicShowcaseLogic.ts`, `publicShowcaseSync.ts`. |
+| `src/services/drive/` | Core + Lazy PDF | `performDrivePdfSync.ts` (`391`), `performAllNotebooksDrivePdfSync.ts` (`309`), `handleSyncFolderTreeToGoogleDrive.ts` (`505`). |
+| `src/services/liveTv/` & `import/` | Core + Lazy | `liveTvReceiverEffect.ts` (`287`, lazy `liveTvSync.ts` `16,8 kB`), `importFilesAsDocument.ts` (`328`, lazy `goodnotesParser` / `pdfAndImageImporter`). |
+| `src/utils/geometryAndAlgorithms.ts` | `8.536` (`-53,6%`) | 7-model Gemini Vision chain, **protected `textOCR` prompt** (`transcribeHandwrittenStrokesWithGemini`), vector geometry & shape recognition. |
+| `src/utils/featureUsageTracker.ts` | `290` | 30-day rolling local-only Daily Feature Usage Log (`window.__explainboardsUsageReport()`). |
+| `src/utils/` (υπόλοιπα) | Core / Lazy | `simBenchmarkEffect.ts` (`395`), `lazyPdfAndDrive.ts`, lazy `googleDrivePdfSync.ts` (`109,5 kB`), `extrude3DRenderer.ts`, `interactiveAngleTool.ts`, `shapeBooleanOps.ts`, `shapeSliceOps.ts`, `perfTelemetry.ts`, `libraryUiHelpers.ts`. |
+| `src/data/` | **Lazy chunks** | `seedIds.ts` + lazy `seeds/` (`1,34 MB`), `vectors/`, lazy `mindMapsCatalog.ts` (`1,04 MB`), lazy `stickersCatalog.ts` (`411,7 kB`), lazy `bannerFramesCatalog.ts` (`33,7 kB`). |
+| `functions/src/index.ts` & `firestore.rules` | Cloud (`europe-west1`) | Drive OAuth refresh, Cloud Monitoring Firebase/Gemini stats & Firestore security rules. |
 
 ---
 
-## 🧩 3. Αναλυτικό Ευρετήριο ανά Έκδοση & Domain
+## 🧩 3. Ιστορικό Βασικών Εκδόσεων
 
-### 3.1 Precision Nodes, Open/Blockless Incline & GPU FLIP Library (`v1.1.5`)
-- **Precision Nodes (`src/App.tsx`):** Zoom ακριβείας έως `1000%`, σταθερού screen-space μεγέθους handles με ασφαλή hit-priority, Retina Liquid Glass DOM κουμπιά (0 blur), έξυπνη collision-free τοποθέτηση κάψουλας, μαγνητικό κόκκινο `+` στο μέσο ευθύγραμμων τμημάτων, κλείδωμα μεσοκαθέτου, ανεξάρτητα vs συμμετρικά Bézier handles (`⇄` toggle / `Shift`).
-- **Ευέλικτο Κεκλιμένο Επίπεδο (`src/App.tsx`, `src/utils/googleDrivePdfSync.ts`):** Αναγνώριση ανοιχτής γωνίας `∠` (2 ευθείες ή 1 polyline) και κλειστών τριγώνων, με ή χωρίς σώμα (αυτόματη δημιουργία `incline-block` αν λείπει, αναγνώριση rotated polygons/quads και διατήρηση `tCenter` αν υπάρχει), διατήρηση ανοιχτής μορφής `twist: 888` σε render, `incline-peak` drag & PDF export, 100% Undo.
-- **Library Sidebar & Rules (`src/App.tsx`, `firestore.rules`):** GPU FLIP `scaleX` push/pull animation sidebar χωρίς end-snap jump, στενότερες κάρτες φακέλων (έως 6 στήλες desktop), και `ocrApi1Count`/`ocrApi2Count`/`ocrCustomKeyCount` στο `daily_traffic`.
-
-### 3.2 Animated Library Backgrounds & Profile Polish (`v1.1.3`)
-- **`src/components/LibraryAmbientArcDial.tsx` & `src/index.css`:** 3 επιλογές φόντου Βιβλιοθήκης (`localStorage`: `bestnotes_library_bg_effect_v1`): **`arcs` (Δακτύλιοι)** — Pure-CSS GPU-only (`0% JS / 0 RAF`) με δυναμική τρίχρωμη παλέτα ανά φάκελο; **`plexus` (Κόμβοι)** — 3D προοπτικό ελαστικό πλέγμα (`30×19` desktop / `18×14` mobile, 0 allocations/frame, 30fps cap); **`off`**. Πλήρες unmount εκτός Βιβλιοθήκης.
-- **User Profile Dropdown (`src/App.tsx`):** Google Login avatar (`photoURL` + `referrerPolicy="no-referrer"` + fallback), `Αλλαγή Λογαριασμού` κάτω από `Logout`, επιλογέας `Κινούμενο Φόντο`.
-
-### 3.3 Plans, Public Showcase, Admin Panel & Firebase Cost Optimization (`v1.1.2`)
-- **`src/features/plans/`:** `ULTRA` / `PLUS` / `FREE` + custom plans (`app_plans/{planId}`), Guest Mode (1 αρχείο / 3 σελίδες / 0 AI / no save), `LiquidUpgradeModal.tsx`.
-- **`src/services/storage/publicShowcaseLogic.ts` & `publicShowcaseSync.ts`:** Δημόσιος read-only φάκελος **`Σημειώσεις`**, 8-note Admin auto-seed, sandbox reset, IndexedDB cache.
-- **`src/features/admin/` (`feature-admin`):** `AdminPlansView`, `AdminUsersTable` (plan switcher), `AdminFirebaseBillingView`, `AdminUsageCharts` (7d Firebase Build SVG charts + cross-project Gemini API `FreiderikosK` + Hosting Storage 10 GB), `AdminOcrAnalyticsView` (`1.100 RPD` stacked bar: 80 Flash + 1.020 Lite), `AdminPerformanceView`.
-- **Sync & Hosting:** `persistentLocalCache`, `10s` idle debounce, chunk-level diffing, WebRTC-first Live TV, μοναδικό Hosting site (`explainboards.web.app`, `€0,00/μήνα`).
-
-### 3.4 Pathfinder, Slice, Hover Animations, Interactive Angles & Simulations (`v1.02 – v1.1.2`)
-- **`src/components/RichHoverTooltip.tsx` & `src/stem-engines/ui/OcrHoverPreviewCard.tsx`:** Pure CSS `@keyframes` (`0% CPU` σε idle) Photoshop-style live SVG hover animations σε όλη τη μπάρα εργαλείων & OCR μενού.
-- **`ShapeBooleanDropdown.tsx` / `shapeBooleanOps.ts` & `ShapeSliceDropdown.tsx` / `shapeSliceOps.ts`:** Pathfinder (`Συνδυασμός ▾`: Ένωση, Τομή, Αφαίρεση, Εκτός Τομής, Τεμαχισμός με `twist: 888`) & `✂️ Κόψιμο ▾` (Μαχαίρι, `¼+¾`, Ίσα Κομμάτια, Κλειστά / Μόνο περίγραμμα).
-- **`src/utils/interactiveAngleTool.ts`:** Διπλό κλικ/tap σε κορυφή → μόνιμη πράσινη γωνία (`page.angleMarks`, `1°..180°`, snap `±0.85°` στις `30°/45°/60°/90°/120°`, 100% Undo).
-- **`src/simulations/modules/gravity/`:** `GravityLabEngine`, `gravityGeometry` (`getOrientedHalfExtents` OBB), `gravitySceneBuilder`, `gravityPhysicsStep` (symplectic sub-stepping, guide rail, smooth `45° ↔ 0°` rotation), `gravityRenderer`, `GravityControlPanel` (inline edit `u₀`).
-- **`src/simulations/modules/circuits/`:** `circuitEngine` (`O(1)` LRU Kirchhoff cache, `m.active` για `V_πηγής`, `bulb-bridge`), `circuitHelpers`, `CircuitControlPanel`, `CircuitSimulationModule`.
-- **`src/simulations/modules/heat/`:** `heatPhysicsEngine`, `HeatRenderer`, `useHeatSimulation`, `HeatControlPanel`, `HeatLiquidConfigModal`, `HeatGraphChoiceModal`, `HeatSketchRecognizer`.
-- **`src/simulations/modules/mechanics/pendulum/` & `ui/`:** `pendulumPhysics`, `PendulumModule`, `StopwatchWidget` (`1x/2x/5x`), `FullscreenLaserCanvas`, `SimulationObjectRibbon`.
+- **`v1.2.0 — coderRstructure` (28/11/2026):** 5-Wave domain decomposition (`src/App.tsx`: `79.140 → 18.728` γρ. `-76,3%`, `geometryAndAlgorithms.ts`: `18.417 → 8.536` γρ. `-53,6%`), 39+ νέα domain modules, lazy-loading βαριών panels/engines (`SimulationHostPanel`, `ShapeLibraryPanel`, `oscillationAndGraphPlotter`, `smartSketchAnimator`, `GravityLabEngine`, `googleDrivePdfSync`, `liveTvSync`, modals), 30d Daily Feature Usage Log, 0-CLS συγχρονισμένα «Πρόσφατα Ανοιγμένα», έξυπνος Κάδος drag-drop (κρυφός όταν άδειος), `+ Νέος Φάκελος` create modal, tangent `Sim` tooltip, και συντόμευση **`X / Χ`** (Close αρχείου).
+- **`v1.1.5 — precisionNodes & inclineFlex` (26/11/2026):** Κόμβοι ακριβείας `1000%` zoom, Retina Liquid Glass DOM κουμπιά, συμμετρικά Bézier (`⇄`/`Shift`), ανοιχτό `∠` & blockless Κεκλιμένο (`twist: 888`), GPU FLIP Library sidebar.
+- **`v1.1.3 — animatedBackground`:** Δυναμικά φόντα Βιβλιοθήκης (`Δακτύλιοι` / `Κόμβοι` / `OFF`) & Google Profile Avatar.
+- **`v1.1.2 — adminPanelRefresh & buttonHoverAnimations`:** Σύστημα Πλάνων (`ULTRA`/`PLUS`/`FREE`/Guest), Δημόσιος φάκελος `Σημειώσεις`, 7-model Gemini chain (`1.100 RPD`), `-90–95%` Firestore cost optimization (`€0,00/μήνα` Hosting), Photoshop-style pure-CSS hover animations, Pathfinder Boolean & Slice, μόνιμες πράσινες γωνίες (`angleMarks`), modular `GravityLabEngine`.
