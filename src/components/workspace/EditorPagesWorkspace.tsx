@@ -464,7 +464,7 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                             </button>
                             <button
                               onClick={() => deletePageAtIndex(pageIdx)}
-                              className="px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-[10px] font-semibold text-rose-600 shadow-2xs cursor-pointer"
+                              className="px-2 py-0.5 rounded-lg bg-white/90 hover:bg-rose-100 border border-slate-300 hover:border-rose-300 text-[10px] font-semibold text-slate-700 hover:text-rose-600 shadow-2xs transition-colors cursor-pointer"
                               title="Διαγραφή αυτής της σελίδας"
                             >
                               Διαγραφή
