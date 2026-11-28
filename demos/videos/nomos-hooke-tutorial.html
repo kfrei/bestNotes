@@ -1968,28 +1968,8 @@
         ctx.scale(fitScale, fitScale);
         ctx.translate(-centerX, -baseY);
 
-        // 1. Soft Feathered Smoky Backdrop Cloud (exact optical contrast cushion as reference screenshot, NO box!)
-        const padX = 38;
-        const pillW = totalW + padX * 2;
-        const pillH = 56;
-        const pillX = centerX - pillW / 2;
-        const pillY = baseY - 39;
-
-        ctx.save();
-        const bgGrad = ctx.createRadialGradient(
-          centerX, baseY - 11, 10,
-          centerX, baseY - 11, Math.max(190, pillW * 0.58)
-        );
-        bgGrad.addColorStop(0, 'rgba(15, 23, 42, 0.48)');
-        bgGrad.addColorStop(0.66, 'rgba(15, 23, 42, 0.30)');
-        bgGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
-        ctx.fillStyle = bgGrad;
-        ctx.beginPath();
-        ctx.roundRect(pillX - 28, pillY - 12, pillW + 56, pillH + 24, 30);
-        ctx.fill();
-        ctx.restore();
-
-        // 2. Render Words: Crisp Dark Contour + Soft Drop Shadow + Pure White / Warm Orange Active Word!
+        // Pure Floating Letters (NO background pill/ellipse!):
+        // Crisp Black Contour + Subtle Soft Grey Shadow + Pure White / Warm Orange Active Word!
         let curX = centerX - totalW / 2;
         const activeOrangeGrad = ctx.createLinearGradient(0, baseY - 28, 0, baseY + 4);
         activeOrangeGrad.addColorStop(0, '#fbbf24');
@@ -2012,13 +1992,13 @@
             ctx.translate(-wCx, -wCy);
           }
 
-          // Pass A: Soft feathered shadow + smooth dark outline
-          ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
-          ctx.shadowBlur = 10;
+          // Pass A: Thin subtle soft grey drop-shadow + crisp black outline
+          ctx.shadowColor = 'rgba(15, 23, 42, 0.32)';
+          ctx.shadowBlur = 5.5;
           ctx.shadowOffsetX = 0;
-          ctx.shadowOffsetY = 2.5;
-          ctx.strokeStyle = 'rgba(15, 23, 42, 0.90)';
-          ctx.lineWidth = 4.6;
+          ctx.shadowOffsetY = 2.0;
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 4.4;
           ctx.lineJoin = 'round';
           ctx.miterLimit = 2;
           ctx.strokeText(w.text, curX, baseY);
