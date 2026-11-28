@@ -375,12 +375,9 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
       const showSpringOscGuides =
         !isSettlingToEq &&
         (isSpringSimulating ||
-          Boolean(activeSpringSim) ||
           (showSimulationPanel && simActiveCategory === 'springs') ||
           draggingSpringMassRef.current?.simId === activeSpringSim.id ||
-          draggingSpringAmpHandleRef.current?.simId === activeSpringSim.id ||
-          (activeSpringSim.initialPhaseMode !== 'eq' &&
-            activeSpringSim.initialPhaseMode !== 'eqDown'));
+          draggingSpringAmpHandleRef.current?.simId === activeSpringSim.id);
 
       // 6B-0. Faint Grey Position Scale & Draggable Position Pointer Arrow (αχνή γκρι κλίμακα θέσης με βελάκι δείκτη) on the left of the mass block!
       if (showSpringOscGuides && activeSpringSim.showAmplitudeLines) {
