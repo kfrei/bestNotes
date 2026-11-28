@@ -164,36 +164,42 @@ export function stepGravityScene(
         let ny = bestNy;
 
         // If hitting an open free track tip (no connected neighbor segment) while moving nearly
-        // parallel to the track (launching off or re-entering a quarter-circle/ramp tip), use the
-        // true flat surface normal of the segment instead of the rounded endpoint cap normal!
+        // parallel to the track OR near the upper open tip of a steep wall/bowl (e.g. turning point
+        // where speed -> 0), use the true flat surface normal of the segment instead of the rounded
+        // endpoint cap normal so the ball NEVER gets trapped perched on top of a vertical track tip!
         const speedBeforeHit = Math.hypot(b.vx, b.vy);
-        if (
-          bestSegIdx >= 0 &&
-          (bestSegT <= 1e-4 || bestSegT >= 1 - 1e-4) &&
-          speedBeforeHit > 1e-3 &&
-          Math.abs(b.vx * bestSegTx + b.vy * bestSegTy) >= 0.65 * speedBeforeHit
-        ) {
-          let isConnectedJoint = false;
-          for (let sj = 0; sj < segments.length; sj++) {
-            if (sj === bestSegIdx) continue;
-            const other = segments[sj];
-            if (
-              Math.hypot(other.ax - bestClosestX, other.ay - bestClosestY) <= 4.5 ||
-              Math.hypot(other.bx - bestClosestX, other.by - bestClosestY) <= 4.5
-            ) {
-              isConnectedJoint = true;
-              break;
+        if (bestSegIdx >= 0 && (bestSegT <= 1e-4 || bestSegT >= 1 - 1e-4)) {
+          const hitSeg = segments[bestSegIdx];
+          const isUpperOpenTip =
+            Math.abs(bestSegTy) >= 0.45 &&
+            ((bestSegT <= 1e-4 && hitSeg.ay < hitSeg.by) ||
+              (bestSegT >= 1 - 1e-4 && hitSeg.by < hitSeg.ay));
+          const isParallelToTip =
+            speedBeforeHit > 1e-3 &&
+            Math.abs(b.vx * bestSegTx + b.vy * bestSegTy) >= 0.65 * speedBeforeHit;
+          if (isParallelToTip || isUpperOpenTip) {
+            let isConnectedJoint = false;
+            for (let sj = 0; sj < segments.length; sj++) {
+              if (sj === bestSegIdx) continue;
+              const other = segments[sj];
+              if (
+                Math.hypot(other.ax - bestClosestX, other.ay - bestClosestY) <= 4.5 ||
+                Math.hypot(other.bx - bestClosestX, other.by - bestClosestY) <= 4.5
+              ) {
+                isConnectedJoint = true;
+                break;
+              }
             }
-          }
-          if (!isConnectedJoint) {
-            let sNx = -bestSegTy;
-            let sNy = bestSegTx;
-            if (sNx * bestNx + sNy * bestNy < 0) {
-              sNx = -sNx;
-              sNy = -sNy;
+            if (!isConnectedJoint) {
+              let sNx = -bestSegTy;
+              let sNy = bestSegTx;
+              if (sNx * bestNx + sNy * bestNy < 0) {
+                sNx = -sNx;
+                sNy = -sNy;
+              }
+              nx = sNx;
+              ny = sNy;
             }
-            nx = sNx;
-            ny = sNy;
           }
         }
 
@@ -318,6 +324,10 @@ export function stepGravityScene(
       //     smoothly (e.g. steep ramp -> horizontal upper shelf or upper shelf -> downward ramp)
       //     without launching into the air, preserving exact mechanical energy!
       if (config.guideRailEnabled && wasTrackedOnRail && !hitAnySegment && segments.length > 0) {
+        // First check if the absolute nearest point on the track is an open free track tip;
+        // if so, never yank the ball backward onto a deeper segment below the tip!
+        let nearestAnyDist = Infinity;
+        let nearestIsOpenTip = false;
         let bestDist = Infinity;
         let bestNx = 0;
         let bestNy = 0;
@@ -336,34 +346,53 @@ export function stepGravityScene(
           const dy = b.cy - closestY;
           const dist = Math.hypot(dx, dy);
           const rContact = r + (seg.halfWidth ?? 1.5);
-          if (dist > 1e-5 && dist <= rContact + 14 && dist < bestDist) {
-            // Never hook/wrap a ball around an open free track tip (e.g. top of a quarter-circle
-            // or launch ramp end): if closest point is an endpoint with no connected neighbor segment,
-            // let the ball launch cleanly into free flight!
-            if (t <= 1e-4 || t >= 1 - 1e-4) {
-              let isConnectedJoint = false;
-              for (let sj = 0; sj < segments.length; sj++) {
-                if (sj === si) continue;
-                const other = segments[sj];
-                if (
-                  Math.hypot(other.ax - closestX, other.ay - closestY) <= 4.5 ||
-                  Math.hypot(other.bx - closestX, other.by - closestY) <= 4.5
-                ) {
-                  isConnectedJoint = true;
-                  break;
-                }
+          if (dist <= 1e-5) continue;
+
+          const isEndpoint = t <= 1e-4 || t >= 1 - 1e-4;
+          let isConnectedJoint = !isEndpoint;
+          if (isEndpoint && dist <= rContact + 14) {
+            isConnectedJoint = false;
+            for (let sj = 0; sj < segments.length; sj++) {
+              if (sj === si) continue;
+              const other = segments[sj];
+              if (
+                Math.hypot(other.ax - closestX, other.ay - closestY) <= 4.5 ||
+                Math.hypot(other.bx - closestX, other.by - closestY) <= 4.5
+              ) {
+                isConnectedJoint = true;
+                break;
               }
-              if (!isConnectedJoint) continue;
             }
+          }
+
+          if (dist < nearestAnyDist) {
+            nearestAnyDist = dist;
+            nearestIsOpenTip = isEndpoint && !isConnectedJoint;
+          }
+
+          if (dist <= rContact + 6 && dist < bestDist) {
+            if (!isConnectedJoint) continue;
             const nyCand = dy / dist;
-            // Only hug upper track floors/shelves (convex ramp-to-shelf corners, NOT vertical walls or overhead loop ceilings!)
-            if (nyCand < -0.35) {
+            // Verify the segment ITSELF is a traversable slope/shelf (NOT a near-vertical wall whose
+            // lower joint merely lies below the ball, which would otherwise yank the ball down into the wall!)
+            const segLen = Math.sqrt(lenSq);
+            let sNx = -aby / segLen;
+            let sNy = abx / segLen;
+            if (sNx * dx + sNy * dy < 0) {
+              sNx = -sNx;
+              sNy = -sNy;
+            }
+            if (nyCand < -0.35 && sNy < -0.35) {
               bestDist = dist;
               bestNx = dx / dist;
               bestNy = nyCand;
               bestRContact = rContact;
             }
           }
+        }
+
+        if (nearestIsOpenTip) {
+          bestDist = Infinity;
         }
 
         if (bestDist < Infinity) {
