@@ -46,3 +46,15 @@ description: Permanent project rules, deploy workflow, architecture invariants, 
 - Admin email: `freiderikoskostas@gmail.com` (`ADMIN_EMAIL`, always compared case-insensitively).
 - Subscription plans (`ULTRA`, `PLUS`, `FREE` + custom plans) are stored in Firestore `app_plans/{planId}`; user plan assignments live in `user_profiles/{uid}.planId` (Admin-writable only).
 - Public read-only demo folder (`Σημειώσεις`) lives in `public_showcase_meta/config` and `public_showcase_notebooks` (public read, Admin-only write; excluded from user file/MB quotas).
+
+## 9. Modular Architecture & Thin `src/App.tsx` Rule
+- **NEVER bloat `src/App.tsx`:** Keep `src/App.tsx` strictly as a thin state/wiring shell (never add new business logic, heavy handlers, physics, complex JSX, modals, or panels inline inside `src/App.tsx`).
+- **Place every change in its proper domain folder:**
+  - Feature screens & domain flows → `src/features/<domain>/`
+  - Reusable UI, modals, toolbars & floating panels → `src/components/<modals|panels|toolbar|canvas|icons>/`
+  - Lifecycle effects & shared React hooks → `src/hooks/`
+  - Interactive physics/chemistry/circuit simulations → `src/simulations/modules/<sim>/` or `src/simulations/engine/`
+  - Canvas pointer/selection/rendering/node tools → `src/canvas-tools/<pointer|renderer|selection|nodes>/`
+  - Cloud/Drive/IDB/Storage sync & persistence → `src/services/`
+  - Pure algorithms, math, AI helpers & utilities → `src/utils/`
+- **Create a new module for anything new:** Whenever a task introduces a new feature, modal, panel, tool, controller, or distinct sub-responsibility, **create a new dedicated module file** (and prefer `React.lazy` for heavy panels/modals) rather than appending to existing large files — wiring only minimal props/calls in `src/App.tsx` or the relevant parent controller.
