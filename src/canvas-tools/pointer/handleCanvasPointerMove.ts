@@ -2,6 +2,11 @@ import type { ParallelSnapGuide } from "../geometry/computeParallelNodeSnap";
 import React from "react";
 import { A4_GRID_STEP_PX, BezierPoint, NotePage, SpringSimConfig, StrokeObject, ToolType, getPageLogicalHeight, getPageLogicalWidth } from "../../types/note";
 import { adaptCircuitWiresOnComponentMove, adaptCircuitWiresOnScaleTransform, classifyCircuitStrokeKind, expandWholeCircuitStrokeIds, getCircuitComponentsWithTerminals, getCircuitWireRailSnapDelta, repairCircuitMeterStrokes } from "../../simulations";
+import {
+  SPRING_MASS_SHAPE_TYPES,
+  findBestPerpendicularSupportForSpring,
+  resolveFixedEndForMassAttachment,
+} from "../../simulations/modules/springs/springSupportGeometry";
 import { applyAngleArmMoveToStrokes, computeSnappedAngleArmPosition, getAngleGeometry } from "../../utils/interactiveAngleTool";
 import { computeFreehandKeyNodeIndices, computeInclinedPlaneBlockPoints, convertOpenStrokeToBezierSplinePoints, deformStrokeAtKeyNode, distance, isScribbleEraseGesture, recognizeAndSnapShape, recomputeAutoSmoothHandles, reverseBezierPointsExact, snapMagneticLassoPoint, tryMatchShadowCornerOnBox, tryMatchSphereEquatorOnCircle, weldFreehandEndpointsSmoothly } from "../../utils/geometryAndAlgorithms";
 import type { Notebook } from "../../types/note";
@@ -4026,86 +4031,56 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
           const hiddenOrLockedLayerIds = new Set(
             activePage.layers.filter((l) => !l.visible || l.locked).map((l) => l.id)
           );
-          const massShapeTypes = [
-            'hooked-weight',
-            'rectangle',
-            'ellipse',
-            'circle',
-            'parallelogram',
-            'trapezoid',
-            'triangle',
-            'cuboid',
-            'sphere',
-            'cylinder',
-          ];
+          const massShapeTypes = SPRING_MASS_SHAPE_TYPES;
 
-          // Spring-to-Ceiling/Floor/Wall Support Magnet (ONLY when dragged very close — <= 14px — to touching!)
+          // Spring-to-Ceiling/Floor/Wall Support Magnet (ONLY transverse/perpendicular walls/ceilings <= 14px!)
           if (draggedSt && draggedSt.shapeType === 'spring') {
             const spInfo = getSpringTerminalsAndWidthVec(draggedSt);
-            const candTerms: { key: 'start' | 'end'; x: number; y: number }[] = [
-              { key: 'start', x: spInfo.startTerm.x + rawDx, y: spInfo.startTerm.y + rawDy },
-              { key: 'end', x: spInfo.endTerm.x + rawDx, y: spInfo.endTerm.y + rawDy },
-            ];
-            const SUPPORT_SNAP_RADIUS = 14;
+            const movedStart = { x: spInfo.startTerm.x + rawDx, y: spInfo.startTerm.y + rawDy };
+            const movedEnd = { x: spInfo.endTerm.x + rawDx, y: spInfo.endTerm.y + rawDy };
+            const excludeIds = new Set<string>([draggedSt.id]);
             for (const other of activePage.strokes) {
               if (
-                other.id === draggedSt.id ||
                 hiddenOrLockedLayerIds.has(other.layerId) ||
                 other.attachedToSpringId === draggedSt.id ||
                 !other.isShape
               ) {
-                continue;
+                excludeIds.add(other.id);
               }
-              const isSupportLine =
-                other.shapeType === 'line' &&
-                !other.arrowStart &&
-                !other.arrowEnd &&
-                other.points.length >= 2 &&
-                !other.groupId?.startsWith('math-graph-grp-') &&
-                !other.groupId?.startsWith('wave-axes-');
-              if (!isSupportLine) continue;
-              const p0 = other.points[0];
-              const p1 = other.points[other.points.length - 1];
-              const sdx = p1.x - p0.x;
-              const sdy = p1.y - p0.y;
-              const segLenSq = sdx * sdx + sdy * sdy;
-              if (segLenSq < 40 * 40) continue;
-              for (const term of candTerms) {
-                const tRaw = ((term.x - p0.x) * sdx + (term.y - p0.y) * sdy) / segLenSq;
-                if (tRaw < -0.04 || tRaw > 1.04) continue;
-                const tClamped = Math.max(0, Math.min(1, tRaw));
-                const projX = p0.x + tClamped * sdx;
-                const projY = p0.y + tClamped * sdy;
-                const d = Math.hypot(term.x - projX, term.y - projY);
-                if (
-                  d <= SUPPORT_SNAP_RADIUS &&
-                  (!matchedPhysicsMagnet || d < matchedPhysicsMagnet.dist)
-                ) {
-                  matchedPhysicsMagnet = {
-                    kind: 'spring-to-support',
-                    springStrokeId: draggedSt.id,
-                    supportStrokeId: other.id,
-                    fixedEnd: term.key,
-                    targetX: projX,
-                    targetY: projY,
-                    snapDx: projX - term.x,
-                    snapDy: projY - term.y,
-                    dist: d,
-                  };
-                }
-              }
+            }
+            const supHit = findBestPerpendicularSupportForSpring(
+              movedStart,
+              movedEnd,
+              activePage.strokes,
+              excludeIds,
+              14
+            );
+            if (supHit) {
+              const term = supHit.fixedEnd === 'start' ? movedStart : movedEnd;
+              matchedPhysicsMagnet = {
+                kind: 'spring-to-support',
+                springStrokeId: draggedSt.id,
+                supportStrokeId: supHit.supportStrokeId,
+                fixedEnd: supHit.fixedEnd,
+                targetX: supHit.attachPt.x,
+                targetY: supHit.attachPt.y,
+                snapDx: supHit.attachPt.x - term.x,
+                snapDy: supHit.attachPt.y - term.y,
+                dist: supHit.dist,
+              };
             }
           }
 
           // STRICT EXPLICIT SIMULATIONS ONLY:
           // Never auto-create a Pendulum, Incline, Force Synthesis, or new Spring Sim while dragging static shapes!
-          // Only allow hanging/detaching extra weights or ruler pointer on an ALREADY registered SpringSimConfig!
+          // Only allow hanging/detaching extra weights or ruler pointer on an ALREADY registered SpringSimConfig
+          // (or attaching a mass to an unloaded spring while Sim -> Springs tab is open).
           if (
             draggedSt &&
             draggedSt.isShape &&
             massShapeTypes.includes(draggedSt.shapeType || '') &&
             !draggedSt.attachedToWeightId &&
-            !(activePage.springSims || []).some((sm) => sm.massStrokeId === draggedSt.id)
+            !getValidSpringSims(activePage).some((sm: any) => sm.massStrokeId === draggedSt.id)
           ) {
             const mb = getStrokeBounds(draggedSt);
             const mW = Math.max(16, mb.maxX - mb.minX);
@@ -4138,18 +4113,19 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
                     continue;
                   }
                   const spInfo = getSpringTerminalsAndWidthVec(other);
-                  let fixedEnd: 'start' | 'end' = other.springSupport?.fixedEnd || 'start';
-                  if (!other.springSupport?.fixedEnd) {
-                    const dStart = Math.hypot(
-                      spInfo.startTerm.x - candCx,
-                      spInfo.startTerm.y - candCy
-                    );
-                    const dEnd = Math.hypot(
-                      spInfo.endTerm.x - candCx,
-                      spInfo.endTerm.y - candCy
-                    );
-                    fixedEnd = dStart >= dEnd ? 'start' : 'end';
+                  const excludeForSupport = new Set<string>([other.id, draggedSt.id]);
+                  for (const stItem of activePage.strokes) {
+                    if (hiddenOrLockedLayerIds.has(stItem.layerId)) {
+                      excludeForSupport.add(stItem.id);
+                    }
                   }
+                  const { fixedEnd } = resolveFixedEndForMassAttachment(
+                    other,
+                    spInfo,
+                    { x: candCx, y: candCy },
+                    activePage.strokes,
+                    excludeForSupport
+                  );
                   const fixedPt = fixedEnd === 'start' ? spInfo.startTerm : spInfo.endTerm;
                   const freePt = fixedEnd === 'start' ? spInfo.endTerm : spInfo.startTerm;
                   const ux = (freePt.x - fixedPt.x) / spInfo.length;

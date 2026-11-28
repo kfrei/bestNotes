@@ -20,6 +20,11 @@ import { evictHeatSimCaches, getValidCircuitSims } from "..";
 import type { PageRulerState } from "../../components/canvas/RulerOverlay";
 import { evictPdfCachesForNotebook } from "../../utils/lazyPdfAndDrive";
 import { getCachedGravityEngine } from "../modules/gravity/lazyGravityEngine";
+import {
+  SPRING_MASS_SHAPE_TYPES,
+  findBestPerpendicularSupportForSpring,
+  findPerpendicularSupportForTerminal,
+} from "../modules/springs/springSupportGeometry";
 import { getPeriodicElementByZ, inferReactionFromCanvasAtoms, normalizeCovalentAtomPositions } from "../../utils/periodicTableData";
 import type { AtomSimConfig, Notebook } from "../../types/note";
 
@@ -1737,17 +1742,28 @@ export function createSnapAndAttachSpringToSupport(fnCtx: createSnapAndAttachSpr
       let ux = (curFree.x - curFixed.x) / info.length;
       let uy = (curFree.y - curFixed.y) / info.length;
 
-      // If support is a straight line segment, check if spring is nearly perpendicular to it and align cleanly at 90°!
+      // Align spring cleanly at 90° to the closest perpendicular support segment (supports L-shaped polylines!)
       if (sup.points.length >= 2) {
-        const p0 = sup.points[0];
-        const p1 = sup.points[sup.points.length - 1];
+        const sAx = (info.endTerm.x - info.startTerm.x) / Math.max(1e-4, info.length);
+        const sAy = (info.endTerm.y - info.startTerm.y) / Math.max(1e-4, info.length);
+        const segHit = findPerpendicularSupportForTerminal(
+          attachPt,
+          fixedEnd,
+          sAx,
+          sAy,
+          [sup],
+          new Set<string>([sp.id]),
+          48
+        );
+        const p0 = segHit ? segHit.segP0 : sup.points[0];
+        const p1 = segHit ? segHit.segP1 : sup.points[sup.points.length - 1];
         const sdx = p1.x - p0.x;
         const sdy = p1.y - p0.y;
         const sLen = Math.hypot(sdx, sdy);
         if (sLen >= 20) {
           const tx = sdx / sLen;
           const ty = sdy / sLen;
-          // Two unit normals to the support line
+          // Two unit normals to the support segment
           const n1x = -ty;
           const n1y = tx;
           const dot1 = ux * n1x + uy * n1y;
@@ -2242,8 +2258,9 @@ export function createRegisterOrActivateSpringSimFromLasso(fnCtx: createRegister
     // Look for a mass block strictly inside the user's Lasso selection
     const sp = springsInSel[springsInSel.length - 1];
     const info = getSpringTerminalsAndWidthVec(sp);
-    const massShapes = ['hooked-weight', 'rectangle', 'ellipse', 'circle', 'parallelogram', 'trapezoid', 'cuboid', 'sphere', 'shaded-cuboid', 'shaded-cylinder', 'shaded-sphere', 'shaded-pyramid'];
-    const mass = selStrokes.find((s) => s.id !== sp.id && massShapes.includes(s.shapeType || ''));
+    const mass = selStrokes.find(
+      (s) => s.id !== sp.id && SPRING_MASS_SHAPE_TYPES.includes(s.shapeType || '')
+    );
     const pointerInSel = selStrokes.find(
       (s) =>
         s.id !== sp.id &&
@@ -2261,7 +2278,14 @@ export function createRegisterOrActivateSpringSimFromLasso(fnCtx: createRegister
 
     // If only a spring was selected without a mass block, create a clean grey mass block and attach it in ONE Undo step!
     pushUndoSnapshot(activePage);
-    const fixedEnd: 'start' | 'end' = sp.springSupport?.fixedEnd || 'start';
+    const autoSupHit = findBestPerpendicularSupportForSpring(
+      info.startTerm,
+      info.endTerm,
+      activePage.strokes,
+      new Set<string>([sp.id]),
+      28
+    );
+    const fixedEnd: 'start' | 'end' = autoSupHit?.fixedEnd || sp.springSupport?.fixedEnd || 'start';
     const freePt = fixedEnd === 'start' ? info.endTerm : info.startTerm;
     const fixedPt = fixedEnd === 'start' ? info.startTerm : info.endTerm;
     const ux = (freePt.x - fixedPt.x) / info.length;

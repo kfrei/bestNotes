@@ -3,6 +3,10 @@ import { AtomNode, AtomSimConfig, BezierPoint, CircuitSimConfig, ForceSimConfig,
 import { computeInclinedPlaneBlockPoints } from "../../utils/geometryAndAlgorithms";
 import { getNaturalOuterOrbitRadiusPx, inferReactionFromCanvasAtoms } from "../../utils/periodicTableData";
 import { analyzeCircuitForSimulation, areStrokesWithinCircuitTol, autoAlignAndConnectCircuit, getValidCircuitSims, isCircuitEligibleStroke, isCircuitSimConnectedStroke, recognizeHandDrawnCircuitSymbols } from "..";
+import {
+  isHorizontalSpringAxis,
+  resolveFixedEndForMassAttachment,
+} from "../modules/springs/springSupportGeometry";
 
 export interface createAttachBobToRodForPendulumCtx {
   getStrokeBounds: (stroke: StrokeObject) => { minX: number; minY: number; maxX: number; maxY: number };
@@ -1335,56 +1339,15 @@ export function createAttachMassToSpringAndCreateEquilibriumClone(fnCtx: createA
       const massW = Math.max(16, mb.maxX - mb.minX);
       const massH = Math.max(16, mb.maxY - mb.minY);
 
-      // Determine fixedEnd and supportStrokeId
-      let fixedEnd: 'start' | 'end' = sp.springSupport?.fixedEnd || 'start';
-      let supportStrokeId: string | undefined = sp.springSupport?.supportStrokeId;
-
-      if (!supportStrokeId) {
-        const distPtToSeg = (
-          pt: { x: number; y: number },
-          a: { x: number; y: number },
-          b: { x: number; y: number }
-        ) => {
-          const abx = b.x - a.x;
-          const aby = b.y - a.y;
-          const lenSq = abx * abx + aby * aby;
-          if (lenSq < 1e-6) return Math.hypot(pt.x - a.x, pt.y - a.y);
-          const t = Math.max(0, Math.min(1, ((pt.x - a.x) * abx + (pt.y - a.y) * aby) / lenSq));
-          return Math.hypot(pt.x - (a.x + t * abx), pt.y - (a.y + t * aby));
-        };
-        // Check if either terminal of sp touches a support line on the page
-        let bestSupDist = 42;
-        for (const cand of page.strokes) {
-          if (cand.id === sp.id || cand.id === mass.id || cand.shapeType === 'spring') continue;
-          if (cand.shapeType === 'line' && cand.points.length >= 2) {
-            const p0 = cand.points[0];
-            const p1 = cand.points[cand.points.length - 1];
-            if (Math.hypot(p1.x - p0.x, p1.y - p0.y) < 35) continue;
-            const dStart = distPtToSeg(info.startTerm, p0, p1);
-            const dEnd = distPtToSeg(info.endTerm, p0, p1);
-            if (dStart < bestSupDist) {
-              bestSupDist = dStart;
-              fixedEnd = 'start';
-              supportStrokeId = cand.id;
-            }
-            if (dEnd < bestSupDist) {
-              bestSupDist = dEnd;
-              fixedEnd = 'end';
-              supportStrokeId = cand.id;
-            }
-          }
-        }
-        if (!supportStrokeId) {
-          if (preferredFixedEnd) {
-            fixedEnd = preferredFixedEnd;
-          } else {
-            // Fallback: whichever terminal is farther from the dragged mass block is the fixed end!
-            const dStartToMass = Math.hypot(info.startTerm.x - massCx, info.startTerm.y - massCy);
-            const dEndToMass = Math.hypot(info.endTerm.x - massCx, info.endTerm.y - massCy);
-            fixedEnd = dStartToMass >= dEndToMass ? 'start' : 'end';
-          }
-        }
-      }
+      // Determine true perpendicular fixedEnd and supportStrokeId (ignores parallel sliding floors!)
+      const { fixedEnd, supportStrokeId } = resolveFixedEndForMassAttachment(
+        sp,
+        info,
+        { x: massCx, y: massCy },
+        page.strokes,
+        new Set<string>([sp.id, mass.id]),
+        preferredFixedEnd
+      );
 
       const fixedPt = fixedEnd === 'start' ? info.startTerm : info.endTerm;
       const freePt = fixedEnd === 'start' ? info.endTerm : info.startTerm;
@@ -1522,6 +1485,7 @@ export function createAttachMassToSpringAndCreateEquilibriumClone(fnCtx: createA
       );
 
       const hasPtrOnNewSpring = nextStrokes.some((s: any) => s.attachedToSpringId === sp.id);
+      const isHorizontalSpring = isHorizontalSpringAxis(ux, uy);
       const newSimName = getNextDefaultSpringSimName(page);
       const defaultAmp = Math.round(Math.max(46, Math.min(82, info.length * 0.28)));
       const newSpringSim: SpringSimConfig = {
@@ -1541,8 +1505,8 @@ export function createAttachMassToSpringAndCreateEquilibriumClone(fnCtx: createA
         amplitudePx: defaultAmp,
         initialPhaseMode: 'eq',
         showNaturalSpring: false,
-        showPositionScale: false,
-        showAmplitudeLines: false,
+        showPositionScale: isHorizontalSpring,
+        showAmplitudeLines: isHorizontalSpring,
         showForceVectors: false,
         hookeMeasurements: hasPtrOnNewSpring
           ? upsertHookeMeasurementRow(
@@ -1572,7 +1536,9 @@ export function createAttachMassToSpringAndCreateEquilibriumClone(fnCtx: createA
         queueMicrotask(() => {
           setSpringSettleAnim(nextAnim);
           showToast(
-            `🧲 [${newSimName}] Το σώμα κρεμάστηκε στο ελατήριο και ισορροπεί στη νέα Θ.Ι.!`
+            isHorizontalSpring
+              ? `🧲 [${newSimName}] Συνδέθηκε σε Οριζόντια Ταλάντωση (Α.Α.Τ.)!`
+              : `🧲 [${newSimName}] Το σώμα κρεμάστηκε στο ελατήριο και ισορροπεί στη νέα Θ.Ι.!`
           );
         });
       }
