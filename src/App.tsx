@@ -525,11 +525,9 @@ import {
   type GravitySegment,
 } from './simulations/modules/gravity/types';
 import {
-  buildGravitySceneFromStrokes,
-  computeGravityEnergyStats,
-  renderGravityOverlay,
-  stepGravityScene,
-} from './simulations/modules/gravity/GravityLabEngine';
+  getCachedGravityEngine,
+  loadGravityEngine,
+} from './simulations/modules/gravity/lazyGravityEngine';
 import {
   hasExtrude3D,
   isExtrudable2DShape,
@@ -14781,7 +14779,7 @@ export default function App() {
         simActiveCategory === 'gravity' &&
         gravityBodiesRef.current.length > 0
       ) {
-        renderGravityOverlay(
+        getCachedGravityEngine()?.renderGravityOverlay(
           ctx,
           gravityBodiesRef.current,
           gravityConfigRef.current,
@@ -14833,8 +14831,21 @@ export default function App() {
   }, [zoom, isDirectNodeTool, activeNodeStrokeId, setFocusedNodeUiSynced]);
 
   // ── Unified Gravity Lab Controller & Strictly-Gated RAF Loop (Lasso-Scoped, 0 RAF when paused/closed) ──
+  useEffect(() => {
+    if (showSimulationPanel && simActiveCategory === 'gravity') {
+      void loadGravityEngine().then(() => {
+        if (gravityBodiesRef.current.length > 0) renderStaticSceneRef.current?.();
+      });
+    }
+  }, [showSimulationPanel, simActiveCategory]);
+
   const buildGravityFromIds = useCallback(
     (strokeIds: string[], overridesArg?: Record<string, boolean>) => {
+      const gravityEng = getCachedGravityEngine();
+      if (!gravityEng) {
+        void loadGravityEngine().then(() => buildGravityFromIds(strokeIds, overridesArg));
+        return false;
+      }
       const ov = overridesArg ?? gravityPinnedOverrides;
       const curPage =
         activeNotebookLiveRef.current.pages[activePageIndexLiveRef.current] ||
@@ -14842,7 +14853,7 @@ export default function App() {
       if (!curPage) return false;
       const idSet = new Set(strokeIds);
       const targetStrokes = curPage.strokes.filter((s) => idSet.has(s.id));
-      const { bodies, segments } = buildGravitySceneFromStrokes(targetStrokes, ov);
+      const { bodies, segments } = gravityEng.buildGravitySceneFromStrokes(targetStrokes, ov);
       gravityBoundStrokeIdsRef.current = targetStrokes.map((s) => s.id);
       setGravityBoundCount(targetStrokes.length);
       gravityBodiesRef.current = bodies;
@@ -14858,7 +14869,7 @@ export default function App() {
       setGravitySegmentCount(segments.length);
       const pH = getPageLogicalHeight(curPage);
       setGravityEnergyStats(
-        computeGravityEnergyStats(bodies, segments, gravityConfigRef.current, pH)
+        gravityEng.computeGravityEnergyStats(bodies, segments, gravityConfigRef.current, pH)
       );
       renderStaticSceneRef.current();
       return bodies.length > 0;
@@ -14964,14 +14975,17 @@ export default function App() {
       }
     }
 
-    setGravityEnergyStats(
-      computeGravityEnergyStats(
-        gravityBodiesRef.current,
-        gravitySegmentsRef.current,
-        gravityConfigRef.current,
-        pH
-      )
-    );
+    const gravityEngV0 = getCachedGravityEngine();
+    if (gravityEngV0) {
+      setGravityEnergyStats(
+        gravityEngV0.computeGravityEnergyStats(
+          gravityBodiesRef.current,
+          gravitySegmentsRef.current,
+          gravityConfigRef.current,
+          pH
+        )
+      );
+    }
 
     // Brief 560ms double-pulse flash on both the u₀ label and the user's drawn arrow (0 RAF once done!)
     if (gravityV0FlashRafRef.current) {
@@ -15018,14 +15032,17 @@ export default function App() {
       activeNotebookLiveRef.current.pages[activePageIndexLiveRef.current] ||
       activeNotebookLiveRef.current.pages[0];
     const pH = curPage ? getPageLogicalHeight(curPage) : 1123;
-    setGravityEnergyStats(
-      computeGravityEnergyStats(
-        gravityBodiesRef.current,
-        gravitySegmentsRef.current,
-        gravityConfigRef.current,
-        pH
-      )
-    );
+    const gravityEngV0 = getCachedGravityEngine();
+    if (gravityEngV0) {
+      setGravityEnergyStats(
+        gravityEngV0.computeGravityEnergyStats(
+          gravityBodiesRef.current,
+          gravitySegmentsRef.current,
+          gravityConfigRef.current,
+          pH
+        )
+      );
+    }
     renderStaticSceneRef.current();
   }, []);
 
@@ -15109,69 +15126,75 @@ export default function App() {
   useEffect(() => {
     if (!isGravityRunning || !showSimulationPanel || simActiveCategory !== 'gravity') return;
     let rafId = 0;
+    let cancelled = false;
     let lastTs = performance.now();
     let lastUiTs = 0;
 
-    const tick = (now: number) => {
-      const dtSec = Math.min(0.033, Math.max(0.001, (now - lastTs) / 1000));
-      lastTs = now;
-      const curPage =
-        activeNotebookLiveRef.current.pages[activePageIndexLiveRef.current] ||
-        activeNotebookLiveRef.current.pages[0];
-      const pW = curPage ? getPageLogicalWidth(curPage) : 794;
-      const pH = curPage ? getPageLogicalHeight(curPage) : 1123;
+    void loadGravityEngine().then((gravityEng) => {
+      if (cancelled) return;
+      lastTs = performance.now();
+      const tick = (now: number) => {
+        const dtSec = Math.min(0.033, Math.max(0.001, (now - lastTs) / 1000));
+        lastTs = now;
+        const curPage =
+          activeNotebookLiveRef.current.pages[activePageIndexLiveRef.current] ||
+          activeNotebookLiveRef.current.pages[0];
+        const pW = curPage ? getPageLogicalWidth(curPage) : 794;
+        const pH = curPage ? getPageLogicalHeight(curPage) : 1123;
 
-      stepGravityScene(
-        gravityBodiesRef.current,
-        gravitySegmentsRef.current,
-        gravityConfigRef.current,
-        dtSec,
-        pW,
-        pH
-      );
+        gravityEng.stepGravityScene(
+          gravityBodiesRef.current,
+          gravitySegmentsRef.current,
+          gravityConfigRef.current,
+          dtSec,
+          pW,
+          pH
+        );
 
-      const offsets = gravityOffsetsRef.current;
-      offsets.clear();
-      for (const b of gravityBodiesRef.current) {
-        if (!b.pinned) {
-          const dx = b.cx - b.initCx;
-          const dy = b.cy - b.initCy;
-          const dAngle =
-            b.shapeKind === 'box' ? (b.angle ?? b.initAngle ?? 0) - (b.initAngle ?? 0) : 0;
-          offsets.set(b.strokeId, {
-            dx,
-            dy,
-            dAngle,
-            pivotX: b.initCx,
-            pivotY: b.initCy,
-          });
-          if (b.pushers && b.pushers.length > 0) {
-            for (const p of b.pushers) {
-              offsets.set(p.strokeId, { dx, dy });
+        const offsets = gravityOffsetsRef.current;
+        offsets.clear();
+        for (const b of gravityBodiesRef.current) {
+          if (!b.pinned) {
+            const dx = b.cx - b.initCx;
+            const dy = b.cy - b.initCy;
+            const dAngle =
+              b.shapeKind === 'box' ? (b.angle ?? b.initAngle ?? 0) - (b.initAngle ?? 0) : 0;
+            offsets.set(b.strokeId, {
+              dx,
+              dy,
+              dAngle,
+              pivotX: b.initCx,
+              pivotY: b.initCy,
+            });
+            if (b.pushers && b.pushers.length > 0) {
+              for (const p of b.pushers) {
+                offsets.set(p.strokeId, { dx, dy });
+              }
             }
           }
         }
-      }
 
-      renderStaticSceneRef.current();
+        renderStaticSceneRef.current();
 
-      if (now - lastUiTs >= 70) {
-        lastUiTs = now;
-        setGravityEnergyStats(
-          computeGravityEnergyStats(
-            gravityBodiesRef.current,
-            gravitySegmentsRef.current,
-            gravityConfigRef.current,
-            pH
-          )
-        );
-      }
+        if (now - lastUiTs >= 70) {
+          lastUiTs = now;
+          setGravityEnergyStats(
+            gravityEng.computeGravityEnergyStats(
+              gravityBodiesRef.current,
+              gravitySegmentsRef.current,
+              gravityConfigRef.current,
+              pH
+            )
+          );
+        }
+
+        rafId = window.requestAnimationFrame(tick);
+      };
 
       rafId = window.requestAnimationFrame(tick);
-    };
-
-    rafId = window.requestAnimationFrame(tick);
+    });
     return () => {
+      cancelled = true;
       window.cancelAnimationFrame(rafId);
     };
   }, [isGravityRunning, showSimulationPanel, simActiveCategory]);
