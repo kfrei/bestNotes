@@ -643,6 +643,139 @@ import {
   createTryMatchManualArrowheadOnLine,
 } from './canvas-tools/nodes/nodeAndOverlayHelpers';
 import { normalizeGreekText } from './utils/greekSearchHelpers';
+import {
+  createCheckFileAndStorageOrOpenModal,
+  createCheckPageLimitOrOpenModal,
+  createPushDriveSyncMetaToCloud,
+  createMarkFolderDriveSynced,
+  createBuildCurrentSessionSnapshot,
+  createNavigateAppHistory,
+  createPushNotebookToCloudTracked,
+  createCommitUserFoldersChange,
+  createAddTagsToNotebook,
+  createTriggerSmartAutoTagsForNotebook,
+  createChangeNotebookFolder,
+  createHandleDownloadActiveNotebookPdf,
+  createHandleShareNotebookPdf,
+  createHandleCreateNewNoteTab,
+  createHandleCloseCurrentTab,
+  createHandleInsertFromShapeLibrary,
+} from './features/library/librarySyncAndFolderOps';
+import {
+  createClonePageFast,
+  createIsSamePageStateForUndo,
+  createUpdateActivePage,
+  createHandleUndo,
+  createHandleRedo,
+  createInsertPageAtIndex,
+  createDuplicatePageAtIndex,
+  createConfirmDeletePageAtIndex,
+  createHandleRotatePage,
+  createApplyPaperTransformDirect,
+  createSyncActivePageFromPanY,
+  createStartScrollMomentum,
+} from './hooks/undoRedoAndPageOps';
+import {
+  createHandleCopySelected,
+  createHandleCutSelected,
+  createHandleApplyBooleanShapeOp,
+  createInsertImageDataUrlOnPage,
+  createHandlePaste,
+  createHandleUngroupSelected,
+  createAdjustSelectedWaveAxesGuides,
+  createApplyWidthToSelection,
+  createApplyLineStyleToSelection,
+  createApplyFillTransparencyToSelection,
+  createApplyFillGradientToSelection,
+} from './canvas-tools/clipboard/clipboardAndSelectionOps';
+import {
+  createFindNearestStrokeEndpoint,
+  createTriggerEndpointSnapPulse,
+  createIsShapeWithoutNodes,
+  createCanDeleteStrokeNode,
+  createGetStrokeBounds,
+  createGetTextVisualBounds,
+  createIsClientPointOnTextElementGlyphs,
+  createResolveWaveAxesDiagram,
+  createResolveMathGraphDiagram,
+  createIsReadyMadeSimComponent,
+  createRenderLaserOverlay,
+  createFindHoveredNodeOnStroke,
+  createGetReferenceSnapBoxes,
+  createGetSelectionCombinedBox,
+  createDrawOneToOneSnapOverlay,
+} from './canvas-tools/geometry/boundsAndDiagramHelpers';
+import {
+  createRenderPopStyledWords,
+  createGetTextFontCss,
+  createGetRangeEffectiveStyle,
+  createApplyStyleToTextRange,
+  createAdjustTextSpansOnEdit,
+  createComputeMaxFitFontSizeForBox,
+  createMeasureWrappedTextLayout,
+  createBakeSoftWrappedLinesForBox,
+  createReleaseActiveTextBox,
+  createFocusAndPlaceCaretInTextBox,
+  createFinishTextDrag,
+  createHandleInsertPowerCaretInText,
+  createHandleInsertSubscriptInText,
+  createHandleConvertTextToMath,
+  createHandleCreate3DMoleculeFromTextBox,
+} from './canvas-tools/text/textFormattingAndLayout';
+import {
+  createSyncSimCategoryToPage,
+  createSetRulerState,
+  createPauseAndReleaseSimulations,
+  createSetGravityInitialSpeed,
+  createCheckScrollSpyActiveCircuit,
+  createScrollToCircuitSim,
+  createIsForceSimAtIntegerValues,
+  createAttachVectorsForSynthesis,
+  createSnapAndAttachRodToSupport,
+  createToggleHeatStopwatch,
+  createComputeReactionBondsForAtomSim,
+  createTriggerAtomReactionAnimation,
+  createBondAtomsByElectronDrag,
+  createScrollToSpringSim,
+  createPerformScrollToSimOnActiveNotebook,
+  createJumpToExternalSim,
+  createGetCombinedHookeRowsForPage,
+  createGetReferenceNaturalLengthPxForSpring,
+  createSnapAndAttachSpringToSupport,
+  createAttachPointerToSpring,
+  createGetEffectiveRulerGeometry,
+  createSyncRulerPointerDomReadout,
+  createAttachWeightToWeightChain,
+  createRegisterOrActivateSpringSimFromLasso,
+  createEvalCircuitProposalSpan,
+  createGetCircuitGlowSprites,
+} from './simulations/engine/simHelpersAndLifecycle';
+import {
+  runAppEffect_1,
+  runAppEffect_2,
+  runAppEffect_3,
+  runAppEffect_4,
+  runAppEffect_5,
+  runAppEffect_6,
+  runAppEffect_7,
+  runAppEffect_8,
+  runAppEffect_9,
+  runAppEffect_10,
+  runAppEffect_11,
+  runAppEffect_12,
+  runAppEffect_13,
+  runAppEffect_14,
+  runAppEffect_15,
+  runAppEffect_16,
+  runAppEffect_17,
+  runAppEffect_18,
+  runAppEffect_19,
+  runAppEffect_20,
+  runAppEffect_21,
+  runAppEffect_22,
+  runAppEffect_23,
+  runAppEffect_24,
+} from './hooks/appLifecycleEffects';
 
 // Local-First Storage, IndexedDB, and Firestore Sync (sourced from src/services/storage)
 
@@ -1647,94 +1780,14 @@ export default function App() {
   });
 
   const checkFileAndStorageOrOpenModal = useCallback(
-    (additionalFiles = 1, additionalBytes = 0): boolean => {
-      const personalNotebooks = notebooks.filter((n) => !isShowcaseNotebook(n));
-      const nonEmptyNotebooksCount = personalNotebooks.filter(
-        (n) => !(n.id === 'nb-blank-1' && getNotebookContentScore(n) === 0)
-      ).length;
-      const personalOpenCount = openNotebookIds.filter(
-        (id) => !id.startsWith(SHOWCASE_ID_PREFIX)
-      ).length;
-      const effectiveFilesCount = currentUser
-        ? nonEmptyNotebooksCount
-        : Math.max(personalOpenCount, nonEmptyNotebooksCount);
-      const fileCheck = checkFileCreationAllowed({
-        isAuthenticated: Boolean(currentUser),
-        plan: activePlan,
-        currentFilesCount: effectiveFilesCount,
-        additionalFiles,
-      });
-      if (!fileCheck.allowed) {
-        setUpgradeModalContext({
-          reason: fileCheck.reason || 'files',
-          currentValue: fileCheck.currentValue,
-          limitValue: fileCheck.limitValue,
-        });
-        return false;
-      }
-      const totalBytes = computeTotalNotebooksSizeBytes(personalNotebooks);
-      const storageCheck = checkStorageAllowed({
-        isAuthenticated: Boolean(currentUser),
-        plan: activePlan,
-        currentTotalBytes: totalBytes,
-        additionalBytes,
-      });
-      if (!storageCheck.allowed) {
-        setUpgradeModalContext({
-          reason: storageCheck.reason || 'storage',
-          currentValue: storageCheck.currentValue,
-          limitValue: storageCheck.limitValue,
-        });
-        return false;
-      }
-      return true;
-    },
+    (...args: Parameters<ReturnType<typeof createCheckFileAndStorageOrOpenModal>>) =>
+      createCheckFileAndStorageOrOpenModal({ activePlan, currentUser, notebooks, openNotebookIds, setUpgradeModalContext })(...args),
     [currentUser, activePlan, notebooks, openNotebookIds]
   );
 
   const checkPageLimitOrOpenModal = useCallback(
-    (targetNb: Notebook, additionalPages = 1, additionalBytes = 0): boolean => {
-      // Public showcase demo notebooks are never blocked by Guest / FREE / PLUS page or storage limits
-      if (isShowcaseNotebook(targetNb)) {
-        return true;
-      }
-      const isNativeNotebook = targetNb.sourceFormat !== '.pdf';
-      const pageCheck = checkPageAdditionAllowed({
-        isAuthenticated: Boolean(currentUser),
-        plan: activePlan,
-        currentPagesCount: targetNb.pages.length,
-        isNativeNotebook,
-        additionalPages,
-      });
-      if (!pageCheck.allowed) {
-        setUpgradeModalContext({
-          reason: pageCheck.reason || 'pages',
-          currentValue: pageCheck.currentValue,
-          limitValue: pageCheck.limitValue,
-        });
-        return false;
-      }
-      if (additionalBytes > 0) {
-        const totalBytes = computeTotalNotebooksSizeBytes(
-          notebooks.filter((n) => !isShowcaseNotebook(n))
-        );
-        const storageCheck = checkStorageAllowed({
-          isAuthenticated: Boolean(currentUser),
-          plan: activePlan,
-          currentTotalBytes: totalBytes,
-          additionalBytes,
-        });
-        if (!storageCheck.allowed) {
-          setUpgradeModalContext({
-            reason: storageCheck.reason || 'storage',
-            currentValue: storageCheck.currentValue,
-            limitValue: storageCheck.limitValue,
-          });
-          return false;
-        }
-      }
-      return true;
-    },
+    (...args: Parameters<ReturnType<typeof createCheckPageLimitOrOpenModal>>) =>
+      createCheckPageLimitOrOpenModal({ activePlan, currentUser, notebooks, setUpgradeModalContext })(...args),
     [currentUser, activePlan, notebooks]
   );
 
@@ -2664,50 +2717,11 @@ export default function App() {
   }, [simActiveCategory]);
 
   // Auto-sync the Simulation Panel's active tab (and Forces sub-tab) to match whatever simulation exists on the current page
-  const syncSimCategoryToPage = useCallback((page: NotePage) => {
-    const hasHeat = Boolean(page.heatSims && page.heatSims.length > 0);
-    const activeF = getActiveForceSim(page);
-    const hasForces = Boolean(activeF || (page.forceSims && page.forceSims.length > 0));
-    const hasCircuits = getValidCircuitSims(page).length > 0;
-    const hasSprings = getValidSpringSims(page).length > 0;
-    const hasAtoms = getValidAtomSims(page).length > 0;
-
-    if (activeF) {
-      setForceSimSubTab(activeF.mode);
-    } else if (page.forceSims && page.forceSims.length > 0) {
-      setForceSimSubTab(page.forceSims[0].mode);
-    }
-
-    setSimActiveCategory((cur) => {
-      // If current tab already matches a simulation on this page, keep it
-      if (
-        (cur === 'heat' && hasHeat) ||
-        (cur === 'forces' && hasForces) ||
-        (cur === 'circuits' && hasCircuits) ||
-        (cur === 'springs' && hasSprings) ||
-        (cur === 'atoms' && hasAtoms)
-      ) {
-        return cur;
-      }
-      // Otherwise automatically switch to the simulation present on this page!
-      if (hasHeat) return 'heat';
-      if (hasForces) return 'forces';
-      if (hasCircuits) return 'circuits';
-      if (hasSprings) return 'springs';
-      if (hasAtoms) return 'atoms';
-      // Plain page with no simulations yet -> preserve last selected category
-      if (cur) return cur;
-      try {
-        const saved = localStorage.getItem('bestnotes_last_sim_category') as any;
-        if (saved && ['circuits', 'springs', 'forces', 'atoms', 'heat'].includes(saved)) {
-          return saved;
-        }
-      } catch {
-        // ignore
-      }
-      return 'circuits';
-    });
-  }, []);
+  const syncSimCategoryToPage = useCallback(
+    (...args: Parameters<ReturnType<typeof createSyncSimCategoryToPage>>) =>
+      createSyncSimCategoryToPage({ getActiveForceSim, getValidAtomSims, getValidSpringSims, setForceSimSubTab, setSimActiveCategory })(...args),
+    []
+  );
   const [isTvReceiverMode, setIsTvReceiverMode] = useState<boolean>(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -3021,138 +3035,13 @@ export default function App() {
     endpointSnapHoverRef.current = null;
   }, []);
   const findNearestStrokeEndpoint = useCallback(
-    (
-      pt: { x: number; y: number },
-      strokes: StrokeObject[],
-      maxDist = 8,
-      onlyJoinableLines = false
-    ) => {
-      const CLOSED_SHAPES = new Set([
-        'ellipse',
-        'circle',
-        'rectangle',
-        'square',
-        'parallelogram',
-        'trapezoid',
-        'triangle',
-        'rhombus',
-        'pentagon',
-        'hexagon',
-        'star',
-        'diamond',
-        'cube-3d',
-        'cylinder-3d',
-        'cone-3d',
-        'sphere-3d',
-        'prism-3d',
-        'pyramid-3d',
-        'stickman',
-        'stickman-3d',
-      ]);
-      let best: { x: number; y: number; strokeId: string; endIdx: 0 | 1; dist: number } | null = null;
-      for (let i = strokes.length - 1; i >= 0; i--) {
-        const s = strokes[i];
-        if (
-          !s ||
-          !s.points ||
-          s.points.length < 2 ||
-          s.tool === 'highlighter'
-        ) {
-          continue;
-        }
-        if (s.isShape && s.shapeType && CLOSED_SHAPES.has(s.shapeType)) continue;
-        const p0 = s.points[0];
-        const p1 = s.points[s.points.length - 1];
-        const chord = Math.hypot(p1.x - p0.x, p1.y - p0.y);
-        // Skip closed loops
-        if (chord <= 6) continue;
-        // When checking for magnetic line-joining hover/snap, ignore short handwriting strokes (e.g. "p =", digits, letters)!
-        // Match snapped geometric lines/curves/arrows/polylines (chord >= 18px) OR long freehand curves (chord >= 85px).
-        if (onlyJoinableLines) {
-          if (s.isShape) {
-            if (chord < 18) continue;
-          } else {
-            if (chord < 85) continue;
-          }
-        }
-        const d0 = Math.hypot(pt.x - p0.x, pt.y - p0.y);
-        if (d0 <= maxDist && (!best || d0 < best.dist)) {
-          best = { x: p0.x, y: p0.y, strokeId: s.id, endIdx: 0, dist: d0 };
-        }
-        const d1 = Math.hypot(pt.x - p1.x, pt.y - p1.y);
-        if (d1 <= maxDist && (!best || d1 < best.dist)) {
-          best = { x: p1.x, y: p1.y, strokeId: s.id, endIdx: 1, dist: d1 };
-        }
-      }
-      return best;
-    },
+    (...args: Parameters<ReturnType<typeof createFindNearestStrokeEndpoint>>) =>
+      createFindNearestStrokeEndpoint({  })(...args),
     []
   );
   const triggerEndpointSnapPulse = useCallback(
-    (x: number, y: number, key: string, ringColor: string) => {
-      const prev = endpointSnapHoverRef.current;
-      if (prev && prev.rafId !== null) {
-        window.cancelAnimationFrame(prev.rafId);
-      }
-      const startTime = performance.now();
-      const DURATION_MS = 300;
-      const state = { key, x, y, rafId: null as number | null };
-      endpointSnapHoverRef.current = state;
-
-      const drawFrame = (now: number) => {
-        if (isDrawingRef.current || endpointSnapHoverRef.current !== state) {
-          state.rafId = null;
-          return;
-        }
-        const c = activeCanvasRef.current;
-        const ctx = activeCtxRef.current;
-        if (!c || !ctx) {
-          state.rafId = null;
-          return;
-        }
-        const t = Math.min(1, (now - startTime) / DURATION_MS);
-        ctx.setTransform(CANVAS_DPR, 0, 0, CANVAS_DPR, 0, 0);
-        ctx.clearRect(0, 0, c.width / CANVAS_DPR, c.height / CANVAS_DPR);
-
-        if (t >= 1) {
-          state.rafId = null;
-          return;
-        }
-
-        const ease = 1 - Math.pow(1 - t, 3); // fast smooth convergence right into the exact join point
-        const ringR = 11.5 * (1 - ease) + 1.8;
-        const alpha = (1 - t) * 0.9;
-        const dotR = 2.4 * (1 - t * 0.65);
-
-        ctx.save();
-        // Subtle white outer contrast halo
-        ctx.globalAlpha = alpha * 0.7;
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 3.4;
-        ctx.beginPath();
-        ctx.arc(x, y, ringR, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // Crisp converging magnetic snap ring
-        ctx.globalAlpha = alpha;
-        ctx.strokeStyle = ringColor;
-        ctx.lineWidth = 1.9;
-        ctx.beginPath();
-        ctx.arc(x, y, ringR, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // Tiny center anchor dot fading into the exact endpoint
-        ctx.fillStyle = ringColor;
-        ctx.beginPath();
-        ctx.arc(x, y, dotR, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-
-        state.rafId = window.requestAnimationFrame(drawFrame);
-      };
-
-      state.rafId = window.requestAnimationFrame(drawFrame);
-    },
+    (...args: Parameters<ReturnType<typeof createTriggerEndpointSnapPulse>>) =>
+      createTriggerEndpointSnapPulse({ activeCanvasRef, activeCtxRef, endpointSnapHoverRef, isDrawingRef, CANVAS_DPR })(...args),
     []
   );
   const activeDeleteNodeRef = useRef<{
@@ -3319,45 +3208,8 @@ export default function App() {
     activePageObjForRuler?.ruler ||
     DEFAULT_PAGE_RULER_STATE;
   const setRulerState = useCallback(
-    (
-      updater: PageRulerState | ((prev: PageRulerState) => PageRulerState),
-      targetPageId?: string
-    ) => {
-      const pid = targetPageId || currentActivePageIdForRuler;
-      if (!pid) return;
-      let computedNext: PageRulerState | null = null;
-      setRulersByPageId((prevMap) => {
-        const pageFallback = activeNotebookForRuler.pages.find((pg) => pg.id === pid)?.ruler;
-        const cur = prevMap[pid] || pageFallback || DEFAULT_PAGE_RULER_STATE;
-        const next = typeof updater === 'function' ? updater(cur) : updater;
-        computedNext = next;
-        const nextMap = { ...prevMap, [pid]: next };
-        try {
-          localStorage.setItem('bestnotes_rulers_by_page_v1', JSON.stringify(nextMap));
-        } catch {
-          // ignore
-        }
-        return nextMap;
-      });
-      setNotebooks((prevNotebooks) =>
-        prevNotebooks.map((nb) => {
-          if (!nb.pages.some((pg) => pg.id === pid)) return nb;
-          return {
-            ...nb,
-            updatedAt: new Date().toISOString(),
-            pages: nb.pages.map((pg) => {
-              if (pg.id !== pid) return pg;
-              const cur = pg.ruler || DEFAULT_PAGE_RULER_STATE;
-              const nextRuler =
-                computedNext || (typeof updater === 'function' ? updater(cur) : updater);
-              return { ...pg, ruler: { ...nextRuler } };
-            }),
-          };
-        })
-      );
-      setIsDirty(true);
-      setSyncStatus('dirty');
-    },
+    (...args: Parameters<ReturnType<typeof createSetRulerState>>) =>
+      createSetRulerState({ DEFAULT_PAGE_RULER_STATE, activeNotebookForRuler, currentActivePageIdForRuler, setIsDirty, setNotebooks, setRulersByPageId, setSyncStatus })(...args),
     [currentActivePageIdForRuler, activeNotebookForRuler.pages]
   );
   // Undo / Redo Stacks
@@ -3523,71 +3375,8 @@ export default function App() {
   const driveSyncMetaPushTimerRef = useRef<number | null>(null);
 
   const pushDriveSyncMetaToCloud = useCallback(
-    (immediate = false) => {
-      const uid = currentUser?.uid;
-      if (!uid) return;
-      const execPush = () => {
-        const recs = driveSyncedRecordsRef.current;
-        const folds = driveSyncedFoldersRef.current;
-        const fTimes = driveSyncedFolderTimesRef.current;
-        let maxSyncMs = 0;
-        for (const rec of Object.values(recs)) {
-          if (rec && typeof rec.syncedAtMs === 'number' && rec.syncedAtMs > maxSyncMs) {
-            maxSyncMs = rec.syncedAtMs;
-          }
-        }
-        const devId = (() => {
-          try {
-            return localStorage.getItem('bestnotes_device_id_v1') || 'web';
-          } catch {
-            return 'web';
-          }
-        })();
-        const payloadObj = {
-          records: recs,
-          folders: folds,
-          folderTimes: fTimes,
-          lastSyncedAtMs: maxSyncMs,
-          updatedByDeviceId: devId,
-        };
-        const latestJson = JSON.stringify(payloadObj);
-        if (latestJson.length >= 900000 || latestJson === lastPushedDriveSyncJsonRef.current) {
-          return;
-        }
-        const prevRemoteMs = Date.parse(
-          remoteDriveSyncMetaUpdatedAtRef.current || '1970-01-01T00:00:00.000Z'
-        );
-        const nextMs = Math.max(Date.now(), (Number.isFinite(prevRemoteMs) ? prevRemoteMs : 0) + 1);
-        const nextIso = new Date(nextMs).toISOString();
-        remoteDriveSyncMetaUpdatedAtRef.current = nextIso;
-        lastPushedDriveSyncJsonRef.current = latestJson;
-        void setDoc(
-          doc(db, 'users', uid, 'notebooks', 'drive_sync_meta_v1'),
-          {
-            id: 'drive_sync_meta_v1',
-            title: '__DRIVE_SYNC_META__',
-            updatedAt: nextIso,
-            dataJson: latestJson,
-            deleted: false,
-            deviceId: devId,
-          },
-          { merge: true }
-        ).catch(() => {});
-      };
-
-      if (driveSyncMetaPushTimerRef.current !== null) {
-        window.clearTimeout(driveSyncMetaPushTimerRef.current);
-        driveSyncMetaPushTimerRef.current = null;
-      }
-      if (immediate) {
-        execPush();
-      } else {
-        driveSyncMetaPushTimerRef.current = window.setTimeout(() => {
-          driveSyncMetaPushTimerRef.current = null;
-          execPush();
-        }, 400);
-      }
-    },
+    (...args: Parameters<ReturnType<typeof createPushDriveSyncMetaToCloud>>) =>
+      createPushDriveSyncMetaToCloud({ currentUser, driveSyncMetaPushTimerRef, driveSyncedFolderTimesRef, driveSyncedFoldersRef, driveSyncedRecordsRef, lastPushedDriveSyncJsonRef, remoteDriveSyncMetaUpdatedAtRef })(...args),
     [currentUser]
   );
 
@@ -3618,43 +3407,8 @@ export default function App() {
   );
 
   const markFolderDriveSynced = useCallback(
-    (rawFolderPath: string, basePathOverride?: string) => {
-      const normF = (rawFolderPath || '')
-        .split('/')
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .join('/');
-      if (!normF) return;
-      const effBase = (basePathOverride ?? driveBasePath).trim();
-      const parts = normF.split('/');
-      const nextFolders = { ...driveSyncedFoldersRef.current };
-      const nextFolderTimes = { ...driveSyncedFolderTimesRef.current };
-      const nowMs = Date.now();
-      let acc = '';
-      let changed = false;
-      for (const seg of parts) {
-        acc = acc ? `${acc}/${seg}` : seg;
-        if (nextFolders[acc] !== effBase) {
-          nextFolders[acc] = effBase;
-          nextFolderTimes[acc] = nowMs;
-          changed = true;
-        }
-      }
-      if (!changed) return;
-      driveSyncedFoldersRef.current = nextFolders;
-      driveSyncedFolderTimesRef.current = nextFolderTimes;
-      setDriveSyncedFolders(nextFolders);
-      try {
-        localStorage.setItem('bestnotes_drive_synced_folders_v1', JSON.stringify(nextFolders));
-        localStorage.setItem(
-          'bestnotes_drive_synced_folders_ts_v1',
-          JSON.stringify(nextFolderTimes)
-        );
-      } catch {
-        // ignore
-      }
-      pushDriveSyncMetaToCloud(false);
-    },
+    (...args: Parameters<ReturnType<typeof createMarkFolderDriveSynced>>) =>
+      createMarkFolderDriveSynced({ driveBasePath, driveSyncedFolderTimesRef, driveSyncedFoldersRef, pushDriveSyncMetaToCloud, setDriveSyncedFolders })(...args),
     [driveBasePath, pushDriveSyncMetaToCloud]
   );
 
@@ -3886,58 +3640,7 @@ export default function App() {
 
   // GoodNotes-style silent server-side Google Drive token auto-refresh (0 popups, 0 window.open!):
   // Proactively refreshes the 60-minute access_token at the 45-minute mark and on app wake via Cloud Functions.
-  useEffect(() => {
-    if (!currentUser || (!driveEmail && !driveAccessToken)) return;
-    let cancelled = false;
-
-    const maybeRefreshDriveSilently = async () => {
-      if (cancelled || document.visibilityState === 'hidden') return;
-      const nowDate = new Date();
-      const nowMins = nowDate.getHours() * 60 + nowDate.getMinutes();
-      // During smart schedule, avoid waking Cloud Functions overnight (20:30..07:45) unless user actively triggers sync
-      if (driveAutoSyncIntervalMin === -1 && (nowMins < 7 * 60 + 45 || nowMins > 20 * 60 + 30)) {
-        return;
-      }
-      let issuedAtMs = 0;
-      try {
-        issuedAtMs = Number(localStorage.getItem('bestnotes_drive_token_time_v3') || '0');
-      } catch {
-        // ignore
-      }
-      const ageMs = Date.now() - issuedAtMs;
-      // Proactively refresh every 30 minutes in background so the 60-min token never expires mid-session!
-      const needsRefresh = !driveAccessToken || !issuedAtMs || ageMs >= 30 * 60 * 1000;
-      if (!needsRefresh) return;
-
-      const silent = await refreshGoogleDriveTokenSilently(ageMs >= 45 * 60 * 1000);
-      if (!cancelled && silent?.accessToken) {
-        driveNeedsFullScopeConsentRef.current = false;
-        setDriveOfflineLinked(true);
-        try {
-          localStorage.setItem('bestnotes_drive_offline_linked_v1', '1');
-        } catch {
-          // ignore
-        }
-        saveDriveCredentials(silent.accessToken, silent.email || driveEmail || currentUser.email || null);
-      }
-    };
-
-    void maybeRefreshDriveSilently();
-    const intervalId = window.setInterval(() => {
-      void maybeRefreshDriveSilently();
-    }, 10 * 60 * 1000);
-    const onVisWake = () => {
-      if (document.visibilityState === 'visible') {
-        void maybeRefreshDriveSilently();
-      }
-    };
-    document.addEventListener('visibilitychange', onVisWake);
-    return () => {
-      cancelled = true;
-      window.clearInterval(intervalId);
-      document.removeEventListener('visibilitychange', onVisWake);
-    };
-  }, [currentUser, driveEmail, driveAccessToken, saveDriveCredentials]);
+  useEffect(() => runAppEffect_1({ currentUser, driveAccessToken, driveAutoSyncIntervalMin, driveEmail, driveNeedsFullScopeConsentRef, saveDriveCredentials, setDriveOfflineLinked }), [currentUser, driveEmail, driveAccessToken, saveDriveCredentials]);
 
   // Library ("Σημειώσεις") View Controls: Icons vs List, Sort (Alpha vs Date), Search, Folders
   const [libraryLayoutMode, setLibraryLayoutMode] = useState<'grid' | 'list'>(() => {
@@ -4158,160 +3861,7 @@ export default function App() {
 
   // 100% GPU-composited translate3d push/pull animation for the Library Folder Tree Sidebar.
   // Avoids per-frame layout reflow & SVG thumbnail re-rasterization on Mac Mini & iPad (120fps).
-  useLayoutEffect(() => {
-    const asideEl = libraryTreeAsideRef.current;
-    const paneEl = libraryRightPaneRef.current;
-    if (!asideEl || !paneEl) {
-      libraryTreeMountedElRef.current = null;
-      return;
-    }
-
-    if (libraryTreeAnimTimerRef.current !== null) {
-      window.clearTimeout(libraryTreeAnimTimerRef.current);
-      libraryTreeAnimTimerRef.current = null;
-    }
-
-    const SIDEBAR_W = 288;
-    const DURATION_MS = 340;
-    const EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
-    const isDesktop = window.innerWidth >= 768;
-    const isFirstMount = libraryTreeMountedElRef.current !== asideEl;
-    const prevOpen = libraryTreePrevOpenRef.current;
-
-    libraryTreeMountedElRef.current = asideEl;
-    libraryTreePrevOpenRef.current = showLibraryTreeSidebar;
-
-    if (isFirstMount || prevOpen === showLibraryTreeSidebar) {
-      // Snap immediately without animating on initial mount / re-entering Library
-      asideEl.style.transition = 'none';
-      asideEl.style.willChange = 'auto';
-      paneEl.style.transition = 'none';
-      paneEl.style.willChange = 'auto';
-      paneEl.style.transform = '';
-      if (showLibraryTreeSidebar) {
-        asideEl.style.visibility = 'visible';
-        asideEl.style.transform = 'translate3d(0px, 0, 0)';
-        paneEl.style.marginLeft = isDesktop ? `${SIDEBAR_W}px` : '0px';
-      } else {
-        asideEl.style.visibility = 'hidden';
-        asideEl.style.transform = 'translate3d(-100%, 0, 0)';
-        paneEl.style.marginLeft = '0px';
-      }
-      return;
-    }
-
-    if (!isDesktop) {
-      // Mobile (< 768px): pure GPU overlay drawer slide
-      paneEl.style.transition = 'none';
-      paneEl.style.willChange = 'auto';
-      paneEl.style.marginLeft = '0px';
-      paneEl.style.transform = '';
-      if (showLibraryTreeSidebar) {
-        asideEl.style.visibility = 'visible';
-        asideEl.style.transition = 'none';
-        asideEl.style.willChange = 'transform';
-        asideEl.style.transform = 'translate3d(-100%, 0, 0)';
-        void asideEl.offsetWidth;
-        asideEl.style.transition = `transform ${DURATION_MS}ms ${EASING}`;
-        asideEl.style.transform = 'translate3d(0px, 0, 0)';
-        libraryTreeAnimTimerRef.current = window.setTimeout(() => {
-          asideEl.style.willChange = 'auto';
-          libraryTreeAnimTimerRef.current = null;
-        }, DURATION_MS + 20);
-      } else {
-        asideEl.style.willChange = 'transform';
-        asideEl.style.transition = `transform ${DURATION_MS}ms ${EASING}`;
-        asideEl.style.transform = 'translate3d(-100%, 0, 0)';
-        libraryTreeAnimTimerRef.current = window.setTimeout(() => {
-          asideEl.style.visibility = 'hidden';
-          asideEl.style.willChange = 'auto';
-          libraryTreeAnimTimerRef.current = null;
-        }, DURATION_MS + 20);
-      }
-      return;
-    }
-
-    // Desktop & iPad (>= 768px): Synchronized GPU FLIP scaleX + translate3d push/pull
-    // Right edge stays pinned to viewport right (zero clipping, zero end-snap jump, 0 reflows during slide!)
-    const containerW = paneEl.parentElement?.clientWidth || window.innerWidth;
-    const narrowedW = Math.max(320, containerW - SIDEBAR_W);
-    const fullScaleX = containerW / narrowedW;
-
-    if (showLibraryTreeSidebar) {
-      // OPENING: settle marginLeft once at frame 0 while GPU scaleX from right-edge keeps visual left at 0px,
-      // then smoothly compress scaleX -> 1 in exact 1:1 lockstep with sidebar translate3d(-288px -> 0px).
-      asideEl.style.visibility = 'visible';
-      asideEl.style.transition = 'none';
-      asideEl.style.willChange = 'transform';
-      asideEl.style.transform = `translate3d(-${SIDEBAR_W}px, 0, 0)`;
-
-      paneEl.style.transition = 'none';
-      paneEl.style.willChange = 'transform';
-      paneEl.style.marginLeft = `${SIDEBAR_W}px`;
-      paneEl.style.transformOrigin = '100% 0%';
-      paneEl.style.transform = `scaleX(${fullScaleX}) translateZ(0)`;
-
-      void asideEl.offsetWidth;
-
-      const gpuTransition = `transform ${DURATION_MS}ms ${EASING}`;
-      asideEl.style.transition = gpuTransition;
-      paneEl.style.transition = gpuTransition;
-      asideEl.style.transform = 'translate3d(0px, 0, 0)';
-      paneEl.style.transform = 'scaleX(1) translateZ(0)';
-
-      libraryTreeAnimTimerRef.current = window.setTimeout(() => {
-        paneEl.style.transition = 'none';
-        paneEl.style.transform = '';
-        paneEl.style.transformOrigin = '';
-        paneEl.style.willChange = 'auto';
-        asideEl.style.transition = 'none';
-        asideEl.style.transform = 'translate3d(0px, 0, 0)';
-        asideEl.style.willChange = 'auto';
-        libraryTreeAnimTimerRef.current = null;
-      }, DURATION_MS + 16);
-    } else {
-      // CLOSING: mirror of opening — settle marginLeft = 0 once at frame 0 while GPU scaleX(narrowedW/containerW)
-      // from right edge holds visual left at +288px, then smoothly expand scaleX -> 1 in 1:1 lockstep with sidebar.
-      // At 340ms the layout is ALREADY final -> ZERO end-snap jump!
-      const invScaleX = narrowedW / containerW;
-
-      paneEl.style.transition = 'none';
-      paneEl.style.willChange = 'transform';
-      paneEl.style.marginLeft = '0px';
-      paneEl.style.transformOrigin = '100% 0%';
-      paneEl.style.transform = `scaleX(${invScaleX}) translateZ(0)`;
-
-      asideEl.style.transition = 'none';
-      asideEl.style.willChange = 'transform';
-      asideEl.style.transform = 'translate3d(0px, 0, 0)';
-
-      void asideEl.offsetWidth;
-
-      const gpuTransition = `transform ${DURATION_MS}ms ${EASING}`;
-      asideEl.style.transition = gpuTransition;
-      paneEl.style.transition = gpuTransition;
-      asideEl.style.transform = `translate3d(-${SIDEBAR_W}px, 0, 0)`;
-      paneEl.style.transform = 'scaleX(1) translateZ(0)';
-
-      libraryTreeAnimTimerRef.current = window.setTimeout(() => {
-        paneEl.style.transition = 'none';
-        paneEl.style.transform = '';
-        paneEl.style.transformOrigin = '';
-        paneEl.style.willChange = 'auto';
-        asideEl.style.transition = 'none';
-        asideEl.style.visibility = 'hidden';
-        asideEl.style.willChange = 'auto';
-        libraryTreeAnimTimerRef.current = null;
-      }, DURATION_MS + 16);
-    }
-
-    return () => {
-      if (libraryTreeAnimTimerRef.current !== null) {
-        window.clearTimeout(libraryTreeAnimTimerRef.current);
-        libraryTreeAnimTimerRef.current = null;
-      }
-    };
-  }, [showLibraryTreeSidebar, viewMode, isCleanProjectorMode, isAdminOpen, isTvReceiverMode]);
+  useLayoutEffect(() => runAppEffect_2({ libraryRightPaneRef, libraryTreeAnimTimerRef, libraryTreeAsideRef, libraryTreeMountedElRef, libraryTreePrevOpenRef, showLibraryTreeSidebar }), [showLibraryTreeSidebar, viewMode, isCleanProjectorMode, isAdminOpen, isTvReceiverMode]);
 
   useEffect(() => {
     if (!showLibraryTreeSidebar) return;
@@ -4422,69 +3972,8 @@ export default function App() {
 
   // Persist complete UI Session (Page, Scroll/Zoom, Tools, Tool Options, Simulation Windows) so Refresh restores everything identically
   const buildCurrentSessionSnapshot = useCallback(
-    () => ({
-      viewMode,
-      activeLibraryFolder,
-      openNotebookIds,
-      activeNotebookId,
-      activePageIndex,
-      zoom: zoomRef.current,
-      panY: panRef.current.y,
-      activeTool,
-      lassoMode,
-      penSubType,
-      eraserSubType,
-      eraserSize,
-      shapePreset,
-      waveGuideColor,
-      strokeColor,
-      fillColor,
-      fillStyle,
-      fillTransparency,
-      fillGradient,
-      strokeWidth,
-      widthSlots,
-      activeWidthSlotIdx,
-      lineStyle,
-      arrowEnd,
-      scribbleToEraseEnabled,
-      doubleTapEmptyEraserEnabled,
-      holdToSnapEnabled,
-      pencilOnlyMode,
-      showToolSubBar,
-      textFontSize,
-      textBold,
-      textShadow,
-      textFontFamily,
-      textAlign,
-      activeLayerId,
-      showLayersPanel,
-      showSimulationPanel,
-      simActiveCategory,
-      simPanelPos,
-      showPendulumStopwatch,
-      pendulumStopwatchPos,
-      pendulumStopwatchWidth,
-      showHeatStopwatch,
-      heatStopwatchPos,
-      heatStopwatchWidth,
-      isSimulating,
-      isSpringSimulating,
-      isSpringPaused,
-      springSimElapsed: springSimElapsedRef.current,
-      simCircuitSwitchClosed,
-      simShowElectrons,
-      simParticleStyle,
-      simFlowDirection,
-      simShowDarkWireTrack,
-      simSpeedMultiplier,
-      showShapeLibraryPanel,
-      libraryTab,
-      librarySubjectFilter,
-      libraryGradeFilter,
-      stickerCategoryFilter,
-      stickerColorStyleFilter,
-    }),
+    (...args: Parameters<ReturnType<typeof createBuildCurrentSessionSnapshot>>) =>
+      createBuildCurrentSessionSnapshot({ activeLayerId, activeLibraryFolder, activeNotebookId, activePageIndex, activeTool, activeWidthSlotIdx, arrowEnd, doubleTapEmptyEraserEnabled, eraserSize, eraserSubType, fillColor, fillGradient, fillStyle, fillTransparency, heatStopwatchPos, heatStopwatchWidth, holdToSnapEnabled, isSimulating, isSpringPaused, isSpringSimulating, lassoMode, libraryGradeFilter, librarySubjectFilter, libraryTab, lineStyle, openNotebookIds, panRef, penSubType, pencilOnlyMode, pendulumStopwatchPos, pendulumStopwatchWidth, scribbleToEraseEnabled, shapePreset, showHeatStopwatch, showLayersPanel, showPendulumStopwatch, showShapeLibraryPanel, showSimulationPanel, showToolSubBar, simActiveCategory, simCircuitSwitchClosed, simFlowDirection, simPanelPos, simParticleStyle, simShowDarkWireTrack, simShowElectrons, simSpeedMultiplier, springSimElapsedRef, stickerCategoryFilter, stickerColorStyleFilter, strokeColor, strokeWidth, textAlign, textBold, textFontFamily, textFontSize, textShadow, viewMode, waveGuideColor, widthSlots, zoomRef })(...args),
     [
       viewMode,
       activeLibraryFolder,
@@ -4559,61 +4048,7 @@ export default function App() {
     }
   }, [currentUser, zoom, pan.y, buildCurrentSessionSnapshot]);
 
-  useEffect(() => {
-    const flushSessionBeforeReload = () => {
-      const uid = currentUser?.uid || initialAuthUid;
-      if (!uid) return;
-      try {
-        const serialized = JSON.stringify(buildCurrentSessionSnapshot());
-        localStorage.setItem(`${UI_SESSION_STORAGE_KEY}_latest`, serialized);
-        localStorage.setItem(`${UI_SESSION_STORAGE_KEY}_${uid}`, serialized);
-        const allNbs = notebooksRef.current && notebooksRef.current.length > 0 ? notebooksRef.current : notebooks;
-        if (allNbs && allNbs.length > 0) {
-          if (uid) {
-            saveLibraryShelfCache(uid, allNbs);
-          }
-          const curActive =
-            allNbs.find((n) => n.id === activeNotebookId) ||
-            allNbs.find((n) => n.id === activeNotebookLiveRef.current?.id) ||
-            allNbs[0];
-          if (curActive) {
-            // Embed latest live heat simulation into the active page so nothing is lost on reload
-            const rawLiveHeat = localStorage.getItem('bestnotes_heat_sim_live_backup');
-            if (rawLiveHeat && Array.isArray(curActive.pages) && curActive.pages.length > 0) {
-              try {
-                const liveHeat = JSON.parse(rawLiveHeat);
-                const pIdx = Math.min(activePageIndexLiveRef.current, curActive.pages.length - 1);
-                const curPage = curActive.pages[pIdx];
-                if (curPage && liveHeat && Array.isArray(curPage.heatSims) && curPage.heatSims.length > 0) {
-                  const safeLive = { ...liveHeat, isRunning: false };
-                  const curSims = curPage.heatSims;
-                  if (curSims.some((s) => s.id === safeLive.id)) {
-                    curPage.heatSims = curSims.map((s) => (s.id === safeLive.id ? safeLive : s));
-                    curPage.activeHeatSimId = safeLive.id;
-                  }
-                }
-              } catch {
-                // ignore
-              }
-            }
-            const activeStr = JSON.stringify(cleanNotebookForStorage(curActive));
-            if (activeStr.length <= 1_800_000) {
-              if (uid) localStorage.setItem(`${ACTIVE_NOTEBOOK_STORAGE_KEY}_${uid}`, activeStr);
-              localStorage.setItem(`${ACTIVE_NOTEBOOK_STORAGE_KEY}_latest`, activeStr);
-            }
-          }
-        }
-      } catch {
-        // ignore
-      }
-    };
-    window.addEventListener('beforeunload', flushSessionBeforeReload);
-    window.addEventListener('pagehide', flushSessionBeforeReload);
-    return () => {
-      window.removeEventListener('beforeunload', flushSessionBeforeReload);
-      window.removeEventListener('pagehide', flushSessionBeforeReload);
-    };
-  }, [currentUser, buildCurrentSessionSnapshot, notebooks, activeNotebookId]);
+  useEffect(() => runAppEffect_3({ activeNotebookId, activeNotebookLiveRef, activePageIndexLiveRef, buildCurrentSessionSnapshot, currentUser, initialAuthUid, notebooks, notebooksRef }), [currentUser, buildCurrentSessionSnapshot, notebooks, activeNotebookId]);
 
   // Automatic New-Version Detector for iPad Home-Screen Web App ("ψευδο app") & Desktop tabs:
   // Whenever the app starts or wakes up from background, checks if a newer JS bundle hash exists on the server.
@@ -4964,90 +4399,8 @@ export default function App() {
   );
 
   const navigateAppHistory = useCallback(
-    (direction: 'back' | 'forward', fromPopState = false): boolean => {
-      const now = performance.now();
-      if (!fromPopState && now - lastNavSwipeTriggeredAtRef.current < 480) {
-        return false;
-      }
-      const stack = navHistoryStackRef.current;
-      const curIdx = navHistoryIndexRef.current;
-
-      if (direction === 'back') {
-        if (curIdx > 0) {
-          lastNavSwipeTriggeredAtRef.current = now;
-          const nextIdx = curIdx - 1;
-          navHistoryIndexRef.current = nextIdx;
-          const target = stack[nextIdx];
-          applyNavHistoryEntry(target, 'back');
-          if (!fromPopState) {
-            try {
-              window.history.replaceState({ bestNotesNavIdx: nextIdx }, '');
-            } catch {
-              // ignore
-            }
-          }
-          return true;
-        }
-        // Smart hierarchical fallback at index 0 (e.g. right after opening the app inside a note or subfolder):
-        // Step back to the note's folder in Library, or from a subfolder up to its parent folder / Library root,
-        // while keeping the current location at index 1 so a Forward swipe brings you right back!
-        const current = stack[0] || {
-          viewMode,
-          activeLibraryFolder,
-          activeNotebookId,
-        };
-        if (current.viewMode === 'editor') {
-          lastNavSwipeTriggeredAtRef.current = now;
-          const nb = notebooksRef.current.find((n) => n.id === current.activeNotebookId);
-          const fallbackFolder =
-            current.activeLibraryFolder ?? (nb?.folder?.trim() ? nb.folder.trim() : null);
-          const parentEntry = {
-            viewMode: 'library' as const,
-            activeLibraryFolder: fallbackFolder,
-            activeNotebookId: current.activeNotebookId,
-          };
-          navHistoryStackRef.current = [parentEntry, ...stack];
-          navHistoryIndexRef.current = 0;
-          applyNavHistoryEntry(parentEntry, 'back');
-          return true;
-        }
-        if (current.viewMode === 'library' && current.activeLibraryFolder) {
-          lastNavSwipeTriggeredAtRef.current = now;
-          const parts = current.activeLibraryFolder
-            .split('/')
-            .map((s) => s.trim())
-            .filter(Boolean);
-          const parentFolder = parts.length > 1 ? parts.slice(0, -1).join('/') : null;
-          const parentEntry = {
-            viewMode: 'library' as const,
-            activeLibraryFolder: parentFolder,
-            activeNotebookId: current.activeNotebookId,
-          };
-          navHistoryStackRef.current = [parentEntry, ...stack];
-          navHistoryIndexRef.current = 0;
-          applyNavHistoryEntry(parentEntry, 'back');
-          return true;
-        }
-        return false;
-      } else {
-        if (curIdx < stack.length - 1) {
-          lastNavSwipeTriggeredAtRef.current = now;
-          const nextIdx = curIdx + 1;
-          navHistoryIndexRef.current = nextIdx;
-          const target = stack[nextIdx];
-          applyNavHistoryEntry(target, 'forward');
-          if (!fromPopState) {
-            try {
-              window.history.replaceState({ bestNotesNavIdx: nextIdx }, '');
-            } catch {
-              // ignore
-            }
-          }
-          return true;
-        }
-        return false;
-      }
-    },
+    (...args: Parameters<ReturnType<typeof createNavigateAppHistory>>) =>
+      createNavigateAppHistory({ activeLibraryFolder, activeNotebookId, applyNavHistoryEntry, lastNavSwipeTriggeredAtRef, navHistoryIndexRef, navHistoryStackRef, notebooksRef, viewMode })(...args),
     [viewMode, activeLibraryFolder, activeNotebookId, applyNavHistoryEntry]
   );
 
@@ -5084,147 +4437,7 @@ export default function App() {
   }, [viewMode, activeLibraryFolder, activeNotebookId]);
 
   // Listen to Browser Back/Forward (popstate) + Global 2-Finger Swipe (Library / Top Bar Touch & Mac Trackpad Wheel)
-  useEffect(() => {
-    try {
-      if (!window.history.state || typeof window.history.state.bestNotesNavIdx !== 'number') {
-        window.history.replaceState({ bestNotesNavIdx: navHistoryIndexRef.current }, '');
-      }
-    } catch {
-      // ignore
-    }
-
-    const onPopState = (ev: PopStateEvent) => {
-      const targetIdx = ev.state?.bestNotesNavIdx;
-      const stack = navHistoryStackRef.current;
-      const curIdx = navHistoryIndexRef.current;
-      if (typeof targetIdx === 'number' && targetIdx >= 0 && targetIdx < stack.length && targetIdx !== curIdx) {
-        const dir = targetIdx < curIdx ? 'back' : 'forward';
-        navHistoryIndexRef.current = targetIdx;
-        applyNavHistoryEntry(stack[targetIdx], dir);
-      } else {
-        // Browser triggered back without state index -> step back inside BestNotes and keep history alive
-        const moved = navigateAppHistory('back', true);
-        if (moved) {
-          try {
-            window.history.pushState({ bestNotesNavIdx: navHistoryIndexRef.current }, '');
-          } catch {
-            // ignore
-          }
-        }
-      }
-    };
-
-    let libTouchSwipe: {
-      startMidX: number;
-      startMidY: number;
-      lastMidX: number;
-      lastMidY: number;
-      initialDist: number;
-      lastDist: number;
-      startTime: number;
-      active: boolean;
-    } | null = null;
-
-    const onGlobalTouchStart = (e: TouchEvent) => {
-      if (e.touches.length !== 2) {
-        libTouchSwipe = null;
-        return;
-      }
-      // If inside the Editor canvas workspace, let the Editor's own pinchStateRef handle 2-finger gestures
-      const targetEl = e.target as HTMLElement | null;
-      if (viewMode === 'editor' && workspaceRef.current && targetEl && workspaceRef.current.contains(targetEl)) {
-        libTouchSwipe = null;
-        return;
-      }
-      const t1 = e.touches[0];
-      const t2 = e.touches[1];
-      const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
-      const midX = (t1.clientX + t2.clientX) / 2;
-      const midY = (t1.clientY + t2.clientY) / 2;
-      libTouchSwipe = {
-        startMidX: midX,
-        startMidY: midY,
-        lastMidX: midX,
-        lastMidY: midY,
-        initialDist: dist,
-        lastDist: dist,
-        startTime: performance.now(),
-        active: true,
-      };
-    };
-
-    const onGlobalTouchMove = (e: TouchEvent) => {
-      if (!libTouchSwipe?.active || e.touches.length !== 2) return;
-      const t1 = e.touches[0];
-      const t2 = e.touches[1];
-      libTouchSwipe.lastDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
-      libTouchSwipe.lastMidX = (t1.clientX + t2.clientX) / 2;
-      libTouchSwipe.lastMidY = (t1.clientY + t2.clientY) / 2;
-      const dx = libTouchSwipe.lastMidX - libTouchSwipe.startMidX;
-      const dy = libTouchSwipe.lastMidY - libTouchSwipe.startMidY;
-      if (Math.abs(dx) > 28 && Math.abs(dx) > Math.abs(dy) * 1.6 && e.cancelable) {
-        e.preventDefault();
-      }
-    };
-
-    const onGlobalTouchEnd = (e: TouchEvent) => {
-      if (!libTouchSwipe?.active) return;
-      if (e.touches.length > 0) return;
-      const st = libTouchSwipe;
-      libTouchSwipe = null;
-      const elapsed = performance.now() - st.startTime;
-      const dx = st.lastMidX - st.startMidX;
-      const dy = st.lastMidY - st.startMidY;
-      const distChange = Math.abs(st.lastDist - st.initialDist);
-      if (
-        elapsed >= 40 &&
-        elapsed <= 600 &&
-        distChange < 50 &&
-        Math.abs(dx) >= 75 &&
-        Math.abs(dx) > Math.abs(dy) * 1.8
-      ) {
-        if (dx > 0) {
-          navigateAppHistory('back');
-        } else {
-          navigateAppHistory('forward');
-        }
-      }
-    };
-
-    const onGlobalWheel = (e: WheelEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const targetEl = e.target as HTMLElement | null;
-      // If inside the Editor workspace, the Editor's own onWheel handles it
-      if (viewMode === 'editor' && workspaceRef.current && targetEl && workspaceRef.current.contains(targetEl)) {
-        return;
-      }
-      // Allow horizontal scrolling inside explicitly scrollable horizontal strips/code/tables
-      if (targetEl?.closest('[data-allow-horizontal-scroll="true"]')) {
-        return;
-      }
-      if (Math.abs(e.deltaX) >= 38 && Math.abs(e.deltaX) > Math.abs(e.deltaY) * 2.0) {
-        if (e.cancelable) e.preventDefault();
-        if (e.deltaX < 0) {
-          navigateAppHistory('back');
-        } else {
-          navigateAppHistory('forward');
-        }
-      }
-    };
-
-    window.addEventListener('popstate', onPopState);
-    window.addEventListener('touchstart', onGlobalTouchStart, { passive: true });
-    window.addEventListener('touchmove', onGlobalTouchMove, { passive: false });
-    window.addEventListener('touchend', onGlobalTouchEnd, { passive: true });
-    window.addEventListener('wheel', onGlobalWheel, { passive: false });
-    return () => {
-      window.removeEventListener('popstate', onPopState);
-      window.removeEventListener('touchstart', onGlobalTouchStart);
-      window.removeEventListener('touchmove', onGlobalTouchMove);
-      window.removeEventListener('touchend', onGlobalTouchEnd);
-      window.removeEventListener('wheel', onGlobalWheel);
-    };
-  }, [viewMode, navigateAppHistory, applyNavHistoryEntry]);
+  useEffect(() => runAppEffect_4({ applyNavHistoryEntry, navHistoryIndexRef, navHistoryStackRef, navigateAppHistory, viewMode, workspaceRef }), [viewMode, navigateAppHistory, applyNavHistoryEntry]);
 
   const startRenamingNotebook = useCallback(
     (nb: Notebook, context: 'tab' | 'grid-strip' | 'grid-below' | 'list') => {
@@ -5266,173 +4479,15 @@ export default function App() {
   const customFoldersRef = useRef<CustomFolderMeta[]>(customFolders);
   customFoldersRef.current = customFolders;
 
-  const pushNotebookToCloudTracked = useCallback((uid: string, nb: Notebook, explicitJson?: string, retryAttempt = 0) => {
-    try {
-      const isShowcase = isShowcaseNotebook(nb);
-      if (isShowcase && !isAdminUserRef.current) {
-        // Non-admin edits to public showcase notebooks are strictly ephemeral in-memory only
-        return;
-      }
-      if (sessionDeletedNotebookIds.has(nb.id)) {
-        return;
-      }
-      if (!isShowcase && remoteDeletedIdsRef.current.has(nb.id) && !sessionRestoredNotebookIds.has(nb.id)) {
-        return;
-      }
-      const remoteTime = remoteUpdatedAtMapRef.current.get(nb.id) || '';
-      let nbToSave = nb;
-      let effectiveExplicitJson = explicitJson;
-      if (remoteTime && (nb.updatedAt || '') < remoteTime) {
-        if (sessionRestoredNotebookIds.has(nb.id) || userEditedInSessionRef.current.has(nb.id)) {
-          // Cross-device clock skew guard: bump updatedAt strictly above remoteTime so Firestore rules never reject a newer local edit!
-          const bumpedIso = getMonotonicIsoTimestamp(nb.updatedAt, remoteTime);
-          nbToSave = { ...nb, updatedAt: bumpedIso };
-          effectiveExplicitJson = undefined;
-        } else {
-          return;
-        }
-      }
-      const existingRetryTimer = failedSyncRetryTimersRef.current.get(nbToSave.id);
-      if (existingRetryTimer !== undefined) {
-        window.clearTimeout(existingRetryTimer);
-        failedSyncRetryTimersRef.current.delete(nbToSave.id);
-      }
-      const dataJson = effectiveExplicitJson ?? serializeNotebookForFirestore(nbToSave);
-      lastSyncedJsonMapRef.current.set(nbToSave.id, dataJson);
-      inFlightSavesMapRef.current.set(nbToSave.id, (inFlightSavesMapRef.current.get(nbToSave.id) || 0) + 1);
-      setSyncStatus('syncing');
-      const saveOpts = { skipServerPreRead: hasCompletedInitialCloudLoadRef.current };
-      const savePromise = isShowcase
-        ? saveShowcaseNotebookToFirestoreChunked(nbToSave, dataJson, deviceIdRef.current, saveOpts)
-        : saveNotebookToFirestoreChunked(uid, nbToSave, dataJson, deviceIdRef.current, saveOpts);
-      savePromise
-        .then((didWrite) => {
-          if (didWrite) {
-            if (isShowcase) {
-              showcaseMasterNotebooksRef.current.set(nbToSave.id, structuredClone(nbToSave));
-              // Bump public_showcase_meta/config.updatedAt monotonically so non-admin IndexedDB caches always refresh
-              const curMeta = publicShowcaseMetaRef.current;
-              void saveShowcaseMetaToFirestore({
-                folderName: curMeta?.folderName || showcaseFolderNameRef.current || DEFAULT_SHOWCASE_FOLDER_NAME,
-                folderColor: curMeta?.folderColor || DEFAULT_SHOWCASE_FOLDER_COLOR,
-                folderIcon: curMeta?.folderIcon || DEFAULT_SHOWCASE_FOLDER_ICON,
-                seeded: curMeta?.seeded ?? true,
-                seededAt: curMeta?.seededAt,
-                updatedAt: getMonotonicIsoTimestamp(nbToSave.updatedAt, curMeta?.updatedAt),
-                deviceId: deviceIdRef.current,
-              }).catch(() => {});
-            }
-            lastSeenRemoteJsonMapRef.current.set(nbToSave.id, dataJson);
-            if (nbToSave.updatedAt) {
-              const curRem = remoteUpdatedAtMapRef.current.get(nbToSave.id) || '';
-              if (!curRem || nbToSave.updatedAt >= curRem) {
-                remoteUpdatedAtMapRef.current.set(nbToSave.id, nbToSave.updatedAt);
-              }
-            }
-          } else {
-            // Only clear if no newer write replaced this dataJson in the meantime
-            if (lastSyncedJsonMapRef.current.get(nbToSave.id) === dataJson) {
-              lastSyncedJsonMapRef.current.delete(nbToSave.id);
-            }
-          }
-        })
-        .catch((err) => {
-          console.error('Firestore notebook sync error:', err);
-          // CRITICAL: Roll back optimistic synced state & chunk diff cache so failed writes are NEVER silently dropped
-          if (lastSyncedJsonMapRef.current.get(nb.id) === dataJson) {
-            lastSyncedJsonMapRef.current.delete(nb.id);
-          }
-          clearNotebookWrittenChunksCache(uid, nb.id);
-          setIsDirty(true);
-          setSyncStatus('dirty');
-          if (retryAttempt < 3 && typeof navigator !== 'undefined' && navigator.onLine !== false) {
-            const delayMs = 4000 * (retryAttempt + 1);
-            const t = window.setTimeout(() => {
-              failedSyncRetryTimersRef.current.delete(nb.id);
-              const latestNb = notebooksRef.current.find((n) => n.id === nb.id);
-              if (latestNb && !sessionDeletedNotebookIds.has(nb.id)) {
-                pushNotebookToCloudTracked(uid, latestNb, undefined, retryAttempt + 1);
-              }
-            }, delayMs);
-            failedSyncRetryTimersRef.current.set(nb.id, t);
-          }
-        })
-        .finally(() => {
-          const count = inFlightSavesMapRef.current.get(nb.id) || 1;
-          if (count <= 1) {
-            inFlightSavesMapRef.current.delete(nb.id);
-          } else {
-            inFlightSavesMapRef.current.set(nb.id, count - 1);
-          }
-          if (inFlightSavesMapRef.current.size === 0) {
-            // Confirm 'synced' ONLY when all edited notebooks match lastSyncedJsonMapRef
-            let stillUnsynced = false;
-            for (const curNb of notebooksRef.current) {
-              if (isShowcaseNotebook(curNb) && !isAdminUserRef.current) continue;
-              if (!userEditedInSessionRef.current.has(curNb.id)) continue;
-              try {
-                const curJson = serializeNotebookForFirestore(curNb);
-                if (lastSyncedJsonMapRef.current.get(curNb.id) !== curJson) {
-                  stillUnsynced = true;
-                  break;
-                }
-              } catch {
-                // ignore
-              }
-            }
-            if (!stillUnsynced) {
-              setIsDirty(false);
-              setSyncStatus('synced');
-            } else {
-              setIsDirty(true);
-              setSyncStatus('dirty');
-            }
-          }
-        });
-    } catch {
-      // ignore
-    }
-  }, []);
+  const pushNotebookToCloudTracked = useCallback(
+    (...args: Parameters<ReturnType<typeof createPushNotebookToCloudTracked>>) =>
+      createPushNotebookToCloudTracked({ deviceIdRef, failedSyncRetryTimersRef, hasCompletedInitialCloudLoadRef, inFlightSavesMapRef, isAdminUserRef, lastSeenRemoteJsonMapRef, lastSyncedJsonMapRef, notebooksRef, publicShowcaseMetaRef, remoteDeletedIdsRef, remoteUpdatedAtMapRef, setIsDirty, setSyncStatus, showcaseFolderNameRef, showcaseMasterNotebooksRef, userEditedInSessionRef })(...args),
+    []
+  );
 
   const commitUserFoldersChange = useCallback(
-    (nextFolders: CustomFolderMeta[]) => {
-      const nowIso = new Date().toISOString();
-      userEditedFoldersInSessionRef.current = true;
-      customFoldersRef.current = nextFolders;
-      setCustomFolders(nextFolders);
-      const foldersStr = JSON.stringify(nextFolders);
-      const uid = currentUser?.uid || initialAuthUid;
-      if (uid) {
-        saveCustomFoldersToLocalAndIdb(uid, nextFolders, nowIso);
-      }
-      if (currentUser && foldersStr.length < 900000) {
-        lastSyncedMetaRef.current.folders = foldersStr;
-        // 1. Write to dedicated subcollection doc (100% reliable, zero legacy schema conflicts)
-        void setDoc(
-          doc(db, 'users', currentUser.uid, 'notebooks', 'folders_meta_v1'),
-          {
-            id: 'folders_meta_v1',
-            title: '__FOLDERS_META__',
-            updatedAt: nowIso,
-            dataJson: foldersStr,
-            deleted: false,
-            deviceId: deviceIdRef.current,
-          },
-          { merge: true }
-        ).catch(() => {});
-        // 2. Also write to user profile document
-        void setDoc(
-          doc(db, 'users', currentUser.uid),
-          {
-            customFoldersJson: foldersStr,
-            foldersUpdatedAt: nowIso,
-            updatedAt: nowIso,
-            deviceId: deviceIdRef.current,
-          },
-          { merge: true }
-        ).catch(() => {});
-      }
-    },
+    (...args: Parameters<ReturnType<typeof createCommitUserFoldersChange>>) =>
+      createCommitUserFoldersChange({ currentUser, customFoldersRef, deviceIdRef, initialAuthUid, lastSyncedMetaRef, setCustomFolders, userEditedFoldersInSessionRef })(...args),
     [currentUser, initialAuthUid]
   );
 
@@ -5467,51 +4522,8 @@ export default function App() {
   );
 
   const addTagsToNotebook = useCallback(
-    (nbId: string, rawTagsInput: string) => {
-      const cleanedInput = rawTagsInput.trim();
-      if (!cleanedInput) return;
-      const newTags = (cleanedInput.includes(',') || cleanedInput.includes('#')
-        ? cleanedInput.split(/[,;#]+/)
-        : cleanedInput.split(/[\s,;#]+/)
-      )
-        .map((t) => t.replace(/^#+/, '').trim())
-        .filter((t) => t.length >= 2);
-      if (newTags.length === 0) return;
-
-      const existingNb = notebooksRef.current.find((nb) => nb.id === nbId);
-      if (!existingNb) return;
-      if (isShowcaseNotebook(existingNb) && !isAdminUserRef.current) {
-        showToast('🔒 Οι ετικέτες των demo σημειώσεων δεν αποθηκεύονται — κάνε «Αντίγραφο» πρώτα.');
-        return;
-      }
-      const existing = existingNb.tags || [];
-      const existingNorm = new Set(existing.map((e) => normalizeGreekSearchText(e)));
-      const merged = [...existing];
-      let addedCount = 0;
-      for (const nt of newTags) {
-        const norm = normalizeGreekSearchText(nt);
-        if (norm && !existingNorm.has(norm)) {
-          existingNorm.add(norm);
-          merged.push(nt);
-          addedCount++;
-        }
-      }
-      if (addedCount === 0) return;
-      const nowIso = getMonotonicIsoTimestamp(
-        existingNb.updatedAt,
-        remoteUpdatedAtMapRef.current.get(nbId)
-      );
-      const updatedNb: Notebook = { ...existingNb, tags: merged, updatedAt: nowIso };
-      userEditedInSessionRef.current.add(nbId);
-      saveUserEditedSessionIds(userEditedInSessionRef.current);
-      setNotebooks((prev) => prev.map((nb) => (nb.id === nbId ? updatedNb : nb)));
-      if (currentUser) {
-        pushNotebookToCloudTracked(currentUser.uid, updatedNb);
-      }
-      setIsDirty(true);
-      setSyncStatus('dirty');
-      showToast(`🏷️ Προστέθηκαν ${addedCount} tag(s) στη σημείωση!`);
-    },
+    (...args: Parameters<ReturnType<typeof createAddTagsToNotebook>>) =>
+      createAddTagsToNotebook({ currentUser, isAdminUserRef, notebooksRef, pushNotebookToCloudTracked, remoteUpdatedAtMapRef, setIsDirty, setNotebooks, setSyncStatus, showToast, userEditedInSessionRef })(...args),
     [showToast, currentUser, pushNotebookToCloudTracked]
   );
 
@@ -5546,231 +4558,13 @@ export default function App() {
   const autoTaggedSigSetRef = useRef<Set<string>>(new Set());
 
   const triggerSmartAutoTagsForNotebook = useCallback(
-    async (targetNb: Notebook, extraImageDataUrls: string[] = [], silent = false) => {
-      if (isShowcaseNotebook(targetNb) && !isAdminUserRef.current) {
-        if (!silent) {
-          showToast('🔒 Οι ετικέτες των demo σημειώσεων δεν αποθηκεύονται — κάνε «Αντίγραφο» πρώτα.');
-        }
-        return;
-      }
-      // Auto-Tags (#tags) is ULTRA-only: silent background triggers skip quietly; manual click opens Liquid Upgrade Modal
-      if (!canUseAutoTags) {
-        if (!silent) {
-          setUpgradeModalContext({
-            reason: 'auto_tags',
-            featureLabel: '✨ Auto-Tags',
-            currentValue: activePlan?.name || 'Επισκέπτης',
-            limitValue: 'Μόνο ULTRA',
-          });
-        }
-        return;
-      }
-      // Do not spend AI resources automatically extracting tags for PDFs, standalone images, or documents with > 3 pages
-      if (
-        silent &&
-        ((targetNb.pages?.length || 0) > 3 ||
-          targetNb.sourceFormat === '.pdf' ||
-          targetNb.sourceFormat === '.image' ||
-          (targetNb.nativeFileSizeBytes || 0) > 3 * 1024 * 1024)
-      ) {
-        return;
-      }
-      const genericShapeTagNorms = new Set([
-        'σχημα',
-        'γωνια',
-        'γραμμη',
-        'σχεδιο',
-        'σημειωση',
-        'πολυγωνο',
-      ]);
-      const collectedUrls: string[] = [...extraImageDataUrls];
-      for (const p of targetNb.pages || []) {
-        if (p.strokes && p.strokes.length > 0) {
-          // 1) Prioritize a tight close-up snapshot of FREEHAND handwritten strokes (!s.isShape)
-          // so handwritten words like "Αγωγός - Φορτίο" are crystal-clear even without OCR!
-          const freehandStrokes = p.strokes.filter(
-            (s) => !s.isShape && s.points && s.points.length >= 2
-          );
-          if (freehandStrokes.length > 0) {
-            const freehandSnap = renderPageStrokesToSnapshotDataUrl(freehandStrokes);
-            if (freehandSnap) {
-              collectedUrls.push(freehandSnap);
-            }
-          }
-          // 2) Full page strokes snapshot if shapes are also present
-          if (freehandStrokes.length < p.strokes.length) {
-            const strokeSnap = renderPageStrokesToSnapshotDataUrl(p.strokes);
-            if (strokeSnap) {
-              collectedUrls.push(strokeSnap);
-            }
-          }
-        }
-        if (p.backgroundDataUrl && p.backgroundDataUrl.startsWith('data:image/')) {
-          collectedUrls.push(p.backgroundDataUrl);
-        }
-        for (const im of p.images || []) {
-          if (im.dataUrl && im.dataUrl.startsWith('data:image/')) {
-            collectedUrls.push(im.dataUrl);
-          }
-        }
-      }
-      const uniqueUrls = Array.from(new Set(collectedUrls)).slice(0, 4);
-      const pageTexts = (targetNb.pages || []).flatMap((p) =>
-        (p.texts || []).map((t) => t.text).filter(Boolean)
-      );
-
-      if (uniqueUrls.length === 0 && pageTexts.length === 0) {
-        if (!silent) {
-          showToast('ℹ️ Η σημείωση δεν περιέχει χειρόγραφα, εικόνες ή κείμενο για εξαγωγή tags!');
-        }
-        return;
-      }
-
-      setIsAutoTaggingNbId(targetNb.id);
-      if (!silent) {
-        showToast('✨ Ανάλυση χειρόγραφων, εικόνων & κειμένου για αυτόματη εξαγωγή 4 βασικών #tags...');
-      }
-      try {
-        trackAiAction('text', currentUser);
-        const aiTags = await generateSmartGreekTagsFromImages(
-          targetNb.title,
-          uniqueUrls,
-          pageTexts
-        );
-        if (aiTags.length === 0) {
-          if (!silent) {
-            showToast('ℹ️ Δεν εντοπίστηκαν επιπλέον λέξεις-κλειδιά στη σημείωση.');
-          }
-          return;
-        }
-
-        const hasNonGenericAiTag = aiTags.some(
-          (nt) => !genericShapeTagNorms.has(normalizeGreekSearchText(nt))
-        );
-
-        const addedList: string[] = [];
-        setNotebooks((prev) =>
-          prev.map((nb) => {
-            if (nb.id !== targetNb.id) return nb;
-            const rawExisting = nb.tags || [];
-            // If Gemini found real handwritten/subject tags (e.g. "αγωγός", "φορτίο"),
-            // drop any earlier generic geometric placeholder tags ("γωνία", "σχήμα")!
-            const existing = hasNonGenericAiTag
-              ? rawExisting.filter(
-                  (e) => !genericShapeTagNorms.has(normalizeGreekSearchText(e))
-                )
-              : rawExisting;
-            const existingNorm = new Set(existing.map((e) => normalizeGreekSearchText(e)));
-            const merged = [...existing];
-            for (const nt of aiTags) {
-              const norm = normalizeGreekSearchText(nt);
-              if (hasNonGenericAiTag && genericShapeTagNorms.has(norm)) continue;
-              if (norm && !existingNorm.has(norm) && merged.length < 6) {
-                existingNorm.add(norm);
-                merged.push(nt);
-                addedList.push(nt);
-              }
-            }
-            if (
-              merged.length === rawExisting.length &&
-              merged.every((m, idx) => m === rawExisting[idx])
-            ) {
-              return nb;
-            }
-            if (!silent) {
-              userEditedInSessionRef.current.add(targetNb.id);
-            }
-            return {
-              ...nb,
-              tags: merged,
-              updatedAt: silent ? nb.updatedAt : new Date().toISOString(),
-            };
-          })
-        );
-
-        if (addedList.length > 0) {
-          if (!silent) {
-            setIsDirty(true);
-            setSyncStatus('dirty');
-          }
-          showToast(`🏷️ Auto-Tags: ${addedList.join(', ')}`);
-        } else if (!silent) {
-          showToast(`✅ Τα βασικά tags υπάρχουν ήδη (${aiTags.join(', ')})!`);
-        }
-      } finally {
-        setIsAutoTaggingNbId((prev) => (prev === targetNb.id ? null : prev));
-      }
-    },
+    (...args: Parameters<ReturnType<typeof createTriggerSmartAutoTagsForNotebook>>) =>
+      createTriggerSmartAutoTagsForNotebook({ activePlan, canUseAutoTags, currentUser, isAdminUserRef, setIsAutoTaggingNbId, setIsDirty, setNotebooks, setSyncStatus, setUpgradeModalContext, showToast, userEditedInSessionRef })(...args),
     [showToast, canUseAutoTags, activePlan, currentUser]
   );
 
   // Automatically extract #tags for notebooks (<= 3 pages) when untagged OR when handwritten strokes are added
-  useEffect(() => {
-    if (!canUseAutoTags) return;
-    if (currentUser && !hasCompletedInitialCloudLoadRef.current) return;
-    const genericShapeTagNorms = new Set([
-      'σχημα',
-      'γωνια',
-      'γραμμη',
-      'σχεδιο',
-      'σημειωση',
-      'πολυγωνο',
-    ]);
-    const untaggedCandidate = notebooks.find((nb) => {
-      if ((nb.pages?.length || 0) > 3) return false;
-      const strokeCount = (nb.pages || []).reduce((acc, p) => acc + (p.strokes?.length || 0), 0);
-      const freehandCount = (nb.pages || []).reduce(
-        (acc, p) => acc + (p.strokes || []).filter((s) => !s.isShape).length,
-        0
-      );
-      const imageCount = (nb.pages || []).reduce(
-        (acc, p) => acc + (p.images?.length || 0) + (p.backgroundDataUrl ? 1 : 0),
-        0
-      );
-      const textCount = (nb.pages || []).reduce((acc, p) => acc + (p.texts?.length || 0), 0);
-      if (strokeCount < 3 && imageCount === 0 && textCount === 0) return false;
-
-      const existingTags = nb.tags || [];
-      const onlyGenericTags =
-        existingTags.length > 0 &&
-        existingTags.every((t) => genericShapeTagNorms.has(normalizeGreekSearchText(t)));
-
-      // Skip if notebook already has >= 4 non-generic tags, or has non-generic tags with no freehand writing
-      if (existingTags.length > 0 && !onlyGenericTags) {
-        if (existingTags.length >= 4 || freehandCount < 3) return false;
-      }
-
-      const sig = `${nb.id}:${freehandCount}:${strokeCount}:${imageCount}:${textCount}`;
-      return !autoTaggedSigSetRef.current.has(sig);
-    });
-    if (!untaggedCandidate) return;
-
-    const strokeCount = (untaggedCandidate.pages || []).reduce(
-      (acc, p) => acc + (p.strokes?.length || 0),
-      0
-    );
-    const freehandCount = (untaggedCandidate.pages || []).reduce(
-      (acc, p) => acc + (p.strokes || []).filter((s) => !s.isShape).length,
-      0
-    );
-    const imageCount = (untaggedCandidate.pages || []).reduce(
-      (acc, p) => acc + (p.images?.length || 0) + (p.backgroundDataUrl ? 1 : 0),
-      0
-    );
-    const textCount = (untaggedCandidate.pages || []).reduce(
-      (acc, p) => acc + (p.texts?.length || 0),
-      0
-    );
-    const sig = `${untaggedCandidate.id}:${freehandCount}:${strokeCount}:${imageCount}:${textCount}`;
-
-    const delayMs = viewMode === 'library' ? 600 : 3500;
-    const timer = window.setTimeout(() => {
-      autoTaggedSigSetRef.current.add(sig);
-      void triggerSmartAutoTagsForNotebook(untaggedCandidate, [], true);
-    }, delayMs);
-
-    return () => window.clearTimeout(timer);
-  }, [notebooks, viewMode, triggerSmartAutoTagsForNotebook]);
+  useEffect(() => runAppEffect_5({ autoTaggedSigSetRef, canUseAutoTags, currentUser, hasCompletedInitialCloudLoadRef, notebooks, triggerSmartAutoTagsForNotebook, viewMode }), [notebooks, viewMode, triggerSmartAutoTagsForNotebook]);
 
   const getNotebookSizeBytes = useCallback((nb: Notebook): number => {
     return computeNotebookSizeBytes(nb);
@@ -5790,143 +4584,8 @@ export default function App() {
   }, []);
 
   const changeNotebookFolder = useCallback(
-    (nbId: string, nextFolder: string) => {
-      const cleanFolder = nextFolder.trim();
-      const existingNb = notebooksRef.current.find((nb) => nb.id === nbId);
-      if (!existingNb) {
-        setFolderPickerNbId(null);
-        return;
-      }
-      const liveShowcaseRoot = showcaseFolderNameRef.current;
-      const isTargetShowcase = isShowcaseFolderPath(cleanFolder, liveShowcaseRoot);
-      const isSourceShowcase = isShowcaseNotebook(existingNb);
-
-      if (!isAdminUserRef.current && (isSourceShowcase || isTargetShowcase)) {
-        setFolderPickerNbId(null);
-        showToast(
-          '🔒 Δεν επιτρέπεται μετακίνηση μέσα ή έξω από τον φάκελο Demo — κάνε «Αντίγραφο» για δική σου έκδοση.'
-        );
-        return;
-      }
-
-      const nowIso = getMonotonicIsoTimestamp(
-        existingNb.updatedAt,
-        remoteUpdatedAtMapRef.current.get(nbId)
-      );
-
-      // Admin moving a personal notebook INTO the public showcase folder -> publish to `public_showcase_notebooks`
-      if (isAdminUserRef.current && !isSourceShowcase && isTargetShowcase) {
-        const newShowcaseId = `${SHOWCASE_ID_PREFIX}${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-        const publishedNb = buildShowcaseCloneFromNotebook(
-          existingNb,
-          newShowcaseId,
-          cleanFolder,
-          nowIso
-        );
-        sessionDeletedNotebookIds.add(existingNb.id);
-        userEditedInSessionRef.current.delete(existingNb.id);
-        userEditedInSessionRef.current.add(publishedNb.id);
-        saveUserEditedSessionIds(userEditedInSessionRef.current);
-        showcaseMasterNotebooksRef.current.set(publishedNb.id, structuredClone(publishedNb));
-        setNotebooks((prev) =>
-          prev.map((nb) => (nb.id === existingNb.id ? publishedNb : nb))
-        );
-        setOpenNotebookIds((prev) =>
-          prev.map((id) => (id === existingNb.id ? publishedNb.id : id))
-        );
-        if (activeNotebookId === existingNb.id) {
-          setActiveNotebookId(publishedNb.id);
-        }
-        if (currentUser) {
-          pushNotebookToCloudTracked(currentUser.uid, publishedNb);
-          // Soft-delete the old personal notebook doc so it doesn't duplicate
-          void setDoc(
-            doc(db, 'users', currentUser.uid, 'notebooks', existingNb.id),
-            {
-              id: existingNb.id,
-              title: (existingNb.title || 'Σημείωση').slice(0, 900),
-              updatedAt: nowIso,
-              deleted: true,
-              deviceId: deviceIdRef.current,
-            },
-            { merge: true }
-          ).catch(() => {});
-        }
-        setFolderPickerNbId(null);
-        setIsDirty(true);
-        setSyncStatus('dirty');
-        showToast(`🌐 Δημοσιεύθηκε στον φάκελο Demo «${cleanFolder}»!`);
-        return;
-      }
-
-      // Admin moving a showcase notebook OUT of the public showcase folder -> convert to personal notebook
-      if (isAdminUserRef.current && isSourceShowcase && !isTargetShowcase) {
-        const newPersonalId = `nb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-        const { isShowcase: _stripShowcase, ...restNb } = structuredClone(existingNb);
-        const personalNb: Notebook = {
-          ...restNb,
-          id: newPersonalId,
-          folder: cleanFolder,
-          updatedAt: nowIso,
-        };
-        sessionDeletedNotebookIds.add(existingNb.id);
-        showcaseMasterNotebooksRef.current.delete(existingNb.id);
-        userEditedInSessionRef.current.delete(existingNb.id);
-        userEditedInSessionRef.current.add(personalNb.id);
-        saveUserEditedSessionIds(userEditedInSessionRef.current);
-        setNotebooks((prev) =>
-          prev.map((nb) => (nb.id === existingNb.id ? personalNb : nb))
-        );
-        setOpenNotebookIds((prev) =>
-          prev.map((id) => (id === existingNb.id ? personalNb.id : id))
-        );
-        if (activeNotebookId === existingNb.id) {
-          setActiveNotebookId(personalNb.id);
-        }
-        if (currentUser) {
-          pushNotebookToCloudTracked(currentUser.uid, personalNb);
-          void softDeleteShowcaseNotebookInFirestore(existingNb, nowIso, deviceIdRef.current)
-            .then(() => {
-              const curMeta = publicShowcaseMetaRef.current;
-              return saveShowcaseMetaToFirestore({
-                folderName: curMeta?.folderName || showcaseFolderNameRef.current || DEFAULT_SHOWCASE_FOLDER_NAME,
-                folderColor: curMeta?.folderColor || DEFAULT_SHOWCASE_FOLDER_COLOR,
-                folderIcon: curMeta?.folderIcon || DEFAULT_SHOWCASE_FOLDER_ICON,
-                seeded: curMeta?.seeded ?? true,
-                seededAt: curMeta?.seededAt,
-                updatedAt: getMonotonicIsoTimestamp(nowIso, curMeta?.updatedAt),
-                deviceId: deviceIdRef.current,
-              });
-            })
-            .catch(() => {});
-        }
-        setFolderPickerNbId(null);
-        setIsDirty(true);
-        setSyncStatus('dirty');
-        showToast(
-          cleanFolder
-            ? `📁 Αφαιρέθηκε από τα Demo και μετακινήθηκε στον φάκελο «${cleanFolder}»!`
-            : '📁 Αφαιρέθηκε από τα Demo και μετακινήθηκε στη Βιβλιοθήκη σου!'
-        );
-        return;
-      }
-
-      const updatedNb: Notebook = { ...existingNb, folder: cleanFolder, updatedAt: nowIso };
-      userEditedInSessionRef.current.add(nbId);
-      saveUserEditedSessionIds(userEditedInSessionRef.current);
-      setNotebooks((prev) => prev.map((nb) => (nb.id === nbId ? updatedNb : nb)));
-      if (currentUser) {
-        pushNotebookToCloudTracked(currentUser.uid, updatedNb);
-      }
-      setFolderPickerNbId(null);
-      setIsDirty(true);
-      setSyncStatus('dirty');
-      showToast(
-        cleanFolder
-          ? `📁 Μετακινήθηκε στον φάκελο «${cleanFolder}»!`
-          : '📁 Αφαιρέθηκε ο φάκελος από τη σημείωση!'
-      );
-    },
+    (...args: Parameters<ReturnType<typeof createChangeNotebookFolder>>) =>
+      createChangeNotebookFolder({ activeNotebookId, currentUser, deviceIdRef, isAdminUserRef, notebooksRef, publicShowcaseMetaRef, pushNotebookToCloudTracked, remoteUpdatedAtMapRef, setActiveNotebookId, setFolderPickerNbId, setIsDirty, setNotebooks, setOpenNotebookIds, setSyncStatus, showToast, showcaseFolderNameRef, showcaseMasterNotebooksRef, userEditedInSessionRef })(...args),
     [showToast, currentUser, pushNotebookToCloudTracked, activeNotebookId]
   );
 
@@ -5966,137 +4625,7 @@ export default function App() {
     [renamingNotebookId]
   );
 
-  useEffect(() => {
-    if (viewMode !== 'library') {
-      libraryPointerDragRef.current = null;
-      draggingLibraryNbIdRef.current = null;
-      dragOverFolderNameRef.current = null;
-      setDraggingLibraryNbId(null);
-      setDragOverFolderName(null);
-      setLibraryTouchDrag(null);
-      return;
-    }
-
-    const handleGlobalPointerMove = (ev: PointerEvent) => {
-      const drag = libraryPointerDragRef.current;
-      if (!drag || ev.pointerId !== drag.pointerId) return;
-
-      const dx = ev.clientX - drag.startX;
-      const dy = ev.clientY - drag.startY;
-      const dist = Math.hypot(dx, dy);
-
-      if (!drag.active) {
-        if (dist < 8) return;
-        drag.active = true;
-        draggingLibraryNbIdRef.current = drag.nbId;
-        setDraggingLibraryNbId(drag.nbId);
-        setFolderPickerNbId(null);
-        setLibraryTagEditorNbId(null);
-      }
-
-      ev.preventDefault();
-      drag.currX = ev.clientX;
-      drag.currY = ev.clientY;
-      drag.isCopyMode = Boolean(ev.shiftKey);
-      setLibraryTouchDrag({
-        nbId: drag.nbId,
-        title: drag.title,
-        coverColor: drag.coverColor,
-        sourceFolder: drag.sourceFolder,
-        isCopyMode: drag.isCopyMode,
-        currX: ev.clientX,
-        currY: ev.clientY,
-      });
-
-      // Auto-scroll Library container when dragging near top or bottom edges
-      const libScrollEl = document.querySelector('[data-library-scroll-container]') as HTMLElement | null;
-      if (libScrollEl) {
-        const rect = libScrollEl.getBoundingClientRect();
-        if (ev.clientY < rect.top + 70) {
-          libScrollEl.scrollTop -= 10;
-        } else if (ev.clientY > rect.bottom - 70) {
-          libScrollEl.scrollTop += 10;
-        }
-      }
-
-      const hitEl = document.elementFromPoint(ev.clientX, ev.clientY);
-      const folderDropEl = hitEl?.closest('[data-library-folder-drop]') as HTMLElement | null;
-      const targetFolder = folderDropEl?.getAttribute('data-library-folder-drop') || null;
-      if (dragOverFolderNameRef.current !== targetFolder) {
-        dragOverFolderNameRef.current = targetFolder;
-        setDragOverFolderName(targetFolder);
-      }
-    };
-
-    const handleGlobalShiftToggle = (ev: KeyboardEvent) => {
-      if (ev.key !== 'Shift') return;
-      const drag = libraryPointerDragRef.current;
-      if (!drag || !drag.active) return;
-      const nextCopy = ev.type === 'keydown' ? true : Boolean(ev.shiftKey);
-      if (drag.isCopyMode !== nextCopy) {
-        drag.isCopyMode = nextCopy;
-        setLibraryTouchDrag((prev) => (prev ? { ...prev, isCopyMode: nextCopy } : null));
-      }
-    };
-
-    const finishGlobalPointerDrag = (ev: PointerEvent, cancelled: boolean) => {
-      const drag = libraryPointerDragRef.current;
-      if (!drag || ev.pointerId !== drag.pointerId) return;
-      libraryPointerDragRef.current = null;
-
-      if (drag.active) {
-        lastLibraryDragEndAtRef.current = Date.now();
-        const isCopy = Boolean(ev.shiftKey || drag.isCopyMode);
-        let targetFolder = dragOverFolderNameRef.current;
-        if (!cancelled) {
-          const hitEl = document.elementFromPoint(ev.clientX, ev.clientY);
-          const folderDropEl = hitEl?.closest('[data-library-folder-drop]') as HTMLElement | null;
-          targetFolder = folderDropEl?.getAttribute('data-library-folder-drop') || targetFolder;
-        }
-
-        draggingLibraryNbIdRef.current = null;
-        dragOverFolderNameRef.current = null;
-        setDraggingLibraryNbId(null);
-        setDragOverFolderName(null);
-        setLibraryTouchDrag(null);
-
-        if (!cancelled && targetFolder !== null) {
-          if (targetFolder === '__TRASH__') {
-            const draggedNb = notebooksRef.current.find((n) => n.id === drag.nbId);
-            if (draggedNb) {
-              confirmDeleteNotebookInLibraryRef.current?.(draggedNb);
-            }
-          } else {
-            const destFolder = targetFolder === '__ROOT__' ? '' : targetFolder;
-            if (isCopy) {
-              const draggedNb = notebooksRef.current.find((n) => n.id === drag.nbId);
-              if (draggedNb) {
-                duplicateNotebookInLibraryRef.current?.(draggedNb, destFolder);
-              }
-            } else if (destFolder !== drag.sourceFolder) {
-              changeNotebookFolder(drag.nbId, destFolder);
-            }
-          }
-        }
-      }
-    };
-
-    const handleGlobalPointerUp = (ev: PointerEvent) => finishGlobalPointerDrag(ev, false);
-    const handleGlobalPointerCancel = (ev: PointerEvent) => finishGlobalPointerDrag(ev, true);
-
-    window.addEventListener('pointermove', handleGlobalPointerMove, { passive: false });
-    window.addEventListener('pointerup', handleGlobalPointerUp);
-    window.addEventListener('pointercancel', handleGlobalPointerCancel);
-    window.addEventListener('keydown', handleGlobalShiftToggle);
-    window.addEventListener('keyup', handleGlobalShiftToggle);
-    return () => {
-      window.removeEventListener('pointermove', handleGlobalPointerMove);
-      window.removeEventListener('pointerup', handleGlobalPointerUp);
-      window.removeEventListener('pointercancel', handleGlobalPointerCancel);
-      window.removeEventListener('keydown', handleGlobalShiftToggle);
-      window.removeEventListener('keyup', handleGlobalShiftToggle);
-    };
-  }, [viewMode, changeNotebookFolder]);
+  useEffect(() => runAppEffect_6({ changeNotebookFolder, confirmDeleteNotebookInLibraryRef, dragOverFolderNameRef, draggingLibraryNbIdRef, duplicateNotebookInLibraryRef, lastLibraryDragEndAtRef, libraryPointerDragRef, notebooksRef, setDragOverFolderName, setDraggingLibraryNbId, setFolderPickerNbId, setLibraryTagEditorNbId, setLibraryTouchDrag, viewMode }), [viewMode, changeNotebookFolder]);
 
   // 1. Real-Time Cloud Firestore Listener for Logged-In Users (syncs notebooks, folders & shapeLibrary across Mac Mini & iPad!)
   useEffect(() => runCloudFirestoreSyncEffect({ activeNotebookLiveRef, allRemotePrimaryIdsRef, currentUser, customFoldersRef, deviceIdRef, driveSyncedFolderTimesRef, driveSyncedFoldersRef, driveSyncedRecordsRef, eraserDidModifyRef, failedSyncRetryTimersRef, hasCompletedInitialCloudLoadRef, hasLoadedUserDocRef, hasReceivedCloudFoldersRef, inFlightSavesMapRef, isActivelyErasingRef, lastPushedDriveSyncJsonRef, lastSeenRemoteJsonMapRef, lastSyncedJsonMapRef, lastSyncedMetaRef, localDeletedNotebooksRef, notebooksRef, pushDriveSyncMetaToCloud, pushNotebookToCloudTracked, rejectedDriveTokensRef, remoteDeletedIdsRef, remoteDriveSyncMetaUpdatedAtRef, remoteUpdatedAtMapRef, setCloudInitialLoaded, setCustomFolders, setDeletedCloudNotebooks, setDriveAccessToken, setDriveBasePath, setDriveEmail, setDriveOfflineLinked, setDriveSyncedFolders, setDriveSyncedRecords, setLastDriveAutoSyncAt, setNotebooks, setShapeLibrary, userEditedFoldersInSessionRef, userEditedInSessionRef, RESTORED_USER_FOLDERS_PRESET, createDefaultBlankNotebooks, ensureGymnasioArnaiasSubfolders, mergeCustomFoldersNewest, repairNotebookPagesAndMetrisiMazas }), [currentUser, pushNotebookToCloudTracked, pushDriveSyncMetaToCloud]);
@@ -6107,56 +4636,7 @@ export default function App() {
   useEffect(() => runPublicShowcaseSyncEffect({ activeNotebookLiveRef, deviceIdRef, eraserDidModifyRef, inFlightSavesMapRef, isActivelyErasingRef, isAdminUser, isAdminUserRef, openNotebookIdsRef, publicShowcaseMetaRef, rawShowcaseDocsRef, setHasLoadedShowcaseMeta, setNotebooks, setPublicShowcaseMeta, showcaseFolderNameRef, showcaseMasterNotebooksRef }), [isAdminUser]);
 
   // One-time automatic Admin seed of the 8 demo notebooks into `public_showcase_notebooks`
-  useEffect(() => {
-    if (!isAdminUser || !currentUser || !cloudInitialLoaded || !hasLoadedShowcaseMeta) return;
-    if (hasTriggeredInitialShowcaseSeedRef.current) return;
-    if (publicShowcaseMeta?.seeded === true) {
-      hasTriggeredInitialShowcaseSeedRef.current = true;
-      return;
-    }
-
-    const matches = findInitialShowcaseSeedMatches(notebooks);
-    if (matches.length === 0) return;
-
-    hasTriggeredInitialShowcaseSeedRef.current = true;
-    const todayIso = new Date().toISOString();
-    const targetFolderName = publicShowcaseMeta?.folderName || DEFAULT_SHOWCASE_FOLDER_NAME;
-    const targetFolderColor = publicShowcaseMeta?.folderColor || DEFAULT_SHOWCASE_FOLDER_COLOR;
-    const targetFolderIcon = publicShowcaseMeta?.folderIcon || DEFAULT_SHOWCASE_FOLDER_ICON;
-
-    void (async () => {
-      try {
-        let savedCount = 0;
-        for (const match of matches) {
-          const cloned = buildShowcaseCloneFromNotebook(
-            match.source,
-            match.showcaseId,
-            targetFolderName,
-            todayIso
-          );
-          const dataJson = serializeNotebookForFirestore(cloned);
-          await saveShowcaseNotebookToFirestoreChunked(cloned, dataJson, deviceIdRef.current);
-          showcaseMasterNotebooksRef.current.set(cloned.id, structuredClone(cloned));
-          savedCount++;
-        }
-        await saveShowcaseMetaToFirestore({
-          folderName: targetFolderName,
-          folderColor: targetFolderColor,
-          folderIcon: targetFolderIcon,
-          seeded: true,
-          seededAt: todayIso,
-          updatedAt: todayIso,
-          deviceId: deviceIdRef.current,
-        });
-        showToast(
-          `✨ Δημιουργήθηκε ο δημόσιος φάκελος Demo «${targetFolderName}» με ${savedCount} σημειώσεις!`
-        );
-      } catch (err) {
-        console.error('[Showcase] Initial Admin seed error:', err);
-        hasTriggeredInitialShowcaseSeedRef.current = false;
-      }
-    })();
-  }, [isAdminUser, currentUser, cloudInitialLoaded, hasLoadedShowcaseMeta, publicShowcaseMeta, notebooks, showToast]);
+  useEffect(() => runAppEffect_7({ cloudInitialLoaded, currentUser, deviceIdRef, hasLoadedShowcaseMeta, hasTriggeredInitialShowcaseSeedRef, isAdminUser, notebooks, publicShowcaseMeta, showToast, showcaseMasterNotebooksRef }), [isAdminUser, currentUser, cloudInitialLoaded, hasLoadedShowcaseMeta, publicShowcaseMeta, notebooks, showToast]);
 
   const cloudIdleSyncTimerRef = useRef<number | null>(null);
   const cloudMaxWaitSyncTimerRef = useRef<number | null>(null);
@@ -6231,117 +4711,9 @@ export default function App() {
     }
   }, [activeNotebookId, viewMode, currentUser, performCloudFirestoreSyncNow]);
 
-  useEffect(() => {
-    if (!currentUser) return;
-    // CRITICAL: Never overwrite IndexedDB with stale localStorage state before initial IndexedDB load has completed!
-    if (!hasLoadedIndexedDbRef.current) return;
-    const uid = currentUser.uid;
-    const timer = window.setTimeout(() => {
-      saveNotebooksToLocalAndIdb(uid, notebooks);
-      if (!hasCompletedInitialCloudLoadRef.current) return;
-      let anyUnsynced = false;
-      for (const nb of notebooks) {
-        try {
-          if (isShowcaseNotebook(nb) && !isAdminUserRef.current) {
-            continue;
-          }
-          if (!userEditedInSessionRef.current.has(nb.id)) {
-            continue;
-          }
-          const dataJson = serializeNotebookForFirestore(nb);
-          if (lastSyncedJsonMapRef.current.get(nb.id) !== dataJson) {
-            anyUnsynced = true;
-            break;
-          }
-        } catch {
-          // ignore
-        }
-      }
-      if (anyUnsynced) {
-        hasPendingDrivePdfSyncRef.current = true;
-        setIsDirty(true);
-        setSyncStatus('dirty');
-        // 10s idle debounce after last stroke batch
-        if (cloudIdleSyncTimerRef.current !== null) {
-          window.clearTimeout(cloudIdleSyncTimerRef.current);
-        }
-        cloudIdleSyncTimerRef.current = window.setTimeout(() => {
-          cloudIdleSyncTimerRef.current = null;
-          // Do NOT prematurely mark synced here; pushNotebookToCloudTracked marks 'synced' ONLY after Firestore confirms the write!
-          performCloudFirestoreSyncNow();
-        }, 10000);
-        // 45s max-wait during continuous writing so long non-stop writing still checkpoints to Cloud
-        if (cloudMaxWaitSyncTimerRef.current === null) {
-          cloudMaxWaitSyncTimerRef.current = window.setTimeout(() => {
-            cloudMaxWaitSyncTimerRef.current = null;
-            performCloudFirestoreSyncNow();
-          }, 45000);
-        }
-      }
-    }, 250);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [currentUser, notebooks, performCloudFirestoreSyncNow]);
+  useEffect(() => runAppEffect_8({ cloudIdleSyncTimerRef, cloudMaxWaitSyncTimerRef, currentUser, hasCompletedInitialCloudLoadRef, hasLoadedIndexedDbRef, hasPendingDrivePdfSyncRef, isAdminUserRef, lastSyncedJsonMapRef, notebooks, performCloudFirestoreSyncNow, setIsDirty, setSyncStatus, userEditedInSessionRef }), [currentUser, notebooks, performCloudFirestoreSyncNow]);
 
-  useEffect(() => {
-    if (!currentUser) return;
-    const flushOnVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        saveNotebooksToLocalAndIdb(currentUser.uid, notebooksRef.current);
-        performCloudFirestoreSyncNow();
-        if (driveSyncMetaPushTimerRef.current !== null) {
-          pushDriveSyncMetaToCloud(true);
-        }
-        if (
-          userEditedFoldersInSessionRef.current &&
-          JSON.stringify(customFoldersRef.current) !== lastSyncedMetaRef.current.folders
-        ) {
-          commitUserFoldersChange(customFoldersRef.current);
-        }
-      } else if (document.visibilityState === 'visible') {
-        // iPadOS / Safari wake-from-sleep guard: flush any edits that failed while locked/offline!
-        if (userEditedInSessionRef.current.size > 0) {
-          performCloudFirestoreSyncNow();
-        }
-      }
-    };
-    const flushOnWakeFocus = () => {
-      if (userEditedInSessionRef.current.size > 0 && inFlightSavesMapRef.current.size === 0) {
-        performCloudFirestoreSyncNow();
-      }
-    };
-    const flushOnPageHide = () => {
-      saveNotebooksToLocalAndIdb(currentUser.uid, notebooksRef.current);
-      performCloudFirestoreSyncNow();
-      if (driveSyncMetaPushTimerRef.current !== null) {
-        pushDriveSyncMetaToCloud(true);
-      }
-      if (
-        userEditedFoldersInSessionRef.current &&
-        JSON.stringify(customFoldersRef.current) !== lastSyncedMetaRef.current.folders
-      ) {
-        commitUserFoldersChange(customFoldersRef.current);
-      }
-    };
-    const flushOnOnline = () => {
-      performCloudFirestoreSyncNow();
-    };
-    document.addEventListener('visibilitychange', flushOnVisibilityChange);
-    window.addEventListener('focus', flushOnWakeFocus);
-    window.addEventListener('pageshow', flushOnWakeFocus);
-    window.addEventListener('pagehide', flushOnPageHide);
-    window.addEventListener('beforeunload', flushOnPageHide);
-    window.addEventListener('online', flushOnOnline);
-    return () => {
-      document.removeEventListener('visibilitychange', flushOnVisibilityChange);
-      window.removeEventListener('focus', flushOnWakeFocus);
-      window.removeEventListener('pageshow', flushOnWakeFocus);
-      window.removeEventListener('pagehide', flushOnPageHide);
-      window.removeEventListener('beforeunload', flushOnPageHide);
-      window.removeEventListener('online', flushOnOnline);
-    };
-  }, [currentUser, performCloudFirestoreSyncNow, commitUserFoldersChange, pushDriveSyncMetaToCloud]);
+  useEffect(() => runAppEffect_9({ commitUserFoldersChange, currentUser, customFoldersRef, driveSyncMetaPushTimerRef, inFlightSavesMapRef, lastSyncedMetaRef, notebooksRef, performCloudFirestoreSyncNow, pushDriveSyncMetaToCloud, userEditedFoldersInSessionRef, userEditedInSessionRef }), [currentUser, performCloudFirestoreSyncNow, commitUserFoldersChange, pushDriveSyncMetaToCloud]);
 
   // Zero-cost Dirty Sync Watchdog: runs ONLY while isDirty === true (0% CPU & 0 Firestore ops when synced)
   // Guarantees that edits surviving an iPad sleep or transient Wi-Fi drop NEVER stay stuck unsynced!
@@ -6415,75 +4787,7 @@ export default function App() {
   // 4. Automatic Background Optimizer for any legacy unoptimized >300KB PNGs already inside notebooks
   // CRITICAL: Never bump updatedAt on automatic background optimization so a 2nd device opened hours later never looks newly edited!
   const checkedLegacyImgIdsRef = useRef<Set<string>>(new Set());
-  useEffect(() => {
-    if (currentUser && !hasCompletedInitialCloudLoadRef.current) return;
-    for (const nb of notebooks) {
-      for (const p of nb.pages || []) {
-        for (const im of p.images || []) {
-          if (
-            im.dataUrl &&
-            im.dataUrl.startsWith('data:image/png') &&
-            im.dataUrl.length > 150000 &&
-            !checkedLegacyImgIdsRef.current.has(im.id)
-          ) {
-            checkedLegacyImgIdsRef.current.add(im.id);
-            const targetNbId = nb.id;
-            const targetPageId = p.id;
-            const targetImgId = im.id;
-            const srcUrl = im.dataUrl;
-            const imgEl = new Image();
-            imgEl.onload = () => {
-              try {
-                const maxDim = 1350;
-                const scale = Math.min(1, maxDim / Math.max(1, imgEl.naturalWidth || 1, imgEl.naturalHeight || 1));
-                const c = document.createElement('canvas');
-                c.width = Math.max(1, Math.round((imgEl.naturalWidth || 400) * scale));
-                c.height = Math.max(1, Math.round((imgEl.naturalHeight || 400) * scale));
-                const ctx = c.getContext('2d');
-                if (!ctx) return;
-                ctx.drawImage(imgEl, 0, 0, c.width, c.height);
-                const optUrl = encodeCanvasOptimizedDataUrl(c);
-                if (optUrl.length < srcUrl.length * 0.75) {
-                  setNotebooks((prev) =>
-                    prev.map((n) =>
-                      n.id !== targetNbId
-                        ? n
-                        : {
-                            ...n,
-                            pages: n.pages.map((pg) =>
-                              pg.id !== targetPageId
-                                ? pg
-                                : {
-                                    ...pg,
-                                    images: (pg.images || []).map((imgItem) =>
-                                      imgItem.id !== targetImgId
-                                        ? imgItem
-                                        : {
-                                            ...imgItem,
-                                            dataUrl: optUrl,
-                                            originalDataUrl:
-                                              imgItem.originalDataUrl &&
-                                              !imgItem.originalDataUrl.startsWith('data:')
-                                                ? imgItem.originalDataUrl
-                                                : undefined,
-                                          }
-                                    ),
-                                  }
-                            ),
-                          }
-                    )
-                  );
-                }
-              } catch {
-                // ignore
-              }
-            };
-            imgEl.src = srcUrl;
-          }
-        }
-      }
-    }
-  }, [notebooks, currentUser]);
+  useEffect(() => runAppEffect_10({ checkedLegacyImgIdsRef, currentUser, hasCompletedInitialCloudLoadRef, notebooks, setNotebooks }), [notebooks, currentUser]);
 
   const performDrivePdfSync = useCallback(
     (...args: Parameters<ReturnType<typeof createPerformDrivePdfSync>>) =>
@@ -6562,69 +4866,7 @@ export default function App() {
   );
 
   // Automatically resume an in-progress folder Google Drive sync if the page was refreshed mid-sync!
-  useEffect(() => {
-    if (hasResumedPendingFolderSyncRef.current) return;
-    if (!driveAccessToken) return;
-    let parsed: {
-      folderPath?: string;
-      completedFolderPaths?: string[];
-      completedNotebookIds?: string[];
-      updatedAt?: number;
-    } | null = null;
-    try {
-      const raw = localStorage.getItem('bestnotes_pending_drive_folder_sync_v1');
-      if (!raw) return;
-      parsed = JSON.parse(raw);
-    } catch {
-      return;
-    }
-    if (
-      !parsed ||
-      typeof parsed.folderPath !== 'string' ||
-      !parsed.folderPath.trim() ||
-      typeof parsed.updatedAt !== 'number' ||
-      Date.now() - parsed.updatedAt >= 15 * 60 * 1000
-    ) {
-      try {
-        localStorage.removeItem('bestnotes_pending_drive_folder_sync_v1');
-      } catch {
-        // ignore
-      }
-      setSyncingDriveFolderPath(null);
-      return;
-    }
-
-    // Wait for Auth + IndexedDB / Cloud notebooks & folders to hydrate before resuming
-    let expectsLoggedInUser = false;
-    try {
-      expectsLoggedInUser = localStorage.getItem(AUTH_FLAG_STORAGE_KEY) === 'true';
-    } catch {
-      // ignore
-    }
-    if (expectsLoggedInUser && (!currentUser || (!cloudInitialLoaded && !hasLoadedIndexedDbRef.current))) {
-      return;
-    }
-    const delayMs = notebooks.length > 0 ? 500 : 1800;
-    const targetPath = parsed.folderPath.trim();
-    const resumeFolders = Array.isArray(parsed.completedFolderPaths)
-      ? parsed.completedFolderPaths
-      : [];
-    const resumeNotebooks = Array.isArray(parsed.completedNotebookIds)
-      ? parsed.completedNotebookIds
-      : [];
-
-    const timer = window.setTimeout(() => {
-      if (hasResumedPendingFolderSyncRef.current) return;
-      hasResumedPendingFolderSyncRef.current = true;
-      void handleSyncFolderTreeToGoogleDrive(targetPath, {
-        completedFolderPaths: resumeFolders,
-        completedNotebookIds: resumeNotebooks,
-        isAutoResume: true,
-      });
-    }, delayMs);
-
-    return () => window.clearTimeout(timer);
-  }, [
+  useEffect(() => runAppEffect_11({ cloudInitialLoaded, currentUser, driveAccessToken, handleSyncFolderTreeToGoogleDrive, hasLoadedIndexedDbRef, hasResumedPendingFolderSyncRef, notebooks, setSyncingDriveFolderPath }), [
     driveAccessToken,
     currentUser,
     cloudInitialLoaded,
@@ -6705,34 +4947,8 @@ export default function App() {
   );
 
   const handleDownloadActiveNotebookPdf = useCallback(
-    async (targetNotebook?: Notebook) => {
-      const nb = targetNotebook ?? activeNotebook;
-      try {
-        showToast(`📄 Δημιουργία PDF «${nb.title}.pdf» (με όλες τις προσομοιώσεις)...`);
-        const blob = await exportNotebookToPdfBlob(nb, {
-          activePageId: activePage.id,
-          liveSimCanvas: simCanvasRef.current,
-          rulersByPageId,
-          isCircuitSimulating: isSimulating,
-          circuitSwitchClosed: simCircuitSwitchClosed,
-          circuitShowElectrons: simShowElectrons,
-          circuitFlowDirection: simFlowDirection,
-          circuitShowDarkWireTrack: simShowDarkWireTrack,
-        });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        const safeTitle = (nb.title || 'Σημείωση').replace(/[\\/:*?"<>|]/g, '_').trim();
-        a.href = url;
-        a.download = `${safeTitle}.pdf`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        window.setTimeout(() => URL.revokeObjectURL(url), 5000);
-        showToast(`📥 Κατέβηκε το PDF «${safeTitle}.pdf»!`);
-      } catch (err: any) {
-        showToast(`❌ Σφάλμα εξαγωγής PDF: ${err?.message || 'Άγνωστο σφάλμα'}`);
-      }
-    },
+    (...args: Parameters<ReturnType<typeof createHandleDownloadActiveNotebookPdf>>) =>
+      createHandleDownloadActiveNotebookPdf({ activeNotebook, activePage, isSimulating, rulersByPageId, showToast, simCanvasRef, simCircuitSwitchClosed, simFlowDirection, simShowDarkWireTrack, simShowElectrons })(...args),
     [
       activeNotebook,
       activePage.id,
@@ -6799,223 +5015,11 @@ export default function App() {
 
   // Auto-provision the "Η Δημιουργία Ηφαιστείου" (Page 3 of the PDF) notebook in the user's library
   // ONLY for logged-in accounts that already have "Ο κύκλος του νερού" (NEVER for Guests or empty new accounts!)
-  useEffect(() => {
-    if (!currentUser || !hasLoadedIndexedDbRef.current || !hasCompletedInitialCloudLoadRef.current) {
-      return;
-    }
-    const seedKey = 'bestnotes_volcano_seeded_v1';
-    try {
-      const status = localStorage.getItem(seedKey);
-      if (status === 'deleted' || status === 'present') return;
-    } catch {
-      // ignore
-    }
-    if (allRemotePrimaryIdsRef.current.has(VOLCANO_NOTEBOOK_ID)) {
-      return;
-    }
-    if (deletedCloudNotebooks.some((n) => n.id === VOLCANO_NOTEBOOK_ID)) {
-      return;
-    }
-
-    const existingVolcano = notebooks.find(
-      (n) =>
-        n.id === VOLCANO_NOTEBOOK_ID ||
-        normalizeGreekSearchText(n.title || '').includes('ηφαιστει')
-    );
-    const waterCycleNb = notebooks.find((n) => {
-      const norm = normalizeGreekSearchText(n.title || '');
-      return norm.includes('κυκλ') && norm.includes('νερ');
-    });
-    if (!waterCycleNb && !existingVolcano) {
-      return;
-    }
-
-    if (existingVolcano) {
-      try {
-        localStorage.setItem(seedKey, 'present');
-      } catch {
-        // ignore
-      }
-      if (
-        existingVolcano.id === VOLCANO_NOTEBOOK_ID &&
-        !existingVolcano.folder &&
-        waterCycleNb?.folder
-      ) {
-        const updatedVolcano = {
-          ...existingVolcano,
-          folder: waterCycleNb.folder,
-          updatedAt: existingVolcano.updatedAt || '2026-11-04T18:00:00.000Z',
-        };
-        setNotebooks((prev) =>
-          prev.map((n) => (n.id === VOLCANO_NOTEBOOK_ID ? updatedVolcano : n))
-        );
-        if (currentUser) {
-          pushNotebookToCloudTracked(currentUser.uid, updatedVolcano);
-        }
-      }
-      return;
-    }
-
-    const timer = window.setTimeout(async () => {
-      if (currentUser && (!hasLoadedIndexedDbRef.current || !hasCompletedInitialCloudLoadRef.current)) {
-        return;
-      }
-      if (allRemotePrimaryIdsRef.current.has(VOLCANO_NOTEBOOK_ID)) return;
-      try {
-        const status = localStorage.getItem(seedKey);
-        if (status === 'deleted' || status === 'present') return;
-      } catch {
-        // ignore
-      }
-      const curList = notebooksRef.current;
-      if (
-        curList.some(
-          (n) =>
-            n.id === VOLCANO_NOTEBOOK_ID ||
-            normalizeGreekSearchText(n.title || '').includes('ηφαιστει')
-        )
-      ) {
-        return;
-      }
-      const wc = curList.find((n) => {
-        const norm = normalizeGreekSearchText(n.title || '');
-        return norm.includes('κυκλ') && norm.includes('νερ');
-      });
-      const { buildVolcanoCreationNotebook } = await import('./data/seeds');
-      const volcanoNb = buildVolcanoCreationNotebook(wc?.folder || '');
-      try {
-        localStorage.setItem(seedKey, 'present');
-      } catch {
-        // ignore
-      }
-      setNotebooks((prev) => {
-        if (prev.some((n) => n.id === VOLCANO_NOTEBOOK_ID)) return prev;
-        return [volcanoNb, ...prev];
-      });
-      if (currentUser) {
-        pushNotebookToCloudTracked(currentUser.uid, volcanoNb);
-      }
-    }, 900);
-
-    return () => window.clearTimeout(timer);
-  }, [notebooks, deletedCloudNotebooks, currentUser, cloudInitialLoaded, pushNotebookToCloudTracked]);
+  useEffect(() => runAppEffect_12({ allRemotePrimaryIdsRef, currentUser, deletedCloudNotebooks, hasCompletedInitialCloudLoadRef, hasLoadedIndexedDbRef, notebooks, notebooksRef, pushNotebookToCloudTracked, setNotebooks }), [notebooks, deletedCloudNotebooks, currentUser, cloudInitialLoaded, pushNotebookToCloudTracked]);
 
   // Auto-provision the 3 Science Infographic Notebooks ("Η Φωτοσύνθεση", "Τα Οξέα", "Οι Βάσεις")
   // ONLY for logged-in accounts that already have "Ο κύκλος του νερού" (NEVER for Guests or empty new accounts!)
-  useEffect(() => {
-    if (!currentUser || !hasLoadedIndexedDbRef.current || !hasCompletedInitialCloudLoadRef.current) {
-      return;
-    }
-    const hasWaterCycle = notebooks.some((n) => {
-      const norm = normalizeGreekSearchText(n.title || '');
-      return norm.includes('κυκλ') && norm.includes('νερ');
-    });
-    if (!hasWaterCycle) {
-      return;
-    }
-    const seedSpecs = [
-      { id: PHOTOSYNTHESIS_NOTEBOOK_ID, seedKey: 'bestnotes_photosynthesis_seeded_v1' },
-      { id: ACIDS_NOTEBOOK_ID, seedKey: 'bestnotes_acids_seeded_v1' },
-      { id: BASES_NOTEBOOK_ID, seedKey: 'bestnotes_bases_seeded_v1' },
-      { id: WEIGHT_NOTEBOOK_ID, seedKey: 'bestnotes_weight_seeded_v1' },
-      { id: WATER_PHASES_NOTEBOOK_ID, seedKey: 'bestnotes_water_phases_seeded_v1' },
-      { id: DAVINCI_NOTEBOOK_ID, seedKey: 'bestnotes_davinci_seeded_v1' },
-      { id: EINSTEIN_NOTEBOOK_ID, seedKey: 'bestnotes_einstein_seeded_v1' },
-      { id: WATER_CHEMISTRY_NOTEBOOK_ID, seedKey: 'bestnotes_water_chemistry_seeded_v1' },
-      { id: WATER_PHASE_CHANGES_NOTEBOOK_ID, seedKey: 'bestnotes_water_phase_changes_seeded_v1' },
-      { id: CELL_BIOLOGY_NOTEBOOK_ID, seedKey: 'bestnotes_cell_biology_seeded_v1' },
-      { id: ELECTRICAL_RESISTANCE_NOTEBOOK_ID, seedKey: 'bestnotes_electrical_resistance_seeded_v1' },
-      { id: ELECTRIC_CIRCUIT_NOTEBOOK_ID, seedKey: 'bestnotes_electric_circuit_seeded_v1' },
-      { id: CONDUCTORS_CURRENT_NOTEBOOK_ID, seedKey: 'bestnotes_conductors_current_seeded_v1' },
-    ];
-
-    const missingSpecs = seedSpecs.filter((spec) => {
-      if (allRemotePrimaryIdsRef.current.has(spec.id)) return false;
-      try {
-        const status = localStorage.getItem(spec.seedKey);
-        if (status === 'deleted' || status === 'present') return false;
-      } catch {
-        // ignore
-      }
-      if (deletedCloudNotebooks.some((n) => n.id === spec.id)) return false;
-      if (notebooks.some((n) => n.id === spec.id)) {
-        try {
-          localStorage.setItem(spec.seedKey, 'present');
-        } catch {
-          // ignore
-        }
-        return false;
-      }
-      return true;
-    });
-
-    if (missingSpecs.length === 0) return;
-
-    const timer = window.setTimeout(async () => {
-      if (currentUser && (!hasLoadedIndexedDbRef.current || !hasCompletedInitialCloudLoadRef.current)) {
-        return;
-      }
-      const curList = notebooksRef.current;
-      const wc = curList.find((n) => {
-        const norm = normalizeGreekSearchText(n.title || '');
-        return norm.includes('κυκλ') && norm.includes('νερ');
-      });
-      const defaultFolder = wc?.folder || '';
-      const seedsMod = await import('./data/seeds');
-      const buildersById: Record<string, (folder: string) => Notebook> = {
-        [PHOTOSYNTHESIS_NOTEBOOK_ID]: seedsMod.buildPhotosynthesisNotebook,
-        [ACIDS_NOTEBOOK_ID]: seedsMod.buildAcidsNotebook,
-        [BASES_NOTEBOOK_ID]: seedsMod.buildBasesNotebook,
-        [WEIGHT_NOTEBOOK_ID]: seedsMod.buildWeightMeasurementNotebook,
-        [WATER_PHASES_NOTEBOOK_ID]: seedsMod.buildWaterPhasesNotebook,
-        [DAVINCI_NOTEBOOK_ID]: () => seedsMod.buildDaVinciNotebook('Γενικά'),
-        [EINSTEIN_NOTEBOOK_ID]: () => seedsMod.buildEinsteinNotebook('Γενικά'),
-        [WATER_CHEMISTRY_NOTEBOOK_ID]: seedsMod.buildWaterChemistryNotebook,
-        [WATER_PHASE_CHANGES_NOTEBOOK_ID]: seedsMod.buildWaterPhaseChangesNotebook,
-        [CELL_BIOLOGY_NOTEBOOK_ID]: seedsMod.buildCellBiologyNotebook,
-        [ELECTRICAL_RESISTANCE_NOTEBOOK_ID]: seedsMod.buildElectricalResistanceNotebook,
-        [ELECTRIC_CIRCUIT_NOTEBOOK_ID]: seedsMod.buildElectricCircuitNotebook,
-        [CONDUCTORS_CURRENT_NOTEBOOK_ID]: seedsMod.buildConductorsAndCurrentNotebook,
-      };
-      const created: Notebook[] = [];
-
-      for (const spec of missingSpecs) {
-        if (allRemotePrimaryIdsRef.current.has(spec.id)) continue;
-        try {
-          const status = localStorage.getItem(spec.seedKey);
-          if (status === 'deleted' || status === 'present') continue;
-        } catch {
-          // ignore
-        }
-        if (curList.some((n) => n.id === spec.id)) continue;
-        const builder = buildersById[spec.id];
-        if (!builder) continue;
-        const nb = builder(defaultFolder);
-        try {
-          localStorage.setItem(spec.seedKey, 'present');
-        } catch {
-          // ignore
-        }
-        created.push(nb);
-      }
-
-      if (created.length === 0) return;
-
-      setNotebooks((prev) => {
-        const fresh = created.filter((nb) => !prev.some((p) => p.id === nb.id));
-        if (fresh.length === 0) return prev;
-        return [...fresh, ...prev];
-      });
-
-      if (currentUser) {
-        for (const nb of created) {
-          pushNotebookToCloudTracked(currentUser.uid, nb);
-        }
-      }
-    }, 950);
-
-    return () => window.clearTimeout(timer);
-  }, [notebooks, deletedCloudNotebooks, currentUser, cloudInitialLoaded, pushNotebookToCloudTracked]);
+  useEffect(() => runAppEffect_13({ allRemotePrimaryIdsRef, currentUser, deletedCloudNotebooks, hasCompletedInitialCloudLoadRef, hasLoadedIndexedDbRef, notebooks, notebooksRef, pushNotebookToCloudTracked, setNotebooks }), [notebooks, deletedCloudNotebooks, currentUser, cloudInitialLoaded, pushNotebookToCloudTracked]);
 
   const handleDownloadLivePdfHtml = useCallback(async () => {
     if (!canUseLiveBroadcast) {
@@ -7046,128 +5050,13 @@ export default function App() {
   }, [activeNotebook, showToast]);
 
   const handleShareNotebookPdf = useCallback(
-    async (targetNotebook?: Notebook) => {
-      const nb = targetNotebook ?? activeNotebook;
-      const safeTitle = (nb.title || 'Σημείωση').replace(/[\\/:*?"<>|]/g, '_').trim();
-      const fileName = `${safeTitle}.pdf`;
-      try {
-        showToast(`📤 Προετοιμασία PDF «${fileName}» για Κοινοποίηση (AirDrop, Viber, Messenger, Goodnotes)...`);
-        const blob = await exportNotebookToPdfBlob(nb, {
-          activePageId: activePage.id,
-          liveSimCanvas: simCanvasRef.current,
-          rulersByPageId,
-          isCircuitSimulating: isSimulating,
-          circuitSwitchClosed: simCircuitSwitchClosed,
-          circuitShowElectrons: simShowElectrons,
-          circuitFlowDirection: simFlowDirection,
-          circuitShowDarkWireTrack: simShowDarkWireTrack,
-        });
-        const pdfFile = new File([blob], fileName, {
-          type: 'application/pdf',
-          lastModified: Date.now(),
-        });
-
-        const nav = navigator as Navigator & {
-          canShare?: (data?: ShareData) => boolean;
-          share?: (data?: ShareData) => Promise<void>;
-        };
-
-        if (typeof nav.share === 'function') {
-          const canShareFiles =
-            typeof nav.canShare === 'function' ? nav.canShare({ files: [pdfFile] }) : true;
-
-          if (canShareFiles) {
-            try {
-              // IMPORTANT: Pass ONLY `files: [pdfFile]` (without `text` or `title`)!
-              // On iOS/iPadOS, mixing `files` + `text` in navigator.share creates a multi-item
-              // payload (PDF + plain-text) which causes Viber's Share Extension filter to hide Viber!
-              await nav.share({
-                files: [pdfFile],
-              });
-              showToast(`✅ Κοινοποιήθηκε το «${fileName}»!`);
-              return;
-            } catch (shareErr: any) {
-              if (shareErr?.name === 'AbortError') {
-                setStatusBanner(null);
-                return;
-              }
-              if (shareErr?.name === 'NotAllowedError') {
-                // Safari/iPadOS transient user activation expired during PDF generation of a multi-page note:
-                // Show 1-tap instant share modal with the already-built PDF File in memory!
-                setPendingShareFile({ file: pdfFile, title: safeTitle });
-                setStatusBanner(null);
-                return;
-              }
-            }
-          }
-        }
-
-        // Fallback for desktop browsers without Web Share API file support: download the PDF directly
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = fileName;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        window.setTimeout(() => URL.revokeObjectURL(url), 5000);
-        showToast(`📥 Κατέβηκε το PDF «${fileName}»!`);
-      } catch (err: any) {
-        showToast(`❌ Σφάλμα κοινοποίησης PDF: ${err?.message || 'Άγνωστο σφάλμα'}`);
-      }
-    },
+    (...args: Parameters<ReturnType<typeof createHandleShareNotebookPdf>>) =>
+      createHandleShareNotebookPdf({ activeNotebook, activePage, isSimulating, rulersByPageId, setPendingShareFile, setStatusBanner, showToast, simCanvasRef, simCircuitSwitchClosed, simFlowDirection, simShowDarkWireTrack, simShowElectrons })(...args),
     [activeNotebook, showToast]
   );
 
   // 2-minute (120s) Google Drive PDF Auto-Sync loop (Cloud Firestore sync is handled by the 10s idle / 45s max-wait debounce + immediate lifecycle flushes)
-  useEffect(() => {
-    const interval = window.setInterval(() => {
-      // Google Drive PDF Sync (/BestNotes):
-      //    a) Incremental sync 2 minutes after editing the active note
-      //    b) Scheduled automatic full sync:
-      //       - Smart Schedule (-1): 08:00, 09:00, 10:00, 11:00, 12:00, 13:00, 14:00 (1h), then 16:00, 18:00, 20:00 (2h)
-      //       - Fixed Interval (30/60/120/240 min)
-      if (canUseGoogleDriveSyncRef.current && secondsToNextDrivePdfSyncRef.current <= 1) {
-        secondsToNextDrivePdfSyncRef.current = 60;
-        let isScheduledDue = false;
-        let pendingSlotKey: string | null = null;
-
-        if (driveAutoSyncIntervalMin === -1 && notebooks.length > 0) {
-          const curSlot = getCurrentSmartDriveSyncSlotKey(new Date());
-          if (curSlot && curSlot !== lastDriveScheduledSlotRef.current) {
-            isScheduledDue = true;
-            pendingSlotKey = curSlot;
-          }
-        } else if (driveAutoSyncIntervalMin > 0 && notebooks.length > 0) {
-          const intervalMs = Math.max(15, driveAutoSyncIntervalMin) * 60 * 1000;
-          isScheduledDue = Date.now() - lastDriveAutoSyncAt >= intervalMs;
-        }
-
-        if (
-          (driveAccessToken || driveOfflineLinked) &&
-          (hasPendingDrivePdfSyncRef.current || isScheduledDue)
-        ) {
-          hasPendingDrivePdfSyncRef.current = false;
-          if (isScheduledDue) {
-            if (pendingSlotKey) {
-              lastDriveScheduledSlotRef.current = pendingSlotKey;
-              try {
-                localStorage.setItem('bestnotes_drive_last_slot_v1', pendingSlotKey);
-              } catch {
-                // ignore
-              }
-            }
-            void performAllNotebooksDrivePdfSync(undefined, true);
-          } else {
-            void performDrivePdfSync(false);
-          }
-        }
-      } else {
-        secondsToNextDrivePdfSyncRef.current -= 1;
-      }
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [
+  useEffect(() => runAppEffect_14({ canUseGoogleDriveSyncRef, driveAccessToken, driveAutoSyncIntervalMin, driveOfflineLinked, getCurrentSmartDriveSyncSlotKey, hasPendingDrivePdfSyncRef, lastDriveAutoSyncAt, lastDriveScheduledSlotRef, notebooks, performAllNotebooksDrivePdfSync, performDrivePdfSync, secondsToNextDrivePdfSyncRef }), [
     driveAccessToken,
     driveAutoSyncIntervalMin,
     lastDriveAutoSyncAt,
@@ -7177,100 +5066,7 @@ export default function App() {
   ]);
 
   // Close any open floating popover/panel or modal (Color, Width, Layers, Shape Library, Thumbnails, Math, Settings, User Profile) when clicking/tapping anywhere outside it
-  useEffect(() => {
-    if (
-      !showWidthPopover &&
-      !showColorPopover &&
-      !showFillTransPopover &&
-      !showShapeLibraryPanel &&
-      !showThumbnailsModal &&
-      !showMathModal &&
-      !showSettingsModal &&
-      !showUserDropdown &&
-      !showTagsPopover &&
-      !openLassoOcrMenu &&
-      !showPixelSizeDropdown &&
-      !libraryTagEditorNbId &&
-      !folderPickerNbId &&
-      !shareMenuTarget
-    ) {
-      return;
-    }
-
-    const handleOutsidePointerDown = (e: PointerEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (!target) return;
-
-      // If click/tap is inside any open popover or modal panel, keep it open
-      if (target.closest('[data-popover-panel]')) {
-        return;
-      }
-
-      // If click/tap is on one of the popover trigger buttons, close the OTHER popovers and let the button's onClick toggle its own popover
-      const triggerEl = target.closest('[data-popover-trigger]') as HTMLElement | null;
-      if (triggerEl) {
-        const triggerType = triggerEl.getAttribute('data-popover-trigger');
-        if (triggerType !== 'width') setShowWidthPopover(false);
-        if (triggerType !== 'color') setShowColorPopover(false);
-        if (triggerType !== 'fill-trans') setShowFillTransPopover(false);
-        if (triggerType !== 'library') setShowShapeLibraryPanel(false);
-        if (triggerType !== 'thumbnails') setShowThumbnailsModal(false);
-        if (triggerType !== 'math') setShowMathModal(false);
-        if (triggerType !== 'settings') setShowSettingsModal(false);
-        if (triggerType !== 'user') setShowUserDropdown(false);
-        if (triggerType !== 'tags') setShowTagsPopover(false);
-        if (triggerType !== 'lasso-ocr') setOpenLassoOcrMenu(null);
-        if (triggerType !== 'pixel-size') setShowPixelSizeDropdown(false);
-        if (triggerType !== 'lib-tags') setLibraryTagEditorNbId(null);
-        if (triggerType !== 'lib-folder') setFolderPickerNbId(null);
-        if (triggerType !== 'share-menu') setShareMenuTarget(null);
-        return;
-      }
-
-      // Clicked anywhere outside -> close all open popovers/modals while preserving the last selected option
-      setShowWidthPopover(false);
-      setShowColorPopover(false);
-      setShowFillTransPopover(false);
-      setShowShapeLibraryPanel(false);
-      setShowThumbnailsModal(false);
-      setShowMathModal(false);
-      setShowSettingsModal(false);
-      setShowUserDropdown(false);
-      setShowTagsPopover(false);
-      setOpenLassoOcrMenu(null);
-      setShowPixelSizeDropdown(false);
-      setLibraryTagEditorNbId(null);
-      setFolderPickerNbId(null);
-      setShareMenuTarget(null);
-    };
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setShowWidthPopover(false);
-        setShowColorPopover(false);
-        setShowFillTransPopover(false);
-        setShowShapeLibraryPanel(false);
-        setShowThumbnailsModal(false);
-        setShowMathModal(false);
-        setShowSettingsModal(false);
-        setShowUserDropdown(false);
-        setShowTagsPopover(false);
-        setOpenLassoOcrMenu(null);
-        setShowPixelSizeDropdown(false);
-        setLibraryTagEditorNbId(null);
-        setFolderPickerNbId(null);
-        setShareMenuTarget(null);
-        setActiveAngleEditor(null);
-      }
-    };
-
-    window.addEventListener('pointerdown', handleOutsidePointerDown, true);
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('pointerdown', handleOutsidePointerDown, true);
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [
+  useEffect(() => runAppEffect_15({ folderPickerNbId, libraryTagEditorNbId, openLassoOcrMenu, setActiveAngleEditor, setFolderPickerNbId, setLibraryTagEditorNbId, setOpenLassoOcrMenu, setShareMenuTarget, setShowColorPopover, setShowFillTransPopover, setShowMathModal, setShowPixelSizeDropdown, setShowSettingsModal, setShowShapeLibraryPanel, setShowTagsPopover, setShowThumbnailsModal, setShowUserDropdown, setShowWidthPopover, shareMenuTarget, showColorPopover, showFillTransPopover, showMathModal, showPixelSizeDropdown, showSettingsModal, showShapeLibraryPanel, showTagsPopover, showThumbnailsModal, showUserDropdown, showWidthPopover }), [
     showWidthPopover,
     showColorPopover,
     showFillTransPopover,
@@ -7290,168 +5086,13 @@ export default function App() {
   // NATIVE iPAD APP VIEWPORT LOCK:
   // Ensures the top navigation bar & toolbars NEVER scroll away, bounce, or zoom like a webpage
   // (even when 2-finger pinching outside the canvas or when the iPad virtual keyboard opens).
-  useEffect(() => {
-    const preventNativeBrowserZoom = (e: Event) => {
-      e.preventDefault();
-    };
+  useEffect(() => runAppEffect_16({ panRef, paperTransformElRef, setZoom, workspaceRef, zoomRef }), []);
 
-    const handleWheel = (e: WheelEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) {
-        const target = e.target as HTMLElement | null;
-        if (workspaceRef.current && target && workspaceRef.current.contains(target)) {
-          // Handled by workspaceRef's onWheel listener with exact focal-point math
-          return;
-        }
-        e.preventDefault();
-        const nextZoom = Math.min(10, Math.max(0.15, zoomRef.current - e.deltaY * 0.008));
-        zoomRef.current = nextZoom;
-        if (paperTransformElRef.current) {
-          paperTransformElRef.current.style.transform = `translate3d(${panRef.current.x}px, ${panRef.current.y}px, 0) scale(${nextZoom})`;
-        }
-        setZoom(nextZoom);
-      }
-    };
-
-    const handleNavTouchMove = (e: TouchEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (e.touches.length > 1 && target?.closest('[data-sticky-app-nav="true"]')) {
-        if (e.cancelable) e.preventDefault();
-      }
-    };
-
-    const lockWindowScroll = () => {
-      if (window.scrollX !== 0 || window.scrollY !== 0) {
-        window.scrollTo(0, 0);
-      }
-      if (document.documentElement.scrollTop !== 0) {
-        document.documentElement.scrollTop = 0;
-      }
-      if (document.body.scrollTop !== 0) {
-        document.body.scrollTop = 0;
-      }
-    };
-
-    window.addEventListener('gesturestart', preventNativeBrowserZoom, { passive: false });
-    window.addEventListener('gesturechange', preventNativeBrowserZoom, { passive: false });
-    window.addEventListener('gestureend', preventNativeBrowserZoom, { passive: false });
-    window.addEventListener('wheel', handleWheel, { passive: false });
-    window.addEventListener('touchmove', handleNavTouchMove, { passive: false });
-    window.addEventListener('scroll', lockWindowScroll, { passive: true });
-    window.visualViewport?.addEventListener('scroll', lockWindowScroll);
-    window.visualViewport?.addEventListener('resize', lockWindowScroll);
-
-    return () => {
-      window.removeEventListener('gesturestart', preventNativeBrowserZoom);
-      window.removeEventListener('gesturechange', preventNativeBrowserZoom);
-      window.removeEventListener('gestureend', preventNativeBrowserZoom);
-      window.removeEventListener('wheel', handleWheel);
-      window.removeEventListener('touchmove', handleNavTouchMove);
-      window.removeEventListener('scroll', lockWindowScroll);
-      window.visualViewport?.removeEventListener('scroll', lockWindowScroll);
-      window.visualViewport?.removeEventListener('resize', lockWindowScroll);
-    };
-  }, []);
-
-  const clonePageFast = useCallback((p: NotePage): NotePage => ({
-    ...p,
-    layers: (p.layers || []).map((l) => ({ ...l })),
-    strokes: (p.strokes || []).map((s) => ({
-      ...s,
-      points: (s.points || []).map((pt) => ({ ...pt })),
-      keyNodeIndices: s.keyNodeIndices ? [...s.keyNodeIndices] : undefined,
-      springSupport: s.springSupport ? { ...s.springSupport } : undefined,
-      rodSupport: s.rodSupport ? { ...s.rodSupport } : undefined,
-      circuitBox: s.circuitBox ? { ...s.circuitBox } : undefined,
-    })),
-    texts: (p.texts || []).map((t) => ({
-      ...t,
-      spans: t.spans ? t.spans.map((sp) => ({ ...sp })) : undefined,
-    })),
-    images: (p.images || []).map((im) => ({
-      ...im,
-      clipPolygon: im.clipPolygon ? im.clipPolygon.map((cp) => ({ ...cp })) : undefined,
-    })),
-    tapes: (p.tapes || []).map((tp) => ({ ...tp })),
-    angleMarks: p.angleMarks
-      ? p.angleMarks.map((m) => ({ ...m, armA: { ...m.armA }, armB: { ...m.armB } }))
-      : undefined,
-    ruler: p.ruler ? { ...p.ruler } : undefined,
-    springSims: p.springSims
-      ? p.springSims.map((sm) => ({
-          ...sm,
-          graphs: sm.graphs
-            ? {
-                xt: sm.graphs.xt ? { ...sm.graphs.xt } : { visible: false },
-                vt: sm.graphs.vt ? { ...sm.graphs.vt } : { visible: false },
-                at: sm.graphs.at ? { ...sm.graphs.at } : { visible: false },
-                hooke: sm.graphs.hooke ? { ...sm.graphs.hooke } : undefined,
-              }
-            : {
-                xt: { visible: false },
-                vt: { visible: false },
-                at: { visible: false },
-              },
-          hookeMeasurements: sm.hookeMeasurements
-            ? sm.hookeMeasurements.map((m) => ({ ...m }))
-            : undefined,
-          hookePlottedWeights: sm.hookePlottedWeights ? [...sm.hookePlottedWeights] : undefined,
-        }))
-      : undefined,
-    forceSims: p.forceSims
-      ? p.forceSims.map((fs) => ({
-          ...fs,
-          calcBoxPos: fs.calcBoxPos ? { ...fs.calcBoxPos } : undefined,
-        }))
-      : undefined,
-    circuitSims: p.circuitSims
-      ? p.circuitSims.map((cs) => ({
-          ...cs,
-          strokeIds: cs.strokeIds ? [...cs.strokeIds] : [],
-          rawStrokesBackup: cs.rawStrokesBackup
-            ? cs.rawStrokesBackup.map((rs) => ({
-                ...rs,
-                points: (rs.points || []).map((pt) => ({ ...pt })),
-              }))
-            : undefined,
-        }))
-      : undefined,
-    atomSims: p.atomSims
-      ? p.atomSims.map((as) => ({
-          ...as,
-          atoms: (as.atoms || []).map((at) => ({ ...at })),
-          bonds: as.bonds ? as.bonds.map((b) => ({ ...b })) : [],
-        }))
-      : undefined,
-    heatSims: p.heatSims
-      ? p.heatSims.map((hs) => ({
-          ...hs,
-          objects: (hs.objects || []).map((obj) => ({
-            ...obj,
-            burnerState: obj.burnerState ? { ...obj.burnerState } : undefined,
-            containerState: obj.containerState ? { ...obj.containerState } : undefined,
-            thermometerState: obj.thermometerState ? { ...obj.thermometerState } : undefined,
-            tripodState: obj.tripodState ? { ...obj.tripodState } : undefined,
-          })),
-          graph: hs.graph
-            ? { ...hs.graph, boundContainerIds: hs.graph.boundContainerIds ? [...hs.graph.boundContainerIds] : undefined }
-            : { visible: false, x: 0, y: 0, width: 260, height: 180 },
-          graphs: hs.graphs
-            ? hs.graphs.map((g) => ({
-                ...g,
-                boundContainerIds: g.boundContainerIds ? [...g.boundContainerIds] : undefined,
-              }))
-            : undefined,
-          history: hs.history ? hs.history.slice() : [],
-          elapsedSec: hs.elapsedSec ?? 0,
-          ambientTemperature: hs.ambientTemperature ?? 20,
-        }))
-      : undefined,
-    activeHeatSimId: p.activeHeatSimId,
-    activeCircuitSimId: p.activeCircuitSimId,
-    activeSpringSimId: p.activeSpringSimId,
-    activeForceSimId: p.activeForceSimId,
-    activeAtomSimId: p.activeAtomSimId,
-  }), []);
+  const clonePageFast = useCallback(
+    (...args: Parameters<ReturnType<typeof createClonePageFast>>) =>
+      createClonePageFast({  })(...args),
+    []
+  );
 
   const MAX_UNDO_STACK_SIZE = 80;
   const suppressNextUndoRecordRef = useRef<boolean>(false);
@@ -7468,86 +5109,11 @@ export default function App() {
   const undoStackRef = useRef<NotePage[]>(undoStack);
   const redoStackRef = useRef<NotePage[]>(redoStack);
 
-  const isSamePageStateForUndo = useCallback((a: NotePage, b: NotePage): boolean => {
-    if (a === b) return true;
-
-    const eqVal = (x: unknown, y: unknown, depth = 0): boolean => {
-      if (x === y) return true;
-      if (x == null || y == null) return x == null && y == null;
-      if (typeof x === 'number' && typeof y === 'number') {
-        if (Number.isNaN(x) && Number.isNaN(y)) return true;
-        return Math.abs(x - y) <= 0.05;
-      }
-      if (typeof x !== typeof y || typeof x !== 'object') return false;
-      if (depth > 8) return false;
-      if (Array.isArray(x)) {
-        if (!Array.isArray(y) || x.length !== y.length) return false;
-        for (let i = 0; i < x.length; i++) {
-          if (!eqVal(x[i], y[i], depth + 1)) return false;
-        }
-        return true;
-      }
-      if (Array.isArray(y)) return false;
-      const ox = x as Record<string, unknown>;
-      const oy = y as Record<string, unknown>;
-      const kx = Object.keys(ox);
-      const ky = Object.keys(oy);
-      let nonUndefX = 0;
-      for (let i = 0; i < kx.length; i++) {
-        const k = kx[i];
-        const vx = ox[k];
-        if (vx === undefined) continue;
-        nonUndefX++;
-        if (!eqVal(vx, oy[k], depth + 1)) return false;
-      }
-      let nonUndefY = 0;
-      for (let i = 0; i < ky.length; i++) {
-        if (oy[ky[i]] !== undefined) nonUndefY++;
-      }
-      return nonUndefX === nonUndefY;
-    };
-
-    if (
-      a.id !== b.id ||
-      a.template !== b.template ||
-      (a.paperColor || '') !== (b.paperColor || '') ||
-      a.orientation !== b.orientation ||
-      (a.backgroundDataUrl || '') !== (b.backgroundDataUrl || '') ||
-      a.strokes.length !== b.strokes.length ||
-      (a.texts?.length || 0) !== (b.texts?.length || 0) ||
-      (a.images?.length || 0) !== (b.images?.length || 0) ||
-      (a.tapes?.length || 0) !== (b.tapes?.length || 0) ||
-      (a.layers?.length || 0) !== (b.layers?.length || 0) ||
-      (a.angleMarks?.length || 0) !== (b.angleMarks?.length || 0) ||
-      (a.springSims?.length || 0) !== (b.springSims?.length || 0) ||
-      (a.forceSims?.length || 0) !== (b.forceSims?.length || 0) ||
-      (a.circuitSims?.length || 0) !== (b.circuitSims?.length || 0) ||
-      (a.atomSims?.length || 0) !== (b.atomSims?.length || 0) ||
-      (a.heatSims?.length || 0) !== (b.heatSims?.length || 0) ||
-      a.activeHeatSimId !== b.activeHeatSimId ||
-      a.activeCircuitSimId !== b.activeCircuitSimId ||
-      a.activeSpringSimId !== b.activeSpringSimId ||
-      a.activeForceSimId !== b.activeForceSimId ||
-      a.activeAtomSimId !== b.activeAtomSimId
-    ) {
-      return false;
-    }
-
-    if (!eqVal(a.ruler, b.ruler)) return false;
-    if (!eqVal(a.strokes, b.strokes)) return false;
-    if (!eqVal(a.texts || [], b.texts || [])) return false;
-    if (!eqVal(a.images || [], b.images || [])) return false;
-    if (!eqVal(a.tapes || [], b.tapes || [])) return false;
-    if (!eqVal(a.layers || [], b.layers || [])) return false;
-    if (!eqVal(a.angleMarks || [], b.angleMarks || [])) return false;
-    if (!eqVal(a.springSims || [], b.springSims || [])) return false;
-    if (!eqVal(a.forceSims || [], b.forceSims || [])) return false;
-    if (!eqVal(a.circuitSims || [], b.circuitSims || [])) return false;
-    if (!eqVal(a.atomSims || [], b.atomSims || [])) return false;
-    if (!eqVal(a.heatSims || [], b.heatSims || [])) return false;
-
-    return true;
-  }, []);
+  const isSamePageStateForUndo = useCallback(
+    (...args: Parameters<ReturnType<typeof createIsSamePageStateForUndo>>) =>
+      createIsSamePageStateForUndo({  })(...args),
+    []
+  );
 
   const pushUndoSnapshot = useCallback(
     (pageSnap: NotePage, alreadyCloned = false) => {
@@ -7615,78 +5181,8 @@ export default function App() {
   }, []);
 
   const updateActivePage = useCallback(
-    (updater: (prev: NotePage) => NotePage, recordUndo = true) => {
-      const liveNbId = activeNotebookLiveRef.current.id;
-      const targetIdx = isDrawingRef.current
-        ? (activeDrawingPageIndexRef.current ?? activePageIndexLiveRef.current)
-        : activePageIndexLiveRef.current;
-      if (!userEditedInSessionRef.current.has(liveNbId)) {
-        userEditedInSessionRef.current.add(liveNbId);
-        saveUserEditedSessionIds(userEditedInSessionRef.current);
-      }
-      const shouldRecordUndo = recordUndo && !suppressNextUndoRecordRef.current;
-      suppressNextUndoRecordRef.current = false;
-
-      // Compute synchronously against notebooksRef.current so pushUndoSnapshot & notebooksRef never race with React async batching!
-      const baseNotebooks = notebooksRef.current;
-      let didChangeAny = false;
-      const nextNotebooks = baseNotebooks.map((nb) => {
-        if (nb.id !== liveNbId) return nb;
-        const safeIdx = Math.min(targetIdx, nb.pages.length - 1);
-        const currentPage = nb.pages[safeIdx] || nb.pages[0];
-        if (!currentPage) return nb;
-        const preSnap = shouldRecordUndo ? clonePageFast(currentPage) : null;
-        const updatedPage = updater(currentPage);
-        if (updatedPage === currentPage && !preSnap) return nb;
-        if (preSnap && !isSamePageStateForUndo(preSnap, updatedPage)) {
-          pushUndoSnapshot(preSnap, true);
-        } else if (updatedPage === currentPage) {
-          return nb;
-        }
-        didChangeAny = true;
-        const newPages = [...nb.pages];
-        newPages[safeIdx] = updatedPage;
-        return {
-          ...nb,
-          updatedAt: getMonotonicIsoTimestamp(nb.updatedAt, remoteUpdatedAtMapRef.current.get(nb.id)),
-          pages: newPages,
-        };
-      });
-
-      if (!didChangeAny) return;
-      notebooksRef.current = nextNotebooks;
-      const liveNb = nextNotebooks.find((n) => n.id === liveNbId);
-      if (liveNb) activeNotebookLiveRef.current = liveNb;
-
-      const isHighFreqSimDrag =
-        !shouldRecordUndo &&
-        isDrawingRef.current &&
-        (draggingAtomHandleRef.current !== null ||
-          draggingForceHandleRef.current !== null ||
-          draggingSpringAmpHandleRef.current !== null ||
-          draggingSpringGraphResizeRef.current !== null ||
-          draggingSpringGraphRef.current !== null ||
-          draggingSpringMassRef.current !== null);
-
-      if (isHighFreqSimDrag) {
-        if (simDragCommitRafRef.current === null) {
-          simDragCommitRafRef.current = window.requestAnimationFrame(() => {
-            simDragCommitRafRef.current = null;
-            setNotebooks(notebooksRef.current);
-            setIsDirty(true);
-            setSyncStatus('dirty');
-          });
-        }
-      } else {
-        if (simDragCommitRafRef.current !== null) {
-          window.cancelAnimationFrame(simDragCommitRafRef.current);
-          simDragCommitRafRef.current = null;
-        }
-        setNotebooks(nextNotebooks);
-        setIsDirty(true);
-        setSyncStatus('dirty');
-      }
-    },
+    (...args: Parameters<ReturnType<typeof createUpdateActivePage>>) =>
+      createUpdateActivePage({ activeDrawingPageIndexRef, activeNotebookLiveRef, activePageIndexLiveRef, clonePageFast, draggingAtomHandleRef, draggingForceHandleRef, draggingSpringAmpHandleRef, draggingSpringGraphRef, draggingSpringGraphResizeRef, draggingSpringMassRef, isDrawingRef, isSamePageStateForUndo, notebooksRef, pushUndoSnapshot, remoteUpdatedAtMapRef, setIsDirty, setNotebooks, setSyncStatus, simDragCommitRafRef, suppressNextUndoRecordRef, userEditedInSessionRef })(...args),
     [activeNotebook.id, activePageIndex, clonePageFast, isSamePageStateForUndo, pushUndoSnapshot]
   );
 
@@ -7710,158 +5206,8 @@ export default function App() {
    *   for closed or inactive notebooks so 100% of CPU/GPU/VRAM is dedicated ONLY to the current active tab!
    */
   const pauseAndReleaseSimulations = useCallback(
-    (opts?: { targetNotebookId?: string; closingTab?: boolean; leavingEditor?: boolean }) => {
-      const targetNbId = opts?.targetNotebookId || activeNotebookId || activeNotebook.id;
-      const isTargetActive = !opts?.targetNotebookId || opts.targetNotebookId === activeNotebook.id;
-      const flushedLiveHeat = isTargetActive ? heatSimLiveRef.current.flushAndPauseLiveSim() : null;
-
-      if (isTargetActive || opts?.leavingEditor) {
-        heatSimLastFrameRef.current = null;
-        setIsSimulating(false);
-        setIsSpringSimulating(false);
-        setIsSpringPaused(true);
-        springSettleAnimRef.current = null;
-        setSpringSettleAnim(null);
-        setSpringPhaseShiftAnim(null);
-        setHookeLineAnim(null);
-        forceSimAnimRef.current = null;
-        setForceSimAnim(null);
-        atomReactionAnimRef.current = null;
-        setAtomReactionAnim(null);
-        setCircuitAlignFlashStart(null);
-        setCircuitProposal(null);
-        setHeatStopwatchRunning(false);
-        setPendulumStopwatchRunning(false);
-        setShowHeatStopwatch(false);
-        setShowPendulumStopwatch(false);
-        if (opts?.closingTab) {
-          setShowPeriodicTableModal(false);
-        }
-      }
-
-      // Update notebook pages so no simulation remains `isRunning: true` or swinging in background/closed tabs
-      setNotebooks((prev) => {
-        let anyNbChanged = false;
-        const nextNbs = prev.map((nb) => {
-          if (nb.id !== targetNbId) return nb;
-          let nbChanged = false;
-          const nextPages = nb.pages.map((p) => {
-            let pChanged = false;
-            let nextHeatSims = p.heatSims;
-            if (p.heatSims && p.heatSims.length > 0) {
-              nextHeatSims = p.heatSims.map((hs) => {
-                if (flushedLiveHeat && hs.id === flushedLiveHeat.id) {
-                  pChanged = true;
-                  return { ...flushedLiveHeat, isRunning: false };
-                }
-                if (hs.isRunning) {
-                  pChanged = true;
-                  return { ...hs, isRunning: false };
-                }
-                return hs;
-              });
-            }
-            let nextForceSims = p.forceSims;
-            if (p.forceSims && p.forceSims.some((fs) => fs.mode === 'pendulum' && !fs.isPaused)) {
-              pChanged = true;
-              nextForceSims = p.forceSims.map((fs) => {
-                if (fs.mode === 'pendulum' && !fs.isPaused) {
-                  const phys = pendulumPhysRef.current[fs.id];
-                  return {
-                    ...fs,
-                    isPaused: true,
-                    pendulumAngleRad: phys ? phys.ang : fs.pendulumAngleRad,
-                  };
-                }
-                return fs;
-              });
-            }
-            let nextAtomSims = p.atomSims;
-            if (p.atomSims && p.atomSims.some((as) => as.isRotating !== false)) {
-              pChanged = true;
-              nextAtomSims = p.atomSims.map((as) =>
-                as.isRotating !== false ? { ...as, isRotating: false } : as
-              );
-            }
-            if (!pChanged) return p;
-            nbChanged = true;
-            return {
-              ...p,
-              heatSims: nextHeatSims,
-              forceSims: nextForceSims,
-              atomSims: nextAtomSims,
-            };
-          });
-          if (!nbChanged) return nb;
-          anyNbChanged = true;
-          return { ...nb, pages: nextPages };
-        });
-        if (!anyNbChanged) return prev;
-        notebooksRef.current = nextNbs;
-        const liveCur = nextNbs.find((n) => n.id === activeNotebook.id);
-        if (liveCur) activeNotebookLiveRef.current = liveCur;
-        return nextNbs;
-      });
-
-      // Evict Canvas, Blur, Physics, Image, and PDF memory for the outgoing/closed notebook!
-      const targetNbObj = notebooksRef.current.find((n) => n.id === targetNbId);
-      if (targetNbObj) {
-        const remainingOpenIds = new Set(
-          openNotebookIds.filter((id) => !opts?.closingTab || id !== targetNbId)
-        );
-        const usedImageUrls = new Set<string>();
-        if (opts?.closingTab) {
-          for (const nb of notebooksRef.current) {
-            if (!remainingOpenIds.has(nb.id) || nb.id === targetNbId) continue;
-            for (const p of nb.pages) {
-              for (const im of p.images || []) {
-                if (im.dataUrl) usedImageUrls.add(im.dataUrl);
-              }
-            }
-          }
-        }
-
-        for (const p of targetNbObj.pages) {
-          const cachedRender = staticPageRenderCacheRef.current.get(p.id);
-          if (cachedRender) {
-            staticPageRenderCacheRef.current.delete(p.id);
-          }
-          overCanvasDirtyMapRef.current.delete(p.id);
-          if (opts?.closingTab || targetNbId !== activeNotebook.id) {
-            const stC = staticCanvasMapRef.current.get(p.id);
-            if (stC && !stC.isConnected) {
-              staticCanvasMapRef.current.delete(p.id);
-            }
-            const acC = activeCanvasMapRef.current.get(p.id);
-            if (acC && !acC.isConnected) {
-              activeCanvasMapRef.current.delete(p.id);
-            }
-            const ovC = overTextCanvasMapRef.current.get(p.id);
-            if (ovC && !ovC.isConnected) {
-              overTextCanvasMapRef.current.delete(p.id);
-            }
-          }
-          if (opts?.closingTab) {
-            for (const fs of p.forceSims || []) {
-              delete pendulumPhysRef.current[fs.id];
-            }
-            for (const as of p.atomSims || []) {
-              delete mol3DAutoYawRef.current[as.id];
-            }
-            for (const im of p.images || []) {
-              if (im.dataUrl && !usedImageUrls.has(im.dataUrl)) {
-                imageElementsCacheRef.current.delete(im.dataUrl);
-              }
-            }
-          }
-        }
-
-        if (opts?.closingTab) {
-          evictPdfCachesForNotebook(targetNbId, true);
-        }
-      }
-      evictHeatSimCaches();
-    },
+    (...args: Parameters<ReturnType<typeof createPauseAndReleaseSimulations>>) =>
+      createPauseAndReleaseSimulations({ activeCanvasMapRef, activeNotebook, activeNotebookId, activeNotebookLiveRef, atomReactionAnimRef, forceSimAnimRef, heatSimLastFrameRef, heatSimLiveRef, imageElementsCacheRef, mol3DAutoYawRef, notebooksRef, openNotebookIds, overCanvasDirtyMapRef, overTextCanvasMapRef, pendulumPhysRef, setAtomReactionAnim, setCircuitAlignFlashStart, setCircuitProposal, setForceSimAnim, setHeatStopwatchRunning, setHookeLineAnim, setIsSimulating, setIsSpringPaused, setIsSpringSimulating, setNotebooks, setPendulumStopwatchRunning, setShowHeatStopwatch, setShowPendulumStopwatch, setShowPeriodicTableModal, setSpringPhaseShiftAnim, setSpringSettleAnim, springSettleAnimRef, staticCanvasMapRef, staticPageRenderCacheRef })(...args),
     [activeNotebookId, activeNotebook.id, openNotebookIds]
   );
   pauseAndReleaseSimulationsRef.current = pauseAndReleaseSimulations;
@@ -7932,213 +5278,10 @@ export default function App() {
     textEditUndoRecordedForIdRef.current = null;
   }, [activeNotebook.id]);
 
-  const handleUndo = useCallback(() => {
-    if (circuitProposal && circuitProposal.pageId === activePage.id && circuitProposal.preProposalPageSnapshot) {
-      const prop = circuitProposal;
-      setCircuitProposal(null);
-      proposalOverlayHitRef.current = null;
-      draggingProposalCornerRef.current = null;
-      const snap = clonePageFast(prop.preProposalPageSnapshot!);
-      updateActivePage(
-        (page) => ({
-          ...page,
-          strokes: snap.strokes,
-          texts: snap.texts,
-          circuitSims: snap.circuitSims,
-          activeCircuitSimId: snap.activeCircuitSimId,
-        }),
-        false
-      );
-      setSelectedStrokeIds(prop.preProposalSelectedStrokeIds || []);
-      setIsSimulating(prop.preProposalIsSimulating ?? false);
-      if (typeof prop.preProposalSimCircuitSwitchClosed === 'boolean') {
-        setSimCircuitSwitchClosed(prop.preProposalSimCircuitSwitchClosed);
-      }
-      staticPageRenderCacheRef.current.delete(activePage.id);
-      queueMicrotask(() => renderStaticSceneRef.current?.());
-      showToast('✕ Η πρόταση ολοκλήρωσης ακυρώθηκε.');
-      return;
-    }
-
-    const stack = [...undoStackRef.current];
-    if (stack.length === 0) {
-      showToast('ℹ️ Δεν υπάρχει προηγούμενη ενέργεια για Αναίρεση (Undo)!');
-      return;
-    }
-
-    // 1-Click Undo for a deleted page (restores the entire page at its exact original index!)
-    const topEntry = stack[stack.length - 1];
-    if (topEntry && topEntry.id.startsWith('__deleted_page_restore__')) {
-      const restoreEntry = deletedPageRestoreMapRef.current.get(topEntry.id);
-      stack.pop();
-      undoStackRef.current = stack;
-      setUndoStack(stack);
-      if (restoreEntry) {
-        flushPendingSimDragCommit();
-        const liveNbId = activeNotebookLiveRef.current.id || activeNotebook.id;
-        const restoredPage = clonePageFast(restoreEntry.page);
-        let insertedIdx = restoreEntry.pageIndex;
-        const nextNotebooks = notebooksRef.current.map((nb) => {
-          if (nb.id !== liveNbId) return nb;
-          const clampedIdx = Math.max(0, Math.min(restoreEntry.pageIndex, nb.pages.length));
-          insertedIdx = clampedIdx;
-          const newPages = [...nb.pages];
-          newPages.splice(clampedIdx, 0, restoredPage);
-          return {
-            ...nb,
-            updatedAt: getMonotonicIsoTimestamp(nb.updatedAt, remoteUpdatedAtMapRef.current.get(nb.id)),
-            pages: newPages,
-          };
-        });
-        notebooksRef.current = nextNotebooks;
-        const liveNb = nextNotebooks.find((n) => n.id === liveNbId);
-        if (liveNb) activeNotebookLiveRef.current = liveNb;
-
-        // Record Redo marker so Redo can re-delete the page cleanly
-        const redoKey = `__redo_delete_page__${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        deletedPageRestoreMapRef.current.set(redoKey, {
-          pageIndex: insertedIdx,
-          page: clonePageFast(restoredPage),
-        });
-        const nextR = [
-          ...redoStackRef.current.slice(-(MAX_UNDO_STACK_SIZE - 1)),
-          { ...clonePageFast(restoredPage), id: redoKey },
-        ];
-        redoStackRef.current = nextR;
-        setRedoStack(nextR);
-
-        userEditedInSessionRef.current.add(liveNbId);
-        saveUserEditedSessionIds(userEditedInSessionRef.current);
-        setNotebooks(nextNotebooks);
-        setActivePageIndex(insertedIdx);
-        activeDrawingPageIndexRef.current = insertedIdx;
-        activePageIndexLiveRef.current = insertedIdx;
-        setIsDirty(true);
-        setSyncStatus('dirty');
-        if (liveNb) {
-          let newTopY = 0;
-          for (let i = 0; i < insertedIdx && i < liveNb.pages.length; i++) {
-            newTopY += getPageLogicalHeight(liveNb.pages[i]) + PAGE_GAP;
-          }
-          totalDocumentHeightRef.current = liveNb.pages.reduce(
-            (acc, p, idx) => acc + getPageLogicalHeight(p) + (idx > 0 ? PAGE_GAP : 0),
-            0
-          );
-          const targetPanY =
-            insertedIdx === 0 && !isCleanProjectorMode
-              ? Math.round(32 * zoomRef.current)
-              : -newTopY * zoomRef.current;
-          applyPaperTransformDirect(zoomRef.current, 0, targetPanY, true);
-        }
-        showToast(`↩️ Επαναφέρθηκε η διαγραμμένη Σελίδα #${insertedIdx + 1}!`);
-        return;
-      }
-    }
-
-    flushPendingSimDragCommit();
-    textEditUndoRecordedForIdRef.current = null;
-    suppressNextUndoRecordRef.current = false;
-    const liveNbId = activeNotebookLiveRef.current.id || activeNotebook.id;
-    const curNb =
-      notebooksRef.current.find((n) => n.id === liveNbId) || activeNotebook;
-    let prevPage: NotePage | null = null;
-    let targetIdx = Math.min(
-      (isDrawingRef.current ? activeDrawingPageIndexRef.current : null) ??
-        activePageIndexLiveRef.current ??
-        activePageIndex,
-      curNb.pages.length - 1
-    );
-    let currentTargetPage = curNb.pages[targetIdx] || activePage;
-
-    // Pop from stack, skipping any accidental no-op/identical snapshots so 1 click ALWAYS undoes 1 real change immediately!
-    while (stack.length > 0) {
-      const candidate = stack.pop()!;
-      const matchedIdx = curNb.pages.findIndex((p) => p.id === candidate.id);
-      const cIdx =
-        matchedIdx >= 0
-          ? matchedIdx
-          : Math.min(
-              activeDrawingPageIndexRef.current ?? activePageIndexLiveRef.current ?? activePageIndex,
-              curNb.pages.length - 1
-            );
-      const cTarget = curNb.pages[cIdx] || activePage;
-      if (!isSamePageStateForUndo(candidate, cTarget) || stack.length === 0) {
-        prevPage = candidate;
-        targetIdx = cIdx;
-        currentTargetPage = cTarget;
-        break;
-      }
-    }
-
-    if (!prevPage || isSamePageStateForUndo(prevPage, currentTargetPage)) {
-      undoStackRef.current = stack;
-      setUndoStack(stack);
-      showToast('ℹ️ Δεν υπάρχει προηγούμενη ενέργεια για Αναίρεση (Undo)!');
-      return;
-    }
-
-    undoStackRef.current = stack;
-    setUndoStack(stack);
-    userEditedInSessionRef.current.add(liveNbId);
-    saveUserEditedSessionIds(userEditedInSessionRef.current);
-
-    const redoSnap = clonePageFast(currentTargetPage);
-    const nextR = [...redoStackRef.current.slice(-(MAX_UNDO_STACK_SIZE - 1)), redoSnap];
-    redoStackRef.current = nextR;
-    setRedoStack(nextR);
-
-    if (circuitProposal && circuitProposal.pageId === prevPage.id) {
-      setCircuitProposal(null);
-      proposalOverlayHitRef.current = null;
-      draggingProposalCornerRef.current = null;
-    }
-
-    if (targetIdx !== activePageIndex) {
-      activeDrawingPageIndexRef.current = targetIdx;
-      activePageIndexLiveRef.current = targetIdx;
-      setActivePageIndex(targetIdx);
-    }
-    const restoredPage = clonePageFast(prevPage);
-    const nextNotebooks = notebooksRef.current.map((nb) => {
-      if (nb.id !== liveNbId) return nb;
-      const idxById = nb.pages.findIndex((p) => p.id === restoredPage.id);
-      const safeIdx = idxById >= 0 ? idxById : Math.min(targetIdx, nb.pages.length - 1);
-      const newPages = [...nb.pages];
-      newPages[safeIdx] = restoredPage;
-      return {
-        ...nb,
-        updatedAt: getMonotonicIsoTimestamp(nb.updatedAt, remoteUpdatedAtMapRef.current.get(nb.id)),
-        pages: newPages,
-      };
-    });
-    notebooksRef.current = nextNotebooks;
-    const liveNb = nextNotebooks.find((n) => n.id === liveNbId);
-    if (liveNb) activeNotebookLiveRef.current = liveNb;
-    setNotebooks(nextNotebooks);
-    setIsDirty(true);
-    setSyncStatus('dirty');
-
-    syncRuntimeSimStateToRestoredPage(restoredPage);
-
-    const validStrokeIds = new Set(restoredPage.strokes.map((s) => s.id));
-    const validImgIds = new Set((restoredPage.images || []).map((im) => im.id));
-    const validTxtIds = new Set((restoredPage.texts || []).map((t) => t.id));
-    setSelectedStrokeIds((prev) => prev.filter((id) => validStrokeIds.has(id)));
-    setActiveNodeStrokeId((prev) => (prev && validStrokeIds.has(prev) ? prev : null));
-    setSelectedImageIds((prev) => prev.filter((id) => validImgIds.has(id)));
-    setSelectedImageId((prev) => (prev && validImgIds.has(prev) ? prev : null));
-    setSelectedTextId((prev) => (prev && validTxtIds.has(prev) ? prev : null));
-    setEditingTextId(null);
-    if (
-      document.activeElement instanceof HTMLTextAreaElement &&
-      document.activeElement.closest('[data-text-id]')
-    ) {
-      document.activeElement.blur();
-    }
-    setSelectedLassoTextIds((prev) => prev.filter((id) => validTxtIds.has(id)));
-    setImageCropMode('none');
-    showToast('↩️ Αναίρεση (Undo)!');
-  }, [
+  const handleUndo = useCallback(
+    (...args: Parameters<ReturnType<typeof createHandleUndo>>) =>
+      createHandleUndo({ MAX_UNDO_STACK_SIZE, activeDrawingPageIndexRef, activeNotebook, activeNotebookLiveRef, activePage, activePageIndex, activePageIndexLiveRef, applyPaperTransformDirect, circuitProposal, clonePageFast, deletedPageRestoreMapRef, draggingProposalCornerRef, flushPendingSimDragCommit, isCleanProjectorMode, isDrawingRef, isSamePageStateForUndo, notebooksRef, proposalOverlayHitRef, redoStackRef, remoteUpdatedAtMapRef, renderStaticSceneRef, setActiveNodeStrokeId, setActivePageIndex, setCircuitProposal, setEditingTextId, setImageCropMode, setIsDirty, setIsSimulating, setNotebooks, setRedoStack, setSelectedImageId, setSelectedImageIds, setSelectedLassoTextIds, setSelectedStrokeIds, setSelectedTextId, setSimCircuitSwitchClosed, setSyncStatus, setUndoStack, showToast, staticPageRenderCacheRef, suppressNextUndoRecordRef, syncRuntimeSimStateToRestoredPage, textEditUndoRecordedForIdRef, totalDocumentHeightRef, undoStackRef, updateActivePage, userEditedInSessionRef, zoomRef, PAGE_GAP })(...args),
+    [
     activeNotebook,
     activePageIndex,
     activePage,
@@ -8149,165 +5292,13 @@ export default function App() {
     showToast,
     syncRuntimeSimStateToRestoredPage,
     updateActivePage,
-  ]);
+  ]
+  );
 
-  const handleRedo = useCallback(() => {
-    const stack = [...redoStackRef.current];
-    if (stack.length === 0) {
-      showToast('ℹ️ Δεν υπάρχει ενέργεια για Επανάληψη (Redo)!');
-      return;
-    }
-
-    // 1-Click Redo for re-deleting a previously undone page deletion
-    const topRedoEntry = stack[stack.length - 1];
-    if (topRedoEntry && topRedoEntry.id.startsWith('__redo_delete_page__')) {
-      const redoDel = deletedPageRestoreMapRef.current.get(topRedoEntry.id);
-      stack.pop();
-      redoStackRef.current = stack;
-      setRedoStack(stack);
-      if (redoDel) {
-        flushPendingSimDragCommit();
-        const liveNbId = activeNotebookLiveRef.current.id || activeNotebook.id;
-        const curNb = notebooksRef.current.find((n) => n.id === liveNbId) || activeNotebook;
-        if (curNb.pages.length > 1) {
-          const matchIdx = curNb.pages.findIndex((p) => p.id === redoDel.page.id);
-          const delIdx = matchIdx >= 0 ? matchIdx : Math.min(redoDel.pageIndex, curNb.pages.length - 1);
-          const pageBeingDeleted = curNb.pages[delIdx];
-          const restoreKey = `__deleted_page_restore__${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-          deletedPageRestoreMapRef.current.set(restoreKey, {
-            pageIndex: delIdx,
-            page: clonePageFast(pageBeingDeleted),
-          });
-          const nextU = [
-            ...undoStackRef.current.slice(-(MAX_UNDO_STACK_SIZE - 1)),
-            { ...clonePageFast(pageBeingDeleted), id: restoreKey },
-          ];
-          undoStackRef.current = nextU;
-          setUndoStack(nextU);
-
-          const nextIdx = Math.max(0, Math.min(delIdx, curNb.pages.length - 2));
-          const nextNotebooks = notebooksRef.current.map((nb) => {
-            if (nb.id !== liveNbId) return nb;
-            return {
-              ...nb,
-              updatedAt: getMonotonicIsoTimestamp(nb.updatedAt, remoteUpdatedAtMapRef.current.get(nb.id)),
-              pages: nb.pages.filter((_, idx) => idx !== delIdx),
-            };
-          });
-          notebooksRef.current = nextNotebooks;
-          const liveNb = nextNotebooks.find((n) => n.id === liveNbId);
-          if (liveNb) activeNotebookLiveRef.current = liveNb;
-          userEditedInSessionRef.current.add(liveNbId);
-          saveUserEditedSessionIds(userEditedInSessionRef.current);
-          setNotebooks(nextNotebooks);
-          setActivePageIndex(nextIdx);
-          activeDrawingPageIndexRef.current = nextIdx;
-          activePageIndexLiveRef.current = nextIdx;
-          setIsDirty(true);
-          setSyncStatus('dirty');
-          showToast(`↪️ Επανάληψη: διαγράφηκε ξανά η Σελίδα #${delIdx + 1}`);
-          return;
-        }
-      }
-    }
-    flushPendingSimDragCommit();
-    textEditUndoRecordedForIdRef.current = null;
-    suppressNextUndoRecordRef.current = false;
-    const liveNbId = activeNotebookLiveRef.current.id || activeNotebook.id;
-    const curNb =
-      notebooksRef.current.find((n) => n.id === liveNbId) || activeNotebook;
-
-    let nextPage: NotePage | null = null;
-    let targetIdx = Math.min(
-      (isDrawingRef.current ? activeDrawingPageIndexRef.current : null) ??
-        activePageIndexLiveRef.current ??
-        activePageIndex,
-      curNb.pages.length - 1
-    );
-    let currentTargetPage = curNb.pages[targetIdx] || activePage;
-
-    while (stack.length > 0) {
-      const candidate = stack.pop()!;
-      const matchedIdx = curNb.pages.findIndex((p) => p.id === candidate.id);
-      const cIdx =
-        matchedIdx >= 0
-          ? matchedIdx
-          : Math.min(
-              activeDrawingPageIndexRef.current ?? activePageIndexLiveRef.current ?? activePageIndex,
-              curNb.pages.length - 1
-            );
-      const cTarget = curNb.pages[cIdx] || activePage;
-      if (!isSamePageStateForUndo(candidate, cTarget) || stack.length === 0) {
-        nextPage = candidate;
-        targetIdx = cIdx;
-        currentTargetPage = cTarget;
-        break;
-      }
-    }
-
-    if (!nextPage || isSamePageStateForUndo(nextPage, currentTargetPage)) {
-      redoStackRef.current = stack;
-      setRedoStack(stack);
-      showToast('ℹ️ Δεν υπάρχει ενέργεια για Επανάληψη (Redo)!');
-      return;
-    }
-
-    redoStackRef.current = stack;
-    setRedoStack(stack);
-    userEditedInSessionRef.current.add(liveNbId);
-    saveUserEditedSessionIds(userEditedInSessionRef.current);
-
-    const undoSnap = clonePageFast(currentTargetPage);
-    const nextU = [...undoStackRef.current.slice(-(MAX_UNDO_STACK_SIZE - 1)), undoSnap];
-    undoStackRef.current = nextU;
-    setUndoStack(nextU);
-
-    if (targetIdx !== activePageIndex) {
-      activeDrawingPageIndexRef.current = targetIdx;
-      activePageIndexLiveRef.current = targetIdx;
-      setActivePageIndex(targetIdx);
-    }
-    const restoredPage = clonePageFast(nextPage);
-    const nextNotebooks = notebooksRef.current.map((nb) => {
-      if (nb.id !== liveNbId) return nb;
-      const idxById = nb.pages.findIndex((p) => p.id === restoredPage.id);
-      const safeIdx = idxById >= 0 ? idxById : Math.min(targetIdx, nb.pages.length - 1);
-      const newPages = [...nb.pages];
-      newPages[safeIdx] = restoredPage;
-      return {
-        ...nb,
-        updatedAt: getMonotonicIsoTimestamp(nb.updatedAt, remoteUpdatedAtMapRef.current.get(nb.id)),
-        pages: newPages,
-      };
-    });
-    notebooksRef.current = nextNotebooks;
-    const liveNb = nextNotebooks.find((n) => n.id === liveNbId);
-    if (liveNb) activeNotebookLiveRef.current = liveNb;
-    setNotebooks(nextNotebooks);
-    setIsDirty(true);
-    setSyncStatus('dirty');
-
-    syncRuntimeSimStateToRestoredPage(restoredPage);
-
-    const validStrokeIds = new Set(restoredPage.strokes.map((s) => s.id));
-    const validImgIds = new Set((restoredPage.images || []).map((im) => im.id));
-    const validTxtIds = new Set((restoredPage.texts || []).map((t) => t.id));
-    setSelectedStrokeIds((prev) => prev.filter((id) => validStrokeIds.has(id)));
-    setActiveNodeStrokeId((prev) => (prev && validStrokeIds.has(prev) ? prev : null));
-    setSelectedImageIds((prev) => prev.filter((id) => validImgIds.has(id)));
-    setSelectedImageId((prev) => (prev && validImgIds.has(prev) ? prev : null));
-    setSelectedTextId((prev) => (prev && validTxtIds.has(prev) ? prev : null));
-    setEditingTextId(null);
-    if (
-      document.activeElement instanceof HTMLTextAreaElement &&
-      document.activeElement.closest('[data-text-id]')
-    ) {
-      document.activeElement.blur();
-    }
-    setSelectedLassoTextIds((prev) => prev.filter((id) => validTxtIds.has(id)));
-    setImageCropMode('none');
-    showToast('↪️ Επανάληψη (Redo)!');
-  }, [
+  const handleRedo = useCallback(
+    (...args: Parameters<ReturnType<typeof createHandleRedo>>) =>
+      createHandleRedo({ MAX_UNDO_STACK_SIZE, activeDrawingPageIndexRef, activeNotebook, activeNotebookLiveRef, activePage, activePageIndex, activePageIndexLiveRef, clonePageFast, deletedPageRestoreMapRef, flushPendingSimDragCommit, isDrawingRef, isSamePageStateForUndo, notebooksRef, redoStackRef, remoteUpdatedAtMapRef, setActiveNodeStrokeId, setActivePageIndex, setEditingTextId, setImageCropMode, setIsDirty, setNotebooks, setRedoStack, setSelectedImageId, setSelectedImageIds, setSelectedLassoTextIds, setSelectedStrokeIds, setSelectedTextId, setSyncStatus, setUndoStack, showToast, suppressNextUndoRecordRef, syncRuntimeSimStateToRestoredPage, textEditUndoRecordedForIdRef, undoStackRef, userEditedInSessionRef })(...args),
+    [
     activeNotebook,
     activePageIndex,
     activePage,
@@ -8316,7 +5307,8 @@ export default function App() {
     isSamePageStateForUndo,
     showToast,
     syncRuntimeSimStateToRestoredPage,
-  ]);
+  ]
+  );
 
   // Always-fresh refs for Undo/Redo so the global capture-phase Cmd/Ctrl+Z listener never detaches or stales
   const handleUndoRef = useRef(handleUndo);
@@ -8324,63 +5316,7 @@ export default function App() {
   const handleRedoRef = useRef(handleRedo);
   handleRedoRef.current = handleRedo;
 
-  useEffect(() => {
-    if (viewMode !== 'editor') return;
-
-    const isDedicatedTextEntryInput = (el: HTMLElement | null): boolean => {
-      if (!el) return false;
-      if (el.isContentEditable || el.closest('[contenteditable="true"]')) return true;
-      if (el.tagName === 'TEXTAREA') {
-        // Canvas text boxes are controlled React textareas where native browser undo breaks;
-        // let our own Undo/Redo stack handle Cmd+Z inside canvas text boxes!
-        if (el.closest('[data-text-id]')) return false;
-        return true;
-      }
-      if (el.tagName === 'INPUT') {
-        const type = ((el as HTMLInputElement).type || 'text').toLowerCase();
-        // Only actual text-typing inputs have native undo; range/color/checkbox/radio/button must NEVER block Cmd+Z!
-        return (
-          type === 'text' ||
-          type === 'search' ||
-          type === 'email' ||
-          type === 'password' ||
-          type === 'number' ||
-          type === 'url' ||
-          type === 'tel'
-        );
-      }
-      return false;
-    };
-
-    const onCaptureUndoRedoKeyDown = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-      if (showMathModal) return;
-
-      const code = e.code || '';
-      const key = (e.key || '').toLowerCase();
-      const keyCode = e.keyCode || e.which || 0;
-
-      const isUndoKey = code === 'KeyZ' || key === 'z' || key === 'ζ' || keyCode === 90;
-      const isRedoYKey = code === 'KeyY' || key === 'y' || key === 'υ' || keyCode === 89;
-      if (!isUndoKey && !isRedoYKey) return;
-
-      const activeEl = (document.activeElement as HTMLElement | null) || (e.target as HTMLElement | null);
-      if (isDedicatedTextEntryInput(activeEl)) return;
-
-      e.preventDefault();
-      e.stopPropagation();
-      if (isRedoYKey || e.shiftKey) {
-        handleRedoRef.current();
-      } else {
-        handleUndoRef.current();
-      }
-    };
-
-    window.addEventListener('keydown', onCaptureUndoRedoKeyDown, { capture: true });
-    return () => {
-      window.removeEventListener('keydown', onCaptureUndoRedoKeyDown, { capture: true });
-    };
-  }, [viewMode, showMathModal]);
+  useEffect(() => runAppEffect_17({ handleRedoRef, handleUndoRef, showMathModal, viewMode }), [viewMode, showMathModal]);
 
   const getNextPageZOrder = (page: NotePage): number => {
     const imgCount = (page.images || []).length;
@@ -8427,50 +5363,8 @@ export default function App() {
   };
 
   // Spring, Resistor, 3D Shapes, Oscillation Wave-Axes, and Math Graph Diagrams use Lasso / Custom Guide Handles (no raw endpoint Nodes!)
-  const isShapeWithoutNodes = (s: StrokeObject | undefined | null): boolean => {
-    if (!s) return false;
-    if (s.groupId?.startsWith('math-graph-grp-')) return true;
-    if (!s.isShape) return false;
-    return (
-      s.shapeType === 'spring' ||
-      s.shapeType === 'hooked-weight' ||
-      s.shapeType === 'spring-pointer' ||
-      s.shapeType === 'resistor' ||
-      s.shapeType === 'cuboid' ||
-      s.shapeType === 'cylinder' ||
-      s.shapeType === 'sphere' ||
-      s.shapeType === 'pyramid' ||
-      s.shapeType === 'wave-axis-y' ||
-      s.shapeType === 'wave-axis-x' ||
-      s.shapeType === 'wave-guide-top' ||
-      s.shapeType === 'wave-guide-bottom' ||
-      s.shapeType === 'bulb' ||
-      s.shapeType === 'battery' ||
-      s.shapeType === 'voltage-source' ||
-      s.shapeType === 'incline-wedge' ||
-      s.shapeType === 'incline-block' ||
-      s.shapeType === 'switch' ||
-      s.shapeType === 'switch-blade' ||
-      s.shapeType === 'switch-knob' ||
-      s.shapeType === 'fan' ||
-      s.shapeType === 'fan-blade' ||
-      s.shapeType === 'fan-hub' ||
-      s.shapeType === 'ammeter' ||
-      s.shapeType === 'ammeter-needle' ||
-      s.shapeType === 'ammeter-label' ||
-      s.shapeType === 'voltmeter' ||
-      s.shapeType === 'voltmeter-needle' ||
-      s.shapeType === 'voltmeter-label' ||
-      s.shapeType === 'title-box' ||
-      s.shapeType === 'shaded-cuboid' ||
-      s.shapeType === 'shaded-cylinder' ||
-      s.shapeType === 'shaded-sphere' ||
-      s.shapeType === 'shaded-pyramid' ||
-      s.shapeType === 'shaded-floor' ||
-      s.shapeType === 'shaded-wedge' ||
-      s.shapeType === 'shaded-arrow'
-    );
-  };
+  const isShapeWithoutNodes = (...args: Parameters<ReturnType<typeof createIsShapeWithoutNodes>>) =>
+    createIsShapeWithoutNodes({  })(...args);
 
   // Always return a valid, sorted keyNodeIndices list for a freehand stroke that is GUARANTEED
   // to stay within [0, n - 1] and ALWAYS include BOTH endpoints (0 and n - 1) even if saved keyNodeIndices became stale!
@@ -8493,57 +5387,8 @@ export default function App() {
   };
 
   // Returns true ONLY if the given node can actually be deleted (never on endpoints of an open line/curve or minimum-vertex polygons!)
-  const canDeleteStrokeNode = (s: StrokeObject | undefined | null, nodeIdx: number | undefined): boolean => {
-    if (!s || nodeIdx === undefined || nodeIdx < 0) return false;
-    if (s.shapeType === 'stickman' || s.shapeType === 'stickman-3d') return false;
-    if (!s.isShape) {
-      const kList = getValidFreehandKeyNodeIndices(s);
-      const isWeldedClosed =
-        s.points[0]?.twist === 999 &&
-        kList.length >= 3 &&
-        distance(s.points[0], s.points[s.points.length - 1]) <= 8;
-      if (isWeldedClosed) {
-        return kList.length > 4;
-      }
-      // On an open freehand line, endpoints (0 and kList.length - 1) cannot be deleted
-      return kList.length > 2 && nodeIdx > 0 && nodeIdx < kList.length - 1;
-    }
-    if (
-      s.shapeType === 'line' ||
-      s.shapeType === 'arrow' ||
-      s.shapeType === 'double-arrow' ||
-      s.shapeType === 'sine' ||
-      s.shapeType === 'cosine'
-    ) {
-      if (
-        (s.shapeType === 'line' || s.shapeType === 'sine' || s.shapeType === 'cosine') &&
-        s.points[0]?.twist === 999 &&
-        s.points.length >= 3
-      ) {
-        const uniqueVerts = s.points.length - 1;
-        return uniqueVerts > 3;
-      }
-      // On an open line/arrow/wave, endpoints (0 and s.points.length - 1) cannot be deleted
-      return s.points.length > 2 && nodeIdx > 0 && nodeIdx < s.points.length - 1;
-    }
-    if (s.shapeType === 'parabola' || s.shapeType === 'hyperbola' || s.shapeType === 'arc') {
-      // Only the middle curvature node (nodeIdx === 1) can be reset/deleted, never the 2 endpoints!
-      return s.points.length >= 3 && nodeIdx === 1;
-    }
-    if (
-      s.shapeType === 'rectangle' ||
-      s.shapeType === 'parallelogram' ||
-      s.shapeType === 'trapezoid' ||
-      s.shapeType === 'triangle'
-    ) {
-      const uniqueVerts = s.points.length - 1;
-      return uniqueVerts > 3;
-    }
-    if (s.shapeType === 'circle' || s.shapeType === 'ellipse') {
-      return s.points.length > 3;
-    }
-    return false;
-  };
+  const canDeleteStrokeNode = (...args: Parameters<ReturnType<typeof createCanDeleteStrokeNode>>) =>
+    createCanDeleteStrokeNode({ getValidFreehandKeyNodeIndices })(...args);
 
   const strokeBoundsCacheRef = useRef(
     new WeakMap<
@@ -8560,117 +5405,8 @@ export default function App() {
     >()
   );
 
-  const getStrokeBounds = (s: StrokeObject) => {
-    const cached = strokeBoundsCacheRef.current.get(s);
-    if (
-      cached &&
-      cached.ptsRef === s.points &&
-      cached.ptsLen === s.points.length &&
-      cached.width === s.width &&
-      cached.arrowStart === s.arrowStart &&
-      cached.arrowEnd === s.arrowEnd &&
-      cached.shapeType === s.shapeType
-    ) {
-      return cached.bounds;
-    }
-    const pts = getStrokeSamplePoints(s);
-    let minX = Infinity,
-      minY = Infinity,
-      maxX = -Infinity,
-      maxY = -Infinity;
-    for (const p of pts) {
-      if (p.x < minX) minX = p.x;
-      if (p.y < minY) minY = p.y;
-      if (p.x > maxX) maxX = p.x;
-      if (p.y > maxY) maxY = p.y;
-    }
-    if (
-      s.points.length >= 2 &&
-      s.shapeType !== 'wave-guide-top' &&
-      s.shapeType !== 'wave-guide-bottom' &&
-      s.shapeType !== 'wave-axis-x' &&
-      s.shapeType !== 'wave-axis-y'
-    ) {
-      for (let i = 1; i < s.points.length; i++) {
-        const pA = s.points[i - 1];
-        const pB = s.points[i];
-        const cubicCtrl = getCubicSegmentControlPoints(pA, pB);
-        if (cubicCtrl) {
-          for (const t of [0.2, 0.35, 0.5, 0.65, 0.8]) {
-            const u = 1 - t;
-            const bx =
-              u * u * u * pA.x +
-              3 * u * u * t * cubicCtrl.cp1x +
-              3 * u * t * t * cubicCtrl.cp2x +
-              t * t * t * pB.x;
-            const by =
-              u * u * u * pA.y +
-              3 * u * u * t * cubicCtrl.cp1y +
-              3 * u * t * t * cubicCtrl.cp2y +
-              t * t * t * pB.y;
-            if (bx < minX) minX = bx;
-            if (by < minY) minY = by;
-            if (bx > maxX) maxX = bx;
-            if (by > maxY) maxY = by;
-          }
-        } else if (pB.cx !== undefined && pB.cy !== undefined) {
-          for (const t of [0.25, 0.5, 0.75]) {
-            const u = 1 - t;
-            const qx = u * u * pA.x + 2 * u * t * pB.cx + t * t * pB.x;
-            const qy = u * u * pA.y + 2 * u * t * pB.cy + t * t * pB.y;
-            if (qx < minX) minX = qx;
-            if (qy < minY) minY = qy;
-            if (qx > maxX) maxX = qx;
-            if (qy > maxY) maxY = qy;
-          }
-        }
-      }
-    }
-    if (
-      (s.arrowStart || s.arrowEnd || s.shapeType === 'arrow' || s.shapeType === 'double-arrow') &&
-      s.points.length >= 2
-    ) {
-      const headLen = Math.max(8.5, s.width * 3.1);
-      const spread = Math.PI / 6;
-      if (s.arrowStart || s.shapeType === 'double-arrow') {
-        const first = s.points[0];
-        const second = s.points[Math.min(s.points.length - 1, 1)];
-        const ang = Math.atan2(first.y - second.y, first.x - second.x);
-        for (const sgn of [-1, 1]) {
-          const wx = first.x - headLen * Math.cos(ang + sgn * spread);
-          const wy = first.y - headLen * Math.sin(ang + sgn * spread);
-          if (wx < minX) minX = wx;
-          if (wy < minY) minY = wy;
-          if (wx > maxX) maxX = wx;
-          if (wy > maxY) maxY = wy;
-        }
-      }
-      if (s.arrowEnd || s.shapeType === 'arrow' || s.shapeType === 'double-arrow') {
-        const last = s.points[s.points.length - 1];
-        const prev = s.points[Math.max(0, s.points.length - 2)];
-        const ang = Math.atan2(last.y - prev.y, last.x - prev.x);
-        for (const sgn of [-1, 1]) {
-          const wx = last.x - headLen * Math.cos(ang + sgn * spread);
-          const wy = last.y - headLen * Math.sin(ang + sgn * spread);
-          if (wx < minX) minX = wx;
-          if (wy < minY) minY = wy;
-          if (wx > maxX) maxX = wx;
-          if (wy > maxY) maxY = wy;
-        }
-      }
-    }
-    const bounds = { minX, minY, maxX, maxY };
-    strokeBoundsCacheRef.current.set(s, {
-      ptsRef: s.points,
-      ptsLen: s.points.length,
-      width: s.width,
-      arrowStart: s.arrowStart,
-      arrowEnd: s.arrowEnd,
-      shapeType: s.shapeType,
-      bounds,
-    });
-    return bounds;
-  };
+  const getStrokeBounds = (...args: Parameters<ReturnType<typeof createGetStrokeBounds>>) =>
+    createGetStrokeBounds({ getStrokeSamplePoints, strokeBoundsCacheRef })(...args);
 
   const isPointNearSegment = (
     pt: { x: number; y: number },
@@ -8693,173 +5429,16 @@ export default function App() {
   const textMeasureCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const getTextVisualBounds = useCallback(
-    (
-      t: TextObject
-    ): {
-      minX: number;
-      minY: number;
-      maxX: number;
-      maxY: number;
-      cx: number;
-      cy: number;
-      width: number;
-      height: number;
-    } => {
-      const domEl = document.querySelector(`[data-text-id="${t.id}"]`) as HTMLElement | null;
-      if (domEl) {
-        const domRect = domEl.getBoundingClientRect();
-        const scaleX =
-          domRect.width > 0.5 && domEl.offsetWidth > 0 ? domEl.offsetWidth / domRect.width : 1;
-        const scaleY =
-          domRect.height > 0.5 && domEl.offsetHeight > 0 ? domEl.offsetHeight / domRect.height : 1;
-        const contentEl =
-          (domEl.querySelector('[data-text-content="true"]') as HTMLElement | null) || domEl;
-        try {
-          const range = document.createRange();
-          range.selectNodeContents(contentEl);
-          const rRect = range.getBoundingClientRect();
-          if (rRect.width > 0.5 && rRect.height > 0.5 && domRect.width > 0.5) {
-            let minX = t.x + (rRect.left - domRect.left) * scaleX;
-            let maxX = t.x + (rRect.right - domRect.left) * scaleX;
-            let minY = t.y + (rRect.top - domRect.top) * scaleY;
-            let maxY = t.y + (rRect.bottom - domRect.top) * scaleY;
-            // Refine single-line plain text vertical & horizontal ink bounds via 2D Canvas TextMetrics
-            if (!t.isMath && !t.chemRawInput && t.text && !t.text.includes('\n')) {
-              const trimmed = t.text.trim();
-              if (trimmed.length > 0) {
-                const mCanvas =
-                  textMeasureCanvasRef.current ||
-                  (textMeasureCanvasRef.current = document.createElement('canvas'));
-                const mCtx = mCanvas.getContext('2d');
-                if (mCtx) {
-                  const cs = window.getComputedStyle(contentEl);
-                  mCtx.font = cs.font || `${t.bold ? 700 : 500} ${t.fontSize}px sans-serif`;
-                  const m = mCtx.measureText(trimmed);
-                  if (
-                    typeof m.fontBoundingBoxAscent === 'number' &&
-                    typeof m.fontBoundingBoxDescent === 'number' &&
-                    typeof m.actualBoundingBoxAscent === 'number' &&
-                    typeof m.actualBoundingBoxDescent === 'number' &&
-                    m.actualBoundingBoxAscent > 0
-                  ) {
-                    const lineH = maxY - minY;
-                    const fontBoxH = m.fontBoundingBoxAscent + m.fontBoundingBoxDescent;
-                    const baselineY = minY + (lineH - fontBoxH) / 2 + m.fontBoundingBoxAscent;
-                    const inkMinY = baselineY - m.actualBoundingBoxAscent;
-                    const inkMaxY = baselineY + m.actualBoundingBoxDescent;
-                    if (inkMaxY > inkMinY + 2) {
-                      minY = inkMinY;
-                      maxY = inkMaxY;
-                    }
-                  }
-                }
-              }
-            }
-            const width = Math.max(4, maxX - minX);
-            const height = Math.max(4, maxY - minY);
-            return {
-              minX,
-              minY,
-              maxX,
-              maxY,
-              cx: (minX + maxX) / 2,
-              cy: (minY + maxY) / 2,
-              width,
-              height,
-            };
-          }
-        } catch {
-          // fallback below
-        }
-        const boxW = domEl.offsetWidth || t.boxWidth || 80;
-        const boxH = domEl.offsetHeight || t.boxHeight || 36;
-        return {
-          minX: t.x,
-          minY: t.y,
-          maxX: t.x + boxW,
-          maxY: t.y + boxH,
-          cx: t.x + boxW / 2,
-          cy: t.y + boxH / 2,
-          width: boxW,
-          height: boxH,
-        };
-      }
-      const fallbackW =
-        t.boxWidth ||
-        (t.groupId?.startsWith('math-graph-grp-')
-          ? 36
-          : Math.max(28, (t.text || ' ').length * t.fontSize * 0.6 + 24));
-      const fallbackH =
-        t.boxHeight ||
-        (t.groupId?.startsWith('math-graph-grp-') ? 24 : Math.max(24, t.fontSize * 1.35 + 12));
-      return {
-        minX: t.x,
-        minY: t.y,
-        maxX: t.x + fallbackW,
-        maxY: t.y + fallbackH,
-        cx: t.x + fallbackW / 2,
-        cy: t.y + fallbackH / 2,
-        width: fallbackW,
-        height: fallbackH,
-      };
-    },
+    (...args: Parameters<ReturnType<typeof createGetTextVisualBounds>>) =>
+      createGetTextVisualBounds({ textMeasureCanvasRef })(...args),
     []
   );
 
   // Checks if a screen point (clientX, clientY) lands directly on rendered letters/glyphs of a text box DOM element
   // (using Range.getClientRects() per text node so empty space inside a multi-line text box is ignored!)
   const isClientPointOnTextElementGlyphs = useCallback(
-    (clientX: number, clientY: number, domEl: HTMLElement | null, tolPx = 6): boolean => {
-      if (!domEl) return false;
-      const domRect = domEl.getBoundingClientRect();
-      if (domRect.width < 0.5 || domRect.height < 0.5) return false;
-      if (
-        clientX < domRect.left - tolPx ||
-        clientX > domRect.right + tolPx ||
-        clientY < domRect.top - tolPx ||
-        clientY > domRect.bottom + tolPx
-      ) {
-        return false;
-      }
-      try {
-        const walker = document.createTreeWalker(domEl, NodeFilter.SHOW_TEXT);
-        const range = document.createRange();
-        let foundAnyRect = false;
-        let node = walker.nextNode();
-        while (node) {
-          const parentEl = node.parentElement;
-          if (
-            parentEl &&
-            !parentEl.closest('[data-text-drag]') &&
-            parentEl.tagName !== 'TEXTAREA' &&
-            (node.textContent || '').replace(/[\s\u200B]+/g, '').length > 0
-          ) {
-            range.selectNodeContents(node);
-            const rects = range.getClientRects();
-            for (let i = 0; i < rects.length; i++) {
-              const r = rects[i];
-              if (r.width < 0.5 || r.height < 0.5) continue;
-              foundAnyRect = true;
-              if (
-                clientX >= r.left - tolPx &&
-                clientX <= r.right + tolPx &&
-                clientY >= r.top - tolPx &&
-                clientY <= r.bottom + tolPx
-              ) {
-                return true;
-              }
-            }
-          }
-          node = walker.nextNode();
-        }
-        if (foundAnyRect) {
-          return false;
-        }
-      } catch {
-        // fallback below
-      }
-      return true;
-    },
+    (...args: Parameters<ReturnType<typeof createIsClientPointOnTextElementGlyphs>>) =>
+      createIsClientPointOnTextElementGlyphs({  })(...args),
     []
   );
 
@@ -8929,88 +5508,11 @@ export default function App() {
   );
 
   // Resolves the 4 member strokes and handle coordinates of an Oscillation / Wave-Axes diagram (`wave-axes`)
-  const resolveWaveAxesDiagram = useCallback((page: NotePage, candidateIds: string[]) => {
-    if (!candidateIds || candidateIds.length === 0) return null;
-    const candSet = new Set(candidateIds);
-    const matchedStroke = page.strokes.find(
-      (s) =>
-        candSet.has(s.id) &&
-        !s.groupId?.startsWith('math-graph-grp-') &&
-        (s.groupId?.startsWith('wave-axes-') ||
-          s.shapeType === 'wave-axis-y' ||
-          s.shapeType === 'wave-axis-x' ||
-          s.shapeType === 'wave-guide-top' ||
-          s.shapeType === 'wave-guide-bottom')
-    );
-    if (!matchedStroke || !matchedStroke.groupId || matchedStroke.groupId.startsWith('math-graph-grp-')) {
-      return null;
-    }
-    const grpId = matchedStroke.groupId;
-    const members = page.strokes.filter((s) => s.groupId === grpId);
-    const axisY = members.find((s) => s.shapeType === 'wave-axis-y');
-    const axisX = members.find((s) => s.shapeType === 'wave-axis-x');
-    const guideTop = members.find((s) => s.shapeType === 'wave-guide-top');
-    const guideBottom = members.find((s) => s.shapeType === 'wave-guide-bottom');
-    if (!axisY || (!guideTop && !guideBottom)) return null;
-
-    const pBot = axisY.points[0];
-    const pTop = axisY.points[axisY.points.length - 1];
-    const vx = pBot.x - pTop.x;
-    const vy = pBot.y - pTop.y;
-    const axisLen = Math.hypot(vx, vy) || 1;
-    const ux = vx / axisLen;
-    const uy = vy / axisLen;
-    const nx = -uy;
-    const ny = ux;
-    const pOrig = axisX
-      ? axisX.points[0]
-      : { x: (pTop.x + pBot.x) / 2, y: (pTop.y + pBot.y) / 2 };
-    const tMid = (pOrig.x - pTop.x) * ux + (pOrig.y - pTop.y) * uy;
-
-    const gtStart = guideTop ? guideTop.points[0] : pTop;
-    const gtEnd = guideTop ? guideTop.points[guideTop.points.length - 1] : pTop;
-    const gtMid = { x: (gtStart.x + gtEnd.x) / 2, y: (gtStart.y + gtEnd.y) / 2 };
-    const tTop = (gtStart.x - pTop.x) * ux + (gtStart.y - pTop.y) * uy;
-
-    const gbStart = guideBottom ? guideBottom.points[0] : pBot;
-    const gbEnd = guideBottom ? guideBottom.points[guideBottom.points.length - 1] : pBot;
-    const gbMid = { x: (gbStart.x + gbEnd.x) / 2, y: (gbStart.y + gbEnd.y) / 2 };
-    const tBot = (gbStart.x - pTop.x) * ux + (gbStart.y - pTop.y) * uy;
-
-    const topIndepHandle = { x: gtMid.x, y: gtMid.y };
-    const botIndepHandle = { x: gbMid.x, y: gbMid.y };
-    const topSymHandle = { x: gtEnd.x + nx * 22, y: gtEnd.y + ny * 22 };
-    const botSymHandle = { x: gbEnd.x + nx * 22, y: gbEnd.y + ny * 22 };
-    const parallelHandle = {
-      x: (gtStart.x + gbStart.x) / 2 - nx * 24,
-      y: (gtStart.y + gbStart.y) / 2 - ny * 24,
-    };
-
-    return {
-      groupId: grpId,
-      memberIds: members.map((m) => m.id),
-      axisY,
-      axisX,
-      guideTop,
-      guideBottom,
-      pTop,
-      pBot,
-      pOrig,
-      axisLen,
-      ux,
-      uy,
-      nx,
-      ny,
-      tMid,
-      tTop,
-      tBot,
-      topIndepHandle,
-      botIndepHandle,
-      topSymHandle,
-      botSymHandle,
-      parallelHandle,
-    };
-  }, []);
+  const resolveWaveAxesDiagram = useCallback(
+    (...args: Parameters<ReturnType<typeof createResolveWaveAxesDiagram>>) =>
+      createResolveWaveAxesDiagram({  })(...args),
+    []
+  );
 
   const hitTestWaveAxesGuideHandle = useCallback(
     (
@@ -9044,110 +5546,11 @@ export default function App() {
 
   // Resolves the interactive Extrema / Span Handles (`[ ↕ ]` vertical amplitude/K_max, `[ ↔ ]` horizontal ±u_max/±A span, `[ ±A ]` corner)
   // for generated Mathematical & Physics Oscillation Diagrams (`math-graph-grp-...`)
-  const resolveMathGraphDiagram = useCallback((page: NotePage, candidateIds: string[]) => {
-    if (!candidateIds || candidateIds.length === 0) return null;
-    const candSet = new Set(candidateIds);
-    const matchedStroke = page.strokes.find(
-      (s) => candSet.has(s.id) && s.groupId?.startsWith('math-graph-grp-')
-    );
-    if (!matchedStroke || !matchedStroke.groupId) return null;
-    const grpId = matchedStroke.groupId;
-    const members = page.strokes.filter((s) => s.groupId === grpId);
-    const axisX = members.find((s) => s.id.endsWith('-axx'));
-    const axisY = members.find((s) => s.id.endsWith('-axy'));
-    if (!axisX || !axisY || axisX.points.length < 2 || axisY.points.length < 2) return null;
-
-    const originX = axisY.points[0].x;
-    const originY = axisX.points[0].y;
-    const curveAndGuides = members.filter(
-      (s) => s.id.includes('-crv-') || s.id.includes('-gd-')
-    );
-    if (curveAndGuides.length === 0) return null;
-
-    let cMinX = Infinity,
-      cMaxX = -Infinity,
-      cMinY = Infinity,
-      cMaxY = -Infinity;
-    for (const st of curveAndGuides) {
-      for (const p of st.points) {
-        if (p.x < cMinX) cMinX = p.x;
-        if (p.x > cMaxX) cMaxX = p.x;
-        if (p.y < cMinY) cMinY = p.y;
-        if (p.y > cMaxY) cMaxY = p.y;
-      }
-    }
-    if (!Number.isFinite(cMinX) || !Number.isFinite(cMinY)) return null;
-
-    const hasLeftSpan = originX - cMinX >= 18;
-    const hasRightSpan = cMaxX - originX >= 18;
-    const hasTopPeak = originY - cMinY >= 16;
-    const hasBotPeak = cMaxY - originY >= 18;
-
-    const grpTexts = (page.texts || []).filter((t) => t.groupId === grpId);
-    const lyTxt = grpTexts.find((t) => t.id.endsWith('-ly'));
-    const lxTxt = grpTexts.find((t) => t.id.endsWith('-lx'));
-    const hasBlueGuides = members.some((s) => s.id.includes('-gd-'));
-    const isOrthonormalXY =
-      !hasBlueGuides &&
-      (!lyTxt || lyTxt.text.trim().toLowerCase() === 'y') &&
-      (!lxTxt || lxTxt.text.trim().toLowerCase() === 'x');
-
-    const topHandle =
-      !isOrthonormalXY && hasTopPeak
-        ? {
-            x: hasLeftSpan ? (cMinX + originX) / 2 : (originX + cMaxX) / 2,
-            y: cMinY,
-          }
-        : null;
-    const botHandle =
-      !isOrthonormalXY && hasBotPeak
-        ? {
-            x: hasLeftSpan ? (cMinX + originX) / 2 : (originX + cMaxX) / 2,
-            y: cMaxY,
-          }
-        : null;
-    const leftHandle =
-      !isOrthonormalXY && hasLeftSpan
-        ? {
-            x: cMinX,
-            y: (cMinY + cMaxY) / 2,
-          }
-        : null;
-    const rightHandle =
-      !isOrthonormalXY && hasRightSpan
-        ? {
-            x: cMaxX,
-            y: (cMinY + cMaxY) / 2,
-          }
-        : null;
-    const symCornerHandle = {
-      x: hasLeftSpan ? cMinX - 22 : cMaxX + 22,
-      y: cMinY,
-    };
-
-    const guideStroke = members.find((s) => s.id.includes('-gd-'));
-    const curveStroke = members.find((s) => s.id.includes('-crv-'));
-    const handleColor = guideStroke?.color || curveStroke?.color || '#2563eb';
-
-    return {
-      groupId: grpId,
-      memberIds: members.map((m) => m.id),
-      members,
-      originX,
-      originY,
-      cMinX,
-      cMaxX,
-      cMinY,
-      cMaxY,
-      isOrthonormalXY,
-      topHandle,
-      botHandle,
-      leftHandle,
-      rightHandle,
-      symCornerHandle,
-      handleColor,
-    };
-  }, []);
+  const resolveMathGraphDiagram = useCallback(
+    (...args: Parameters<ReturnType<typeof createResolveMathGraphDiagram>>) =>
+      createResolveMathGraphDiagram({  })(...args),
+    []
+  );
 
   const hitTestMathGraphHandle = useCallback(
     (
@@ -9252,78 +5655,8 @@ export default function App() {
       }
     >
   >(new Map());
-  const isReadyMadeSimComponent = (strokes: StrokeObject[], page?: NotePage | null): boolean => {
-    if (!strokes || strokes.length === 0) return false;
-    return strokes.some((s) => {
-      // 1. Circuit Component shapes & stencils (bulb, battery, switch, fan, meters, resistor)
-      if (
-        s.shapeType === 'bulb' ||
-        s.shapeType === 'lightbulb' ||
-        s.shapeType === 'battery' ||
-        s.shapeType === 'voltage-source' ||
-        s.shapeType === 'resistor' ||
-        s.shapeType === 'switch' ||
-        s.shapeType === 'switch-knob' ||
-        s.shapeType === 'switch-blade' ||
-        s.shapeType === 'fan' ||
-        s.shapeType === 'fan-blade' ||
-        s.shapeType === 'ammeter' ||
-        s.shapeType === 'voltmeter'
-      ) {
-        return true;
-      }
-      // 2. Physics & Stencil shapes (Axes, Waves, Inclined Plane)
-      if (
-        s.shapeType === 'wave-axis-x' ||
-        s.shapeType === 'wave-axis-y' ||
-        s.shapeType === 'wave-guide-top' ||
-        s.shapeType === 'wave-guide-bottom' ||
-        s.shapeType === 'inclined-plane' ||
-        s.shapeType === 'axes' ||
-        s.shapeType === 'axis-x' ||
-        s.shapeType === 'axis-y'
-      ) {
-        return true;
-      }
-      // 3. Springs & Weights
-      if (
-        s.shapeType === 'spring' ||
-        s.shapeType === 'hooked-weight' ||
-        s.shapeType === 'spring-pointer' ||
-        Boolean(s.attachedToWeightId) ||
-        Boolean(s.attachedToSpringId)
-      ) {
-        return true;
-      }
-      // 4. Group ID patterns for simulation stencils
-      if (
-        s.groupId &&
-        (s.groupId.startsWith('switch-grp-') ||
-          s.groupId.startsWith('fan-grp-') ||
-          s.groupId.startsWith('ammeter-grp-') ||
-          s.groupId.startsWith('voltmeter-grp-') ||
-          s.groupId.startsWith('wave-axes-grp-') ||
-          s.groupId.startsWith('incline-grp-') ||
-          s.groupId.startsWith('math-graph-grp-') ||
-          s.groupId.startsWith('atom-') ||
-          s.groupId.startsWith('reaction-'))
-      ) {
-        return true;
-      }
-      // 5. Force / Pendulum Sims
-      if (
-        page?.forceSims?.some(
-          (fs) =>
-            fs.primaryStrokeId === s.id ||
-            fs.secondaryStrokeId === s.id ||
-            fs.supportStrokeId === s.id
-        )
-      ) {
-        return true;
-      }
-      return false;
-    });
-  };
+  const isReadyMadeSimComponent = (...args: Parameters<ReturnType<typeof createIsReadyMadeSimComponent>>) =>
+    createIsReadyMadeSimComponent({  })(...args);
 
   const scheduleCoalescedStaticRender = useCallback(() => {
     if (pendingStaticRenderRafRef.current !== null) return;
@@ -9515,82 +5848,11 @@ export default function App() {
     renderStaticSceneRef.current();
   }, []);
 
-  const setGravityInitialSpeed = useCallback((speedMs: number) => {
-    const curPage =
-      activeNotebookLiveRef.current.pages[activePageIndexLiveRef.current] ||
-      activeNotebookLiveRef.current.pages[0];
-    const pH = curPage ? getPageLogicalHeight(curPage) : 1123;
-    const vPx = Math.max(0, speedMs) * 60; // GRAVITY_PX_PER_M = 60
-    const arrowIds = new Set<string>();
-
-    for (const b of gravityBodiesRef.current) {
-      if (b.pinned) continue;
-      let ux = 1;
-      let uy = 0;
-      const curMag = Math.hypot(b.initVx, b.initVy);
-      if (curMag > 1e-3) {
-        ux = b.initVx / curMag;
-        uy = b.initVy / curMag;
-      } else if (b.v0ArrowStrokeId && curPage) {
-        const arr = curPage.strokes.find((st) => st.id === b.v0ArrowStrokeId);
-        if (arr && arr.points.length >= 2) {
-          const tail = arr.arrowStart && !arr.arrowEnd ? arr.points[arr.points.length - 1] : arr.points[0];
-          const tip = arr.arrowStart && !arr.arrowEnd ? arr.points[0] : arr.points[arr.points.length - 1];
-          const adx = tip.x - tail.x;
-          const ady = tip.y - tail.y;
-          const alen = Math.hypot(adx, ady);
-          if (alen > 1) {
-            ux = adx / alen;
-            uy = ady / alen;
-          }
-        }
-      }
-      b.initVx = ux * vPx;
-      b.initVy = uy * vPx;
-      b.vx = b.initVx;
-      b.vy = b.initVy;
-      if (b.v0ArrowStrokeId) {
-        arrowIds.add(b.v0ArrowStrokeId);
-      }
-    }
-
-    const gravityEngV0 = getCachedGravityEngine();
-    if (gravityEngV0) {
-      setGravityEnergyStats(
-        gravityEngV0.computeGravityEnergyStats(
-          gravityBodiesRef.current,
-          gravitySegmentsRef.current,
-          gravityConfigRef.current,
-          pH
-        )
-      );
-    }
-
-    // Brief 560ms double-pulse flash on both the u₀ label and the user's drawn arrow (0 RAF once done!)
-    if (gravityV0FlashRafRef.current) {
-      window.cancelAnimationFrame(gravityV0FlashRafRef.current);
-      gravityV0FlashRafRef.current = 0;
-    }
-    gravityV0FlashArrowIdsRef.current = arrowIds;
-    const startTs = performance.now();
-    const DURATION_MS = 560;
-    const stepFlash = (now: number) => {
-      const t = (now - startTs) / DURATION_MS;
-      if (t >= 1) {
-        gravityV0FlashIntensityRef.current = 0;
-        gravityV0FlashArrowIdsRef.current.clear();
-        gravityV0FlashRafRef.current = 0;
-        if (curPage) staticPageRenderCacheRef.current.delete(curPage.id);
-        renderStaticSceneRef.current();
-        return;
-      }
-      gravityV0FlashIntensityRef.current = Math.abs(Math.sin(t * Math.PI * 2));
-      if (curPage) staticPageRenderCacheRef.current.delete(curPage.id);
-      renderStaticSceneRef.current();
-      gravityV0FlashRafRef.current = window.requestAnimationFrame(stepFlash);
-    };
-    gravityV0FlashRafRef.current = window.requestAnimationFrame(stepFlash);
-  }, []);
+  const setGravityInitialSpeed = useCallback(
+    (...args: Parameters<ReturnType<typeof createSetGravityInitialSpeed>>) =>
+      createSetGravityInitialSpeed({ activeNotebookLiveRef, activePageIndexLiveRef, gravityBodiesRef, gravityConfigRef, gravitySegmentsRef, gravityV0FlashArrowIdsRef, gravityV0FlashIntensityRef, gravityV0FlashRafRef, renderStaticSceneRef, setGravityEnergyStats, staticPageRenderCacheRef })(...args),
+    []
+  );
 
   const resetGravityScene = useCallback(() => {
     setIsGravityRunning(false);
@@ -9702,81 +5964,7 @@ export default function App() {
   }, [showSimulationPanel, simActiveCategory, activePage.id]);
 
   // Strictly-gated 60/120fps Gravity Physics RAF Loop (0 RAF when paused or panel closed!)
-  useEffect(() => {
-    if (!isGravityRunning || !showSimulationPanel || simActiveCategory !== 'gravity') return;
-    let rafId = 0;
-    let cancelled = false;
-    let lastTs = performance.now();
-    let lastUiTs = 0;
-
-    void loadGravityEngine().then((gravityEng) => {
-      if (cancelled) return;
-      lastTs = performance.now();
-      const tick = (now: number) => {
-        const dtSec = Math.min(0.033, Math.max(0.001, (now - lastTs) / 1000));
-        lastTs = now;
-        const curPage =
-          activeNotebookLiveRef.current.pages[activePageIndexLiveRef.current] ||
-          activeNotebookLiveRef.current.pages[0];
-        const pW = curPage ? getPageLogicalWidth(curPage) : 794;
-        const pH = curPage ? getPageLogicalHeight(curPage) : 1123;
-
-        gravityEng.stepGravityScene(
-          gravityBodiesRef.current,
-          gravitySegmentsRef.current,
-          gravityConfigRef.current,
-          dtSec,
-          pW,
-          pH
-        );
-
-        const offsets = gravityOffsetsRef.current;
-        offsets.clear();
-        for (const b of gravityBodiesRef.current) {
-          if (!b.pinned) {
-            const dx = b.cx - b.initCx;
-            const dy = b.cy - b.initCy;
-            const dAngle =
-              b.shapeKind === 'box' ? (b.angle ?? b.initAngle ?? 0) - (b.initAngle ?? 0) : 0;
-            offsets.set(b.strokeId, {
-              dx,
-              dy,
-              dAngle,
-              pivotX: b.initCx,
-              pivotY: b.initCy,
-            });
-            if (b.pushers && b.pushers.length > 0) {
-              for (const p of b.pushers) {
-                offsets.set(p.strokeId, { dx, dy });
-              }
-            }
-          }
-        }
-
-        renderStaticSceneRef.current();
-
-        if (now - lastUiTs >= 70) {
-          lastUiTs = now;
-          setGravityEnergyStats(
-            gravityEng.computeGravityEnergyStats(
-              gravityBodiesRef.current,
-              gravitySegmentsRef.current,
-              gravityConfigRef.current,
-              pH
-            )
-          );
-        }
-
-        rafId = window.requestAnimationFrame(tick);
-      };
-
-      rafId = window.requestAnimationFrame(tick);
-    });
-    return () => {
-      cancelled = true;
-      window.cancelAnimationFrame(rafId);
-    };
-  }, [isGravityRunning, showSimulationPanel, simActiveCategory]);
+  useEffect(() => runAppEffect_18({ activeNotebookLiveRef, activePageIndexLiveRef, gravityBodiesRef, gravityConfigRef, gravityOffsetsRef, gravitySegmentsRef, isGravityRunning, renderStaticSceneRef, setGravityEnergyStats, showSimulationPanel, simActiveCategory }), [isGravityRunning, showSimulationPanel, simActiveCategory]);
   const eraserUndoRecordedRef = useRef<boolean>(false);
   const commitLiveEraserStateIfNeeded = useCallback(() => {
     if (eraserRenderRafRef.current !== null) {
@@ -9932,207 +6120,8 @@ export default function App() {
   >(null);
   const syncActivePageFromPanYRef = useRef<((panY: number) => void) | null>(null);
   const applyPaperTransformDirect = useCallback(
-    (
-      nextZoom: number,
-      nextPanX: number,
-      nextPanY: number,
-      commitReactState = false,
-      keepActivePage = false
-    ) => {
-      const minZoomAllowed = isMultiPageSpreadEnabledRef.current ? 0.12 : 0.2;
-      const clampedZoom = Math.min(10, Math.max(minZoomAllowed, nextZoom));
-      const wsWidth = workspaceRef.current?.clientWidth || window.innerWidth || 980;
-      const wsHeight = workspaceRef.current?.clientHeight || window.innerHeight || 820;
-      const cols = getMultiPageSpreadCols(
-        clampedZoom,
-        isMultiPageSpreadEnabledRef.current,
-        activeNotebook.pages.length
-      );
-      const prevCols = prevSpreadColsRef.current;
-      const crossedGridZoomThreshold = cols !== prevCols;
-      if (crossedGridZoomThreshold) {
-        prevSpreadColsRef.current = cols;
-        const targetPageIdx = Math.max(
-          0,
-          Math.min(activeNotebook.pages.length - 1, activeDrawingPageIndexRef.current)
-        );
-        nextPanX = 0;
-        nextPanY = -getPageTopOffset(targetPageIdx, clampedZoom) * clampedZoom + 12;
-        keepActivePage = true;
-        if (pinchStateRef.current?.active) {
-          const st = pinchStateRef.current;
-          st.initialZoom = clampedZoom;
-          st.initialPanX = 0;
-          st.initialPanY = nextPanY;
-          st.initialDist = Math.max(10, st.lastDist);
-          st.startMidX = st.lastMidX;
-          st.startMidY = st.lastMidY;
-          st.paperOffsetX = 0;
-          st.paperOffsetY = (st.lastMidY - nextPanY) / clampedZoom;
-        }
-      }
-      const logicalDocW = cols * pageWidth + (cols - 1) * PAGE_GAP;
-      const scaledW = clampedZoom * logicalDocW;
-      // Allow smooth horizontal focal-point pan when zoomed in wider than the viewport; keep centered (0) when fit-to-width
-      const maxPanX = scaledW > wsWidth ? (scaledW - wsWidth) / 2 + 64 : 0;
-      const clampedPanX = maxPanX > 0 ? Math.max(-maxPanX, Math.min(maxPanX, nextPanX)) : 0;
-
-      // Clamp vertical pan leaving a small strip at the top (~32px) for the page header buttons (+ Πριν, Αντίγραφο, Διαγραφή)
-      // and at the bottom (~42px) for "+ Σελίδα Μετά", without allowing empty scrolling beyond them
-      const topHeaderAllowance = isCleanProjectorMode ? 0 : Math.round(32 * clampedZoom);
-      const bottomFooterAllowance = isCleanProjectorMode ? 0 : Math.round(42 * clampedZoom);
-      const effectiveDocH = computeTotalDocumentHeight(clampedZoom);
-      totalDocumentHeightRef.current = effectiveDocH;
-      const scaledDocH = clampedZoom * effectiveDocH;
-      const maxPanY = topHeaderAllowance;
-      const minPanY = Math.min(maxPanY, wsHeight - scaledDocH - bottomFooterAllowance);
-      const clampedPanY = Math.max(minPanY, Math.min(maxPanY, nextPanY));
-
-      const prevPanY = panRef.current.y;
-      const didScrollVertically = Math.abs(clampedPanY - prevPanY) > 0.5;
-      const attemptedVerticalScroll = Math.abs(nextPanY - prevPanY) > 0.5 || didScrollVertically;
-      zoomRef.current = clampedZoom;
-      panRef.current = { x: clampedPanX, y: clampedPanY };
-      if (paperTransformElRef.current) {
-        paperTransformElRef.current.style.transform = `translate3d(${clampedPanX}px, ${clampedPanY}px, 0) scale(${clampedZoom})`;
-      }
-      if (!isTvReceiverModeRef.current && liveTvSenderRef.current) {
-        const senderBaseZ = isFullBleedWidth ? wsWidth / Math.max(200, pageWidth) : 1;
-        liveTvSenderRef.current.sendViewport({
-          z: clampedZoom,
-          baseZ: senderBaseZ,
-          px: clampedPanX,
-          py: clampedPanY,
-          w: wsWidth,
-          h: wsHeight,
-          pIdx: activePageIndex,
-          pW: pageWidth,
-        });
-      }
-      // Update the active text floating toolbar's inverse-zoom scale & edge shift directly on its leaf DOM node
-      // (avoids mutating an inherited CSS variable on paperTransformElRef, preventing WebKit full-subtree style recalculations at 120Hz!)
-      const barEl = activeTextFloatingBarRef.current;
-      if (barEl) {
-        const invZ = 1 / Math.max(0.25, clampedZoom);
-        const txtX = Number(barEl.getAttribute('data-txt-x') || 0);
-        const pW = Number(barEl.getAttribute('data-page-w') || pageWidth || 920);
-        const placeBelow = barEl.getAttribute('data-place-below') === '1';
-        const estBarW = 475 * invZ;
-        let shiftX = 0;
-        if (txtX + estBarW > pW - 8) {
-          shiftX = (pW - 8) - (txtX + estBarW);
-        }
-        if (txtX + shiftX < 8) {
-          shiftX = 8 - txtX;
-        }
-        const gapPx = Math.max(2, Math.round(8 * invZ));
-        if (placeBelow) {
-          barEl.style.top = `calc(100% + ${gapPx}px)`;
-        } else {
-          barEl.style.bottom = `calc(100% + ${gapPx}px)`;
-        }
-        barEl.style.left = '0px';
-        barEl.style.transformOrigin = placeBelow ? '0% 0%' : '0% 100%';
-        barEl.style.transform = `${
-          shiftX ? `translateX(${Math.round(shiftX)}px)` : 'translateX(0px)'
-        } scale(${invZ})`;
-      }
-
-      // Detect when the bottom edge of the LAST page enters or leaves the visible viewport in O(1) time
-      // so "+ Σελίδα Μετά" fades in without triggering React re-renders on intermediate page boundaries!
-      const lastBottomScreenY = 8 + clampedPanY + totalDocumentHeightRef.current * clampedZoom;
-      const isAnyBottomVisible = lastBottomScreenY <= wsHeight + 36 && lastBottomScreenY >= 60;
-      const bottomVisibilityChanged = isAnyBottomVisible !== anyPageBottomVisibleRef.current;
-      if (bottomVisibilityChanged) {
-        anyPageBottomVisibleRef.current = isAnyBottomVisible;
-        if (isAnyBottomVisible) {
-          triggerPageControlsVisibility();
-        }
-      }
-
-      const isTouchGestureActive = Boolean(
-        pinchStateRef.current?.active || outsidePanDragRef.current?.active
-      );
-      const isActiveScrollOrMomentum =
-        isTouchGestureActive || scrollMomentumRafRef.current !== null;
-
-      // Update activePageIndex live as the user scrolls across pages so the virtualized 5-page canvas window
-      // shifts on long PDFs while avoiding synchronous React re-renders across adjacent pages mid-swipe!
-      if (!keepActivePage && didScrollVertically && activeNotebook.pages.length > 1) {
-        const docFocusY = (-clampedPanY + wsHeight * 0.5) / clampedZoom;
-        let accumY = 0;
-        let bestIdx = 0;
-        if (cols <= 1) {
-          for (let i = 0; i < activeNotebook.pages.length; i++) {
-            const pH = getPageLogicalHeight(activeNotebook.pages[i]);
-            if (docFocusY >= accumY && docFocusY <= accumY + pH + PAGE_GAP) {
-              bestIdx = i;
-              break;
-            }
-            if (docFocusY > accumY + pH + PAGE_GAP) {
-              bestIdx = i;
-            }
-            accumY += pH + PAGE_GAP;
-          }
-        } else {
-          const numRows = Math.ceil(activeNotebook.pages.length / cols);
-          let bestRow = 0;
-          for (let r = 0; r < numRows; r++) {
-            let rowMaxH = 0;
-            for (let c = 0; c < cols; c++) {
-              const idx = r * cols + c;
-              if (idx < activeNotebook.pages.length) {
-                rowMaxH = Math.max(rowMaxH, getPageLogicalHeight(activeNotebook.pages[idx]));
-              }
-            }
-            if (docFocusY >= accumY && docFocusY <= accumY + rowMaxH + PAGE_GAP) {
-              bestRow = r;
-              break;
-            }
-            if (docFocusY > accumY + rowMaxH + PAGE_GAP) {
-              bestRow = r;
-            }
-            accumY += rowMaxH + PAGE_GAP;
-          }
-          const colOffset = activeDrawingPageIndexRef.current % cols;
-          bestIdx = Math.min(activeNotebook.pages.length - 1, bestRow * cols + colOffset);
-        }
-        activeDrawingPageIndexRef.current = bestIdx;
-        if (
-          bestIdx !== activePageIndex &&
-          (!isActiveScrollOrMomentum || Math.abs(bestIdx - activePageIndex) >= 2)
-        ) {
-          setActivePageIndex(bestIdx);
-        }
-      }
-
-      // Scroll-Spy: Automatically highlight the closest visible circuit in the dashboard
-      // and load its exact switch state, flow direction & settings as the user scrolls!
-      if (!keepActivePage && didScrollVertically && simScrollAnimRef.current === null) {
-        checkScrollSpyActiveCircuitRef.current?.(clampedPanY, clampedZoom, wsHeight);
-      }
-
-      if (attemptedVerticalScroll) {
-        triggerPageControlsVisibility();
-      }
-      if (debouncedTransformCommitRef.current !== null) {
-        window.clearTimeout(debouncedTransformCommitRef.current);
-        debouncedTransformCommitRef.current = null;
-      }
-      if (commitReactState || bottomVisibilityChanged || crossedGridZoomThreshold) {
-        setZoom(clampedZoom);
-        setPan({ x: clampedPanX, y: clampedPanY });
-      } else if (!isTouchGestureActive) {
-        debouncedTransformCommitRef.current = window.setTimeout(() => {
-          debouncedTransformCommitRef.current = null;
-          setZoom(zoomRef.current);
-          setPan({ ...panRef.current });
-          if (!keepActivePage) {
-            syncActivePageFromPanYRef.current?.(panRef.current.y);
-          }
-        }, 120);
-      }
-    },
+    (...args: Parameters<ReturnType<typeof createApplyPaperTransformDirect>>) =>
+      createApplyPaperTransformDirect({ activeDrawingPageIndexRef, activeNotebook, activePageIndex, activeTextFloatingBarRef, anyPageBottomVisibleRef, checkScrollSpyActiveCircuitRef, computeTotalDocumentHeight, debouncedTransformCommitRef, getMultiPageSpreadCols, getPageTopOffset, isCleanProjectorMode, isFullBleedWidth, isMultiPageSpreadEnabledRef, isTvReceiverModeRef, liveTvSenderRef, outsidePanDragRef, pageWidth, panRef, paperTransformElRef, pinchStateRef, prevSpreadColsRef, scrollMomentumRafRef, setActivePageIndex, setPan, setZoom, simScrollAnimRef, syncActivePageFromPanYRef, totalDocumentHeightRef, triggerPageControlsVisibility, workspaceRef, zoomRef, PAGE_GAP })(...args),
     [
       pageWidth,
       activeNotebook.pages,
@@ -10231,67 +6220,7 @@ export default function App() {
   // without ever overriding manual zoom-out or resetting zoom when scrolling between Portrait & Landscape pages!
   const lastObservedWsWidthRef = useRef<number | null>(null);
   const lastObservedNotebookIdRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (viewMode !== 'editor') {
-      lastObservedNotebookIdRef.current = null;
-      return;
-    }
-    const ws = workspaceRef.current;
-    if (!ws) return;
-
-    const syncResponsivePageWidth = (forceFit = false) => {
-      const wsWidth = ws.clientWidth || window.innerWidth;
-      if (wsWidth <= 0) return;
-      const pW = Math.max(200, pageWidth);
-      const horizMargin = Math.min(28, Math.max(8, Math.round(wsWidth * 0.02)));
-      // Cap initial auto-fit at 140% (1.4) so wide screens don't over-magnify pages to ~179% on open
-      const fitWidthZoom = Math.min(1.4, Math.max(0.2, (wsWidth - horizMargin) / pW));
-
-      const prevWsW = lastObservedWsWidthRef.current;
-      const prevNbId = lastObservedNotebookIdRef.current;
-      const didWsWidthChange = prevWsW !== null && Math.abs(wsWidth - prevWsW) >= 4;
-      const didNotebookChange = prevNbId !== activeNotebook.id;
-      lastObservedWsWidthRef.current = wsWidth;
-      lastObservedNotebookIdRef.current = activeNotebook.id;
-
-      const curZoom = zoomRef.current;
-      if (forceFit || didNotebookChange || prevWsW === null) {
-        if (Math.abs(fitWidthZoom - curZoom) > 0.002 || panRef.current.y === 0) {
-          const topAllow = isCleanProjectorMode ? 0 : Math.round(32 * fitWidthZoom);
-          const nextPanY =
-            panRef.current.y >= 0
-              ? topAllow
-              : curZoom > 0.05
-              ? panRef.current.y * (fitWidthZoom / curZoom)
-              : panRef.current.y;
-          applyPaperTransformDirect(fitWidthZoom, 0, nextPanY, true);
-        }
-      } else if (didWsWidthChange && prevWsW > 0) {
-        // Scale zoom proportionally when the browser window itself is widened/narrowed
-        const scaledZoom = Math.min(3.5, Math.max(0.2, curZoom * (wsWidth / prevWsW)));
-        const nextPanY = curZoom > 0.05 ? panRef.current.y * (scaledZoom / curZoom) : panRef.current.y;
-        applyPaperTransformDirect(scaledZoom, 0, nextPanY, true);
-      }
-    };
-
-    syncResponsivePageWidth(false);
-
-    let ro: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(() => {
-        syncResponsivePageWidth(false);
-      });
-      ro.observe(ws);
-    }
-
-    const onWinResize = () => syncResponsivePageWidth(false);
-    window.addEventListener('resize', onWinResize);
-
-    return () => {
-      if (ro) ro.disconnect();
-      window.removeEventListener('resize', onWinResize);
-    };
-  }, [viewMode, activeNotebook.id, pageWidth, isCleanProjectorMode, applyPaperTransformDirect]);
+  useEffect(() => runAppEffect_19({ activeNotebook, applyPaperTransformDirect, isCleanProjectorMode, lastObservedNotebookIdRef, lastObservedWsWidthRef, pageWidth, panRef, viewMode, workspaceRef, zoomRef }), [viewMode, activeNotebook.id, pageWidth, isCleanProjectorMode, applyPaperTransformDirect]);
 
   // Smoothly jump to a specific page in the Word-style vertical document stack
   const scrollToPageIndex = useCallback(
@@ -10311,121 +6240,15 @@ export default function App() {
 
   // Automatically update activePageIndex (1/3 -> 2/3 -> 3/3) as user scrolls through Word-style pages!
   const syncActivePageFromPanY = useCallback(
-    (panY: number) => {
-      const wsHeight = workspaceRef.current?.clientHeight || 820;
-      const curZoom = zoomRef.current;
-      const cols = getMultiPageSpreadCols(
-        curZoom,
-        isMultiPageSpreadEnabledRef.current,
-        activeNotebook.pages.length
-      );
-      const docFocusY = (-panY + wsHeight * 0.5) / Math.max(0.05, curZoom);
-      let accumY = 0;
-      let bestIdx = 0;
-      if (cols <= 1) {
-        for (let i = 0; i < activeNotebook.pages.length; i++) {
-          const p = activeNotebook.pages[i];
-          const pH = getPageLogicalHeight(p);
-          if (docFocusY >= accumY && docFocusY <= accumY + pH + PAGE_GAP) {
-            bestIdx = i;
-            break;
-          }
-          if (docFocusY > accumY + pH + PAGE_GAP) {
-            bestIdx = i;
-          }
-          accumY += pH + PAGE_GAP;
-        }
-      } else {
-        const numRows = Math.ceil(activeNotebook.pages.length / cols);
-        let bestRow = 0;
-        for (let r = 0; r < numRows; r++) {
-          let rowMaxH = 0;
-          for (let c = 0; c < cols; c++) {
-            const idx = r * cols + c;
-            if (idx < activeNotebook.pages.length) {
-              rowMaxH = Math.max(rowMaxH, getPageLogicalHeight(activeNotebook.pages[idx]));
-            }
-          }
-          if (docFocusY >= accumY && docFocusY <= accumY + rowMaxH + PAGE_GAP) {
-            bestRow = r;
-            break;
-          }
-          if (docFocusY > accumY + rowMaxH + PAGE_GAP) {
-            bestRow = r;
-          }
-          accumY += rowMaxH + PAGE_GAP;
-        }
-        const colOffset = activeDrawingPageIndexRef.current % cols;
-        bestIdx = Math.min(activeNotebook.pages.length - 1, bestRow * cols + colOffset);
-      }
-      activeDrawingPageIndexRef.current = bestIdx;
-      if (bestIdx !== activePageIndex) {
-        setActivePageIndex(bestIdx);
-      }
-    },
+    (...args: Parameters<ReturnType<typeof createSyncActivePageFromPanY>>) =>
+      createSyncActivePageFromPanY({ activeDrawingPageIndexRef, activeNotebook, activePageIndex, getMultiPageSpreadCols, isMultiPageSpreadEnabledRef, setActivePageIndex, workspaceRef, zoomRef, PAGE_GAP })(...args),
     [activeNotebook.pages, activePageIndex, getMultiPageSpreadCols]
   );
   syncActivePageFromPanYRef.current = syncActivePageFromPanY;
 
   const insertPageAtIndex = useCallback(
-    (insertIdx: number) => {
-      if (!checkPageLimitOrOpenModal(activeNotebook, 1)) return;
-      const clampedIdx = Math.max(0, Math.min(activeNotebook.pages.length, insertIdx));
-      const refPage = activeNotebook.pages[Math.min(clampedIdx, activeNotebook.pages.length - 1)] || activePage;
-      const newPage: NotePage = {
-        id: `page-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        title: `Σελίδα ${clampedIdx + 1}`,
-        template: refPage.backgroundDataUrl ? 'blank' : refPage.template,
-        paperColor: refPage.backgroundDataUrl ? undefined : refPage.paperColor,
-        orientation: refPage.orientation || 'portrait',
-        layers: [
-          { id: 'layer-1', name: 'Σημειώσεις & Σχήματα', visible: true, locked: false, opacity: 1 },
-          { id: 'layer-2', name: 'Λύσεις / Προσθήκες', visible: true, locked: false, opacity: 1 },
-        ],
-        strokes: [],
-        texts: [],
-        images: [],
-        tapes: [],
-      };
-
-      let newTopY = 0;
-      for (let i = 0; i < clampedIdx && i < activeNotebook.pages.length; i++) {
-        const p = activeNotebook.pages[i];
-        newTopY += getPageLogicalHeight(p) + PAGE_GAP;
-      }
-
-      let nextTotalH = 0;
-      const previewPages = [...activeNotebook.pages];
-      previewPages.splice(clampedIdx, 0, newPage);
-      previewPages.forEach((p, idx) => {
-        nextTotalH += getPageLogicalHeight(p) + (idx > 0 ? PAGE_GAP : 0);
-      });
-      totalDocumentHeightRef.current = nextTotalH;
-
-      userEditedInSessionRef.current.add(activeNotebook.id);
-      setNotebooks((prev) =>
-        prev.map((nb) => {
-          if (nb.id !== activeNotebook.id) return nb;
-          const nextPages = [...nb.pages];
-          nextPages.splice(clampedIdx, 0, newPage);
-          return { ...nb, updatedAt: new Date().toISOString(), pages: nextPages };
-        })
-      );
-      setActivePageIndex(clampedIdx);
-      activeDrawingPageIndexRef.current = clampedIdx;
-      const targetPanY =
-        clampedIdx === 0 && !isCleanProjectorMode
-          ? Math.round(32 * zoomRef.current)
-          : -newTopY * zoomRef.current;
-      applyPaperTransformDirect(zoomRef.current, 0, targetPanY, true);
-      showToast(
-        clampedIdx === 0
-          ? '📄 Προστέθηκε Νέα Σελίδα στην αρχή του εγγράφου!'
-          : clampedIdx === activeNotebook.pages.length
-          ? '📄 Προστέθηκε Νέα Σελίδα στο τέλος του εγγράφου!'
-          : `📄 Προστέθηκε Νέα Σελίδα στη μέση (Θέση #${clampedIdx + 1})!`
-      );
-    },
+    (...args: Parameters<ReturnType<typeof createInsertPageAtIndex>>) =>
+      createInsertPageAtIndex({ activeDrawingPageIndexRef, activeNotebook, activePage, applyPaperTransformDirect, checkPageLimitOrOpenModal, isCleanProjectorMode, setActivePageIndex, setNotebooks, showToast, totalDocumentHeightRef, userEditedInSessionRef, zoomRef, PAGE_GAP })(...args),
     [activeNotebook, activePage, isCleanProjectorMode, applyPaperTransformDirect, showToast, checkPageLimitOrOpenModal]
   );
 
@@ -10443,152 +6266,14 @@ export default function App() {
   );
 
   const duplicatePageAtIndex = useCallback(
-    (sourceIdx: number) => {
-      const srcPage = activeNotebook.pages[sourceIdx];
-      if (!srcPage) return;
-      const approxPageBytes =
-        (srcPage.backgroundDataUrl?.length || 0) +
-        (srcPage.images || []).reduce((acc, im) => acc + (im.dataUrl?.length || 0), 0);
-      if (!checkPageLimitOrOpenModal(activeNotebook, 1, approxPageBytes)) return;
-      const cloned: NotePage = {
-        ...clonePageFast(srcPage),
-        id: `page-dup-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        title: `${srcPage.title} (Αντίγραφο)`,
-      };
-      const insertIdx = sourceIdx + 1;
-      let newTopY = 0;
-      for (let i = 0; i < insertIdx && i < activeNotebook.pages.length; i++) {
-        const p = activeNotebook.pages[i];
-        newTopY += getPageLogicalHeight(p) + PAGE_GAP;
-      }
-      let nextTotalH = 0;
-      const previewPages = [...activeNotebook.pages];
-      previewPages.splice(insertIdx, 0, cloned);
-      previewPages.forEach((p, idx) => {
-        nextTotalH += getPageLogicalHeight(p) + (idx > 0 ? PAGE_GAP : 0);
-      });
-      totalDocumentHeightRef.current = nextTotalH;
-
-      userEditedInSessionRef.current.add(activeNotebook.id);
-      setNotebooks((prev) =>
-        prev.map((nb) => {
-          if (nb.id !== activeNotebook.id) return nb;
-          const nextPages = [...nb.pages];
-          nextPages.splice(insertIdx, 0, cloned);
-          return { ...nb, updatedAt: new Date().toISOString(), pages: nextPages };
-        })
-      );
-      setActivePageIndex(insertIdx);
-      activeDrawingPageIndexRef.current = insertIdx;
-      applyPaperTransformDirect(zoomRef.current, 0, -newTopY * zoomRef.current, true);
-      showToast(`📑 Διπλασιάστηκε η Σελίδα #${sourceIdx + 1} στη θέση #${insertIdx + 1}!`);
-    },
+    (...args: Parameters<ReturnType<typeof createDuplicatePageAtIndex>>) =>
+      createDuplicatePageAtIndex({ activeDrawingPageIndexRef, activeNotebook, applyPaperTransformDirect, checkPageLimitOrOpenModal, clonePageFast, setActivePageIndex, setNotebooks, showToast, totalDocumentHeightRef, userEditedInSessionRef, zoomRef, PAGE_GAP })(...args),
     [activeNotebook, clonePageFast, applyPaperTransformDirect, showToast, checkPageLimitOrOpenModal]
   );
 
   const confirmDeletePageAtIndex = useCallback(
-    (targetIdx: number) => {
-      setPendingDeletePage(null);
-      const liveNbId = activeNotebookLiveRef.current.id || activeNotebook.id;
-      const curNb = notebooksRef.current.find((n) => n.id === liveNbId) || activeNotebook;
-      const deletedPage = curNb.pages[targetIdx];
-      if (!deletedPage) return;
-      const deletedPageId = deletedPage.id;
-
-      // Always pause any running simulations before clearing/deleting a page
-      setIsSimulating(false);
-      setIsSpringPaused(true);
-      heatSimLiveRef.current?.pauseHeatingAndSim?.();
-
-      if (curNb.pages.length <= 1) {
-        // Ensure 1-click Undo restores the cleared single page completely
-        suppressNextUndoRecordRef.current = false;
-        updateActivePage(
-          (page) => ({
-            ...page,
-            backgroundDataUrl: undefined,
-            customWidth: undefined,
-            customHeight: undefined,
-            strokes: [],
-            texts: [],
-            images: [],
-            tapes: [],
-            angleMarks: [],
-            heatSims: [],
-            springSims: [],
-            circuitSims: [],
-            forceSims: [],
-            atomSims: [],
-            activeHeatSimId: undefined,
-            activeSpringSimId: undefined,
-            activeCircuitSimId: undefined,
-            activeForceSimId: undefined,
-            activeAtomSimId: undefined,
-          }),
-          true
-        );
-        showToast('🧹 Καθαρίστηκε η Σελίδα #1 — πάτησε Undo (↩) για άμεση επαναφορά!');
-        return;
-      }
-
-      // Prune stale in-page snapshots belonging to the deleted page, then push a full page-restore Undo entry!
-      if (deletedPageId) {
-        undoStackRef.current = undoStackRef.current.filter((p) => p.id !== deletedPageId);
-      }
-      const restoreKey = `__deleted_page_restore__${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-      const clonedDeletedPage = clonePageFast(deletedPage);
-      deletedPageRestoreMapRef.current.set(restoreKey, {
-        pageIndex: targetIdx,
-        page: clonedDeletedPage,
-      });
-      const nextUndoStack = [
-        ...undoStackRef.current.slice(-(MAX_UNDO_STACK_SIZE - 1)),
-        { ...clonedDeletedPage, id: restoreKey },
-      ];
-      undoStackRef.current = nextUndoStack;
-      setUndoStack(nextUndoStack);
-      redoStackRef.current = [];
-      setRedoStack([]);
-
-      const nextIdx = Math.max(0, Math.min(targetIdx, curNb.pages.length - 2));
-      let newTopY = 0;
-      const remainingPages = curNb.pages.filter((_, i) => i !== targetIdx);
-      for (let i = 0; i < nextIdx && i < remainingPages.length; i++) {
-        const p = remainingPages[i];
-        newTopY += getPageLogicalHeight(p) + PAGE_GAP;
-      }
-      totalDocumentHeightRef.current = remainingPages.reduce(
-        (acc, p, idx) => acc + getPageLogicalHeight(p) + (idx > 0 ? PAGE_GAP : 0),
-        0
-      );
-
-      userEditedInSessionRef.current.add(liveNbId);
-      saveUserEditedSessionIds(userEditedInSessionRef.current);
-      const nextNotebooks = notebooksRef.current.map((nb) => {
-        if (nb.id !== liveNbId) return nb;
-        return {
-          ...nb,
-          updatedAt: getMonotonicIsoTimestamp(nb.updatedAt, remoteUpdatedAtMapRef.current.get(nb.id)),
-          pages: nb.pages.filter((_, idx) => idx !== targetIdx),
-        };
-      });
-      notebooksRef.current = nextNotebooks;
-      const updatedNb = nextNotebooks.find((n) => n.id === liveNbId);
-      if (updatedNb) activeNotebookLiveRef.current = updatedNb;
-      setNotebooks(nextNotebooks);
-      setIsDirty(true);
-      setSyncStatus('dirty');
-
-      setActivePageIndex(nextIdx);
-      activeDrawingPageIndexRef.current = nextIdx;
-      activePageIndexLiveRef.current = nextIdx;
-      const targetPanY =
-        nextIdx === 0 && !isCleanProjectorMode
-          ? Math.round(32 * zoomRef.current)
-          : -newTopY * zoomRef.current;
-      applyPaperTransformDirect(zoomRef.current, 0, targetPanY, true);
-      showToast(`🗑️ Διαγράφηκε η Σελίδα #${targetIdx + 1} — πάτησε Undo (↩) για επαναφορά!`);
-    },
+    (...args: Parameters<ReturnType<typeof createConfirmDeletePageAtIndex>>) =>
+      createConfirmDeletePageAtIndex({ MAX_UNDO_STACK_SIZE, activeDrawingPageIndexRef, activeNotebook, activeNotebookLiveRef, activePageIndexLiveRef, applyPaperTransformDirect, clonePageFast, deletedPageRestoreMapRef, heatSimLiveRef, isCleanProjectorMode, notebooksRef, redoStackRef, remoteUpdatedAtMapRef, setActivePageIndex, setIsDirty, setIsSimulating, setIsSpringPaused, setNotebooks, setPendingDeletePage, setRedoStack, setSyncStatus, setUndoStack, showToast, suppressNextUndoRecordRef, totalDocumentHeightRef, undoStackRef, updateActivePage, userEditedInSessionRef, zoomRef, PAGE_GAP })(...args),
     [activeNotebook, clonePageFast, isCleanProjectorMode, updateActivePage, applyPaperTransformDirect, showToast]
   );
 
@@ -10625,53 +6310,8 @@ export default function App() {
 
   // 120Hz Physics-Based Kinetic Momentum Scroll (Slow finger = slow 1:1 stop; Fast finger = fast iPadOS-grade glide)
   const startScrollMomentum = useCallback(
-    (initialVelocityPxPerMs: number) => {
-      cancelScrollMomentum();
-      let vy = Math.max(-12.5, Math.min(12.5, initialVelocityPxPerMs));
-      if (Math.abs(vy) < 0.13) {
-        setPan({ ...panRef.current });
-        syncActivePageFromPanY(panRef.current.y);
-        return;
-      }
-
-      let lastFrameTime = performance.now();
-      const step = (now: number) => {
-        const dt = Math.max(4, Math.min(34, now - lastFrameTime));
-        lastFrameTime = now;
-
-        const wsHeight = workspaceRef.current?.clientHeight || 820;
-        const scaledDocHeight = totalDocumentHeightRef.current * zoomRef.current;
-        const maxPanY = isCleanProjectorMode ? 0 : Math.round(32 * zoomRef.current);
-        const bottomFooterAllowance = isCleanProjectorMode ? 0 : Math.round(42 * zoomRef.current);
-        const minPanY = Math.min(maxPanY, wsHeight - scaledDocHeight - bottomFooterAllowance);
-
-        let nextPanY = panRef.current.y + vy * dt;
-
-        // Natural iPadOS-grade exponential friction (0.966 per 60Hz frame, smoothly scaled for 120Hz ProMotion)
-        vy *= Math.pow(0.966, dt / 16.67);
-
-        // Hard stop at document top/bottom boundaries so fast flicks never leave empty screen space
-        if (nextPanY >= maxPanY) {
-          nextPanY = maxPanY;
-          vy = 0;
-        } else if (nextPanY <= minPanY) {
-          nextPanY = minPanY;
-          vy = 0;
-        }
-
-        applyPaperTransformDirect(zoomRef.current, panRef.current.x, nextPanY, false);
-
-        if (Math.abs(vy) > 0.03) {
-          scrollMomentumRafRef.current = window.requestAnimationFrame(step);
-        } else {
-          scrollMomentumRafRef.current = null;
-          setPan({ ...panRef.current });
-          syncActivePageFromPanY(panRef.current.y);
-        }
-      };
-
-      scrollMomentumRafRef.current = window.requestAnimationFrame(step);
-    },
+    (...args: Parameters<ReturnType<typeof createStartScrollMomentum>>) =>
+      createStartScrollMomentum({ applyPaperTransformDirect, cancelScrollMomentum, isCleanProjectorMode, panRef, scrollMomentumRafRef, setPan, syncActivePageFromPanY, totalDocumentHeightRef, workspaceRef, zoomRef })(...args),
     [cancelScrollMomentum, isCleanProjectorMode, applyPaperTransformDirect, syncActivePageFromPanY]
   );
 
@@ -10686,165 +6326,16 @@ export default function App() {
 
   // Rotate Page 90° Left or Right (rotates page orientation + all strokes, images, texts, tapes)
   const handleRotatePage = useCallback(
-    (direction: 'left' | 'right', targetPageIndex?: number) => {
-      if (typeof targetPageIndex === 'number') {
-        activeDrawingPageIndexRef.current = targetPageIndex;
-        setActivePageIndex(targetPageIndex);
-      }
-      const pageToRotate =
-        typeof targetPageIndex === 'number'
-          ? activeNotebook.pages[targetPageIndex] || activePage
-          : activePage;
-      const oldW = getPageLogicalWidth(pageToRotate);
-      const oldH = getPageLogicalHeight(pageToRotate);
-      const nextOrientation: 'portrait' | 'landscape' =
-        pageToRotate.orientation === 'landscape' ? 'portrait' : 'landscape';
-
-      const mapPt = (x: number, y: number) =>
-        direction === 'right' ? { x: oldH - y, y: x } : { x: y, y: oldW - x };
-
-      updateActivePage((page) => ({
-        ...page,
-        orientation: nextOrientation,
-        customWidth: page.customHeight,
-        customHeight: page.customWidth,
-        rotation: (((page.rotation || 0) + (direction === 'right' ? 90 : 270)) % 360),
-        strokes: page.strokes.map((s) => ({
-          ...s,
-          points: s.points.map((p) => {
-            const np = mapPt(p.x, p.y);
-            const nc = p.cx !== undefined && p.cy !== undefined ? mapPt(p.cx, p.cy) : null;
-            return {
-              ...p,
-              x: np.x,
-              y: np.y,
-              cx: nc ? nc.x : undefined,
-              cy: nc ? nc.y : undefined,
-            };
-          }),
-        })),
-        images: (page.images || []).map((im) => {
-          const center = mapPt(im.x + im.width / 2, im.y + im.height / 2);
-          return {
-            ...im,
-            x: center.x - im.height / 2,
-            y: center.y - im.width / 2,
-            width: im.height,
-            height: im.width,
-            clipPolygon: im.clipPolygon?.map((cp) =>
-              direction === 'right' ? { x: im.height - cp.y, y: cp.x } : { x: cp.y, y: im.width - cp.x }
-            ),
-          };
-        }),
-        texts: (page.texts || []).map((t) => {
-          const nt = mapPt(t.x, t.y);
-          return { ...t, x: nt.x, y: nt.y };
-        }),
-        tapes: (page.tapes || []).map((tp) => {
-          const p1 = mapPt(tp.x1, tp.y1);
-          const p2 = mapPt(tp.x2, tp.y2);
-          return { ...tp, x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y };
-        }),
-      }));
-
-      applyPaperTransformDirect(zoomRef.current, 0, panRef.current.y, true);
-      showToast(
-        direction === 'right'
-          ? `↻ Περιστροφή σελίδας +90° (${nextOrientation === 'landscape' ? 'Landscape' : 'Portrait'})`
-          : `↺ Περιστροφή σελίδας -90° (${nextOrientation === 'landscape' ? 'Landscape' : 'Portrait'})`
-      );
-    },
+    (...args: Parameters<ReturnType<typeof createHandleRotatePage>>) =>
+      createHandleRotatePage({ activeDrawingPageIndexRef, activeNotebook, activePage, applyPaperTransformDirect, panRef, setActivePageIndex, showToast, updateActivePage, zoomRef })(...args),
     [activeNotebook.pages, activePage, updateActivePage, applyPaperTransformDirect, showToast]
   );
 
   // CUT / COPY / PASTE (Supports internal strokes/groups/images/text AND external photos/screenshots from Clipboard!)
-  const handleCopySelected = useCallback(() => {
-    // 0. Heat & Thermodynamics simulation apparatus selection
-    const selHeatObjects = heatSim.getSelectedObjects ? heatSim.getSelectedObjects() : [];
-    if (selHeatObjects.length > 0) {
-      internalClipboardRef.current = {
-        strokes: [],
-        heatObjects: heatSim.handleCopy(),
-        wasCut: false,
-      };
-      hasExternalFocusSinceInternalCopyRef.current = false;
-      try {
-        void navigator.clipboard?.writeText?.('__EXPLAINBOARDS_INTERNAL__')?.catch(() => {});
-      } catch {}
-      const label =
-        selHeatObjects.length === 1
-          ? selHeatObjects[0].type === 'thermometer'
-            ? 'θερμομέτρου'
-            : selHeatObjects[0].type === 'beaker'
-            ? 'ποτηριού ζέσεως'
-            : selHeatObjects[0].type === 'flask'
-            ? 'κωνικής φιάλης'
-            : selHeatObjects[0].type === 'burner'
-            ? 'λυχνίας Bunsen'
-            : selHeatObjects[0].type === 'tripod'
-            ? 'τρίποδα'
-            : selHeatObjects[0].type === 'wide-basin'
-            ? 'υδατόλουτρου'
-            : 'αντικειμένου εργαστηρίου'
-          : `${selHeatObjects.length} αντικειμένων εργαστηρίου`;
-      showToast(`📋 Αντιγράφηκε (${label}) στο πρόχειρο! (Cmd+C)`);
-      return;
-    }
-
-    const baseIds =
-      selectedStrokeIds.length > 0
-        ? selectedStrokeIds
-        : activeNodeStrokeId
-        ? [activeNodeStrokeId]
-        : [];
-    const effectiveImgIds =
-      selectedImageIds.length > 0 ? selectedImageIds : selectedImageId ? [selectedImageId] : [];
-    const baseSet = new Set(baseIds);
-    const imgSet = new Set(effectiveImgIds);
-    const lassoTxtSet = new Set(selectedLassoTextIds);
-    const groupIds = new Set<string>();
-    for (const s of activePage.strokes) {
-      if (baseSet.has(s.id) && s.groupId) groupIds.add(s.groupId);
-    }
-    for (const im of activePage.images || []) {
-      if (imgSet.has(im.id) && im.groupId) groupIds.add(im.groupId);
-    }
-    for (const t of activePage.texts || []) {
-      if (lassoTxtSet.has(t.id) && t.groupId) groupIds.add(t.groupId);
-    }
-    const selStrokes = activePage.strokes.filter(
-      (s) => baseSet.has(s.id) || (s.groupId && groupIds.has(s.groupId))
-    );
-    const selImgs = (activePage.images || []).filter(
-      (im) => imgSet.has(im.id) || (im.groupId && groupIds.has(im.groupId))
-    );
-    const selTexts = (activePage.texts || []).filter(
-      (t) =>
-        lassoTxtSet.has(t.id) ||
-        (t.groupId && !t.groupId.startsWith('math-graph-grp-') && groupIds.has(t.groupId))
-    );
-    const selImg = selImgs[0];
-    const selTxt = selectedTextId ? (activePage.texts || []).find((t) => t.id === selectedTextId) : undefined;
-    if (selStrokes.length === 0 && selImgs.length === 0 && !selTxt && selTexts.length === 0) {
-      showToast('ℹ️ Επίλεξε πρώτα σχήμα, εικόνα ή κείμενο με το Lasso για Copy (Ctrl+C)!');
-      return;
-    }
-    internalClipboardRef.current = {
-      strokes: structuredClone(selStrokes),
-      image: selImg ? structuredClone(selImg) : undefined,
-      images: selImgs.length > 0 ? structuredClone(selImgs) : undefined,
-      text: selTxt ? structuredClone(selTxt) : undefined,
-      texts: selTexts.length > 0 ? structuredClone(selTexts) : undefined,
-      wasCut: false,
-    };
-    hasExternalFocusSinceInternalCopyRef.current = false;
-    try {
-      void navigator.clipboard?.writeText?.('__EXPLAINBOARDS_INTERNAL__')?.catch(() => {});
-    } catch {
-      // ignore
-    }
-    showToast('📋 Αντιγράφηκε (Copy — Ctrl+C) στο πρόχειρο!');
-  }, [
+  const handleCopySelected = useCallback(
+    (...args: Parameters<ReturnType<typeof createHandleCopySelected>>) =>
+      createHandleCopySelected({ activeNodeStrokeId, activePage, hasExternalFocusSinceInternalCopyRef, heatSim, internalClipboardRef, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedStrokeIds, selectedTextId, showToast })(...args),
+    [
     activePage.strokes,
     activePage.images,
     activePage.texts,
@@ -10855,112 +6346,13 @@ export default function App() {
     selectedImageIds,
     selectedTextId,
     showToast,
-  ]);
+  ]
+  );
 
-  const handleCutSelected = useCallback(() => {
-    // 0. Heat & Thermodynamics simulation apparatus selection
-    const selHeatObjects = heatSim.getSelectedObjects ? heatSim.getSelectedObjects() : [];
-    if (selHeatObjects.length > 0) {
-      internalClipboardRef.current = {
-        strokes: [],
-        heatObjects: heatSim.handleCut(),
-        wasCut: true,
-      };
-      hasExternalFocusSinceInternalCopyRef.current = false;
-      try {
-        void navigator.clipboard?.writeText?.('__EXPLAINBOARDS_INTERNAL__')?.catch(() => {});
-      } catch {}
-      const label =
-        selHeatObjects.length === 1
-          ? selHeatObjects[0].type === 'thermometer'
-            ? 'θερμομέτρου'
-            : selHeatObjects[0].type === 'beaker'
-            ? 'ποτηριού ζέσεως'
-            : selHeatObjects[0].type === 'flask'
-            ? 'κωνικής φιάλης'
-            : selHeatObjects[0].type === 'burner'
-            ? 'λυχνίας Bunsen'
-            : selHeatObjects[0].type === 'tripod'
-            ? 'τρίποδα'
-            : selHeatObjects[0].type === 'wide-basin'
-            ? 'υδατόλουτρου'
-            : 'αντικειμένου εργαστηρίου'
-          : `${selHeatObjects.length} αντικειμένων εργαστηρίου`;
-      showToast(`✂️ Αποκόπηκε (${label})! (Cmd+X)`);
-      return;
-    }
-
-    const baseIds =
-      selectedStrokeIds.length > 0
-        ? selectedStrokeIds
-        : activeNodeStrokeId
-        ? [activeNodeStrokeId]
-        : [];
-    const effectiveImgIds =
-      selectedImageIds.length > 0 ? selectedImageIds : selectedImageId ? [selectedImageId] : [];
-    const baseSet = new Set(baseIds);
-    const imgSet = new Set(effectiveImgIds);
-    const lassoTxtSet = new Set(selectedLassoTextIds);
-    const groupIds = new Set<string>();
-    for (const s of activePage.strokes) {
-      if (baseSet.has(s.id) && s.groupId) groupIds.add(s.groupId);
-    }
-    for (const im of activePage.images || []) {
-      if (imgSet.has(im.id) && im.groupId) groupIds.add(im.groupId);
-    }
-    for (const t of activePage.texts || []) {
-      if (lassoTxtSet.has(t.id) && t.groupId) groupIds.add(t.groupId);
-    }
-    const selStrokes = activePage.strokes.filter(
-      (s) => baseSet.has(s.id) || (s.groupId && groupIds.has(s.groupId))
-    );
-    const selImgs = (activePage.images || []).filter(
-      (im) => imgSet.has(im.id) || (im.groupId && groupIds.has(im.groupId))
-    );
-    const selTexts = (activePage.texts || []).filter(
-      (t) =>
-        lassoTxtSet.has(t.id) ||
-        (t.groupId && !t.groupId.startsWith('math-graph-grp-') && groupIds.has(t.groupId))
-    );
-    const selImg = selImgs[0];
-    const selTxt = selectedTextId ? (activePage.texts || []).find((t) => t.id === selectedTextId) : undefined;
-    if (selStrokes.length === 0 && selImgs.length === 0 && !selTxt && selTexts.length === 0) {
-      showToast('ℹ️ Επίλεξε πρώτα σχήμα, εικόνα ή κείμενο με το Lasso για Cut (Ctrl+X)!');
-      return;
-    }
-    internalClipboardRef.current = {
-      strokes: structuredClone(selStrokes),
-      image: selImg ? structuredClone(selImg) : undefined,
-      images: selImgs.length > 0 ? structuredClone(selImgs) : undefined,
-      text: selTxt ? structuredClone(selTxt) : undefined,
-      texts: selTexts.length > 0 ? structuredClone(selTexts) : undefined,
-      wasCut: true,
-    };
-    hasExternalFocusSinceInternalCopyRef.current = false;
-    try {
-      void navigator.clipboard?.writeText?.('__EXPLAINBOARDS_INTERNAL__')?.catch(() => {});
-    } catch {
-      // ignore
-    }
-    const targetStrokeIdSet = new Set(selStrokes.map((s) => s.id));
-    const targetImgIdSet = new Set(selImgs.map((im) => im.id));
-    const targetTextIdSet = new Set(selTexts.map((t) => t.id));
-    if (selectedTextId) targetTextIdSet.add(selectedTextId);
-    updateActivePage((page) => ({
-      ...page,
-      strokes: page.strokes.filter((s) => !targetStrokeIdSet.has(s.id)),
-      images: (page.images || []).filter((im) => !targetImgIdSet.has(im.id)),
-      texts: (page.texts || []).filter((t) => !targetTextIdSet.has(t.id)),
-    }));
-    setSelectedStrokeIds([]);
-    setSelectedLassoTextIds([]);
-    setActiveNodeStrokeId(null);
-    setSelectedImageId(null);
-    setSelectedImageIds([]);
-    setSelectedTextId(null);
-    setImageCropMode('none');
-    showToast('✂️ Αποκόπηκε (Cut) — Επίλεξε Layer και πάτησε Paste για επικόλληση!');
-  }, [
+  const handleCutSelected = useCallback(
+    (...args: Parameters<ReturnType<typeof createHandleCutSelected>>) =>
+      createHandleCutSelected({ activeNodeStrokeId, activePage, hasExternalFocusSinceInternalCopyRef, heatSim, internalClipboardRef, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedStrokeIds, selectedTextId, setActiveNodeStrokeId, setImageCropMode, setSelectedImageId, setSelectedImageIds, setSelectedLassoTextIds, setSelectedStrokeIds, setSelectedTextId, showToast, updateActivePage })(...args),
+    [
     activePage.strokes,
     activePage.images,
     activePage.texts,
@@ -10972,7 +6364,8 @@ export default function App() {
     selectedTextId,
     updateActivePage,
     showToast,
-  ]);
+  ]
+  );
 
   // Instant 1-Tap Duplicate ("Αντίγραφο"): clones the selected shapes/groups and/or images/texts slightly lower and slightly to the right (+28px, +28px)!
   const handleDuplicateSelected = useCallback(
@@ -11058,49 +6451,8 @@ export default function App() {
 
   // Photoshop / Illustrator Pathfinder Boolean Shape Operations (Ένωση, Τομή, Αφαίρεση, Εκτός Τομής, Τεμαχισμός)
   const handleApplyBooleanShapeOp = useCallback(
-    (op: BooleanShapeOp) => {
-      if (selectedStrokeIds.length < 2) {
-        showToast('ℹ️ Επίλεξε τουλάχιστον 2 κλειστά σχήματα με το Lasso!');
-        return;
-      }
-      const selectedSet = new Set(selectedStrokeIds);
-      const targetStrokes = activePage.strokes.filter(
-        (s) => selectedSet.has(s.id) && isClosedBooleanShape(s)
-      );
-      if (targetStrokes.length < 2) {
-        showToast('ℹ️ Χρειάζονται τουλάχιστον 2 κλειστά σχήματα (π.χ. ορθογώνιο & κύκλος)!');
-        return;
-      }
-      const baseZ = Math.max(...targetStrokes.map((s) => s.zOrder ?? 0), getNextPageZOrder(activePage));
-      const resultStrokes = applyBooleanShapeOp(targetStrokes, op, baseZ);
-      if (resultStrokes.length === 0) {
-        showToast(
-          op === 'intersect'
-            ? 'ℹ️ Τα επιλεγμένα σχήματα δεν έχουν κοινό τμήμα!'
-            : 'ℹ️ Δεν προέκυψε νέο σχήμα από αυτή την πράξη.'
-        );
-        return;
-      }
-      const removedIds = new Set(targetStrokes.map((s) => s.id));
-      // Guarantee Undo ALWAYS records the pre-boolean state even if a prior selection gesture set suppressNextUndoRecordRef
-      suppressNextUndoRecordRef.current = false;
-      updateActivePage(
-        (page) => ({
-          ...page,
-          strokes: [...page.strokes.filter((s) => !removedIds.has(s.id)), ...resultStrokes],
-        }),
-        true
-      );
-      setSelectedStrokeIds(resultStrokes.map((s) => s.id));
-      const labels: Record<BooleanShapeOp, string> = {
-        union: 'Ένωση (εξωτερικό περίγραμμα)',
-        intersect: 'Τομή (κοινό μέρος)',
-        subtract: 'Αφαίρεση σχήματος',
-        exclude: 'Εκτός Τομής',
-        divide: `Τεμαχισμός σε ${resultStrokes.length} ανεξάρτητα κομμάτια`,
-      };
-      showToast(`✨ ${labels[op]}!`);
-    },
+    (...args: Parameters<ReturnType<typeof createHandleApplyBooleanShapeOp>>) =>
+      createHandleApplyBooleanShapeOp({ activePage, getNextPageZOrder, selectedStrokeIds, setSelectedStrokeIds, showToast, suppressNextUndoRecordRef, updateActivePage })(...args),
     [activePage, selectedStrokeIds, updateActivePage, showToast]
   );
 
@@ -11124,119 +6476,8 @@ export default function App() {
   );
 
   const insertImageDataUrlOnPage = useCallback(
-    (dataUrl: string, customToast?: string) => {
-      const img = new Image();
-      if (dataUrl.startsWith('http') || dataUrl.startsWith('/')) {
-        img.crossOrigin = 'anonymous';
-      }
-      img.onload = () => {
-        const rawNatW = Math.max(1, img.naturalWidth || img.width || 360);
-        const rawNatH = Math.max(1, img.naturalHeight || img.height || 260);
-
-        // Automatically auto-trim transparent padding and compress large clipboard/uploaded images
-        // Preserve pure SVG vector assets as-is so they stay infinitely sharp at any zoom/resize!
-        let finalDataUrl = dataUrl;
-        let natW = rawNatW;
-        let natH = rawNatH;
-        const isSvgVector =
-          /\.svg(\?|$)/i.test(dataUrl) || dataUrl.startsWith('data:image/svg+xml');
-        // Keep built-in library assets (/sketches/, /mind_maps/, /vectors_stem/) as lightweight relative URLs (~30 bytes)
-        // instead of re-encoding them into 120–300 KB base64 PNGs inside the notebook JSON!
-        const isBuiltInStaticAsset = dataUrl.startsWith('/');
-
-        if (!isSvgVector && !isBuiltInStaticAsset) {
-        try {
-          const maxDim = 1350;
-          const optScale = Math.min(1, maxDim / Math.max(1, rawNatW, rawNatH));
-          const scanW = Math.max(1, Math.round(rawNatW * optScale));
-          const scanH = Math.max(1, Math.round(rawNatH * optScale));
-          const testCanvas = document.createElement('canvas');
-          testCanvas.width = scanW;
-          testCanvas.height = scanH;
-          const tCtx = testCanvas.getContext('2d');
-          if (tCtx) {
-            tCtx.drawImage(img, 0, 0, scanW, scanH);
-            const trimmedCanvas = autoTrimCanvasToVisibleBounds(testCanvas, 6);
-            if (trimmedCanvas.width < scanW || trimmedCanvas.height < scanH) {
-              natW = trimmedCanvas.width;
-              natH = trimmedCanvas.height;
-              finalDataUrl = encodeCanvasOptimizedDataUrl(trimmedCanvas);
-            } else if (
-              dataUrl.startsWith('data:') &&
-              (dataUrl.length > 160000 || rawNatW > 1350 || rawNatH > 1350)
-            ) {
-              const candidateUrl = encodeCanvasOptimizedDataUrl(testCanvas);
-              if (candidateUrl.length < dataUrl.length) {
-                natW = scanW;
-                natH = scanH;
-                finalDataUrl = candidateUrl;
-              }
-            }
-          }
-        } catch {
-          // If cross-origin or canvas read error, fallback to original dataUrl & dimensions
-        }
-        }
-
-        if (finalDataUrl === dataUrl && img.complete && img.naturalWidth > 0) {
-          // Reuse the already-loaded & decoded HTMLImageElement so the image renders on frame 0 (no empty box flash!)
-          imageElementsCacheRef.current.set(finalDataUrl, img);
-        } else {
-          const preloaded = new Image();
-          if (finalDataUrl.startsWith('http') || finalDataUrl.startsWith('/')) {
-            preloaded.crossOrigin = 'anonymous';
-          }
-          preloaded.onload = () => {
-            staticPageRenderCacheRef.current.clear();
-            renderStaticSceneRef.current(true);
-          };
-          preloaded.src = finalDataUrl;
-          imageElementsCacheRef.current.set(finalDataUrl, preloaded);
-        }
-
-        const maxW = 440;
-        const maxH = 540;
-        let scale = Math.min(1, maxW / natW, maxH / natH);
-        const longestScaled = Math.max(natW * scale, natH * scale);
-        if (longestScaled < 180) {
-          scale = 180 / Math.max(natW, natH);
-        }
-        const w = Math.max(24, Math.round(natW * scale));
-        const h = Math.max(24, Math.round(natH * scale));
-        const tapPt = lastLassoEmptyTapPtRef.current;
-        const targetX = tapPt ? Math.max(12, Math.round(tapPt.x - w / 2)) : 160;
-        const targetY = tapPt ? Math.max(12, Math.round(tapPt.y - h / 2)) : 180;
-        if (tapPt) {
-          lastLassoEmptyTapPtRef.current = { x: tapPt.x + 26, y: tapPt.y + 26 };
-        }
-        const newImg: ImageObject = {
-          id: `img-${Date.now()}`,
-          x: targetX,
-          y: targetY,
-          width: w,
-          height: h,
-          naturalWidth: natW,
-          naturalHeight: natH,
-          dataUrl: finalDataUrl,
-          originalDataUrl: isBuiltInStaticAsset ? finalDataUrl : undefined,
-          layerId: activeLayerId,
-        };
-        updateActivePage((page) => ({
-          ...page,
-          images: [...(page.images || []), { ...newImg, zOrder: getNextPageZOrder(page) }],
-        }));
-        setSelectedImageId(newImg.id);
-        setSelectedStrokeIds([]);
-        setActiveTool('lasso');
-        showToast(customToast || `📥 Επικολλήθηκε εικόνα (${natW}×${natH}px) με ακριβείς αναλογίες!`);
-
-        // Automatically extract 3–4 core Greek #tags in the background when pasting/inserting an image if notebook has < 4 tags
-        if ((activeNotebook.tags?.length || 0) < 4) {
-          void triggerSmartAutoTagsForNotebook(activeNotebook, [finalDataUrl], true);
-        }
-      };
-      img.src = dataUrl;
-    },
+    (...args: Parameters<ReturnType<typeof createInsertImageDataUrlOnPage>>) =>
+      createInsertImageDataUrlOnPage({ activeLayerId, activeNotebook, getNextPageZOrder, imageElementsCacheRef, lastLassoEmptyTapPtRef, renderStaticSceneRef, setActiveTool, setSelectedImageId, setSelectedStrokeIds, showToast, staticPageRenderCacheRef, triggerSmartAutoTagsForNotebook, updateActivePage })(...args),
     [activeLayerId, activeNotebook, updateActivePage, showToast, triggerSmartAutoTagsForNotebook]
   );
 
@@ -11261,247 +6502,14 @@ export default function App() {
     [activeLayerId, activePage.layers, updateActivePage, showToast]
   );
 
-  const handlePaste = useCallback(async () => {
-    lastPasteHandledAtRef.current = performance.now();
-
-    // 0. If the user cut/copied an object inside BestNotes (or has an active Cut pending, or has NOT switched to another window/tab since then),
-    //    paste directly from the internal clipboard in 0ms without calling navigator.clipboard.read() (zero browser popup!).
-    if (
-      internalClipboardRef.current &&
-      (internalClipboardRef.current.wasCut || !hasExternalFocusSinceInternalCopyRef.current)
-    ) {
-      if (pasteFromInternalClipboard()) {
-        return;
-      }
-    }
-
-    // 1. Single-pass read from System Clipboard (handles images, HTML <img> tags, image URLs, and plain text in ONE call
-    //    so the browser never shows a second Paste prompt or loses user activation between read() and readText()!)
-    try {
-      const cb = navigator.clipboard as Clipboard | undefined;
-      if (cb && typeof cb.read === 'function') {
-        const items = await cb.read();
-        for (const item of items) {
-          // 1a. Raw image blob (image/png, image/jpeg, image/webp, image/gif, image/svg+xml, etc.)
-          const imgType = item.types.find((t) => t.startsWith('image/'));
-          if (imgType) {
-            const blob = await item.getType(imgType);
-            const reader = new FileReader();
-            reader.onload = () => {
-              if (typeof reader.result === 'string') {
-                insertImageDataUrlOnPage(reader.result);
-              }
-            };
-            reader.readAsDataURL(blob);
-            return;
-          }
-
-          // 1b. HTML containing <img src="..."> (e.g. copied image from a webpage or document)
-          if (item.types.includes('text/html')) {
-            try {
-              const htmlBlob = await item.getType('text/html');
-              const htmlStr = await htmlBlob.text();
-              const imgSrcMatch = htmlStr.match(/<img[^>]+src=["']([^"']+)["']/i);
-              if (imgSrcMatch && imgSrcMatch[1] && /^(?:data:image\/|https?:\/\/|blob:)/i.test(imgSrcMatch[1])) {
-                insertImageDataUrlOnPage(imgSrcMatch[1]);
-                return;
-              }
-            } catch {
-              // continue to text/plain
-            }
-          }
-
-          // 1c. Plain text inside the same ClipboardItem
-          if (item.types.includes('text/plain')) {
-            try {
-              const txtBlob = await item.getType('text/plain');
-              const txt = (await txtBlob.text()).trim();
-              if (txt === '__EXPLAINBOARDS_INTERNAL__') {
-                if (pasteFromInternalClipboard()) return;
-                continue;
-              }
-              if (/^data:image\//i.test(txt) || /^https?:\/\/\S+\.(?:png|jpe?g|webp|gif|svg)(?:\?\S*)?$/i.test(txt)) {
-                insertImageDataUrlOnPage(txt);
-                return;
-              }
-              if (txt) {
-                const tapPt = lastLassoEmptyTapPtRef.current;
-                const newTxt: TextObject = {
-                  id: `txt-${Date.now()}`,
-                  x: tapPt ? Math.max(12, Math.round(tapPt.x - 40)) : 160,
-                  y: tapPt ? Math.max(12, Math.round(tapPt.y - 16)) : 200,
-                  text: txt,
-                  color: strokeColor,
-                  fontSize: 18,
-                  layerId: activeLayerId,
-                };
-                updateActivePage((page) => ({ ...page, texts: [...(page.texts || []), newTxt] }));
-                setSelectedTextId(newTxt.id);
-                showToast('📥 Επικόλληση κειμένου από το πρόχειρο!');
-                return;
-              }
-            } catch {
-              // ignore
-            }
-          }
-        }
-      } else if (cb && typeof cb.readText === 'function') {
-        const txt = (await cb.readText()).trim();
-        if (txt && txt !== '__EXPLAINBOARDS_INTERNAL__') {
-          if (/^data:image\//i.test(txt) || /^https?:\/\/\S+\.(?:png|jpe?g|webp|gif|svg)(?:\?\S*)?$/i.test(txt)) {
-            insertImageDataUrlOnPage(txt);
-            return;
-          }
-          const tapPt = lastLassoEmptyTapPtRef.current;
-          const newTxt: TextObject = {
-            id: `txt-${Date.now()}`,
-            x: tapPt ? Math.max(12, Math.round(tapPt.x - 40)) : 160,
-            y: tapPt ? Math.max(12, Math.round(tapPt.y - 16)) : 200,
-            text: txt,
-            color: strokeColor,
-            fontSize: 18,
-            layerId: activeLayerId,
-          };
-          updateActivePage((page) => ({ ...page, texts: [...(page.texts || []), newTxt] }));
-          setSelectedTextId(newTxt.id);
-          showToast('📥 Επικόλληση κειμένου από το πρόχειρο!');
-          return;
-        }
-      }
-    } catch {
-      // Fall back to internal clipboard if system clipboard permission is declined or empty
-    }
-
-    // 2. Fallback: Paste from Internal ExplainBoards Clipboard (strokes, image, or text box)
-    if (pasteFromInternalClipboard()) {
-      return;
-    }
-
-    showToast('ℹ️ Το πρόχειρο είναι κενό (Κάνε Copy εικόνας/κειμένου ή επίλεξε σχήμα με Lasso)!');
-  }, [insertImageDataUrlOnPage, pasteFromInternalClipboard, updateActivePage, strokeColor, activeLayerId, showToast]);
+  const handlePaste = useCallback(
+    (...args: Parameters<ReturnType<typeof createHandlePaste>>) =>
+      createHandlePaste({ activeLayerId, hasExternalFocusSinceInternalCopyRef, insertImageDataUrlOnPage, internalClipboardRef, lastLassoEmptyTapPtRef, lastPasteHandledAtRef, pasteFromInternalClipboard, setSelectedTextId, showToast, strokeColor, updateActivePage })(...args),
+    [insertImageDataUrlOnPage, pasteFromInternalClipboard, updateActivePage, strokeColor, activeLayerId, showToast]
+  );
 
   // Global Paste event listener (handles Ctrl+V / Cmd+V / iPad 3-finger Paste / Safari native Paste callout)
-  useEffect(() => {
-    const onWindowBlur = () => {
-      hasExternalFocusSinceInternalCopyRef.current = true;
-    };
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        hasExternalFocusSinceInternalCopyRef.current = true;
-      }
-    };
-    window.addEventListener('blur', onWindowBlur);
-    document.addEventListener('visibilitychange', onVisibilityChange);
-
-    const onWindowPaste = (e: ClipboardEvent) => {
-      if (viewMode !== 'editor' || editingTextId !== null || showMathModal) return;
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable ||
-          target.closest('[contenteditable="true"]'))
-      ) {
-        return;
-      }
-
-      // 1. Check clipboardData.items for image/*
-      const items = e.clipboardData?.items;
-      if (items) {
-        for (let i = 0; i < items.length; i++) {
-          const item = items[i];
-          if (item.type.startsWith('image/')) {
-            e.preventDefault();
-            lastPasteHandledAtRef.current = performance.now();
-            const file = item.getAsFile();
-            if (file) {
-              const reader = new FileReader();
-              reader.onload = () => {
-                if (typeof reader.result === 'string') {
-                  insertImageDataUrlOnPage(reader.result);
-                }
-              };
-              reader.readAsDataURL(file);
-            }
-            return;
-          }
-        }
-      }
-
-      // 2. Check clipboardData.files for image files (e.g. Finder / Desktop file copy)
-      const files = e.clipboardData?.files;
-      if (files && files.length > 0) {
-        for (let i = 0; i < files.length; i++) {
-          const file = files[i];
-          if (file.type.startsWith('image/')) {
-            e.preventDefault();
-            lastPasteHandledAtRef.current = performance.now();
-            const reader = new FileReader();
-            reader.onload = () => {
-              if (typeof reader.result === 'string') {
-                insertImageDataUrlOnPage(reader.result);
-              }
-            };
-            reader.readAsDataURL(file);
-            return;
-          }
-        }
-      }
-
-      // 3. Check HTML clipboard for <img src="...">
-      const htmlData = e.clipboardData?.getData('text/html');
-      if (htmlData) {
-        const imgSrcMatch = htmlData.match(/<img[^>]+src=["']([^"']+)["']/i);
-        if (imgSrcMatch && imgSrcMatch[1] && /^(?:data:image\/|https?:\/\/|blob:)/i.test(imgSrcMatch[1])) {
-          e.preventDefault();
-          lastPasteHandledAtRef.current = performance.now();
-          insertImageDataUrlOnPage(imgSrcMatch[1]);
-          return;
-        }
-      }
-
-      // 4. Check plain text from external copy BEFORE internalClipboardRef so external copies from other apps always win!
-      const plainTxt = (e.clipboardData?.getData('text/plain') || '').trim();
-      if (plainTxt && plainTxt !== '__EXPLAINBOARDS_INTERNAL__') {
-        e.preventDefault();
-        lastPasteHandledAtRef.current = performance.now();
-        if (/^data:image\//i.test(plainTxt) || /^https?:\/\/\S+\.(?:png|jpe?g|webp|gif|svg)(?:\?\S*)?$/i.test(plainTxt)) {
-          insertImageDataUrlOnPage(plainTxt);
-          return;
-        }
-        const tapPt = lastLassoEmptyTapPtRef.current;
-        const newTxt: TextObject = {
-          id: `txt-${Date.now()}`,
-          x: tapPt ? Math.max(12, Math.round(tapPt.x - 40)) : 160,
-          y: tapPt ? Math.max(12, Math.round(tapPt.y - 16)) : 200,
-          text: plainTxt,
-          color: strokeColor,
-          fontSize: 18,
-          layerId: activeLayerId,
-        };
-        updateActivePage((page) => ({ ...page, texts: [...(page.texts || []), newTxt] }));
-        setSelectedTextId(newTxt.id);
-        showToast('📥 Επικόλληση κειμένου από το πρόχειρο!');
-        return;
-      }
-
-      // 5. Internal ExplainBoards Clipboard
-      if (internalClipboardRef.current) {
-        e.preventDefault();
-        lastPasteHandledAtRef.current = performance.now();
-        pasteFromInternalClipboard();
-        return;
-      }
-    };
-    window.addEventListener('paste', onWindowPaste);
-    return () => {
-      window.removeEventListener('paste', onWindowPaste);
-      window.removeEventListener('blur', onWindowBlur);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-    };
-  }, [
+  useEffect(() => runAppEffect_20({ activeLayerId, editingTextId, hasExternalFocusSinceInternalCopyRef, insertImageDataUrlOnPage, internalClipboardRef, lastLassoEmptyTapPtRef, lastPasteHandledAtRef, pasteFromInternalClipboard, setSelectedTextId, showMathModal, showToast, strokeColor, updateActivePage, viewMode }), [
     viewMode,
     editingTextId,
     showMathModal,
@@ -11516,75 +6524,8 @@ export default function App() {
   const getDefaultTextLineHeight = (fontFamily?: TextFontStyle): number =>
     fontFamily === 'marker' ? 1.44 : 1.18;
 
-  const renderPopStyledWords = (
-    rawText: string,
-    colorHex: string,
-    fontSizePx: number,
-    hasShadow?: boolean,
-    txFillStyle?: FillStyleType,
-    txFillTransparency?: number
-  ) => {
-    const popFilled = txFillStyle !== 'none';
-    const popFillAlpha = Math.max(
-      0.05,
-      Math.min(1, (100 - (typeof txFillTransparency === 'number' ? txFillTransparency : 0)) / 100)
-    );
-    const [r, g, b] = parseHexColor(colorHex || '#2563eb');
-    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-    const popGrad =
-      lum < 0.16
-        ? 'linear-gradient(180deg, #0f172a 24%, #475569 52%, #cbd5e1 80%)'
-        : `linear-gradient(180deg, rgb(${Math.max(0, Math.round(r * 0.52))},${Math.max(0, Math.round(g * 0.52))},${Math.max(0, Math.round(b * 0.52))}) 24%, rgb(${r},${g},${b}) 52%, rgb(${Math.min(255, Math.round(r + (255 - r) * 0.68))},${Math.min(255, Math.round(g + (255 - g) * 0.68))},${Math.min(255, Math.round(b + (255 - b) * 0.68))}) 78%)`;
-    const popStrokeW = Math.max(1.2, Math.min(3.2, fontSizePx * 0.042));
-    const dropShadowFilter = hasShadow
-      ? `drop-shadow(${Math.max(0.8, fontSizePx * 0.03).toFixed(1)}px ${Math.max(1.2, fontSizePx * 0.045).toFixed(1)}px ${Math.max(1.8, fontSizePx * 0.055).toFixed(1)}px rgba(15, 23, 42, 0.28))`
-      : undefined;
-
-    return rawText.split(/(\s+)/).map((tok, tIdx) => {
-      if (!tok) return null;
-      if (/^\s+$/.test(tok)) {
-        return <React.Fragment key={tIdx}>{tok}</React.Fragment>;
-      }
-      return (
-        <span
-          key={tIdx}
-          style={{
-            position: 'relative',
-            display: 'inline-block',
-            padding: '0.2em 0.08em',
-            margin: '-0.2em -0.08em',
-            color: 'transparent',
-            WebkitTextFillColor: 'transparent',
-            WebkitTextStroke: `${popStrokeW.toFixed(1)}px #111827`,
-            paintOrder: 'stroke fill',
-            filter: dropShadowFilter,
-          }}
-        >
-          {tok}
-          {popFilled && (
-            <span
-              aria-hidden="true"
-              style={{
-                position: 'absolute',
-                inset: 0,
-                padding: '0.2em 0.08em',
-                backgroundImage: popGrad,
-                WebkitBackgroundClip: 'text',
-                backgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
-                color: 'transparent',
-                WebkitTextStroke: '0px transparent',
-                opacity: popFillAlpha,
-                pointerEvents: 'none',
-              }}
-            >
-              {tok}
-            </span>
-          )}
-        </span>
-      );
-    });
-  };
+  const renderPopStyledWords = (...args: Parameters<ReturnType<typeof createRenderPopStyledWords>>) =>
+    createRenderPopStyledWords({  })(...args);
 
   const getTextShadowCss = (hasShadow?: boolean, fontSize: number = 20): string | undefined => {
     if (!hasShadow) return undefined;
@@ -11594,103 +6535,8 @@ export default function App() {
     return `${x}px ${y}px ${blur}px rgba(15, 23, 42, 0.48)`;
   };
 
-  const getTextFontCss = (fontFamily?: TextFontStyle, isBold?: boolean): React.CSSProperties => {
-    const boldActive = Boolean(isBold) || fontFamily === 'calligraphic-bold';
-    switch (fontFamily) {
-      case 'calligraphic':
-      case 'calligraphic-bold':
-        return {
-          fontFamily: boldActive
-            ? "'ExplainBoardsHandBold', 'ExplainBoardsHand', 'Alegreya Sans', cursive"
-            : "'ExplainBoardsHand', 'Alegreya Sans', cursive",
-          fontStyle: 'normal',
-          fontWeight: boldActive ? 700 : 500,
-          letterSpacing: '0em',
-          WebkitTextStroke: boldActive ? '0.5px currentColor' : '0.15px currentColor',
-        };
-      case 'marker':
-        return {
-          fontFamily: boldActive
-            ? "'ExplainBoardsPenBold', 'ExplainBoardsPen', 'Alegreya Sans', cursive"
-            : "'ExplainBoardsPen', 'Alegreya Sans', cursive",
-          fontStyle: 'normal',
-          fontWeight: boldActive ? 700 : 400,
-          fontSynthesis: 'none',
-          lineHeight: 1.44,
-          letterSpacing: '0em',
-          WebkitTextStroke: '0px',
-        };
-      case 'fun':
-        return {
-          fontFamily: boldActive
-            ? "'ExplainBoardsFunBold', 'ExplainBoardsFun', 'ExplainBoardsHand', cursive"
-            : "'ExplainBoardsFun', 'ExplainBoardsHand', cursive",
-          fontStyle: 'normal',
-          fontWeight: boldActive ? 700 : 400,
-          fontSynthesis: 'none',
-          lineHeight: 1.38,
-          letterSpacing: '0em',
-          WebkitTextStroke: boldActive ? '0.35px currentColor' : '0px',
-        };
-      case 'pop':
-        return {
-          fontFamily: boldActive
-            ? "'ExplainBoardsFunBold', 'ExplainBoardsFun', 'ExplainBoardsHand', cursive"
-            : "'ExplainBoardsFun', 'ExplainBoardsHand', cursive",
-          fontStyle: 'normal',
-          fontWeight: boldActive ? 700 : 400,
-          fontSynthesis: 'none',
-          lineHeight: 1.42,
-          letterSpacing: '0.02em',
-          WebkitTextStroke: '0px',
-        };
-      case 'diary':
-        return {
-          fontFamily: boldActive
-            ? "'ExplainBoardsDiaryBold', 'ExplainBoardsDiary', 'ExplainBoardsHand', cursive"
-            : "'ExplainBoardsDiary', 'ExplainBoardsHand', cursive",
-          fontStyle: 'normal',
-          fontWeight: boldActive ? 700 : 400,
-          fontSynthesis: 'none',
-          lineHeight: 1.38,
-          letterSpacing: '0.01em',
-          WebkitTextStroke: boldActive ? '0.35px currentColor' : '0px',
-        };
-      case 'mansalva':
-        return {
-          fontFamily: "'Mansalva', 'ExplainBoardsPenLegacy', cursive",
-          fontStyle: 'oblique 6deg',
-          fontWeight: boldActive ? 700 : 400,
-          letterSpacing: boldActive ? '0em' : '-0.015em',
-          WebkitTextStroke: boldActive ? '1.2px currentColor' : '0px',
-        };
-      case 'handwritten':
-        return {
-          fontFamily: "'Playpen Sans', 'ExplainBoardsHand', cursive",
-          fontStyle: 'oblique 7deg',
-          fontWeight: boldActive ? 800 : 400,
-          letterSpacing: boldActive ? '0em' : '-0.01em',
-          WebkitTextStroke: boldActive ? '0.85px currentColor' : '0px',
-        };
-      case 'neohellenic':
-        return {
-          fontFamily: "'GFS Neohellenic', 'Ysabeau Infant', cursive",
-          fontStyle: 'italic',
-          fontWeight: boldActive ? 700 : 400,
-          letterSpacing: boldActive ? '0.015em' : '0.005em',
-          WebkitTextStroke: boldActive ? '0.9px currentColor' : '0px',
-        };
-      case 'sans':
-      default:
-        return {
-          fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif",
-          fontStyle: 'normal',
-          fontWeight: boldActive ? 800 : 500,
-          letterSpacing: boldActive ? '0.01em' : '0em',
-          WebkitTextStroke: boldActive ? '0.6px currentColor' : '0px',
-        };
-    }
-  };
+  const getTextFontCss = (...args: Parameters<ReturnType<typeof createGetTextFontCss>>) =>
+    createGetTextFontCss({  })(...args);
 
   // Native SVG <text>/<tspan> renderer for Library & Page Thumbnails.
   // Scales 100% accurately inside <svg viewBox="0 0 943 1334"> on both iPadOS WebKit/PWA and macOS
@@ -11734,67 +6580,8 @@ export default function App() {
   );
 
   const getRangeEffectiveStyle = useCallback(
-    (
-      txt: TextObject,
-      start: number,
-      end: number
-    ): {
-      bold: boolean;
-      shadow: boolean;
-      fontSize: number;
-      color: string;
-      fontFamily: TextFontStyle;
-    } => {
-      const baseBold = Boolean(txt.bold) || txt.fontFamily === 'calligraphic-bold';
-      const baseShadow = Boolean(txt.shadow);
-      const baseFont: TextFontStyle =
-        txt.fontFamily === 'calligraphic-bold' ? 'calligraphic' : txt.fontFamily || 'sans';
-      const spans = txt.spans || [];
-      if (spans.length === 0 || end <= start) {
-        return {
-          bold: baseBold,
-          shadow: baseShadow,
-          fontSize: txt.fontSize,
-          color: txt.color,
-          fontFamily: baseFont,
-        };
-      }
-      let allBold = true;
-      let allShadow = true;
-      let firstFontSize = txt.fontSize;
-      let firstColor = txt.color;
-      let firstFontFamily: TextFontStyle = baseFont;
-      for (let i = start; i < end; i++) {
-        let chBold = baseBold;
-        let chShadow = baseShadow;
-        let chSize = txt.fontSize;
-        let chColor = txt.color;
-        let chFont: TextFontStyle = baseFont;
-        for (const sp of spans) {
-          if (i >= sp.start && i < sp.end) {
-            if (sp.bold !== undefined) chBold = sp.bold;
-            if (sp.shadow !== undefined) chShadow = sp.shadow;
-            if (sp.fontSize !== undefined) chSize = sp.fontSize;
-            if (sp.color !== undefined) chColor = sp.color;
-            if (sp.fontFamily !== undefined) chFont = sp.fontFamily;
-          }
-        }
-        if (!chBold) allBold = false;
-        if (!chShadow) allShadow = false;
-        if (i === start) {
-          firstFontSize = chSize;
-          firstColor = chColor;
-          firstFontFamily = chFont;
-        }
-      }
-      return {
-        bold: allBold,
-        shadow: allShadow,
-        fontSize: firstFontSize,
-        color: firstColor,
-        fontFamily: firstFontFamily,
-      };
-    },
+    (...args: Parameters<ReturnType<typeof createGetRangeEffectiveStyle>>) =>
+      createGetRangeEffectiveStyle({  })(...args),
     []
   );
 
@@ -11834,122 +6621,14 @@ export default function App() {
   );
 
   const applyStyleToTextRange = useCallback(
-    (
-      txt: TextObject,
-      start: number,
-      end: number,
-      patch: Partial<Omit<TextStyleSpan, 'start' | 'end'>>
-    ): TextStyleSpan[] => {
-      const len = (txt.text || '').length;
-      if (len === 0) return [];
-      const s0 = Math.max(0, Math.min(len, start));
-      const e0 = Math.max(0, Math.min(len, end));
-      if (e0 <= s0) return txt.spans || [];
-
-      const chars: Partial<Omit<TextStyleSpan, 'start' | 'end'>>[] = Array.from(
-        { length: len },
-        () => ({})
-      );
-      for (const sp of txt.spans || []) {
-        const spS = Math.max(0, Math.min(len, sp.start));
-        const spE = Math.max(0, Math.min(len, sp.end));
-        for (let i = spS; i < spE; i++) {
-          if (sp.bold !== undefined) chars[i].bold = sp.bold;
-          if (sp.shadow !== undefined) chars[i].shadow = sp.shadow;
-          if (sp.fontSize !== undefined) chars[i].fontSize = sp.fontSize;
-          if (sp.color !== undefined) chars[i].color = sp.color;
-          if (sp.fontFamily !== undefined) chars[i].fontFamily = sp.fontFamily;
-        }
-      }
-      for (let i = s0; i < e0; i++) {
-        if (patch.bold !== undefined) chars[i].bold = patch.bold;
-        if (patch.shadow !== undefined) chars[i].shadow = patch.shadow;
-        if (patch.fontSize !== undefined) chars[i].fontSize = patch.fontSize;
-        if (patch.color !== undefined) chars[i].color = patch.color;
-        if (patch.fontFamily !== undefined) chars[i].fontFamily = patch.fontFamily;
-      }
-
-      const result: TextStyleSpan[] = [];
-      let idx = 0;
-      while (idx < len) {
-        const c = chars[idx];
-        const hasAny =
-          c.bold !== undefined ||
-          c.shadow !== undefined ||
-          c.fontSize !== undefined ||
-          c.color !== undefined ||
-          c.fontFamily !== undefined;
-        if (!hasAny) {
-          idx++;
-          continue;
-        }
-        let j = idx + 1;
-        while (
-          j < len &&
-          chars[j].bold === c.bold &&
-          chars[j].shadow === c.shadow &&
-          chars[j].fontSize === c.fontSize &&
-          chars[j].color === c.color &&
-          chars[j].fontFamily === c.fontFamily
-        ) {
-          j++;
-        }
-        result.push({
-          start: idx,
-          end: j,
-          ...(c.bold !== undefined ? { bold: c.bold } : {}),
-          ...(c.shadow !== undefined ? { shadow: c.shadow } : {}),
-          ...(c.fontSize !== undefined ? { fontSize: c.fontSize } : {}),
-          ...(c.color !== undefined ? { color: c.color } : {}),
-          ...(c.fontFamily !== undefined ? { fontFamily: c.fontFamily } : {}),
-        });
-        idx = j;
-      }
-      return result;
-    },
+    (...args: Parameters<ReturnType<typeof createApplyStyleToTextRange>>) =>
+      createApplyStyleToTextRange({  })(...args),
     []
   );
 
   const adjustTextSpansOnEdit = useCallback(
-    (
-      oldText: string,
-      newText: string,
-      spans?: TextStyleSpan[]
-    ): TextStyleSpan[] | undefined => {
-      if (!spans || spans.length === 0) return undefined;
-      if (oldText === newText) return spans;
-      const oldLen = oldText.length;
-      const newLen = newText.length;
-      let prefixLen = 0;
-      const minLen = Math.min(oldLen, newLen);
-      while (prefixLen < minLen && oldText[prefixLen] === newText[prefixLen]) {
-        prefixLen++;
-      }
-      let suffixLen = 0;
-      while (
-        suffixLen < minLen - prefixLen &&
-        oldText[oldLen - 1 - suffixLen] === newText[newLen - 1 - suffixLen]
-      ) {
-        suffixLen++;
-      }
-      const oldEditEnd = oldLen - suffixLen;
-      const delta = newLen - oldLen;
-      const adjusted: TextStyleSpan[] = [];
-      for (const sp of spans) {
-        const mapPos = (pos: number, isEnd: boolean): number => {
-          if (pos < prefixLen) return pos;
-          if (pos === prefixLen) return isEnd && delta > 0 && sp.start < prefixLen ? pos + delta : pos;
-          if (pos >= oldEditEnd) return Math.max(0, Math.min(newLen, pos + delta));
-          return Math.max(0, Math.min(newLen, prefixLen + (isEnd ? Math.max(0, delta) : 0)));
-        };
-        const ns = mapPos(sp.start, false);
-        const ne = mapPos(sp.end, true);
-        if (ne > ns) {
-          adjusted.push({ ...sp, start: ns, end: ne });
-        }
-      }
-      return adjusted.length > 0 ? adjusted : undefined;
-    },
+    (...args: Parameters<ReturnType<typeof createAdjustTextSpansOnEdit>>) =>
+      createAdjustTextSpansOnEdit({  })(...args),
     []
   );
 
@@ -11996,168 +6675,14 @@ export default function App() {
   // Computes the maximum font size (8px..96px) so that the entire text fits inside (boxW, boxH)
   // both horizontally (wrapping words into lines of width <= availW without clipping a word) and vertically (all wrapped lines <= availH).
   const computeMaxFitFontSizeForBox = useCallback(
-    (
-      rawText: string,
-      fontFamily: TextFontStyle | undefined,
-      bold: boolean | undefined,
-      boxW: number,
-      boxH: number,
-      lineHeightOverride?: number
-    ): number => {
-      if (!textMeasureCtxRef.current) {
-        const c = document.createElement('canvas');
-        textMeasureCtxRef.current = c.getContext('2d');
-      }
-      const ctx = textMeasureCtxRef.current;
-      const availW = Math.max(20, boxW - 14);
-      const availH = Math.max(12, boxH - 4);
-      const lh = lineHeightOverride || getDefaultTextLineHeight(fontFamily);
-      const sampleText = rawText && rawText.trim().length > 0 ? rawText : 'Αβγ';
-      if (!ctx) {
-        return Math.max(8, Math.min(96, Math.round(availH / lh)));
-      }
-
-      const css = getTextFontCss(fontFamily, bold);
-      const stylePrefix =
-        css.fontStyle && css.fontStyle !== 'normal' ? `${css.fontStyle} ` : '';
-      const weightPrefix = bold ? '700 ' : '500 ';
-      const familyStr = String(css.fontFamily || 'sans-serif');
-      const paragraphs = sampleText.split(/\r?\n/);
-
-      const fitsAtSize = (sz: number): boolean => {
-        ctx.font = `${stylePrefix}${weightPrefix}${sz}px ${familyStr}`;
-        const spaceW = ctx.measureText(' ').width * 1.01;
-        let totalLines = 0;
-
-        for (const para of paragraphs) {
-          const cleanPara = para.replace(/\u200B/g, '');
-          const leadingMatch = cleanPara.match(/^[ \t]+/);
-          const leadingSpaces = leadingMatch
-            ? leadingMatch[0].replace(/\t/g, '    ').length
-            : 0;
-          const indentW = leadingSpaces * spaceW;
-          const words = cleanPara.trim().split(/\s+/).filter(Boolean);
-          if (words.length === 0) {
-            totalLines += 1;
-            continue;
-          }
-          let lineW = 0;
-          let linesInPara = 1;
-          for (let wIdx = 0; wIdx < words.length; wIdx++) {
-            const word = words[wIdx];
-            const wordW = ctx.measureText(word).width * 1.01;
-            const reqW = wIdx === 0 ? indentW + wordW : wordW;
-            if (reqW > availW) {
-              return false;
-            }
-            if (lineW === 0) {
-              lineW = reqW;
-            } else if (lineW + spaceW + wordW <= availW) {
-              lineW += spaceW + wordW;
-            } else {
-              linesInPara += 1;
-              lineW = wordW;
-            }
-          }
-          totalLines += linesInPara;
-        }
-
-        const totalH = totalLines * (sz * lh);
-        return totalH <= availH;
-      };
-
-      let low = 8;
-      let high = 96;
-      let best = 8;
-      while (low <= high) {
-        const mid = (low + high) >> 1;
-        if (fitsAtSize(mid)) {
-          best = mid;
-          low = mid + 1;
-        } else {
-          high = mid - 1;
-        }
-      }
-      return best;
-    },
+    (...args: Parameters<ReturnType<typeof createComputeMaxFitFontSizeForBox>>) =>
+      createComputeMaxFitFontSizeForBox({ getDefaultTextLineHeight, getTextFontCss, textMeasureCtxRef })(...args),
     []
   );
 
   const measureWrappedTextLayout = useCallback(
-    (
-      rawText: string,
-      fontFamily: TextFontStyle | undefined,
-      bold: boolean | undefined,
-      fontSize: number,
-      maxBoxW: number,
-      lineHeightOverride?: number
-    ): { maxLineW: number; totalLines: number; tightW: number; tightH: number } => {
-      if (!textMeasureCtxRef.current) {
-        const c = document.createElement('canvas');
-        textMeasureCtxRef.current = c.getContext('2d');
-      }
-      const ctx = textMeasureCtxRef.current;
-      const availW = Math.max(10, maxBoxW - 12);
-      const lh = lineHeightOverride || getDefaultTextLineHeight(fontFamily);
-      const sampleText = rawText && rawText.trim().length > 0 ? rawText : 'Αβγ';
-      if (!ctx) {
-        return {
-          maxLineW: availW,
-          totalLines: 1,
-          tightW: maxBoxW,
-          tightH: Math.max(20, Math.ceil(fontSize * lh + 4)),
-        };
-      }
-      const css = getTextFontCss(fontFamily, bold);
-      const stylePrefix =
-        css.fontStyle && css.fontStyle !== 'normal' ? `${css.fontStyle} ` : '';
-      const weightPrefix = bold ? '700 ' : '500 ';
-      const familyStr = String(css.fontFamily || 'sans-serif');
-      ctx.font = `${stylePrefix}${weightPrefix}${fontSize}px ${familyStr}`;
-      const spaceW = ctx.measureText(' ').width * 1.02;
-      const paragraphs = sampleText.split(/\r?\n/);
-      let totalLines = 0;
-      let maxLineW = 0;
-
-      for (const para of paragraphs) {
-        const cleanPara = para.replace(/\u200B/g, '');
-        const leadingMatch = cleanPara.match(/^[ \t]+/);
-        const leadingSpaces = leadingMatch
-          ? leadingMatch[0].replace(/\t/g, '    ').length
-          : 0;
-        const indentW = leadingSpaces * spaceW;
-        const words = cleanPara.trim().split(/\s+/).filter(Boolean);
-        if (words.length === 0) {
-          totalLines += 1;
-          continue;
-        }
-        let lineW = 0;
-        let linesInPara = 1;
-        for (let wIdx = 0; wIdx < words.length; wIdx++) {
-          const word = words[wIdx];
-          const wordW = ctx.measureText(word).width * 1.02;
-          const firstReqW = wIdx === 0 ? indentW + wordW : wordW;
-          if (lineW === 0) {
-            lineW = firstReqW;
-          } else if (lineW + spaceW + wordW <= availW) {
-            lineW += spaceW + wordW;
-          } else {
-            if (lineW > maxLineW) maxLineW = lineW;
-            linesInPara += 1;
-            lineW = wordW;
-          }
-        }
-        if (lineW > maxLineW) maxLineW = lineW;
-        totalLines += linesInPara;
-      }
-
-      return {
-        maxLineW,
-        totalLines: Math.max(1, totalLines),
-        tightW: Math.max(22, Math.ceil(maxLineW + 14)),
-        tightH: Math.max(16, Math.ceil(Math.max(1, totalLines) * (fontSize * lh) + 4)),
-      };
-    },
+    (...args: Parameters<ReturnType<typeof createMeasureWrappedTextLayout>>) =>
+      createMeasureWrappedTextLayout({ getDefaultTextLineHeight, getTextFontCss, textMeasureCtxRef })(...args),
     []
   );
 
@@ -12165,109 +6690,16 @@ export default function App() {
   // (preserving '\u200B\n' Shift+Enter breaks) so diagonal corner resizing locks visual lines
   // while side handles can still unwrap soft-wrapped lines later via reflowTextForResponsiveBox.
   const bakeSoftWrappedLinesForBox = useCallback(
-    (
-      rawText: string,
-      fontFamily: TextFontStyle | undefined,
-      bold: boolean | undefined,
-      fontSize: number,
-      maxBoxW: number
-    ): string => {
-      if (!rawText || !rawText.trim()) return rawText;
-      if (!textMeasureCtxRef.current) {
-        const c = document.createElement('canvas');
-        textMeasureCtxRef.current = c.getContext('2d');
-      }
-      const ctx = textMeasureCtxRef.current;
-      if (!ctx) return rawText;
-      const availW = Math.max(10, maxBoxW - 12);
-      const css = getTextFontCss(fontFamily, bold);
-      const stylePrefix =
-        css.fontStyle && css.fontStyle !== 'normal' ? `${css.fontStyle} ` : '';
-      const weightPrefix = bold ? '700 ' : '500 ';
-      const familyStr = String(css.fontFamily || 'sans-serif');
-      ctx.font = `${stylePrefix}${weightPrefix}${fontSize}px ${familyStr}`;
-      const spaceW = ctx.measureText(' ').width * 1.01;
-      const paragraphs = rawText.split(/\r?\n/);
-      const outLines: string[] = [];
-
-      for (const para of paragraphs) {
-        const leadingMatch = para.match(/^[ \t]+/);
-        const leadingWS = leadingMatch ? leadingMatch[0].replace(/\t/g, '    ') : '';
-        const words = para.trim().split(/[ \t]+/).filter(Boolean);
-        if (words.length === 0) {
-          outLines.push('');
-          continue;
-        }
-        let curLine = leadingWS + words[0];
-        let lineW =
-          leadingWS.length * spaceW +
-          ctx.measureText(words[0].replace(/\u200B/g, '')).width * 1.01;
-        for (let i = 1; i < words.length; i++) {
-          const word = words[i];
-          const wordW = ctx.measureText(word.replace(/\u200B/g, '')).width * 1.01;
-          if (lineW + spaceW + wordW <= availW) {
-            curLine += ' ' + word;
-            lineW += spaceW + wordW;
-          } else {
-            outLines.push(curLine);
-            curLine = word;
-            lineW = wordW;
-          }
-        }
-        outLines.push(curLine);
-      }
-      return outLines.join('\n');
-    },
+    (...args: Parameters<ReturnType<typeof createBakeSoftWrappedLinesForBox>>) =>
+      createBakeSoftWrappedLinesForBox({ getTextFontCss, textMeasureCtxRef })(...args),
     []
   );
 
-  const releaseActiveTextBox = useCallback(() => {
-    const activeId = editingTextId || selectedTextId;
-    if (!activeId) return false;
-    draggingTextRef.current = null;
-    pendingCaretSelectionRef.current = null;
-    textEditUndoRecordedForIdRef.current = null;
-    lastTextCreatedTimeRef.current = 0;
-    if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur();
-    }
-    setEditingCaretRange(null);
-    setEditingTextId(null);
-    setSelectedTextId(null);
-    updateActivePage(
-      (page) => {
-        const origTexts = page.texts || [];
-        const nextTexts = origTexts.filter((t) => {
-          if (!t) return false;
-          if (t.isMath) {
-            return Boolean(
-              (t.text && t.text.trim().length > 0) || (t.latex && t.latex.trim().length > 0)
-            );
-          }
-          return Boolean(t.text && t.text.trim().length > 0);
-        });
-        if (nextTexts.length !== origTexts.length) {
-          const nextPage = {
-            ...page,
-            texts: nextTexts,
-          };
-          const curStack = undoStackRef.current;
-          if (
-            curStack.length > 0 &&
-            isSamePageStateForUndo(curStack[curStack.length - 1], nextPage)
-          ) {
-            const popped = curStack.slice(0, -1);
-            undoStackRef.current = popped;
-            setUndoStack(popped);
-          }
-          return nextPage;
-        }
-        return page;
-      },
-      false
-    );
-    return true;
-  }, [editingTextId, selectedTextId, isSamePageStateForUndo, updateActivePage]);
+  const releaseActiveTextBox = useCallback(
+    (...args: Parameters<ReturnType<typeof createReleaseActiveTextBox>>) =>
+      createReleaseActiveTextBox({ draggingTextRef, editingTextId, isSamePageStateForUndo, lastTextCreatedTimeRef, pendingCaretSelectionRef, selectedTextId, setEditingCaretRange, setEditingTextId, setSelectedTextId, setUndoStack, textEditUndoRecordedForIdRef, undoStackRef, updateActivePage })(...args),
+    [editingTextId, selectedTextId, isSamePageStateForUndo, updateActivePage]
+  );
 
   const resolveTextResizeHandleFromRect = useCallback(
     (
@@ -12329,252 +6761,25 @@ export default function App() {
   );
 
   const focusAndPlaceCaretInTextBox = useCallback(
-    (txtId: string, start: number, end: number = start) => {
-      const s = Math.max(0, start);
-      const e = Math.max(s, end);
-      const nextRng = { textId: txtId, start: s, end: e };
-      pendingCaretSelectionRef.current = nextRng;
-      lastProgrammaticSelectionTimeRef.current = performance.now();
-      setEditingCaretRange(nextRng);
-      if (e > s) {
-        activeTextRangeRef.current = nextRng;
-        setActiveTextRange(nextRng);
-      } else {
-        activeTextRangeRef.current = null;
-        setActiveTextRange(null);
-      }
-      setSelectedLassoTextIds([]);
-      setSelectedTextId(txtId);
-      setEditingTextId(txtId);
-
-      const applyToDom = () => {
-        const ta = document.querySelector(
-          `[data-text-id="${txtId}"] textarea`
-        ) as HTMLTextAreaElement | null;
-        if (!ta) return;
-        const maxLen = ta.value.length;
-        const clampedS = Math.max(0, Math.min(maxLen, s));
-        const clampedE = Math.max(clampedS, Math.min(maxLen, e));
-        if (document.activeElement !== ta) {
-          try {
-            ta.focus({ preventScroll: true });
-          } catch {
-            ta.focus();
-          }
-        }
-        try {
-          ta.setSelectionRange(clampedS, clampedE);
-        } catch {
-          // ignore
-        }
-      };
-
-      applyToDom();
-      window.requestAnimationFrame(() => {
-        applyToDom();
-      });
-      window.setTimeout(() => {
-        if (
-          pendingCaretSelectionRef.current &&
-          pendingCaretSelectionRef.current.textId === txtId
-        ) {
-          applyToDom();
-        }
-      }, 60);
-    },
+    (...args: Parameters<ReturnType<typeof createFocusAndPlaceCaretInTextBox>>) =>
+      createFocusAndPlaceCaretInTextBox({ activeTextRangeRef, lastProgrammaticSelectionTimeRef, pendingCaretSelectionRef, setActiveTextRange, setEditingCaretRange, setEditingTextId, setSelectedLassoTextIds, setSelectedTextId })(...args),
     []
   );
 
-  const finishTextDrag = useCallback(() => {
-    const d = draggingTextRef.current;
-    if (!d) return;
-    const didMove = d.moved;
-    const targetId = d.id;
-    const targetPageIdx = d.pageIdx;
-    const tapX = d.lastClientX ?? d.startClientX;
-    const tapY = d.lastClientY ?? d.startClientY;
-    const resizeHandle = d.resizeHandle;
-    const hadResizeOrDragBar = Boolean(resizeHandle || d.startedOnDragBar);
-    draggingTextRef.current = null;
-    if (didMove) {
-      textSmartAlignBridgeRef.current?.clearActiveOverlay();
-    }
-    if (didMove && (resizeHandle === 'e' || resizeHandle === 'w')) {
-      updateActivePage(
-        (page) => ({
-          ...page,
-          texts: (page.texts || []).map((t) => {
-            if (t.id !== targetId || t.isMath || !t.boxWidth) return t;
-            const explicitLines = Math.max(1, (t.text || '').split(/\r?\n/).length);
-            const unwrapped = measureWrappedTextLayout(
-              t.text,
-              t.fontFamily,
-              t.bold,
-              t.fontSize,
-              99999,
-              t.lineHeight
-            );
-            const wrapped = measureWrappedTextLayout(
-              t.text,
-              t.fontFamily,
-              t.bold,
-              t.fontSize,
-              t.boxWidth,
-              t.lineHeight
-            );
-            if (t.boxWidth >= unwrapped.tightW - 2 && wrapped.totalLines <= explicitLines) {
-              return { ...t, boxWidth: undefined, boxHeight: undefined };
-            }
-            const snugW = Math.max(22, Math.min(t.boxWidth, wrapped.tightW));
-            return { ...t, boxWidth: snugW, boxHeight: undefined };
-          }),
-        }),
-        false
-      );
-      return;
-    }
-    if (!didMove && !hadResizeOrDragBar) {
-      const targetPageObj = activeNotebook.pages[targetPageIdx] || activePage;
-      const txtObj = (targetPageObj.texts || []).find((t) => t.id === targetId);
-      const rawText = txtObj?.text || '';
-      const now = performance.now();
-      const prevTap = lastTextTapRef.current;
-      const isDoubleTap = Boolean(
-        prevTap &&
-          prevTap.textId === targetId &&
-          now - prevTap.time < 480 &&
-          Math.hypot(tapX - prevTap.clientX, tapY - prevTap.clientY) <= 34
-      );
-      const { caretIndex, wordStart, wordEnd } = getTextCaretAndWordAtPoint(
-        targetId,
-        rawText,
-        tapX,
-        tapY
-      );
-      if (isDoubleTap && wordEnd > wordStart) {
-        lastTextTapRef.current = null;
-        focusAndPlaceCaretInTextBox(targetId, wordStart, wordEnd);
-      } else {
-        lastTextTapRef.current = {
-          textId: targetId,
-          time: now,
-          clientX: tapX,
-          clientY: tapY,
-        };
-        focusAndPlaceCaretInTextBox(targetId, caretIndex, caretIndex);
-      }
-    }
-  }, [
+  const finishTextDrag = useCallback(
+    (...args: Parameters<ReturnType<typeof createFinishTextDrag>>) =>
+      createFinishTextDrag({ activeNotebook, activePage, draggingTextRef, focusAndPlaceCaretInTextBox, getTextCaretAndWordAtPoint, lastTextTapRef, measureWrappedTextLayout, textSmartAlignBridgeRef, updateActivePage })(...args),
+    [
     activeNotebook.pages,
     activePage,
     focusAndPlaceCaretInTextBox,
     getTextCaretAndWordAtPoint,
     measureWrappedTextLayout,
     updateActivePage,
-  ]);
+  ]
+  );
 
-  useEffect(() => {
-    const onWinPointerMove = (ev: PointerEvent) => {
-      if (pinchStateRef.current?.active) {
-        if (draggingTextRef.current?.moved) {
-          textSmartAlignBridgeRef.current?.clearActiveOverlay();
-        }
-        draggingTextRef.current = null;
-        return;
-      }
-      const d = draggingTextRef.current;
-      if (!d) return;
-      if (d.pointerId !== undefined && ev.pointerId !== d.pointerId) return;
-      applyTextDragMove(ev.clientX, ev.clientY);
-    };
-    const onWinPointerUp = (ev: PointerEvent) => {
-      const d = draggingTextRef.current;
-      if (!d) return;
-      if (d.pointerId !== undefined && ev.pointerId !== d.pointerId) return;
-      finishTextDrag();
-    };
-    const onWinPointerCancel = (ev: PointerEvent) => {
-      const d = draggingTextRef.current;
-      if (!d) return;
-      if (d.pointerId !== undefined && ev.pointerId !== d.pointerId) return;
-      if (d.moved) {
-        textSmartAlignBridgeRef.current?.clearActiveOverlay();
-      }
-      draggingTextRef.current = null;
-    };
-    const onWinTouchMove = (ev: TouchEvent) => {
-      if (ev.touches.length >= 2 || pinchStateRef.current?.active) {
-        if (draggingTextRef.current?.moved) {
-          textSmartAlignBridgeRef.current?.clearActiveOverlay();
-        }
-        draggingTextRef.current = null;
-        return;
-      }
-      const d = draggingTextRef.current;
-      if (!d || ev.touches.length === 0) return;
-      const t = ev.touches[0];
-      applyTextDragMove(t.clientX, t.clientY);
-      if (
-        (d.moved || d.resizeHandle || d.startedOnDragBar) &&
-        ev.cancelable
-      ) {
-        ev.preventDefault();
-      }
-    };
-    const onWinTouchEnd = (ev: TouchEvent) => {
-      if (draggingTextRef.current) {
-        if (ev.touches.length === 0) {
-          finishTextDrag();
-        }
-        return;
-      }
-      const pending = pendingCaretSelectionRef.current;
-      if (
-        pending &&
-        ev.touches.length === 0 &&
-        performance.now() - lastProgrammaticSelectionTimeRef.current < 450
-      ) {
-        const ta = document.querySelector(
-          `[data-text-id="${pending.textId}"] textarea`
-        ) as HTMLTextAreaElement | null;
-        if (ta) {
-          const maxLen = ta.value.length;
-          const clampedS = Math.max(0, Math.min(maxLen, pending.start));
-          const clampedE = Math.max(clampedS, Math.min(maxLen, pending.end));
-          try {
-            ta.focus({ preventScroll: true });
-          } catch {
-            ta.focus();
-          }
-          try {
-            ta.setSelectionRange(clampedS, clampedE);
-          } catch {
-            // ignore
-          }
-        }
-      }
-    };
-    const onWinTouchCancel = () => {
-      if (draggingTextRef.current?.moved) {
-        textSmartAlignBridgeRef.current?.clearActiveOverlay();
-      }
-      draggingTextRef.current = null;
-    };
-    window.addEventListener('pointermove', onWinPointerMove, { passive: true });
-    window.addEventListener('pointerup', onWinPointerUp);
-    window.addEventListener('pointercancel', onWinPointerCancel);
-    window.addEventListener('touchmove', onWinTouchMove, { passive: false });
-    window.addEventListener('touchend', onWinTouchEnd);
-    window.addEventListener('touchcancel', onWinTouchCancel);
-    return () => {
-      window.removeEventListener('pointermove', onWinPointerMove);
-      window.removeEventListener('pointerup', onWinPointerUp);
-      window.removeEventListener('pointercancel', onWinPointerCancel);
-      window.removeEventListener('touchmove', onWinTouchMove);
-      window.removeEventListener('touchend', onWinTouchEnd);
-      window.removeEventListener('touchcancel', onWinTouchCancel);
-    };
-  }, [applyTextDragMove, finishTextDrag]);
+  useEffect(() => runAppEffect_21({ applyTextDragMove, draggingTextRef, finishTextDrag, lastProgrammaticSelectionTimeRef, pendingCaretSelectionRef, pinchStateRef, textSmartAlignBridgeRef }), [applyTextDragMove, finishTextDrag]);
 
   // 120Hz 2-FINGER PINCH-TO-ZOOM & PAN + 1-FINGER OUTSIDE-PAGE SCROLL + WORD-STYLE CONTINUOUS MULTI-PAGE SCROLL
   useEffect(() => runCanvasTouchAndWheelEffect({ activeCanvasRef, activeCtxRef, activeNodeStrokeId, activePage, activePointerIdRef, activePointerTypeRef, activeTool, applyPaperTransformDirect, applyTextDragMove, cancelScrollMomentum, canvasRectRef, checkPullToAddPageHold, commitLiveEraserStateIfNeeded, currentStrokePtsRef, draggingAtomHandleRef, draggingForceHandleRef, draggingNodeIdx, draggingProposalCornerRef, draggingSpringAmpHandleRef, draggingSpringGraphRef, draggingSpringGraphResizeRef, draggingSpringMassRef, draggingTextRef, editingTextId, fingerEmptyTapTrackRef, handleRedo, handleUndo, holdTimerRef, isClientPointOnSelectableOrLasso, isDraggingSelectionRef, isDrawingRef, isMultiPageSpreadEnabledRef, lassoPolygonRef, lastFingerEmptyTapRef, lastNonEraserToolRef, lastPenActivityTimeRef, navigateAppHistory, outsidePanDragRef, panRef, paperTransformElRef, pencilOnlyMode, pinchStateRef, releaseActiveTextBox, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedReactionSimIdRef, selectedSpringGraphKey, selectedStrokeIds, selectedTextId, selectionTransformRef, setActiveNodeStrokeId, setActiveTool, setImageCropMode, setPan, setSelectedImageId, setSelectedImageIds, setSelectedLassoTextIds, setSelectedReactionSimId, setSelectedSpringGraphKey, setSelectedStrokeIds, setSqueezePalettePos, setZoom, showToast, snappedCurrentStrokeRef, startScrollMomentum, stopPullToAddPageHold, syncActivePageFromPanY, triggerPageControlsVisibility, updateActivePage, viewMode, workspaceRef, zoomRef, CANVAS_DPR }), [
@@ -12645,81 +6850,8 @@ export default function App() {
 
   // Render Persistent Red Laser Pointer Strokes on the Active Page Overlay Canvas
   // (Draws strictly on the page so finger scrolling outside/on-page works freely and laser strokes track page coordinates)
-  const renderLaserOverlay = (alpha = 1) => {
-    const c = activeCanvasRef.current;
-    const ctx = activeCtxRef.current || c?.getContext('2d');
-    if (!c || !ctx) return;
-    ctx.setTransform(CANVAS_DPR, 0, 0, CANVAS_DPR, 0, 0);
-    ctx.clearRect(0, 0, c.width / CANVAS_DPR, c.height / CANVAS_DPR);
-
-    const allLaserPaths = [
-      ...laserStrokesRef.current,
-      ...(currentStrokePtsRef.current.length > 0 ? [currentStrokePtsRef.current] : []),
-    ];
-    if (allLaserPaths.length === 0) return;
-
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    const traceSmoothLaserPaths = () => {
-      ctx.beginPath();
-      for (const path of allLaserPaths) {
-        if (path.length === 0) continue;
-        ctx.moveTo(path[0].x, path[0].y);
-        if (path.length === 1) {
-          ctx.lineTo(path[0].x + 0.1, path[0].y + 0.1);
-        } else if (path.length === 2) {
-          ctx.lineTo(path[1].x, path[1].y);
-        } else {
-          for (let i = 1; i < path.length - 1; i++) {
-            const mx = (path[i].x + path[i + 1].x) * 0.5;
-            const my = (path[i].y + path[i + 1].y) * 0.5;
-            ctx.quadraticCurveTo(path[i].x, path[i].y, mx, my);
-          }
-          const last = path[path.length - 1];
-          ctx.lineTo(last.x, last.y);
-        }
-      }
-      ctx.stroke();
-    };
-
-    // 1. Soft outer red halo (0-shadowBlur layered strokes for locked 120Hz responsiveness)
-    ctx.strokeStyle = 'rgba(239, 68, 68, 0.24)';
-    ctx.lineWidth = 13.0;
-    traceSmoothLaserPaths();
-
-    // 2. Mid red laser beam
-    ctx.strokeStyle = '#ef4444';
-    ctx.lineWidth = 5.0;
-    traceSmoothLaserPaths();
-
-    // 3. Inner bright laser core
-    ctx.strokeStyle = '#fecaca';
-    ctx.lineWidth = 1.8;
-    traceSmoothLaserPaths();
-
-    ctx.restore();
-    if (!isTvReceiverModeRef.current && liveTvSenderRef.current) {
-      const now = performance.now();
-      if (now - lastWetInkBroadcastMsRef.current >= 16 || alpha <= 0.05 || alpha >= 0.99) {
-        lastWetInkBroadcastMsRef.current = now;
-        liveTvSenderRef.current.sendLiveInk({
-          active: allLaserPaths.length > 0 && alpha > 0.02,
-          pageId: activePage.id,
-          isLaser: true,
-          tool: 'laser',
-          color: '#ef4444',
-          width: 5,
-          opacity: alpha,
-          pts: currentStrokePtsRef.current.slice(-180),
-          laserPaths: laserStrokesRef.current.slice(-10).map((p) => p.slice(-180)),
-          laserAlpha: alpha,
-        } as any);
-      }
-    }
-  };
+  const renderLaserOverlay = (...args: Parameters<ReturnType<typeof createRenderLaserOverlay>>) =>
+    createRenderLaserOverlay({ activeCanvasRef, activeCtxRef, activePage, currentStrokePtsRef, isTvReceiverModeRef, laserStrokesRef, lastWetInkBroadcastMsRef, liveTvSenderRef, CANVAS_DPR })(...args);
 
   const handleGlobalLaserPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (activeTool !== 'laser') return;
@@ -12901,87 +7033,8 @@ export default function App() {
 
   const lastScrollSpyCheckMsRef = useRef<number>(0);
   const checkScrollSpyActiveCircuit = useCallback(
-    (panY: number, zoom: number, wsH: number) => {
-      if (!showSimulationPanel || simActiveCategory !== 'circuits') return;
-      if (simScrollAnimRef.current !== null) return;
-      const now = performance.now();
-      if (now - lastScrollSpyCheckMsRef.current < 120) return;
-      lastScrollSpyCheckMsRef.current = now;
-
-      const nb = activeNotebookLiveRef.current;
-      const allSims = getAllNotebookCircuitSims(nb);
-      if (allSims.length === 0) return;
-
-      const screenCenterY = wsH * 0.46;
-      let closestEntry: { pageId: string; pageIdx: number; sim: CircuitSimConfig } | null = null;
-      let closestDist = Infinity;
-
-      for (const entry of allSims) {
-        const { sim, pageIdx } = entry;
-        const page = nb.pages[pageIdx];
-        if (!page) continue;
-        const pageTopY = getPageTopOffset(pageIdx, zoom);
-        const strokeIdSet = new Set(sim.strokeIds);
-        let minY = Infinity;
-        let maxY = -Infinity;
-        for (const s of page.strokes) {
-          if (!strokeIdSet.has(s.id)) continue;
-          const sb = getStrokeBounds(s);
-          if (sb.minY < minY) minY = sb.minY;
-          if (sb.maxY > maxY) maxY = sb.maxY;
-        }
-        const simCenterY = Number.isFinite(minY)
-          ? (minY + maxY) / 2
-          : getPageLogicalHeight(page) * 0.45;
-        const docSimCenterY = pageTopY + simCenterY;
-        const screenSimCenterY = docSimCenterY * zoom + panY;
-
-        const dist = Math.abs(screenSimCenterY - screenCenterY);
-        const isNearViewport = screenSimCenterY >= -120 && screenSimCenterY <= wsH + 120;
-        if (isNearViewport && dist < closestDist) {
-          closestDist = dist;
-          closestEntry = entry;
-        }
-      }
-
-      if (!closestEntry) return;
-
-      if (closestEntry.sim.id !== lastDetectedSimIdRef.current) {
-        lastDetectedSimIdRef.current = closestEntry.sim.id;
-        const targetSim = closestEntry.sim;
-        const targetPageId = closestEntry.pageId;
-
-        setNotebooks((prev) => {
-          const nextNbs = prev.map((n) =>
-            n.id !== nb.id
-              ? n
-              : {
-                  ...n,
-                  pages: n.pages.map((p) =>
-                    p.id !== targetPageId
-                      ? p
-                      : {
-                          ...p,
-                          activeCircuitSimId: targetSim.id,
-                        }
-                  ),
-                }
-          );
-          notebooksRef.current = nextNbs;
-          const updatedNb = nextNbs.find((n) => n.id === nb.id);
-          if (updatedNb) activeNotebookLiveRef.current = updatedNb;
-          return nextNbs;
-        });
-
-        // Synchronize the panel controls to reflect the newly scrolled circuit's own saved parameters!
-        setSimCircuitSwitchClosed(Boolean(targetSim.switchClosed));
-        setSimFlowDirection(targetSim.flowDirection || 'electrons');
-        setSimShowElectrons(typeof targetSim.showElectrons === 'boolean' ? targetSim.showElectrons : true);
-        setSimSpeedMultiplier(typeof targetSim.speedMultiplier === 'number' ? targetSim.speedMultiplier : 1.0);
-        setSimShowDarkWireTrack(typeof targetSim.showDarkWireTrack === 'boolean' ? targetSim.showDarkWireTrack : false);
-        setSimParticleStyle(targetSim.flowDirection === 'conventional' ? 'blue-electrons' : 'green-energy');
-      }
-    },
+    (...args: Parameters<ReturnType<typeof createCheckScrollSpyActiveCircuit>>) =>
+      createCheckScrollSpyActiveCircuit({ activeNotebookLiveRef, getAllNotebookCircuitSims, getPageTopOffset, getStrokeBounds, lastDetectedSimIdRef, lastScrollSpyCheckMsRef, notebooksRef, setNotebooks, setSimCircuitSwitchClosed, setSimFlowDirection, setSimParticleStyle, setSimShowDarkWireTrack, setSimShowElectrons, setSimSpeedMultiplier, showSimulationPanel, simActiveCategory, simScrollAnimRef })(...args),
     [
       showSimulationPanel,
       simActiveCategory,
@@ -13016,60 +7069,8 @@ export default function App() {
   );
 
   const scrollToCircuitSim = useCallback(
-    (targetPageIdx: number, sim: CircuitSimConfig) => {
-      const clampedIdx = Math.max(0, Math.min(activeNotebook.pages.length - 1, targetPageIdx));
-      const targetPage = activeNotebook.pages[clampedIdx];
-      if (!targetPage) return;
-
-      lastDetectedSimIdRef.current = sim.id;
-      setActivePageIndex(clampedIdx);
-      activeDrawingPageIndexRef.current = clampedIdx;
-
-      const pageTopY = getPageTopOffset(clampedIdx);
-      const idSet = new Set(sim.strokeIds);
-      let minY = Infinity;
-      let maxY = -Infinity;
-      for (const s of targetPage.strokes) {
-        if (!idSet.has(s.id)) continue;
-        for (const p of s.points) {
-          if (p.y < minY) minY = p.y;
-          if (p.y > maxY) maxY = p.y;
-        }
-      }
-      const simCenterY = Number.isFinite(minY)
-        ? (minY + maxY) / 2
-        : getPageLogicalHeight(targetPage) * 0.45;
-      const docTargetY = pageTopY + simCenterY;
-      const wsHeight = workspaceRef.current?.clientHeight || window.innerHeight || 820;
-      const targetPanY = Math.min(40, Math.round(wsHeight * 0.46 - docTargetY * zoomRef.current));
-      const startPanY = panRef.current.y;
-      const curPanX = panRef.current.x;
-
-      if (simScrollAnimRef.current !== null) {
-        cancelAnimationFrame(simScrollAnimRef.current);
-        simScrollAnimRef.current = null;
-      }
-
-      if (Math.abs(targetPanY - startPanY) < 3) {
-        applyPaperTransformDirect(zoomRef.current, curPanX, targetPanY, true, true);
-        return;
-      }
-
-      const startTime = performance.now();
-      const duration = 400;
-      const step = (now: number) => {
-        const t = Math.min(1, (now - startTime) / duration);
-        const ease = 1 - Math.pow(1 - t, 3);
-        const curPanY = startPanY + (targetPanY - startPanY) * ease;
-        applyPaperTransformDirect(zoomRef.current, curPanX, curPanY, t >= 1, true);
-        if (t < 1) {
-          simScrollAnimRef.current = requestAnimationFrame(step);
-        } else {
-          simScrollAnimRef.current = null;
-        }
-      };
-      simScrollAnimRef.current = requestAnimationFrame(step);
-    },
+    (...args: Parameters<ReturnType<typeof createScrollToCircuitSim>>) =>
+      createScrollToCircuitSim({ activeDrawingPageIndexRef, activeNotebook, applyPaperTransformDirect, getPageTopOffset, lastDetectedSimIdRef, panRef, setActivePageIndex, simScrollAnimRef, workspaceRef, zoomRef })(...args),
     [activeNotebook.pages, getPageTopOffset, applyPaperTransformDirect]
   );
 
@@ -13245,74 +7246,8 @@ export default function App() {
     return () => window.removeEventListener('pointerdown', onDocPointerDown, true);
   }, [hasOpenForceCalc]);
 
-  const isForceSimAtIntegerValues = (fSim: ForceSimConfig | null, page: NotePage): boolean => {
-    if (!fSim) return false;
-    const U = A4_GRID_STEP_PX;
-    if (fSim.mode === 'analysis') {
-      const pStroke = page.strokes.find((st) => st.id === fSim.primaryStrokeId);
-      const ox = pStroke && pStroke.points.length >= 2 ? pStroke.points[0].x : fSim.originX;
-      const oy = pStroke && pStroke.points.length >= 2 ? pStroke.points[0].y : fSim.originY;
-      const tx =
-        pStroke && pStroke.points.length >= 2
-          ? pStroke.points[pStroke.points.length - 1].x
-          : ox + (fSim.fxUnits ?? 8) * U;
-      const ty =
-        pStroke && pStroke.points.length >= 2
-          ? pStroke.points[pStroke.points.length - 1].y
-          : oy - (fSim.fyUnits ?? 6) * U;
-      const cx = (tx - ox) / U;
-      const cy = (oy - ty) / U;
-      const fMag = Math.hypot(cx, cy);
-      return (
-        Math.abs(cx) >= 0.95 &&
-        Math.abs(cy) >= 0.95 &&
-        isNearExactInt(cx) &&
-        isNearExactInt(cy) &&
-        isNearExactInt(fMag)
-      );
-    }
-    if (fSim.mode === 'synthesis') {
-      const s1 = page.strokes.find((st) => st.id === fSim.primaryStrokeId);
-      const s2 = page.strokes.find((st) => st.id === fSim.secondaryStrokeId);
-      const ox = s1 && s1.points.length >= 2 ? s1.points[0].x : fSim.originX;
-      const oy = s1 && s1.points.length >= 2 ? s1.points[0].y : fSim.originY;
-      const p1x =
-        s1 && s1.points.length >= 2
-          ? s1.points[s1.points.length - 1].x
-          : ox + (fSim.f1xUnits ?? 8) * U;
-      const p1y =
-        s1 && s1.points.length >= 2
-          ? s1.points[s1.points.length - 1].y
-          : oy - (fSim.f1yUnits ?? 0) * U;
-      const p2x =
-        s2 && s2.points.length >= 2
-          ? s2.points[s2.points.length - 1].x
-          : ox + (fSim.f2xUnits ?? 0) * U;
-      const p2y =
-        s2 && s2.points.length >= 2
-          ? s2.points[s2.points.length - 1].y
-          : oy - (fSim.f2yUnits ?? 6) * U;
-      const f1x = (p1x - ox) / U;
-      const f1y = (oy - p1y) / U;
-      const f2x = (p2x - ox) / U;
-      const f2y = (oy - p2y) / U;
-      const m1 = Math.hypot(f1x, f1y);
-      const m2 = Math.hypot(f2x, f2y);
-      const mS = Math.hypot(f1x + f2x, f1y + f2y);
-      return (
-        m1 >= 0.95 &&
-        m2 >= 0.95 &&
-        isNearExactInt(f1x) &&
-        isNearExactInt(f1y) &&
-        isNearExactInt(f2x) &&
-        isNearExactInt(f2y) &&
-        isNearExactInt(m1) &&
-        isNearExactInt(m2) &&
-        isNearExactInt(mS)
-      );
-    }
-    return false;
-  };
+  const isForceSimAtIntegerValues = (...args: Parameters<ReturnType<typeof createIsForceSimAtIntegerValues>>) =>
+    createIsForceSimAtIntegerValues({ isNearExactInt })(...args);
 
   const buildForceArrowStroke = (
     id: string,
@@ -13342,125 +7277,8 @@ export default function App() {
     ],
   });
 
-  const attachVectorsForSynthesis = (primaryId: string, secondaryId: string) => {
-    if (primaryId === secondaryId) return;
-    const U = A4_GRID_STEP_PX;
-    setSelectedStrokeIds([]);
-    setActiveNodeStrokeId(null);
-    setForceSimSubTab('synthesis');
-    forceSimAnimRef.current = null;
-    setForceSimAnim(null);
-
-    updateActivePage((page) => {
-      const s1 = page.strokes.find((s) => s.id === primaryId);
-      const s2 = page.strokes.find((s) => s.id === secondaryId);
-      if (!s1 || !s2 || s1.points.length < 2 || s2.points.length < 2) return page;
-
-      const ox = Math.round(s1.points[0].x);
-      const oy = Math.round(s1.points[0].y);
-      const p1End = s1.points[s1.points.length - 1];
-      const p2End = s2.points[s2.points.length - 1];
-
-      const raw1x = (p1End.x - s1.points[0].x) / U;
-      const raw1y = (s1.points[0].y - p1End.y) / U;
-      const raw2x = (p2End.x - s2.points[0].x) / U;
-      const raw2y = (s2.points[0].y - p2End.y) / U;
-
-      let f1x = Math.round(raw1x * 10) / 10;
-      let f1y = Math.round(raw1y * 10) / 10;
-      if (Math.hypot(f1x, f1y) < 0.4) {
-        f1x = 4;
-        f1y = 0;
-      }
-      let f2x = Math.round(raw2x * 10) / 10;
-      let f2y = Math.round(raw2y * 10) / 10;
-      if (Math.hypot(f2x, f2y) < 0.4) {
-        f2x = 0;
-        f2y = 4;
-      }
-
-      const col1 = s1.color || '#dc2626';
-      const col2 = s2.color || '#2563eb';
-
-      const nextStrokes = page.strokes.map((st) => {
-        if (st.id === s1.id) {
-          return buildForceArrowStroke(
-            st.id,
-            ox,
-            oy,
-            ox + f1x * U,
-            oy - f1y * U,
-            col1,
-            st.layerId,
-            st.groupId,
-            st.shapeType === 'arrow' ? 'arrow' : 'spring-pointer'
-          );
-        }
-        if (st.id === s2.id) {
-          return buildForceArrowStroke(
-            st.id,
-            ox,
-            oy,
-            ox + f2x * U,
-            oy - f2y * U,
-            col2,
-            st.layerId,
-            st.groupId,
-            st.shapeType === 'arrow' ? 'arrow' : 'spring-pointer'
-          );
-        }
-        return st;
-      });
-
-      const curValid = getValidForceSims(page);
-      const existingSyn = curValid.find(
-        (sm) =>
-          sm.mode === 'synthesis' &&
-          ((sm.primaryStrokeId === s1.id && sm.secondaryStrokeId === s2.id) ||
-            (sm.primaryStrokeId === s2.id && sm.secondaryStrokeId === s1.id))
-      );
-      const filteredSims = curValid.filter(
-        (sm) =>
-          sm.id === existingSyn?.id ||
-          (sm.primaryStrokeId !== s1.id &&
-            sm.primaryStrokeId !== s2.id &&
-            sm.secondaryStrokeId !== s1.id &&
-            sm.secondaryStrokeId !== s2.id)
-      );
-
-      const targetSimId =
-        existingSyn?.id || `fsim-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      const targetSimName = existingSyn?.name || getNextDefaultForceSimName(page, 'synthesis');
-      const newSim: ForceSimConfig = {
-        id: targetSimId,
-        name: targetSimName,
-        mode: 'synthesis',
-        originX: ox,
-        originY: oy,
-        primaryStrokeId: s1.id,
-        secondaryStrokeId: s2.id,
-        f1xUnits: f1x,
-        f1yUnits: f1y,
-        f2xUnits: f2x,
-        f2yUnits: f2y,
-        synthesisStepMode: existingSyn?.synthesisStepMode ?? false,
-        step: 0,
-        showCalc: false,
-      };
-
-      const nextSims = existingSyn
-        ? filteredSims.map((sm) => (sm.id === existingSyn.id ? newSim : sm))
-        : [...filteredSims, newSim];
-
-      return {
-        ...page,
-        strokes: nextStrokes,
-        forceSims: nextSims,
-        activeForceSimId: targetSimId,
-      };
-    }, true);
-    showToast('🧲 Τα 2 διανύσματα ενώθηκαν στην ίδια αρχή — Πατήστε «Σύνθεση» για τη συνισταμένη ΣF!');
-  };
+  const attachVectorsForSynthesis = (...args: Parameters<ReturnType<typeof createAttachVectorsForSynthesis>>) =>
+    createAttachVectorsForSynthesis({ buildForceArrowStroke, forceSimAnimRef, getNextDefaultForceSimName, getValidForceSims, setActiveNodeStrokeId, setForceSimAnim, setForceSimSubTab, setSelectedStrokeIds, showToast, updateActivePage })(...args);
 
   // ========================================================================
   // MAGNETIC PENDULUM & INCLINE ASSEMBLY (Hand-Drawn Pencil + Shapes First!)
@@ -13469,62 +7287,8 @@ export default function App() {
   // 3) attachBlockToInclineForSim: Snaps a rectangle/body onto an inclined plane & activates Incline Sim!
   // 4) registerOrActivateForceSimFromLasso: Classifies Lasso-selected strokes into Analysis, Synthesis, Pendulum, or Incline!
   // ========================================================================
-  const snapAndAttachRodToSupport = (
-    rodStrokeId: string,
-    supportStrokeId: string,
-    fixedEnd: 'start' | 'end',
-    snapPt: { x: number; y: number }
-  ) => {
-    setSelectedStrokeIds([]);
-    setActiveNodeStrokeId(null);
-    updateActivePage((page) => {
-      const rodSt = page.strokes.find((s) => s.id === rodStrokeId);
-      const supSt = page.strokes.find((s) => s.id === supportStrokeId);
-      if (!rodSt || !supSt || rodSt.points.length < 2) return page;
-      const p0 = rodSt.points[0];
-      const p1 = rodSt.points[rodSt.points.length - 1];
-      const fixedPt = fixedEnd === 'start' ? p0 : p1;
-      const dx = snapPt.x - fixedPt.x;
-      const dy = snapPt.y - fixedPt.y;
-      const nextPts =
-        fixedEnd === 'start'
-          ? [
-              { x: snapPt.x, y: snapPt.y, pressure: 0.7 },
-              {
-                x: p1.x + dx,
-                y: p1.y + dy,
-                cx: (snapPt.x + p1.x + dx) / 2,
-                cy: (snapPt.y + p1.y + dy) / 2,
-                pressure: 0.7,
-              },
-            ]
-          : [
-              { x: p0.x + dx, y: p0.y + dy, pressure: 0.7 },
-              {
-                x: snapPt.x,
-                y: snapPt.y,
-                cx: (p0.x + dx + snapPt.x) / 2,
-                cy: (p0.y + dy + snapPt.y) / 2,
-                pressure: 0.7,
-              },
-            ];
-      return {
-        ...page,
-        strokes: page.strokes.map((st) =>
-          st.id === rodStrokeId
-            ? {
-                ...st,
-                isShape: true,
-                shapeType: 'line',
-                points: nextPts,
-                rodSupport: { supportStrokeId, fixedEnd },
-              }
-            : st
-        ),
-      };
-    }, true);
-    showToast('🧲 Το νήμα αγκιστρώθηκε στο ταβάνι! Κολλήστε σφαιρίδιο στην κάτω άκρη για Εκκρεμές.');
-  };
+  const snapAndAttachRodToSupport = (...args: Parameters<ReturnType<typeof createSnapAndAttachRodToSupport>>) =>
+    createSnapAndAttachRodToSupport({ setActiveNodeStrokeId, setSelectedStrokeIds, showToast, updateActivePage })(...args);
 
   const attachBobToRodForPendulum = (...args: Parameters<ReturnType<typeof createAttachBobToRodForPendulum>>) =>
     createAttachBobToRodForPendulum({ getNextDefaultForceSimName, getStrokeBounds, getValidForceSims, pendulumPhysRef, setActiveNodeStrokeId, setForceSimSubTab, setSelectedStrokeIds, showToast, updateActivePage })(...args);
@@ -13604,50 +7368,8 @@ export default function App() {
     });
   };
 
-  const toggleHeatStopwatch = () => {
-    setShowHeatStopwatch((prev) => {
-      const next = !prev;
-      if (next) {
-        setHeatStopwatchRunning(heatSim.activeHeatSim?.isRunning ?? false);
-        if (heatSim.activeHeatSim?.elapsedSec) {
-          setHeatStopwatchElapsedMs(Math.round(heatSim.activeHeatSim.elapsedSec * 1000));
-        }
-        if (!hasUserCustomizedHeatStopwatchRef.current) {
-          let simEl: HTMLElement | null = null;
-          if (typeof document !== 'undefined') {
-            simEl = document.querySelector('[data-popover-panel="simulation"]');
-          }
-          const simRect = simEl?.getBoundingClientRect();
-          const simW = simRect ? Math.round(simRect.width) : 304;
-          const simLeft = simRect ? Math.round(simRect.left) : simPanelPos.x;
-          const simBottom = simRect ? Math.round(simRect.bottom) : simPanelPos.y + 430;
-          // Offset slightly if pendulum stopwatch is already open so both can be seen simultaneously
-          const offsetY = showPendulumStopwatch ? 160 : 12;
-          const targetY = Math.max(16, Math.min(window.innerHeight - 200, simBottom + offsetY));
-          setHeatStopwatchWidth(simW);
-          setHeatStopwatchPos({ x: simLeft, y: targetY });
-        } else {
-          setHeatStopwatchPos((cur) => {
-            if (
-              cur.x > window.innerWidth - 60 ||
-              cur.y > window.innerHeight - 60 ||
-              cur.x < 10
-            ) {
-              return {
-                x: Math.max(10, Math.min(window.innerWidth - heatStopwatchWidth - 10, cur.x)),
-                y: Math.max(10, Math.min(window.innerHeight - 120, cur.y)),
-              };
-            }
-            return cur;
-          });
-        }
-      } else {
-        setHeatStopwatchRunning(false);
-        heatSim.pauseHeatingAndSim();
-      }
-      return next;
-    });
-  };
+  const toggleHeatStopwatch = (...args: Parameters<ReturnType<typeof createToggleHeatStopwatch>>) =>
+    createToggleHeatStopwatch({ hasUserCustomizedHeatStopwatchRef, heatSim, heatStopwatchWidth, setHeatStopwatchElapsedMs, setHeatStopwatchPos, setHeatStopwatchRunning, setHeatStopwatchWidth, setShowHeatStopwatch, showPendulumStopwatch, simPanelPos })(...args);
 
   const handleForceSimAction = (sim: ForceSimConfig | null, action: string) => {
     runLazyForceSimAction(sim, action, {
@@ -13717,145 +7439,14 @@ export default function App() {
   );
 
   const computeReactionBondsForAtomSim = useCallback(
-    (
-      atoms: AtomNode[]
-    ): {
-      nextAtoms: AtomNode[];
-      nextBonds: AtomBond[];
-      equationText: string;
-    } => {
-      if (atoms.length < 2) {
-        const el = getPeriodicElementByZ(atoms[0]?.z || 2);
-        return {
-          nextAtoms: atoms.map((a) => ({ ...a, extraElectrons: 0 })),
-          nextBonds: [],
-          equationText: el.symbol,
-        };
-      }
-      const sorted = [...atoms].sort((a, b) => a.x - b.x);
-      const inferred = inferReactionFromCanvasAtoms(sorted.map((a) => a.z));
-      // Αντιστοίχιση των θέσεων του inferred.atomZList με τα πραγματικά AtomNode (ώστε π.χ. C, O, O να συνδεθεί σωστά ως O=C=O)
-      const usedIds = new Set<string>();
-      const mappedAtoms: AtomNode[] = [];
-      for (const targetZ of inferred.atomZList) {
-        const match =
-          sorted.find((a) => a.z === targetZ && !usedIds.has(a.id)) ||
-          sorted.find((a) => !usedIds.has(a.id)) ||
-          sorted[0];
-        if (match) {
-          usedIds.add(match.id);
-          mappedAtoms.push(match);
-        }
-      }
-      while (mappedAtoms.length < sorted.length) {
-        const rem = sorted.find((a) => !usedIds.has(a.id));
-        if (!rem) break;
-        usedIds.add(rem.id);
-        mappedAtoms.push(rem);
-      }
-
-      const extraMap = new Map<string, number>();
-      const nextBonds: AtomBond[] = [];
-      const ts = Date.now();
-
-      inferred.transfers.forEach((tr, idx) => {
-        const fromAt = mappedAtoms[tr.fromAtomIdx];
-        const toAt = mappedAtoms[tr.toAtomIdx];
-        if (fromAt && toAt && fromAt.id !== toAt.id) {
-          nextBonds.push({
-            id: `abond-${ts}-ion-${idx}`,
-            kind: 'ionic',
-            fromAtomId: fromAt.id,
-            toAtomId: toAt.id,
-            count: tr.count,
-          });
-          extraMap.set(fromAt.id, (extraMap.get(fromAt.id) || 0) - tr.count);
-          extraMap.set(toAt.id, (extraMap.get(toAt.id) || 0) + tr.count);
-        }
-      });
-
-      inferred.sharedPairs.forEach((sp, idx) => {
-        const atA = mappedAtoms[sp.atomAIdx];
-        const atB = mappedAtoms[sp.atomBIdx];
-        if (atA && atB && atA.id !== atB.id) {
-          nextBonds.push({
-            id: `abond-${ts}-cov-${idx}`,
-            kind: 'covalent',
-            fromAtomId: atA.id,
-            toAtomId: atB.id,
-            count: sp.pairsCount,
-          });
-        }
-      });
-
-      // Αν έχουμε 3 άτομα (π.χ. CO2 ή H2O ή MgCl2) και το κεντρικό άτομο δεν είναι στη μέση οριζόντια, τακτοποίησέ τα ομαλά
-      let arrangedAtoms = atoms.map((a) => ({
-        ...a,
-        extraElectrons: extraMap.get(a.id) || 0,
-      }));
-      if (mappedAtoms.length === 3 && mappedAtoms[0].z === mappedAtoms[2].z && mappedAtoms[1].z !== mappedAtoms[0].z) {
-        const xs = [...atoms.map((a) => a.x)].sort((x1, x2) => x1 - x2);
-        const avgY = atoms.reduce((acc, a) => acc + a.y, 0) / atoms.length;
-        const posById = new Map<string, { x: number; y: number }>();
-        posById.set(mappedAtoms[0].id, { x: xs[0], y: avgY });
-        posById.set(mappedAtoms[1].id, { x: xs[1], y: avgY });
-        posById.set(mappedAtoms[2].id, { x: xs[2], y: avgY });
-        arrangedAtoms = arrangedAtoms.map((a) => {
-          const p = posById.get(a.id);
-          return p ? { ...a, x: p.x, y: p.y } : a;
-        });
-      }
-
-      return {
-        nextAtoms: normalizeCovalentAtomPositions(arrangedAtoms, nextBonds),
-        nextBonds,
-        equationText: inferred.equationDisplay,
-      };
-    },
+    (...args: Parameters<ReturnType<typeof createComputeReactionBondsForAtomSim>>) =>
+      createComputeReactionBondsForAtomSim({  })(...args),
     []
   );
 
   const triggerAtomReactionAnimation = useCallback(
-    (simId: string, durationMs = 2000) => {
-      // Αν δεν υπάρχουν ακόμα δεσμοί και έχουμε >=2 άτομα, υπολόγισε αυτόματα τους δεσμούς ώστε το 2s animation να μετακινήσει τα ηλεκτρόνια!
-      updateActivePage((page) => {
-        const targetSim = (page.atomSims || []).find((s) => s.id === simId);
-        if (!targetSim || targetSim.atoms.length < 2) return page;
-        if ((targetSim.bonds || []).length > 0) {
-          return {
-            ...page,
-            atomSims: (page.atomSims || []).map((s) =>
-              s.id === simId ? { ...s, showReactionEquation: true } : s
-            ),
-          };
-        }
-        const { nextAtoms, nextBonds, equationText } = computeReactionBondsForAtomSim(
-          targetSim.atoms
-        );
-        return {
-          ...page,
-          atomSims: (page.atomSims || []).map((s) =>
-            s.id === simId
-              ? {
-                  ...s,
-                  atoms: nextAtoms,
-                  bonds: nextBonds,
-                  showReactionEquation: true,
-                  reactionEquationText: s.reactionEquationText || equationText,
-                }
-              : s
-          ),
-        };
-      }, false);
-
-      const nextAnim = {
-        simId,
-        startTime: performance.now(),
-        durationMs,
-      };
-      atomReactionAnimRef.current = nextAnim;
-      setAtomReactionAnim(nextAnim);
-    },
+    (...args: Parameters<ReturnType<typeof createTriggerAtomReactionAnimation>>) =>
+      createTriggerAtomReactionAnimation({ atomReactionAnimRef, computeReactionBondsForAtomSim, setAtomReactionAnim, updateActivePage })(...args),
     [computeReactionBondsForAtomSim, updateActivePage]
   );
 
@@ -13886,104 +7477,8 @@ export default function App() {
   );
 
   const bondAtomsByElectronDrag = useCallback(
-    (simId: string, fromAtomId: string, toAtomId: string) => {
-      if (fromAtomId === toAtomId) return;
-      updateActivePage((page) => {
-        const targetSim = (page.atomSims || []).find((s) => s.id === simId);
-        if (!targetSim) return page;
-        const fromAtom = targetSim.atoms.find((a) => a.id === fromAtomId);
-        const toAtom = targetSim.atoms.find((a) => a.id === toAtomId);
-        if (!fromAtom || !toAtom) return page;
-
-        const elFrom = getPeriodicElementByZ(fromAtom.z);
-        const elTo = getPeriodicElementByZ(toAtom.z);
-        const isIonic =
-          (elFrom.category === 'metal' && elTo.category !== 'metal') ||
-          (elTo.category === 'metal' && elFrom.category !== 'metal');
-
-        const curBonds = [...(targetSim.bonds || [])];
-        let nextAtoms = [...targetSim.atoms];
-        const ts = Date.now();
-
-        if (isIonic) {
-          // Μεταφορά ηλεκτρονίου (Ετεροπολικός δεσμός)
-          const donor = elFrom.category === 'metal' ? fromAtom : toAtom;
-          const acceptor = donor.id === fromAtom.id ? toAtom : fromAtom;
-          const donorEl = getPeriodicElementByZ(donor.z);
-          const donorValence =
-            (donorEl.shells[donorEl.shells.length - 1] || 1) +
-            (donor.extraElectrons || 0);
-          if (donorValence <= 0) return page;
-
-          const existingIdx = curBonds.findIndex(
-            (b) =>
-              b.kind === 'ionic' &&
-              b.fromAtomId === donor.id &&
-              b.toAtomId === acceptor.id
-          );
-          if (existingIdx >= 0) {
-            curBonds[existingIdx] = {
-              ...curBonds[existingIdx],
-              count: Math.min(3, curBonds[existingIdx].count + 1),
-            };
-          } else {
-            curBonds.push({
-              id: `abond-${ts}`,
-              kind: 'ionic',
-              fromAtomId: donor.id,
-              toAtomId: acceptor.id,
-              count: 1,
-            });
-          }
-          nextAtoms = nextAtoms.map((a) => {
-            if (a.id === donor.id)
-              return { ...a, extraElectrons: (a.extraElectrons || 0) - 1 };
-            if (a.id === acceptor.id)
-              return { ...a, extraElectrons: (a.extraElectrons || 0) + 1 };
-            return a;
-          });
-        } else {
-          // Αμοιβαία συνεισφορά ζεύγους ηλεκτρονίων (Ομοιοπολικός δεσμός)
-          const existingIdx = curBonds.findIndex(
-            (b) =>
-              b.kind === 'covalent' &&
-              ((b.fromAtomId === fromAtomId && b.toAtomId === toAtomId) ||
-                (b.fromAtomId === toAtomId && b.toAtomId === fromAtomId))
-          );
-          if (existingIdx >= 0) {
-            curBonds[existingIdx] = {
-              ...curBonds[existingIdx],
-              count: curBonds[existingIdx].count >= 3 ? 1 : curBonds[existingIdx].count + 1,
-            };
-          } else {
-            curBonds.push({
-              id: `abond-${ts}`,
-              kind: 'covalent',
-              fromAtomId,
-              toAtomId,
-              count: 1,
-            });
-          }
-        }
-
-        const normalizedNextAtoms = normalizeCovalentAtomPositions(nextAtoms, curBonds);
-        const inferred = inferReactionFromCanvasAtoms(normalizedNextAtoms.map((a) => a.z));
-        return {
-          ...page,
-          atomSims: (page.atomSims || []).map((s) =>
-            s.id === simId
-              ? {
-                  ...s,
-                  atoms: normalizedNextAtoms,
-                  bonds: curBonds,
-                  showReactionEquation: true,
-                  reactionEquationText: s.reactionEquationText || inferred.equationDisplay,
-                }
-              : s
-          ),
-        };
-      });
-    },
+    (...args: Parameters<ReturnType<typeof createBondAtomsByElectronDrag>>) =>
+      createBondAtomsByElectronDrag({ updateActivePage })(...args),
     [updateActivePage]
   );
 
@@ -14009,62 +7504,8 @@ export default function App() {
   );
 
   const scrollToSpringSim = useCallback(
-    (targetPageIdx: number, sim: SpringSimConfig) => {
-      const clampedIdx = Math.max(0, Math.min(activeNotebook.pages.length - 1, targetPageIdx));
-      const targetPage = activeNotebook.pages[clampedIdx];
-      if (!targetPage) return;
-
-      setActivePageIndex(clampedIdx);
-      activeDrawingPageIndexRef.current = clampedIdx;
-
-      const pageTopY = getPageTopOffset(clampedIdx);
-      const idSet = new Set(
-        [sim.eqSpringStrokeId, sim.massStrokeId, sim.naturalSpringStrokeId, sim.supportStrokeId].filter(
-          Boolean
-        ) as string[]
-      );
-      let minY = Infinity;
-      let maxY = -Infinity;
-      for (const s of targetPage.strokes) {
-        if (!idSet.has(s.id)) continue;
-        for (const p of s.points) {
-          if (p.y < minY) minY = p.y;
-          if (p.y > maxY) maxY = p.y;
-        }
-      }
-      const simCenterY = Number.isFinite(minY)
-        ? (minY + maxY) / 2
-        : getPageLogicalHeight(targetPage) * 0.45;
-      const docTargetY = pageTopY + simCenterY;
-      const wsHeight = workspaceRef.current?.clientHeight || window.innerHeight || 820;
-      const targetPanY = Math.min(40, Math.round(wsHeight * 0.44 - docTargetY * zoomRef.current));
-      const startPanY = panRef.current.y;
-
-      if (simScrollAnimRef.current !== null) {
-        cancelAnimationFrame(simScrollAnimRef.current);
-        simScrollAnimRef.current = null;
-      }
-
-      if (Math.abs(targetPanY - startPanY) < 2) {
-        applyPaperTransformDirect(zoomRef.current, 0, targetPanY, true);
-        return;
-      }
-
-      const startTime = performance.now();
-      const duration = 420;
-      const step = (now: number) => {
-        const t = Math.min(1, (now - startTime) / duration);
-        const ease = 1 - Math.pow(1 - t, 3);
-        const curPanY = startPanY + (targetPanY - startPanY) * ease;
-        applyPaperTransformDirect(zoomRef.current, 0, curPanY, t >= 1);
-        if (t < 1) {
-          simScrollAnimRef.current = requestAnimationFrame(step);
-        } else {
-          simScrollAnimRef.current = null;
-        }
-      };
-      simScrollAnimRef.current = requestAnimationFrame(step);
-    },
+    (...args: Parameters<ReturnType<typeof createScrollToSpringSim>>) =>
+      createScrollToSpringSim({ activeDrawingPageIndexRef, activeNotebook, applyPaperTransformDirect, getPageTopOffset, panRef, setActivePageIndex, simScrollAnimRef, workspaceRef, zoomRef })(...args),
     [activeNotebook.pages, getPageTopOffset, applyPaperTransformDirect]
   );
 
@@ -14087,124 +7528,14 @@ export default function App() {
   const pendingExternalSimScrollRef = useRef<ExternalSimJumpTarget | null>(null);
 
   const performScrollToSimOnActiveNotebook = useCallback(
-    (entry: ExternalSimJumpTarget) => {
-      const nb = activeNotebookLiveRef.current;
-      if (!nb || nb.id !== entry.notebookId) return;
-      const clampedIdx = Math.max(0, Math.min(nb.pages.length - 1, entry.pageIdx));
-      const targetPage = nb.pages[clampedIdx];
-      if (!targetPage) return;
-
-      setActivePageIndex(clampedIdx);
-      activeDrawingPageIndexRef.current = clampedIdx;
-      activePageIndexLiveRef.current = clampedIdx;
-
-      const pageTopY = getPageTopOffset(clampedIdx);
-      let minY = Infinity;
-      let maxY = -Infinity;
-      if (entry.strokeIds && entry.strokeIds.length > 0) {
-        const idSet = new Set(entry.strokeIds);
-        for (const s of targetPage.strokes) {
-          if (!idSet.has(s.id)) continue;
-          for (const p of s.points) {
-            if (p.y < minY) minY = p.y;
-            if (p.y > maxY) maxY = p.y;
-          }
-        }
-      }
-      const simCenterY = Number.isFinite(minY)
-        ? (minY + maxY) / 2
-        : typeof entry.centerY === 'number' && Number.isFinite(entry.centerY)
-        ? entry.centerY
-        : getPageLogicalHeight(targetPage) * 0.45;
-      const docTargetY = pageTopY + simCenterY;
-      const wsHeight = workspaceRef.current?.clientHeight || window.innerHeight || 820;
-      const targetPanY = Math.min(40, Math.round(wsHeight * 0.45 - docTargetY * zoomRef.current));
-      const startPanY = panRef.current.y;
-      const curPanX = panRef.current.x;
-
-      if (simScrollAnimRef.current !== null) {
-        cancelAnimationFrame(simScrollAnimRef.current);
-        simScrollAnimRef.current = null;
-      }
-      if (Math.abs(targetPanY - startPanY) < 3) {
-        applyPaperTransformDirect(zoomRef.current, curPanX, targetPanY, true, true);
-        return;
-      }
-      const startTime = performance.now();
-      const duration = 420;
-      const step = (now: number) => {
-        const t = Math.min(1, (now - startTime) / duration);
-        const ease = 1 - Math.pow(1 - t, 3);
-        const curPanY = startPanY + (targetPanY - startPanY) * ease;
-        applyPaperTransformDirect(zoomRef.current, curPanX, curPanY, t >= 1, t >= 1);
-        if (t < 1) {
-          simScrollAnimRef.current = requestAnimationFrame(step);
-        } else {
-          simScrollAnimRef.current = null;
-        }
-      };
-      simScrollAnimRef.current = requestAnimationFrame(step);
-    },
+    (...args: Parameters<ReturnType<typeof createPerformScrollToSimOnActiveNotebook>>) =>
+      createPerformScrollToSimOnActiveNotebook({ activeDrawingPageIndexRef, activeNotebookLiveRef, activePageIndexLiveRef, applyPaperTransformDirect, getPageTopOffset, panRef, setActivePageIndex, simScrollAnimRef, workspaceRef, zoomRef })(...args),
     [getPageTopOffset, applyPaperTransformDirect]
   );
 
   const jumpToExternalSim = useCallback(
-    (entry: ExternalSimJumpTarget) => {
-      const targetNb = notebooksRef.current.find((n) => n.id === entry.notebookId);
-      if (!targetNb) return;
-
-      // Activate the specific simulation on its page inside the target notebook
-      const nextNbs = notebooksRef.current.map((nb) => {
-        if (nb.id !== entry.notebookId) return nb;
-        return {
-          ...nb,
-          pages: nb.pages.map((p) => {
-            if (p.id !== entry.pageId) return p;
-            if (entry.category === 'circuits') return { ...p, activeCircuitSimId: entry.simId };
-            if (entry.category === 'springs') return { ...p, activeSpringSimId: entry.simId };
-            if (entry.category === 'forces') return { ...p, activeForceSimId: entry.simId };
-            if (entry.category === 'heat') return { ...p, activeHeatSimId: entry.simId };
-            if (entry.category === 'atoms') return { ...p, activeAtomSimId: entry.simId };
-            return p;
-          }),
-        };
-      });
-      notebooksRef.current = nextNbs;
-      const updatedTargetNb = nextNbs.find((n) => n.id === entry.notebookId);
-      if (updatedTargetNb) {
-        activeNotebookLiveRef.current = updatedTargetNb;
-      }
-      setNotebooks(nextNbs);
-      setSelectedStrokeIds([]);
-
-      if (entry.category === 'circuits') {
-        lastDetectedSimIdRef.current = entry.simId;
-        setSimCircuitSwitchClosed(Boolean(entry.switchClosed));
-      } else if (entry.category === 'forces' && entry.forceMode) {
-        setForceSimSubTab(entry.forceMode);
-      }
-
-      const isSameNotebook = activeNotebook.id === entry.notebookId;
-      setOpenNotebookIds((prev) =>
-        prev.includes(entry.notebookId) ? prev : [...prev, entry.notebookId]
-      );
-      setViewMode('editor');
-      setActiveNotebookId(entry.notebookId);
-      setActivePageIndex(entry.pageIdx);
-      activeDrawingPageIndexRef.current = entry.pageIdx;
-      activePageIndexLiveRef.current = entry.pageIdx;
-
-      if (isSameNotebook) {
-        window.requestAnimationFrame(() => {
-          performScrollToSimOnActiveNotebook(entry);
-        });
-      } else {
-        pendingExternalSimScrollRef.current = entry;
-      }
-      showToast(
-        `📂 Άνοιγμα: ${entry.notebookFolder || 'Γενικά'} / ${entry.notebookTitle} (Σελ. ${entry.pageIdx + 1}) → ${entry.simName}`
-      );
-    },
+    (...args: Parameters<ReturnType<typeof createJumpToExternalSim>>) =>
+      createJumpToExternalSim({ activeDrawingPageIndexRef, activeNotebook, activeNotebookLiveRef, activePageIndexLiveRef, lastDetectedSimIdRef, notebooksRef, pendingExternalSimScrollRef, performScrollToSimOnActiveNotebook, setActiveNotebookId, setActivePageIndex, setForceSimSubTab, setNotebooks, setOpenNotebookIds, setSelectedStrokeIds, setSimCircuitSwitchClosed, setViewMode, showToast })(...args),
     [activeNotebook.id, performScrollToSimOnActiveNotebook, showToast]
   );
 
@@ -14571,70 +7902,8 @@ export default function App() {
     return rows;
   };
 
-  const getCombinedHookeRowsForPage = (
-    page: NotePage,
-    activeSim: SpringSimConfig
-  ): HookeMeasurementRow[] => {
-    const oneMmPx = 4.6;
-    const pW = getPageLogicalWidth(page);
-    const allSims = getValidSpringSims(page);
-    const plottedSet = new Set<number>(activeSim.hookePlottedWeights || []);
-    for (const sm of allSims) {
-      for (const w of sm.hookePlottedWeights || []) {
-        plottedSet.add(w);
-      }
-    }
-
-    const byWeight = new Map<number, HookeMeasurementRow>();
-    const allSprings = page.strokes.filter((s) => s.shapeType === 'spring');
-
-    for (const sp of allSprings) {
-      const ptr = page.strokes.find(
-        (s) => s.attachedToSpringId === sp.id && s.points.length >= 2
-      );
-      if (!ptr) continue;
-      const readout = computeRulerPointerReadout(ptr, 0, 0, pW, page);
-      if (!readout) continue;
-
-      const spInfo = getSpringTerminalsAndWidthVec(sp);
-      const sm = allSims.find((m) => m.eqSpringStrokeId === sp.id);
-      const ptrColor = ptr.color || '#dc2626';
-
-      if (sm) {
-        const chainCount = getWeightChainIds(page, sm.massStrokeId).length;
-        const forceN = chainCount * 1.0;
-        const smL0Mm = Math.round(sm.naturalLengthPx / oneMmPx);
-        const smDeltaLMm = Math.round(Math.abs(spInfo.length - sm.naturalLengthPx) / oneMmPx);
-        const smCurLMm = smL0Mm + smDeltaLMm;
-        byWeight.set(chainCount, {
-          id: `hm-live-${sp.id}-${chainCount}`,
-          weightsCount: chainCount,
-          forceN,
-          lengthMm: smCurLMm,
-          deltaLMm: smDeltaLMm,
-          plotted: plottedSet.has(chainCount),
-          springStrokeId: sp.id,
-          pointerColor: ptrColor,
-        });
-      } else {
-        const spLMm = Math.round(spInfo.length / oneMmPx);
-        byWeight.set(0, {
-          id: `hm-live-${sp.id}-0`,
-          weightsCount: 0,
-          forceN: 0,
-          lengthMm: spLMm,
-          deltaLMm: 0,
-          plotted: plottedSet.has(0),
-          springStrokeId: sp.id,
-          pointerColor: ptrColor,
-        });
-      }
-    }
-
-    return Array.from(byWeight.values()).sort(
-      (a, b) => a.weightsCount - b.weightsCount || a.deltaLMm - b.deltaLMm
-    );
-  };
+  const getCombinedHookeRowsForPage = (...args: Parameters<ReturnType<typeof createGetCombinedHookeRowsForPage>>) =>
+    createGetCombinedHookeRowsForPage({ computeRulerPointerReadout, getSpringTerminalsAndWidthVec, getValidSpringSims, getWeightChainIds })(...args);
 
   const applySpringSimParametersToStrokes = (...args: Parameters<ReturnType<typeof createApplySpringSimParametersToStrokes>>) =>
     createApplySpringSimParametersToStrokes({ buildSpringQuadCorners, computeEquilibriumLengthPx, getSpringTerminalsAndWidthVec, getStrokeBounds, getWeightChainIds, orientSpringWidthVec, scaleAndMoveMassStrokeToBox, syncAttachedPointersOnSpring, upsertHookeMeasurementRow })(...args);
@@ -14651,677 +7920,36 @@ export default function App() {
     }, recordUndo);
   };
 
-  const getReferenceNaturalLengthPxForSpring = (
-    page: NotePage,
-    springId: string,
-    fixedPt: { x: number; y: number },
-    freePt: { x: number; y: number },
-    fallbackNatLen: number
-  ): number => {
-    const dLen = Math.max(12, Math.hypot(freePt.x - fixedPt.x, freePt.y - fixedPt.y));
-    const uy = (freePt.y - fixedPt.y) / dLen;
-    if (uy <= 0.78) return fallbackNatLen;
-
-    const validSims = getValidSpringSims(page);
-    const simSpringIds = new Set<string>();
-    for (const sm of validSims) {
-      if (sm.eqSpringStrokeId) simSpringIds.add(sm.eqSpringStrokeId);
-      if (sm.naturalSpringStrokeId) simSpringIds.add(sm.naturalSpringStrokeId);
-    }
-
-    // 1. Prefer an unloaded vertical reference spring hanging from the same ceiling row (Φυσικό Μήκος = 0 cm)
-    let bestUnloadedFreeY: number | null = null;
-    let bestHasPtr = false;
-    let bestDistX = Infinity;
-
-    for (const s of page.strokes) {
-      if (s.shapeType !== 'spring' || s.id === springId || simSpringIds.has(s.id)) continue;
-      const uInfo = getSpringTerminalsAndWidthVec(s);
-      const uFixedEnd =
-        s.springSupport?.fixedEnd || (uInfo.startTerm.y <= uInfo.endTerm.y ? 'start' : 'end');
-      const uFixed = uFixedEnd === 'start' ? uInfo.startTerm : uInfo.endTerm;
-      const uFree = uFixedEnd === 'start' ? uInfo.endTerm : uInfo.startTerm;
-      const uLen = Math.max(12, uInfo.length);
-      const uUy = (uFree.y - uFixed.y) / uLen;
-      if (uUy <= 0.78) continue;
-      if (Math.abs(uFixed.y - fixedPt.y) > 32) continue;
-      const impliedNatLen = (uFree.y - fixedPt.y) / uy;
-      if (impliedNatLen < 30 || Math.abs(impliedNatLen - fallbackNatLen) > 42) continue;
-
-      const hasPtr = page.strokes.some((p) => p.attachedToSpringId === s.id);
-      const distX = Math.abs(uFixed.x - fixedPt.x);
-      if (
-        bestUnloadedFreeY === null ||
-        (hasPtr && !bestHasPtr) ||
-        (hasPtr === bestHasPtr && distX < bestDistX)
-      ) {
-        bestUnloadedFreeY = uFree.y;
-        bestHasPtr = hasPtr;
-        bestDistX = distX;
-      }
-    }
-
-    if (bestUnloadedFreeY !== null) {
-      return (bestUnloadedFreeY - fixedPt.y) / uy;
-    }
-
-    // 2. Otherwise, if multiple loaded Hooke springs hang from the same ceiling row, share a common y0 baseline
-    for (const sm of validSims) {
-      if (sm.showAmplitudeLines) continue;
-      const otherSp = page.strokes.find((s) => s.id === sm.eqSpringStrokeId);
-      if (!otherSp) continue;
-      const oInfo = getSpringTerminalsAndWidthVec(otherSp);
-      const oFixed = sm.fixedEnd === 'start' ? oInfo.startTerm : oInfo.endTerm;
-      const oFree = sm.fixedEnd === 'start' ? oInfo.endTerm : oInfo.startTerm;
-      const oLen = Math.max(12, oInfo.length);
-      const oUy = (oFree.y - oFixed.y) / oLen;
-      if (oUy <= 0.78) continue;
-      if (Math.abs(oFixed.y - fixedPt.y) > 32) continue;
-      const targetY0 = oFixed.y + oUy * sm.naturalLengthPx;
-      const impliedNatLen = (targetY0 - fixedPt.y) / uy;
-      if (impliedNatLen >= 30 && Math.abs(impliedNatLen - fallbackNatLen) <= 42) {
-        return impliedNatLen;
-      }
-    }
-
-    return fallbackNatLen;
-  };
+  const getReferenceNaturalLengthPxForSpring = (...args: Parameters<ReturnType<typeof createGetReferenceNaturalLengthPxForSpring>>) =>
+    createGetReferenceNaturalLengthPxForSpring({ getSpringTerminalsAndWidthVec, getValidSpringSims })(...args);
 
   // Automatically normalize any Hooke-mode springs and hooked-weights (25x48px) on the active page so 1, 2, 3, 4 weights (m = 0,1 kg, g = 10 m/s²)
   // stretch by exact 10 mm (1 cm = 46 px), 20 mm (2 cm = 92 px), 30 mm (3 cm = 138 px), 40 mm (4 cm = 184 px)!
-  useEffect(() => {
-    if (isSpringSimulating || springSettleAnim || isDrawingRef.current) return;
-    const sims = getValidSpringSims(activePage);
-    if (
-      sims.length === 0 &&
-      !activePage.strokes.some((s) => s.shapeType === 'hooked-weight')
-    ) {
-      return;
-    }
-    const hasOversizedHookedWeight = activePage.strokes.some((s) => {
-      if (s.shapeType !== 'hooked-weight') return false;
-      const b = getStrokeBounds(s);
-      return Math.abs(b.maxX - b.minX - 25) > 1.5 || Math.abs(b.maxY - b.minY - 48) > 1.5;
-    });
-    const needsSimSync = sims.some((sm) => {
-      if (sm.showAmplitudeLines) return false;
-      const eqSp = activePage.strokes.find((s) => s.id === sm.eqSpringStrokeId);
-      const massSt = activePage.strokes.find((s) => s.id === sm.massStrokeId);
-      if (!eqSp || !massSt) return false;
-      const chainCount = getWeightChainIds(activePage, sm.massStrokeId).length;
-      if (chainCount <= 0) return false;
-      const expectedMass = chainCount * 1.0;
-      const spInfo = getSpringTerminalsAndWidthVec(eqSp);
-      const fixedPt = sm.fixedEnd === 'start' ? spInfo.startTerm : spInfo.endTerm;
-      const freePt = sm.fixedEnd === 'start' ? spInfo.endTerm : spInfo.startTerm;
-      const dLen = Math.max(12, spInfo.length);
-      const ux = (freePt.x - fixedPt.x) / dLen;
-      const uy = (freePt.y - fixedPt.y) / dLen;
-      const refNatLen = getReferenceNaturalLengthPxForSpring(
-        activePage,
-        eqSp.id,
-        fixedPt,
-        freePt,
-        sm.naturalLengthPx
-      );
-      const expectedEqLen = computeEquilibriumLengthPx(
-        refNatLen,
-        ux,
-        uy,
-        expectedMass,
-        1.0
-      );
-      return (
-        Math.abs(spInfo.length - expectedEqLen) > 0.5 ||
-        Math.abs(sm.naturalLengthPx - refNatLen) > 0.5 ||
-        Math.abs(sm.mass - expectedMass) > 0.01 ||
-        Math.abs(sm.stiffness - 1.0) > 0.01
-      );
-    });
+  useEffect(() => runAppEffect_22({ activePage, applySpringSimParametersToStrokes, computeEquilibriumLengthPx, getReferenceNaturalLengthPxForSpring, getSpringTerminalsAndWidthVec, getStrokeBounds, getValidSpringSims, getWeightChainIds, isDrawingRef, isSpringSimulating, scaleAndMoveMassStrokeToBox, springSettleAnim, updateActivePage }), [activePage, isSpringSimulating, springSettleAnim, updateActivePage]);
 
-    if (!needsSimSync && !hasOversizedHookedWeight) return;
-
-    updateActivePage((page) => {
-      let curPage: NotePage = {
-        ...page,
-        strokes: page.strokes.map((s) => {
-          if (s.shapeType !== 'hooked-weight') return s;
-          const b = getStrokeBounds(s);
-          if (Math.abs(b.maxX - b.minX - 25) <= 1.5 && Math.abs(b.maxY - b.minY - 48) <= 1.5) {
-            return s;
-          }
-          return scaleAndMoveMassStrokeToBox(
-            s,
-            (b.minX + b.maxX) / 2,
-            (b.minY + b.maxY) / 2,
-            25,
-            48
-          );
-        }),
-      };
-      const curActiveId = page.activeSpringSimId;
-      for (const sm of getValidSpringSims(curPage)) {
-        if (sm.showAmplitudeLines) continue;
-        const eqSp = curPage.strokes.find((s) => s.id === sm.eqSpringStrokeId);
-        if (!eqSp) continue;
-        const chainCount = getWeightChainIds(curPage, sm.massStrokeId).length;
-        if (chainCount <= 0) continue;
-        const expectedMass = chainCount * 1.0;
-        const spInfo = getSpringTerminalsAndWidthVec(eqSp);
-        const fixedPt = sm.fixedEnd === 'start' ? spInfo.startTerm : spInfo.endTerm;
-        const freePt = sm.fixedEnd === 'start' ? spInfo.endTerm : spInfo.startTerm;
-        const refNatLen = getReferenceNaturalLengthPxForSpring(
-          curPage,
-          eqSp.id,
-          fixedPt,
-          freePt,
-          sm.naturalLengthPx
-        );
-        curPage = applySpringSimParametersToStrokes(curPage, {
-          ...sm,
-          naturalLengthPx: refNatLen,
-          baseMassWidthPx: 25,
-          baseMassHeightPx: 48,
-          mass: expectedMass,
-          stiffness: 1.0,
-        });
-      }
-      return {
-        ...curPage,
-        activeSpringSimId: curActiveId || curPage.activeSpringSimId,
-      };
-    }, false);
-  }, [activePage, isSpringSimulating, springSettleAnim, updateActivePage]);
-
-  const snapAndAttachSpringToSupport = (
-    springId: string,
-    supportId: string,
-    fixedEnd: 'start' | 'end',
-    attachPt: { x: number; y: number }
-  ) => {
-    setSelectedHookeSpringId(springId);
-    updateActivePage((page) => {
-      const sp = page.strokes.find((s) => s.id === springId);
-      const sup = page.strokes.find((s) => s.id === supportId);
-      if (!sp || !sup) return page;
-
-      const info = getSpringTerminalsAndWidthVec(sp);
-      const curFixed = fixedEnd === 'start' ? info.startTerm : info.endTerm;
-      const curFree = fixedEnd === 'start' ? info.endTerm : info.startTerm;
-      let ux = (curFree.x - curFixed.x) / info.length;
-      let uy = (curFree.y - curFixed.y) / info.length;
-
-      // If support is a straight line segment, check if spring is nearly perpendicular to it and align cleanly at 90°!
-      if (sup.points.length >= 2) {
-        const p0 = sup.points[0];
-        const p1 = sup.points[sup.points.length - 1];
-        const sdx = p1.x - p0.x;
-        const sdy = p1.y - p0.y;
-        const sLen = Math.hypot(sdx, sdy);
-        if (sLen >= 20) {
-          const tx = sdx / sLen;
-          const ty = sdy / sLen;
-          // Two unit normals to the support line
-          const n1x = -ty;
-          const n1y = tx;
-          const dot1 = ux * n1x + uy * n1y;
-          if (Math.abs(dot1) >= Math.cos((32 * Math.PI) / 180)) {
-            const sign = dot1 >= 0 ? 1 : -1;
-            ux = n1x * sign;
-            uy = n1y * sign;
-          }
-        }
-      }
-
-      const newFixed = { x: attachPt.x, y: attachPt.y };
-      const newFree = {
-        x: newFixed.x + ux * info.length,
-        y: newFixed.y + uy * info.length,
-      };
-      const newStart = fixedEnd === 'start' ? newFixed : newFree;
-      const newEnd = fixedEnd === 'start' ? newFree : newFixed;
-      const wVec = orientSpringWidthVec(ux, uy, info.springWidth, info.widthVec);
-      const nextCorners = buildSpringQuadCorners(newStart, newEnd, wVec);
-
-      const nextPageBase: NotePage = {
-        ...page,
-        strokes: syncAttachedPointersOnSpring(
-          page.strokes.map((s) =>
-            s.id === sp.id
-              ? {
-                  ...s,
-                  points: nextCorners,
-                  springSupport: { supportStrokeId: sup.id, fixedEnd },
-                }
-              : s
-          ),
-          sp.id,
-          newFree
-        ),
-      };
-      const existingSim = getValidSpringSims(nextPageBase).find(
-        (sm) => sm.eqSpringStrokeId === sp.id
-      );
-      if (existingSim) {
-        return applySpringSimParametersToStrokes(nextPageBase, {
-          ...existingSim,
-          supportStrokeId: sup.id,
-          fixedEnd,
-        });
-      }
-      return nextPageBase;
-    }, true);
-    showToast('🧲 Το ελατήριο συνδέθηκε μαγνητικά στη βάση στήριξης!');
-  };
+  const snapAndAttachSpringToSupport = (...args: Parameters<ReturnType<typeof createSnapAndAttachSpringToSupport>>) =>
+    createSnapAndAttachSpringToSupport({ applySpringSimParametersToStrokes, buildSpringQuadCorners, getSpringTerminalsAndWidthVec, getValidSpringSims, orientSpringWidthVec, setSelectedHookeSpringId, showToast, syncAttachedPointersOnSpring, updateActivePage })(...args);
 
   const attachMassToSpringAndCreateEquilibriumClone = (...args: Parameters<ReturnType<typeof createAttachMassToSpringAndCreateEquilibriumClone>>) =>
     createAttachMassToSpringAndCreateEquilibriumClone({ applySpringSimParametersToStrokes, buildSpringQuadCorners, computeEquilibriumLengthPx, getNextDefaultSpringSimName, getReferenceNaturalLengthPxForSpring, getSpringTerminalsAndWidthVec, getStrokeBounds, getValidSpringSims, getWeightChainIds, orientSpringWidthVec, scaleAndMoveMassStrokeToBox, setActiveNodeStrokeId, setSelectedHookeSpringId, setSelectedStrokeIds, setSpringSettleAnim, showToast, springSettleAnimRef, syncAttachedPointersOnSpring, updateActivePage, upsertHookeMeasurementRow })(...args);
 
-  const attachPointerToSpring = (springId: string, pointerId: string) => {
-    setSelectedStrokeIds([]);
-    setActiveNodeStrokeId(null);
-    setSelectedHookeSpringId(springId);
-    updateActivePage((page) => {
-      const sp = page.strokes.find((s) => s.id === springId);
-      const ptr = page.strokes.find((s) => s.id === pointerId);
-      if (!sp || !ptr || ptr.points.length < 2) return page;
+  const attachPointerToSpring = (...args: Parameters<ReturnType<typeof createAttachPointerToSpring>>) =>
+    createAttachPointerToSpring({ getSpringTerminalsAndWidthVec, getValidSpringSims, setActiveNodeStrokeId, setSelectedHookeSpringId, setSelectedStrokeIds, showToast, updateActivePage })(...args);
 
-      const info = getSpringTerminalsAndWidthVec(sp);
-      const existingSim = getValidSpringSims(page).find(
-        (sm) => sm.eqSpringStrokeId === sp.id || sm.naturalSpringStrokeId === sp.id
-      );
-      const fixedEnd = existingSim?.fixedEnd || sp.springSupport?.fixedEnd || 'start';
-      const freePt = fixedEnd === 'start' ? info.endTerm : info.startTerm;
-
-      let pts = ptr.points.map((p) => ({ ...p }));
-      const pFirst = pts[0];
-      const pLast = pts[pts.length - 1];
-      if (
-        ptr.shapeType !== 'spring-pointer' &&
-        Math.hypot(pLast.x - freePt.x, pLast.y - freePt.y) <
-          Math.hypot(pFirst.x - freePt.x, pFirst.y - freePt.y) - 8
-      ) {
-        pts = [...pts].reverse();
-      }
-      const dirX = pts[pts.length - 1].x >= pts[0].x ? 1 : -1;
-      const rawHorizSpan = Math.abs(pts[pts.length - 1].x - pts[0].x);
-      const ptrLen = rawHorizSpan >= 42 && rawHorizSpan <= 78 ? rawHorizSpan : 55;
-      const endX = freePt.x + dirX * ptrLen;
-      const shiftedPts: BezierPoint[] = [
-        { x: freePt.x, y: freePt.y, pressure: 0.7 },
-        {
-          x: endX,
-          y: freePt.y,
-          cx: (freePt.x + endX) / 2,
-          cy: freePt.y,
-          pressure: 0.7,
-        },
-      ];
-
-      const springPtrPalette = ['#dc2626', '#9333ea', '#16a34a', '#2563eb', '#ea580c'];
-      const usedPtrColors = new Set(
-        page.strokes
-          .filter((s) => s.id !== ptr.id && Boolean(s.attachedToSpringId) && s.color)
-          .map((s) => s.color.toLowerCase())
-      );
-      const curColLower = (ptr.color || '').toLowerCase();
-      const isDefaultDarkColor =
-        !curColLower ||
-        curColLower === '#111827' ||
-        curColLower === '#000000' ||
-        curColLower === '#0f172a' ||
-        curColLower === '#1e293b' ||
-        curColLower === '#334155';
-      const nextPtrColor =
-        !isDefaultDarkColor && !usedPtrColors.has(curColLower)
-          ? ptr.color
-          : springPtrPalette.find((c) => !usedPtrColors.has(c.toLowerCase())) ||
-            springPtrPalette[usedPtrColors.size % springPtrPalette.length];
-
-      return {
-        ...page,
-        activeSpringSimId: existingSim ? existingSim.id : page.activeSpringSimId,
-        strokes: page.strokes.map((s) =>
-          s.id === ptr.id
-            ? {
-                ...s,
-                shapeType: 'spring-pointer',
-                color: nextPtrColor,
-                arrowEnd: true,
-                attachedToSpringId: sp.id,
-                points: shiftedPts,
-              }
-            : s
-        ),
-      };
-    }, true);
-    showToast('📍 Ο δείκτης συνδέθηκε στο ελατήριο!');
-  };
-
-  const getEffectiveRulerGeometry = (
-    rState: PageRulerState,
-    pW: number,
-    pH: number
-  ): {
-    userLength: number;
-    effectiveRulerW: number;
-    maxLenToPageEdge: number;
-    rulerH: number;
-    originX: number;
-    originY: number;
-    centerX: number;
-    centerY: number;
-    cosA: number;
-    sinA: number;
-  } => {
-    const defaultLen = Math.round(pW * 0.8);
-    const userLength = Math.max(69, Math.min(Math.max(pW, pH), rState.lengthPx ?? defaultLen));
-    const rulerH = 54;
-    const rad = (rState.angle * Math.PI) / 180;
-    const cosA = Math.cos(rad);
-    const sinA = Math.sin(rad);
-    const EDGE_PAD = 0; // Allow the ruler's 0-end & far-end to sit flush right at the page edge without spilling outside
-    const marginX = Math.abs(sinA) * (rulerH / 2) + EDGE_PAD;
-    const marginY = Math.abs(cosA) * (rulerH / 2) + EDGE_PAD;
-
-    const rawOriginX = rState.x - (userLength / 2) * cosA;
-    const rawOriginY = rState.y - (userLength / 2) * sinA;
-    const originX = Math.max(marginX, Math.min(pW - marginX, rawOriginX));
-    const originY = Math.max(marginY, Math.min(pH - marginY, rawOriginY));
-
-    let maxLenToPageEdge = Math.max(pW, pH) * 1.5;
-    if (cosA > 1e-4) {
-      maxLenToPageEdge = Math.min(maxLenToPageEdge, (pW - marginX - originX) / cosA);
-    } else if (cosA < -1e-4) {
-      maxLenToPageEdge = Math.min(maxLenToPageEdge, (marginX - originX) / cosA);
-    }
-    if (sinA > 1e-4) {
-      maxLenToPageEdge = Math.min(maxLenToPageEdge, (pH - marginY - originY) / sinA);
-    } else if (sinA < -1e-4) {
-      maxLenToPageEdge = Math.min(maxLenToPageEdge, (marginY - originY) / sinA);
-    }
-    maxLenToPageEdge = Math.max(69, Math.floor(maxLenToPageEdge));
-
-    const effectiveRulerW = Math.max(69, Math.min(userLength, maxLenToPageEdge));
-    const centerX = originX + (effectiveRulerW / 2) * cosA;
-    const centerY = originY + (effectiveRulerW / 2) * sinA;
-
-    return {
-      userLength,
-      effectiveRulerW,
-      maxLenToPageEdge,
-      rulerH,
-      originX,
-      originY,
-      centerX,
-      centerY,
-      cosA,
-      sinA,
-    };
-  };
+  const getEffectiveRulerGeometry = (...args: Parameters<ReturnType<typeof createGetEffectiveRulerGeometry>>) =>
+    createGetEffectiveRulerGeometry({  })(...args);
 
   const computeRulerPointerReadout = (...args: Parameters<ReturnType<typeof createComputeRulerPointerReadout>>) =>
     createComputeRulerPointerReadout({ DEFAULT_PAGE_RULER_STATE, activePage, getEffectiveRulerGeometry, rulersByPageId })(...args);
 
-  const syncRulerPointerDomReadout = (ptrStroke: StrokeObject, dispDx: number, dispDy: number) => {
-    const lineEl = document.querySelector(
-      `[data-ruler-ptr-line="${ptrStroke.id}"]`
-    ) as HTMLElement | null;
-    const badgeEl = document.querySelector(
-      `[data-ruler-ptr-badge="${ptrStroke.id}"]`
-    ) as HTMLElement | null;
-    const dashEl = document.querySelector(
-      `[data-ruler-ptr-dash="${ptrStroke.id}"]`
-    ) as HTMLElement | null;
-    if (!lineEl && !badgeEl && !dashEl) return;
-    const info = computeRulerPointerReadout(ptrStroke, dispDx, dispDy);
-    if (!info) {
-      if (lineEl) lineEl.style.display = 'none';
-      if (badgeEl) badgeEl.style.display = 'none';
-      if (dashEl) dashEl.style.display = 'none';
-      return;
-    }
-    if (lineEl) {
-      lineEl.style.display = 'block';
-      lineEl.style.left = `${info.clampedXPos}px`;
-      lineEl.style.backgroundColor = info.ptrColor;
-    }
-    if (badgeEl) {
-      badgeEl.style.display = 'flex';
-      badgeEl.style.left = `${info.badgeX}px`;
-      badgeEl.style.top = `${info.badgeY}px`;
-      badgeEl.style.color = info.ptrColor;
-      badgeEl.style.borderColor = info.ptrColor;
-      const arrSpan = badgeEl.querySelector('[data-ruler-ptr-arr="true"]') as HTMLElement | null;
-      if (arrSpan) {
-        arrSpan.style.color = info.ptrColor;
-      }
-      const valSpan = badgeEl.querySelector('[data-ruler-ptr-val="true"]');
-      if (valSpan) {
-        valSpan.textContent = info.cmStr;
-      }
-    }
-    if (dashEl) {
-      if (info.isLockedAtZero && info.dashLen > 1) {
-        dashEl.style.display = 'block';
-        dashEl.style.left = `${info.tipX}px`;
-        dashEl.style.top = `${info.tipY}px`;
-        dashEl.style.width = `${info.dashLen}px`;
-        dashEl.style.transform = `translateY(-50%) rotate(${info.dashAngleDeg}deg)`;
-        const svgEl = dashEl.querySelector('svg');
-        if (svgEl) {
-          svgEl.setAttribute('width', `${Math.max(1, info.dashLen)}`);
-        }
-        const svgLine = dashEl.querySelector('[data-ruler-ptr-dash-svgline="true"]');
-        if (svgLine) {
-          svgLine.setAttribute('x2', `${Math.max(1, info.dashLen)}`);
-          svgLine.setAttribute('stroke', info.ptrColor);
-        }
-      } else {
-        dashEl.style.display = 'none';
-      }
-    }
-  };
+  const syncRulerPointerDomReadout = (...args: Parameters<ReturnType<typeof createSyncRulerPointerDomReadout>>) =>
+    createSyncRulerPointerDomReadout({ computeRulerPointerReadout })(...args);
 
-  const attachWeightToWeightChain = (parentWeightId: string, childWeightId: string) => {
-    let didScheduleSettle = false;
-    setSelectedStrokeIds([]);
-    setActiveNodeStrokeId(null);
-    updateActivePage((page) => {
-      const parentSt = page.strokes.find((s) => s.id === parentWeightId);
-      const childSt = page.strokes.find((s) => s.id === childWeightId);
-      if (!parentSt || !childSt || parentSt.id === childSt.id) return page;
+  const attachWeightToWeightChain = (...args: Parameters<ReturnType<typeof createAttachWeightToWeightChain>>) =>
+    createAttachWeightToWeightChain({ applySpringSimParametersToStrokes, getSpringTerminalsAndWidthVec, getStrokeBounds, getValidSpringSims, getWeightChainIds, getWeightChainRootId, scaleAndMoveMassStrokeToBox, setActiveNodeStrokeId, setSelectedStrokeIds, setSpringSettleAnim, showToast, springSettleAnimRef, updateActivePage })(...args);
 
-      // Prevent circular attachment
-      const childSubChain = getWeightChainIds(page, childSt.id);
-      if (childSubChain.includes(parentSt.id)) return page;
-
-      const rootIdBefore = getWeightChainRootId(page, parentSt.id);
-      const attachedSimBefore = getValidSpringSims(page).find(
-        (sm) => sm.massStrokeId === rootIdBefore
-      );
-      let ux = 0;
-      let uy = 1;
-      if (attachedSimBefore) {
-        const eqSp = page.strokes.find((s) => s.id === attachedSimBefore.eqSpringStrokeId);
-        if (eqSp) {
-          const spInfo = getSpringTerminalsAndWidthVec(eqSp);
-          const fixedPt =
-            attachedSimBefore.fixedEnd === 'start' ? spInfo.startTerm : spInfo.endTerm;
-          const freePt =
-            attachedSimBefore.fixedEnd === 'start' ? spInfo.endTerm : spInfo.startTerm;
-          ux = (freePt.x - fixedPt.x) / spInfo.length;
-          uy = (freePt.y - fixedPt.y) / spInfo.length;
-        }
-      }
-      const halfSpanAlongAxis = (w: number, h: number) =>
-        Math.abs(ux) * (w / 2) + Math.abs(uy) * (h / 2);
-
-      const pb = getStrokeBounds(parentSt);
-      const pw = Math.max(14, pb.maxX - pb.minX);
-      const ph = Math.max(14, pb.maxY - pb.minY);
-      const parentCx = (pb.minX + pb.maxX) / 2;
-      const parentCy = (pb.minY + pb.maxY) / 2;
-      const parentHalfSpan = halfSpanAlongAxis(pw, ph);
-      let prevEndX = parentCx + ux * parentHalfSpan;
-      let prevEndY = parentCy + uy * parentHalfSpan;
-
-      const updatedMap = new Map<string, StrokeObject>();
-      for (let k = 0; k < childSubChain.length; k++) {
-        const subId = childSubChain[k];
-        const subSt = page.strokes.find((s) => s.id === subId);
-        if (!subSt) continue;
-        const sb = getStrokeBounds(subSt);
-        const sw = Math.max(14, sb.maxX - sb.minX);
-        const sh = Math.max(14, sb.maxY - sb.minY);
-        const subHalfSpan = halfSpanAlongAxis(sw, sh);
-        const hookOverlap = subSt.shapeType === 'hooked-weight' ? -4 : 0;
-        const targetCx = prevEndX + ux * (subHalfSpan + hookOverlap);
-        const targetCy = prevEndY + uy * (subHalfSpan + hookOverlap);
-        const movedSub = scaleAndMoveMassStrokeToBox(subSt, targetCx, targetCy, sw, sh);
-        updatedMap.set(subId, {
-          ...movedSub,
-          attachedToWeightId: k === 0 ? parentSt.id : subSt.attachedToWeightId,
-        });
-        prevEndX = targetCx + ux * subHalfSpan;
-        prevEndY = targetCy + uy * subHalfSpan;
-      }
-
-      const nextPage: NotePage = {
-        ...page,
-        strokes: page.strokes.map((s) => updatedMap.get(s.id) || s),
-      };
-
-      const rootId = getWeightChainRootId(nextPage, parentSt.id);
-      const fullChain = getWeightChainIds(nextPage, rootId);
-      const totalChainedCount = fullChain.length;
-
-      // Check if the root weight of this chain is attached to a SpringSimConfig!
-      const attachedSim = getValidSpringSims(nextPage).find((sm) => sm.massStrokeId === rootId);
-      if (attachedSim) {
-        const settledSimId = attachedSim.id;
-        let prevSpringLengthPx = 0;
-        const eqSp = nextPage.strokes.find((s) => s.id === attachedSim.eqSpringStrokeId);
-        if (eqSp) {
-          prevSpringLengthPx = getSpringTerminalsAndWidthVec(eqSp).length;
-        }
-        if (!didScheduleSettle) {
-          didScheduleSettle = true;
-          const nextAnim = {
-            simId: settledSimId,
-            startTime: performance.now(),
-            fromLengthPx: prevSpringLengthPx > 0 ? prevSpringLengthPx : undefined,
-          };
-          springSettleAnimRef.current = nextAnim;
-          queueMicrotask(() => {
-            setSpringSettleAnim(nextAnim);
-            showToast(
-              `🪝 Συνδέθηκαν ${totalChainedCount} βαρίδια σε σειρά (m = ${(totalChainedCount * 0.1).toFixed(1).replace('.', ',')} kg, W = Fελ = ${totalChainedCount} N)`
-            );
-          });
-        }
-        const updatedSim: SpringSimConfig = {
-          ...attachedSim,
-          mass: Math.max(1.0, fullChain.length * 1.0),
-        };
-        return applySpringSimParametersToStrokes(nextPage, updatedSim);
-      }
-
-      if (!didScheduleSettle) {
-        didScheduleSettle = true;
-        queueMicrotask(() => {
-          showToast(`🪝 Συνδέθηκαν ${totalChainedCount} βαρίδια σε σειρά!`);
-        });
-      }
-      return nextPage;
-    }, true);
-  };
-
-  const registerOrActivateSpringSimFromLasso = (): boolean => {
-    const rawSelSet = new Set(selectedStrokeIds);
-    const selStrokes = activePage.strokes.filter((s) => rawSelSet.has(s.id));
-    const springsInSel = selStrokes.filter((s) => s.shapeType === 'spring');
-    if (springsInSel.length === 0) {
-      showToast('🎯 Επιλέξτε με το Λάσο στο χαρτί το ελατήριο και το βαρίδιο και πατήστε «+ Νέο Ελατήριο»!');
-      return false;
-    }
-
-    // Check if any selected spring already belongs to a SpringSimConfig
-    const existing = getValidSpringSims(activePage).find((sm) =>
-      springsInSel.some(
-        (sp) => sp.id === sm.eqSpringStrokeId || sp.id === sm.naturalSpringStrokeId
-      )
-    );
-    if (existing) {
-      updateActivePage((page) => ({ ...page, activeSpringSimId: existing.id }), false);
-      setSelectedStrokeIds([]);
-      setSimActiveCategory('springs');
-      setShowSimulationPanel(true);
-      showToast(`🌀 Ενεργοποιήθηκε το ελατήριο "${existing.name}"!`);
-      return true;
-    }
-
-    // Look for a mass block strictly inside the user's Lasso selection
-    const sp = springsInSel[springsInSel.length - 1];
-    const info = getSpringTerminalsAndWidthVec(sp);
-    const massShapes = ['hooked-weight', 'rectangle', 'ellipse', 'circle', 'parallelogram', 'trapezoid', 'cuboid', 'sphere', 'shaded-cuboid', 'shaded-cylinder', 'shaded-sphere', 'shaded-pyramid'];
-    const mass = selStrokes.find((s) => s.id !== sp.id && massShapes.includes(s.shapeType || ''));
-    const pointerInSel = selStrokes.find(
-      (s) =>
-        s.id !== sp.id &&
-        (s.shapeType === 'spring-pointer' || s.shapeType === 'arrow' || Boolean(s.arrowEnd))
-    );
-
-    if (mass) {
-      pushUndoSnapshot(activePage);
-      withSuppressedUndo(() => attachMassToSpringAndCreateEquilibriumClone(sp.id, mass.id));
-      if (pointerInSel) {
-        withSuppressedUndo(() => attachPointerToSpring(sp.id, pointerInSel.id));
-      }
-      return true;
-    }
-
-    // If only a spring was selected without a mass block, create a clean grey mass block and attach it in ONE Undo step!
-    pushUndoSnapshot(activePage);
-    const fixedEnd: 'start' | 'end' = sp.springSupport?.fixedEnd || 'start';
-    const freePt = fixedEnd === 'start' ? info.endTerm : info.startTerm;
-    const fixedPt = fixedEnd === 'start' ? info.startTerm : info.endTerm;
-    const ux = (freePt.x - fixedPt.x) / info.length;
-    const uy = (freePt.y - fixedPt.y) / info.length;
-    const bw = 69;
-    const bh = 46;
-    const mCx = freePt.x + ux * (bw / 2);
-    const mCy = freePt.y + uy * (bh / 2);
-    const newMassId = `mass-auto-${Date.now()}`;
-    const newMassStroke: StrokeObject = {
-      id: newMassId,
-      tool: 'pen',
-      penType: 'ballpoint',
-      color: '#0f172a',
-      fillColor: '#cbd5e1',
-      fillStyle: 'solid',
-      fillTransparency: 45,
-      width: 2.0,
-      opacity: 1,
-      lineStyle: 'solid',
-      isShape: true,
-      shapeType: 'rectangle',
-      layerId: sp.layerId,
-      points: [
-        { x: mCx - bw / 2, y: mCy - bh / 2, pressure: 0.7 },
-        { x: mCx + bw / 2, y: mCy - bh / 2, pressure: 0.7 },
-        { x: mCx + bw / 2, y: mCy + bh / 2, pressure: 0.7 },
-        { x: mCx - bw / 2, y: mCy + bh / 2, pressure: 0.7 },
-        { x: mCx - bw / 2, y: mCy - bh / 2, pressure: 0.7 },
-      ],
-    };
-    updateActivePage((page) => ({ ...page, strokes: [...page.strokes, newMassStroke] }), false);
-    withSuppressedUndo(() => attachMassToSpringAndCreateEquilibriumClone(sp.id, newMassId));
-    if (pointerInSel) {
-      withSuppressedUndo(() => attachPointerToSpring(sp.id, pointerInSel.id));
-    }
-    return true;
-  };
+  const registerOrActivateSpringSimFromLasso = (...args: Parameters<ReturnType<typeof createRegisterOrActivateSpringSimFromLasso>>) =>
+    createRegisterOrActivateSpringSimFromLasso({ activePage, attachMassToSpringAndCreateEquilibriumClone, attachPointerToSpring, getSpringTerminalsAndWidthVec, getValidSpringSims, pushUndoSnapshot, selectedStrokeIds, setSelectedStrokeIds, setShowSimulationPanel, setSimActiveCategory, showToast, updateActivePage, withSuppressedUndo })(...args);
 
   const registerOrActivateSimFromLasso = (...args: Parameters<ReturnType<typeof createRegisterOrActivateSimFromLasso>>) =>
     createRegisterOrActivateSimFromLasso({ activePage, getNextDefaultSimName, handleStartCircuitCompletion, selectedStrokeIds, setActiveNodeStrokeId, setIsSimulating, setSelectedImageId, setSelectedImageIds, setSelectedStrokeIds, setShowSimulationPanel, setSimActiveCategory, setSimCircuitSwitchClosed, showSimulationPanel, showToast, simActiveCategory, simFlowDirection, simShowDarkWireTrack, simShowElectrons, simSpeedMultiplier, updateActivePage })(...args);
@@ -15329,58 +7957,8 @@ export default function App() {
   const [editingSimId, setEditingSimId] = useState<string | null>(null);
   const [editingSimName, setEditingSimName] = useState<string>('');
 
-  const evalCircuitProposalSpan = (
-    prop: NonNullable<typeof circuitProposal>,
-    span: NonNullable<typeof circuitProposal>['spans'][number]
-  ): { x1: number; y1: number; x2: number; y2: number } => {
-    if (span.kind === 'h-top') {
-      const x1 = span.fixedX1 !== undefined ? span.fixedX1 : prop.xLeft;
-      const x2 = span.fixedX2 !== undefined ? span.fixedX2 : prop.xRight;
-      const y1 = prop.yTop + (span.yOffset || 0);
-      const y2 = prop.yTop + (span.yOffset2 !== undefined ? span.yOffset2 : span.yOffset || 0);
-      return { x1, y1, x2, y2 };
-    }
-    if (span.kind === 'h-bot') {
-      const x1 = span.fixedX1 !== undefined ? span.fixedX1 : prop.xLeft;
-      const x2 = span.fixedX2 !== undefined ? span.fixedX2 : prop.xRight;
-      const y1 = prop.yBot + (span.yOffset || 0);
-      const y2 = prop.yBot + (span.yOffset2 !== undefined ? span.yOffset2 : span.yOffset || 0);
-      return { x1, y1, x2, y2 };
-    }
-    if (span.kind === 'v-left') {
-      const swYCenter = (prop.yTop + prop.yBot) / 2;
-      const swHalfGap = Math.min(21, Math.max(14, Math.abs(prop.yBot - prop.yTop) * 0.18));
-      const swYTop = Math.round(swYCenter - swHalfGap);
-      const swYBot = Math.round(swYCenter + swHalfGap);
-      if (span.id === 'v-left-top') {
-        const y1 = span.fixedY1 !== undefined ? span.fixedY1 : prop.yTop;
-        const y2 = span.fixedY2 !== undefined ? span.fixedY2 : swYTop;
-        return { x1: prop.xLeft, y1, x2: prop.xLeft, y2: Math.min(y2, swYTop) };
-      }
-      if (span.id === 'v-left-bot') {
-        const y1 = span.fixedY1 !== undefined ? span.fixedY1 : swYBot;
-        const y2 = span.fixedY2 !== undefined ? span.fixedY2 : prop.yBot;
-        return { x1: prop.xLeft, y1: Math.max(y1, swYBot), x2: prop.xLeft, y2 };
-      }
-      const y1 = span.fixedY1 !== undefined ? span.fixedY1 : prop.yTop;
-      const y2 = span.fixedY2 !== undefined ? span.fixedY2 : prop.yBot;
-      return { x1: prop.xLeft, y1, x2: prop.xLeft, y2 };
-    }
-    const y1 =
-      span.fixedY1 !== undefined
-        ? span.fixedY1
-        : prop.yTop + (prop.topRightYOffset || 0);
-    const y2 =
-      span.fixedY2 !== undefined
-        ? span.fixedY2
-        : prop.yBot + (prop.botRightYOffset || 0);
-    return {
-      x1: prop.xRight,
-      y1,
-      x2: prop.xRight,
-      y2,
-    };
-  };
+  const evalCircuitProposalSpan = (...args: Parameters<ReturnType<typeof createEvalCircuitProposalSpan>>) =>
+    createEvalCircuitProposalSpan({ circuitProposal })(...args);
 
   const {
     handleStartCircuitCompletion,
@@ -15424,63 +8002,8 @@ export default function App() {
     switchGreen: HTMLCanvasElement;
   } | null>(null);
 
-  const getCircuitGlowSprites = () => {
-    if (circuitGlowSpritesRef.current) return circuitGlowSpritesRef.current;
-    if (typeof document === 'undefined') return null;
-
-    const makeDotSprite = (fill: string, glow: string, r: number, blur: number, stroke?: string) => {
-      const logicalSize = 36;
-      const dpr = 2;
-      const c = document.createElement('canvas');
-      c.width = logicalSize * dpr;
-      c.height = logicalSize * dpr;
-      const sCtx = c.getContext('2d');
-      if (sCtx) {
-        sCtx.scale(dpr, dpr);
-        const mid = logicalSize / 2;
-        sCtx.save();
-        sCtx.fillStyle = fill;
-        sCtx.shadowColor = glow;
-        sCtx.shadowBlur = blur;
-        sCtx.beginPath();
-        sCtx.arc(mid, mid, r, 0, Math.PI * 2);
-        sCtx.fill();
-        sCtx.restore();
-        if (stroke) {
-          sCtx.strokeStyle = stroke;
-          sCtx.lineWidth = 1.6;
-          sCtx.beginPath();
-          sCtx.arc(mid, mid, r, 0, Math.PI * 2);
-          sCtx.stroke();
-        }
-      }
-      return c;
-    };
-
-    const haloCanvas = document.createElement('canvas');
-    haloCanvas.width = 128;
-    haloCanvas.height = 128;
-    const hCtx = haloCanvas.getContext('2d');
-    if (hCtx) {
-      const grad = hCtx.createRadialGradient(64, 64, 5, 64, 64, 64);
-      grad.addColorStop(0, 'rgba(254, 240, 138, 1)');
-      grad.addColorStop(0.45, 'rgba(250, 204, 21, 0.62)');
-      grad.addColorStop(1, 'rgba(250, 204, 21, 0)');
-      hCtx.fillStyle = grad;
-      hCtx.beginPath();
-      hCtx.arc(64, 64, 64, 0, Math.PI * 2);
-      hCtx.fill();
-    }
-
-    circuitGlowSpritesRef.current = {
-      electronGreen: makeDotSprite('#84cc16', '#4ade80', 4.8, 9),
-      electronCyan: makeDotSprite('#38bdf8', '#0ea5e9', 4.8, 9),
-      bulbHalo: haloCanvas,
-      switchRed: makeDotSprite('#ef4444', 'rgba(239, 68, 68, 0.55)', 6.4, 6, '#fecaca'),
-      switchGreen: makeDotSprite('#22c55e', 'rgba(34, 197, 94, 0.5)', 6.4, 6, '#bbf7d0'),
-    };
-    return circuitGlowSpritesRef.current;
-  };
+  const getCircuitGlowSprites = (...args: Parameters<ReturnType<typeof createGetCircuitGlowSprites>>) =>
+    createGetCircuitGlowSprites({ circuitGlowSpritesRef })(...args);
 
   const activePageLiveForSimRef = useRef<NotePage>(activePage);
   activePageLiveForSimRef.current = activePage;
@@ -15686,72 +8209,7 @@ export default function App() {
     simSpeedMultiplier,
   };
 
-  useEffect(() => {
-    if (typeof BroadcastChannel === 'undefined') return;
-    const ch = new BroadcastChannel('bestnotes_hdmi_live_v1');
-    hdmiChannelRef.current = ch;
-    if (!isCleanProjectorMode) {
-      ch.onmessage = (ev) => {
-        const d = ev.data;
-        if (d?.type === 'hdmi-ready') {
-          hasHdmiReceiverRef.current = true;
-          if (latestHdmiPayloadRef.current) {
-            ch.postMessage(latestHdmiPayloadRef.current);
-          }
-        } else if (d?.type === 'hdmi-bye') {
-          hasHdmiReceiverRef.current = false;
-        }
-      };
-      // Discover any already-open ?hdmi=1 projector window
-      ch.postMessage({ type: 'hdmi-ping' });
-    } else {
-      ch.onmessage = (ev) => {
-        const d = ev.data;
-        if (d?.type === 'hdmi-ping') {
-          ch.postMessage({ type: 'hdmi-ready' });
-          return;
-        }
-        if (d?.type === 'sync-state') {
-          if (d.activeNotebook && d.activeNotebook.id) {
-            setNotebooks((prev) => {
-              const exists = prev.some((n) => n.id === d.activeNotebook.id);
-              return exists
-                ? prev.map((n) => (n.id === d.activeNotebook.id ? d.activeNotebook : n))
-                : [d.activeNotebook, ...prev];
-            });
-          }
-          if (d.activeNotebookId) setActiveNotebookId(d.activeNotebookId);
-          if (typeof d.activePageIndex === 'number') setActivePageIndex(d.activePageIndex);
-          if (typeof d.isSimulating === 'boolean') setIsSimulating(d.isSimulating);
-          if (typeof d.simCircuitSwitchClosed === 'boolean') {
-            setSimCircuitSwitchClosed(d.simCircuitSwitchClosed);
-          }
-          if (typeof d.simShowElectrons === 'boolean') setSimShowElectrons(d.simShowElectrons);
-          if (d.simParticleStyle) setSimParticleStyle(d.simParticleStyle);
-          if (d.simFlowDirection) setSimFlowDirection(d.simFlowDirection);
-          if (typeof d.simShowDarkWireTrack === 'boolean') {
-            setSimShowDarkWireTrack(d.simShowDarkWireTrack);
-          }
-          if (typeof d.simSpeedMultiplier === 'number') {
-            setSimSpeedMultiplier(d.simSpeedMultiplier);
-          }
-          setViewMode('editor');
-        }
-      };
-      ch.postMessage({ type: 'hdmi-ready' });
-    }
-    return () => {
-      if (isCleanProjectorMode) {
-        try {
-          ch.postMessage({ type: 'hdmi-bye' });
-        } catch {
-          // ignore
-        }
-      }
-      hdmiChannelRef.current = null;
-      ch.close();
-    };
-  }, [isCleanProjectorMode]);
+  useEffect(() => runAppEffect_23({ hasHdmiReceiverRef, hdmiChannelRef, isCleanProjectorMode, latestHdmiPayloadRef, setActiveNotebookId, setActivePageIndex, setIsSimulating, setNotebooks, setSimCircuitSwitchClosed, setSimFlowDirection, setSimParticleStyle, setSimShowDarkWireTrack, setSimShowElectrons, setSimSpeedMultiplier, setViewMode }), [isCleanProjectorMode]);
 
   useEffect(() => {
     if (isCleanProjectorMode || !hasHdmiReceiverRef.current || !hdmiChannelRef.current) return;
@@ -16124,112 +8582,8 @@ export default function App() {
     createInsertNodeAtHoverPreview({ computeHoverAddNodePoint })(...args);
 
   // Find if the pointer is hovering over an existing node in Nodes ('direct-node') mode
-  const findHoveredNodeOnStroke = (
-    pt: { x: number; y: number },
-    target: StrokeObject,
-    hitRadius = 22
-  ): {
-    strokeId: string;
-    nodeIdx: number;
-    x: number;
-    y: number;
-    btnX: number;
-    btnY: number;
-    bezierBtnX: number;
-    bezierBtnY: number;
-  } | null => {
-    if (!target || isShapeWithoutNodes(target) || target.shapeType === 'stickman' || target.shapeType === 'stickman-3d') return null;
-
-    if (!target.isShape) {
-      const keyIndices = getValidFreehandKeyNodeIndices(target);
-      const isWeldedClosed =
-        target.points[0]?.twist === 999 &&
-        keyIndices.length >= 3 &&
-        distance(target.points[0], target.points[target.points.length - 1]) <= 8;
-      let bestK = -1;
-      let bestDist = hitRadius;
-      for (let k = 0; k < keyIndices.length; k++) {
-        if (isWeldedClosed && k === keyIndices.length - 1) continue;
-        const p = target.points[keyIndices[k]];
-        if (p) {
-          const d = distance(pt, p);
-          if (d < bestDist) {
-            bestDist = d;
-            bestK = k;
-          }
-        }
-      }
-      if (bestK >= 0) {
-        const p = target.points[keyIndices[bestK]];
-        const s = 1 / Math.max(0.85, zoomRef.current);
-        return {
-          strokeId: target.id,
-          nodeIdx: bestK,
-          x: p.x,
-          y: p.y,
-          btnX: p.x + 32 * s,
-          btnY: p.y - 30 * s,
-          bezierBtnX: p.x - 32 * s,
-          bezierBtnY: p.y - 30 * s,
-        };
-      }
-      return null;
-    }
-
-    const isThreePtCurve =
-      target.shapeType === 'parabola' ||
-      target.shapeType === 'hyperbola' ||
-      target.shapeType === 'arc';
-    const isClosedPoly =
-      ((target.shapeType === 'line' ||
-        target.shapeType === 'sine' ||
-        target.shapeType === 'cosine') &&
-        target.points.length >= 3 &&
-        target.points[0]?.twist === 999) ||
-      target.shapeType === 'rectangle' ||
-      target.shapeType === 'parallelogram' ||
-      target.shapeType === 'trapezoid' ||
-      target.shapeType === 'triangle' ||
-      target.shapeType === 'cuboid' ||
-      target.shapeType === 'cylinder' ||
-      target.shapeType === 'sphere' ||
-      target.shapeType === 'pyramid' ||
-      target.shapeType === 'resistor' ||
-      target.shapeType === 'spring';
-    const nodeCount = isThreePtCurve
-      ? Math.min(3, target.points.length)
-      : isClosedPoly
-      ? Math.max(1, target.points.length - 1)
-      : target.points.length;
-
-    let bestIdx = -1;
-    let bestDist = hitRadius;
-    for (let i = 0; i < nodeCount; i++) {
-      const p = target.points[i];
-      if (p) {
-        const d = distance(pt, p);
-        if (d < bestDist) {
-          bestDist = d;
-          bestIdx = i;
-        }
-      }
-    }
-    if (bestIdx >= 0) {
-      const p = target.points[bestIdx];
-      const s = 1 / Math.max(0.85, zoomRef.current);
-      return {
-        strokeId: target.id,
-        nodeIdx: bestIdx,
-        x: p.x,
-        y: p.y,
-        btnX: p.x + 32 * s,
-        btnY: p.y - 30 * s,
-        bezierBtnX: p.x - 32 * s,
-        bezierBtnY: p.y - 30 * s,
-      };
-    }
-    return null;
-  };
+  const findHoveredNodeOnStroke = (...args: Parameters<ReturnType<typeof createFindHoveredNodeOnStroke>>) =>
+    createFindHoveredNodeOnStroke({ getValidFreehandKeyNodeIndices, isShapeWithoutNodes, zoomRef })(...args);
 
   const drawRedNodeTrashOverlay = (delNode: {
     strokeId?: string;
@@ -16314,122 +8668,11 @@ export default function App() {
     };
   };
 
-  const getReferenceSnapBoxes = (
-    excludeStrokeIds: string[],
-    excludeImgIds: string[],
-    excludeTxtIds: string[] = [],
-    pageOverride?: NotePage
-  ) => {
-    const pageObj = pageOverride || activePage;
-    const visibleLayerIds = new Set(pageObj.layers.filter((l) => l.visible).map((l) => l.id));
-    const boxes: {
-      minX: number;
-      maxX: number;
-      minY: number;
-      maxY: number;
-      cx: number;
-      cy: number;
-      isText?: boolean;
-    }[] = [];
+  const getReferenceSnapBoxes = (...args: Parameters<ReturnType<typeof createGetReferenceSnapBoxes>>) =>
+    createGetReferenceSnapBoxes({ activePage, getStrokeBounds, getTextAlignmentBox })(...args);
 
-    for (const s of pageObj.strokes) {
-      if (excludeStrokeIds.includes(s.id) || !visibleLayerIds.has(s.layerId)) continue;
-      if (s.points.length < 2) continue;
-      const b = getStrokeBounds(s);
-      if (b.maxX - b.minX < 4 && b.maxY - b.minY < 4) continue;
-      boxes.push({
-        minX: b.minX,
-        maxX: b.maxX,
-        minY: b.minY,
-        maxY: b.maxY,
-        cx: (b.minX + b.maxX) / 2,
-        cy: (b.minY + b.maxY) / 2,
-      });
-    }
-
-    const pW = getPageLogicalWidth(pageObj);
-    const pH = getPageLogicalHeight(pageObj);
-    for (const im of pageObj.images || []) {
-      if (excludeImgIds.includes(im.id) || !visibleLayerIds.has(im.layerId)) continue;
-      // Skip full-page imported PDF sheets so we only snap to actual shapes/images on the canvas
-      if (im.width * im.height > pW * pH * 0.72) continue;
-      boxes.push({
-        minX: im.x,
-        maxX: im.x + im.width,
-        minY: im.y,
-        maxY: im.y + im.height,
-        cx: im.x + im.width / 2,
-        cy: im.y + im.height / 2,
-      });
-    }
-
-    for (const t of pageObj.texts || []) {
-      if (excludeTxtIds.includes(t.id) || !visibleLayerIds.has(t.layerId)) continue;
-      if (!(t.text || '').trim()) continue;
-      if (t.groupId?.startsWith('math-graph-grp-') || t.id.startsWith('math-graph-txt-')) continue;
-      const tb = getTextAlignmentBox(t);
-      if (tb.maxX - tb.minX < 2 || tb.maxY - tb.minY < 2) continue;
-      boxes.push({
-        ...tb,
-        isText: true,
-      });
-    }
-
-    return boxes;
-  };
-
-  const getSelectionCombinedBox = (
-    strokeIds: string[],
-    imgIds: string[],
-    offsetX = 0,
-    offsetY = 0,
-    txtIds: string[] = []
-  ): { minX: number; maxX: number; minY: number; maxY: number; cx: number; cy: number } | null => {
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
-
-    for (const s of activePage.strokes) {
-      if (!strokeIds.includes(s.id)) continue;
-      const b = getStrokeBounds(s);
-      if (b.minX < minX) minX = b.minX;
-      if (b.maxX > maxX) maxX = b.maxX;
-      if (b.minY < minY) minY = b.minY;
-      if (b.maxY > maxY) maxY = b.maxY;
-    }
-
-    for (const im of activePage.images || []) {
-      if (!imgIds.includes(im.id)) continue;
-      if (im.x < minX) minX = im.x;
-      if (im.x + im.width > maxX) maxX = im.x + im.width;
-      if (im.y < minY) minY = im.y;
-      if (im.y + im.height > maxY) maxY = im.y + im.height;
-    }
-
-    for (const t of activePage.texts || []) {
-      if (!txtIds.includes(t.id)) continue;
-      const tb = getTextAlignmentBox(t);
-      if (tb.minX < minX) minX = tb.minX;
-      if (tb.maxX > maxX) maxX = tb.maxX;
-      if (tb.minY < minY) minY = tb.minY;
-      if (tb.maxY > maxY) maxY = tb.maxY;
-    }
-
-    if (!Number.isFinite(minX) || !Number.isFinite(minY)) return null;
-    const finalMinX = minX + offsetX;
-    const finalMaxX = maxX + offsetX;
-    const finalMinY = minY + offsetY;
-    const finalMaxY = maxY + offsetY;
-    return {
-      minX: finalMinX,
-      maxX: finalMaxX,
-      minY: finalMinY,
-      maxY: finalMaxY,
-      cx: (finalMinX + finalMaxX) / 2,
-      cy: (finalMinY + finalMaxY) / 2,
-    };
-  };
+  const getSelectionCombinedBox = (...args: Parameters<ReturnType<typeof createGetSelectionCombinedBox>>) =>
+    createGetSelectionCombinedBox({ activePage, getStrokeBounds, getTextAlignmentBox })(...args);
 
   const drawSmartAlignmentGuidesForBox = (...args: Parameters<ReturnType<typeof createDrawSmartAlignmentGuidesForBox>>) =>
     createDrawSmartAlignmentGuidesForBox({ activeCtxRef, activePage, clearActiveOverlay })(...args);
@@ -16442,124 +8685,8 @@ export default function App() {
 
   // Draws a crisp 1:1 Equal-Dimensions Visual Guide (Circle ◯ or Square □) when stretching a shape/ellipse/rectangle to 1:1 aspect ratio!
   // For small shapes (< 116px), hides long words ("Κύκλος"/"Τετράγωνο") and shows a crisp luminous 1:1 flash + compact "1:1" badge.
-  const drawOneToOneSnapOverlay = (
-    cx: number,
-    cy: number,
-    halfDim: number,
-    angleRad: number,
-    kind: 'circle' | 'square'
-  ) => {
-    clearActiveOverlay();
-    const aCtx = activeCtxRef.current;
-    if (!aCtx || halfDim < 4) return;
-
-    const isCompactShape = halfDim < 58;
-
-    aCtx.save();
-    aCtx.translate(cx, cy);
-    aCtx.rotate(angleRad);
-
-    // 1. Luminous 1:1 flash outline (stronger brief-flash feel on compact shapes so lock is unmistakable without covering the shape!)
-    aCtx.save();
-    if (isCompactShape) {
-      aCtx.shadowColor = 'rgba(124, 58, 237, 0.78)';
-      aCtx.shadowBlur = 11;
-      aCtx.fillStyle = 'rgba(139, 92, 246, 0.14)';
-      aCtx.beginPath();
-      if (kind === 'circle') {
-        aCtx.arc(0, 0, halfDim, 0, Math.PI * 2);
-      } else {
-        aCtx.rect(-halfDim, -halfDim, halfDim * 2, halfDim * 2);
-      }
-      aCtx.fill();
-    }
-    aCtx.strokeStyle = isCompactShape ? 'rgba(124, 58, 237, 0.96)' : 'rgba(124, 58, 237, 0.85)';
-    aCtx.lineWidth = isCompactShape ? 2.2 : 1.8;
-    aCtx.setLineDash(isCompactShape ? [] : [6, 4]);
-    aCtx.beginPath();
-    if (kind === 'circle') {
-      aCtx.arc(0, 0, halfDim, 0, Math.PI * 2);
-    } else {
-      aCtx.rect(-halfDim, -halfDim, halfDim * 2, halfDim * 2);
-    }
-    aCtx.stroke();
-    aCtx.restore();
-
-    // 2. Dashed equal-diameter / equal-side orthogonal axes (only on medium/large shapes to avoid clutter on tiny shapes)
-    if (!isCompactShape) {
-      aCtx.strokeStyle = 'rgba(139, 92, 246, 0.75)';
-      aCtx.lineWidth = 1.5;
-      aCtx.setLineDash([4, 4]);
-      aCtx.beginPath();
-      aCtx.moveTo(-halfDim, 0);
-      aCtx.lineTo(halfDim, 0);
-      aCtx.moveTo(0, -halfDim);
-      aCtx.lineTo(0, halfDim);
-      aCtx.stroke();
-    }
-
-    // 3. Double equality ticks ("||") on the horizontal and vertical half-axes
-    aCtx.setLineDash([]);
-    if (!isCompactShape && halfDim >= 24) {
-      const rMid = halfDim * 0.56;
-      const tickHalf = 5;
-      const drawDoubleTick = (tx: number, ty: number, isHorizAxis: boolean) => {
-        for (const off of [-2.4, 2.4]) {
-          aCtx.strokeStyle = '#ffffff';
-          aCtx.lineWidth = 3.4;
-          aCtx.beginPath();
-          if (isHorizAxis) {
-            aCtx.moveTo(tx + off, ty - tickHalf);
-            aCtx.lineTo(tx + off, ty + tickHalf);
-          } else {
-            aCtx.moveTo(tx - tickHalf, ty + off);
-            aCtx.lineTo(tx + tickHalf, ty + off);
-          }
-          aCtx.stroke();
-
-          aCtx.strokeStyle = '#7c3aed';
-          aCtx.lineWidth = 1.8;
-          aCtx.beginPath();
-          if (isHorizAxis) {
-            aCtx.moveTo(tx + off, ty - tickHalf);
-            aCtx.lineTo(tx + off, ty + tickHalf);
-          } else {
-            aCtx.moveTo(tx - tickHalf, ty + off);
-            aCtx.lineTo(tx + tickHalf, ty + off);
-          }
-          aCtx.stroke();
-        }
-      };
-      drawDoubleTick(rMid, 0, true);
-      drawDoubleTick(-rMid, 0, true);
-      drawDoubleTick(0, rMid, false);
-      drawDoubleTick(0, -rMid, false);
-    }
-
-    // 4. Upright badge: full "◯ Κύκλος (1:1)" / "□ Τετράγωνο (1:1)" for normal shapes; compact "1:1" flash pill for small shapes
-    aCtx.rotate(-angleRad);
-    aCtx.font = isCompactShape ? 'bold 10px sans-serif' : 'bold 11px sans-serif';
-    const label = isCompactShape
-      ? '1:1'
-      : kind === 'circle'
-      ? '◯ Κύκλος (1:1)'
-      : '□ Τετράγωνο (1:1)';
-    const tw = aCtx.measureText(label).width;
-    const padX = isCompactShape ? 6 : 8;
-    const pillH = isCompactShape ? 17 : 20;
-    const badgeY = isCompactShape && halfDim < 28 ? -halfDim - pillH / 2 - 6 : 0;
-    aCtx.fillStyle = isCompactShape ? 'rgba(124, 58, 237, 0.94)' : 'rgba(255, 255, 255, 0.95)';
-    aCtx.strokeStyle = isCompactShape ? '#ffffff' : '#7c3aed';
-    aCtx.lineWidth = 1.6;
-    aCtx.beginPath();
-    aCtx.roundRect(-tw / 2 - padX, badgeY - pillH / 2, tw + padX * 2, pillH, pillH / 2);
-    aCtx.fill();
-    aCtx.stroke();
-    aCtx.fillStyle = isCompactShape ? '#ffffff' : '#5b21b6';
-    aCtx.fillText(label, -tw / 2, badgeY + 3.5);
-
-    aCtx.restore();
-  };
+  const drawOneToOneSnapOverlay = (...args: Parameters<ReturnType<typeof createDrawOneToOneSnapOverlay>>) =>
+    createDrawOneToOneSnapOverlay({ activeCtxRef, clearActiveOverlay })(...args);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>, pageIdx = activePageIndex) => createCanvasPointerDownHandler({ acceptCircuitCompletionProposal, activeAngleEditorRef, activeBezierNodeRef, activeCanvasRef, activeChemCorrectionRef, activeCtxRef, activeDeleteNodeRef, activeDrawingPageIndexRef, activeLayerId, activeNodeStrokeId, activeNotebook, activePage, activePageIndex, activePageIndexLiveRef, activePointerIdRef, activePointerTypeRef, activeTool, addNodeLongPressRef, atomOverlayHitRef, autoSwitchHitRef, autoSwitchHitsRef, cancelAddNodeLongPress, cancelCircuitCompletionProposal, cancelEndpointSnapPulse, cancelLaserTimers, cancelNodeMagnetTimer, cancelScrollMomentum, canvasRectRef, circuitProposal, clearActiveOverlay, computeHoverAddNodePoint, currentStrokePtsRef, draggingAngleArmRef, draggingAtomHandleRef, draggingForceHandleRef, draggingProposalCornerRef, draggingSpringAmpHandleRef, draggingSpringGraphRef, draggingSpringGraphResizeRef, draggingSpringMassRef, draggingTextRef, drawEraserCursorOverlay, drawInitialDot, edgeMapRef, editingTextId, endpointTapDownRef, eraseAtPoints, eraserDidModifyRef, eraserUndoRecordedRef, findNearestStrokeEndpoint, findSelectableObjectAtPagePoint, fingerEmptyTapTrackRef, focusAndPlaceCaretInTextBox, forceOverlayHitRef, forceSimAnimRef, getActiveAtomSim, getActiveForceSim, getActiveSpringSim, getCanvasPointFromNative, getEffectiveTextBold, getEffectiveTextFontFamily, getEffectiveTextShadow, getSelectionBounds, getStrokeBounds, getTextCaretAndWordAtPoint, getValidFreehandKeyNodeIndices, handleAlignSelected, handleAtomSimAction, handleForceSimAction, handleGroupSelected, handleUngroupSelected, heatSim, hitTestMathGraphHandle, hitTestWaveAxesGuideHandle, holdAnchorPtRef, hoverAddNodePreviewRef, imageCropMode, imageElementsCacheRef, insertNodeAtHoverPreview, isActivelyErasingRef, isClientPointInLassoSelection, isClientPointOnSelectableOrLasso, isClientPointOnTextElementGlyphs, isDraggingSelectionRef, isDrawingRef, isLivePdfMode, isMoveOnlyLassoSelection, isPagePointOnTextGlyphs, isPointNearStroke, isReadyMadeSimComponent, isShapeWithoutNodes, isSimulating, isSpringPaused, isSpringSimulating, knifeCutPtsRef, knifeCutTargetId, laserPageIdRef, laserStrokesRef, lassoAdditiveRef, lassoPolygonRef, lastAngleTapRef, lastChemCorrectionClickTimeRef, lastCreatedShapeIdsRef, lastEraserPtRef, lastHoldMoveTimeRef, lastPenActivityTimeRef, lastRawCanvasPtRef, lastTextCreatedTimeRef, lastTextTapRef, livePdfSimButtonsRef, mathGraphDragRef, outsidePanDragRef, penTapTrackRef, pencilOnlyMode, pinchStateRef, proposalOverlayHitRef, pushUndoSnapshot, releaseActiveTextBox, renderLaserOverlay, renderStaticSceneRef, resolveMathGraphDiagram, resolveTextResizeHandleFromRect, resolveWaveAxesDiagram, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedReactionSimIdRef, selectedStrokeIds, selectedTextId, selectionTransformRef, setActiveAngleEditor, setActiveChemCorrection, setActiveNodeStrokeId, setActivePageIndex, setActiveTool, setDraggingNodeIdx, setEditingCaretRange, setEditingTextId, setFocusedNodeUiSynced, setForceSimAnim, setHookeLineAnim, setImageCropMode, setIsSimulating, setIsSpringPaused, setIsSpringSimulating, setSelectedHookeSpringId, setSelectedImageId, setSelectedImageIds, setSelectedLassoTextIds, setSelectedReactionSimId, setSelectedSpringGraphKey, setSelectedStrokeIds, setSelectedTextId, setShowToolSubBar, setSimCircuitSwitchClosed, setSpringGraphClearTick, setSqueezePalettePos, setTextAlign, setTextBold, setTextFontFamily, setTextFontSize, setTextShadow, setWaveGuideColor, shapePreset, shiftKeyPressedRef, showSimulationPanel, showToast, simActiveCategory, simCircuitSwitchClosed, snappedCurrentStrokeRef, springOverlayHitRef, springSimElapsedRef, springSimLastFrameTimeRef, squeezePalettePos, staticCanvasMapRef, staticCanvasRef, stopPullToAddPageHold, strokeColor, suppressNextUndoRecordRef, textAlign, textBold, textEditUndoRecordedForIdRef, textFontFamily, textFontSize, textShadow, unhookingDragStrokeIdsRef, updateActivePage, updateActiveSpringSimConfig, wakeSimCanvas, waveGuideDragRef, zoomRef, CANVAS_DPR })(e, pageIdx);
 
@@ -16654,86 +8781,8 @@ export default function App() {
     showToast(`🔗 Group (${totalCount} αντικείμενα)`);
   };
 
-  const handleUngroupSelected = () => {
-    const effectiveImgIds =
-      selectedImageIds.length > 0 ? selectedImageIds : selectedImageId ? [selectedImageId] : [];
-    const effectiveTextIds =
-      selectedLassoTextIds.length > 0
-        ? selectedLassoTextIds
-        : selectedTextId
-        ? [selectedTextId]
-        : [];
-    if (
-      selectedStrokeIds.length === 0 &&
-      effectiveImgIds.length === 0 &&
-      effectiveTextIds.length === 0
-    ) {
-      return;
-    }
-    const grpSet = new Set<string>();
-    for (const s of activePage.strokes) {
-      if (selectedStrokeIds.includes(s.id) && s.groupId) grpSet.add(s.groupId);
-    }
-    for (const im of activePage.images || []) {
-      if (effectiveImgIds.includes(im.id) && im.groupId) grpSet.add(im.groupId);
-    }
-    for (const t of activePage.texts || []) {
-      if (effectiveTextIds.includes(t.id) && t.groupId && !t.groupId.startsWith('math-graph-grp-')) {
-        grpSet.add(t.groupId);
-      }
-    }
-    const targetStrokes = activePage.strokes.filter(
-      (s) => selectedStrokeIds.includes(s.id) || (s.groupId && grpSet.has(s.groupId))
-    );
-    const comps = getCircuitComponentsWithTerminals(targetStrokes);
-    const isMacroCircuitGroup =
-      comps.length > 1 ||
-      (comps.length === 1 &&
-        targetStrokes.some((s) => !comps[0].strokeIds.includes(s.id)));
-
-    // Prevent ungrouping a single ready-made simulation component / stencil
-    if (
-      effectiveImgIds.length === 0 &&
-      effectiveTextIds.length === 0 &&
-      !isMacroCircuitGroup &&
-      isReadyMadeSimComponent(targetStrokes, activePage)
-    ) {
-      showToast('ℹ️ Τα έτοιμα στοιχεία προσομοίωσης παραμένουν ενιαία σχήματα.');
-      return;
-    }
-
-    const compGroupMap = new Map<string, string>();
-    if (isMacroCircuitGroup) {
-      for (const c of comps) {
-        if (c.strokeIds.length > 1) {
-          const subGrpId = `grp-comp-${c.kind}-${c.strokeIds[0]}`;
-          for (const sid of c.strokeIds) {
-            compGroupMap.set(sid, subGrpId);
-          }
-        }
-      }
-    }
-    updateActivePage((page) => ({
-      ...page,
-      strokes: page.strokes.map((s) =>
-        selectedStrokeIds.includes(s.id) || (s.groupId && grpSet.has(s.groupId))
-          ? { ...s, groupId: compGroupMap.get(s.id) }
-          : s
-      ),
-      images: (page.images || []).map((im) =>
-        effectiveImgIds.includes(im.id) || (im.groupId && grpSet.has(im.groupId))
-          ? { ...im, groupId: undefined }
-          : im
-      ),
-      texts: (page.texts || []).map((t) =>
-        effectiveTextIds.includes(t.id) ||
-        (t.groupId && !t.groupId.startsWith('math-graph-grp-') && grpSet.has(t.groupId))
-          ? { ...t, groupId: undefined }
-          : t
-      ),
-    }));
-    showToast('🔓 Ungroup ολοκληρώθηκε!');
-  };
+  const handleUngroupSelected = (...args: Parameters<ReturnType<typeof createHandleUngroupSelected>>) =>
+    createHandleUngroupSelected({ activePage, isReadyMadeSimComponent, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedStrokeIds, selectedTextId, showToast, updateActivePage })(...args);
 
   // Unified Z-Order / Layering across Images, Shapes / Strokes / Groups, AND Text Boxes:
   // - 'to-back': Send to Back (Εντελώς πίσω)
@@ -16792,203 +8841,20 @@ export default function App() {
   );
 
   const adjustSelectedWaveAxesGuides = useCallback(
-    (action: 'narrow' | 'widen' | 'symmetrize') => {
-      const candidateIds =
-        selectedStrokeIds.length > 0
-          ? selectedStrokeIds
-          : activeNodeStrokeId
-          ? [activeNodeStrokeId]
-          : lastCreatedShapeIdsRef.current;
-      updateActivePage((page) => {
-        const diag = resolveWaveAxesDiagram(page, candidateIds);
-        if (!diag || !diag.guideTop || !diag.guideBottom) return page;
-        const maxAllowedAmp = Math.max(12, Math.min(diag.tMid - 8, diag.axisLen - 8 - diag.tMid));
-        const curTopAmp = Math.max(8, diag.tMid - diag.tTop);
-        const curBotAmp = Math.max(8, diag.tBot - diag.tMid);
-        let nextTopT = diag.tTop;
-        let nextBotT = diag.tBot;
-        if (action === 'symmetrize') {
-          const avgAmp = Math.max(10, Math.min(maxAllowedAmp, (curTopAmp + curBotAmp) / 2));
-          nextTopT = diag.tMid - avgAmp;
-          nextBotT = diag.tMid + avgAmp;
-        } else {
-          const step = Math.max(6, Math.round(diag.axisLen * 0.055));
-          const delta = action === 'narrow' ? -step : step;
-          const newTopAmp = Math.max(10, Math.min(maxAllowedAmp, curTopAmp + delta));
-          const newBotAmp = Math.max(10, Math.min(maxAllowedAmp, curBotAmp + delta));
-          nextTopT = diag.tMid - newTopAmp;
-          nextBotT = diag.tMid + newBotAmp;
-        }
-        const dTop = nextTopT - diag.tTop;
-        const dBot = nextBotT - diag.tBot;
-        return {
-          ...page,
-          strokes: page.strokes.map((s) => {
-            if (s.groupId !== diag.groupId) return s;
-            if (s.shapeType === 'wave-guide-top') {
-              return {
-                ...s,
-                points: s.points.map((p) => ({
-                  ...p,
-                  x: p.x + dTop * diag.ux,
-                  y: p.y + dTop * diag.uy,
-                  cx: undefined,
-                  cy: undefined,
-                  inDx: undefined,
-                  inDy: undefined,
-                  outDx: undefined,
-                  outDy: undefined,
-                })),
-              };
-            }
-            if (s.shapeType === 'wave-guide-bottom') {
-              return {
-                ...s,
-                points: s.points.map((p) => ({
-                  ...p,
-                  x: p.x + dBot * diag.ux,
-                  y: p.y + dBot * diag.uy,
-                  cx: undefined,
-                  cy: undefined,
-                  inDx: undefined,
-                  inDy: undefined,
-                  outDx: undefined,
-                  outDy: undefined,
-                })),
-              };
-            }
-            return s;
-          }),
-        };
-      });
-    },
+    (...args: Parameters<ReturnType<typeof createAdjustSelectedWaveAxesGuides>>) =>
+      createAdjustSelectedWaveAxesGuides({ activeNodeStrokeId, lastCreatedShapeIdsRef, resolveWaveAxesDiagram, selectedStrokeIds, updateActivePage })(...args),
     [selectedStrokeIds, activeNodeStrokeId, updateActivePage, resolveWaveAxesDiagram]
   );
 
   const applyWidthToSelection = useCallback(
-    (w: number) => {
-      setStrokeWidth(w);
-      const baseIds =
-        selectedStrokeIds.length > 0
-          ? selectedStrokeIds
-          : activeNodeStrokeId
-          ? [activeNodeStrokeId]
-          : activeTool === 'shape' && lastCreatedShapeIdsRef.current.length > 0
-          ? lastCreatedShapeIdsRef.current
-          : [];
-      if (baseIds.length === 0) return;
-
-      updateActivePage((page) => {
-        const baseSet = new Set(baseIds);
-        const fullMathGroups = new Set(
-          page.strokes
-            .filter(
-              (s) =>
-                baseSet.has(s.id) &&
-                s.groupId?.startsWith('math-graph-grp-') &&
-                (s.id.endsWith('-axx') || s.id.endsWith('-axy'))
-            )
-            .map((s) => s.groupId as string)
-        );
-        const groupIds = new Set(
-          page.strokes
-            .filter(
-              (s) =>
-                baseSet.has(s.id) &&
-                s.groupId &&
-                (!s.groupId.startsWith('math-graph-grp-') || fullMathGroups.has(s.groupId))
-            )
-            .map((s) => s.groupId as string)
-        );
-        return {
-          ...page,
-          strokes: page.strokes.map((s) => {
-            if (baseSet.has(s.id) || (s.groupId && groupIds.has(s.groupId))) {
-              if (
-                s.groupId &&
-                s.groupId.startsWith('math-graph-grp-') &&
-                (s.shapeType === 'wave-axis-x' ||
-                  s.shapeType === 'wave-axis-y' ||
-                  s.shapeType === 'wave-guide-top' ||
-                  s.shapeType === 'wave-guide-bottom' ||
-                  s.id.startsWith('math-graph-lbl-'))
-              ) {
-                return s;
-              }
-              return { ...s, width: w };
-            }
-            return s;
-          }),
-        };
-      });
-    },
+    (...args: Parameters<ReturnType<typeof createApplyWidthToSelection>>) =>
+      createApplyWidthToSelection({ activeNodeStrokeId, activeTool, lastCreatedShapeIdsRef, selectedStrokeIds, setStrokeWidth, updateActivePage })(...args),
     [activeTool, selectedStrokeIds, activeNodeStrokeId, updateActivePage]
   );
 
   const applyLineStyleToSelection = useCallback(
-    (ls: LineStyleType, nextArrowEnd?: boolean) => {
-      setLineStyle(ls);
-      if (nextArrowEnd !== undefined) {
-        setArrowEnd(nextArrowEnd);
-      }
-      const baseIds =
-        selectedStrokeIds.length > 0
-          ? selectedStrokeIds
-          : activeNodeStrokeId
-          ? [activeNodeStrokeId]
-          : activeTool === 'shape' && lastCreatedShapeIdsRef.current.length > 0
-          ? lastCreatedShapeIdsRef.current
-          : [];
-      if (baseIds.length === 0) return;
-
-      updateActivePage((page) => {
-        const baseSet = new Set(baseIds);
-        const fullMathGroups = new Set(
-          page.strokes
-            .filter(
-              (s) =>
-                baseSet.has(s.id) &&
-                s.groupId?.startsWith('math-graph-grp-') &&
-                (s.id.endsWith('-axx') || s.id.endsWith('-axy'))
-            )
-            .map((s) => s.groupId as string)
-        );
-        const groupIds = new Set(
-          page.strokes
-            .filter(
-              (s) =>
-                baseSet.has(s.id) &&
-                s.groupId &&
-                (!s.groupId.startsWith('math-graph-grp-') || fullMathGroups.has(s.groupId))
-            )
-            .map((s) => s.groupId as string)
-        );
-        return {
-          ...page,
-          strokes: page.strokes.map((s) => {
-            if (baseSet.has(s.id) || (s.groupId && groupIds.has(s.groupId))) {
-              if (
-                s.groupId &&
-                s.groupId.startsWith('math-graph-grp-') &&
-                (s.shapeType === 'wave-axis-x' ||
-                  s.shapeType === 'wave-axis-y' ||
-                  s.shapeType === 'wave-guide-top' ||
-                  s.shapeType === 'wave-guide-bottom' ||
-                  s.id.startsWith('math-graph-lbl-'))
-              ) {
-                return s;
-              }
-              return {
-                ...s,
-                lineStyle: ls,
-                arrowEnd: nextArrowEnd !== undefined ? nextArrowEnd : s.arrowEnd,
-              };
-            }
-            return s;
-          }),
-        };
-      });
-    },
+    (...args: Parameters<ReturnType<typeof createApplyLineStyleToSelection>>) =>
+      createApplyLineStyleToSelection({ activeNodeStrokeId, activeTool, lastCreatedShapeIdsRef, selectedStrokeIds, setArrowEnd, setLineStyle, updateActivePage })(...args),
     [activeTool, selectedStrokeIds, activeNodeStrokeId, updateActivePage]
   );
 
@@ -17014,105 +8880,8 @@ export default function App() {
 
   // Apply Fill Transparency (0% to 95% in 5% steps, default: 90% very transparent)
   const applyFillTransparencyToSelection = useCallback(
-    (rawNextTrans: number) => {
-      const nextTrans = Math.max(0, Math.min(95, Math.round(rawNextTrans / 5) * 5));
-      setFillTransparency(nextTrans);
-
-      const baseIds =
-        selectedStrokeIds.length > 0
-          ? selectedStrokeIds
-          : activeNodeStrokeId
-          ? [activeNodeStrokeId]
-          : (activeTool === 'shape' || activeTool === 'pen' || activeTool === 'pencil') &&
-            lastCreatedShapeIdsRef.current.length > 0
-          ? lastCreatedShapeIdsRef.current
-          : [];
-      const baseSet = new Set(baseIds);
-      const groupIds = new Set(
-        activePage.strokes
-          .filter((s) => baseSet.has(s.id) && s.groupId)
-          .map((s) => s.groupId as string)
-      );
-      const targetStrokes = activePage.strokes.filter(
-        (s) => baseSet.has(s.id) || (s.groupId && groupIds.has(s.groupId))
-      );
-
-      const targetTextId = selectedTextId || editingTextId;
-      const targetTextObj = targetTextId
-        ? (activePage.texts || []).find((t) => t.id === targetTextId)
-        : undefined;
-      if (targetStrokes.length === 0 && targetTextObj && targetTextObj.fontFamily === 'pop') {
-        suppressNextUndoRecordRef.current = false;
-        updateActivePage(
-          (page) => ({
-            ...page,
-            texts: (page.texts || []).map((t) =>
-              t.id === targetTextObj.id
-                ? { ...t, fillStyle: 'solid', fillTransparency: nextTrans }
-                : t
-            ),
-          }),
-          true
-        );
-        return;
-      }
-
-      if (targetStrokes.length > 0) {
-        updateActivePage((page) => ({
-          ...page,
-          strokes: page.strokes.map((s) => {
-            if (!(baseSet.has(s.id) || (s.groupId && groupIds.has(s.groupId)))) return s;
-            if (s.shapeType === 'fan') {
-              if (s.points.length === 2) return s;
-              return { ...s, fillStyle: 'solid', fillColor: '#cbd5e1', fillTransparency: 20 };
-            }
-            if (s.shapeType === 'fan-blade' || s.shapeType === 'fan-hub') {
-              return {
-                ...s,
-                fillStyle: 'solid',
-                fillColor: s.color,
-                fillTransparency: 0,
-              };
-            }
-            if (s.shapeType === 'ammeter-needle' || s.shapeType === 'voltmeter-needle') {
-              if (s.points.length >= 3) {
-                return {
-                  ...s,
-                  fillStyle: 'solid',
-                  fillColor: s.color,
-                  fillTransparency: 0,
-                };
-              }
-              return s;
-            }
-            if (s.shapeType === 'banner-accent-solid') {
-              return { ...s, fillStyle: 'solid', fillColor: s.color, fillTransparency: 0, fillGradient: 0 };
-            }
-            if (s.shapeType === 'banner-detail' || s.shapeType === 'banner-shade-soft' || s.shapeType === 'banner-accent-shade') {
-              return s;
-            }
-            if (s.shapeType === 'banner-body') {
-              return {
-                ...s,
-                color: '#111827',
-                fillStyle: s.fillStyle && s.fillStyle !== 'none' ? s.fillStyle : 'solid',
-                fillColor: s.fillColor || fillColor || strokeColor || '#2563eb',
-                fillTransparency: nextTrans,
-              };
-            }
-            if (s.isShape || isFreehandLoopClosed(s.points, true)) {
-              return {
-                ...s,
-                fillStyle: s.fillStyle && s.fillStyle !== 'none' ? s.fillStyle : 'solid',
-                fillColor: s.color,
-                fillTransparency: nextTrans,
-              };
-            }
-            return s;
-          }),
-        }));
-      }
-    },
+    (...args: Parameters<ReturnType<typeof createApplyFillTransparencyToSelection>>) =>
+      createApplyFillTransparencyToSelection({ activeNodeStrokeId, activePage, activeTool, editingTextId, fillColor, lastCreatedShapeIdsRef, selectedStrokeIds, selectedTextId, setFillTransparency, strokeColor, suppressNextUndoRecordRef, updateActivePage })(...args),
     [
       activeTool,
       selectedStrokeIds,
@@ -17124,64 +8893,8 @@ export default function App() {
 
   // Apply fill gradient intensity (0% = flat, 100% = strong top-dark -> bottom-light) to selected shapes/groups
   const applyFillGradientToSelection = useCallback(
-    (rawGrad: number) => {
-      const nextGrad = Math.max(0, Math.min(100, Math.round(rawGrad / 5) * 5));
-      setFillGradient(nextGrad);
-
-      const baseIds =
-        selectedStrokeIds.length > 0
-          ? selectedStrokeIds
-          : activeTool === 'direct-node' && activeNodeStrokeId
-          ? [activeNodeStrokeId]
-          : activeTool === 'shape' && lastCreatedShapeIdsRef.current.length > 0
-          ? lastCreatedShapeIdsRef.current
-          : [];
-      const baseSet = new Set(baseIds);
-      const groupIds = new Set(
-        activePage.strokes
-          .filter((s) => baseSet.has(s.id) && s.groupId)
-          .map((s) => s.groupId as string)
-      );
-      const targetStrokes = activePage.strokes.filter(
-        (s) => baseSet.has(s.id) || (s.groupId && groupIds.has(s.groupId))
-      );
-
-      if (targetStrokes.length > 0) {
-        suppressNextUndoRecordRef.current = false;
-        updateActivePage(
-          (page) => ({
-            ...page,
-            strokes: page.strokes.map((s) => {
-              if (!(baseSet.has(s.id) || (s.groupId && groupIds.has(s.groupId)))) return s;
-              if (
-                s.shapeType === 'fan' ||
-                s.shapeType === 'fan-blade' ||
-                s.shapeType === 'fan-hub' ||
-                s.shapeType === 'ammeter-needle' ||
-                s.shapeType === 'voltmeter-needle' ||
-                s.shapeType === 'banner-accent-solid' ||
-                s.shapeType === 'banner-accent-shade' ||
-                s.shapeType === 'banner-shade-soft' ||
-                s.shapeType === 'banner-detail'
-              ) {
-                return s;
-              }
-              if (s.isShape || isFreehandLoopClosed(s.points, true)) {
-                return {
-                  ...s,
-                  fillStyle: s.fillStyle && s.fillStyle !== 'none' ? s.fillStyle : 'solid',
-                  fillColor: s.fillColor || s.color,
-                  fillTransparency: s.fillTransparency ?? fillTransparency,
-                  fillGradient: nextGrad,
-                };
-              }
-              return s;
-            }),
-          }),
-          true
-        );
-      }
-    },
+    (...args: Parameters<ReturnType<typeof createApplyFillGradientToSelection>>) =>
+      createApplyFillGradientToSelection({ activeNodeStrokeId, activePage, activeTool, fillTransparency, lastCreatedShapeIdsRef, selectedStrokeIds, setFillGradient, suppressNextUndoRecordRef, updateActivePage })(...args),
     [
       activeTool,
       selectedStrokeIds,
@@ -17208,115 +8921,17 @@ export default function App() {
     return `Σημείωση ${String(candidate).padStart(2, '0')}`;
   }, []);
 
-  const handleCreateNewNoteTab = useCallback(() => {
-    const rawTargetFolder = activeLibraryFolder || activeNotebook?.folder || '';
-    const isTargetShowcase = isShowcaseFolderPath(rawTargetFolder, showcaseFolderNameRef.current);
-    const effectiveFolder = !isAdminUserRef.current && isTargetShowcase ? '' : rawTargetFolder;
-    const creatingAsShowcase = isAdminUserRef.current && isTargetShowcase;
-    if (!creatingAsShowcase && !checkFileAndStorageOrOpenModal(1, 1024)) return;
-    pauseAndReleaseSimulationsRef.current({ closingTab: false });
-    const newNb: Notebook = {
-      id: creatingAsShowcase
-        ? `${SHOWCASE_ID_PREFIX}${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
-        : `nb-${Date.now()}`,
-      title: getNextAvailableNoteTitle(notebooksRef.current),
-      folder: effectiveFolder,
-      coverColor: '#0284c7',
-      updatedAt: new Date().toISOString(),
-      sourceFormat: '.bestnotes',
-      ...(creatingAsShowcase ? { isShowcase: true } : {}),
-      pages: [
-        {
-          id: `p-${Date.now()}`,
-          title: 'Σελίδα 1',
-          template: 'grid',
-          orientation: 'portrait',
-          layers: [
-            { id: 'layer-1', name: 'Σχήμα Άσκησης', visible: true, locked: false, opacity: 1 },
-            { id: 'layer-2', name: 'Πράξεις & Λύση', visible: true, locked: false, opacity: 1 },
-          ],
-          strokes: [],
-          texts: [],
-          images: [],
-          tapes: [],
-        },
-      ],
-    };
-    userEditedInSessionRef.current.add(newNb.id);
-    if (creatingAsShowcase) {
-      showcaseMasterNotebooksRef.current.set(newNb.id, structuredClone(newNb));
-    }
-    trackFileCreation(currentUser);
-    setNotebooks((prev) => [newNb, ...prev]);
-    setOpenNotebookIds((prev) => [...prev, newNb.id]);
-    setActiveNotebookId(newNb.id);
-    setActivePageIndex(0);
-    activeDrawingPageIndexRef.current = 0;
-    panRef.current = { x: 0, y: 0 };
-    setPan({ x: 0, y: 0 });
-    setViewMode('editor');
-    showToast(`📄 Νέα Σημείωση: «${newNb.title}»`);
-  }, [notebooks.length, activeLibraryFolder, activeNotebook?.folder, showToast, currentUser, checkFileAndStorageOrOpenModal]);
+  const handleCreateNewNoteTab = useCallback(
+    (...args: Parameters<ReturnType<typeof createHandleCreateNewNoteTab>>) =>
+      createHandleCreateNewNoteTab({ activeDrawingPageIndexRef, activeLibraryFolder, activeNotebook, checkFileAndStorageOrOpenModal, currentUser, getNextAvailableNoteTitle, isAdminUserRef, notebooksRef, panRef, pauseAndReleaseSimulationsRef, setActiveNotebookId, setActivePageIndex, setNotebooks, setOpenNotebookIds, setPan, setViewMode, showToast, showcaseFolderNameRef, showcaseMasterNotebooksRef, userEditedInSessionRef })(...args),
+    [notebooks.length, activeLibraryFolder, activeNotebook?.folder, showToast, currentUser, checkFileAndStorageOrOpenModal]
+  );
 
-  const handleCloseCurrentTab = useCallback(() => {
-    if (viewMode !== 'editor') return;
-    const targetCloseId = activeNotebookId || activeNotebook?.id;
-    if (!targetCloseId) return;
-    const closingNb = notebooks.find((n) => n.id === targetCloseId) || activeNotebook;
-    const closingIsShowcase = isShowcaseNotebook(closingNb);
-    pauseAndReleaseSimulationsRef.current({ targetNotebookId: targetCloseId, closingTab: true });
-    if (!currentUser) {
-      setIsClosingDocument(true);
-      window.setTimeout(() => {
-        setIsClosingDocument(false);
-        if (closingIsShowcase) {
-          restoreShowcaseNotebookToMaster(targetCloseId);
-          const remGuest = openNotebookIds.filter(
-            (id) => id !== targetCloseId && notebooks.some((n) => n.id === id)
-          );
-          setOpenNotebookIds(remGuest);
-          if (remGuest.length === 0) {
-            setActiveNotebookId('');
-            setActiveLibraryFolder(closingNb?.folder || showcaseFolderNameRef.current);
-            setViewMode('library');
-          } else {
-            setActiveNotebookId(remGuest[remGuest.length - 1]);
-            setActivePageIndex(0);
-            activeDrawingPageIndexRef.current = 0;
-          }
-          showToast('🔄 Οι αλλαγές στη demo σημείωση δεν αποθηκεύτηκαν — επανήλθε στην αρχική κατάσταση.');
-        } else {
-          clearGuestEphemeralWorkspace();
-          setViewMode('landing');
-          showToast('ℹ️ Η προσωρινή σημείωση επισκέπτη διαγράφηκε (χωρίς αποθήκευση).');
-        }
-      }, 110);
-      return;
-    }
-    const rem = openNotebookIds.filter(
-      (id) => id !== targetCloseId && notebooks.some((n) => n.id === id)
-    );
-    setIsClosingDocument(true);
-    window.setTimeout(() => {
-      setIsClosingDocument(false);
-      if (closingIsShowcase && !isAdminUserRef.current) {
-        restoreShowcaseNotebookToMaster(targetCloseId);
-        showToast('🔄 Οι αλλαγές στη demo σημείωση δεν αποθηκεύτηκαν — επανήλθε στην αρχική κατάσταση.');
-      }
-      setOpenNotebookIds(rem);
-      if (rem.length === 0) {
-        if (!activeLibraryFolder && activeNotebook?.folder) {
-          setActiveLibraryFolder(activeNotebook.folder);
-        }
-        setActiveNotebookId('');
-        setViewMode('library');
-      } else {
-        setActiveNotebookId(rem[rem.length - 1]);
-        setActivePageIndex(0);
-        activeDrawingPageIndexRef.current = 0;
-      }
-    }, 110);
-  }, [viewMode, activeNotebookId, activeNotebook, openNotebookIds, notebooks, activeLibraryFolder, currentUser, clearGuestEphemeralWorkspace, restoreShowcaseNotebookToMaster, showToast]);
+  const handleCloseCurrentTab = useCallback(
+    (...args: Parameters<ReturnType<typeof createHandleCloseCurrentTab>>) =>
+      createHandleCloseCurrentTab({ activeDrawingPageIndexRef, activeLibraryFolder, activeNotebook, activeNotebookId, clearGuestEphemeralWorkspace, currentUser, isAdminUserRef, notebooks, openNotebookIds, pauseAndReleaseSimulationsRef, restoreShowcaseNotebookToMaster, setActiveLibraryFolder, setActiveNotebookId, setActivePageIndex, setIsClosingDocument, setOpenNotebookIds, setViewMode, showToast, showcaseFolderNameRef, viewMode })(...args),
+    [viewMode, activeNotebookId, activeNotebook, openNotebookIds, notebooks, activeLibraryFolder, currentUser, clearGuestEphemeralWorkspace, restoreShowcaseNotebookToMaster, showToast]
+  );
 
   // Global Tab Shortcuts: Cmd+T / Ctrl+T / Alt+T (New File Tab) & Cmd+W / Ctrl+W / Alt+W (Close Current Tab)
   useEffect(() => {
@@ -17521,55 +9136,7 @@ export default function App() {
     rulerVisible: false,
   });
 
-  useEffect(() => {
-    const prev = prevTrackedFlagsRef.current;
-    const isLiveTvActive = Boolean(showLiveTvMenu || isLiveTvBroadcasting);
-    const hasAiAnimate = Boolean(aiAnimateModal);
-    const rulerVisible = Boolean(rulerState.visible);
-    const simCatStr = simActiveCategory || '';
-
-    if (viewMode === 'library' && prev.viewMode !== 'library') {
-      trackFeatureUse('library_view');
-    }
-    if (showSimulationPanel && !prev.showSimulationPanel) {
-      trackFeatureUse('sim_panel_open');
-    }
-    if (
-      showSimulationPanel &&
-      simCatStr &&
-      (!prev.showSimulationPanel || simCatStr !== prev.simCategory)
-    ) {
-      if (simCatStr === 'circuits') trackFeatureUse('sim_circuits');
-      else if (simCatStr === 'heat') trackFeatureUse('sim_heat');
-      else if (simCatStr === 'gravity') trackFeatureUse('sim_gravity');
-      else if (simCatStr === 'atoms') trackFeatureUse('sim_atoms');
-      else trackFeatureUse('sim_mechanics');
-    }
-    if (isLiveTvActive && !prev.showLiveTv) trackFeatureUse('live_tv_open');
-    if (showShapeLibraryPanel && !prev.showShapeLibraryPanel) trackFeatureUse('shape_library_open');
-    if (showLayersPanel && !prev.showLayersPanel) trackFeatureUse('layers_panel');
-    if (showThumbnailsModal && !prev.showThumbnailsModal) trackFeatureUse('thumbnails_modal');
-    if (showMathModal && !prev.showMathModal) trackFeatureUse('math_latex_modal');
-    if (showSettingsModal && !prev.showSettingsModal) trackFeatureUse('page_settings_modal');
-    if (showPeriodicTableModal && !prev.showPeriodicTableModal) trackFeatureUse('periodic_table_open');
-    if (hasAiAnimate && !prev.hasAiAnimate) trackFeatureUse('ai_animate_open');
-    if (rulerVisible && !prev.rulerVisible) trackFeatureUse('ruler_toggle');
-
-    prevTrackedFlagsRef.current = {
-      viewMode,
-      showSimulationPanel,
-      simCategory: simCatStr,
-      showLiveTv: isLiveTvActive,
-      showShapeLibraryPanel,
-      showLayersPanel,
-      showThumbnailsModal,
-      showMathModal,
-      showSettingsModal,
-      showPeriodicTableModal,
-      hasAiAnimate,
-      rulerVisible,
-    };
-  }, [
+  useEffect(() => runAppEffect_24({ aiAnimateModal, isLiveTvBroadcasting, prevTrackedFlagsRef, rulerState, showLayersPanel, showLiveTvMenu, showMathModal, showPeriodicTableModal, showSettingsModal, showShapeLibraryPanel, showSimulationPanel, showThumbnailsModal, simActiveCategory, viewMode }), [
     viewMode,
     showSimulationPanel,
     simActiveCategory,
@@ -17768,58 +9335,8 @@ export default function App() {
 
   // 🧊 3D.OCR από πλαίσιο κειμένου (Text Box):
   const handleCreate3DMoleculeFromTextBox = useCallback(
-    (targetTxtId?: string) => {
-      const txtId = targetTxtId || selectedTextId || editingTextId;
-      if (!txtId) return;
-      const targetTxt = (activePage.texts || []).find((t) => t.id === txtId);
-      if (!targetTxt || !targetTxt.text.trim()) return;
-
-      const rawUserStr = targetTxt.chemRawInput || targetTxt.text.trim();
-      const cleanFormula = normalizeHandwrittenCompoundFormula(rawUserStr) || 'H2O';
-      const mol3D = get3DMoleculeModel(cleanFormula, undefined, cleanFormula);
-
-      const ts = Date.now();
-      const newSimId = `asim-${ts}-${Math.random().toString(36).slice(2, 6)}`;
-      const pW = getPageLogicalWidth(activePage);
-      const pH = getPageLogicalHeight(activePage);
-      const boxX = Math.max(16, Math.min(pW - 456, Math.round(targetTxt.x)));
-      const boxY = Math.max(24, Math.min(pH - 240, Math.round(targetTxt.y + 44)));
-      const builtCompound = buildAtomNodesAndBondsForTerm(cleanFormula, boxX + 220, boxY + 110);
-
-      const newAtomSim: AtomSimConfig = {
-        id: newSimId,
-        name: getNextDefaultAtomSimName(activePage),
-        atoms: builtCompound.atoms,
-        selectedAtomId: undefined,
-        bonds: builtCompound.bonds,
-        shellDisplayMode: 'auto',
-        isRotating: false,
-        showReactionEquation: false,
-        reactionEquationText: mol3D.formula,
-        userRawReactionText: rawUserStr,
-        activeReactionTerm: cleanFormula,
-        reactionArrowStep: 2,
-        showAtomsBelowReaction: false,
-        show3DMolecule: true,
-        showChargeCloud: true,
-        selected3DMolId: cleanFormula,
-        mol3DBoxX: boxX,
-        mol3DBoxY: boxY,
-      };
-
-      updateActivePage((page) => {
-        const curValid = getValidAtomSims(page);
-        return {
-          ...page,
-          atomSims: [...curValid, newAtomSim],
-          activeAtomSimId: newSimId,
-        };
-      });
-
-      setEditingTextId(null);
-      setSelectedTextId(null);
-      showToast(`🧊 3D.OCR: Δημιουργήθηκε το 3D Μόριο «${mol3D.nameEl}» (${mol3D.polarityLabel})! Σύρε το πλαίσιο ελεύθερα.`);
-    },
+    (...args: Parameters<ReturnType<typeof createHandleCreate3DMoleculeFromTextBox>>) =>
+      createHandleCreate3DMoleculeFromTextBox({ activePage, editingTextId, getNextDefaultAtomSimName, getValidAtomSims, selectedTextId, setEditingTextId, setSelectedTextId, showToast, updateActivePage })(...args),
     [
       selectedTextId,
       editingTextId,
@@ -17896,64 +9413,8 @@ export default function App() {
 
   // 5. Insert `^` (Power / Δύναμη) into the currently active or selected Text Box so the user can easily type exponents like (x^2)/9 + (y^2)/16 = 25!
   const handleInsertPowerCaretInText = useCallback(
-    (targetTxtId?: string) => {
-      const txtId = targetTxtId || editingTextId || selectedTextId;
-      const txtObj = (activePage.texts || []).find((t) => t.id === txtId);
-      if (!txtObj) {
-        // Create a new text box in edit mode with '^' ready or empty
-        const pW = getPageLogicalWidth(activePage);
-        const pH = getPageLogicalHeight(activePage);
-        const newTxt: TextObject = {
-          id: `txt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          x: Math.round(pW * 0.25),
-          y: Math.round(Math.min(pH * 0.25, 220)),
-          text: '^',
-          color: strokeColor,
-          fontSize: textFontSize,
-          bold: textBold,
-        shadow: textShadow,
-          fontFamily: textFontFamily,
-          layerId: activeLayerId,
-        };
-        updateActivePage((page) => ({ ...page, texts: [...(page.texts || []), newTxt] }));
-        setSelectedTextId(newTxt.id);
-        setEditingTextId(newTxt.id);
-        return;
-      }
-
-      const domBox = document.querySelector(`[data-text-id="${txtObj.id}"]`);
-      const textarea = domBox?.querySelector('textarea') as HTMLTextAreaElement | null;
-      const curText = txtObj.text || '';
-      let nextText = `${curText}^`;
-      let nextCursorPos = nextText.length;
-
-      if (textarea) {
-        const start = textarea.selectionStart ?? curText.length;
-        const end = textarea.selectionEnd ?? curText.length;
-        nextText = `${curText.slice(0, start)}^${curText.slice(end)}`;
-        nextCursorPos = start + 1;
-      }
-
-      updateActivePage((page) => ({
-        ...page,
-        texts: (page.texts || []).map((t) => (t.id === txtObj.id ? { ...t, text: nextText } : t)),
-      }));
-      setSelectedTextId(txtObj.id);
-      setEditingTextId(txtObj.id);
-
-      window.requestAnimationFrame(() => {
-        const updatedBox = document.querySelector(`[data-text-id="${txtObj.id}"]`);
-        const ta = updatedBox?.querySelector('textarea') as HTMLTextAreaElement | null;
-        if (ta) {
-          ta.focus();
-          try {
-            ta.setSelectionRange(nextCursorPos, nextCursorPos);
-          } catch {
-            // ignore
-          }
-        }
-      });
-    },
+    (...args: Parameters<ReturnType<typeof createHandleInsertPowerCaretInText>>) =>
+      createHandleInsertPowerCaretInText({ activeLayerId, activePage, editingTextId, selectedTextId, setEditingTextId, setSelectedTextId, strokeColor, textBold, textFontFamily, textFontSize, textShadow, updateActivePage })(...args),
     [
       editingTextId,
       selectedTextId,
@@ -17971,63 +9432,8 @@ export default function App() {
 
   // 5b. Insert `_` (Subscript / Δείκτης κάτω χαμηλά) into the currently active or selected Text Box (e.g. y_1, y_2, x_0, u_max)!
   const handleInsertSubscriptInText = useCallback(
-    (targetTxtId?: string) => {
-      const txtId = targetTxtId || editingTextId || selectedTextId;
-      const txtObj = (activePage.texts || []).find((t) => t.id === txtId);
-      if (!txtObj) {
-        const pW = getPageLogicalWidth(activePage);
-        const pH = getPageLogicalHeight(activePage);
-        const newTxt: TextObject = {
-          id: `txt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          x: Math.round(pW * 0.25),
-          y: Math.round(Math.min(pH * 0.25, 220)),
-          text: 'y_1',
-          color: strokeColor,
-          fontSize: textFontSize,
-          bold: textBold,
-        shadow: textShadow,
-          fontFamily: textFontFamily,
-          layerId: activeLayerId,
-        };
-        updateActivePage((page) => ({ ...page, texts: [...(page.texts || []), newTxt] }));
-        setSelectedTextId(newTxt.id);
-        setEditingTextId(newTxt.id);
-        return;
-      }
-
-      const domBox = document.querySelector(`[data-text-id="${txtObj.id}"]`);
-      const textarea = domBox?.querySelector('textarea') as HTMLTextAreaElement | null;
-      const curText = txtObj.text || '';
-      let nextText = `${curText}_`;
-      let nextCursorPos = nextText.length;
-
-      if (textarea) {
-        const start = textarea.selectionStart ?? curText.length;
-        const end = textarea.selectionEnd ?? curText.length;
-        nextText = `${curText.slice(0, start)}_${curText.slice(end)}`;
-        nextCursorPos = start + 1;
-      }
-
-      updateActivePage((page) => ({
-        ...page,
-        texts: (page.texts || []).map((t) => (t.id === txtObj.id ? { ...t, text: nextText } : t)),
-      }));
-      setSelectedTextId(txtObj.id);
-      setEditingTextId(txtObj.id);
-
-      window.requestAnimationFrame(() => {
-        const updatedBox = document.querySelector(`[data-text-id="${txtObj.id}"]`);
-        const ta = updatedBox?.querySelector('textarea') as HTMLTextAreaElement | null;
-        if (ta) {
-          ta.focus();
-          try {
-            ta.setSelectionRange(nextCursorPos, nextCursorPos);
-          } catch {
-            // ignore
-          }
-        }
-      });
-    },
+    (...args: Parameters<ReturnType<typeof createHandleInsertSubscriptInText>>) =>
+      createHandleInsertSubscriptInText({ activeLayerId, activePage, editingTextId, selectedTextId, setEditingTextId, setSelectedTextId, strokeColor, textBold, textFontFamily, textFontSize, textShadow, updateActivePage })(...args),
     [
       editingTextId,
       selectedTextId,
@@ -18046,52 +9452,8 @@ export default function App() {
   // 6. Convert Plain Text equation (e.g. `(x^2)/9 + y^3 = 1/8`) into rendered 2D Math (`\frac{x^2}{9} + y^3 = \frac{1}{8}`)
   //    without writing LaTeX, while keeping `text` in its original plain-text form for inline editing!
   const handleConvertTextToMath = useCallback(
-    (targetTxtId?: string) => {
-      const txtId = targetTxtId || editingTextId || selectedTextId;
-      const txtObj = (activePage.texts || []).find((t) => t.id === txtId);
-      if (!txtObj) {
-        showToast('ℹ️ Γράψε πρώτα μια εξίσωση στο πλαίσιο κειμένου (π.χ. (x^2)/9 + y^3 = 1/8) και πάτησε Text2Math!');
-        return;
-      }
-      const rawPlain = (txtObj.text || '').trim();
-      if (!rawPlain) {
-        showToast('ℹ️ Το πλαίσιο κειμένου είναι κενό — γράψε π.χ. (x^2)/9 + y^3 = 1/8!');
-        return;
-      }
-
-      const wasEditing = editingTextId === txtObj.id;
-      if (txtObj.isMath && !wasEditing) {
-        // Toggle back to plain text view if already in rendered Math mode and not editing
-        updateActivePage((page) => ({
-          ...page,
-          texts: (page.texts || []).map((t) =>
-            t.id === txtObj.id ? { ...t, isMath: false, latex: undefined } : t
-          ),
-        }));
-        showToast('🔤 Επιστροφή σε απλή μορφή κειμένου.');
-        return;
-      }
-
-      const convertedLatex = convertPlainTextToMathLatex(rawPlain);
-      updateActivePage((page) => ({
-        ...page,
-        texts: (page.texts || []).map((t) =>
-          t.id === txtObj.id
-            ? {
-                ...t,
-                text: rawPlain,
-                latex: convertedLatex,
-                isMath: true,
-                boxWidth: undefined,
-                boxHeight: undefined,
-              }
-            : t
-        ),
-      }));
-      setSelectedTextId(txtObj.id);
-      setEditingTextId(null);
-      showToast('∑ Text2Math: Μετατράπηκε σε μαθηματική εξίσωση! (Κάνε διπλό κλικ ή πάτησε ✏️ για Edit στην αρχική μορφή)');
-    },
+    (...args: Parameters<ReturnType<typeof createHandleConvertTextToMath>>) =>
+      createHandleConvertTextToMath({ activePage, editingTextId, selectedTextId, setEditingTextId, setSelectedTextId, showToast, updateActivePage })(...args),
     [editingTextId, selectedTextId, activePage.texts, updateActivePage, showToast]
   );
 
@@ -18152,95 +9514,8 @@ export default function App() {
   };
 
   // Insert a saved Shape / Group / Image from the Library onto the current active page
-  const handleInsertFromShapeLibrary = (item: SavedLibraryItem) => {
-    if (item.image) {
-      const clonedImg: ImageObject = {
-        ...structuredClone(item.image),
-        id: `img-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        x: 240,
-        y: 260,
-        layerId: activeLayerId,
-      };
-      updateActivePage((page) => ({
-        ...page,
-        images: [...(page.images || []), { ...clonedImg, zOrder: getNextPageZOrder(page) }],
-      }));
-      setSelectedImageId(clonedImg.id);
-      setSelectedStrokeIds([]);
-      setActiveNodeStrokeId(null);
-      setActiveTool('lasso');
-      setShowShapeLibraryPanel(false);
-      showToast(`📥 Εισήχθη "${item.title}" από τη Συλλογή Εικόνων!`);
-      return;
-    }
-
-    if ((item.strokes && item.strokes.length > 0) || (item.texts && item.texts.length > 0)) {
-      let minX = Infinity,
-        minY = Infinity,
-        maxX = -Infinity,
-        maxY = -Infinity;
-      for (const s of item.strokes || []) {
-        for (const p of s.points) {
-          if (p.x < minX) minX = p.x;
-          if (p.y < minY) minY = p.y;
-          if (p.x > maxX) maxX = p.x;
-          if (p.y > maxY) maxY = p.y;
-        }
-      }
-      for (const t of item.texts || []) {
-        const tw = t.boxWidth || 120;
-        const th = t.boxHeight || 36;
-        if (t.x < minX) minX = t.x;
-        if (t.y < minY) minY = t.y;
-        if (t.x + tw > maxX) maxX = t.x + tw;
-        if (t.y + th > maxY) maxY = t.y + th;
-      }
-      const targetCenterX = 420;
-      const targetCenterY = 380;
-      const dx = targetCenterX - (minX + maxX) / 2;
-      const dy = targetCenterY - (minY + maxY) / 2;
-      const totalCount = (item.strokes?.length || 0) + (item.texts?.length || 0);
-      const newGroupId = totalCount > 1 ? `grp-${Date.now()}` : undefined;
-
-      const baseZ = getNextPageZOrder(activePage);
-      const insertedStrokes: StrokeObject[] = (item.strokes || []).map((s, idx) => ({
-        ...structuredClone(s),
-        id: `st-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
-        layerId: activeLayerId,
-        groupId: newGroupId,
-        zOrder: baseZ + idx,
-        points: s.points.map((p) => ({
-          ...p,
-          x: p.x + dx,
-          y: p.y + dy,
-          cx: p.cx !== undefined ? p.cx + dx : undefined,
-          cy: p.cy !== undefined ? p.cy + dy : undefined,
-        })),
-      }));
-      const insertedTexts: TextObject[] = (item.texts || []).map((t, idx) => ({
-        ...structuredClone(t),
-        id: `txt-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
-        layerId: activeLayerId,
-        groupId: newGroupId,
-        zOrder: baseZ + insertedStrokes.length + idx,
-        x: Math.round(t.x + dx),
-        y: Math.round(t.y + dy),
-      }));
-
-      updateActivePage((page) => ({
-        ...page,
-        strokes: [...page.strokes, ...insertedStrokes],
-        texts: [...(page.texts || []), ...insertedTexts],
-      }));
-      setSelectedStrokeIds(insertedStrokes.map((s) => s.id));
-      setSelectedLassoTextIds(insertedTexts.map((t) => t.id));
-      setSelectedImageId(null);
-      setActiveNodeStrokeId(null);
-      setActiveTool('lasso');
-      setShowShapeLibraryPanel(false);
-      showToast(`📥 Εισήχθη "${item.title}" από τη Βιβλιοθήκη Σχημάτων!`);
-    }
-  };
+  const handleInsertFromShapeLibrary = (...args: Parameters<ReturnType<typeof createHandleInsertFromShapeLibrary>>) =>
+    createHandleInsertFromShapeLibrary({ activeLayerId, activePage, getNextPageZOrder, setActiveNodeStrokeId, setActiveTool, setSelectedImageId, setSelectedLassoTextIds, setSelectedStrokeIds, setShowShapeLibraryPanel, showToast, updateActivePage })(...args);
 
   const handleGoodnotesFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
