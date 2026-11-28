@@ -477,6 +477,10 @@ import {
   NativeShareSheetModal,
   WaveDiagramChoiceModal,
 } from './components/modals';
+import {
+  DeletePageConfirmModal,
+  type PendingDeletePageInfo,
+} from './components/modals/DeletePageConfirmModal';
 import { ToastHost, emitStatusBanner, emitToast } from './components/ToastHost';
 import { RulerOverlay, type PageRulerState } from './components/canvas/RulerOverlay';
 import {
@@ -6653,6 +6657,8 @@ export default function App() {
   }, [driveAccessToken, currentUser, syncingDriveFolderPath, performDrivePdfSync]);
 
   const [pendingShareFile, setPendingShareFile] = useState<{ file: File; title: string } | null>(null);
+  const [pendingDeletePage, setPendingDeletePage] = useState<PendingDeletePageInfo | null>(null);
+  const deletedPageRestoreMapRef = useRef<Map<string, { pageIndex: number; page: NotePage }>>(new Map());
   const [shareMenuTarget, setShareMenuTarget] = useState<{
     notebookId: string;
     x: number;
@@ -7932,6 +7938,8 @@ export default function App() {
     undoStackRef.current = [];
     setRedoStack([]);
     redoStackRef.current = [];
+    deletedPageRestoreMapRef.current.clear();
+    setPendingDeletePage(null);
     textEditUndoRecordedForIdRef.current = null;
   }, [activeNotebook.id]);
 
@@ -7967,6 +7975,75 @@ export default function App() {
     if (stack.length === 0) {
       showToast('ℹ️ Δεν υπάρχει προηγούμενη ενέργεια για Αναίρεση (Undo)!');
       return;
+    }
+
+    // 1-Click Undo for a deleted page (restores the entire page at its exact original index!)
+    const topEntry = stack[stack.length - 1];
+    if (topEntry && topEntry.id.startsWith('__deleted_page_restore__')) {
+      const restoreEntry = deletedPageRestoreMapRef.current.get(topEntry.id);
+      stack.pop();
+      undoStackRef.current = stack;
+      setUndoStack(stack);
+      if (restoreEntry) {
+        flushPendingSimDragCommit();
+        const liveNbId = activeNotebookLiveRef.current.id || activeNotebook.id;
+        const restoredPage = clonePageFast(restoreEntry.page);
+        let insertedIdx = restoreEntry.pageIndex;
+        const nextNotebooks = notebooksRef.current.map((nb) => {
+          if (nb.id !== liveNbId) return nb;
+          const clampedIdx = Math.max(0, Math.min(restoreEntry.pageIndex, nb.pages.length));
+          insertedIdx = clampedIdx;
+          const newPages = [...nb.pages];
+          newPages.splice(clampedIdx, 0, restoredPage);
+          return {
+            ...nb,
+            updatedAt: getMonotonicIsoTimestamp(nb.updatedAt, remoteUpdatedAtMapRef.current.get(nb.id)),
+            pages: newPages,
+          };
+        });
+        notebooksRef.current = nextNotebooks;
+        const liveNb = nextNotebooks.find((n) => n.id === liveNbId);
+        if (liveNb) activeNotebookLiveRef.current = liveNb;
+
+        // Record Redo marker so Redo can re-delete the page cleanly
+        const redoKey = `__redo_delete_page__${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        deletedPageRestoreMapRef.current.set(redoKey, {
+          pageIndex: insertedIdx,
+          page: clonePageFast(restoredPage),
+        });
+        const nextR = [
+          ...redoStackRef.current.slice(-(MAX_UNDO_STACK_SIZE - 1)),
+          { ...clonePageFast(restoredPage), id: redoKey },
+        ];
+        redoStackRef.current = nextR;
+        setRedoStack(nextR);
+
+        userEditedInSessionRef.current.add(liveNbId);
+        saveUserEditedSessionIds(userEditedInSessionRef.current);
+        setNotebooks(nextNotebooks);
+        setActivePageIndex(insertedIdx);
+        activeDrawingPageIndexRef.current = insertedIdx;
+        activePageIndexLiveRef.current = insertedIdx;
+        setIsDirty(true);
+        setSyncStatus('dirty');
+        if (liveNb) {
+          let newTopY = 0;
+          for (let i = 0; i < insertedIdx && i < liveNb.pages.length; i++) {
+            newTopY += getPageLogicalHeight(liveNb.pages[i]) + PAGE_GAP;
+          }
+          totalDocumentHeightRef.current = liveNb.pages.reduce(
+            (acc, p, idx) => acc + getPageLogicalHeight(p) + (idx > 0 ? PAGE_GAP : 0),
+            0
+          );
+          const targetPanY =
+            insertedIdx === 0 && !isCleanProjectorMode
+              ? Math.round(32 * zoomRef.current)
+              : -newTopY * zoomRef.current;
+          applyPaperTransformDirect(zoomRef.current, 0, targetPanY, true);
+        }
+        showToast(`↩️ Επαναφέρθηκε η διαγραμμένη Σελίδα #${insertedIdx + 1}!`);
+        return;
+      }
     }
 
     flushPendingSimDragCommit();
@@ -8090,6 +8167,59 @@ export default function App() {
     if (stack.length === 0) {
       showToast('ℹ️ Δεν υπάρχει ενέργεια για Επανάληψη (Redo)!');
       return;
+    }
+
+    // 1-Click Redo for re-deleting a previously undone page deletion
+    const topRedoEntry = stack[stack.length - 1];
+    if (topRedoEntry && topRedoEntry.id.startsWith('__redo_delete_page__')) {
+      const redoDel = deletedPageRestoreMapRef.current.get(topRedoEntry.id);
+      stack.pop();
+      redoStackRef.current = stack;
+      setRedoStack(stack);
+      if (redoDel) {
+        flushPendingSimDragCommit();
+        const liveNbId = activeNotebookLiveRef.current.id || activeNotebook.id;
+        const curNb = notebooksRef.current.find((n) => n.id === liveNbId) || activeNotebook;
+        if (curNb.pages.length > 1) {
+          const matchIdx = curNb.pages.findIndex((p) => p.id === redoDel.page.id);
+          const delIdx = matchIdx >= 0 ? matchIdx : Math.min(redoDel.pageIndex, curNb.pages.length - 1);
+          const pageBeingDeleted = curNb.pages[delIdx];
+          const restoreKey = `__deleted_page_restore__${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+          deletedPageRestoreMapRef.current.set(restoreKey, {
+            pageIndex: delIdx,
+            page: clonePageFast(pageBeingDeleted),
+          });
+          const nextU = [
+            ...undoStackRef.current.slice(-(MAX_UNDO_STACK_SIZE - 1)),
+            { ...clonePageFast(pageBeingDeleted), id: restoreKey },
+          ];
+          undoStackRef.current = nextU;
+          setUndoStack(nextU);
+
+          const nextIdx = Math.max(0, Math.min(delIdx, curNb.pages.length - 2));
+          const nextNotebooks = notebooksRef.current.map((nb) => {
+            if (nb.id !== liveNbId) return nb;
+            return {
+              ...nb,
+              updatedAt: getMonotonicIsoTimestamp(nb.updatedAt, remoteUpdatedAtMapRef.current.get(nb.id)),
+              pages: nb.pages.filter((_, idx) => idx !== delIdx),
+            };
+          });
+          notebooksRef.current = nextNotebooks;
+          const liveNb = nextNotebooks.find((n) => n.id === liveNbId);
+          if (liveNb) activeNotebookLiveRef.current = liveNb;
+          userEditedInSessionRef.current.add(liveNbId);
+          saveUserEditedSessionIds(userEditedInSessionRef.current);
+          setNotebooks(nextNotebooks);
+          setActivePageIndex(nextIdx);
+          activeDrawingPageIndexRef.current = nextIdx;
+          activePageIndexLiveRef.current = nextIdx;
+          setIsDirty(true);
+          setSyncStatus('dirty');
+          showToast(`↪️ Επανάληψη: διαγράφηκε ξανά η Σελίδα #${delIdx + 1}`);
+          return;
+        }
+      }
     }
     flushPendingSimDragCommit();
     textEditUndoRecordedForIdRef.current = null;
@@ -10367,50 +10497,73 @@ export default function App() {
     [activeNotebook, clonePageFast, applyPaperTransformDirect, showToast, checkPageLimitOrOpenModal]
   );
 
-  const deletePageAtIndex = useCallback(
+  const confirmDeletePageAtIndex = useCallback(
     (targetIdx: number) => {
-      const deletedPage = activeNotebook.pages[targetIdx];
-      const deletedPageId = deletedPage?.id;
+      setPendingDeletePage(null);
+      const liveNbId = activeNotebookLiveRef.current.id || activeNotebook.id;
+      const curNb = notebooksRef.current.find((n) => n.id === liveNbId) || activeNotebook;
+      const deletedPage = curNb.pages[targetIdx];
+      if (!deletedPage) return;
+      const deletedPageId = deletedPage.id;
 
       // Always pause any running simulations before clearing/deleting a page
       setIsSimulating(false);
       setIsSpringPaused(true);
       heatSimLiveRef.current?.pauseHeatingAndSim?.();
 
-      if (activeNotebook.pages.length <= 1) {
-        updateActivePage((page) => ({
-          ...page,
-          backgroundDataUrl: undefined,
-          customWidth: undefined,
-          customHeight: undefined,
-          strokes: [],
-          texts: [],
-          images: [],
-          tapes: [],
-          heatSims: [],
-          springSims: [],
-          circuitSims: [],
-          forceSims: [],
-          atomSims: [],
-          activeHeatSimId: undefined,
-          activeSpringSimId: undefined,
-          activeCircuitSimId: undefined,
-          activeForceSimId: undefined,
-          activeAtomSimId: undefined,
-        }));
-        showToast('🧹 Το έγγραφο έχει μόνο 1 σελίδα — καθαρίστηκε το περιεχόμενό της!');
+      if (curNb.pages.length <= 1) {
+        // Ensure 1-click Undo restores the cleared single page completely
+        suppressNextUndoRecordRef.current = false;
+        updateActivePage(
+          (page) => ({
+            ...page,
+            backgroundDataUrl: undefined,
+            customWidth: undefined,
+            customHeight: undefined,
+            strokes: [],
+            texts: [],
+            images: [],
+            tapes: [],
+            angleMarks: [],
+            heatSims: [],
+            springSims: [],
+            circuitSims: [],
+            forceSims: [],
+            atomSims: [],
+            activeHeatSimId: undefined,
+            activeSpringSimId: undefined,
+            activeCircuitSimId: undefined,
+            activeForceSimId: undefined,
+            activeAtomSimId: undefined,
+          }),
+          true
+        );
+        showToast('🧹 Καθαρίστηκε η Σελίδα #1 — πάτησε Undo (↩) για άμεση επαναφορά!');
         return;
       }
 
-      // Prune Undo/Redo snapshots belonging to the deleted page so Undo never overwrites a surviving page!
+      // Prune stale in-page snapshots belonging to the deleted page, then push a full page-restore Undo entry!
       if (deletedPageId) {
         undoStackRef.current = undoStackRef.current.filter((p) => p.id !== deletedPageId);
-        redoStackRef.current = redoStackRef.current.filter((p) => p.id !== deletedPageId);
       }
+      const restoreKey = `__deleted_page_restore__${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const clonedDeletedPage = clonePageFast(deletedPage);
+      deletedPageRestoreMapRef.current.set(restoreKey, {
+        pageIndex: targetIdx,
+        page: clonedDeletedPage,
+      });
+      const nextUndoStack = [
+        ...undoStackRef.current.slice(-(MAX_UNDO_STACK_SIZE - 1)),
+        { ...clonedDeletedPage, id: restoreKey },
+      ];
+      undoStackRef.current = nextUndoStack;
+      setUndoStack(nextUndoStack);
+      redoStackRef.current = [];
+      setRedoStack([]);
 
-      const nextIdx = Math.max(0, Math.min(targetIdx, activeNotebook.pages.length - 2));
+      const nextIdx = Math.max(0, Math.min(targetIdx, curNb.pages.length - 2));
       let newTopY = 0;
-      const remainingPages = activeNotebook.pages.filter((_, i) => i !== targetIdx);
+      const remainingPages = curNb.pages.filter((_, i) => i !== targetIdx);
       for (let i = 0; i < nextIdx && i < remainingPages.length; i++) {
         const p = remainingPages[i];
         newTopY += getPageLogicalHeight(p) + PAGE_GAP;
@@ -10420,27 +10573,49 @@ export default function App() {
         0
       );
 
-      userEditedInSessionRef.current.add(activeNotebook.id);
-      setNotebooks((prev) =>
-        prev.map((nb) => {
-          if (nb.id !== activeNotebook.id) return nb;
-          return {
-            ...nb,
-            updatedAt: getMonotonicIsoTimestamp(nb.updatedAt, remoteUpdatedAtMapRef.current.get(nb.id)),
-            pages: nb.pages.filter((_, idx) => idx !== targetIdx),
-          };
-        })
-      );
+      userEditedInSessionRef.current.add(liveNbId);
+      saveUserEditedSessionIds(userEditedInSessionRef.current);
+      const nextNotebooks = notebooksRef.current.map((nb) => {
+        if (nb.id !== liveNbId) return nb;
+        return {
+          ...nb,
+          updatedAt: getMonotonicIsoTimestamp(nb.updatedAt, remoteUpdatedAtMapRef.current.get(nb.id)),
+          pages: nb.pages.filter((_, idx) => idx !== targetIdx),
+        };
+      });
+      notebooksRef.current = nextNotebooks;
+      const updatedNb = nextNotebooks.find((n) => n.id === liveNbId);
+      if (updatedNb) activeNotebookLiveRef.current = updatedNb;
+      setNotebooks(nextNotebooks);
+      setIsDirty(true);
+      setSyncStatus('dirty');
+
       setActivePageIndex(nextIdx);
       activeDrawingPageIndexRef.current = nextIdx;
+      activePageIndexLiveRef.current = nextIdx;
       const targetPanY =
         nextIdx === 0 && !isCleanProjectorMode
           ? Math.round(32 * zoomRef.current)
           : -newTopY * zoomRef.current;
       applyPaperTransformDirect(zoomRef.current, 0, targetPanY, true);
-      showToast(`🗑️ Διαγράφηκε η Σελίδα #${targetIdx + 1}!`);
+      showToast(`🗑️ Διαγράφηκε η Σελίδα #${targetIdx + 1} — πάτησε Undo (↩) για επαναφορά!`);
     },
-    [activeNotebook.id, activeNotebook.pages, isCleanProjectorMode, updateActivePage, applyPaperTransformDirect, showToast]
+    [activeNotebook, clonePageFast, isCleanProjectorMode, updateActivePage, applyPaperTransformDirect, showToast]
+  );
+
+  const deletePageAtIndex = useCallback(
+    (targetIdx: number) => {
+      const liveNbId = activeNotebookLiveRef.current.id || activeNotebook.id;
+      const curNb = notebooksRef.current.find((n) => n.id === liveNbId) || activeNotebook;
+      const targetPage = curNb.pages[targetIdx];
+      if (!targetPage) return;
+      setPendingDeletePage({
+        pageIndex: targetIdx,
+        page: targetPage,
+        totalPages: curNb.pages.length,
+      });
+    },
+    [activeNotebook]
   );
 
   const stopPullToAddPageHold = useCallback(() => {
@@ -18554,6 +18729,13 @@ export default function App() {
           />
         </React.Suspense>
       )}
+
+      {/* Liquid Glass Confirmation Modal before deleting/clearing a page */}
+      <DeletePageConfirmModal
+        pendingDeletePage={pendingDeletePage}
+        onCancel={() => setPendingDeletePage(null)}
+        onConfirm={confirmDeletePageAtIndex}
+      />
 
       {/* 1-Tap Instant Native Share Sheet Modal (if Safari transient activation expired during multi-page PDF creation) */}
       <NativeShareSheetModal
