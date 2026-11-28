@@ -24,7 +24,11 @@ import {
   Move,
   ZoomIn,
   RotateCcw,
+  Film,
 } from 'lucide-react';
+import type { TutorialVideoId } from '../features/tutorials/tutorialVideosCatalog';
+
+const LazyTutorialVideoModal = React.lazy(() => import('./modals/TutorialVideoModal'));
 import {
   auth,
   db,
@@ -1392,6 +1396,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [zoomedNote, setZoomedNote] = useState<ScienceNoteAsset | null>(null);
   const [activeBentoIndex, setActiveBentoIndex] = useState<number>(0);
   const [isScrolled, setIsScrolled] = useState<boolean>(false);
+  const [landingVideoId, setLandingVideoId] = useState<TutorialVideoId | null>(null);
 
   // Auto-cycle through the 5 animated Science Image Tabs + 2 PRO tabs
   useEffect(() => {
@@ -1711,6 +1716,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             >
               <span>Δωρεάν Έναρξη στον Καμβά</span>
               <ChevronRight className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setLandingVideoId('kyklos-nerou')}
+              className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl bg-[#fdfbf7] hover:bg-[#f3efe6] text-[#1b2a4a] border border-[#dfd8cb] text-sm sm:text-base font-extrabold shadow-2xs transition cursor-pointer"
+            >
+              <Film className="w-4 h-4 text-[#234978]" />
+              <span>Βίντεο Οδηγοί (Ζωντανά)</span>
             </button>
 
             {!currentUser && (
@@ -2339,6 +2353,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                           <ZoomIn className="w-4 h-4 text-[#0066ff]" />
                           <span>Πλήρες Zoom</span>
                         </button>
+                        {note.id === 'water-cycle' && (
+                          <button
+                            type="button"
+                            onClick={() => setLandingVideoId('kyklos-nerou')}
+                            className="inline-flex items-center gap-1.5 px-4 py-3 rounded-xl bg-[#1b2a4a] hover:bg-[#234978] text-white text-xs sm:text-sm font-bold shadow-xs transition cursor-pointer"
+                          >
+                            <Film className="w-4 h-4 text-sky-300" />
+                            <span>Βίντεο Κατασκευής (Layers)</span>
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -2424,6 +2448,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {landingVideoId && (
+        <React.Suspense fallback={null}>
+          <LazyTutorialVideoModal
+            isOpen={Boolean(landingVideoId)}
+            initialVideoId={landingVideoId}
+            onClose={() => setLandingVideoId(null)}
+          />
+        </React.Suspense>
       )}
 
       {/* Auth Modal inside Landing Page so Login / Εγγραφή buttons always open it immediately */}

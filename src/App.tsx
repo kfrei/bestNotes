@@ -224,6 +224,9 @@ const LazyShapeLibraryPanel = React.lazy(() =>
     default: m.ShapeLibraryPanel,
   }))
 );
+const LazyTutorialVideoModal = React.lazy(() => import('./components/modals/TutorialVideoModal'));
+import { ShowcaseTutorialFloatingPill } from './components/canvas/ShowcaseTutorialFloatingPill';
+import { useTutorialVideoController } from './features/tutorials/useTutorialVideoController';
 import type { SavedLibraryItem } from './components/panels/ShapeLibraryPanel';
 import { trackFeatureUse } from './utils/featureUsageTracker';
 import {
@@ -4560,6 +4563,30 @@ export default function App() {
     [activeNotebookId, activeNotebook.id, openNotebookIds]
   );
   pauseAndReleaseSimulationsRef.current = pauseAndReleaseSimulations;
+
+  const {
+    tutorialModalState,
+    modalTargetNotebook,
+    dismissedFloatingNoteIds,
+    openTutorialModal,
+    closeTutorialModal,
+    dismissFloatingPillForNotebook,
+    assignNotebookTutorialVideo,
+    resolveNotebookTutorialVideo,
+  } = useTutorialVideoController({
+    notebooks,
+    notebooksRef,
+    setNotebooks,
+    currentUserUid: currentUser?.uid || null,
+    isAdminUserRef,
+    remoteUpdatedAtMapRef,
+    userEditedInSessionRef,
+    pushNotebookToCloudTracked,
+    pauseAndReleaseSimulations,
+    setIsDirty,
+    setSyncStatus,
+    showToast,
+  });
 
   if (IS_SIM_BENCH_ENABLED) {
     const liveH = heatSim.getLiveSim ? heatSim.getLiveSim() : heatSim.activeHeatSim;
@@ -9066,11 +9093,11 @@ export default function App() {
           1. AUTHENTIC GOODNOTES 6 TOP NAVY BAR & DOCUMENT TABS (#1B2A4A)
              Always Sticky / Pinned at the very top like a Native iPad App!
          ========================================================================= */}
-      <EditorNavHeader ctx={{ activeDrawingPageIndexRef, activeLibraryFolder, activeNotebook, activeNotebookId, activePage, activePageIndex, activePlan, applyPaperTransformDirect, buildCurrentSessionSnapshot, canUseGoogleDriveSync, canUseLiveBroadcast, clearGuestEphemeralWorkspace, commitRenamingNotebook, computeFitWidthZoom, currentUser, currentUserPhotoUrl, customFoldersRef, driveAccessToken, driveBasePath, driveEmail, driveOfflineLinked, driveSyncProgressText, driveSyncingAll, explicitLandingNavRef, getMultiPageSpreadCols, getPageTopOffset, handleCreateNewNoteTab, handleRedo, handleShareNotebookPdf, handleSyncFolderTreeToGoogleDrive, handleUndo, heatSimLiveRef, initialAuthUid, isAdminUser, isAdminUserRef, isAuthResolved, isCleanProjectorMode, isDirty, isFullBleedWidth, isKnownAuthenticated, isLivePdfMode, isLiveTvBroadcasting, isMultiPageSpreadEnabledRef, isTvReceiverMode, isTvReceiverModeRef, lastDrivePdfLink, libraryBgEffect, liveTvJustSynced, liveTvSenderRef, liveTvStatus, localDeletedNotebooksRef, multiPageSpreadCols, notebooks, notebooksRef, openAdmin, openNotebookIds, openNotebookIdsRef, pageHeight, pageWidth, panRef, pauseAndReleaseSimulations, performAllNotebooksDrivePdfSync, performCloudFirestoreSyncNow, performDrivePdfSync, redoStack, renamingNotebookContext, renamingNotebookId, renamingTitleDraft, restoreShowcaseNotebookToMaster, saveDriveBasePath, saveDriveCredentials, scrollToPageIndex, selectLibraryBgEffect, setActiveLibraryFolder, setActiveNodeStrokeId, setActiveNotebookId, setActivePageIndex, setAdminInitialTab, setAuthMode, setCustomFolders, setDeletedCloudNotebooks, setDriveOfflineLinked, setEditingTextId, setIsCleanProjectorMode, setIsClosingDocument, setIsFullBleedWidth, setIsLivePdfMode, setIsLiveTvBroadcasting, setIsMultiPageSpreadEnabled, setIsSimulating, setIsSpringPaused, setIsSpringSimulating, setIsTvReceiverMode, setLiveTvJustSynced, setOpenNotebookIds, setPan, setRenamingNotebookContext, setRenamingNotebookId, setRenamingTitleDraft, setSelectedStrokeIds, setSelectedTextId, setShowAdminPerfPanel, setShowAuthModal, setShowLayersPanel, setShowLibraryFavoritesOnly, setShowLiveTvMenu, setShowSettingsModal, setShowShapeLibraryPanel, setShowSimulationPanel, setShowThumbnailsModal, setShowUserDropdown, setUpgradeModalContext, setUserAvatarFailed, setViewMode, showAdminPerfPanel, showLiveTvMenu, showToast, showUserDropdown, showcaseFolderNameRef, startRenamingNotebook, syncStatus, syncingDriveFolderPath, toggleDownloadMenuForButton, undoStack, updateActivePage, userAvatarFailed, userEditedInSessionRef, viewMode, workspaceRef, zoom, zoomAroundViewportCenter, zoomRef, PAGE_GAP }} />
+      <EditorNavHeader ctx={{ activeDrawingPageIndexRef, activeLibraryFolder, activeNotebook, activeNotebookId, activePage, activePageIndex, activePlan, applyPaperTransformDirect, buildCurrentSessionSnapshot, canUseGoogleDriveSync, canUseLiveBroadcast, clearGuestEphemeralWorkspace, commitRenamingNotebook, computeFitWidthZoom, currentUser, currentUserPhotoUrl, customFoldersRef, driveAccessToken, driveBasePath, driveEmail, driveOfflineLinked, driveSyncProgressText, driveSyncingAll, explicitLandingNavRef, getMultiPageSpreadCols, getPageTopOffset, handleCreateNewNoteTab, handleRedo, handleShareNotebookPdf, handleSyncFolderTreeToGoogleDrive, handleUndo, heatSimLiveRef, initialAuthUid, isAdminUser, isAdminUserRef, isAuthResolved, isCleanProjectorMode, isDirty, isFullBleedWidth, isKnownAuthenticated, isLivePdfMode, isLiveTvBroadcasting, isMultiPageSpreadEnabledRef, isTvReceiverMode, isTvReceiverModeRef, lastDrivePdfLink, libraryBgEffect, liveTvJustSynced, liveTvSenderRef, liveTvStatus, localDeletedNotebooksRef, multiPageSpreadCols, notebooks, notebooksRef, openAdmin, openNotebookIds, openNotebookIdsRef, openTutorialModal, pageHeight, pageWidth, panRef, pauseAndReleaseSimulations, performAllNotebooksDrivePdfSync, performCloudFirestoreSyncNow, performDrivePdfSync, redoStack, renamingNotebookContext, renamingNotebookId, renamingTitleDraft, restoreShowcaseNotebookToMaster, saveDriveBasePath, saveDriveCredentials, scrollToPageIndex, selectLibraryBgEffect, setActiveLibraryFolder, setActiveNodeStrokeId, setActiveNotebookId, setActivePageIndex, setAdminInitialTab, setAuthMode, setCustomFolders, setDeletedCloudNotebooks, setDriveOfflineLinked, setEditingTextId, setIsCleanProjectorMode, setIsClosingDocument, setIsFullBleedWidth, setIsLivePdfMode, setIsLiveTvBroadcasting, setIsMultiPageSpreadEnabled, setIsSimulating, setIsSpringPaused, setIsSpringSimulating, setIsTvReceiverMode, setLiveTvJustSynced, setOpenNotebookIds, setPan, setRenamingNotebookContext, setRenamingNotebookId, setRenamingTitleDraft, setSelectedStrokeIds, setSelectedTextId, setShowAdminPerfPanel, setShowAuthModal, setShowLayersPanel, setShowLibraryFavoritesOnly, setShowLiveTvMenu, setShowSettingsModal, setShowShapeLibraryPanel, setShowSimulationPanel, setShowThumbnailsModal, setShowUserDropdown, setUpgradeModalContext, setUserAvatarFailed, setViewMode, showAdminPerfPanel, showLiveTvMenu, showToast, showUserDropdown, showcaseFolderNameRef, startRenamingNotebook, syncStatus, syncingDriveFolderPath, toggleDownloadMenuForButton, undoStack, updateActivePage, userAvatarFailed, userEditedInSessionRef, viewMode, workspaceRef, zoom, zoomAroundViewportCenter, zoomRef, PAGE_GAP }} />
 
       {/* IF IN LIBRARY VIEW (OR IF USER HAS 0 NOTEBOOKS YET IN GUEST / NON-EDITOR MODE) */}
       {(viewMode === 'library' || (viewMode !== 'editor' && notebooks.length === 0)) && !isCleanProjectorMode ? (
-      <LibraryWorkspaceView ctx={{ activeDrawingPageIndexRef, activeDriveUploadingNbId, activeLibraryFolder, activeNotebookId, activePlan, addTagsToNotebook, canUseAutoTags, changeNotebookFolder, checkFileAndStorageOrOpenModal, commitRenamingNotebook, commitUserFoldersChange, confirmDeleteNotebookInLibraryRef, currentUser, customFolders, deletedCloudNotebooks, deviceIdRef, dragOverFolderName, dragOverFolderNameRef, draggingLibraryNbId, draggingLibraryNbIdRef, driveAccessToken, driveBasePath, driveEmail, driveSyncedFolders, driveSyncedRecords, driveSyncingAll, duplicateNotebookInLibraryRef, fileInputPdfOrDocRef, folderPickerNbId, formatNotebookSizeLabel, getNextAvailableNoteTitle, getNotebookSizeBytes, handleDownloadActiveNotebookPdf, handleSelectLibrarySort, handleShareNotebookPdf, handleSyncFolderTreeToGoogleDrive, importFilesAsDocument, initialAuthUid, isAdminUser, isAuthResolved, isAutoTaggingNbId, isIndexedDbLoaded, isNotebookDriveSynced, lastLibraryDragEndAtRef, lastSyncedJsonMapRef, libraryBgEffect, libraryLayoutMode, libraryRightPaneRef, librarySortAsc, librarySortBy, libraryTagEditorNbId, libraryTouchDrag, libraryTreeAsideRef, localDeletedNotebooksRef, navigateToLibraryFolder, notebooks, notebooksRef, openNotebookIds, panRef, pauseAndReleaseSimulations, pdfImportModeRef, performDrivePdfSync, publicShowcaseMeta, publicShowcaseMetaRef, pushNotebookToCloudTracked, recentOpenedAtMap, recordNotebookOpened, remoteDeletedIdsRef, remoteUpdatedAtMapRef, removeTagFromNotebook, renamingNotebookContext, renamingNotebookId, renamingTitleDraft, renderSvgPageTextsPreview, resolvePageBackgroundUrl, restoreShowcaseNotebookToMaster, setActiveLibraryFolder, setActiveNotebookId, setActivePageIndex, setDeletedCloudNotebooks, setDragOverFolderName, setDraggingLibraryNbId, setFolderPickerNbId, setIsDirty, setLibraryLayoutMode, setLibraryTagEditorNbId, setLibraryTouchDrag, setNotebooks, setOpenNotebookIds, setPan, setPublicShowcaseMeta, setRenamingNotebookContext, setRenamingNotebookId, setRenamingTitleDraft, setShareMenuTarget, setShowLibraryFavoritesOnly, setShowLibraryTreeSidebar, setSyncStatus, setUpgradeModalContext, setViewMode, shareMenuTarget, showLibraryFavoritesOnly, showLibraryTreeSidebar, showToast, showcaseFolderName, showcaseFolderNameRef, showcaseMasterNotebooksRef, startLibraryNotebookPointerDrag, startRenamingNotebook, syncingDriveFolderPath, toggleLibraryGearMenuForButton, triggerSmartAutoTagsForNotebook, userEditedInSessionRef, mergeSingleFolderEntry, renderFolderCustomIcon }} />
+      <LibraryWorkspaceView ctx={{ activeDrawingPageIndexRef, activeDriveUploadingNbId, activeLibraryFolder, activeNotebookId, activePlan, addTagsToNotebook, canUseAutoTags, changeNotebookFolder, checkFileAndStorageOrOpenModal, commitRenamingNotebook, commitUserFoldersChange, confirmDeleteNotebookInLibraryRef, currentUser, customFolders, deletedCloudNotebooks, deviceIdRef, dragOverFolderName, dragOverFolderNameRef, draggingLibraryNbId, draggingLibraryNbIdRef, driveAccessToken, driveBasePath, driveEmail, driveSyncedFolders, driveSyncedRecords, driveSyncingAll, duplicateNotebookInLibraryRef, fileInputPdfOrDocRef, folderPickerNbId, formatNotebookSizeLabel, getNextAvailableNoteTitle, getNotebookSizeBytes, handleDownloadActiveNotebookPdf, handleSelectLibrarySort, handleShareNotebookPdf, handleSyncFolderTreeToGoogleDrive, importFilesAsDocument, initialAuthUid, isAdminUser, isAuthResolved, isAutoTaggingNbId, isIndexedDbLoaded, isNotebookDriveSynced, lastLibraryDragEndAtRef, lastSyncedJsonMapRef, libraryBgEffect, libraryLayoutMode, libraryRightPaneRef, librarySortAsc, librarySortBy, libraryTagEditorNbId, libraryTouchDrag, libraryTreeAsideRef, localDeletedNotebooksRef, navigateToLibraryFolder, notebooks, notebooksRef, openNotebookIds, openTutorialModal, panRef, pauseAndReleaseSimulations, pdfImportModeRef, performDrivePdfSync, publicShowcaseMeta, publicShowcaseMetaRef, pushNotebookToCloudTracked, recentOpenedAtMap, recordNotebookOpened, remoteDeletedIdsRef, remoteUpdatedAtMapRef, removeTagFromNotebook, renamingNotebookContext, renamingNotebookId, renamingTitleDraft, renderSvgPageTextsPreview, resolvePageBackgroundUrl, restoreShowcaseNotebookToMaster, setActiveLibraryFolder, setActiveNotebookId, setActivePageIndex, setDeletedCloudNotebooks, setDragOverFolderName, setDraggingLibraryNbId, setFolderPickerNbId, setIsDirty, setLibraryLayoutMode, setLibraryTagEditorNbId, setLibraryTouchDrag, setNotebooks, setOpenNotebookIds, setPan, setPublicShowcaseMeta, setRenamingNotebookContext, setRenamingNotebookId, setRenamingTitleDraft, setShareMenuTarget, setShowLibraryFavoritesOnly, setShowLibraryTreeSidebar, setSyncStatus, setUpgradeModalContext, setViewMode, shareMenuTarget, showLibraryFavoritesOnly, showLibraryTreeSidebar, showToast, showcaseFolderName, showcaseFolderNameRef, showcaseMasterNotebooksRef, startLibraryNotebookPointerDrag, startRenamingNotebook, syncingDriveFolderPath, toggleLibraryGearMenuForButton, triggerSmartAutoTagsForNotebook, userEditedInSessionRef, mergeSingleFolderEntry, renderFolderCustomIcon }} />
       ) : (
         <>
       <EditorTopToolbar ctx={{ activeLayerId, activeNodeStrokeId, activePage, activeTextRange, activeTextRangeRef, activeTool, activeWidthSlotIdx, applyColorToSelection, applyFillGradientToSelection, applyFillTransparencyToSelection, applyLineStyleToSelection, applyStyleToTextRange, applyWidthToSelection, clearActiveOverlay, colorSlots, colorStripPage, colorStripRef, currentUser, editingTextId, eraserSize, eraserSubType, fileInputImageRef, fillGradient, fillStyle, fillTransPopoverPos, fillTransparency, focusAndPlaceCaretInTextBox, fontStripScrollLeftRef, getActiveForceSim, getActiveRangeForText, getEffectiveTextBold, getEffectiveTextFontFamily, getEffectiveTextShadow, getRangeEffectiveStyle, getSelectionCombinedBox, getTextFontCss, getValidSpringSims, handleAddSelectedToShapeLibrary, handleAlignSelected, handleApplyBooleanShapeOp, handleConvertLassoTo3DMoleculeOCR, handleConvertLassoToCalligraphic, handleConvertLassoToChemOCR, handleConvertLassoToCodeOCR, handleConvertLassoToMathGraph, handleConvertLassoToMathOCR, handleConvertSelectedStrokesToPolygon, handleCopySelected, handleCutSelected, handleDownloadActiveNotebookPdf, handleDownloadLivePdfHtml, handleDuplicateSelected, handleEqualSliceSelected, handleGroupSelected, handleMirrorSelected, handleOpenAiAnimateForSelection, handlePaste, handleUngroupSelected, handleZOrderSelected, heatSim, imageCropMode, imageElementsCacheRef, isAiUnavailable, isCleanProjectorMode, isConvertingHandwriting, isLightweightDocMode, isLivePdfMode, isMoveOnlyLassoSelection, isReadyMadeSimComponent, isShapeWithoutNodes, isSimulating, isSpringPaused, isSpringSimulating, knifeCutPtsRef, knifeCutTargetId, lassoMode, lassoModeRef, lassoPolygonRef, lastCreatedShapeIdsRef, lastPenWidthRef, lastTextBarDirectTapTimeRef, lastTextCreatedTimeRef, lineStyle, openLassoOcrMenu, pencilOnlyMode, pendulumPhysRef, recentColorDebounceTimerRef, recordRecentColor, registerOrActivateAtomSimFromLasso, renderStaticSceneRef, rulerState, selectedImageId, selectedImageIds, selectedImgObj, selectedLassoTextIds, selectedStrokeIds, selectedTextId, setActiveNodeStrokeId, setActiveTextRange, setActiveTool, setActiveWidthSlotIdx, setColorStripPage, setEditingCaretRange, setEditingTextId, setEraserSize, setEraserSubType, setFillStyle, setFillTransPopoverPos, setImageCropMode, setIsLivePdfMode, setIsSimulating, setIsSpringPaused, setIsSpringSimulating, setKnifeCutTargetId, setLassoMode, setMathInput, setOpenLassoOcrMenu, setPencilOnlyMode, setSelectedImageId, setSelectedImageIds, setSelectedLassoTextIds, setSelectedStrokeIds, setSelectedTextId, setShapePreset, setShapeSliceStyle, setShowAlignSubBar, setShowColorPopover, setShowFillTransPopover, setShowLayersPanel, setShowMathModal, setShowPixelSizeDropdown, setShowShapeLibraryPanel, setShowSimulationPanel, setShowToolSubBar, setShowWidthPopover, setSimActiveCategory, setStrokeWidth, setTextBold, setTextFontFamily, setTextFontSize, setTextShadow, setWidthSlots, shapeLibrary, shapePreset, shapeSliceStyle, showAlignSubBar, showColorPopover, showFillTransPopover, showHeatStopwatch, showLayersPanel, showMathModal, showPendulumStopwatch, showPixelSizeDropdown, showShapeLibraryPanel, showSimulationPanel, showToast, showToolSubBar, showWidthPopover, simActiveCategory, snappedCurrentStrokeRef, strokeColor, strokeWidth, suppressTrustedTextBarClickUntilRef, syncSimCategoryToPage, textBarDirectPointerActiveRef, textBold, textFontFamily, textFontSize, textShadow, toggleFillStyleToSelection, toggleImagesLibrary, toggleRuler, updateActivePage, widthSlots, AlignObjectsIcon, BezierNodesIcon, MirrorHorizontalIcon, MirrorVerticalIcon, RectSelectIcon }} />
@@ -9144,6 +9171,17 @@ export default function App() {
               </div>
             )}
             <ToastHost />
+            {!isCleanProjectorMode && !isTvReceiverMode && (
+              <ShowcaseTutorialFloatingPill
+                video={resolveNotebookTutorialVideo(activeNotebook)}
+                isShowcaseNote={isShowcaseNotebook(activeNotebook)}
+                dismissed={dismissedFloatingNoteIds.has(activeNotebook.id)}
+                onOpenVideo={(video) =>
+                  openTutorialModal({ videoId: video.id, notebookId: activeNotebook.id })
+                }
+                onDismiss={() => dismissFloatingPillForNotebook(activeNotebook.id)}
+              />
+            )}
 
             {/* Floating Rich Educational & Custom Shapes Library Popover */}
             {showShapeLibraryPanel && (
@@ -9520,6 +9558,20 @@ export default function App() {
             targetContainer={heatSim.graphChoicePrompt?.targetContainer || null}
             onChoose={heatSim.handleGraphChoice}
             onClose={heatSim.cancelGraphChoice}
+          />
+        </React.Suspense>
+      )}
+
+      {/* Step-by-Step Progressive Tutorial Video Modal (Lazy-loaded, unmounts to 0 RAF on close) */}
+      {tutorialModalState.isOpen && (
+        <React.Suspense fallback={null}>
+          <LazyTutorialVideoModal
+            isOpen={tutorialModalState.isOpen}
+            initialVideoId={tutorialModalState.videoId}
+            targetNotebook={modalTargetNotebook}
+            isAdminUser={isAdminUser}
+            onAssignNotebookVideo={assignNotebookTutorialVideo}
+            onClose={closeTutorialModal}
           />
         </React.Suspense>
       )}

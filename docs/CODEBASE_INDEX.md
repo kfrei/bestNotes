@@ -67,7 +67,8 @@
 | `src/components/header/EditorNavHeader.tsx` | `1.448` | Sticky navy top bar, document tabs, undo/redo, zoom, Live TV/PDF & Google Drive/Profile dropdown. |
 | `src/components/panels/SimulationHostPanel.tsx` | `2.687` (**Lazy `62,5 kB`**) | Πλωτό παράθυρο προσομοιώσεων (φορτώνεται μόνο όταν ανοίξει το `Sim`). |
 | `src/components/panels/ShapeLibraryPanel.tsx` | `1.942` (**Lazy `45,7 kB`**) | Συλλογή Εικόνων, Σκίτσων, Mind Maps, Stickers & Custom Shapes. |
-| `src/components/panels/` & `modals/` (Lazy) | **Lazy chunks** | `LayersFloatingPanel` (`14,5 kB`), `PeriodicTableWindow` (`7,3 kB`), `PageThumbnailsModal` (`6,4 kB`), `MathLatexModal` (`11,0 kB`), `AiAnimateStudioModal` (`6,4 kB`), `PageSettingsModal` (`16,3 kB`), `LandingPage` (`67,5 kB`), `AuthModal`. |
+| `src/components/panels/` & `modals/` (Lazy) | **Lazy chunks** | `LayersFloatingPanel` (`14,5 kB`), `PeriodicTableWindow` (`7,3 kB`), `PageThumbnailsModal` (`6,4 kB`), `MathLatexModal` (`11,0 kB`), `AiAnimateStudioModal` (`6,4 kB`), `PageSettingsModal` (`16,3 kB`), `TutorialVideoModal` (progressive 60fps player), `LandingPage` (`67,5 kB`), `AuthModal`. |
+| `src/features/tutorials/` & `ShowcaseTutorialFloatingPill.tsx` | Core + Lazy Modal | Κατάλογος & αντιστοίχιση βίντεο οδηγών (`tutorialVideosCatalog.ts`, `useTutorialVideoController.ts`), αιωρούμενο Liquid Glass pill στις **Σημειώσεις** & Admin σύνδεση `tutorialVideoId`. |
 | `src/hooks/handleEditorKeyboardShortcuts.ts` | `1.089` | EN/GR shortcuts (`X/Χ` Close, `P/E/O/L/F/S/C/N/I/R/H/T/G/A/B`, `BB/RR/GG/CC` double-tap colors, Micro-Nudge, Copy/Paste/Undo/Redo). |
 | `src/features/admin/` (`feature-admin`) | **Lazy (`158,7 kB`)** | `AdminPortal`, `AdminDashboard`, `AdminPlansView`, `AdminUsersTable`, `AdminFirebaseBillingView`, `AdminUsageCharts`, `AdminOcrAnalyticsView`, `AdminPerformanceView` (+ 30d Daily Usage Log). |
 | `src/features/plans/` | Core | `ULTRA`, `PLUS`, `FREE`, custom plans, Guest Mode & `LiquidUpgradeModal.tsx`. |
@@ -86,7 +87,7 @@
 | `src/utils/` (υπόλοιπα) | Core / Lazy | `simBenchmarkEffect.ts` (`395`), `lazyPdfAndDrive.ts`, lazy `googleDrivePdfSync.ts` (`109,5 kB`), `extrude3DRenderer.ts`, `interactiveAngleTool.ts`, `shapeBooleanOps.ts`, `shapeSliceOps.ts`, `perfTelemetry.ts`, `libraryUiHelpers.ts`. |
 | `src/data/` | **Lazy chunks** | `seedIds.ts` + lazy `seeds/` (`1,34 MB`), `vectors/`, lazy `mindMapsCatalog.ts` (`1,04 MB`), lazy `stickersCatalog.ts` (`411,7 kB`), lazy `bannerFramesCatalog.ts` (`33,7 kB`). |
 | `functions/src/index.ts` & `firestore.rules` | Cloud (`europe-west1`) | Drive OAuth refresh, Cloud Monitoring Firebase/Gemini stats & Firestore security rules. |
-| `docs/VIDEO_CREATION_GUIDE.md` & `demos/videos/` | Video Pipeline & Demo Library | Οδηγός **Script-First** & φάκελος βίντεο (`nomos-hooke-tutorial.html`, `kyklos-nerou-layers-tutorial.html` & `diafora-dynamikou-kykloma-tutorial.html`) με απαλή κάμερα Hann `±0.42s`, μεγάλους λευκούς **Karaoke υποτίτλους με σκιά & πορτοκαλί τονισμό εκφωνούμενης λέξης** (`ON/OFF`), ελληνική αφήγηση **Gemini TTS** (`24 kHz FLAC`) & γραμματοσειρά **«Πένα»**. |
+| `docs/VIDEO_CREATION_GUIDE.md`, `public/tutorial-videos/` & `demos/videos/` | Video Pipeline, Progressive Web Players & MP4 Library | Οδηγός **Script-First**, σταδιακοί in-app web players (`public/tutorial-videos/{kyklos-nerou,nomos-hooke,diafora-dynamikou}/`, `~0,52 MB` με ανά-σκηνή `.m4a` streaming), αυτόνομα HTML (`demos/videos/*.html`) & 60fps `.mp4` (`demos/videos/mp4/*.mp4`) με Karaoke υποτίτλους (`ON/OFF`), φωνή **Gemini TTS** & γραμματοσειρά **«Πένα»**. |
 
 ---
 

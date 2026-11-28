@@ -1,0 +1,2917 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8" />
+  <title>ExplainBoards — Ο Κύκλος του Νερού &amp; Επίπεδα Σελίδας (Layers Tutorial)</title>
+  <style>
+    @font-face {
+      font-family: 'ExplainBoardsPen';
+      src: url('/fonts/ExplainBoardsPen.otf') format('opentype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: block;
+    }
+    @font-face {
+      font-family: 'ExplainBoardsPenBold';
+      src: url('/fonts/ExplainBoardsPenBold.otf') format('opentype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: block;
+    }
+    :root {
+      --background: #f5f3ee;
+      --foreground: #0f172a;
+      --card: #fdfbf7;
+      --border: #dfd8cb;
+      --primary: #1b2a4a;
+      --primary-foreground: #ffffff;
+      --secondary: #ede8dd;
+      --secondary-foreground: #1e293b;
+      --muted-foreground: #64748b;
+    }
+    body {
+      background: var(--background);
+      color: var(--foreground);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+      margin: 0;
+      padding: 16px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .eb-shell { max-width: 1024px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .eb-bar { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; box-shadow: 0 2px 10px rgba(15,23,42,0.04); }
+    .eb-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .eb-btn { border: 1px solid transparent; border-radius: 12px; padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: opacity 0.15s, transform 0.12s; }
+    .eb-btn:hover { opacity: 0.92; }
+    .eb-btn-primary { background: #1b2a4a; color: #ffffff; }
+    .eb-btn-secondary { background: #ede8dd; color: #1e293b; border-color: #dfd8cb; }
+    .eb-btn-muted { background: #f3efe6; color: #64748b; border-color: #e5e0d5; }
+    .eb-stage-wrap { position: relative; border-radius: 18px; overflow: hidden; border: 1px solid var(--border); box-shadow: 0 14px 34px rgba(15,23,42,0.10); background: #f3f4f6; }
+    .eb-canvas { width: 100%; height: auto; display: block; }
+    .eb-unlock { position: absolute; inset: 0; background: rgba(15,23,42,0.26); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; z-index: 20; cursor: pointer; }
+    .eb-unlock.hidden { display: none !important; }
+    .eb-stream-pill { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(35,73,120,0.22); background: rgba(35,73,120,0.08); color: #234978; white-space: nowrap; }
+    body.eb-embed { padding: 8px 10px; background: transparent; }
+    body.eb-embed .eb-shell { max-width: 100%; gap: 8px; }
+    body.eb-embed #btnRecord { display: none !important; }
+    body.eb-embed .eb-bar { padding: 7px 12px; border-radius: 14px; }
+    body.eb-embed .eb-stage-wrap { border-radius: 14px; box-shadow: 0 8px 24px rgba(15,23,42,0.08); }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 m-0 select-none">
+  <div class="eb-shell max-w-5xl mx-auto space-y-3">
+    <!-- Top Player & Audio Controls Card -->
+    <div class="eb-bar bg-[var(--card)] border border-[var(--border)] rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="eb-group flex flex-wrap items-center gap-2">
+        <button id="btnPlay" class="eb-btn eb-btn-primary">
+          <span id="playIcon">⏸</span>
+          <span id="playLabel">Παύση</span>
+        </button>
+        <button id="btnRestart" class="eb-btn eb-btn-secondary">
+          ↺ Από την αρχή
+        </button>
+
+        <button id="btnVoice" class="eb-btn eb-btn-primary">
+          <span>🎙</span><span id="lblVoice">Φωνή: ON</span>
+        </button>
+        <button id="btnMusic" class="eb-btn eb-btn-primary">
+          <span>🎵</span><span id="lblMusic">Μουσική &amp; Εφέ: ON</span>
+        </button>
+        <button id="btnSubs" class="eb-btn eb-btn-secondary">
+          <span>💬</span><span id="lblSubs">Υπότιτλοι: ON</span>
+        </button>
+        <button id="btnWordHl" class="eb-btn eb-btn-primary" title="Πορτοκαλί τονισμός της λέξης που εκφωνείται">
+          <span style="color:#fb923c;">●</span><span id="lblWordHl">Πορτοκαλί Λέξη: ON</span>
+        </button>
+
+        <div class="eb-group" style="font-size:12px;color:#64748b;padding-left:4px;">
+          <span>Ταχ.:</span>
+          <button data-speed="1" class="spd-btn eb-btn eb-btn-primary" style="padding:4px 8px;border-radius:8px;">1×</button>
+          <button data-speed="1.25" class="spd-btn eb-btn eb-btn-secondary" style="padding:4px 8px;border-radius:8px;">1.25×</button>
+          <button data-speed="1.5" class="spd-btn eb-btn eb-btn-secondary" style="padding:4px 8px;border-radius:8px;">1.5×</button>
+        </div>
+      </div>
+
+      <div class="eb-group">
+        <span id="streamBadge" class="eb-stream-pill" title="Σταδιακή φόρτωση ήχου ανά σκηνή (~50 KB/σκηνή)">⚡ Streaming</span>
+        <span id="stepBadge" style="font-size:12px;font-weight:600;color:#64748b;">1/8 · Επίπεδα Σελίδας (Layers)</span>
+        <button id="btnRecord" class="eb-btn eb-btn-secondary">
+          <span style="width:8px;height:8px;border-radius:999px;background:#f43f5e;display:inline-block;"></span>
+          <span id="recLabel">Εγγραφή .webm (60fps + Φωνή + Εφέ)</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Scrubber Bar -->
+    <div class="eb-bar" style="padding:8px 16px;font-size:12px;">
+      <span id="timeCur" style="font-family:ui-monospace,monospace;color:#64748b;width:46px;">00.0s</span>
+      <input id="scrubber" type="range" min="0" max="1000" value="0" style="flex:1;accent-color:#1b2a4a;cursor:pointer;" />
+      <span id="timeTot" style="font-family:ui-monospace,monospace;color:#64748b;width:46px;text-align:right;">86.2s</span>
+    </div>
+
+    <!-- Recorded Viewport Canvas -->
+    <div class="eb-stage-wrap">
+      <canvas id="stage" width="1280" height="926" class="eb-canvas"></canvas>
+      <div id="soundUnlockOverlay" class="eb-unlock hidden">
+        <div style="background:rgba(253,251,247,0.96);border:1px solid #fff;box-shadow:0 24px 48px rgba(15,23,42,0.24);border-radius:24px;padding:20px 28px;display:flex;align-items:center;gap:16px;">
+          <div style="width:48px;height:48px;border-radius:16px;background:#1b2a4a;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;">🔊</div>
+          <div>
+            <div style="font-size:14px;font-weight:700;color:#1b2a4a;">Πατήστε για Αναπαραγωγή με Ελληνική Αφήγηση &amp; Layers Tutorial</div>
+            <div style="font-size:12px;color:#475569;margin-top:2px;">Ο Κύκλος του Νερού · Επίπεδα (Layers) · Γραμματοσειρά «Πένα» (60fps)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('embed') === '1') {
+          document.body.classList.add('eb-embed');
+        }
+      } catch (_) {}
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1280;
+      const H = 926;
+      const STAGE_H = 926;
+      const TOTAL_DUR = 86.15;
+      const VO_CLIPS = [{"id": "s1", "tag": "1/8 · Επίπεδα Σελίδας (Layers)", "subA": "Ξεκινάμε ανοίγοντας τα Επίπεδα Σελίδας από τη μπάρα εργαλείων,", "subB": "ώστε να οργανώσουμε καθαρά τις εικόνες χωριστά από τις σημειώσεις μας.", "voStart": 0.7, "voEnd": 9.87, "duration": 9.17, "sceneStart": 0.0, "sceneEnd": 10.3, "audioUrl": "./s1.m4a"}, {"id": "s2", "tag": "2/8 · 1ο Layer: Εικόνες Τοπίου", "subA": "Στο 1ο επίπεδο προσθέτουμε από τη βιβλιοθήκη τα έτοιμα σκίτσα του τοπίου:", "subB": "το βουνό με τη θάλασσα, τον ήλιο και τα σύννεφα.", "voStart": 10.62, "voEnd": 20.09, "duration": 9.47, "sceneStart": 10.3, "sceneEnd": 20.52, "audioUrl": "./s2.m4a"}, {"id": "s3", "tag": "3/8 · Κλείδωμα Εικόνων 🔒", "subA": "Μόλις στήσουμε την εικονογράφηση, πατάμε το λουκέτο και κλειδώνουμε το επίπεδο εικόνων,", "subB": "για να μη μετακινηθεί ή σβηστεί τίποτα κατά λάθος.", "voStart": 20.84, "voEnd": 30.29, "duration": 9.45, "sceneStart": 20.52, "sceneEnd": 30.72, "audioUrl": "./s3.m4a"}, {"id": "s4", "tag": "4/8 · + Layer: Τίτλος & Βέλη Ροής", "subA": "Προσθέτουμε ένα 2ο επίπεδο ακριβώς από πάνω (+ Layer).", "subB": "Εκεί γράφουμε τον τίτλο και σχεδιάζουμε ελεύθερα τα κόκκινα βέλη της ροής.", "voStart": 31.04, "voEnd": 40.16, "duration": 9.12, "sceneStart": 30.72, "sceneEnd": 40.59, "audioUrl": "./s4.m4a"}, {"id": "s5", "tag": "5/8 · Τα 4 Στάδια & Γραμματοσειρά «Πένα»", "subA": "Στο επίπεδο κειμένου σημειώνουμε με το μολύβι τα 4 στάδια του κύκλου του νερού", "subB": "και τα μετατρέπουμε με ένα κλικ στην καλλιγραφική γραμματοσειρά «Πένα».", "voStart": 40.91, "voEnd": 50.71, "duration": 9.8, "sceneStart": 40.59, "sceneEnd": 51.14, "audioUrl": "./s5.m4a"}, {"id": "s6", "tag": "6/8 · Άφοβη Σβήστρα & Πλαίσιο Ορισμού", "subA": "Χάρη στο κλείδωμα, σβήνουμε άφοβα πάνω από τα σκίτσα χωρίς να τα επηρεάζουμε,", "subB": "και συμπληρώνουμε στο κάτω μέρος το πλαίσιο του ορισμού.", "voStart": 51.46, "voEnd": 62.21, "duration": 10.75, "sceneStart": 51.14, "sceneEnd": 62.64, "audioUrl": "./s6.m4a"}, {"id": "s7", "tag": "7/8 · Απόκρυψη & Εμφάνιση με το Μάτι 👁", "subA": "Πατώντας το μάτι, κρύβουμε στιγμιαία όλο το επίπεδο του κειμένου για εξέταση στην τάξη,", "subB": "και το εμφανίζουμε ξανά άθικτο με ένα κλικ.", "voStart": 62.96, "voEnd": 74.21, "duration": 11.25, "sceneStart": 62.64, "sceneEnd": 74.64, "audioUrl": "./s7.m4a"}, {"id": "s8", "tag": "8/8 · Ο Κύκλος του Νερού — Έτοιμη Σελίδα", "subA": "Με τα Επίπεδα Σελίδας, κάθε σύνθετο φύλλο εργασίας", "subB": "μένει απόλυτα τακτοποιημένο, ευέλικτο και έτοιμο για την τάξη.", "voStart": 74.96, "voEnd": 83.55, "duration": 8.59, "sceneStart": 74.64, "sceneEnd": 86.15, "audioUrl": "./s8.m4a"}];
+      const STICKER_URLS = {"mountain": "/mind_maps/premium_pdf/premium_water_cycle_mountain_river_blue_sketch.webp", "sun": "/mind_maps/premium_pdf/premium_sun_solar_heating_blue_sketch.webp", "cloud_cond": "/mind_maps/premium_pdf/premium_condensation_cloud_blue_sketch.webp", "cloud_rain": "/mind_maps/premium_pdf/premium_rain_cloud_precipitation_blue_sketch.webp", "evap_arrows": "/mind_maps/premium_pdf/premium_water_cycle_evaporation_arrows_blue_sketch.webp"};
+
+      // Portrait A4-proportioned cream grid worksheet matching user's screenshot
+      const PAPER = { x: 196, y: 98, w: 868, h: 806, grid: 20 };
+      const LEFT_PILL = { x: 176, y: 40, w: 540, h: 38 };
+      const RIGHT_PILL = { x: 902, y: 40, w: 368, h: 38 };
+
+      // Floating Layers Panel geometry (top-right, authentic Liquid Glass)
+      const LPANEL = {
+        x: 944,
+        y: 96,
+        w: 318,
+        plusBtn: { x: 1196, y: 118 },
+        closeBtn: { x: 1244, y: 118 },
+        // When only 1 layer exists: Layer 1 row center Y = 172
+        // When 2 layers exist: Layer 2 (top) row center Y = 172, Layer 1 (bottom) row center Y = 228
+        rowTopY: 172,
+        rowBotY: 228,
+        lockX: 1194,
+        eyeX: 1218,
+      };
+
+      const TOOLS = [
+        { id: 'pen', x: 196, label: 'Μολύβι' },
+        { id: 'eraser', x: 226, label: 'Σβήστρα' },
+        { id: 'highlighter', x: 256, label: 'Μαρκαδόρος' },
+        { id: 'shape', x: 286, label: 'Σχήματα' },
+        { id: 'text', x: 316, label: 'Κείμενο' },
+        { id: 'crop', x: 346, label: 'Πλαίσιο' },
+        { id: 'lasso', x: 376, label: 'Ελεύθερο Λάσο' },
+        { id: 'tape', x: 406, label: 'Μαγνήτης' },
+        { id: 'math', x: 436, label: 'Εξίσωση' },
+        { id: 'mic', x: 466, label: 'Ήχος' },
+        { id: 'upload', x: 500, label: 'Εισαγωγή' },
+        { id: 'page', x: 528, label: 'Σελίδες' },
+        { id: 'library', x: 556, label: 'Βιβλιοθήκη Σκίτσων' },
+        { id: 'ruler', x: 594, label: 'Χάρακας' },
+        { id: 'calc', x: 624, label: 'Εργαλεία' },
+        { id: 'layers', x: 652, label: 'Επίπεδα (Layers)' },
+      ];
+
+      const SWATCHES = [
+        { id: 'black', x: 1112, color: '#1e293b' },
+        { id: 'red', x: 1138, color: '#b91c1c' },
+        { id: 'blue', x: 1164, color: '#2563eb' },
+        { id: 'green', x: 1190, color: '#16a34a' },
+        { id: 'purple', x: 1216, color: '#9333ea' },
+      ];
+
+      const clamp01 = (v) => Math.max(0, Math.min(1, v));
+      const prog = (t, t0, t1) => clamp01((t - t0) / Math.max(0.0001, t1 - t0));
+      const easeInOut = (u) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
+      const smootherstep = (u) => {
+        const x = clamp01(u);
+        return x * x * x * (x * (x * 6 - 15) + 10);
+      };
+      const easeOutBack = (u) => {
+        const c1 = 1.55;
+        const c3 = c1 + 1;
+        const x = clamp01(u);
+        return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+      };
+      const lerp = (a, b, u) => a + (b - a) * u;
+
+      function b64ToArrayBuffer(b64) {
+        const bin = atob(b64);
+        const len = bin.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes.buffer;
+      }
+
+      async function loadCustomPenFonts() {
+        try {
+          if (typeof FontFace !== 'undefined' && document.fonts) {
+            const fReg = new FontFace('ExplainBoardsPen', 'url(/fonts/ExplainBoardsPen.otf)', {
+              weight: '400',
+              style: 'normal',
+            });
+            const fBold = new FontFace('ExplainBoardsPenBold', 'url(/fonts/ExplainBoardsPenBold.otf)', {
+              weight: '700',
+              style: 'normal',
+            });
+            const [loadedReg, loadedBold] = await Promise.all([fReg.load(), fBold.load()]);
+            document.fonts.add(loadedReg);
+            document.fonts.add(loadedBold);
+            await document.fonts.ready;
+          }
+        } catch (_) {}
+      }
+
+      // Offscreen tinted #18181b charcoal pen-and-ink sticker canvases
+      const STICKER_CANVASES = {};
+      async function loadAndTintStickers() {
+        const entries = Object.entries(STICKER_URLS);
+        await Promise.all(
+          entries.map(
+            ([key, url]) =>
+              new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                  const oc = document.createElement('canvas');
+                  oc.width = img.naturalWidth || img.width;
+                  oc.height = img.naturalHeight || img.height;
+                  const octx = oc.getContext('2d');
+                  octx.drawImage(img, 0, 0);
+                  try {
+                    const idata = octx.getImageData(0, 0, oc.width, oc.height);
+                    const d = idata.data;
+                    const cornerOpaqueWhite =
+                      d[3] > 240 && d[0] > 235 && d[1] > 235 && d[2] > 235;
+                    for (let i = 0; i < d.length; i += 4) {
+                      let a = d[i + 3];
+                      if (cornerOpaqueWhite) {
+                        const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                        a = lum > 242 ? 0 : Math.min(255, Math.round((250 - lum) * 1.35));
+                      }
+                      if (a > 4) {
+                        // Crisp charcoal ink #18181b while preserving smooth anti-aliased alpha!
+                        d[i] = 24;
+                        d[i + 1] = 24;
+                        d[i + 2] = 27;
+                        d[i + 3] = Math.min(255, Math.round(a * 1.08));
+                      } else {
+                        d[i + 3] = 0;
+                      }
+                    }
+                    octx.putImageData(idata, 0, 0);
+                  } catch (_) {}
+                  STICKER_CANVASES[key] = oc;
+                  resolve();
+                };
+                img.onerror = () => resolve();
+                img.src = url;
+              })
+          )
+        );
+      }
+
+      const S = VO_CLIPS;
+      const st = (idx, frac) => lerp(S[idx].sceneStart, S[idx].sceneEnd, frac);
+
+      // =========================================================================
+      // DECLARATIVE INTERACTION TIMELINE: CLICKS, LOCKS & MAGIC OCR SFX!
+      // =========================================================================
+      const INTERACTION_EVENTS = [
+        // Scene 1: Open Layers panel from toolbar
+        { t: st(0, 0.24), x: 652, y: 59,  kind: 'click', badge: '📑 Επίπεδα Σελίδας (Layers)', badgePos: 'below' },
+
+        // Scene 2: Open Sticker Library -> Place Mountain, Sun, Clouds onto Layer 1
+        { t: st(1, 0.12), x: 556, y: 59,  kind: 'click', badge: '🖼 Βιβλιοθήκη Σκίτσων', badgePos: 'below' },
+        { t: st(1, 0.26), x: 355, y: 205, kind: 'snap',  badge: '🏔 Βουνό, Ποτάμι & Θάλασσα', badgePos: 'below' },
+        { t: st(1, 0.52), x: 896, y: 202, kind: 'snap',  badge: '☀️ Ήλιος', badgePos: 'below' },
+        { t: st(1, 0.75), x: 660, y: 230, kind: 'snap',  badge: '☁️ Σύννεφα & Υδρατμοί', badgePos: 'below' },
+
+        // Scene 3: Click Lock icon on Layer 1
+        { t: st(2, 0.36), x: LPANEL.lockX, y: LPANEL.rowTopY, kind: 'snap', badge: '🔒 Κλείδωμα Layer 1 (Εικόνες)', badgePos: 'below' },
+
+        // Scene 4: Click "+ Layer" -> Write Title -> OCR -> Red Flow Arrows
+        { t: st(3, 0.16), x: LPANEL.plusBtn.x, y: LPANEL.plusBtn.y, kind: 'click', badge: '＋ Νέο Επίπεδο (Layer 2)', badgePos: 'below' },
+        { t: st(3, 0.56), x: 615, y: 112, kind: 'ocr', badge: '✨ Τίτλος σε «Πένα»', badgePos: 'below' },
+
+        // Scene 5: Write 4 Stages on Layer 2 -> 1-click OCR into ExplainBoardsPen!
+        { t: st(4, 0.10), x: 196, y: 59,  kind: 'click', badge: '✏️ Μολύβι (Layer 2)', badgePos: 'below' },
+        { t: st(4, 0.78), x: 620, y: 318, kind: 'ocr',   badge: '✨ Καθαρογραφή 4 Σταδίων (Πένα)', badgePos: 'above' },
+
+        // Scene 6: Select Eraser -> Erase safely over locked mountain -> Add Definition Box
+        { t: st(5, 0.18), x: 226, y: 59,  kind: 'click', badge: '🧹 Σβήστρα (Άφοβη Διόρθωση)', badgePos: 'below' },
+        { t: st(5, 0.84), x: 635, y: 808, kind: 'ocr',   badge: '✨ Πλαίσιο Ορισμού', badgePos: 'above' },
+
+        // Scene 7: Click Eye icon on Layer 2 to HIDE text -> Click Eye icon again to SHOW text!
+        { t: st(6, 0.26), x: LPANEL.eyeX, y: LPANEL.rowTopY, kind: 'click', badge: '👁 Απόκρυψη Κειμένου (Εξέταση)', badgePos: 'below' },
+        { t: st(6, 0.74), x: LPANEL.eyeX, y: LPANEL.rowTopY, kind: 'snap',  badge: '👁 Εμφάνιση Κειμένου', badgePos: 'below' },
+
+        // Scene 8: Close Layers panel for clean final worksheet reveal
+        { t: st(7, 0.14), x: LPANEL.closeBtn.x, y: LPANEL.closeBtn.y, kind: 'click', badge: null, badgePos: 'below' },
+      ];
+
+      // =========================================================================
+      // ULTRA-SMOOTH CINEMA CAMERA KEYFRAMES (OPEN ~1.40x WRITING FRAME + GAUSSIAN FILTER!)
+      // Zero per-stroke tracking, wide transitions (1.3s-1.8s), gentle zoom ratios!
+      // =========================================================================
+      const CAM_KEYFRAMES = [
+        // Scene 1: Calm 1.00x -> Gentle 1.66x Toolbar Layers Click -> Smooth Glide to Top-Right Layers Panel (1.52x)
+        { t: 0.00,        x: 640, y: 455, scale: 1.00 },
+        { t: st(0, 0.06), x: 640, y: 455, scale: 1.00 },
+        { t: st(0, 0.21), x: 652, y: 120, scale: 1.66 },
+        { t: st(0, 0.31), x: 652, y: 120, scale: 1.66 },
+        { t: st(0, 0.50), x: 960, y: 230, scale: 1.52 },
+        { t: st(0, 0.94), x: 960, y: 230, scale: 1.50 },
+
+        // Scene 2: Open 1.22x Landscape Placement View (sees BOTH Canvas & Layers item count!)
+        { t: st(1, 0.14), x: 580, y: 260, scale: 1.32 },
+        { t: st(1, 0.34), x: 645, y: 440, scale: 1.20 },
+        { t: st(1, 0.94), x: 655, y: 390, scale: 1.22 },
+
+        // Scene 3: Silky Glide to Layers Panel Lock Button (1.56x)
+        { t: st(2, 0.20), x: 985, y: 225, scale: 1.56 },
+        { t: st(2, 0.92), x: 985, y: 225, scale: 1.56 },
+
+        // Scene 4: "+ Layer" Click (1.56x) -> Open 1.38x Title & Red Arrows View
+        { t: st(3, 0.20), x: 985, y: 225, scale: 1.56 },
+        { t: st(3, 0.38), x: 635, y: 255, scale: 1.40 },
+        { t: st(3, 0.68), x: 620, y: 320, scale: 1.34 },
+        { t: st(3, 0.96), x: 585, y: 430, scale: 1.26 },
+
+        // Scene 5: Calm, Open 1.38x-1.42x Handwriting View across the 4 Stages (NO jitter, slow gentle pan!)
+        { t: st(4, 0.16), x: 740, y: 435, scale: 1.40 },
+        { t: st(4, 0.44), x: 575, y: 365, scale: 1.38 },
+        { t: st(4, 0.68), x: 465, y: 505, scale: 1.36 },
+        { t: st(4, 0.95), x: 590, y: 465, scale: 1.28 },
+
+        // Scene 6: Gentle Eraser Demo over Mountain (1.38x) -> Smooth Glide to Bottom Definition Box (1.42x)
+        { t: st(5, 0.16), x: 445, y: 240, scale: 1.42 },
+        { t: st(5, 0.34), x: 565, y: 465, scale: 1.38 },
+        { t: st(5, 0.54), x: 565, y: 465, scale: 1.38 },
+        { t: st(5, 0.72), x: 635, y: 745, scale: 1.42 },
+        { t: st(5, 0.96), x: 635, y: 745, scale: 1.40 },
+
+        // Scene 7: Wide Classroom View (1.14x) showing BOTH Full Diagram AND Top-Right Eye Toggle!
+        { t: st(6, 0.18), x: 710, y: 430, scale: 1.14 },
+        { t: st(6, 0.94), x: 710, y: 430, scale: 1.14 },
+
+        // Scene 8: Majestic Silky Zoom-Out to Full 1.00x Finished Worksheet!
+        { t: st(7, 0.28), x: 640, y: 455, scale: 1.00 },
+        { t: TOTAL_DUR,   x: 640, y: 455, scale: 1.00 },
+      ];
+
+      function arcPoint(x0, y0, x1, y1, rawU, liftPx = 36) {
+        const u = smootherstep(rawU);
+        const arc = 4 * u * (1 - u);
+        return {
+          x: lerp(x0, x1, u),
+          y: lerp(y0, y1, u) - liftPx * arc,
+        };
+      }
+
+      function getRawCameraAt(t) {
+        if (t <= CAM_KEYFRAMES[0].t) return CAM_KEYFRAMES[0];
+        for (let i = 0; i < CAM_KEYFRAMES.length - 1; i++) {
+          const a = CAM_KEYFRAMES[i];
+          const b = CAM_KEYFRAMES[i + 1];
+          if (t >= a.t && t <= b.t) {
+            const u = smootherstep(prog(t, a.t, b.t));
+            return {
+              x: lerp(a.x, b.x, u),
+              y: lerp(a.y, b.y, u),
+              scale: lerp(a.scale, b.scale, u),
+            };
+          }
+        }
+        return CAM_KEYFRAMES[CAM_KEYFRAMES.length - 1];
+      }
+
+      // C-infinity Temporal Hann-Window Smoothing Filter (+/- 0.42s) -> Eliminates ALL abrupt starts/stops!
+      const CAM_TAP_OFFSETS = [-0.42, -0.315, -0.21, -0.105, 0, 0.105, 0.21, 0.315, 0.42];
+      const CAM_TAP_WEIGHTS = [0.03, 0.08, 0.15, 0.21, 0.26, 0.21, 0.15, 0.08, 0.03];
+      const CAM_WEIGHT_SUM = CAM_TAP_WEIGHTS.reduce((a, b) => a + b, 0);
+
+      function getCameraAt(t) {
+        let sx = 0;
+        let sy = 0;
+        let ss = 0;
+        for (let i = 0; i < CAM_TAP_OFFSETS.length; i++) {
+          const stime = Math.max(0, Math.min(TOTAL_DUR, t + CAM_TAP_OFFSETS[i]));
+          const c = getRawCameraAt(stime);
+          const w = CAM_TAP_WEIGHTS[i];
+          sx += c.x * w;
+          sy += c.y * w;
+          ss += c.scale * w;
+        }
+        return {
+          x: sx / CAM_WEIGHT_SUM,
+          y: sy / CAM_WEIGHT_SUM,
+          scale: ss / CAM_WEIGHT_SUM,
+        };
+      }
+
+      // =========================================================================
+      // WEBAUDIO ENGINE: VOICE + DUCKED NEUTRAL MUSIC + CRISP CLICK & FANTASY OCR SFX!
+      // =========================================================================
+      let audioCtx = null;
+      let mediaStreamDest = null;
+      let voiceMasterBuffer = null;
+      let musicMasterBuffer = null;
+      let voiceGainNode = null;
+      let musicGainNode = null;
+      let activeVoiceSrc = null;
+      let activeMusicSrc = null;
+      let audioReady = false;
+      let audioPlaying = false;
+      let audioAnchorT = 0;
+      let audioAnchorCtxTime = 0;
+      let voiceEnabled = true;
+      let musicEnabled = true;
+      let subsEnabled = true;
+      let wordHlEnabled = true;
+      const KARAOKE_PHRASES = [{"t0": 0.62, "t1": 2.8, "words": [{"text": "Ξεκινάμε", "t0": 0.7, "t1": 1.2}, {"text": "ανοίγοντας", "t0": 1.2, "t1": 1.58}, {"text": "τα", "t0": 1.58, "t1": 1.71}, {"text": "Επίπεδα", "t0": 1.71, "t1": 2.37}, {"text": "Σελίδας", "t0": 2.37, "t1": 2.8}]}, {"t0": 2.8, "t1": 4.14, "words": [{"text": "από", "t0": 2.8, "t1": 3.06}, {"text": "τη", "t0": 3.06, "t1": 3.22}, {"text": "μπάρα", "t0": 3.22, "t1": 3.58}, {"text": "εργαλείων,", "t0": 3.58, "t1": 4.14}]}, {"t0": 4.14, "t1": 7.24, "words": [{"text": "ώστε", "t0": 4.14, "t1": 4.43}, {"text": "να", "t0": 4.43, "t1": 4.6}, {"text": "οργανώσουμε", "t0": 4.6, "t1": 5.81}, {"text": "καθαρά", "t0": 5.81, "t1": 6.35}, {"text": "τις", "t0": 6.35, "t1": 6.62}, {"text": "εικόνες", "t0": 6.62, "t1": 7.24}]}, {"t0": 7.24, "t1": 9.73, "words": [{"text": "χωριστά", "t0": 7.24, "t1": 7.96}, {"text": "από", "t0": 7.96, "t1": 8.32}, {"text": "τις", "t0": 8.32, "t1": 8.55}, {"text": "σημειώσεις", "t0": 8.55, "t1": 9.18}, {"text": "μας.", "t0": 9.18, "t1": 9.49}]}, {"t0": 10.54, "t1": 13.92, "words": [{"text": "Στο", "t0": 10.62, "t1": 11.01}, {"text": "πρώτο", "t0": 11.01, "t1": 11.3}, {"text": "επίπεδο", "t0": 11.3, "t1": 11.91}, {"text": "προσθέτουμε", "t0": 11.91, "t1": 12.73}, {"text": "από", "t0": 12.73, "t1": 13.0}, {"text": "τη", "t0": 13.0, "t1": 13.11}, {"text": "βιβλιοθήκη", "t0": 13.11, "t1": 13.92}]}, {"t0": 13.92, "t1": 16.1, "words": [{"text": "τα", "t0": 13.92, "t1": 14.29}, {"text": "έτοιμα", "t0": 14.29, "t1": 14.68}, {"text": "σκίτσα", "t0": 14.68, "t1": 15.02}, {"text": "του", "t0": 15.02, "t1": 15.2}, {"text": "τοπίου:", "t0": 15.2, "t1": 16.1}]}, {"t0": 16.1, "t1": 17.74, "words": [{"text": "το", "t0": 16.1, "t1": 16.53}, {"text": "βουνό", "t0": 16.53, "t1": 16.82}, {"text": "με", "t0": 16.82, "t1": 16.97}, {"text": "τη", "t0": 16.97, "t1": 17.24}, {"text": "θάλασσα,", "t0": 17.24, "t1": 17.74}]}, {"t0": 17.74, "t1": 20.04, "words": [{"text": "τον", "t0": 17.74, "t1": 18.36}, {"text": "ήλιο", "t0": 18.36, "t1": 18.71}, {"text": "και", "t0": 18.71, "t1": 19.12}, {"text": "τα", "t0": 19.12, "t1": 19.28}, {"text": "σύννεφα.", "t0": 19.28, "t1": 19.8}]}, {"t0": 20.97, "t1": 22.53, "words": [{"text": "Μόλις", "t0": 21.05, "t1": 21.23}, {"text": "στήσουμε", "t0": 21.23, "t1": 21.68}, {"text": "την", "t0": 21.68, "t1": 21.79}, {"text": "εικονογράφηση,", "t0": 21.79, "t1": 22.53}]}, {"t0": 22.53, "t1": 24.5, "words": [{"text": "πατάμε", "t0": 22.53, "t1": 22.96}, {"text": "το", "t0": 22.96, "t1": 23.29}, {"text": "εικονίδιο", "t0": 23.42, "t1": 24.15}, {"text": "του", "t0": 24.15, "t1": 24.24}, {"text": "λουκέτου", "t0": 24.24, "t1": 24.5}]}, {"t0": 24.5, "t1": 26.785, "words": [{"text": "και", "t0": 24.5, "t1": 24.65}, {"text": "κλειδώνουμε", "t0": 24.65, "t1": 25.52}, {"text": "το", "t0": 25.52, "t1": 25.68}, {"text": "επίπεδο", "t0": 25.68, "t1": 26.1}, {"text": "των", "t0": 26.1, "t1": 26.31}, {"text": "εικόνων,", "t0": 26.36, "t1": 26.75}]}, {"t0": 26.785, "t1": 28.57, "words": [{"text": "για", "t0": 26.82, "t1": 27.03}, {"text": "να", "t0": 27.03, "t1": 27.16}, {"text": "μη", "t0": 27.16, "t1": 27.51}, {"text": "μετακινηθεί", "t0": 27.51, "t1": 28.11}, {"text": "ή", "t0": 28.11, "t1": 28.21}, {"text": "σβηστεί", "t0": 28.21, "t1": 28.57}]}, {"t0": 28.57, "t1": 30.25, "words": [{"text": "τίποτα", "t0": 28.57, "t1": 29.21}, {"text": "κατά", "t0": 29.21, "t1": 29.58}, {"text": "λάθος.", "t0": 29.58, "t1": 30.01}]}, {"t0": 30.96, "t1": 33.58, "words": [{"text": "Προσθέτουμε", "t0": 31.04, "t1": 31.59}, {"text": "ένα", "t0": 31.59, "t1": 31.86}, {"text": "δεύτερο", "t0": 31.86, "t1": 32.34}, {"text": "επίπεδο", "t0": 32.34, "t1": 33.0}, {"text": "ακριβώς", "t0": 33.0, "t1": 33.58}]}, {"t0": 33.58, "t1": 35.08, "words": [{"text": "από", "t0": 33.58, "t1": 33.94}, {"text": "πάνω.", "t0": 33.94, "t1": 35.08}]}, {"t0": 35.08, "t1": 37.64, "words": [{"text": "Εκεί", "t0": 35.08, "t1": 35.53}, {"text": "γράφουμε", "t0": 35.53, "t1": 36.04}, {"text": "τον", "t0": 36.04, "t1": 36.28}, {"text": "τίτλο", "t0": 36.28, "t1": 36.93}, {"text": "και", "t0": 36.93, "t1": 37.06}, {"text": "σχεδιάζουμε", "t0": 37.06, "t1": 37.64}]}, {"t0": 37.64, "t1": 39.98, "words": [{"text": "ελεύθερα", "t0": 37.64, "t1": 38.21}, {"text": "τα", "t0": 38.21, "t1": 38.5}, {"text": "κόκκινα", "t0": 38.5, "t1": 38.93}, {"text": "βέλη", "t0": 38.93, "t1": 39.24}, {"text": "της", "t0": 39.24, "t1": 39.38}, {"text": "ροής.", "t0": 39.38, "t1": 39.74}]}, {"t0": 40.83, "t1": 43.05, "words": [{"text": "Στο", "t0": 40.91, "t1": 41.11}, {"text": "ίδιο", "t0": 41.11, "t1": 41.42}, {"text": "επίπεδο", "t0": 41.42, "t1": 41.97}, {"text": "κειμένου", "t0": 41.97, "t1": 42.45}, {"text": "σημειώνουμε", "t0": 42.45, "t1": 43.05}]}, {"t0": 43.05, "t1": 44.68, "words": [{"text": "με", "t0": 43.05, "t1": 43.17}, {"text": "το", "t0": 43.17, "t1": 43.29}, {"text": "μολύβι", "t0": 43.29, "t1": 43.74}, {"text": "τα", "t0": 43.74, "t1": 43.9}, {"text": "τέσσερα", "t0": 43.9, "t1": 44.68}]}, {"t0": 44.68, "t1": 46.26, "words": [{"text": "στάδια", "t0": 44.68, "t1": 45.15}, {"text": "του", "t0": 45.15, "t1": 45.32}, {"text": "κύκλου", "t0": 45.32, "t1": 45.81}, {"text": "του", "t0": 45.81, "t1": 45.97}, {"text": "νερού", "t0": 45.97, "t1": 46.26}]}, {"t0": 46.26, "t1": 48.6, "words": [{"text": "και", "t0": 46.26, "t1": 46.76}, {"text": "τα", "t0": 46.76, "t1": 46.94}, {"text": "μετατρέπουμε", "t0": 46.94, "t1": 47.82}, {"text": "με", "t0": 47.82, "t1": 47.95}, {"text": "ένα", "t0": 47.95, "t1": 48.33}, {"text": "κλικ", "t0": 48.33, "t1": 48.6}]}, {"t0": 48.6, "t1": 50.35, "words": [{"text": "σε", "t0": 48.6, "t1": 48.83}, {"text": "όμορφη", "t0": 48.83, "t1": 49.19}, {"text": "γραμματοσειρά.", "t0": 49.19, "t1": 50.11}]}, {"t0": 51.41, "t1": 52.43, "words": [{"text": "Χάρη", "t0": 51.49, "t1": 51.75}, {"text": "στο", "t0": 51.75, "t1": 51.88}, {"text": "κλείδωμα,", "t0": 51.9, "t1": 52.43}]}, {"t0": 52.43, "t1": 54.45, "words": [{"text": "μπορούμε", "t0": 52.43, "t1": 53.0}, {"text": "να", "t0": 53.0, "t1": 53.1}, {"text": "διορθώνουμε", "t0": 53.1, "t1": 53.79}, {"text": "ή", "t0": 53.79, "t1": 53.89}, {"text": "να", "t0": 53.89, "t1": 54.02}, {"text": "σβήνουμε", "t0": 54.02, "t1": 54.45}]}, {"t0": 54.45, "t1": 56.39, "words": [{"text": "άφοβα", "t0": 54.45, "t1": 54.91}, {"text": "πάνω", "t0": 54.91, "t1": 55.27}, {"text": "από", "t0": 55.27, "t1": 55.6}, {"text": "τα", "t0": 55.6, "t1": 55.84}, {"text": "σκίτσα", "t0": 55.84, "t1": 56.39}]}, {"t0": 56.39, "t1": 58.7, "words": [{"text": "χωρίς", "t0": 56.39, "t1": 56.99}, {"text": "να", "t0": 56.99, "t1": 57.09}, {"text": "τα", "t0": 57.09, "t1": 57.29}, {"text": "επηρεάζουμε,", "t0": 57.29, "t1": 58.7}]}, {"t0": 58.7, "t1": 60.27, "words": [{"text": "και", "t0": 58.7, "t1": 58.8}, {"text": "συμπληρώνουμε", "t0": 58.8, "t1": 59.42}, {"text": "στο", "t0": 59.42, "t1": 59.64}, {"text": "κάτω", "t0": 59.64, "t1": 60.06}, {"text": "μέρος", "t0": 60.06, "t1": 60.27}]}, {"t0": 60.27, "t1": 62.01, "words": [{"text": "το", "t0": 60.27, "t1": 60.47}, {"text": "πλαίσιο", "t0": 60.47, "t1": 61.05}, {"text": "του", "t0": 61.05, "t1": 61.17}, {"text": "ορισμού.", "t0": 61.17, "t1": 61.77}]}, {"t0": 62.89, "t1": 65.38, "words": [{"text": "Τέλος,", "t0": 62.97, "t1": 63.21}, {"text": "πατώντας", "t0": 63.21, "t1": 63.95}, {"text": "το", "t0": 63.95, "t1": 64.07}, {"text": "εικονίδιο", "t0": 64.07, "t1": 64.74}, {"text": "με", "t0": 64.74, "t1": 64.9}, {"text": "το", "t0": 64.9, "t1": 65.05}, {"text": "μάτι,", "t0": 65.05, "t1": 65.38}]}, {"t0": 65.38, "t1": 67.85, "words": [{"text": "κρύβουμε", "t0": 65.38, "t1": 66.16}, {"text": "στιγμιαία", "t0": 66.16, "t1": 66.64}, {"text": "όλο", "t0": 66.64, "t1": 66.95}, {"text": "το", "t0": 66.95, "t1": 67.06}, {"text": "επίπεδο", "t0": 67.06, "t1": 67.85}]}, {"t0": 67.85, "t1": 69.82, "words": [{"text": "του", "t0": 67.85, "t1": 68.05}, {"text": "κειμένου", "t0": 68.05, "t1": 68.61}, {"text": "για", "t0": 68.61, "t1": 68.82}, {"text": "να", "t0": 68.82, "t1": 69.01}, {"text": "εξετάσουμε", "t0": 69.01, "t1": 69.82}]}, {"t0": 69.82, "t1": 71.44, "words": [{"text": "τους", "t0": 69.82, "t1": 69.96}, {"text": "μαθητές", "t0": 69.96, "t1": 70.41}, {"text": "πάνω", "t0": 70.41, "t1": 70.83}, {"text": "στην", "t0": 70.83, "t1": 70.97}, {"text": "εικόνα,", "t0": 70.97, "t1": 71.44}]}, {"t0": 71.44, "t1": 74.03, "words": [{"text": "και", "t0": 71.44, "t1": 71.95}, {"text": "το", "t0": 71.95, "t1": 72.11}, {"text": "εμφανίζουμε", "t0": 72.11, "t1": 72.78}, {"text": "ξανά", "t0": 72.78, "t1": 73.03}, {"text": "με", "t0": 73.03, "t1": 73.13}, {"text": "ένα", "t0": 73.13, "t1": 73.38}, {"text": "κλικ.", "t0": 73.38, "t1": 73.79}]}, {"t0": 74.88, "t1": 76.18, "words": [{"text": "Με", "t0": 74.96, "t1": 75.05}, {"text": "τα", "t0": 75.05, "t1": 75.22}, {"text": "Επίπεδα", "t0": 75.22, "t1": 75.82}, {"text": "Σελίδας,", "t0": 75.82, "t1": 76.18}]}, {"t0": 76.18, "t1": 78.62, "words": [{"text": "κάθε", "t0": 76.18, "t1": 76.89}, {"text": "σύνθετο", "t0": 76.89, "t1": 77.34}, {"text": "φύλλο", "t0": 77.34, "t1": 77.75}, {"text": "εργασίας", "t0": 77.75, "t1": 78.34}, {"text": "μένει", "t0": 78.34, "t1": 78.62}]}, {"t0": 78.62, "t1": 80.52, "words": [{"text": "απόλυτα", "t0": 78.62, "t1": 79.5}, {"text": "τακτοποιημένο,", "t0": 79.5, "t1": 80.52}]}, {"t0": 80.52, "t1": 83.46, "words": [{"text": "ευέλικτο", "t0": 80.52, "t1": 81.4}, {"text": "και", "t0": 81.4, "t1": 81.52}, {"text": "έτοιμο", "t0": 81.52, "t1": 82.3}, {"text": "για", "t0": 82.3, "t1": 82.56}, {"text": "την", "t0": 82.56, "t1": 82.76}, {"text": "τάξη.", "t0": 82.76, "t1": 83.22}]}];
+      const RMS_FPS = 60;
+      const voiceRmsEnvelope = new Float32Array(Math.ceil(TOTAL_DUR * RMS_FPS) + 10);
+
+      function synthesizeNeutralMusicAndSfx(sampleRate) {
+        const totalSamples = Math.ceil(TOTAL_DUR * sampleRate);
+        const buf = audioCtx.createBuffer(2, totalSamples, sampleRate);
+        const L = buf.getChannelData(0);
+        const R = buf.getChannelData(1);
+
+        const chords = [
+          [130.81, 196.00, 246.94, 293.66, 329.63],
+          [110.00, 164.81, 220.00, 246.94, 261.63],
+          [87.31,  174.61, 220.00, 261.63, 329.63],
+          [98.00,  196.00, 246.94, 293.66, 329.63],
+          [130.81, 196.00, 246.94, 293.66, 329.63],
+          [110.00, 164.81, 220.00, 246.94, 261.63],
+          [87.31,  174.61, 220.00, 261.63, 329.63],
+          [98.00,  196.00, 246.94, 293.66, 329.63],
+          [130.81, 196.00, 261.63, 293.66, 329.63],
+        ];
+        const chordSpan = TOTAL_DUR / chords.length;
+        const overlap = 2.0;
+
+        chords.forEach((freqs, ci) => {
+          const tStart = Math.max(0, ci * chordSpan - (ci > 0 ? overlap * 0.5 : 0));
+          const tEnd = Math.min(TOTAL_DUR, (ci + 1) * chordSpan + (ci < chords.length - 1 ? overlap * 0.5 : 0));
+          const s0 = Math.floor(tStart * sampleRate);
+          const s1 = Math.min(totalSamples, Math.ceil(tEnd * sampleRate));
+          const dur = (s1 - s0) / sampleRate;
+
+          for (let fi = 0; fi < freqs.length; fi++) {
+            const fBase = freqs[fi];
+            const fL = fBase * (1 - 0.0009 * (fi % 2 === 0 ? 1 : -1));
+            const fR = fBase * (1 + 0.0009 * (fi % 2 === 0 ? 1 : -1));
+            const noteAmp = fi === 0 ? 0.046 : 0.025 / Math.sqrt(fi);
+            let phL = fi * 1.1;
+            let phR = fi * 1.1 + 0.45;
+            const dPhL = (2 * Math.PI * fL) / sampleRate;
+            const dPhR = (2 * Math.PI * fR) / sampleRate;
+
+            for (let s = s0; s < s1; s++) {
+              const localT = (s - s0) / sampleRate;
+              let env = 1.0;
+              const fadeIn = ci === 0 ? 0.85 : overlap;
+              const fadeOut = ci === chords.length - 1 ? 2.0 : overlap;
+              if (localT < fadeIn) env *= 0.5 - 0.5 * Math.cos((Math.PI * localT) / fadeIn);
+              if (dur - localT < fadeOut) env *= 0.5 - 0.5 * Math.cos((Math.PI * Math.max(0, dur - localT)) / fadeOut);
+
+              const feltHarm = 0.11 * Math.exp(-localT * 0.85);
+              L[s] += (Math.sin(phL) + feltHarm * Math.sin(phL * 2)) * noteAmp * env;
+              R[s] += (Math.sin(phR) + feltHarm * Math.sin(phR * 2)) * noteAmp * env;
+              phL += dPhL;
+              phR += dPhR;
+            }
+          }
+        });
+
+        const dropletScale = [523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 392.00];
+        let dropIdx = 0;
+        for (let tDrop = 1.0; tDrop < TOTAL_DUR - 1.8; tDrop += 2.7) {
+          const freq = dropletScale[dropIdx % dropletScale.length];
+          const panL = dropIdx % 2 === 0 ? 0.70 : 0.40;
+          const panR = dropIdx % 2 === 0 ? 0.40 : 0.70;
+          dropIdx++;
+          const s0 = Math.floor(tDrop * sampleRate);
+          const sLen = Math.min(totalSamples - s0, Math.floor(2.1 * sampleRate));
+          const dPh = (2 * Math.PI * freq) / sampleRate;
+          let ph = 0;
+          for (let i = 0; i < sLen; i++) {
+            const lt = i / sampleRate;
+            const atk = lt < 0.035 ? lt / 0.035 : 1.0;
+            const dec = Math.exp(-lt * 2.4);
+            const sample = (Math.sin(ph) + 0.07 * Math.sin(ph * 2) * Math.exp(-lt * 6)) * 0.019 * atk * dec;
+            L[s0 + i] += sample * panL;
+            R[s0 + i] += sample * panR;
+            ph += dPh;
+          }
+        }
+
+        // Voice Ducking
+        for (let s = 0; s < totalSamples; s++) {
+          const t = s / sampleRate;
+          let duck = 0.70;
+          for (let k = 0; k < VO_CLIPS.length; k++) {
+            const vs = VO_CLIPS[k].voStart;
+            const ve = VO_CLIPS[k].voEnd;
+            if (t >= vs - 0.35 && t <= ve + 0.35) {
+              let w = 1.0;
+              if (t < vs) w = clamp01((t - (vs - 0.35)) / 0.35);
+              else if (t > ve) w = clamp01(((ve + 0.35) - t) / 0.35);
+              const smoothW = 0.5 - 0.5 * Math.cos(Math.PI * w);
+              duck = Math.min(duck, lerp(0.70, 0.31, smoothW));
+            }
+          }
+          if (t < 0.5) duck *= t / 0.5;
+          if (t > TOTAL_DUR - 1.8) {
+            const rem = clamp01((TOTAL_DUR - t) / 1.8);
+            duck *= 0.5 - 0.5 * Math.cos(Math.PI * rem);
+          }
+          L[s] *= duck;
+          R[s] *= duck;
+        }
+
+        // 920 Hz Low-pass filter on music bed
+        const rc = 1 / (2 * Math.PI * 920);
+        const dt = 1 / sampleRate;
+        const alpha = dt / (rc + dt);
+        let prevL = 0;
+        let prevR = 0;
+        for (let s = 0; s < totalSamples; s++) {
+          prevL = prevL + alpha * (L[s] - prevL);
+          prevR = prevR + alpha * (R[s] - prevR);
+          L[s] = prevL;
+          R[s] = prevR;
+        }
+
+        // Distinct UI Click, Snap & Celesta OCR SFX (post low-pass)
+        const randNoise = (i) => Math.sin(i * 12.9898 + 78.233) * 43758.5453 % 1;
+        for (const ev of INTERACTION_EVENTS) {
+          if (ev.kind === 'click') {
+            const subClicks = [
+              { offset: 0.000, amp: 0.23, f1: 1950, f2: 820, dur: 0.022 },
+              { offset: 0.046, amp: 0.10, f1: 2450, f2: 1180, dur: 0.015 },
+            ];
+            for (const sc of subClicks) {
+              const s0 = Math.floor((ev.t + sc.offset) * sampleRate);
+              const sLen = Math.min(totalSamples - s0, Math.floor(sc.dur * sampleRate));
+              for (let i = 0; i < sLen; i++) {
+                if (s0 + i < 0) continue;
+                const lt = i / sampleRate;
+                const env = Math.exp(-lt * 210);
+                const crisp = (
+                  0.58 * Math.sin(2 * Math.PI * sc.f1 * lt) +
+                  0.32 * Math.sin(2 * Math.PI * sc.f2 * lt) +
+                  0.22 * (randNoise(i) - 0.5) * Math.exp(-lt * 450)
+                ) * sc.amp * env;
+                L[s0 + i] += crisp;
+                R[s0 + i] += crisp;
+              }
+            }
+          } else if (ev.kind === 'ocr') {
+            const sClick = Math.floor(ev.t * sampleRate);
+            const cLen = Math.min(totalSamples - sClick, Math.floor(0.018 * sampleRate));
+            for (let i = 0; i < cLen; i++) {
+              if (sClick + i < 0) continue;
+              const lt = i / sampleRate;
+              const v = Math.sin(2 * Math.PI * 1800 * lt) * 0.18 * Math.exp(-lt * 220);
+              L[sClick + i] += v;
+              R[sClick + i] += v;
+            }
+            const magicNotes = [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98, 1975.53];
+            magicNotes.forEach((nf, ni) => {
+              const noteStart = ev.t + 0.04 + ni * 0.046;
+              const s0 = Math.floor(noteStart * sampleRate);
+              const sLen = Math.min(totalSamples - s0, Math.floor(0.72 * sampleRate));
+              const panL = 0.5 + 0.32 * Math.sin(ni * 1.3);
+              const panR = 1.0 - panL * 0.45;
+              let phL = 0;
+              let phR = 0.3;
+              const dPhL = (2 * Math.PI * nf) / sampleRate;
+              const dPhR = (2 * Math.PI * (nf * 1.0025)) / sampleRate;
+              for (let i = 0; i < sLen; i++) {
+                if (s0 + i < 0) continue;
+                const lt = i / sampleRate;
+                const atk = lt < 0.008 ? lt / 0.008 : 1.0;
+                const dec = Math.exp(-lt * (5.2 + ni * 0.35));
+                const bellL = Math.sin(phL) + 0.28 * Math.sin(phL * 2) * Math.exp(-lt * 11) + 0.12 * Math.sin(phL * 3) * Math.exp(-lt * 18);
+                const bellR = Math.sin(phR) + 0.28 * Math.sin(phR * 2) * Math.exp(-lt * 11) + 0.12 * Math.sin(phR * 3) * Math.exp(-lt * 18);
+                const gain = 0.070 * atk * dec;
+                L[s0 + i] += bellL * gain * panL;
+                R[s0 + i] += bellR * gain * panR;
+                phL += dPhL;
+                phR += dPhR;
+              }
+            });
+          } else if (ev.kind === 'snap') {
+            const s0 = Math.floor(ev.t * sampleRate);
+            const sLen = Math.min(totalSamples - s0, Math.floor(0.085 * sampleRate));
+            let ph = 0;
+            for (let i = 0; i < sLen; i++) {
+              if (s0 + i < 0) continue;
+              const lt = i / sampleRate;
+              const freq = lerp(280, 660, Math.min(1, lt / 0.055));
+              ph += (2 * Math.PI * freq) / sampleRate;
+              const env = Math.sin((Math.PI * Math.min(i, sLen - 1)) / sLen) * Math.exp(-lt * 26);
+              const lockTick = Math.sin(2 * Math.PI * 1520 * lt) * Math.exp(-lt * 140) * 0.35;
+              const v = (Math.sin(ph) + lockTick) * 0.14 * env;
+              L[s0 + i] += v;
+              R[s0 + i] += v;
+            }
+          }
+        }
+
+        return buf;
+      }
+
+      // =========================================================================
+      // PROGRESSIVE PER-SCENE AAC (.M4A) STREAMING ENGINE (0 KB IDLE, <80ms START)
+      // =========================================================================
+      const clipBuffers = new Array(VO_CLIPS.length).fill(null);
+      const clipLoadingPromises = new Array(VO_CLIPS.length).fill(null);
+      let activeVoiceSrcs = [];
+      let loadedClipsCount = 0;
+      let bgPreloadStarted = false;
+      const streamBadgeEl = document.getElementById('streamBadge');
+
+      function updateStreamBadge() {
+        if (!streamBadgeEl) return;
+        if (loadedClipsCount >= VO_CLIPS.length) {
+          streamBadgeEl.textContent = '✓ HD Ήχος';
+          streamBadgeEl.style.color = '#059669';
+          streamBadgeEl.style.background = 'rgba(16,185,129,0.10)';
+          streamBadgeEl.style.borderColor = 'rgba(16,185,129,0.28)';
+        } else {
+          streamBadgeEl.textContent = '⚡ Φόρτωση ' + loadedClipsCount + '/' + VO_CLIPS.length;
+          streamBadgeEl.style.color = '#234978';
+          streamBadgeEl.style.background = 'rgba(35,73,120,0.08)';
+          streamBadgeEl.style.borderColor = 'rgba(35,73,120,0.22)';
+        }
+      }
+
+      function scheduleSingleVoiceClip(idx, anchorT, anchorCtxTime) {
+        const buf = clipBuffers[idx];
+        if (!buf || !audioCtx || !voiceGainNode) return;
+        // Avoid duplicate scheduling for the same scene index
+        for (let k = 0; k < activeVoiceSrcs.length; k++) {
+          if (activeVoiceSrcs[k].idx === idx) return;
+        }
+        const clip = VO_CLIPS[idx];
+        const clipDur = buf.duration;
+        const clipStartT = clip.voStart;
+        const clipEndT = clipStartT + clipDur;
+        const nowCtx = audioCtx.currentTime;
+        const curPlayT = anchorT + Math.max(0, nowCtx - anchorCtxTime) * speed;
+        if (clipEndT <= curPlayT + 0.015) return;
+
+        const vSrc = audioCtx.createBufferSource();
+        vSrc.buffer = buf;
+        vSrc.playbackRate.value = speed;
+        vSrc.connect(voiceGainNode);
+
+        if (clipStartT >= curPlayT) {
+          const whenCtx = anchorCtxTime + (clipStartT - anchorT) / speed;
+          vSrc.start(Math.max(nowCtx + 0.005, whenCtx), 0);
+        } else {
+          const offsetInClip = Math.max(0, curPlayT - clipStartT);
+          if (offsetInClip < clipDur - 0.015) {
+            vSrc.start(nowCtx + 0.005, offsetInClip);
+          } else {
+            return;
+          }
+        }
+        activeVoiceSrcs.push({ idx, node: vSrc });
+      }
+
+      async function loadSingleClipBuffer(idx) {
+        if (idx < 0 || idx >= VO_CLIPS.length) return null;
+        if (clipBuffers[idx]) return clipBuffers[idx];
+        if (clipLoadingPromises[idx]) return clipLoadingPromises[idx];
+        clipLoadingPromises[idx] = (async () => {
+          try {
+            const res = await fetch(VO_CLIPS[idx].audioUrl);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const arr = await res.arrayBuffer();
+            const decoded = await audioCtx.decodeAudioData(arr);
+            const ch = decoded.getChannelData(0);
+            const fadeSamples = Math.min(360, Math.floor(ch.length * 0.05));
+            for (let i = 0; i < ch.length; i++) {
+              let gain = 0.96;
+              if (i < fadeSamples) gain *= i / fadeSamples;
+              else if (ch.length - i < fadeSamples) gain *= (ch.length - i) / fadeSamples;
+              ch[i] *= gain;
+            }
+            clipBuffers[idx] = decoded;
+            loadedClipsCount++;
+
+            // Populate RMS envelope slice for this scene
+            const sr = decoded.sampleRate;
+            const win = Math.max(1, Math.floor(sr / RMS_FPS));
+            const fStart = Math.max(0, Math.floor(VO_CLIPS[idx].voStart * RMS_FPS));
+            const clipFrames = Math.ceil((ch.length / sr) * RMS_FPS);
+            for (let lf = 0; lf < clipFrames; lf++) {
+              const f = fStart + lf;
+              if (f >= voiceRmsEnvelope.length) break;
+              const s0 = lf * win;
+              if (s0 >= ch.length) break;
+              const s1 = Math.min(ch.length, s0 + win);
+              let sumSq = 0;
+              for (let s = s0; s < s1; s++) sumSq += ch[s] * ch[s];
+              voiceRmsEnvelope[f] = Math.min(1, Math.sqrt(sumSq / Math.max(1, s1 - s0)) * 4.6);
+            }
+
+            updateStreamBadge();
+            if (audioPlaying && audioCtx && audioCtx.state === 'running') {
+              scheduleSingleVoiceClip(idx, audioAnchorT, audioAnchorCtxTime);
+            }
+            return decoded;
+          } catch (err) {
+            clipLoadingPromises[idx] = null;
+            return null;
+          }
+        })();
+        return clipLoadingPromises[idx];
+      }
+
+      async function preloadRemainingClips() {
+        if (bgPreloadStarted) return;
+        bgPreloadStarted = true;
+        for (let k = 1; k < VO_CLIPS.length; k++) {
+          await loadSingleClipBuffer(k);
+        }
+      }
+
+      async function initAudioEngine() {
+        if (audioCtx && audioReady) return;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!audioCtx) {
+          audioCtx = new AC();
+          mediaStreamDest = audioCtx.createMediaStreamDestination();
+
+          voiceGainNode = audioCtx.createGain();
+          musicGainNode = audioCtx.createGain();
+          voiceGainNode.gain.value = voiceEnabled ? 1.0 : 0.0;
+          musicGainNode.gain.value = musicEnabled ? 1.0 : 0.0;
+
+          voiceGainNode.connect(audioCtx.destination);
+          voiceGainNode.connect(mediaStreamDest);
+          musicGainNode.connect(audioCtx.destination);
+          musicGainNode.connect(mediaStreamDest);
+
+          musicMasterBuffer = synthesizeNeutralMusicAndSfx(audioCtx.sampleRate);
+        }
+
+        updateStreamBadge();
+        // Fetch ONLY Scene 1 (~48 KB) before starting playback -> instant <80ms start!
+        await loadSingleClipBuffer(0);
+        audioReady = true;
+        // Stream remaining scenes sequentially in the background while Scene 1 plays
+        void preloadRemainingClips();
+      }
+
+      function stopAudioNodes() {
+        if (activeVoiceSrcs.length > 0) {
+          for (const item of activeVoiceSrcs) {
+            try { item.node.stop(); } catch (_) {}
+            try { item.node.disconnect(); } catch (_) {}
+          }
+          activeVoiceSrcs = [];
+        }
+        if (activeMusicSrc) {
+          try { activeMusicSrc.stop(); } catch (_) {}
+          try { activeMusicSrc.disconnect(); } catch (_) {}
+          activeMusicSrc = null;
+        }
+        audioPlaying = false;
+      }
+
+      function startAudioAt(offsetSec) {
+        stopAudioNodes();
+        if (!audioReady || !audioCtx || audioCtx.state !== 'running') return;
+        const clamped = Math.max(0, Math.min(TOTAL_DUR - 0.02, offsetSec));
+
+        const mSrc = audioCtx.createBufferSource();
+        mSrc.buffer = musicMasterBuffer;
+        mSrc.playbackRate.value = speed;
+        mSrc.connect(musicGainNode);
+
+        const nowCtx = audioCtx.currentTime + 0.01;
+        mSrc.start(nowCtx, clamped);
+
+        activeMusicSrc = mSrc;
+        audioAnchorT = clamped;
+        audioAnchorCtxTime = nowCtx;
+        audioPlaying = true;
+
+        // Schedule all already-decoded clips, and prioritize fetching the active/upcoming clip if user scrubbed ahead!
+        for (let i = 0; i < VO_CLIPS.length; i++) {
+          if (clipBuffers[i]) {
+            scheduleSingleVoiceClip(i, clamped, nowCtx);
+          } else if (VO_CLIPS[i].sceneEnd >= clamped) {
+            void loadSingleClipBuffer(i);
+          }
+        }
+      }
+
+      function getVoiceRms(t) {
+        if (!voiceEnabled) return 0;
+        const idx = Math.floor(clamp01(t / TOTAL_DUR) * TOTAL_DUR * RMS_FPS);
+        return voiceRmsEnvelope[idx] || 0;
+      }
+
+      // =========================================================================
+      // VECTOR STROKE-BY-STROKE "MESSY HUMAN HANDWRITING" ENGINE (PRE-OCR)
+      // =========================================================================
+      const GLYPHS = {
+        'Α': [[[0.06,1],[0.48,0.04],[0.92,1]], [[0.2,0.66],[0.78,0.63]]],
+        'Β': [[[0.15,0.05],[0.13,1.0]], [[0.15,0.06],[0.74,0.1],[0.82,0.3],[0.64,0.48],[0.15,0.5],[0.78,0.56],[0.85,0.8],[0.68,0.98],[0.13,1.0]]],
+        'Γ': [[[0.16,1.0],[0.18,0.06],[0.88,0.05]]],
+        'Δ': [[[0.06,1],[0.48,0.04],[0.92,0.98],[0.04,1.02]]],
+        'Ε': [[[0.85,0.06],[0.16,0.08],[0.12,0.98],[0.88,0.96]], [[0.15,0.52],[0.72,0.5]]],
+        'Ζ': [[[0.12,0.07],[0.88,0.06],[0.14,0.96],[0.9,0.98]]],
+        'Η': [[[0.14,0.04],[0.1,1]], [[0.84,0.03],[0.82,1.02]], [[0.12,0.52],[0.85,0.48]]],
+        'Θ': [[[0.5,0.06],[0.14,0.3],[0.14,0.78],[0.48,1.0],[0.84,0.78],[0.84,0.3],[0.5,0.06]], [[0.24,0.52],[0.76,0.52]]],
+        'Ι': [[[0.48,0.05],[0.45,1.0]]],
+        'Κ': [[[0.16,0.04],[0.14,1.0]], [[0.84,0.06],[0.18,0.54],[0.86,0.99]]],
+        'Λ': [[[0.08,1],[0.48,0.04],[0.9,1.02]]],
+        'Μ': [[[0.08,1],[0.16,0.05],[0.5,0.62],[0.84,0.04],[0.92,1.02]]],
+        'Ν': [[[0.1,1],[0.14,0.05],[0.84,0.98],[0.88,0.03]]],
+        'Ξ': [[[0.14,0.08],[0.86,0.07]], [[0.24,0.52],[0.76,0.5]], [[0.12,0.96],[0.88,0.96]]],
+        'Ο': [[[0.52,0.06],[0.16,0.28],[0.12,0.76],[0.46,1.0],[0.84,0.78],[0.86,0.28],[0.5,0.08]]],
+        'Π': [[[0.14,1],[0.16,0.08],[0.86,0.06],[0.84,1.02]]],
+        'Ρ': [[[0.16,1.02],[0.18,0.06],[0.76,0.1],[0.84,0.34],[0.68,0.52],[0.16,0.54]]],
+        'Σ': [[[0.86,0.08],[0.16,0.1],[0.56,0.52],[0.14,0.96],[0.88,0.98]]],
+        'Τ': [[[0.06,0.08],[0.94,0.05]], [[0.5,0.07],[0.47,1.02]]],
+        'Υ': [[[0.1,0.06],[0.48,0.52],[0.88,0.05]], [[0.48,0.52],[0.46,1.02]]],
+        'Φ': [[[0.5,0.04],[0.48,1.02]], [[0.5,0.2],[0.16,0.36],[0.16,0.68],[0.5,0.82],[0.84,0.68],[0.84,0.36],[0.5,0.2]]],
+        'Χ': [[[0.14,0.06],[0.86,0.98]], [[0.84,0.06],[0.14,0.98]]],
+        'Ψ': [[[0.14,0.08],[0.2,0.52],[0.5,0.6],[0.8,0.52],[0.86,0.08]], [[0.5,0.05],[0.48,1.02]]],
+        'Ω': [[[0.14,0.98],[0.32,0.96],[0.18,0.58],[0.24,0.16],[0.5,0.06],[0.76,0.16],[0.82,0.58],[0.68,0.96],[0.88,0.98]]],
+        'α': [[[0.84,0.4],[0.55,0.35],[0.2,0.48],[0.14,0.82],[0.42,1.0],[0.72,0.78],[0.88,0.38],[0.82,0.96],[0.96,0.98]]],
+        'β': [[[0.2,1.32],[0.22,0.12],[0.64,0.06],[0.78,0.24],[0.52,0.46],[0.82,0.64],[0.72,0.94],[0.32,0.98],[0.22,0.88]]],
+        'γ': [[[0.12,0.38],[0.46,0.92],[0.54,1.34],[0.36,1.32],[0.44,0.95],[0.86,0.36]]],
+        'δ': [[[0.78,0.04],[0.32,0.22],[0.68,0.48],[0.82,0.78],[0.52,1.0],[0.18,0.84],[0.22,0.54],[0.62,0.46]]],
+        'ε': [[[0.78,0.42],[0.34,0.38],[0.2,0.54],[0.64,0.66],[0.18,0.82],[0.32,1.0],[0.82,0.94]]],
+        'ζ': [[[0.22,0.12],[0.78,0.1],[0.28,0.56],[0.24,0.88],[0.66,1.02],[0.74,1.24],[0.48,1.34]]],
+        'η': [[[0.14,0.4],[0.12,0.98]], [[0.14,0.54],[0.48,0.38],[0.76,0.46],[0.74,1.32]]],
+        'θ': [[[0.5,0.1],[0.18,0.38],[0.16,0.84],[0.48,1.0],[0.8,0.82],[0.82,0.36],[0.5,0.1]], [[0.2,0.56],[0.8,0.54]]],
+        'ι': [[[0.46,0.38],[0.42,0.96],[0.58,0.98]]],
+        'κ': [[[0.16,0.34],[0.14,1.0]], [[0.78,0.38],[0.2,0.68],[0.82,0.98]]],
+        'λ': [[[0.18,0.06],[0.84,1.0]], [[0.52,0.52],[0.12,1.0]]],
+        'μ': [[[0.14,1.34],[0.18,0.38],[0.22,0.92],[0.52,0.96],[0.76,0.4],[0.76,0.98],[0.9,1.0]]],
+        'ν': [[[0.12,0.4],[0.46,0.98],[0.86,0.36]]],
+        'ξ': [[[0.74,0.08],[0.26,0.18],[0.66,0.42],[0.24,0.62],[0.72,0.86],[0.58,1.26],[0.34,1.32]]],
+        'ο': [[[0.5,0.38],[0.18,0.54],[0.18,0.86],[0.5,1.0],[0.8,0.84],[0.78,0.52],[0.48,0.38]]],
+        'π': [[[0.08,0.42],[0.92,0.38]], [[0.3,0.42],[0.26,0.98]], [[0.72,0.4],[0.7,0.99]]],
+        'ρ': [[[0.18,1.34],[0.18,0.52],[0.48,0.38],[0.8,0.52],[0.76,0.84],[0.44,0.96],[0.18,0.88]]],
+        'σ': [[[0.92,0.4],[0.38,0.38],[0.14,0.56],[0.18,0.88],[0.5,1.0],[0.76,0.82],[0.72,0.52],[0.44,0.4]]],
+        'ς': [[[0.78,0.4],[0.28,0.46],[0.2,0.72],[0.62,0.92],[0.68,1.16],[0.36,1.3]]],
+        'τ': [[[0.1,0.42],[0.88,0.38]], [[0.48,0.4],[0.44,0.96],[0.62,0.98]]],
+        'υ': [[[0.16,0.4],[0.2,0.84],[0.48,1.0],[0.78,0.82],[0.8,0.38]]],
+        'φ': [[[0.5,0.44],[0.16,0.58],[0.2,0.86],[0.52,0.94],[0.84,0.82],[0.82,0.54],[0.5,0.44]], [[0.52,0.22],[0.46,1.34]]],
+        'χ': [[[0.16,0.38],[0.82,1.26]], [[0.82,0.38],[0.16,1.26]]],
+        'ψ': [[[0.16,0.4],[0.22,0.84],[0.5,0.92],[0.78,0.82],[0.82,0.4]], [[0.5,0.22],[0.48,1.32]]],
+        'ω': [[[0.14,0.42],[0.16,0.88],[0.38,0.98],[0.5,0.62],[0.64,0.98],[0.86,0.86],[0.84,0.4]]],
+        '1': [[[0.26,0.24],[0.54,0.06],[0.5,0.98]]],
+        '2': [[[0.18,0.24],[0.52,0.06],[0.82,0.24],[0.74,0.52],[0.16,0.96],[0.86,0.98]]],
+        '3': [[[0.2,0.14],[0.58,0.06],[0.8,0.26],[0.46,0.5],[0.84,0.72],[0.58,0.98],[0.18,0.9]]],
+        '4': [[[0.68,0.08],[0.14,0.72],[0.86,0.72]], [[0.68,0.08],[0.66,1.0]]],
+        '(': [[[0.66,0.04],[0.32,0.48],[0.64,1.08]]],
+        ')': [[[0.34,0.04],[0.68,0.48],[0.36,1.08]]],
+        ',': [[[0.52,0.88],[0.4,1.18]]],
+        '.': [[[0.46,0.9],[0.54,0.94]]],
+      };
+
+      const ACCENTED_BASE = {
+        'ά': 'α', 'έ': 'ε', 'ή': 'η', 'ί': 'ι', 'ό': 'ο', 'ύ': 'υ', 'ώ': 'ω',
+        'ϊ': 'ι', 'ϋ': 'υ', 'ΐ': 'ι', 'ΰ': 'υ',
+        'Ά': 'Α', 'Έ': 'Ε', 'Ή': 'Η', 'Ί': 'Ι', 'Ό': 'Ο', 'Ύ': 'Υ', 'Ώ': 'Ω',
+      };
+
+      function prng(seed) {
+        let s = seed % 2147483647;
+        if (s <= 0) s += 2147483646;
+        return () => {
+          s = (s * 16807) % 2147483647;
+          return (s - 1) / 2147483646;
+        };
+      }
+
+      function buildMessyBlockStrokes(lines, startX, startY, fontSize, lineStep, seed = 101) {
+        const rand = prng(seed);
+        const allStrokes = [];
+        lines.forEach((line, lineIdx) => {
+          let curX = startX + (rand() - 0.5) * 5;
+          const baseLineY = startY + lineIdx * lineStep;
+          for (let ci = 0; ci < line.length; ci++) {
+            const ch = line[ci];
+            if (ch === ' ') {
+              curX += fontSize * (0.35 + rand() * 0.12);
+              continue;
+            }
+            const hasTon = Boolean(ACCENTED_BASE[ch]);
+            const baseCh = ACCENTED_BASE[ch] || ch;
+            const rawStrokes = GLYPHS[baseCh] || GLYPHS['ο'];
+
+            const charW = fontSize * (0.48 + rand() * 0.22);
+            const charH = fontSize * (0.80 + rand() * 0.30);
+            const slant = -0.14 + rand() * 0.30;
+            const yDrift = Math.sin(ci * 0.45 + lineIdx * 1.6) * (fontSize * 0.10) + (rand() - 0.5) * (fontSize * 0.12);
+            const topY = baseLineY - charH + yDrift;
+
+            for (const stPts of rawStrokes) {
+              const pts = [];
+              for (let k = 0; k < stPts.length - 1; k++) {
+                const [x0, y0] = stPts[k];
+                const [x1, y1] = stPts[k + 1];
+                const sub = 3;
+                for (let s = 0; s <= sub; s++) {
+                  if (k > 0 && s === 0) continue;
+                  const f = s / sub;
+                  const nx = lerp(x0, x1, f);
+                  const ny = lerp(y0, y1, f);
+                  const wobX = (rand() - 0.5) * (fontSize * 0.05);
+                  const wobY = (rand() - 0.5) * (fontSize * 0.05);
+                  const px = curX + nx * charW + (1 - ny) * charH * slant + wobX;
+                  const py = topY + ny * charH + wobY;
+                  pts.push([px, py]);
+                }
+              }
+              if (pts.length >= 2) allStrokes.push(pts);
+            }
+
+            if (hasTon) {
+              const ax = curX + charW * (0.45 + rand() * 0.25);
+              const ay = topY + charH * 0.12;
+              allStrokes.push([[ax + 4, ay - 7], [ax - 1, ay + 1]]);
+            }
+            curX += charW + fontSize * (0.05 + rand() * 0.08);
+          }
+        });
+        return allStrokes;
+      }
+
+      function drawStrokeSequence(strokeList, u, color, width = 2.1, alpha = 1) {
+        if (u <= 0 || strokeList.length === 0) return null;
+        let totalLen = 0;
+        const lengths = strokeList.map((pts) => {
+          let l = 0;
+          for (let i = 0; i < pts.length - 1; i++) {
+            l += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+          }
+          totalLen += l + 8;
+          return l;
+        });
+
+        let budget = totalLen * clamp01(u);
+        let tip = null;
+
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.globalAlpha = alpha;
+
+        for (let si = 0; si < strokeList.length; si++) {
+          const pts = strokeList[si];
+          const sLen = lengths[si];
+          if (budget <= 0) break;
+          if (budget >= sLen + 8) {
+            ctx.beginPath();
+            ctx.moveTo(pts[0][0], pts[0][1]);
+            for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+            ctx.stroke();
+            tip = { x: pts[pts.length - 1][0], y: pts[pts.length - 1][1] };
+            budget -= sLen + 8;
+          } else {
+            const drawBudget = Math.min(sLen, budget);
+            let rem = drawBudget;
+            ctx.beginPath();
+            ctx.moveTo(pts[0][0], pts[0][1]);
+            tip = { x: pts[0][0], y: pts[0][1] };
+            for (let i = 0; i < pts.length - 1; i++) {
+              const seg = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+              if (rem >= seg) {
+                ctx.lineTo(pts[i + 1][0], pts[i + 1][1]);
+                tip = { x: pts[i + 1][0], y: pts[i + 1][1] };
+                rem -= seg;
+              } else {
+                const f = seg > 0 ? rem / seg : 0;
+                const nx = lerp(pts[i][0], pts[i + 1][0], f);
+                const ny = lerp(pts[i][1], pts[i + 1][1], f);
+                ctx.lineTo(nx, ny);
+                tip = { x: nx, y: ny };
+                break;
+              }
+            }
+            ctx.stroke();
+            break;
+          }
+        }
+        ctx.restore();
+        return tip;
+      }
+
+      function makeLassoLoop(cx, cy, rx, ry, steps = 38) {
+        const pts = [];
+        for (let i = 0; i <= steps; i++) {
+          const a = -Math.PI * 0.85 + (i / steps) * Math.PI * 2.04;
+          const rMod = 1 + 0.04 * Math.sin(a * 5);
+          pts.push([cx + Math.cos(a) * rx * rMod, cy + Math.sin(a) * ry * rMod]);
+        }
+        return pts;
+      }
+
+      function drawPartialPolyline(pts, u, style) {
+        if (u <= 0 || pts.length < 2) return null;
+        let total = 0;
+        const segs = [];
+        for (let i = 0; i < pts.length - 1; i++) {
+          const d = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+          segs.push(d);
+          total += d;
+        }
+        let target = total * clamp01(u);
+        ctx.save();
+        ctx.strokeStyle = style.color || '#1e293b';
+        ctx.lineWidth = style.width || 3;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        if (style.dash) ctx.setLineDash(style.dash);
+        if (style.alpha !== undefined) ctx.globalAlpha = style.alpha;
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        let tip = { x: pts[0][0], y: pts[0][1] };
+        for (let i = 0; i < segs.length; i++) {
+          if (target >= segs[i]) {
+            ctx.lineTo(pts[i + 1][0], pts[i + 1][1]);
+            tip = { x: pts[i + 1][0], y: pts[i + 1][1] };
+            target -= segs[i];
+          } else {
+            const f = segs[i] > 0 ? target / segs[i] : 0;
+            tip = {
+              x: lerp(pts[i][0], pts[i + 1][0], f),
+              y: lerp(pts[i][1], pts[i + 1][1], f),
+            };
+            ctx.lineTo(tip.x, tip.y);
+            break;
+          }
+        }
+        ctx.stroke();
+        ctx.restore();
+        return tip;
+      }
+
+      // Prebuilt Messy Handwriting Blocks for Layer 2 (before OCR)
+      const messyTitle = buildMessyBlockStrokes(['Ο Κύκλος του Νερού'], 425, 146, 36, 44, 111);
+      const lassoTitle = makeLassoLoop(605, 134, 210, 32);
+
+      const messyStage1 = buildMessyBlockStrokes(
+        ['1 Εξάτμιση', 'Ο ήλιος ζεσταίνει το', 'νερό και ανεβαίνει'],
+        800, 424, 19, 28, 211
+      );
+      const messyStage2 = buildMessyBlockStrokes(
+        ['2 Συμπύκνωση', 'Ο υδρατμός ψύχεται', 'και κάνει σύννεφα'],
+        548, 304, 19, 28, 311
+      );
+      const messyStage3 = buildMessyBlockStrokes(
+        ['3 Κατακρήμνιση', 'Το νερό πέφτει', 'ως βροχή ή χιόνι'],
+        245, 302, 18, 27, 411
+      );
+      const messyStage4 = buildMessyBlockStrokes(
+        ['4 Συγκέντρωση', 'Το νερό μαζεύεται', 'σε λίμνες & θάλασσες'],
+        280, 710, 18, 27, 511
+      );
+      const lassoAllStages = makeLassoLoop(610, 495, 390, 265);
+
+      // Stray mistake stroke right across the mountain peak (erased safely in Scene 6!)
+      const strayMountainStroke = [
+        [455, 512], [488, 486], [525, 498], [568, 468], [608, 482], [642, 456],
+      ];
+
+      const messyDefBox = buildMessyBlockStrokes(
+        ['Ο Κύκλος του Νερού είναι η συνεχής κίνηση', 'του νερού στη Γη και στην ατμόσφαιρα'],
+        390, 845, 19, 28, 611
+      );
+      const lassoDefBox = makeLassoLoop(630, 850, 275, 44);
+
+      // Curved Red Cycle Arrows
+      function drawCurvedRedArrow(x0, y0, cx, cy, x1, y1, u, width = 4.2) {
+        if (u <= 0) return null;
+        const steps = 26;
+        const pts = [];
+        for (let i = 0; i <= steps; i++) {
+          const s = i / steps;
+          const omt = 1 - s;
+          pts.push([
+            omt * omt * x0 + 2 * omt * s * cx + s * s * x1,
+            omt * omt * y0 + 2 * omt * s * cy + s * s * y1,
+          ]);
+        }
+        const tip = drawPartialPolyline(pts, u, { color: '#b91c1c', width });
+        if (u > 0.85 && tip) {
+          const idx = Math.max(1, Math.min(steps, Math.round(u * steps)));
+          const prev = pts[idx - 1];
+          const cur = pts[idx];
+          const ang = Math.atan2(cur[1] - prev[1], cur[0] - prev[0]);
+          const headLen = 12;
+          ctx.save();
+          ctx.strokeStyle = '#b91c1c';
+          ctx.lineWidth = width * 0.92;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(cur[0] - headLen * Math.cos(ang - 0.48), cur[1] - headLen * Math.sin(ang - 0.48));
+          ctx.lineTo(cur[0], cur[1]);
+          ctx.lineTo(cur[0] - headLen * Math.cos(ang + 0.48), cur[1] - headLen * Math.sin(ang + 0.48));
+          ctx.stroke();
+          ctx.restore();
+        }
+        return tip;
+      }
+
+      // Small upward black wavy sea evaporation arrows (bottom-right over sea)
+      function drawSmallSeaVaporArrows(alpha) {
+        if (alpha <= 0.01) return;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = '#18181b';
+        ctx.fillStyle = '#18181b';
+        ctx.lineWidth = 1.45;
+        ctx.lineCap = 'round';
+        const specs = [
+          { x: 778, yBot: 632, h: 38 },
+          { x: 796, yBot: 625, h: 64 },
+          { x: 816, yBot: 630, h: 46 },
+        ];
+        for (const sp of specs) {
+          ctx.beginPath();
+          for (let i = 0; i <= 16; i++) {
+            const f = i / 16;
+            const py = sp.yBot - sp.h * f;
+            const px = sp.x + Math.sin(f * Math.PI * 2.5) * 3.0;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+          const topX = sp.x + Math.sin(Math.PI * 2.5) * 3.0;
+          const topY = sp.yBot - sp.h;
+          ctx.beginPath();
+          ctx.moveTo(topX, topY - 4);
+          ctx.lineTo(topX - 3.5, topY + 3.5);
+          ctx.lineTo(topX + 3.5, topY + 3.5);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawCircledStageNum(cx, cy, numStr) {
+        ctx.save();
+        ctx.strokeStyle = '#b91c1c';
+        ctx.lineWidth = 2.2;
+        ctx.fillStyle = '#fdfbf7';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 16.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#b91c1c';
+        ctx.font = '700 22px "ExplainBoardsPenBold", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(numStr, cx, cy + 1);
+        ctx.restore();
+      }
+
+      function drawCleanStagesPen(popScale = 1) {
+        ctx.save();
+        if (popScale !== 1) {
+          ctx.translate(610, 495);
+          ctx.scale(popScale, popScale);
+          ctx.translate(-610, -495);
+        }
+
+        // 1. Εξάτμιση (Right, above sea)
+        drawCircledStageNum(818, 400, '1');
+        ctx.fillStyle = '#b91c1c';
+        ctx.font = '700 25px "ExplainBoardsPenBold", cursive';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText('Εξάτμιση', 800, 442);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '400 20px "ExplainBoardsPen", cursive';
+        const s1Lines = [
+          'Ο ήλιος ζεσταίνει το',
+          'νερό και αυτό',
+          'μετατρέπεται σε',
+          'υδρατμό και ανεβαίνει',
+          'στην ατμόσφαιρα',
+        ];
+        s1Lines.forEach((ln, i) => ctx.fillText(ln, 800, 469 + i * 23));
+
+        // 2. Συμπύκνωση (Center, below big cloud)
+        drawCircledStageNum(564, 276, '2');
+        ctx.fillStyle = '#b91c1c';
+        ctx.font = '700 24px "ExplainBoardsPenBold", cursive';
+        ctx.fillText('Συμπύκνωση', 546, 314);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '400 20px "ExplainBoardsPen", cursive';
+        const s2Lines = [
+          'Ο υδρατμός ανεβαίνει',
+          'στον αέρα, ψύχεται και',
+          'σχηματίζει σύννεφα.',
+        ];
+        s2Lines.forEach((ln, i) => ctx.fillText(ln, 542, 348 + i * 23));
+
+        // 3. Κατακρήμνιση (βροχή) (Left, next to rain cloud)
+        drawCircledStageNum(258, 268, '3');
+        ctx.fillStyle = '#b91c1c';
+        ctx.font = '700 23px "ExplainBoardsPenBold", cursive';
+        ctx.fillText('Κατακρήμνιση', 240, 304);
+        ctx.fillText('(βροχή)', 240, 328);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '400 20px "ExplainBoardsPen", cursive';
+        const s3Lines = [
+          'Το νερό',
+          'πέφτει από τα',
+          'σύννεφα στη',
+          'Γη ως βροχή,',
+          'χιόνι ή',
+          'χαλάζι.',
+        ];
+        s3Lines.forEach((ln, i) => ctx.fillText(ln, 242, 356 + i * 23));
+
+        // 4. Συγκέντρωση (Bottom-left, below mountain forest)
+        drawCircledStageNum(298, 684, '4');
+        ctx.fillStyle = '#b91c1c';
+        ctx.font = '700 24px "ExplainBoardsPenBold", cursive';
+        ctx.fillText('Συγκέντρωση', 280, 726);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '400 20px "ExplainBoardsPen", cursive';
+        const s4Lines = [
+          'Το νερό επιστρέφει στη',
+          'Γη και μαζεύεται σε',
+          'λίμνες, ποτάμια και',
+          'θάλασσες.',
+        ];
+        s4Lines.forEach((ln, i) => ctx.fillText(ln, 280, 756 + i * 23));
+
+        ctx.restore();
+      }
+
+      function drawBottomDefinitionBox(popScale = 1) {
+        ctx.save();
+        const bx = 368;
+        const by = 814;
+        const bw = 524;
+        const bh = 74;
+        if (popScale !== 1) {
+          ctx.translate(bx + bw / 2, by + bh / 2);
+          ctx.scale(popScale, popScale);
+          ctx.translate(-(bx + bw / 2), -(by + bh / 2));
+        }
+        ctx.fillStyle = 'rgba(253, 251, 247, 0.92)';
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.strokeStyle = '#b91c1c';
+        ctx.lineWidth = 2.0;
+        ctx.strokeRect(bx, by, bw, bh);
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(bx + 5, by + 5, bw - 10, bh - 10);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '700 22px "ExplainBoardsPenBold", "ExplainBoardsPen", cursive';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText('Ο Κύκλος του Νερού είναι η συνεχής κίνηση', bx + bw / 2, by + 33);
+        ctx.fillText('του νερού στη Γη και στην ατμόσφαιρα', bx + bw / 2, by + 60);
+        ctx.restore();
+      }
+
+      function drawOcrActionPill(cx, topY, label, isClicked) {
+        ctx.save();
+        const pw = 212;
+        const ph = 32;
+        const px = cx - pw / 2;
+        const py = topY - 40;
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.18)';
+        ctx.shadowBlur = 12;
+        ctx.shadowOffsetY = 4;
+        ctx.fillStyle = isClicked ? '#1b2a4a' : '#fdfbf7';
+        ctx.strokeStyle = '#234978';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(px, py, pw, ph, 10);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = isClicked ? '#ffffff' : '#1b2a4a';
+        ctx.font = 'bold 12px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, cx, py + ph / 2 + 0.5);
+        ctx.restore();
+        return { x: cx + 8, y: py + ph / 2 };
+      }
+
+      // =========================================================================
+      // AUTHENTIC EXPLAINBOARDS FLOATING LAYERS PANEL (LayersFloatingPanel.tsx)
+      // =========================================================================
+      function drawMiniLockIcon(cx, cy, locked) {
+        ctx.save();
+        if (locked) {
+          ctx.fillStyle = '#fef3c7';
+          ctx.strokeStyle = '#fcd34d';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect(cx - 10, cy - 10, 20, 20, 6);
+          ctx.fill();
+          ctx.stroke();
+          ctx.strokeStyle = '#b45309';
+        } else {
+          ctx.strokeStyle = '#94a3b8';
+        }
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(cx - 4.5, cy - 1, 9, 7);
+        ctx.beginPath();
+        if (locked) {
+          ctx.arc(cx, cy - 1, 3.2, Math.PI, 0);
+        } else {
+          ctx.arc(cx - 1.5, cy - 2.5, 3.2, Math.PI, -0.2);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawMiniEyeIcon(cx, cy, visible) {
+        ctx.save();
+        if (!visible) {
+          ctx.fillStyle = '#f1f5f9';
+          ctx.beginPath();
+          ctx.roundRect(cx - 10, cy - 10, 20, 20, 6);
+          ctx.fill();
+        }
+        ctx.strokeStyle = visible ? '#234978' : '#94a3b8';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(cx - 6.5, cy);
+        ctx.quadraticCurveTo(cx, cy - 5.5, cx + 6.5, cy);
+        ctx.quadraticCurveTo(cx, cy + 5.5, cx - 6.5, cy);
+        ctx.stroke();
+        if (visible) {
+          ctx.fillStyle = '#234978';
+          ctx.beginPath();
+          ctx.arc(cx, cy, 2.0, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(cx - 6, cy - 5);
+          ctx.lineTo(cx + 6, cy + 5);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawLayersFloatingPanel(alpha, state) {
+        if (alpha <= 0.01) return;
+        const { hasLayer2, activeLayer, layer1Count, layer2Count, layer1Locked, layer2Visible } = state;
+        const rows = hasLayer2
+          ? [
+              { id: 2, name: 'Layer 2 (Κείμενο & Βέλη)', count: layer2Count, locked: false, visible: layer2Visible },
+              { id: 1, name: 'Layer 1 (Εικόνες)', count: layer1Count, locked: layer1Locked, visible: true },
+            ]
+          : [
+              { id: 1, name: 'Layer 1 (Εικόνες)', count: layer1Count, locked: layer1Locked, visible: true },
+            ];
+
+        const px = LPANEL.x;
+        const py = LPANEL.y;
+        const pw = LPANEL.w;
+        const ph = hasLayer2 ? 168 : 114;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.16)';
+        ctx.shadowBlur = 26;
+        ctx.shadowOffsetY = 8;
+        ctx.fillStyle = 'rgba(253, 251, 247, 0.96)';
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.roundRect(px, py, pw, ph, 18);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        // Header
+        ctx.fillStyle = '#234978';
+        ctx.font = 'bold 12px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText('⠿ Layers (Επίπεδα Σελίδας)', px + 14, py + 21);
+        ctx.fillStyle = '#64748b';
+        ctx.font = '500 9.8px system-ui, sans-serif';
+        ctx.fillText('Σύρε πάνω/κάτω (Πάνω = Μπροστά)', px + 14, py + 35);
+
+        // "+ Layer" Navy Button
+        ctx.fillStyle = '#234978';
+        ctx.beginPath();
+        ctx.roundRect(LPANEL.plusBtn.x - 28, LPANEL.plusBtn.y - 11, 56, 22, 7);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 10.5px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('+ Layer', LPANEL.plusBtn.x, LPANEL.plusBtn.y + 0.5);
+
+        // Close X
+        ctx.fillStyle = '#64748b';
+        ctx.font = 'bold 14px system-ui, sans-serif';
+        ctx.fillText('×', LPANEL.closeBtn.x, LPANEL.closeBtn.y);
+
+        // Divider
+        ctx.strokeStyle = '#e5dfd3';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(px + 12, py + 44);
+        ctx.lineTo(px + pw - 12, py + 44);
+        ctx.stroke();
+
+        // Layer Rows
+        rows.forEach((row, idx) => {
+          const ry = (idx === 0 ? LPANEL.rowTopY : LPANEL.rowBotY) - 22;
+          const rh = 44;
+          const isCur = row.id === activeLayer;
+
+          ctx.fillStyle = isCur ? 'rgba(255, 255, 255, 0.94)' : 'rgba(255, 255, 255, 0.62)';
+          ctx.strokeStyle = isCur ? '#234978' : '#e2dcd0';
+          ctx.lineWidth = isCur ? 1.6 : 1.0;
+          ctx.beginPath();
+          ctx.roundRect(px + 12, ry, pw - 24, rh, 13);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = 'bold 12px system-ui, sans-serif';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('⋮⋮', px + 20, ry + rh / 2);
+
+          ctx.fillStyle = isCur ? '#1b2a4a' : '#334155';
+          ctx.font = 'bold 11.2px system-ui, sans-serif';
+          ctx.textBaseline = 'alphabetic';
+          ctx.fillText(row.name, px + 36, ry + 18);
+
+          ctx.fillStyle = '#64748b';
+          ctx.font = '500 9.8px system-ui, sans-serif';
+          ctx.fillText(`${row.count} αντικείμενα`, px + 36, ry + 33);
+
+          const iconCy = ry + rh / 2;
+          drawMiniLockIcon(LPANEL.lockX, iconCy, row.locked);
+          drawMiniEyeIcon(LPANEL.eyeX, iconCy, row.visible);
+
+          // Subtle delete trash pill
+          ctx.fillStyle = '#fdf6f6';
+          ctx.strokeStyle = '#f3d4d4';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect(px + pw - 36, iconCy - 9, 18, 18, 5);
+          ctx.fill();
+          ctx.stroke();
+          ctx.strokeStyle = '#b91c1c';
+          ctx.lineWidth = 1.2;
+          ctx.strokeRect(px + pw - 30.5, iconCy - 3.5, 7, 8);
+        });
+
+        ctx.restore();
+      }
+
+      // Compact Sticker Library Drawer (Scene 2)
+      function drawStickerLibraryDrawer(alpha, activeItemIdx) {
+        if (alpha <= 0.01) return;
+        const px = 216;
+        const py = 104;
+        const pw = 290;
+        const ph = 152;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
+        ctx.shadowBlur = 22;
+        ctx.shadowOffsetY = 6;
+        ctx.fillStyle = 'rgba(253, 251, 247, 0.96)';
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(px, py, pw, ph, 16);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        ctx.fillStyle = '#1b2a4a';
+        ctx.font = 'bold 11.8px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('🖼 Μονόχρωμα Σκίτσα · Κύκλος Νερού', px + 14, py + 22);
+
+        const cards = [
+          { key: 'mountain', label: 'Βουνό & Θάλασσα' },
+          { key: 'sun', label: 'Ήλιος' },
+          { key: 'cloud_cond', label: 'Σύννεφα' },
+        ];
+        cards.forEach((c, idx) => {
+          const cx = px + 14 + idx * 89;
+          const cy = py + 34;
+          const sel = idx === activeItemIdx;
+          ctx.fillStyle = sel ? '#eff6ff' : '#ffffff';
+          ctx.strokeStyle = sel ? '#2563eb' : '#e2dcd0';
+          ctx.lineWidth = sel ? 1.6 : 1.0;
+          ctx.beginPath();
+          ctx.roundRect(cx, cy, 82, 104, 11);
+          ctx.fill();
+          ctx.stroke();
+
+          const sc = STICKER_CANVASES[c.key];
+          if (sc) {
+            const pad = 8;
+            const maxW = 82 - pad * 2;
+            const maxH = 68;
+            const r = Math.min(maxW / sc.width, maxH / sc.height);
+            const dw = sc.width * r;
+            const dh = sc.height * r;
+            ctx.drawImage(sc, cx + (82 - dw) / 2, cy + 8 + (maxH - dh) / 2, dw, dh);
+          }
+          ctx.fillStyle = '#334155';
+          ctx.font = 'bold 9.2px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(c.label, cx + 41, cy + 92);
+        });
+
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // INTERACTION BEACONS + HEADER/TOOLBAR + CURSOR + SUBTITLES
+      // =========================================================================
+      function drawFourPointStar(cx, cy, outerR, innerR, rot = 0) {
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const r = i % 2 === 0 ? outerR : innerR;
+          const a = rot + (i * Math.PI) / 4;
+          const px = cx + Math.cos(a) * r;
+          const py = cy + Math.sin(a) * r;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+      }
+
+      function drawInteractionBeacons(t) {
+        for (const ev of INTERACTION_EVENTS) {
+          if (ev.badge && t >= ev.t - 0.48 && t <= ev.t + 0.78) {
+            const bIn = clamp01((t - (ev.t - 0.48)) / 0.18);
+            const bOut = clamp01(((ev.t + 0.78) - t) / 0.22);
+            const bAlpha = Math.min(bIn, bOut);
+
+            ctx.save();
+            ctx.globalAlpha = bAlpha;
+            const pulse = 1 + 0.08 * Math.sin((t - ev.t) * 14);
+            ctx.strokeStyle = ev.kind === 'ocr' ? 'rgba(245, 158, 11, 0.75)' : 'rgba(37, 99, 235, 0.65)';
+            ctx.lineWidth = 2.0;
+            ctx.beginPath();
+            ctx.arc(ev.x, ev.y, 15 * pulse, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.font = 'bold 11.5px system-ui, -apple-system, sans-serif';
+            const tw = ctx.measureText(ev.badge).width + 22;
+            const th = 25;
+            const bx = Math.max(16, Math.min(W - tw - 16, ev.x - tw / 2));
+            const by = ev.badgePos === 'above' ? ev.y - 42 : ev.y + 20;
+
+            ctx.shadowColor = 'rgba(15, 23, 42, 0.20)';
+            ctx.shadowBlur = 10;
+            ctx.shadowOffsetY = 3;
+            ctx.fillStyle = '#1b2a4a';
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.roundRect(bx, by, tw, th, 8);
+            ctx.fill();
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(ev.badge, bx + tw / 2, by + th / 2 + 0.5);
+            ctx.restore();
+          }
+
+          if (t >= ev.t && t <= ev.t + 0.62) {
+            const u = (t - ev.t) / 0.62;
+            ctx.save();
+            if (u < 0.28) {
+              const fu = 1 - u / 0.28;
+              const grad = ctx.createRadialGradient(ev.x, ev.y, 1, ev.x, ev.y, 24);
+              if (ev.kind === 'ocr') {
+                grad.addColorStop(0, `rgba(254, 240, 138, ${0.90 * fu})`);
+                grad.addColorStop(0.5, `rgba(245, 158, 11, ${0.50 * fu})`);
+                grad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+              } else {
+                grad.addColorStop(0, `rgba(191, 219, 254, ${0.90 * fu})`);
+                grad.addColorStop(0.5, `rgba(59, 130, 246, ${0.45 * fu})`);
+                grad.addColorStop(1, 'rgba(59, 130, 246, 0)');
+              }
+              ctx.fillStyle = grad;
+              ctx.beginPath();
+              ctx.arc(ev.x, ev.y, 24, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            const r1 = lerp(5, 32, 1 - Math.pow(1 - u, 2.4));
+            ctx.strokeStyle = ev.kind === 'ocr' ? '#f59e0b' : ev.kind === 'snap' ? '#10b981' : '#2563eb';
+            ctx.lineWidth = lerp(3.2, 0.8, u);
+            ctx.globalAlpha = Math.pow(1 - u, 1.4);
+            ctx.beginPath();
+            ctx.arc(ev.x, ev.y, r1, 0, Math.PI * 2);
+            ctx.stroke();
+
+            if (ev.kind === 'ocr') {
+              for (let s = 0; s < 8; s++) {
+                const ang = (s * Math.PI) / 4 + u * 0.6;
+                const dist = lerp(10, 56 + (s % 2) * 16, 1 - Math.pow(1 - u, 2.2));
+                const sx = ev.x + Math.cos(ang) * dist;
+                const sy = ev.y + Math.sin(ang) * dist;
+                const sr = lerp(6.2, 1.5, u);
+                ctx.globalAlpha = Math.sin(u * Math.PI) * 0.95;
+                ctx.fillStyle = s % 2 === 0 ? '#f59e0b' : '#38bdf8';
+                drawFourPointStar(sx, sy, sr, sr * 0.36, u * 2.5);
+                ctx.fill();
+              }
+            }
+            ctx.restore();
+          }
+        }
+      }
+
+      function drawHeaderAndToolbar(activeTool, activeSwatch, layersPanelOpen, libPanelOpen) {
+        ctx.save();
+        ctx.fillStyle = '#172b4d';
+        ctx.fillRect(0, 0, W, 32);
+
+        ctx.fillStyle = '#fdfbf7';
+        ctx.beginPath();
+        ctx.roundRect(8, 4, 126, 28, [7, 7, 0, 0]);
+        ctx.fill();
+        ctx.fillStyle = '#64748b';
+        ctx.font = '600 8px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('📁 Γενικά', 15, 13);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 9.5px system-ui, sans-serif';
+        ctx.fillText('Κύκλος Νερού   ×', 15, 24);
+
+        const pills = ['106%', '1/1', 'Synced', '⬇ Λήψη', '• Live TV', 'Live PDF'];
+        let px = 835;
+        for (const pl of pills) {
+          const pw = pl.length * 6.2 + 18;
+          ctx.fillStyle = 'rgba(255,255,255,0.12)';
+          ctx.beginPath();
+          ctx.roundRect(px, 6, pw, 20, 6);
+          ctx.fill();
+          ctx.fillStyle = pl === 'Synced' ? '#34d399' : '#e2e8f0';
+          ctx.font = 'bold 9.5px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(pl, px + pw / 2, 19);
+          px += pw + 6;
+        }
+
+        ctx.fillStyle = '#faf8f3';
+        ctx.fillRect(0, 32, W, 54);
+        ctx.strokeStyle = '#e7e2d8';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, 86);
+        ctx.lineTo(W, 86);
+        ctx.stroke();
+
+        // Pencil Only badge on left
+        ctx.fillStyle = '#1e3a5f';
+        ctx.beginPath();
+        ctx.roundRect(14, 46, 74, 24, 12);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 9px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('✎ Pencil Only', 51, 61);
+
+        ctx.shadowColor = 'rgba(15,23,42,0.06)';
+        ctx.shadowBlur = 8;
+        ctx.fillStyle = 'rgba(253, 251, 247, 0.96)';
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.roundRect(LEFT_PILL.x, LEFT_PILL.y, LEFT_PILL.w, LEFT_PILL.h, 13);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.roundRect(RIGHT_PILL.x, RIGHT_PILL.y, RIGHT_PILL.w, RIGHT_PILL.h, 13);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        for (const tl of TOOLS) {
+          const isAct =
+            tl.id === activeTool ||
+            (tl.id === 'layers' && layersPanelOpen) ||
+            (tl.id === 'library' && libPanelOpen);
+          if (isAct) {
+            ctx.fillStyle = '#1e3a5f';
+            ctx.beginPath();
+            ctx.roundRect(tl.x - 12, 45, 24, 28, 7);
+            ctx.fill();
+          }
+          ctx.strokeStyle = isAct ? '#ffffff' : '#475569';
+          ctx.fillStyle = isAct ? '#ffffff' : '#475569';
+          ctx.lineWidth = 1.5;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          const cx = tl.x;
+          const cy = 59;
+
+          if (tl.id === 'pen') {
+            ctx.beginPath();
+            ctx.moveTo(cx - 5, cy + 5);
+            ctx.lineTo(cx - 2, cy - 2);
+            ctx.lineTo(cx + 4, cy - 5);
+            ctx.lineTo(cx + 5, cy - 4);
+            ctx.lineTo(cx + 2, cy + 2);
+            ctx.closePath();
+            ctx.stroke();
+          } else if (tl.id === 'eraser') {
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(-0.55);
+            ctx.strokeRect(-5.5, -3.5, 11, 7);
+            ctx.beginPath();
+            ctx.moveTo(-1, -3.5);
+            ctx.lineTo(-1, 3.5);
+            ctx.stroke();
+            ctx.restore();
+          } else if (tl.id === 'highlighter') {
+            ctx.beginPath();
+            ctx.moveTo(cx - 5, cy + 5);
+            ctx.lineTo(cx + 3, cy - 5);
+            ctx.lineTo(cx + 6, cy - 2);
+            ctx.lineTo(cx - 2, cy + 6);
+            ctx.closePath();
+            ctx.stroke();
+          } else if (tl.id === 'shape') {
+            ctx.strokeRect(cx - 5, cy - 5, 6.5, 6.5);
+            ctx.beginPath();
+            ctx.arc(cx + 2.5, cy + 2.5, 3.5, 0, Math.PI * 2);
+            ctx.stroke();
+          } else if (tl.id === 'text') {
+            ctx.font = 'bold 12px Georgia, serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('T', cx, cy + 0.5);
+          } else if (tl.id === 'lasso') {
+            ctx.save();
+            ctx.setLineDash([2.2, 2]);
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, 6.5, 4.8, -0.2, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          } else if (tl.id === 'library') {
+            ctx.strokeRect(cx - 5.5, cy - 5.5, 4.5, 4.5);
+            ctx.strokeRect(cx + 1,   cy - 5.5, 4.5, 4.5);
+            ctx.strokeRect(cx - 5.5, cy + 1,   4.5, 4.5);
+            ctx.strokeRect(cx + 1,   cy + 1,   4.5, 4.5);
+          } else if (tl.id === 'ruler') {
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(-0.68);
+            ctx.strokeRect(-6.5, -3.2, 13, 6.4);
+            ctx.restore();
+          } else if (tl.id === 'layers') {
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - 5);
+            ctx.lineTo(cx + 6.5, cy - 1.5);
+            ctx.lineTo(cx, cy + 2);
+            ctx.lineTo(cx - 6.5, cy - 1.5);
+            ctx.closePath();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(cx - 6.5, cy + 2.2);
+            ctx.lineTo(cx, cy + 5.6);
+            ctx.lineTo(cx + 6.5, cy + 2.2);
+            ctx.stroke();
+          } else {
+            ctx.beginPath();
+            ctx.arc(cx, cy, 3.6, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+
+        // Sim Pill Button
+        ctx.fillStyle = '#f5f1e8';
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(670, 46, 40, 26, 7);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#334155';
+        ctx.font = 'bold 9.5px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText('⚙ Sim', 690, 62);
+
+        // Eraser Sub-Toolbar Pill (when Eraser active, matching user screenshot!)
+        if (activeTool === 'eraser') {
+          ctx.fillStyle = 'rgba(253,251,247,0.96)';
+          ctx.strokeStyle = '#dfd8cb';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect(560, 81, 168, 24, 10);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#1e3a5f';
+          ctx.beginPath();
+          ctx.roundRect(564, 84, 58, 18, 7);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 9px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('⌫ Stroke', 593, 96);
+          ctx.fillStyle = '#475569';
+          ctx.fillText('Pixel (Μικρή) ▾', 674, 96);
+        }
+
+        // Right Pill: Thickness + Swatches
+        ctx.strokeStyle = '#1e3a5f';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(924, 59, 9.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(924, 59, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(948, 59, 3.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(970, 59, 4.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#f3efe6';
+        ctx.beginPath();
+        ctx.roundRect(988, 49, 36, 20, 6);
+        ctx.fill();
+        ctx.fillStyle = '#334155';
+        ctx.font = 'bold 9.5px system-ui, sans-serif';
+        ctx.fillText('2.5px', 1006, 62);
+
+        for (const sw of SWATCHES) {
+          const sel = sw.id === activeSwatch;
+          if (sel) {
+            ctx.strokeStyle = sw.color;
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.arc(sw.x, 59, 10.5, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.fillStyle = sw.color;
+          ctx.beginPath();
+          ctx.arc(sw.x, 59, 7.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      let prevCursorPos = { x: 640, y: 455 };
+      let smoothedStylusTilt = 0;
+      function drawStylusCursor(x, y, mode = 'pen', clicking = false, tNow = 0) {
+        if (x < -20 || y < -20) return;
+        const dx = x - prevCursorPos.x;
+        const dy = y - prevCursorPos.y;
+        prevCursorPos = { x, y };
+
+        ctx.save();
+        const spd = Math.hypot(dx, dy);
+        ctx.translate(x, y);
+        if (clicking) ctx.scale(0.88, 0.88);
+
+        if (mode === 'pointer') {
+          ctx.shadowColor = 'rgba(0,0,0,0.28)';
+          ctx.shadowBlur = 6;
+          ctx.fillStyle = '#0f172a';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(0, 18);
+          ctx.lineTo(4.8, 13.8);
+          ctx.lineTo(8.4, 21);
+          ctx.lineTo(11.2, 19.5);
+          ctx.lineTo(7.6, 12.4);
+          ctx.lineTo(13.2, 12.4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else if (mode === 'eraser') {
+          // Circular translucent eraser nib + tilted eraser tool
+          ctx.fillStyle = 'rgba(244, 63, 94, 0.16)';
+          ctx.strokeStyle = '#e11d48';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(0, 0, 13, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = 'rgba(185, 28, 28, 0.22)';
+          ctx.beginPath();
+          ctx.arc(0, 0, 3.6, 0, Math.PI * 2);
+          ctx.fill();
+
+          const rawTilt = Math.abs(dx) < 35 ? Math.max(-0.06, Math.min(0.06, dx * 0.009)) : 0;
+          smoothedStylusTilt = lerp(smoothedStylusTilt, rawTilt, 0.14);
+          const writeRock = spd > 0.15 && spd < 35 ? 0.010 * Math.sin(tNow * 13) : 0;
+          ctx.rotate(-0.62 + smoothedStylusTilt + writeRock);
+          ctx.shadowColor = 'rgba(15, 23, 42, 0.24)';
+          ctx.shadowBlur = 8;
+          ctx.shadowOffsetX = 2;
+          ctx.shadowOffsetY = 4;
+          ctx.fillStyle = '#334155';
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(3.2, -9);
+          ctx.lineTo(-3.2, -9);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillRect(-3.4, -14, 6.8, 5);
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect(-3.8, -56, 7.6, 42, 3);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      
+      // =========================================================================
+      // PRO CINEMA KARAOKE SUBTITLES (LARGE WHITE + SHADOW + ORANGE ACTIVE WORD!)
+      // Toggled live via `subsEnabled` ("Υπότιτλοι: ON/OFF") & `wordHlEnabled` ("Πορτοκαλί Λέξη: ON/OFF")!
+      // =========================================================================
+      function drawKaraokeSubtitles(t) {
+        if (!subsEnabled) return;
+        let activePhrase = null;
+        for (let i = 0; i < KARAOKE_PHRASES.length; i++) {
+          const p = KARAOKE_PHRASES[i];
+          if (t >= p.t0 && t <= p.t1) {
+            activePhrase = p;
+            break;
+          }
+        }
+        if (!activePhrase || !activePhrase.words || activePhrase.words.length === 0) return;
+
+        const fadeIn = clamp01((t - activePhrase.t0) / 0.11);
+        const fadeOut = clamp01((activePhrase.t1 - t) / 0.14);
+        const alpha = Math.min(fadeIn, fadeOut);
+        if (alpha <= 0.01) return;
+
+        let activeWordIdx = -1;
+        if (wordHlEnabled) {
+          for (let i = 0; i < activePhrase.words.length; i++) {
+            const w = activePhrase.words[i];
+            const nextT0 = i < activePhrase.words.length - 1 ? activePhrase.words[i + 1].t0 : w.t1 + 0.20;
+            if (t >= w.t0 - 0.03 && t < nextT0) {
+              activeWordIdx = i;
+              break;
+            }
+          }
+          if (activeWordIdx === -1 && t >= activePhrase.words[activePhrase.words.length - 1].t0) {
+            activeWordIdx = activePhrase.words.length - 1;
+          }
+        }
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        const fontSpec = '800 32px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif';
+        ctx.font = fontSpec;
+        ctx.textBaseline = 'alphabetic';
+        ctx.textAlign = 'left';
+
+        const spaceW = ctx.measureText(' ').width * 1.10;
+        const wordWidths = activePhrase.words.map((w) => ctx.measureText(w.text).width);
+        let totalW = 0;
+        for (let i = 0; i < wordWidths.length; i++) {
+          totalW += wordWidths[i] + (i < wordWidths.length - 1 ? spaceW : 0);
+        }
+
+        const maxLineW = W - 110;
+        const fitScale = totalW > maxLineW ? maxLineW / totalW : 1.0;
+        const centerX = W / 2;
+        const baseY = H - 36;
+
+        ctx.translate(centerX, baseY);
+        ctx.scale(fitScale, fitScale);
+        ctx.translate(-centerX, -baseY);
+
+        // Pure Floating Letters (NO background pill/ellipse!):
+        // Crisp Black Contour + Subtle Soft Grey Shadow + Pure White / Warm Orange Active Word!
+        let curX = centerX - totalW / 2;
+        const activeOrangeGrad = ctx.createLinearGradient(0, baseY - 28, 0, baseY + 4);
+        activeOrangeGrad.addColorStop(0, '#fbbf24');
+        activeOrangeGrad.addColorStop(0.45, '#f59e0b');
+        activeOrangeGrad.addColorStop(1, '#ea580c');
+
+        for (let i = 0; i < activePhrase.words.length; i++) {
+          const w = activePhrase.words[i];
+          const ww = wordWidths[i];
+          const isAct = i === activeWordIdx;
+
+          ctx.save();
+          if (isAct) {
+            const popU = clamp01((t - w.t0) / 0.09);
+            const microScale = 1 + 0.042 * Math.sin(popU * Math.PI * 0.5);
+            const wCx = curX + ww / 2;
+            const wCy = baseY - 11;
+            ctx.translate(wCx, wCy);
+            ctx.scale(microScale, microScale);
+            ctx.translate(-wCx, -wCy);
+          }
+
+          // Pass A: Thin subtle soft grey drop-shadow + crisp black outline
+          ctx.shadowColor = 'rgba(15, 23, 42, 0.32)';
+          ctx.shadowBlur = 5.5;
+          ctx.shadowOffsetX = 0;
+          ctx.shadowOffsetY = 2.0;
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 4.4;
+          ctx.lineJoin = 'round';
+          ctx.miterLimit = 2;
+          ctx.strokeText(w.text, curX, baseY);
+
+          // Pass B: Luminous fill (Vibrant Warm Orange for active spoken word, Pure White otherwise)
+          ctx.shadowBlur = 0;
+          ctx.shadowOffsetY = 0;
+          ctx.fillStyle = isAct ? activeOrangeGrad : '#ffffff';
+          ctx.fillText(w.text, curX, baseY);
+
+          ctx.restore();
+          curX += ww + spaceW;
+        }
+
+        ctx.restore();
+      }
+
+      function drawCinemaSubtitleBar(t, sceneIdx) {
+        if (!subsEnabled) return;
+        const sc = S[sceneIdx] || S[0];
+        const fadeIn = clamp01((t - sc.sceneStart) / 0.25);
+        const fadeOut = clamp01((sc.sceneEnd - t) / 0.25);
+        const textAlpha = Math.min(fadeIn, fadeOut);
+        const midVo = lerp(sc.voStart, sc.voEnd, 0.52);
+        const activeSub = t < midVo ? sc.subA : sc.subB;
+
+        ctx.save();
+        const bx = 92;
+        const by = 918;
+        const bw = 1096;
+        const bh = 52;
+
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 14;
+        ctx.shadowOffsetY = 3;
+        ctx.fillStyle = 'rgba(253, 251, 247, 0.97)';
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, bw, bh, 15);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        const tagText = sc.tag;
+        ctx.font = 'bold 11.5px system-ui, -apple-system, sans-serif';
+        const tagW = ctx.measureText(tagText).width + 44;
+        ctx.fillStyle = '#1b2a4a';
+        ctx.beginPath();
+        ctx.roundRect(bx + 10, by + 9, tagW, 34, 10);
+        ctx.fill();
+
+        const rms = getVoiceRms(t);
+        const barBaseX = bx + 22;
+        const barMidY = by + 26;
+        for (let b = 0; b < 4; b++) {
+          const wave = 0.45 + 0.55 * Math.abs(Math.sin(t * 14 + b * 1.15));
+          const h = 4 + rms * 16 * wave;
+          ctx.fillStyle = rms > 0.06 ? '#60a5fa' : '#94a3b8';
+          ctx.beginPath();
+          ctx.roundRect(barBaseX + b * 4.5, barMidY - h / 2, 2.8, h, 1.4);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tagText, bx + 45, by + 26.5);
+
+        ctx.globalAlpha = 0.25 + 0.75 * textAlpha;
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '600 14.2px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        const subX = bx + tagW + 20;
+        const maxSubW = bw - tagW - 34;
+        if (ctx.measureText(activeSub).width <= maxSubW) {
+          ctx.fillText(activeSub, subX, by + 26.5);
+        } else {
+          const words = activeSub.split(' ');
+          let l1 = '';
+          let l2 = '';
+          for (const w of words) {
+            const cand = l1 ? l1 + ' ' + w : w;
+            if (!l2 && ctx.measureText(cand).width <= maxSubW) l1 = cand;
+            else l2 = l2 ? l2 + ' ' + w : w;
+          }
+          ctx.fillText(l1, subX, by + 18);
+          ctx.fillText(l2, subX, by + 35.5, maxSubW);
+        }
+
+        ctx.restore();
+      }
+
+      function drawPlacedSticker(key, x, y, w, h, popU = 1) {
+        const sc = STICKER_CANVASES[key];
+        if (!sc || popU <= 0.001) return;
+        const s = popU < 1 ? easeOutBack(popU) : 1;
+        ctx.save();
+        ctx.translate(x + w / 2, y + h / 2);
+        ctx.scale(s, s);
+        ctx.translate(-(x + w / 2), -(y + h / 2));
+        ctx.globalAlpha = clamp01(popU * 2.2);
+        ctx.drawImage(sc, x, y, w, h);
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // MAIN SCENE RENDERER (8 SCENES: WATER CYCLE + LAYERS MASTERCLASS)
+      // =========================================================================
+      function renderSceneAt(t) {
+        let sceneIdx = S.length - 1;
+        for (let i = 0; i < S.length; i++) {
+          if (t < S[i].sceneEnd) {
+            sceneIdx = i;
+            break;
+          }
+        }
+        document.getElementById('stepBadge').textContent = S[sceneIdx].tag;
+
+        // Derived Layer State at timestamp t
+        const tOpenLayers = st(0, 0.24);
+        const tCloseLayers = st(7, 0.14);
+        let layersPanelAlpha = 0;
+        if (t >= tOpenLayers && t < tCloseLayers + 0.30) {
+          layersPanelAlpha = Math.min(
+            prog(t, tOpenLayers, tOpenLayers + 0.32),
+            1 - prog(t, tCloseLayers, tCloseLayers + 0.30)
+          );
+        }
+
+        const tMount = st(1, 0.26);
+        const tSun   = st(1, 0.52);
+        const tCloud = st(1, 0.75);
+        const tEvap  = st(1, 0.84);
+
+        let layer1Count = 0;
+        if (t >= tMount) layer1Count += 1;
+        if (t >= tSun) layer1Count += 1;
+        if (t >= tCloud) layer1Count += 2;
+        if (t >= tEvap) layer1Count += 1;
+
+        const tLockLayer1 = st(2, 0.36);
+        const layer1Locked = t >= tLockLayer1;
+
+        const tAddLayer2 = st(3, 0.16);
+        const hasLayer2 = t >= tAddLayer2;
+        const activeLayer = hasLayer2 ? 2 : 1;
+
+        // Layer 2 Visibility (Eye toggle in Scene 7!)
+        const tHideL2 = st(6, 0.26);
+        const tShowL2 = st(6, 0.74);
+        let layer2Alpha = 1.0;
+        let layer2VisibleFlag = true;
+        if (t >= tHideL2 && t < tShowL2 + 0.28) {
+          layer2VisibleFlag = t >= tShowL2;
+          if (t < tShowL2) {
+            layer2Alpha = 1 - prog(t, tHideL2, tHideL2 + 0.26);
+          } else {
+            layer2Alpha = prog(t, tShowL2, tShowL2 + 0.26);
+          }
+        }
+
+        // Layer 2 live object counter
+        let layer2Count = 0;
+        if (t >= st(3, 0.34)) layer2Count += 1; // Title
+        if (t >= st(3, 0.68)) layer2Count += 3; // 3 Red cycle arrows
+        if (t >= st(4, 0.20)) layer2Count += 4; // 4 Stages
+        if (t >= st(5, 0.64)) layer2Count += 1; // Definition box
+
+        // Tool & Library Drawer state
+        let activeTool = 'lasso';
+        let activeSwatch = 'black';
+        let libDrawerAlpha = 0;
+        let libActiveIdx = 0;
+        if (sceneIdx === 1 && t >= st(1, 0.12) && t < st(1, 0.88)) {
+          libDrawerAlpha = Math.min(prog(t, st(1, 0.12), st(1, 0.18)), 1 - prog(t, st(1, 0.82), st(1, 0.88)));
+          libActiveIdx = t < tSun - 0.15 ? 0 : t < tCloud - 0.15 ? 1 : 2;
+          activeTool = 'library';
+        } else if (sceneIdx === 3 && t >= st(3, 0.28)) {
+          activeTool = t >= st(3, 0.48) && t < st(3, 0.60) ? 'lasso' : 'pen';
+          activeSwatch = 'red';
+        } else if (sceneIdx === 4) {
+          activeTool = t >= st(4, 0.66) && t < st(4, 0.84) ? 'lasso' : 'pen';
+          activeSwatch = 'blue';
+        } else if (sceneIdx === 5) {
+          activeTool = t >= st(5, 0.18) && t < st(5, 0.56) ? 'eraser' : t >= st(5, 0.76) ? 'lasso' : 'pen';
+          activeSwatch = 'red';
+        }
+
+        let cursor = { x: -100, y: -100, mode: 'pointer', click: false };
+
+        // Clear full canvas
+        ctx.fillStyle = '#f3f4f6';
+        ctx.fillRect(0, 0, W, H);
+
+        // =====================================================================
+        // APPLY SILKY VIRTUAL CAMERA INSIDE CLIPPED APP STAGE [0..910]
+        // =====================================================================
+        const cam = getCameraAt(t);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, W, STAGE_H);
+        ctx.clip();
+
+        const viewW = W / cam.scale;
+        const viewH = STAGE_H / cam.scale;
+        const cx = Math.max(viewW / 2, Math.min(W - viewW / 2, cam.x));
+        const cy = Math.max(viewH / 2, Math.min(STAGE_H - viewH / 2, cam.y));
+        ctx.translate(W / 2, STAGE_H / 2);
+        ctx.scale(cam.scale, cam.scale);
+        ctx.translate(-cx, -cy);
+
+        // Stage Background & Cream Grid Paper
+        ctx.fillStyle = '#f3f4f6';
+        ctx.fillRect(0, 0, W, STAGE_H);
+
+        ctx.save();
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 22;
+        ctx.shadowOffsetY = 5;
+        ctx.fillStyle = '#fdfbf7';
+        ctx.fillRect(PAPER.x, PAPER.y, PAPER.w, PAPER.h);
+        ctx.shadowBlur = 0;
+
+        ctx.strokeStyle = '#efeae0';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let gx = PAPER.x; gx <= PAPER.x + PAPER.w; gx += PAPER.grid) {
+          ctx.moveTo(gx, PAPER.y);
+          ctx.lineTo(gx, PAPER.y + PAPER.h);
+        }
+        for (let gy = PAPER.y; gy <= PAPER.y + PAPER.h; gy += PAPER.grid) {
+          ctx.moveTo(PAPER.x, gy);
+          ctx.lineTo(PAPER.x + PAPER.w, gy);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        // =====================================================================
+        // RENDER LAYER 1 (ΕΙΚΟΝΕΣ ΤΟΠΙΟΥ — ALWAYS VISIBLE, LOCKED FROM SCENE 3!)
+        // =====================================================================
+        if (t >= tMount) {
+          drawPlacedSticker('mountain', 318, 404, 628, 381, prog(t, tMount, tMount + 0.42));
+        }
+        if (t >= tSun) {
+          drawPlacedSticker('sun', 822, 134, 152, 148, prog(t, tSun, tSun + 0.38));
+        }
+        if (t >= tCloud) {
+          drawPlacedSticker('cloud_cond', 562, 168, 250, 117, prog(t, tCloud, tCloud + 0.38));
+          drawPlacedSticker('cloud_rain', 314, 198, 206, 286, prog(t, tCloud + 0.14, tCloud + 0.52));
+        }
+        if (t >= tEvap) {
+          const evU = prog(t, tEvap, tEvap + 0.38);
+          drawPlacedSticker('evap_arrows', 696, 336, 82, 182, evU);
+          drawSmallSeaVaporArrows(evU);
+        }
+
+        // =====================================================================
+        // RENDER LAYER 2 (ΚΕΙΜΕΝΟ, ΤΙΤΛΟΣ, ΒΕΛΗ & ΠΛΑΙΣΙΟ ΟΡΙΣΜΟΥ)
+        // Controlled by layer2Alpha (fades to 0% when Eye is toggled OFF in Scene 7!)
+        // =====================================================================
+        ctx.save();
+        ctx.globalAlpha = layer2Alpha;
+
+        // --- Scene 4: Title + Red Flow Arrows on Layer 2 ---
+        const s3Write0 = st(3, 0.28);
+        const s3Write1 = st(3, 0.47);
+        const s3Lasso0 = st(3, 0.48);
+        const s3Lasso1 = st(3, 0.53);
+        const s3ClickOcr = st(3, 0.56);
+        const s3Pop = st(3, 0.58);
+
+        if (t >= s3Write0 && t < s3Pop) {
+          const u = prog(t, s3Write0, s3Write1);
+          const tip = drawStrokeSequence(messyTitle, u, '#b91c1c', 2.8, layer2Alpha);
+          if (tip && u < 1) cursor = { x: tip.x, y: tip.y, mode: 'pen', click: false };
+          if (t >= s3Lasso0) {
+            const lu = prog(t, s3Lasso0, s3Lasso1);
+            const lTip = drawPartialPolyline(lassoTitle, lu, { color: '#234978', width: 2, dash: [6, 5], alpha: layer2Alpha });
+            if (lTip && lu < 1) cursor = { x: lTip.x, y: lTip.y, mode: 'pen', click: false };
+            if (t >= s3Lasso1) {
+              const clicked = t >= s3ClickOcr;
+              const btn = drawOcrActionPill(605, 98 + 44, '✨ Κείμενο OCR (Πένα)', clicked);
+              const cu = easeInOut(prog(t, s3Lasso1, s3ClickOcr));
+              cursor = {
+                x: lerp(lassoTitle[lassoTitle.length - 1][0], btn.x, cu),
+                y: lerp(lassoTitle[lassoTitle.length - 1][1], btn.y, cu),
+                mode: 'pointer',
+                click: clicked,
+              };
+            }
+          }
+        } else if (t >= s3Pop) {
+          const pop = t < s3Pop + 0.36 ? easeOutBack(prog(t, s3Pop, s3Pop + 0.36)) : 1;
+          ctx.save();
+          ctx.translate(605, 142);
+          ctx.scale(pop, pop);
+          ctx.translate(-605, -142);
+          ctx.fillStyle = '#b91c1c';
+          ctx.font = '700 44px "ExplainBoardsPenBold", "ExplainBoardsPen", cursive';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'alphabetic';
+          ctx.fillText('Ο Κύκλος του Νερού', 605, 145);
+
+          // Decorative red underline with open end-circles (o---------o)
+          ctx.strokeStyle = '#b91c1c';
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.moveTo(410, 161);
+          ctx.lineTo(806, 161);
+          ctx.stroke();
+          ctx.fillStyle = '#fdfbf7';
+          ctx.beginPath();
+          ctx.arc(404, 161, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(812, 161, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 3 Curved Red Flow Arrows (drawn smoothly in second half of Scene 4)
+        const a1U = prog(t, st(3, 0.62), st(3, 0.73));
+        const a2U = prog(t, st(3, 0.74), st(3, 0.84));
+        const a3U = prog(t, st(3, 0.85), st(3, 0.96));
+        const tipA1 = drawCurvedRedArrow(584, 224, 526, 202, 474, 214, a1U, 4.2);
+        const tipA2 = drawCurvedRedArrow(378, 412, 368, 444, 362, 474, a2U, 3.8);
+        const tipA3 = drawCurvedRedArrow(452, 764, 504, 756, 544, 714, a3U, 4.2);
+        if (a1U > 0 && a1U < 1 && tipA1) cursor = { x: tipA1.x, y: tipA1.y, mode: 'pen', click: false };
+        else if (a2U > 0 && a2U < 1 && tipA2) cursor = { x: tipA2.x, y: tipA2.y, mode: 'pen', click: false };
+        else if (a3U > 0 && a3U < 1 && tipA3) cursor = { x: tipA3.x, y: tipA3.y, mode: 'pen', click: false };
+
+        // --- Scene 5: Messy Handwriting of the 4 Stages -> 1-Click OCR into ExplainBoardsPen! ---
+        const s4St1_0 = st(4, 0.14);
+        const s4St1_1 = st(4, 0.27);
+        const s4St2_1 = st(4, 0.40);
+        const s4St3_1 = st(4, 0.53);
+        const s4St4_1 = st(4, 0.65);
+        const s4Las0  = st(4, 0.66);
+        const s4Las1  = st(4, 0.74);
+        const s4ClickOcr = st(4, 0.78);
+        const s4Pop   = st(4, 0.80);
+
+        if (t >= s4St1_0 && t < s4Pop) {
+          const u1 = prog(t, s4St1_0, s4St1_1);
+          const u2 = prog(t, s4St1_1 + 0.02, s4St2_1);
+          const u3 = prog(t, s4St2_1 + 0.02, s4St3_1);
+          const u4 = prog(t, s4St3_1 + 0.02, s4St4_1);
+          const tp1 = drawStrokeSequence(messyStage1, u1, '#1e293b', 1.9, layer2Alpha);
+          const tp2 = drawStrokeSequence(messyStage2, u2, '#1e293b', 1.9, layer2Alpha);
+          const tp3 = drawStrokeSequence(messyStage3, u3, '#1e293b', 1.9, layer2Alpha);
+          const tp4 = drawStrokeSequence(messyStage4, u4, '#1e293b', 1.9, layer2Alpha);
+          if (tp1 && u1 < 1) cursor = { x: tp1.x, y: tp1.y, mode: 'pen', click: false };
+          else if (tp2 && u2 < 1) cursor = { x: tp2.x, y: tp2.y, mode: 'pen', click: false };
+          else if (tp3 && u3 < 1) cursor = { x: tp3.x, y: tp3.y, mode: 'pen', click: false };
+          else if (tp4 && u4 < 1) cursor = { x: tp4.x, y: tp4.y, mode: 'pen', click: false };
+
+          if (t >= s4Las0) {
+            const lu = prog(t, s4Las0, s4Las1);
+            const lTip = drawPartialPolyline(lassoAllStages, lu, { color: '#234978', width: 2, dash: [6, 5], alpha: layer2Alpha });
+            if (lTip && lu < 1) cursor = { x: lTip.x, y: lTip.y, mode: 'pen', click: false };
+            if (t >= s4Las1) {
+              const clicked = t >= s4ClickOcr;
+              const btn = drawOcrActionPill(620, 358, '✨ Κείμενο OCR (Πένα)', clicked);
+              const cu = easeInOut(prog(t, s4Las1, s4ClickOcr));
+              cursor = {
+                x: lerp(lassoAllStages[lassoAllStages.length - 1][0], btn.x, cu),
+                y: lerp(lassoAllStages[lassoAllStages.length - 1][1], btn.y, cu),
+                mode: 'pointer',
+                click: clicked,
+              };
+            }
+          }
+        } else if (t >= s4Pop) {
+          const pop = t < s4Pop + 0.36 ? easeOutBack(prog(t, s4Pop, s4Pop + 0.36)) : 1;
+          drawCleanStagesPen(pop);
+        }
+
+        // --- Scene 6: Safe Eraser over Locked Mountain + Bottom Definition Box ---
+        const s5Stray0 = st(5, 0.04);
+        const s5Stray1 = st(5, 0.12);
+        const s5ClickEr = st(5, 0.18);
+        const s5Erase0 = st(5, 0.28);
+        const s5Erase1 = st(5, 0.50);
+        const s5Def0   = st(5, 0.58);
+        const s5Def1   = st(5, 0.74);
+        const s5Las0   = st(5, 0.75);
+        const s5Las1   = st(5, 0.80);
+        const s5DefOcr = st(5, 0.84);
+        const s5DefPop = st(5, 0.86);
+
+        if (t >= s5Stray0 && t < s5Erase1) {
+          const drawU = prog(t, s5Stray0, s5Stray1);
+          const eraseU = prog(t, s5Erase0, s5Erase1);
+          if (eraseU < 1) {
+            // Draw remaining portion of the stray stroke as eraser wipes across it!
+            const remAlpha = (1 - eraseU) * layer2Alpha;
+            const tipS = drawPartialPolyline(strayMountainStroke, drawU, {
+              color: '#dc2626',
+              width: 3.2,
+              alpha: remAlpha,
+            });
+            if (t < s5Stray1 && tipS) cursor = { x: tipS.x, y: tipS.y, mode: 'pen', click: false };
+          }
+          if (t >= s5Erase0 && t < s5Erase1) {
+            const eu = easeInOut(eraseU);
+            const ex = lerp(455, 642, eu);
+            const ey = lerp(508, 462, eu) + Math.sin(eu * Math.PI * 4) * 14;
+            cursor = { x: ex, y: ey, mode: 'eraser', click: false };
+
+            // Protected Layer 1 visual shield pill over mountain!
+            ctx.save();
+            ctx.fillStyle = 'rgba(254, 243, 199, 0.95)';
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            ctx.roundRect(452, 535, 224, 26, 8);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#92400e';
+            ctx.font = 'bold 11px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🔒 Layer 1 Εικόνων: Άθικτο!', 564, 548.5);
+            ctx.restore();
+          }
+        }
+
+        if (t >= s5Def0 && t < s5DefPop) {
+          const u = prog(t, s5Def0, s5Def1);
+          const tip = drawStrokeSequence(messyDefBox, u, '#0f172a', 2.0, layer2Alpha);
+          if (tip && u < 1) cursor = { x: tip.x, y: tip.y, mode: 'pen', click: false };
+          if (t >= s5Las0) {
+            const lu = prog(t, s5Las0, s5Las1);
+            const lTip = drawPartialPolyline(lassoDefBox, lu, { color: '#234978', width: 2, dash: [6, 5], alpha: layer2Alpha });
+            if (lTip && lu < 1) cursor = { x: lTip.x, y: lTip.y, mode: 'pen', click: false };
+            if (t >= s5Las1) {
+              const clicked = t >= s5DefOcr;
+              const btn = drawOcrActionPill(630, 810, '✨ Πλαίσιο Ορισμού (Πένα)', clicked);
+              const cu = easeInOut(prog(t, s5Las1, s5DefOcr));
+              cursor = {
+                x: lerp(lassoDefBox[lassoDefBox.length - 1][0], btn.x, cu),
+                y: lerp(lassoDefBox[lassoDefBox.length - 1][1], btn.y, cu),
+                mode: 'pointer',
+                click: clicked,
+              };
+            }
+          }
+        } else if (t >= s5DefPop) {
+          const pop = t < s5DefPop + 0.36 ? easeOutBack(prog(t, s5DefPop, s5DefPop + 0.36)) : 1;
+          drawBottomDefinitionBox(pop);
+        }
+
+        ctx.restore(); // End Layer 2 alpha group
+
+        // Classroom Exam Mode Callout Banner when Layer 2 is Hidden in Scene 7!
+        if (sceneIdx === 6 && layer2Alpha < 0.45) {
+          ctx.save();
+          ctx.globalAlpha = 1 - layer2Alpha * 2;
+          ctx.fillStyle = 'rgba(27, 42, 74, 0.92)';
+          ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.roundRect(450, 122, 360, 34, 11);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 12.5px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('🎓 Λειτουργία Εξέτασης Τάξης — Κείμενο Κρυφό (👁 OFF)', 630, 139.5);
+          ctx.restore();
+        }
+
+        // =====================================================================
+        // CURSOR NAVIGATION FOR TOOLBAR & FLOATING PANELS
+        // =====================================================================
+        if (sceneIdx === 0 && t >= st(0, 0.08) && t < st(0, 0.44)) {
+          if (t < st(0, 0.28)) {
+            const p = arcPoint(540, 260, 652, 59, prog(t, st(0, 0.08), tOpenLayers), 34);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', click: Math.abs(t - tOpenLayers) < 0.08 };
+          } else {
+            const p = arcPoint(652, 59, LPANEL.x + 140, LPANEL.rowTopY, prog(t, st(0, 0.28), st(0, 0.44)), -20);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', click: false };
+          }
+        } else if (sceneIdx === 1) {
+          if (t < st(1, 0.18)) {
+            const p = arcPoint(980, 180, 556, 59, prog(t, st(1, 0.03), st(1, 0.12)), 42);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', click: Math.abs(t - st(1, 0.12)) < 0.08 };
+          } else if (t < st(1, 0.36)) {
+            const p = arcPoint(268, 190, 590, 560, prog(t, st(1, 0.20), tMount), 30);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', click: Math.abs(t - tMount) < 0.08 };
+          } else if (t < st(1, 0.60)) {
+            const p = arcPoint(355, 190, 895, 202, prog(t, st(1, 0.42), tSun), 32);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', click: Math.abs(t - tSun) < 0.08 };
+          } else if (t < st(1, 0.85)) {
+            const p = arcPoint(445, 190, 660, 228, prog(t, st(1, 0.64), tCloud), 28);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', click: Math.abs(t - tCloud) < 0.08 };
+          }
+        } else if (sceneIdx === 2) {
+          const p = arcPoint(760, 260, LPANEL.lockX, LPANEL.rowTopY, prog(t, st(2, 0.14), tLockLayer1), 30);
+          cursor = { x: p.x, y: p.y, mode: 'pointer', click: Math.abs(t - tLockLayer1) < 0.08 };
+        } else if (sceneIdx === 3 && t < s3Write0) {
+          const p = arcPoint(LPANEL.lockX, LPANEL.rowTopY, LPANEL.plusBtn.x, LPANEL.plusBtn.y, prog(t, st(3, 0.05), tAddLayer2), 18);
+          cursor = { x: p.x, y: p.y, mode: 'pointer', click: Math.abs(t - tAddLayer2) < 0.08 };
+        } else if (sceneIdx === 4 && t < s4St1_0) {
+          const p = arcPoint(540, 360, 196, 59, prog(t, st(4, 0.03), st(4, 0.10)), 38);
+          cursor = { x: p.x, y: p.y, mode: 'pointer', click: Math.abs(t - st(4, 0.10)) < 0.08 };
+        } else if (sceneIdx === 5 && t >= s5Stray1 && t < s5Erase0) {
+          const p = arcPoint(640, 456, 226, 59, prog(t, s5Stray1, s5ClickEr), 44);
+          cursor = { x: p.x, y: p.y, mode: 'pointer', click: Math.abs(t - s5ClickEr) < 0.08 };
+        } else if (sceneIdx === 6) {
+          if (t < st(6, 0.45)) {
+            const p = arcPoint(760, 560, LPANEL.eyeX, LPANEL.rowTopY, prog(t, st(6, 0.08), tHideL2), 36);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', click: Math.abs(t - tHideL2) < 0.08 };
+          } else {
+            const p = arcPoint(LPANEL.eyeX - 38, LPANEL.rowTopY + 34, LPANEL.eyeX, LPANEL.rowTopY, prog(t, st(6, 0.62), tShowL2), 14);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', click: Math.abs(t - tShowL2) < 0.08 };
+          }
+        } else if (sceneIdx === 7 && t < st(7, 0.24)) {
+          const p = arcPoint(LPANEL.eyeX, LPANEL.rowTopY, LPANEL.closeBtn.x, LPANEL.closeBtn.y, prog(t, st(7, 0.04), tCloseLayers), 14);
+          cursor = { x: p.x, y: p.y, mode: 'pointer', click: Math.abs(t - tCloseLayers) < 0.08 };
+        }
+
+        // Draw Top Header, Floating Panels, Beacons & Cursor inside camera transform!
+        drawHeaderAndToolbar(activeTool, activeSwatch, layersPanelAlpha > 0.2, libDrawerAlpha > 0.2);
+        drawStickerLibraryDrawer(libDrawerAlpha, libActiveIdx);
+        drawLayersFloatingPanel(layersPanelAlpha, {
+          hasLayer2,
+          activeLayer,
+          layer1Count,
+          layer2Count,
+          layer1Locked,
+          layer2Visible: layer2VisibleFlag,
+        });
+        drawInteractionBeacons(t);
+        drawStylusCursor(cursor.x, cursor.y, cursor.mode, cursor.click, t);
+
+        ctx.restore(); // End clipped virtual camera stage
+
+        // Steady 1.0x Bottom Cinema Subtitle Strip
+        drawKaraokeSubtitles(t);
+      }
+
+      // =========================================================================
+      // HARDWARE-CLOCK LOCKED PLAYBACK LOOP & 60FPS WEBM RECORDER
+      // =========================================================================
+      let currentT = 0;
+      let isPlaying = false;
+      let speed = 1;
+      let lastWallMs = performance.now();
+
+      const btnPlay = document.getElementById('btnPlay');
+      const playIcon = document.getElementById('playIcon');
+      const playLabel = document.getElementById('playLabel');
+      const btnRestart = document.getElementById('btnRestart');
+      const btnVoice = document.getElementById('btnVoice');
+      const lblVoice = document.getElementById('lblVoice');
+      const btnMusic = document.getElementById('btnMusic');
+      const lblMusic = document.getElementById('lblMusic');
+      const btnSubs = document.getElementById('btnSubs');
+      const lblSubs = document.getElementById('lblSubs');
+      const scrubber = document.getElementById('scrubber');
+      const timeCur = document.getElementById('timeCur');
+      const btnRecord = document.getElementById('btnRecord');
+      const recLabel = document.getElementById('recLabel');
+      const unlockOverlay = document.getElementById('soundUnlockOverlay');
+
+      function syncPlayUi() {
+        playIcon.textContent = isPlaying ? '⏸' : '▶';
+        playLabel.textContent = isPlaying ? 'Παύση' : 'Αναπαραγωγή';
+      }
+
+      async function ensureAudioUnlockedAndStart(offsetSec) {
+        await initAudioEngine();
+        if (audioCtx && audioCtx.state === 'suspended') {
+          try { await audioCtx.resume(); } catch (_) {}
+        }
+        unlockOverlay.classList.add('hidden');
+        if (isPlaying) startAudioAt(offsetSec);
+      }
+
+      unlockOverlay.addEventListener('click', async () => {
+        isPlaying = true;
+        syncPlayUi();
+        await ensureAudioUnlockedAndStart(currentT >= TOTAL_DUR - 0.05 ? 0 : currentT);
+      });
+
+      btnPlay.addEventListener('click', async () => {
+        if (currentT >= TOTAL_DUR - 0.05) currentT = 0;
+        isPlaying = !isPlaying;
+        syncPlayUi();
+        lastWallMs = performance.now();
+        if (isPlaying) await ensureAudioUnlockedAndStart(currentT);
+        else stopAudioNodes();
+      });
+
+      btnRestart.addEventListener('click', async () => {
+        currentT = 0;
+        isPlaying = true;
+        syncPlayUi();
+        lastWallMs = performance.now();
+        await ensureAudioUnlockedAndStart(0);
+      });
+
+      btnVoice.addEventListener('click', () => {
+        voiceEnabled = !voiceEnabled;
+        if (voiceGainNode) voiceGainNode.gain.value = voiceEnabled ? 1.0 : 0.0;
+        lblVoice.textContent = voiceEnabled ? 'Φωνή: ON' : 'Φωνή: OFF';
+        btnVoice.className = voiceEnabled ? 'eb-btn eb-btn-primary' : 'eb-btn eb-btn-muted';
+      });
+
+      btnMusic.addEventListener('click', () => {
+        musicEnabled = !musicEnabled;
+        if (musicGainNode) musicGainNode.gain.value = musicEnabled ? 1.0 : 0.0;
+        lblMusic.textContent = musicEnabled ? 'Μουσική & Εφέ: ON' : 'Μουσική & Εφέ: OFF';
+        btnMusic.className = musicEnabled ? 'eb-btn eb-btn-primary' : 'eb-btn eb-btn-muted';
+      });
+
+      btnSubs.addEventListener('click', () => {
+        subsEnabled = !subsEnabled;
+        lblSubs.textContent = subsEnabled ? 'Υπότιτλοι: ON' : 'Υπότιτλοι: OFF';
+        btnSubs.className = subsEnabled ? 'eb-btn eb-btn-secondary' : 'eb-btn eb-btn-muted';
+        renderSceneAt(currentT);
+      });
+      const btnWordHl = document.getElementById('btnWordHl');
+      const lblWordHl = document.getElementById('lblWordHl');
+      if (btnWordHl) {
+        btnWordHl.addEventListener('click', () => {
+          wordHlEnabled = !wordHlEnabled;
+          lblWordHl.textContent = wordHlEnabled ? 'Πορτοκαλί Λέξη: ON' : 'Πορτοκαλί Λέξη: OFF';
+          btnWordHl.className = wordHlEnabled ? 'eb-btn eb-btn-primary' : 'eb-btn eb-btn-muted';
+          renderSceneAt(currentT);
+        });
+      }
+
+      scrubber.addEventListener('input', () => {
+        currentT = (Number(scrubber.value) / 1000) * TOTAL_DUR;
+        timeCur.textContent = currentT.toFixed(1).padStart(4, '0') + 's';
+        if (isPlaying && audioReady) startAudioAt(currentT);
+        renderSceneAt(currentT);
+      });
+
+      document.querySelectorAll('.spd-btn').forEach((b) => {
+        b.addEventListener('click', () => {
+          speed = Number(b.dataset.speed || 1);
+          document.querySelectorAll('.spd-btn').forEach((x) => {
+            x.className = 'spd-btn eb-btn eb-btn-secondary';
+          });
+          b.className = 'spd-btn eb-btn eb-btn-primary';
+          if (isPlaying && audioReady) startAudioAt(currentT);
+        });
+      });
+
+      let activeRecorder = null;
+      btnRecord.addEventListener('click', async () => {
+        if (activeRecorder && activeRecorder.state === 'recording') {
+          activeRecorder.stop();
+          return;
+        }
+        await initAudioEngine();
+        if (audioCtx && audioCtx.state === 'suspended') await audioCtx.resume();
+        unlockOverlay.classList.add('hidden');
+
+        const canvasStream = canvas.captureStream(60);
+        const combinedTracks = [...canvasStream.getVideoTracks()];
+        if (mediaStreamDest) {
+          combinedTracks.push(...mediaStreamDest.stream.getAudioTracks());
+        }
+        const mixedStream = new MediaStream(combinedTracks);
+
+        const mimeCandidates = [
+          'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+          'video/mp4',
+          'video/webm;codecs=vp9,opus',
+          'video/webm;codecs=vp8,opus',
+          'video/webm',
+        ];
+        const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || 'video/webm';
+        const chunks = [];
+        const rec = new MediaRecorder(mixedStream, {
+          mimeType,
+          videoBitsPerSecond: 6_500_000,
+          audioBitsPerSecond: 128_000,
+        });
+        activeRecorder = rec;
+        rec.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data);
+        };
+        rec.onstop = () => {
+          const blob = new Blob(chunks, { type: mimeType });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'explainboards-kyklos-nerou-layers.' + (mime.includes('mp4') ? 'mp4' : 'webm');
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 10000);
+          recLabel.textContent = 'Εγγραφή .webm (60fps + Φωνή + Εφέ)';
+          activeRecorder = null;
+        };
+
+        currentT = 0;
+        isPlaying = true;
+        syncPlayUi();
+        recLabel.textContent = 'Εγγραφή σε εξέλιξη... (Κλικ για διακοπή)';
+        rec.start(200);
+        startAudioAt(0);
+      });
+
+      function tick(nowMs) {
+        const dt = Math.min(0.1, (nowMs - lastWallMs) / 1000);
+        lastWallMs = nowMs;
+
+        if (isPlaying) {
+          if (audioPlaying && audioCtx && audioCtx.state === 'running') {
+            const elapsedAudio = Math.max(0, audioCtx.currentTime - audioAnchorCtxTime) * speed;
+            currentT = audioAnchorT + elapsedAudio;
+          } else {
+            currentT += dt * speed;
+          }
+          if (currentT >= TOTAL_DUR) {
+            currentT = TOTAL_DUR;
+            isPlaying = false;
+            stopAudioNodes();
+            syncPlayUi();
+            if (activeRecorder && activeRecorder.state === 'recording') {
+              activeRecorder.stop();
+            }
+          }
+          scrubber.value = String(Math.round((currentT / TOTAL_DUR) * 1000));
+          timeCur.textContent = currentT.toFixed(1).padStart(4, '0') + 's';
+        }
+
+        renderSceneAt(currentT);
+        requestAnimationFrame(tick);
+      }
+
+      (async () => {
+        await Promise.all([loadCustomPenFonts(), loadAndTintStickers()]);
+        renderSceneAt(0);
+        lastWallMs = performance.now();
+        requestAnimationFrame(tick);
+        try {
+          await initAudioEngine();
+          if (audioCtx && audioCtx.state === 'suspended') {
+            try { await audioCtx.resume(); } catch (_) {}
+          }
+          if (audioCtx && audioCtx.state === 'running') {
+            isPlaying = true;
+            syncPlayUi();
+            startAudioAt(0);
+          } else {
+            currentT = st(0, 0.24);
+            renderSceneAt(currentT);
+            unlockOverlay.classList.remove('hidden');
+          }
+        } catch (_) {
+          isPlaying = true;
+          syncPlayUi();
+        }
+      })();
+
+
+      window.__ebTotalDur = TOTAL_DUR;
+      window.__ebSeekForExport = async function(t) {
+        isPlaying = false;
+        stopAudioNodes();
+        if (unlockOverlay) unlockOverlay.classList.add('hidden');
+        currentT = Math.max(0, Math.min(TOTAL_DUR, t));
+        scrubber.value = String(Math.round((currentT / TOTAL_DUR) * 1000));
+        timeCur.textContent = currentT.toFixed(1).padStart(4, '0') + 's';
+        renderSceneAt(currentT);
+      };
+      window.__ebRenderMasterWavBlob = async function() {
+        const sr = 24000;
+        const totalSamples = Math.ceil(TOTAL_DUR * sr);
+        const offCtx = new OfflineAudioContext(2, totalSamples, sr);
+        const prevCtx = audioCtx;
+        audioCtx = offCtx;
+        const mBuf = synthesizeNeutralMusicAndSfx(sr);
+        audioCtx = prevCtx;
+
+        const outL = new Float32Array(mBuf.getChannelData(0));
+        const outR = new Float32Array(mBuf.getChannelData(1));
+
+        for (const clip of VO_CLIPS) {
+          let arr;
+          if (clip.audioB64) {
+            arr = b64ToArrayBuffer(clip.audioB64);
+          } else if (clip.audioUrl) {
+            const r = await fetch(clip.audioUrl);
+            arr = await r.arrayBuffer();
+          } else {
+            continue;
+          }
+          const decoded = await offCtx.decodeAudioData(arr);
+          const src = decoded.getChannelData(0);
+          const ratio = decoded.sampleRate / sr;
+          const outLen = Math.floor(src.length / ratio);
+          const dstStart = Math.floor(clip.voStart * sr);
+          const copyLen = Math.min(outLen, totalSamples - dstStart);
+          const fadeSamples = Math.min(360, Math.floor(copyLen * 0.05));
+          for (let i = 0; i < copyLen; i++) {
+            let g = 0.96;
+            if (i < fadeSamples) g *= i / fadeSamples;
+            else if (copyLen - i < fadeSamples) g *= (copyLen - i) / fadeSamples;
+            const sIdx = ratio === 1 ? i : Math.min(src.length - 1, Math.floor(i * ratio));
+            const v = src[sIdx] * g;
+            outL[dstStart + i] += v;
+            outR[dstStart + i] += v;
+          }
+        }
+
+        const numChannels = 2;
+        const bytesPerSample = 2;
+        const dataBytes = totalSamples * numChannels * bytesPerSample;
+        const buf = new ArrayBuffer(44 + dataBytes);
+        const view = new DataView(buf);
+        const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + dataBytes, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, numChannels, true);
+        view.setUint32(24, sr, true);
+        view.setUint32(28, sr * numChannels * bytesPerSample, true);
+        view.setUint16(32, numChannels * bytesPerSample, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        view.setUint32(40, dataBytes, true);
+        let off = 44;
+        for (let i = 0; i < totalSamples; i++) {
+          const sL = Math.max(-1, Math.min(1, outL[i]));
+          const sR = Math.max(-1, Math.min(1, outR[i]));
+          view.setInt16(off, sL < 0 ? sL * 0x8000 : sL * 0x7FFF, true);
+          view.setInt16(off + 2, sR < 0 ? sR * 0x8000 : sR * 0x7FFF, true);
+          off += 4;
+        }
+        return new Blob([buf], { type: 'audio/wav' });
+      };
+
+    })();
+  </script>
+</body>
+</html>

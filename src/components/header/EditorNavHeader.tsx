@@ -1,7 +1,8 @@
 import React from "react";
 import { AUTH_FLAG_STORAGE_KEY, AUTH_UID_STORAGE_KEY, SHOWCASE_ID_PREFIX, UI_SESSION_STORAGE_KEY, USER_EDITED_SESSION_STORAGE_KEY, isShowcaseNotebook, saveLibraryShelfCache, saveNotebooksToLocalAndIdb } from "../../services/storage";
 import { AdminPerfDropdownButton, AdminPerfPill } from "../AdminPerfPill";
-import { ChevronLeft, ChevronRight, Cloud, Download, ExternalLink, Home, LogIn, LogOut, Play, Plus, Redo2, RefreshCw, Share2, ShieldCheck, SlidersHorizontal, Square, Undo2, User as UserIcon, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ChevronLeft, ChevronRight, Cloud, Download, ExternalLink, Film, Home, LogIn, LogOut, Play, Plus, Redo2, RefreshCw, Share2, ShieldCheck, SlidersHorizontal, Square, Undo2, User as UserIcon, X, ZoomIn, ZoomOut } from "lucide-react";
+import { resolveNotebookTutorialVideo } from "../../features/tutorials/tutorialVideosCatalog";
 import { auth, signInToGoogleDrive, signOut } from "../../firebase";
 import { isExplainBoardsBrand } from "../../utils/brand";
 import { markSimLoopStopped } from "../../utils/perfTelemetry";
@@ -74,6 +75,7 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
     notebooks,
     notebooksRef,
     openAdmin,
+    openTutorialModal,
     openNotebookIds,
     openNotebookIdsRef,
     pageHeight,
@@ -668,6 +670,36 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                     : 'Synced'}
                 </span>
               </button>
+
+              {/* Step-by-Step Video Tutorial Button (shown whenever this note has a matched video, or for Admin to link one) */}
+              {(() => {
+                const matchedVideo = resolveNotebookTutorialVideo(activeNotebook);
+                if (!matchedVideo && !isAdminUser) return null;
+                return (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openTutorialModal?.({
+                        videoId: matchedVideo?.id || null,
+                        notebookId: activeNotebook.id,
+                      })
+                    }
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                      matchedVideo
+                        ? 'bg-[#263961] hover:bg-[#31487a] text-amber-200 hover:text-white border border-amber-300/35'
+                        : 'bg-[#263961] hover:bg-[#31487a] text-sky-200 hover:text-white'
+                    }`}
+                    title={
+                      matchedVideo
+                        ? `Βίντεο Οδηγός (${matchedVideo.durationLabel}): «${matchedVideo.title}»`
+                        : 'Σύνδεση ή προβολή βίντεο οδηγού για αυτή τη σημείωση'
+                    }
+                  >
+                    <Film className="w-3.5 h-3.5 text-amber-300" />
+                    <span className="hidden sm:inline">Βίντεο</span>
+                  </button>
+                );
+              })()}
 
               {/* Download Arrow Button (opens PDF & .bestnotes Download Menu) */}
               <button

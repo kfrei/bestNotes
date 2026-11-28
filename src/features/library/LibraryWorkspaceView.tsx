@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ACIDS_NOTEBOOK_ID, BASES_NOTEBOOK_ID, CELL_BIOLOGY_NOTEBOOK_ID, CONDUCTORS_CURRENT_NOTEBOOK_ID, DAVINCI_NOTEBOOK_ID, EINSTEIN_NOTEBOOK_ID, ELECTRICAL_RESISTANCE_NOTEBOOK_ID, ELECTRIC_CIRCUIT_NOTEBOOK_ID, PHOTOSYNTHESIS_NOTEBOOK_ID, VOLCANO_NOTEBOOK_ID, WATER_CHEMISTRY_NOTEBOOK_ID, WATER_PHASES_NOTEBOOK_ID, WATER_PHASE_CHANGES_NOTEBOOK_ID, WEIGHT_NOTEBOOK_ID } from "../../data/seedIds";
-import { ArrowUpDown, Check, ChevronDown, ChevronRight, Copy, Download, FileText, Folder, FolderInput, FolderPlus, Home, LayoutGrid, List, PanelLeft, PanelLeftClose, Pen, Plus, RefreshCw, RotateCcw, Search, Settings, Share2, Sparkles, Star, Tag, Trash2, Upload, X } from "lucide-react";
+import { ArrowUpDown, Check, ChevronDown, ChevronRight, Copy, Download, FileText, Film, Folder, FolderInput, FolderPlus, Home, LayoutGrid, List, PanelLeft, PanelLeftClose, Pen, Plus, RefreshCw, RotateCcw, Search, Settings, Share2, Sparkles, Star, Tag, Trash2, Upload, X } from "lucide-react";
+import { resolveNotebookTutorialVideo } from "../tutorials/tutorialVideosCatalog";
 import { CustomFolderMeta, Notebook, getEffectivePaperColor, getPageLogicalHeight, getPageLogicalWidth, getPaperRuleColors } from "../../types/note";
 import { DEFAULT_SHOWCASE_FOLDER_COLOR, DEFAULT_SHOWCASE_FOLDER_ICON, DEFAULT_SHOWCASE_FOLDER_NAME, FIRESTORE_SINGLE_DOC_LIMIT, SHOWCASE_ID_PREFIX, buildPersonalCopyFromShowcase, buildShowcaseCloneFromNotebook, clearNotebookWrittenChunksCache, getMonotonicIsoTimestamp, getNotebookContentScore, isExactShowcaseRootFolder, isShowcaseFolderPath, isShowcaseNotebook, saveNotebooksToIndexedDB, saveNotebooksToLocalAndIdb, saveShowcaseMetaToFirestore, saveUserEditedSessionIds, serializeNotebookForFirestore, sessionDeletedNotebookIds, sessionRestoredNotebookIds, softDeleteShowcaseNotebookInFirestore } from "../../services/storage";
 import type { PublicShowcaseMeta } from "../../services/storage";
@@ -83,6 +84,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
     notebooks,
     notebooksRef,
     openNotebookIds,
+    openTutorialModal,
     panRef,
     pauseAndReleaseSimulations,
     pdfImportModeRef,
@@ -2963,6 +2965,28 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                       )}
                                     </div>
                                     <div className="flex items-center gap-1">
+                                      {(() => {
+                                        const nbTutorial = resolveNotebookTutorialVideo(nb);
+                                        if (!nbTutorial) return null;
+                                        return (
+                                          <button
+                                            type="button"
+                                            onPointerDown={(e) => e.stopPropagation()}
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              openTutorialModal?.({
+                                                videoId: nbTutorial.id,
+                                                notebookId: nb.id,
+                                              });
+                                            }}
+                                            className="inline-flex items-center gap-1 px-1.5 py-1 rounded-lg bg-[#1b2a4a] hover:bg-[#234978] text-amber-200 hover:text-white border border-white/25 text-[9.5px] font-extrabold shadow-2xs transition cursor-pointer"
+                                            title={`Δες σε βίντεο πώς δημιουργήθηκε: «${nbTutorial.title}» (${nbTutorial.durationLabel})`}
+                                          >
+                                            <Film className="w-3 h-3 text-amber-300 shrink-0" />
+                                            <span>Βίντεο</span>
+                                          </button>
+                                        );
+                                      })()}
                                       <button
                                         type="button"
                                         data-popover-trigger="share-menu"
@@ -3641,6 +3665,28 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                       {nb.title}
                                     </p>
                                   )}
+                                  {(() => {
+                                    const nbTutorial = resolveNotebookTutorialVideo(nb);
+                                    if (!nbTutorial) return null;
+                                    return (
+                                      <button
+                                        type="button"
+                                        onPointerDown={(e) => e.stopPropagation()}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          openTutorialModal?.({
+                                            videoId: nbTutorial.id,
+                                            notebookId: nb.id,
+                                          });
+                                        }}
+                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#1b2a4a] hover:bg-[#234978] text-amber-200 hover:text-white text-[10.5px] font-bold shadow-2xs transition cursor-pointer shrink-0"
+                                        title={`Δες σε βίντεο πώς δημιουργήθηκε: «${nbTutorial.title}» (${nbTutorial.durationLabel})`}
+                                      >
+                                        <Film className="w-3 h-3 text-amber-300 shrink-0" />
+                                        <span>Βίντεο ({nbTutorial.durationLabel})</span>
+                                      </button>
+                                    );
+                                  })()}
                                 </div>
                                 <p className="text-[11px] text-slate-500 flex items-center tabular-nums mt-0.5">
                                   <span className="inline-block w-[55px] shrink-0">
