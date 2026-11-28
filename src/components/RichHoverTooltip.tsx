@@ -596,7 +596,7 @@ function TipAnimationSvg({ id }: { id: RichTipId }) {
       {id === 'tool-sim' && (
         <g>
           <path d="M 16 16 Q 28 52, 78 46" fill="none" stroke="#1b2a4a" strokeWidth="2.2" strokeLinecap="round" />
-          <circle cx="30" cy="36" r="6" fill="#2563eb" style={{ animation: 'rtSimRoll 2s ease-in-out infinite' }} />
+          <circle cx="0" cy="0" r="6" fill="#2563eb" style={{ animation: 'rtSimRoll 2.2s linear infinite' }} />
         </g>
       )}
 
@@ -802,7 +802,7 @@ export const RichHoverTooltipHost: React.FC = () => {
         @keyframes rtNodeBounce { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-4px); } }
         @keyframes rtTapePeek { 0%, 25% { opacity: 0.96; } 55%, 82% { opacity: 0.16; } 100% { opacity: 0.96; } }
         @keyframes rtSpinSlow { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-        @keyframes rtSimRoll { 0%, 100% { transform: translate(-10px, -16px); } 50% { transform: translate(38px, 6px); } }
+        @keyframes rtSimRoll { 0%, 100% { transform: translate(23.63px, 16.21px); } 3.13%, 96.88% { transform: translate(23.83px, 16.71px); } 6.25%, 93.75% { transform: translate(24.45px, 18.15px); } 9.38%, 90.63% { transform: translate(25.52px, 20.38px); } 12.50%, 87.50% { transform: translate(27.12px, 23.15px); } 15.63%, 84.38% { transform: translate(29.3px, 26.19px); } 18.75%, 81.25% { transform: translate(32.09px, 29.24px); } 21.88%, 78.13% { transform: translate(35.52px, 32.09px); } 25.00%, 75.00% { transform: translate(39.57px, 34.59px); } 28.13%, 71.88% { transform: translate(44.18px, 36.62px); } 31.25%, 68.75% { transform: translate(49.19px, 38.12px); } 34.38%, 65.63% { transform: translate(54.32px, 39.09px); } 37.50%, 62.50% { transform: translate(59.24px, 39.59px); } 40.63%, 59.38% { transform: translate(63.56px, 39.75px); } 43.75%, 56.25% { transform: translate(66.95px, 39.72px); } 46.88%, 53.13% { transform: translate(69.1px, 39.64px); } 50% { transform: translate(69.84px, 39.6px); } }
         @keyframes rtCylGrow { 0%, 20% { transform: scaleY(0); opacity: 0; } 55%, 85% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(0); opacity: 0; } }
         @keyframes rtCylTopRise { 0%, 20% { transform: translateY(0px); } 55%, 85% { transform: translateY(-30px); } 100% { transform: translateY(0px); } }
         @keyframes rtStrokeEraserTap { 0%, 10% { transform: translate(14px, -10px); opacity: 0.9; } 38%, 48% { transform: translate(0px, 2px); opacity: 1; } 70%, 92% { transform: translate(12px, -8px); opacity: 0.7; } 100% { transform: translate(14px, -10px); opacity: 0.9; } }
