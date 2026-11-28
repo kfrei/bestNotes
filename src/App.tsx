@@ -562,20 +562,24 @@ import type {
 } from './data/stickersCatalog';
 import { drawPaperBackground } from './canvas-tools/renderer/drawPaperBackground';
 import { renderStrokeOnContext } from './canvas-tools/renderer/drawStrokeOnContext';
-import { renderSpringSimOverlay } from './simulations/modules/springs/renderSpringOverlay';
-import { renderForceSimOverlay } from './simulations/modules/forces/renderForceOverlay';
-import { renderAtomSimOverlay } from './simulations/modules/atoms/renderAtomOverlay';
 import { renderStaticSceneImpl } from './canvas-tools/renderer/renderStaticScene';
-import { executeForceSimAction } from './simulations/modules/forces/forceSimActions';
-import { executeAtomSimAction } from './simulations/modules/atoms/atomSimActions';
-import { createCircuitCompletionController } from './simulations/modules/circuits/circuitCompletionController';
+import {
+  runLazySimCanvasLoopEffect,
+  createLazyCircuitCompletionController,
+  runLazyForceSimAction,
+  runLazyForceSimActivator,
+  runLazyAtomSimAction,
+} from './simulations/engine/lazySimRuntime';
+import {
+  loadLassoOcrHandlers,
+  type LassoOcrHandlersMod,
+} from './stem-engines/ocr/lazyLassoOcrHandlers';
 import { handleEditorKeyboardShortcuts } from './hooks/handleEditorKeyboardShortcuts';
 import { EditorNavHeader } from './components/header/EditorNavHeader';
 import { LibraryWorkspaceView } from './features/library/LibraryWorkspaceView';
 import { EditorTopToolbar } from './components/toolbar/EditorTopToolbar';
 import { EditorPagesWorkspace } from './components/workspace/EditorPagesWorkspace';
 const LazySimulationHostPanel = React.lazy(() => import('./components/panels/SimulationHostPanel'));
-import { createForceSimActivator } from './simulations/modules/forces/createOrActivateForceSim';
 import { createParallelNodeSnapper } from './canvas-tools/geometry/computeParallelNodeSnap';
 import { createCanvasPointerDownHandler } from './canvas-tools/pointer/handleCanvasPointerDown';
 import { createFinalizeLassoSelection } from './canvas-tools/pointer/finalizeLassoSelection';
@@ -592,7 +596,6 @@ import { createPerformAllNotebooksDrivePdfSync } from './services/drive/performA
 import { createSyncFolderTreeToGoogleDrive } from './services/drive/handleSyncFolderTreeToGoogleDrive';
 import { runSimBenchmarkEffect } from './utils/simBenchmarkEffect';
 import { runCanvasTouchAndWheelEffect } from './canvas-tools/gestures/canvasTouchAndWheelEffect';
-import { runSimCanvasLoopEffect } from './simulations/engine/simCanvasLoopEffect';
 import { runLiveTvReceiverEffect } from './services/liveTv/liveTvReceiverEffect';
 import { createImportFilesAsDocument } from './services/import/importFilesAsDocument';
 import {
@@ -639,20 +642,6 @@ import {
   createEraseAtPoints,
   createTryMatchManualArrowheadOnLine,
 } from './canvas-tools/nodes/nodeAndOverlayHelpers';
-import {
-  createHandleConvertLassoToCalligraphic,
-  createHandleConvertLassoToCodeOCR,
-  createHandleConvertLassoToMathOCR,
-  createHandleConvertLassoToChemOCR,
-  createHandleCheckChemistryInTextBox,
-  createHandleConvertLassoTo3DMoleculeOCR,
-  createAnimateAndCommitMathGraph,
-  createHandleConfirmWaveDiagramMode,
-  createHandleConvertLassoToMathGraph,
-  createHandleCreateMathGraphFromTextBox,
-  createHandleAddSelectedToShapeLibrary,
-  createHandleOpenAiAnimateForSelection,
-} from './stem-engines/ocr/lassoOcrAndMathHandlers';
 import { normalizeGreekText } from './utils/greekSearchHelpers';
 
 // Local-First Storage, IndexedDB, and Firestore Sync (sourced from src/services/storage)
@@ -13572,7 +13561,12 @@ export default function App() {
     );
   };
 
-  const createOrActivateForceSim = (mode: ForceSimMode, forceCreateNew = false) => createForceSimActivator({ activeLayerId, activePage, buildForceArrowStroke, getNextDefaultForceSimName, getValidForceSims, pendulumPhysRef, setForceSimSubTab, updateActivePage })(mode, forceCreateNew);
+  const createOrActivateForceSim = (mode: ForceSimMode, forceCreateNew = false) =>
+    runLazyForceSimActivator(
+      { activeLayerId, activePage, buildForceArrowStroke, getNextDefaultForceSimName, getValidForceSims, pendulumPhysRef, setForceSimSubTab, updateActivePage },
+      mode,
+      forceCreateNew
+    );
 
   const togglePendulumStopwatch = () => {
     setShowPendulumStopwatch((prev) => {
@@ -13656,7 +13650,7 @@ export default function App() {
   };
 
   const handleForceSimAction = (sim: ForceSimConfig | null, action: string) => {
-    executeForceSimAction(sim, action, {
+    runLazyForceSimAction(sim, action, {
       activePage,
       attachVectorsForSynthesis,
       buildForceArrowStroke,
@@ -13995,7 +13989,7 @@ export default function App() {
 
   const handleAtomSimAction = useCallback(
     (sim: AtomSimConfig | null, action: string) => {
-      executeAtomSimAction(sim, action, {
+      runLazyAtomSimAction(sim, action, {
         activeChemCorrectionRef,
         activePage,
         atomOverlayHitRef,
@@ -15393,7 +15387,7 @@ export default function App() {
     acceptCircuitCompletionProposal,
     cancelCircuitCompletionProposal,
     handleConvertActiveCircuitMode,
-  } = createCircuitCompletionController({
+  } = createLazyCircuitCompletionController({
     activeLayerId,
     activePage,
     circuitProposal,
@@ -15607,7 +15601,7 @@ export default function App() {
     springSettleAnim?.springStrokeId,
   ]);
 
-  useEffect(() => runSimCanvasLoopEffect({ activeChemCorrectionRef, activeNotebook, activePageIndexLiveRef, activePageLiveForSimRef, atomOverlayHitRef, atomReactionAnim, atomReactionAnimRef, autoSwitchHitRef, autoSwitchHitsRef, buildSpringQuadCorners, circuitAlignFlashStart, circuitProposal, computeEquilibriumLengthPx, draggingAtomHandleRef, draggingForceHandleRef, draggingProposalCornerRef, draggingSpringAmpHandleRef, draggingSpringGraphRef, draggingSpringGraphResizeRef, draggingSpringMassRef, drawStrokeOnContext, evalCircuitProposalSpan, forceOverlayHitRef, forceSimAnim, forceSimAnimRef, getActiveForceSim, getActiveSpringSim, getCircuitGlowSprites, getCombinedHookeRowsForPage, getPageTopOffset, getSpringTerminalsAndWidthVec, getStrokeBounds, getValidAtomSims, getWeightChainIds, heatSimLastFrameRef, heatSimLiveRef, heatSimSpeed, heatStopwatchLiveMsRef, heatStopwatchRunning, hookeLineAnim, isForceSimAtIntegerValues, isHeatSelectTool, isLassoTool, isLivePdfMode, isNearExactInt, isSimulating, isSpringPaused, isSpringSimulating, lastHeatIdlePageIdRef, lastHeatIdleSigRef, lastSpringRenderedDispRef, livePdfSimButtonsRef, mathGraphHandImgObjRef, mol3DAutoYawRef, pageHeight, pageWidth, panRef, pendulumPhysRef, prevSimDirtyRectRef, proposalOverlayHitRef, recent3DMoleculesRef, selectedHookeSpringId, selectedReactionSimIdRef, selectedSpringGraphKey, setAtomReactionAnim, setCircuitAlignFlashStart, setForceSimAnim, setHookeLineAnim, setSpringPhaseShiftAnim, setSpringSettleAnim, showHeatStopwatch, showSimulationPanel, simActiveCategory, simAnimOriginMsRef, simCanvasDirtyRef, simCanvasLastElRef, simCanvasRef, simCircuitSwitchClosed, simFlowDirection, simShowDarkWireTrack, simShowElectrons, simSpeedMultiplier, springOverlayHitRef, springPhaseShiftAnim, springSettleAnim, springSettleAnimRef, springSimElapsedRef, springSimLastFrameTimeRef, syncRulerPointerDomReadout, triggerForceSimStep, viewMode, wakeSimCanvasImplRef, workspaceRef, zoomRef, CANVAS_DPR }), [
+  useEffect(() => runLazySimCanvasLoopEffect(hasAnySimOverlayOnActivePage, { activeChemCorrectionRef, activeNotebook, activePageIndexLiveRef, activePageLiveForSimRef, atomOverlayHitRef, atomReactionAnim, atomReactionAnimRef, autoSwitchHitRef, autoSwitchHitsRef, buildSpringQuadCorners, circuitAlignFlashStart, circuitProposal, computeEquilibriumLengthPx, draggingAtomHandleRef, draggingForceHandleRef, draggingProposalCornerRef, draggingSpringAmpHandleRef, draggingSpringGraphRef, draggingSpringGraphResizeRef, draggingSpringMassRef, drawStrokeOnContext, evalCircuitProposalSpan, forceOverlayHitRef, forceSimAnim, forceSimAnimRef, getActiveForceSim, getActiveSpringSim, getCircuitGlowSprites, getCombinedHookeRowsForPage, getPageTopOffset, getSpringTerminalsAndWidthVec, getStrokeBounds, getValidAtomSims, getWeightChainIds, heatSimLastFrameRef, heatSimLiveRef, heatSimSpeed, heatStopwatchLiveMsRef, heatStopwatchRunning, hookeLineAnim, isForceSimAtIntegerValues, isHeatSelectTool, isLassoTool, isLivePdfMode, isNearExactInt, isSimulating, isSpringPaused, isSpringSimulating, lastHeatIdlePageIdRef, lastHeatIdleSigRef, lastSpringRenderedDispRef, livePdfSimButtonsRef, mathGraphHandImgObjRef, mol3DAutoYawRef, pageHeight, pageWidth, panRef, pendulumPhysRef, prevSimDirtyRectRef, proposalOverlayHitRef, recent3DMoleculesRef, selectedHookeSpringId, selectedReactionSimIdRef, selectedSpringGraphKey, setAtomReactionAnim, setCircuitAlignFlashStart, setForceSimAnim, setHookeLineAnim, setSpringPhaseShiftAnim, setSpringSettleAnim, showHeatStopwatch, showSimulationPanel, simActiveCategory, simAnimOriginMsRef, simCanvasDirtyRef, simCanvasLastElRef, simCanvasRef, simCircuitSwitchClosed, simFlowDirection, simShowDarkWireTrack, simShowElectrons, simSpeedMultiplier, springOverlayHitRef, springPhaseShiftAnim, springSettleAnim, springSettleAnimRef, springSimElapsedRef, springSimLastFrameTimeRef, syncRulerPointerDomReadout, triggerForceSimStep, viewMode, wakeSimCanvasImplRef, workspaceRef, zoomRef, CANVAS_DPR }), [
     viewMode,
     hasAnySimOverlayOnActivePage,
     simRelevantStrokesSig,
@@ -17640,8 +17634,9 @@ export default function App() {
 
   // 1. Manual (on-demand) Lasso Handwriting or Imported/Pasted Image -> Calligraphic / Greek Text OCR conversion via Gemini Vision
   const handleConvertLassoToCalligraphic = useCallback(
-    (...args: Parameters<ReturnType<typeof createHandleConvertLassoToCalligraphic>>) =>
-      createHandleConvertLassoToCalligraphic({ activeLayerId, activeNodeStrokeId, activeNotebook, activePage, computeMaxFitFontSizeForBox, consumeAiQuotaOrOpenModal, currentUser, drawStrokeOnContext, getStrokeBounds, isAiUnavailable, isConvertingHandwriting, loadImageElementForOcr, reflowTextForResponsiveBox, selectedImageId, selectedImageIds, selectedStrokeIds, setActiveNodeStrokeId, setIsConvertingHandwriting, setSelectedImageId, setSelectedImageIds, setSelectedStrokeIds, setSelectedTextId, setShowToolSubBar, setTextBold, setTextFontFamily, setTextFontSize, showToast, strokeColor, updateActivePage })(...args),
+    (...args: Parameters<ReturnType<LassoOcrHandlersMod['createHandleConvertLassoToCalligraphic']>>) => {
+      void loadLassoOcrHandlers().then((m) => m.createHandleConvertLassoToCalligraphic({ activeLayerId, activeNodeStrokeId, activeNotebook, activePage, computeMaxFitFontSizeForBox, consumeAiQuotaOrOpenModal, currentUser, drawStrokeOnContext, getStrokeBounds, isAiUnavailable, isConvertingHandwriting, loadImageElementForOcr, reflowTextForResponsiveBox, selectedImageId, selectedImageIds, selectedStrokeIds, setActiveNodeStrokeId, setIsConvertingHandwriting, setSelectedImageId, setSelectedImageIds, setSelectedStrokeIds, setSelectedTextId, setShowToolSubBar, setTextBold, setTextFontFamily, setTextFontSize, showToast, strokeColor, updateActivePage })(...args));
+    },
     [
     isConvertingHandwriting,
     selectedStrokeIds,
@@ -17664,8 +17659,9 @@ export default function App() {
 
   // 1b. Manual (on-demand) Lasso Handwriting or Image -> Code / Greek ΑΕΠΠ Pseudocode (ΓΛΩΣΣΑ) OCR with automatic indentation (inside Math menu)
   const handleConvertLassoToCodeOCR = useCallback(
-    (...args: Parameters<ReturnType<typeof createHandleConvertLassoToCodeOCR>>) =>
-      createHandleConvertLassoToCodeOCR({ activeLayerId, activeNodeStrokeId, activeNotebook, activePage, computeMaxFitFontSizeForBox, consumeAiQuotaOrOpenModal, currentUser, drawStrokeOnContext, getStrokeBounds, isAiUnavailable, isConvertingHandwriting, loadImageElementForOcr, measureWrappedTextLayout, selectedImageId, selectedImageIds, selectedStrokeIds, setActiveNodeStrokeId, setIsConvertingHandwriting, setSelectedImageId, setSelectedImageIds, setSelectedStrokeIds, setSelectedTextId, setShowToolSubBar, setTextBold, setTextFontFamily, setTextFontSize, showToast, strokeColor, updateActivePage })(...args),
+    (...args: Parameters<ReturnType<LassoOcrHandlersMod['createHandleConvertLassoToCodeOCR']>>) => {
+      void loadLassoOcrHandlers().then((m) => m.createHandleConvertLassoToCodeOCR({ activeLayerId, activeNodeStrokeId, activeNotebook, activePage, computeMaxFitFontSizeForBox, consumeAiQuotaOrOpenModal, currentUser, drawStrokeOnContext, getStrokeBounds, isAiUnavailable, isConvertingHandwriting, loadImageElementForOcr, measureWrappedTextLayout, selectedImageId, selectedImageIds, selectedStrokeIds, setActiveNodeStrokeId, setIsConvertingHandwriting, setSelectedImageId, setSelectedImageIds, setSelectedStrokeIds, setSelectedTextId, setShowToolSubBar, setTextBold, setTextFontFamily, setTextFontSize, showToast, strokeColor, updateActivePage })(...args));
+    },
     [
     isConvertingHandwriting,
     selectedStrokeIds,
@@ -17689,8 +17685,9 @@ export default function App() {
 
   // 2. Manual (on-demand) Lasso Handwriting or Image -> MathOCR / MathType (KaTeX fractions, ⇒, =, units) via Gemini Vision
   const handleConvertLassoToMathOCR = useCallback(
-    (...args: Parameters<ReturnType<typeof createHandleConvertLassoToMathOCR>>) =>
-      createHandleConvertLassoToMathOCR({ activeLayerId, activeNodeStrokeId, activeNotebook, activePage, consumeAiQuotaOrOpenModal, currentUser, drawStrokeOnContext, getStrokeBounds, isAiUnavailable, isConvertingHandwriting, loadImageElementForOcr, selectedImageId, selectedImageIds, selectedStrokeIds, setActiveNodeStrokeId, setIsConvertingHandwriting, setSelectedImageId, setSelectedImageIds, setSelectedStrokeIds, setSelectedTextId, setShowToolSubBar, setTextFontSize, setWaveDiagramPrompt, showToast, updateActivePage })(...args),
+    (...args: Parameters<ReturnType<LassoOcrHandlersMod['createHandleConvertLassoToMathOCR']>>) => {
+      void loadLassoOcrHandlers().then((m) => m.createHandleConvertLassoToMathOCR({ activeLayerId, activeNodeStrokeId, activeNotebook, activePage, consumeAiQuotaOrOpenModal, currentUser, drawStrokeOnContext, getStrokeBounds, isAiUnavailable, isConvertingHandwriting, loadImageElementForOcr, selectedImageId, selectedImageIds, selectedStrokeIds, setActiveNodeStrokeId, setIsConvertingHandwriting, setSelectedImageId, setSelectedImageIds, setSelectedStrokeIds, setSelectedTextId, setShowToolSubBar, setTextFontSize, setWaveDiagramPrompt, showToast, updateActivePage })(...args));
+    },
     [
     isConvertingHandwriting,
     selectedStrokeIds,
@@ -17711,8 +17708,9 @@ export default function App() {
   );
 
   const handleConvertLassoToChemOCR = useCallback(
-    (...args: Parameters<ReturnType<typeof createHandleConvertLassoToChemOCR>>) =>
-      createHandleConvertLassoToChemOCR({ activeNodeStrokeId, activeNotebook, activePage, consumeAiQuotaOrOpenModal, currentUser, drawStrokeOnContext, getNextDefaultAtomSimName, getStrokeBounds, getValidAtomSims, isAiUnavailable, isConvertingHandwriting, selectedStrokeIds, setActiveNodeStrokeId, setIsConvertingHandwriting, setSelectedStrokeIds, setShowSimulationPanel, setSimActiveCategory, showToast, updateActivePage })(...args),
+    (...args: Parameters<ReturnType<LassoOcrHandlersMod['createHandleConvertLassoToChemOCR']>>) => {
+      void loadLassoOcrHandlers().then((m) => m.createHandleConvertLassoToChemOCR({ activeNodeStrokeId, activeNotebook, activePage, consumeAiQuotaOrOpenModal, currentUser, drawStrokeOnContext, getNextDefaultAtomSimName, getStrokeBounds, getValidAtomSims, isAiUnavailable, isConvertingHandwriting, selectedStrokeIds, setActiveNodeStrokeId, setIsConvertingHandwriting, setSelectedStrokeIds, setShowSimulationPanel, setSimActiveCategory, showToast, updateActivePage })(...args));
+    },
     [
     isConvertingHandwriting,
     selectedStrokeIds,
@@ -17733,8 +17731,9 @@ export default function App() {
   );
 
   const handleCheckChemistryInTextBox = useCallback(
-    (...args: Parameters<ReturnType<typeof createHandleCheckChemistryInTextBox>>) =>
-      createHandleCheckChemistryInTextBox({ activePage, activePlan, currentUser, editingTextId, getNextDefaultAtomSimName, getValidAtomSims, selectedTextId, setEditingTextId, setSelectedTextId, setShowSimulationPanel, setSimActiveCategory, setUserAiUsage, showToast, updateActivePage, userAiUsageRef })(...args),
+    (...args: Parameters<ReturnType<LassoOcrHandlersMod['createHandleCheckChemistryInTextBox']>>) => {
+      void loadLassoOcrHandlers().then((m) => m.createHandleCheckChemistryInTextBox({ activePage, activePlan, currentUser, editingTextId, getNextDefaultAtomSimName, getValidAtomSims, selectedTextId, setEditingTextId, setSelectedTextId, setShowSimulationPanel, setSimActiveCategory, setUserAiUsage, showToast, updateActivePage, userAiUsageRef })(...args));
+    },
     [
       selectedTextId,
       editingTextId,
@@ -17751,8 +17750,9 @@ export default function App() {
   // 🧊 3D.OCR (από χειρόγραφη ένωση με Λάσο, π.χ. H2O, CH4, CO2, NH3, SO2, BF3, NaCl...):
   // Αναγνωρίζει την ένωση και εμφανίζει απευθείας το Draggable 3D Μόριο με νέφος φορτίου δ⁺/δ⁻!
   const handleConvertLassoTo3DMoleculeOCR = useCallback(
-    (...args: Parameters<ReturnType<typeof createHandleConvertLassoTo3DMoleculeOCR>>) =>
-      createHandleConvertLassoTo3DMoleculeOCR({ activeNodeStrokeId, activeNotebook, activePage, consumeAiQuotaOrOpenModal, currentUser, drawStrokeOnContext, getNextDefaultAtomSimName, getStrokeBounds, getValidAtomSims, isAiUnavailable, isConvertingHandwriting, selectedStrokeIds, setActiveNodeStrokeId, setIsConvertingHandwriting, setSelectedStrokeIds, showToast, updateActivePage })(...args),
+    (...args: Parameters<ReturnType<LassoOcrHandlersMod['createHandleConvertLassoTo3DMoleculeOCR']>>) => {
+      void loadLassoOcrHandlers().then((m) => m.createHandleConvertLassoTo3DMoleculeOCR({ activeNodeStrokeId, activeNotebook, activePage, consumeAiQuotaOrOpenModal, currentUser, drawStrokeOnContext, getNextDefaultAtomSimName, getStrokeBounds, getValidAtomSims, isAiUnavailable, isConvertingHandwriting, selectedStrokeIds, setActiveNodeStrokeId, setIsConvertingHandwriting, setSelectedStrokeIds, showToast, updateActivePage })(...args));
+    },
     [
     isConvertingHandwriting,
     selectedStrokeIds,
@@ -17839,8 +17839,9 @@ export default function App() {
   const mathGraphAnimCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [isMathGraphAnimating, setIsMathGraphAnimating] = useState<boolean>(false);
   const animateAndCommitMathGraph = useCallback(
-    (...args: Parameters<ReturnType<typeof createAnimateAndCommitMathGraph>>) =>
-      createAnimateAndCommitMathGraph({ drawStrokeOnContext, mathGraphAnimCanvasRef, mathGraphAnimRafRef, mathGraphHandImgObjRef, setActiveNodeStrokeId, setActiveTool, setEditingTextId, setIsMathGraphAnimating, setSelectedStrokeIds, setSelectedTextId, setShowToolSubBar, updateActivePage, CANVAS_DPR })(...args),
+    (...args: Parameters<ReturnType<LassoOcrHandlersMod['createAnimateAndCommitMathGraph']>>) => {
+      void loadLassoOcrHandlers().then((m) => m.createAnimateAndCommitMathGraph({ drawStrokeOnContext, mathGraphAnimCanvasRef, mathGraphAnimRafRef, mathGraphHandImgObjRef, setActiveNodeStrokeId, setActiveTool, setEditingTextId, setIsMathGraphAnimating, setSelectedStrokeIds, setSelectedTextId, setShowToolSubBar, updateActivePage, CANVAS_DPR })(...args));
+    },
     [updateActivePage]
   );
 
@@ -17862,15 +17863,17 @@ export default function App() {
   } | null>(null);
 
   const handleConfirmWaveDiagramMode = useCallback(
-    (...args: Parameters<ReturnType<typeof createHandleConfirmWaveDiagramMode>>) =>
-      createHandleConfirmWaveDiagramMode({ activePage, animateAndCommitMathGraph, getStrokeBounds, setWaveDiagramPrompt, showToast, waveDiagramPrompt })(...args),
+    (...args: Parameters<ReturnType<LassoOcrHandlersMod['createHandleConfirmWaveDiagramMode']>>) => {
+      void loadLassoOcrHandlers().then((m) => m.createHandleConfirmWaveDiagramMode({ activePage, animateAndCommitMathGraph, getStrokeBounds, setWaveDiagramPrompt, showToast, waveDiagramPrompt })(...args));
+    },
     [waveDiagramPrompt, activePage, animateAndCommitMathGraph, showToast]
   );
 
   // 3. Manual (on-demand) Lasso Handwriting -> 2D Mathematical Coordinate Diagram (`📈 Διάγραμμα`) right next to the equation!
   const handleConvertLassoToMathGraph = useCallback(
-    (...args: Parameters<ReturnType<typeof createHandleConvertLassoToMathGraph>>) =>
-      createHandleConvertLassoToMathGraph({ activeLayerId, activeNodeStrokeId, activeNotebook, activePage, animateAndCommitMathGraph, consumeAiQuotaOrOpenModal, currentUser, drawStrokeOnContext, getStrokeBounds, isAiUnavailable, isConvertingHandwriting, selectedStrokeIds, setIsConvertingHandwriting, setWaveDiagramPrompt, showToast })(...args),
+    (...args: Parameters<ReturnType<LassoOcrHandlersMod['createHandleConvertLassoToMathGraph']>>) => {
+      void loadLassoOcrHandlers().then((m) => m.createHandleConvertLassoToMathGraph({ activeLayerId, activeNodeStrokeId, activeNotebook, activePage, animateAndCommitMathGraph, consumeAiQuotaOrOpenModal, currentUser, drawStrokeOnContext, getStrokeBounds, isAiUnavailable, isConvertingHandwriting, selectedStrokeIds, setIsConvertingHandwriting, setWaveDiagramPrompt, showToast })(...args));
+    },
     [
     isConvertingHandwriting,
     selectedStrokeIds,
@@ -17885,8 +17888,9 @@ export default function App() {
 
   // 4. Create 2D Mathematical Coordinate Diagram (`📈 Διάγραμμα`) directly from a typed Text Box or MathOCR Equation Box!
   const handleCreateMathGraphFromTextBox = useCallback(
-    (...args: Parameters<ReturnType<typeof createHandleCreateMathGraphFromTextBox>>) =>
-      createHandleCreateMathGraphFromTextBox({ activeLayerId, activePage, animateAndCommitMathGraph, editingTextId, getStrokeBounds, selectedTextId, setWaveDiagramPrompt, showToast })(...args),
+    (...args: Parameters<ReturnType<LassoOcrHandlersMod['createHandleCreateMathGraphFromTextBox']>>) => {
+      void loadLassoOcrHandlers().then((m) => m.createHandleCreateMathGraphFromTextBox({ activeLayerId, activePage, animateAndCommitMathGraph, editingTextId, getStrokeBounds, selectedTextId, setWaveDiagramPrompt, showToast })(...args));
+    },
     [selectedTextId, editingTextId, activePage, activeLayerId, animateAndCommitMathGraph, showToast]
   );
 
@@ -18138,12 +18142,14 @@ export default function App() {
   }, [currentUser, shapeLibrary]);
 
   // Add currently selected Shape / Group of Strokes / Image / Text to the Custom Shape Library ("+Βιβλιοθήκη")
-  const handleAddSelectedToShapeLibrary = (...args: Parameters<ReturnType<typeof createHandleAddSelectedToShapeLibrary>>) =>
-    createHandleAddSelectedToShapeLibrary({ activeNodeStrokeId, activePage, drawStrokeOnContext, editingTextId, getStrokeSamplePoints, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedStrokeIds, selectedTextId, setEditingLibItemId, setEditingLibTagsInput, setEditingLibTitle, setLibraryTab, setShapeLibrary, setShowShapeLibraryPanel, shapeLibrary, showToast })(...args);
+  const handleAddSelectedToShapeLibrary = (...args: Parameters<ReturnType<LassoOcrHandlersMod['createHandleAddSelectedToShapeLibrary']>>) => {
+    void loadLassoOcrHandlers().then((m) => m.createHandleAddSelectedToShapeLibrary({ activeNodeStrokeId, activePage, drawStrokeOnContext, editingTextId, getStrokeSamplePoints, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedStrokeIds, selectedTextId, setEditingLibItemId, setEditingLibTagsInput, setEditingLibTitle, setLibraryTab, setShapeLibrary, setShowShapeLibraryPanel, shapeLibrary, showToast })(...args));
+  };
 
   // Open AI Animate Studio (Smart Sketch Animator + Gemini Omni 1.1 Flash Video) for selected Image or Lasso composite
-  const handleOpenAiAnimateForSelection = (...args: Parameters<ReturnType<typeof createHandleOpenAiAnimateForSelection>>) =>
-    createHandleOpenAiAnimateForSelection({ activePage, consumeAiQuotaOrOpenModal, currentUser, customGeminiKey, drawStrokeOnContext, getStrokeBounds, imageElementsCacheRef, isAiUnavailable, selectedImageId, selectedImageIds, selectedStrokeIds, setAiAnimateModal, showToast, updateActivePage })(...args);
+  const handleOpenAiAnimateForSelection = (...args: Parameters<ReturnType<LassoOcrHandlersMod['createHandleOpenAiAnimateForSelection']>>) => {
+    void loadLassoOcrHandlers().then((m) => m.createHandleOpenAiAnimateForSelection({ activePage, consumeAiQuotaOrOpenModal, currentUser, customGeminiKey, drawStrokeOnContext, getStrokeBounds, imageElementsCacheRef, isAiUnavailable, selectedImageId, selectedImageIds, selectedStrokeIds, setAiAnimateModal, showToast, updateActivePage })(...args));
+  };
 
   // Insert a saved Shape / Group / Image from the Library onto the current active page
   const handleInsertFromShapeLibrary = (item: SavedLibraryItem) => {
