@@ -491,7 +491,7 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                         <button
                           type="button"
                           onClick={() => insertPageAtIndex(pageIdx + 1)}
-                          className="px-3 py-1 rounded-lg bg-sky-600/90 hover:bg-sky-600 text-[11px] font-semibold text-white shadow-sm transition cursor-pointer"
+                          className="px-3 py-1 rounded-lg bg-white/90 hover:bg-sky-600 border border-slate-300 hover:border-sky-600 text-[11px] font-semibold text-slate-700 hover:text-white shadow-2xs transition-colors cursor-pointer"
                           title="Προσθήκη νέας σελίδας μετά από αυτή τη σελίδα"
                         >
                           + Σελίδα Μετά
