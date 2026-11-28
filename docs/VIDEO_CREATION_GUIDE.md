@@ -162,6 +162,7 @@ afinfo s1.flac | grep "estimated duration:"
 - **Πρότυπα Αναφοράς (Gold-Standard Blueprints):**
   - [`demos/videos/nomos-hooke-tutorial.html`](../demos/videos/nomos-hooke-tutorial.html) (`~94s`) — *«Νόμος Ελαστικής Παραμόρφωσης (Νόμος Hooke)»*: συνδυασμός ελεύθερου μολυβιού, Βιβλιοθήκης Αντικειμένων, ζωντανής προσομοίωσης `Sim`, χάρακα/διαγράμματος και OCR εξισώσεων.
   - [`demos/videos/kyklos-nerou-layers-tutorial.html`](../demos/videos/kyklos-nerou-layers-tutorial.html) (`~86s`) — *«Ο Κύκλος του Νερού — Επίπεδα Σελίδας (Layers)»*: πλήρης οδηγός οργάνωσης εικόνων και κειμένου σε ξεχωριστά Layers (`🔒 Κλείδωμα`, `+ Layer`, άφοβη σβήστρα, `👁 Απόκρυψη/Εμφάνιση` για την τάξη), με εξαιρετικά απαλή κάμερα Hann `±0.42s` και ανοιχτό κάδρο γραφής `~1.40×`.
+  - [`demos/videos/diafora-dynamikou-kykloma-tutorial.html`](../demos/videos/diafora-dynamikou-kykloma-tutorial.html) (`~90s`) — *«Διαφορά Δυναμικού — Ηλεκτρικό Κύκλωμα, Φορά Ρεύματος & Σκιά Κειμένου»*: χειρόγραφος τίτλος → OCR «Πένα» → Πλαίσιο Τίτλου με Διαβάθμιση, Μπαταρία/Λαμπτήρας από Βιβλιοθήκη, `Sim` (`Ένωση` + `Ολοκλήρωση`), `Πραγματική φορά` vs `Συμβατική Φορά`, και ενεργοποίηση της απαλής `S Σκιάς` γραμμάτων.
 - **Χρήσεις:**
   - **Product Demos & Landing Page Clips** (παρουσίαση δυνατοτήτων της εφαρμογής από λευκή σελίδα),
   - **YouTube Εκπαιδευτικά Βίντεο & Shorts** (`1280×984`, `60fps` `.webm`),

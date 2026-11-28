@@ -86,7 +86,7 @@
 | `src/utils/` (υπόλοιπα) | Core / Lazy | `simBenchmarkEffect.ts` (`395`), `lazyPdfAndDrive.ts`, lazy `googleDrivePdfSync.ts` (`109,5 kB`), `extrude3DRenderer.ts`, `interactiveAngleTool.ts`, `shapeBooleanOps.ts`, `shapeSliceOps.ts`, `perfTelemetry.ts`, `libraryUiHelpers.ts`. |
 | `src/data/` | **Lazy chunks** | `seedIds.ts` + lazy `seeds/` (`1,34 MB`), `vectors/`, lazy `mindMapsCatalog.ts` (`1,04 MB`), lazy `stickersCatalog.ts` (`411,7 kB`), lazy `bannerFramesCatalog.ts` (`33,7 kB`). |
 | `functions/src/index.ts` & `firestore.rules` | Cloud (`europe-west1`) | Drive OAuth refresh, Cloud Monitoring Firebase/Gemini stats & Firestore security rules. |
-| `docs/VIDEO_CREATION_GUIDE.md` & `demos/videos/` | Video Pipeline & Demo Library | Οδηγός **Script-First** & φάκελος βίντεο (`nomos-hooke-tutorial.html` & `kyklos-nerou-layers-tutorial.html` για Demo, YouTube, Landing Page & Onboarding) με ανοιχτό/ισορροπημένο `1.38×–1.64×` κάδρο γραφής (0% jitter + Hann temporal filter `±0.42s`), **`gemini-3.8-flash-tts`** (`voice_ckna8fkwednk`, `24 kHz FLAC`), γραμματοσειρά **«Πένα»** & εφέ κλικ/μαγικού OCR. |
+| `docs/VIDEO_CREATION_GUIDE.md` & `demos/videos/` | Video Pipeline & Demo Library | Οδηγός **Script-First** & φάκελος βίντεο (`nomos-hooke-tutorial.html`, `kyklos-nerou-layers-tutorial.html` & `diafora-dynamikou-kykloma-tutorial.html`) με ανοιχτό/ισορροπημένο `1.38×–1.64×` κάδρο γραφής (0% jitter + Hann temporal filter `±0.42s`), ελληνική αφήγηση **Gemini TTS** (`24 kHz FLAC`), γραμματοσειρά **«Πένα»** & εφέ κλικ/μαγικού OCR. |
 
 ---
 
