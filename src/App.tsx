@@ -4349,6 +4349,9 @@ export default function App() {
   useEffect(() => {
     const uid = currentUser?.uid || null;
     if (!uid) {
+      // Do NOT wipe cached recentOpenedAtMap while Firebase Auth is still resolving for a known signed-in user
+      // (prevents Recently Opened strip from collapsing to 0px and pushing Folders down on refresh!)
+      if (!isAuthResolved && initialAuthUid) return;
       // Guest mode always starts with an empty Recently Opened strip (zero cross-account leak / zero persistence)
       setRecentOpenedAtMap({});
       return;
@@ -4379,7 +4382,7 @@ export default function App() {
       // ignore
     }
     setRecentOpenedAtMap({});
-  }, [currentUser?.uid, isAdminUser]);
+  }, [currentUser?.uid, isAdminUser, isAuthResolved, initialAuthUid]);
   const recordNotebookOpened = useCallback(
     (nbId: string) => {
       const now = Date.now();
@@ -61496,6 +61499,9 @@ export default function App() {
                         new Date(b.updatedAt || 0).getTime());
                 });
 
+              const isPendingSignedInAuth = !isAuthResolved && Boolean(initialAuthUid);
+              const isEffectiveSignedIn = Boolean(currentUser || isPendingSignedInAuth);
+
               const recentlyOpenedNotebooks =
                 currentFolderPath === '' &&
                 !query &&
@@ -61509,7 +61515,7 @@ export default function App() {
                           return false;
                         }
                         // Guests only see notebooks they actually opened during this session (starts 100% empty)
-                        if (!currentUser) {
+                        if (!isEffectiveSignedIn) {
                           return Boolean(recentOpenedAtMap[nb.id]);
                         }
                         // Public showcase demo notebooks appear in Recently Opened ONLY if the user actually opened them
@@ -61536,17 +61542,18 @@ export default function App() {
                 (n) => !(n.id === 'nb-blank-1' && getNotebookContentScore(n) === 0)
               );
               const isLibraryDataLoading = Boolean(
-                (currentUser || initialAuthUid) &&
-                !isIndexedDbLoaded &&
-                !hasValidNotebooks
+                isEffectiveSignedIn && !isIndexedDbLoaded && !hasValidNotebooks
+              );
+              const isRecentStripHydrating = Boolean(
+                isEffectiveSignedIn && (!isAuthResolved || !isIndexedDbLoaded)
               );
               const shouldShowRecentLoadingSkeleton =
-                isLibraryDataLoading &&
                 currentFolderPath === '' &&
                 !query &&
                 !showLibraryFavoritesOnly &&
                 effSubjectFilter === 'all' &&
-                (Object.keys(recentOpenedAtMap).length > 0 || !isIndexedDbLoaded);
+                isRecentStripHydrating &&
+                recentlyOpenedNotebooks.length === 0;
 
               const totalVisibleBytes = visibleNotebooks.reduce(
                 (acc, nb) => acc + getNotebookSizeBytes(nb),

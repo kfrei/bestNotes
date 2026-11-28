@@ -121,32 +121,38 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
     gridTemplateColumns: `repeat(${visibleHorizontalCount}, minmax(0, 1fr))`,
   };
 
-  // Skeleton shimmer placeholder while library data is loading (zero CLS, matches active viewMode)
+  // Skeleton shimmer placeholder while library data is loading (0px CLS, instant frame-0 reservation, YouTube/Facebook gray wave)
   if (isLoading && recentlyOpenedNotebooks.length === 0) {
     return (
-      <div ref={containerRef} className="bn-library-cascade-4 select-none pointer-events-none">
-        <div className="flex items-center gap-2 mb-3">
-          <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+      <div
+        ref={containerRef}
+        aria-busy="true"
+        aria-label="Φόρτωση πρόσφατων σημειώσεων"
+        className="select-none pointer-events-none"
+      >
+        <div className="inline-flex items-center gap-2 mb-3 h-[16.5px]">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 leading-none">
             Πρόσφατα Ανοιγμένα
-          </h2>
-          <span className="w-1.5 h-1.5 rounded-full bg-slate-300 animate-pulse" />
+          </span>
+          <span className="h-2.5 w-2.5 rounded-sm bn-shimmer opacity-80" />
         </div>
         {recentViewMode === 'horizontal' ? (
           <div className="grid gap-3.5" style={horizGridStyle}>
             {Array.from({ length: visibleHorizontalCount }).map((_, idx) => (
               <div
                 key={`recent-skel-${idx}`}
-                className="bg-white/95 rounded-2xl border border-slate-200/90 p-3.5 shadow-2xs flex items-center gap-4"
+                className="bg-white/90 rounded-2xl border border-slate-200/80 p-3.5 shadow-2xs flex items-center gap-4"
               >
-                <div className="w-[82px] h-[110px] rounded-r-xl rounded-l-md shrink-0 relative overflow-hidden bn-shimmer border border-slate-200/80 shadow-2xs">
-                  <div className="absolute left-0 top-0 bottom-0 w-2 bg-slate-300/60" />
+                <div className="w-[82px] h-[110px] rounded-r-xl rounded-l-md shrink-0 relative overflow-hidden bn-shimmer border border-slate-200/70">
+                  <div className="absolute left-0 top-0 bottom-0 w-2 bg-slate-300/65" />
                 </div>
                 <div className="min-w-0 flex-1 flex flex-col justify-between self-stretch py-1">
                   <div>
-                    <div className="h-5 w-32 rounded-md bn-shimmer mb-2" />
-                    <div className="h-4 w-4/5 rounded-md bn-shimmer" />
+                    <div className="h-[20px] w-24 max-w-[75%] rounded-lg bn-shimmer mb-2" />
+                    <div className="h-[14px] w-[92%] rounded-md bn-shimmer mb-1.5" />
+                    <div className="h-[14px] w-[62%] rounded-md bn-shimmer" />
                   </div>
-                  <div className="h-3 w-1/3 rounded-md bn-shimmer mt-2" />
+                  <div className="h-[11px] w-14 rounded-md bn-shimmer mt-2" />
                 </div>
               </div>
             ))}
@@ -156,9 +162,17 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
             {Array.from({ length: visibleCount }).map((_, idx) => (
               <div
                 key={`recent-skel-${idx}`}
-                className="aspect-[3/4] rounded-r-2xl rounded-l-md relative overflow-hidden bn-shimmer border border-slate-200/90 shadow-2xs"
+                className="aspect-[3/4] rounded-r-2xl rounded-l-md relative overflow-hidden bg-white/90 border border-slate-200/80 shadow-2xs"
               >
-                <div className="absolute left-0 top-0 bottom-0 w-2.5 bg-slate-300/60" />
+                <div className="absolute inset-0 bn-shimmer opacity-80" />
+                <div className="absolute left-0 top-0 bottom-0 w-2.5 bg-slate-300/70" />
+                <div className="absolute top-6 left-0 right-0 h-8 bg-slate-200/70 border-y border-slate-300/40 px-3.5 flex items-center">
+                  <div className="h-3 w-3/4 rounded-md bg-slate-300/80" />
+                </div>
+                <div className="absolute bottom-3 left-0 right-0 h-8 bg-slate-200/70 border-y border-slate-300/40 px-3.5 flex items-center justify-between gap-2">
+                  <div className="h-3.5 w-16 rounded-md bg-slate-300/80" />
+                  <div className="h-2.5 w-8 rounded-md bg-slate-300/75" />
+                </div>
               </div>
             ))}
           </div>
@@ -170,11 +184,11 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
   if (recentlyOpenedNotebooks.length === 0) return null;
 
   return (
-    <div ref={containerRef} className="bn-library-cascade-4">
+    <div ref={containerRef} className="bn-recent-fade-in">
       <button
         type="button"
         onClick={toggleRecentViewMode}
-        className="group/hdr inline-flex items-center gap-1.5 mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-500 hover:text-[#1b2a4a] transition cursor-pointer select-none focus:outline-none"
+        className="group/hdr inline-flex items-center gap-1.5 mb-3 h-[16.5px] text-[11px] font-bold uppercase tracking-wider text-slate-500 hover:text-[#1b2a4a] transition cursor-pointer select-none focus:outline-none"
         title={
           recentViewMode === 'cards'
             ? 'Πάτα για εναλλαγή σε οριζόντιες κάρτες'
