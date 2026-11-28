@@ -197,79 +197,18 @@ export function sampleStrokeToSegments(s: StrokeObject): GravitySegment[] {
     return segs;
   }
 
-  // 5. Sample Bezier curves or polylines cleanly
-  const sampled: { x: number; y: number }[] = [];
-  const isCurved = pts.some(
-    (p) => p.inDx !== undefined || p.outDx !== undefined || p.cx !== undefined
-  );
-  if (isCurved) {
-    const stepsPerSeg = Math.max(4, Math.min(64, Math.ceil(64 / Math.max(1, pts.length - 1))));
-    for (let i = 0; i < pts.length - 1; i++) {
-      const a: BezierPoint = pts[i];
-      const b: BezierPoint = pts[i + 1];
-      const hasCubic =
-        (a.outDx !== undefined && a.outDy !== undefined) ||
-        (b.inDx !== undefined && b.inDy !== undefined);
-      const hasQuad = !hasCubic && b.cx !== undefined && b.cy !== undefined;
-      const cp1x = a.x + (a.outDx ?? 0);
-      const cp1y = a.y + (a.outDy ?? 0);
-      const cp2x = b.x + (b.inDx ?? 0);
-      const cp2y = b.y + (b.inDy ?? 0);
-      for (let st = 0; st < stepsPerSeg; st++) {
-        const t = st / stepsPerSeg;
-        const mt = 1 - t;
-        if (hasCubic) {
-          sampled.push({
-            x:
-              mt * mt * mt * a.x +
-              3 * mt * mt * t * cp1x +
-              3 * mt * t * t * cp2x +
-              t * t * t * b.x,
-            y:
-              mt * mt * mt * a.y +
-              3 * mt * mt * t * cp1y +
-              3 * mt * t * t * cp2y +
-              t * t * t * b.y,
-          });
-        } else if (hasQuad) {
-          sampled.push({
-            x: mt * mt * a.x + 2 * mt * t * b.cx! + t * t * b.x,
-            y: mt * mt * a.y + 2 * mt * t * b.cy! + t * t * b.y,
-          });
-        } else {
-          sampled.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
-        }
-      }
-    }
-    const last = pts[pts.length - 1];
-    sampled.push({ x: last.x, y: last.y });
-  } else {
-    for (const p of pts) {
-      if (
-        sampled.length === 0 ||
-        Math.hypot(p.x - sampled[sampled.length - 1].x, p.y - sampled[sampled.length - 1].y) >= 3
-      ) {
-        sampled.push({ x: p.x, y: p.y });
-      }
+  // 5. Sample Bezier curves or polylines cleanly into a 100% watertight connected chain (ZERO gaps!)
+  //    Supports multi-subpath strokes separated by twist === 888 and dense 120Hz pencil splines.
+  const subpaths: BezierPoint[][] = [[]];
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    if (i > 0 && p.twist === 888) {
+      subpaths.push([p]);
+    } else {
+      subpaths[subpaths.length - 1].push(p);
     }
   }
 
-  for (let i = 0; i < sampled.length - 1; i++) {
-    const a = sampled[i];
-    const b = sampled[i + 1];
-    if (Math.hypot(b.x - a.x, b.y - a.y) >= 2) {
-      segs.push({
-        ax: a.x + depthMidX,
-        ay: a.y + depthMidY,
-        bx: b.x + depthMidX,
-        by: b.y + depthMidY,
-        strokeId: s.id,
-        halfWidth: segHalfW,
-      });
-    }
-  }
-
-  // Close polygon if closed shape
   const isClosedPoly =
     s.shapeType === 'rectangle' ||
     s.shapeType === 'triangle' ||
@@ -277,18 +216,115 @@ export function sampleStrokeToSegments(s: StrokeObject): GravitySegment[] {
     s.shapeType === 'parallelogram' ||
     s.shapeType === 'incline-wedge' ||
     pts[0]?.twist === 999;
-  if (isClosedPoly && sampled.length >= 3) {
-    const first = sampled[0];
-    const last = sampled[sampled.length - 1];
-    if (Math.hypot(first.x - last.x, first.y - last.y) >= 2) {
-      segs.push({
-        ax: last.x + depthMidX,
-        ay: last.y + depthMidY,
-        bx: first.x + depthMidX,
-        by: first.y + depthMidY,
-        strokeId: s.id,
-        halfWidth: segHalfW,
-      });
+
+  for (const subPts of subpaths) {
+    if (subPts.length < 2) continue;
+    const sampled: { x: number; y: number }[] = [];
+    const isCurved = subPts.some(
+      (p) => p.inDx !== undefined || p.outDx !== undefined || p.cx !== undefined
+    );
+
+    if (isCurved) {
+      sampled.push({ x: subPts[0].x, y: subPts[0].y });
+      for (let i = 0; i < subPts.length - 1; i++) {
+        const a: BezierPoint = subPts[i];
+        const b: BezierPoint = subPts[i + 1];
+        const hasCubic =
+          (a.outDx !== undefined && a.outDy !== undefined) ||
+          (b.inDx !== undefined && b.inDy !== undefined);
+        const hasQuad = !hasCubic && b.cx !== undefined && b.cy !== undefined;
+        const cp1x = a.x + (a.outDx ?? 0);
+        const cp1y = a.y + (a.outDy ?? 0);
+        const cp2x = b.x + (b.inDx ?? 0);
+        const cp2y = b.y + (b.inDy ?? 0);
+
+        let approxLen: number;
+        if (hasCubic) {
+          approxLen =
+            Math.hypot(cp1x - a.x, cp1y - a.y) +
+            Math.hypot(cp2x - cp1x, cp2y - cp1y) +
+            Math.hypot(b.x - cp2x, b.y - cp2y);
+        } else if (hasQuad) {
+          approxLen =
+            Math.hypot(b.cx! - a.x, b.cy! - a.y) +
+            Math.hypot(b.x - b.cx!, b.y - b.cy!);
+        } else {
+          approxLen = Math.hypot(b.x - a.x, b.y - a.y);
+        }
+
+        const segSteps =
+          hasCubic || hasQuad ? Math.max(1, Math.min(48, Math.ceil(approxLen / 6))) : 1;
+
+        for (let st = 1; st <= segSteps; st++) {
+          const t = st / segSteps;
+          const mt = 1 - t;
+          if (hasCubic) {
+            sampled.push({
+              x:
+                mt * mt * mt * a.x +
+                3 * mt * mt * t * cp1x +
+                3 * mt * t * t * cp2x +
+                t * t * t * b.x,
+              y:
+                mt * mt * mt * a.y +
+                3 * mt * mt * t * cp1y +
+                3 * mt * t * t * cp2y +
+                t * t * t * b.y,
+            });
+          } else if (hasQuad) {
+            sampled.push({
+              x: mt * mt * a.x + 2 * mt * t * b.cx! + t * t * b.x,
+              y: mt * mt * a.y + 2 * mt * t * b.cy! + t * t * b.y,
+            });
+          } else {
+            sampled.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+          }
+        }
+      }
+    } else {
+      for (const p of subPts) {
+        sampled.push({ x: p.x, y: p.y });
+      }
+    }
+
+    // Running-anchor decimation: ALWAYS connects prevAnchor -> pt whenever accumulated distance >= 3px
+    // (or on the final vertex), guaranteeing segs[k].b === segs[k+1].a with ZERO missing-segment holes!
+    let anchor = sampled[0];
+    let firstEmittedStart = anchor;
+    let emittedAny = false;
+    for (let i = 1; i < sampled.length; i++) {
+      const pt = sampled[i];
+      const isLast = i === sampled.length - 1;
+      const dist = Math.hypot(pt.x - anchor.x, pt.y - anchor.y);
+      if (dist >= 3 || (isLast && dist >= 0.5)) {
+        if (!emittedAny) {
+          firstEmittedStart = anchor;
+          emittedAny = true;
+        }
+        segs.push({
+          ax: anchor.x + depthMidX,
+          ay: anchor.y + depthMidY,
+          bx: pt.x + depthMidX,
+          by: pt.y + depthMidY,
+          strokeId: s.id,
+          halfWidth: segHalfW,
+        });
+        anchor = pt;
+      }
+    }
+
+    // Close polygon if closed shape
+    if (isClosedPoly && emittedAny && subpaths.length === 1) {
+      if (Math.hypot(firstEmittedStart.x - anchor.x, firstEmittedStart.y - anchor.y) >= 1) {
+        segs.push({
+          ax: anchor.x + depthMidX,
+          ay: anchor.y + depthMidY,
+          bx: firstEmittedStart.x + depthMidX,
+          by: firstEmittedStart.y + depthMidY,
+          strokeId: s.id,
+          halfWidth: segHalfW,
+        });
+      }
     }
   }
 

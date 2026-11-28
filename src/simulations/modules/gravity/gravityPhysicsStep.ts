@@ -6,6 +6,29 @@ import type {
 } from './types';
 import { GRAVITY_PX_PER_M, MAX_TRAIL_PTS } from './gravityGeometry';
 
+function doSegmentsIntersect(
+  p1x: number,
+  p1y: number,
+  p2x: number,
+  p2y: number,
+  q1x: number,
+  q1y: number,
+  q2x: number,
+  q2y: number
+): boolean {
+  const rx = p2x - p1x;
+  const ry = p2y - p1y;
+  const sx = q2x - q1x;
+  const sy = q2y - q1y;
+  const denom = rx * sy - ry * sx;
+  if (Math.abs(denom) < 1e-8) return false;
+  const qpx = q1x - p1x;
+  const qpy = q1y - p1y;
+  const t = (qpx * sy - qpy * sx) / denom;
+  const u = (qpx * ry - qpy * rx) / denom;
+  return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+}
+
 export function stepGravityScene(
   bodies: GravityBodyState[],
   segments: GravitySegment[],
@@ -15,9 +38,21 @@ export function stepGravityScene(
   pageH: number
 ): void {
   const clampedDt = Math.min(0.033, Math.max(0.001, dtSec));
-  const SUB_STEPS = 8;
-  const subDt = clampedDt / SUB_STEPS;
   const gPx = config.gravity * GRAVITY_PX_PER_M;
+
+  // Adaptive sub-steps (8..32) so even high-speed / small-radius bodies move <= 0.35*r per substep
+  let maxSpeedPx = 0;
+  let minRadiusPx = Infinity;
+  for (const b of bodies) {
+    if (b.pinned) continue;
+    const sp = Math.hypot(b.vx, b.vy) + gPx * clampedDt;
+    if (sp > maxSpeedPx) maxSpeedPx = sp;
+    const br = b.shapeKind === 'ball' ? b.radius : Math.min(b.halfW, b.halfH);
+    if (br < minRadiusPx) minRadiusPx = br;
+  }
+  const maxStepPx = Math.max(2.5, (Number.isFinite(minRadiusPx) ? minRadiusPx : 12) * 0.35);
+  const SUB_STEPS = Math.max(8, Math.min(32, Math.ceil((maxSpeedPx * clampedDt) / maxStepPx)));
+  const subDt = clampedDt / SUB_STEPS;
 
   // Snapshot previous-frame contact state so balls already rolling down a steep ramp smoothly
   // transition onto a connected horizontal floor (instead of bouncing off the sharp corner!),
@@ -32,6 +67,7 @@ export function stepGravityScene(
     b.onGround = false;
   }
 
+  const preStepXMap = new Map<string, number>();
   const preStepYMap = new Map<string, number>();
   const preStepSpeedSqMap = new Map<string, number>();
   const hasExternalPushMap = new Map<string, boolean>();
@@ -41,6 +77,7 @@ export function stepGravityScene(
     // 1. Apply Gravity, Stickman Pushing Force F & Air Drag + integrate velocity & position
     for (const b of bodies) {
       if (b.pinned) continue;
+      preStepXMap.set(b.strokeId, b.cx);
       preStepYMap.set(b.strokeId, b.cy);
       preStepSpeedSqMap.set(b.strokeId, b.vx * b.vx + b.vy * b.vy);
       let hasExtPush = false;
@@ -110,6 +147,8 @@ export function stepGravityScene(
       const wasTrackedOnRail = wasOnGroundMap.get(b.strokeId) || b.onGround;
       const preCollisionVx = b.vx;
       const preCollisionSpeed = Math.hypot(b.vx, b.vy);
+      const prevStepX = preStepXMap.get(b.strokeId) ?? b.cx;
+      const prevStepY = preStepYMap.get(b.strokeId) ?? b.cy;
       let hitAnySegment = false;
       let firstHitNx = 0;
       let firstHitNy = 0;
@@ -140,7 +179,34 @@ export function stepGravityScene(
           const dist = Math.hypot(dx, dy);
           const rContact = r + (seg.halfWidth ?? 1.5);
 
-          if (dist < rContact && dist > 1e-5) {
+          // Anti-tunneling CCD guard: if the ball center crossed this thin segment during this substep,
+          // orient the push-out normal back toward the approach side (prevStepX, prevStepY)!
+          const crossed =
+            iter === 0 &&
+            doSegmentsIntersect(prevStepX, prevStepY, b.cx, b.cy, seg.ax, seg.ay, seg.bx, seg.by);
+
+          if (crossed) {
+            const segLen = Math.sqrt(lenSq);
+            let sNx = -aby / segLen;
+            let sNy = abx / segLen;
+            if (sNx * (prevStepX - seg.ax) + sNy * (prevStepY - seg.ay) < 0) {
+              sNx = -sNx;
+              sNy = -sNy;
+            }
+            const signedPast = Math.max(0, -(sNx * dx + sNy * dy));
+            const overlap = rContact + signedPast;
+            if (overlap > bestOverlap) {
+              bestOverlap = overlap;
+              bestNx = sNx;
+              bestNy = sNy;
+              bestSegTx = abx / segLen;
+              bestSegTy = aby / segLen;
+              bestSegIdx = si;
+              bestSegT = t;
+              bestClosestX = closestX;
+              bestClosestY = closestY;
+            }
+          } else if (dist < rContact && dist > 1e-5) {
             const overlap = rContact - dist;
             if (overlap > bestOverlap) {
               bestOverlap = overlap;
