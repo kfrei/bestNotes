@@ -11,13 +11,13 @@ import {
   type TextObject,
 } from '../../types/note';
 import {
-  buildMathGraphStrokesFromEquation,
-  detectWaveTwoVarEquation,
   solveMathExpressionOffline,
   splitAndCleanMathLatexLines,
-  tryBuildOscillationDiagramStrokes,
-  type WaveTwoVarDetection,
 } from '../../utils/geometryAndAlgorithms';
+import {
+  loadMathGraphEngine,
+  type WaveTwoVarDetection,
+} from '../../stem-engines/mathGraphs/lazyMathGraphs';
 
 export interface WaveDiagramPromptPayload {
   candEq: string;
@@ -303,7 +303,7 @@ const MathLatexModalInner: React.FC<MathLatexModalProps> = ({
 
         <div className="flex flex-wrap justify-end gap-2 pt-2">
           <button
-            onClick={() => {
+            onClick={async () => {
               const cleanedLines = splitAndCleanMathLatexLines(mathInput);
               const normalizedLatex =
                 cleanedLines.length > 0 ? cleanedLines.join('\n') : mathInput.trim();
@@ -360,6 +360,11 @@ const MathLatexModalInner: React.FC<MathLatexModalProps> = ({
               const axisInk = isDarkPaperColor(getEffectivePaperColor(activePage))
                 ? '#f8fafc'
                 : '#0f172a';
+              const {
+                detectWaveTwoVarEquation,
+                tryBuildOscillationDiagramStrokes,
+                buildMathGraphStrokesFromEquation,
+              } = await loadMathGraphEngine();
               const wDet = detectWaveTwoVarEquation(normalizedLatex);
               if (wDet && wDet.isWaveXT && !wDet.forcedMode) {
                 updateActivePage((page) => ({

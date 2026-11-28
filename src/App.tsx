@@ -214,7 +214,18 @@ const LazyAiAnimateStudioModal = React.lazy(() =>
     default: m.AiAnimateStudioModal,
   }))
 );
+const LazyAiAnimatedImageOverlay = React.lazy(() =>
+  import('./components/canvas/AiAnimatedImageOverlay').then((m) => ({
+    default: m.AiAnimatedImageOverlay,
+  }))
+);
 import { trackFeatureUse } from './utils/featureUsageTracker';
+import {
+  loadMathGraphEngine,
+  getCachedMathGraphEngine,
+  type WaveTwoVarDetection,
+  type MathGraphModule,
+} from './stem-engines/mathGraphs/lazyMathGraphs';
 import {
   Notebook,
   CustomFolderMeta,
@@ -325,12 +336,6 @@ import {
   transcribeEquationForGraphWithGemini,
   getUnifiedOcrErrorMessage,
   convertPlainTextToMathLatex,
-  detectWaveTwoVarEquation,
-  type WaveTwoVarDetection,
-  tryBuildOscillationDiagramStrokes,
-  buildMathGraphStrokesFromEquation,
-  prepareMathGraphStrokesForAnimation,
-  computeMathGraphAnimationFrameWithPen,
   splitAndCleanMathLatexLines,
   renderPageStrokesToSnapshotDataUrl,
   getCubicSegmentControlPoints,
@@ -338,7 +343,6 @@ import {
   reverseBezierPointsExact,
   convertOpenStrokeToBezierSplinePoints,
   ensureWaveBezierPoints,
-  analyzeImageForSmartSketchAnimation,
 } from './utils/geometryAndAlgorithms';
 import { LibraryNoteMiniThumb } from './components/LibraryNoteMiniThumb';
 import { PageHeatSimsThumbCanvas } from './components/PageHeatSimsThumbCanvas';
@@ -564,7 +568,6 @@ import {
   matchesGreekSearchTokens,
   scoreMindMapItemSearch,
 } from './utils/greekSearchHelpers';
-import { AiAnimatedImageOverlay } from './components/canvas/AiAnimatedImageOverlay';
 
 // Local-First Storage, IndexedDB, and Firestore Sync (sourced from src/services/storage)
 
@@ -56014,6 +56017,7 @@ export default function App() {
           centerY = Math.min(pH - diagH / 2 - 24, maxY + 48 + diagH / 2);
         }
         const axisInk = isDarkPaperColor(getEffectivePaperColor(activePage)) ? '#f8fafc' : '#0f172a';
+        const { detectWaveTwoVarEquation } = await loadMathGraphEngine();
         const wDet = detectWaveTwoVarEquation(cleanLatex) || detectWaveTwoVarEquation(plainText);
         if (wDet && wDet.isWaveXT && !wDet.forcedMode) {
           setWaveDiagramPrompt({
@@ -56576,6 +56580,12 @@ export default function App() {
         cancelAnimationFrame(mathGraphAnimRafRef.current);
         mathGraphAnimRafRef.current = null;
       }
+      const mathGraphMod = getCachedMathGraphEngine();
+      if (!mathGraphMod) {
+        void loadMathGraphEngine().then(() => animateAndCommitMathGraph(graphBuilt, extraUpdater));
+        return;
+      }
+      const { prepareMathGraphStrokesForAnimation, computeMathGraphAnimationFrameWithPen } = mathGraphMod;
       const totalDurationMs = 2840;
       const prepared = prepareMathGraphStrokesForAnimation(graphBuilt.strokes);
       const allTexts = graphBuilt.texts || [];
@@ -56707,13 +56717,14 @@ export default function App() {
   } | null>(null);
 
   const handleConfirmWaveDiagramMode = useCallback(
-    (mode: 'snapshot-x' | 'oscillation-t' | 'both') => {
+    async (mode: 'snapshot-x' | 'oscillation-t' | 'both') => {
       if (!waveDiagramPrompt) return;
       const prompt = waveDiagramPrompt;
       setWaveDiagramPrompt(null);
 
+      const { tryBuildOscillationDiagramStrokes } = await loadMathGraphEngine();
       const pH = getPageLogicalHeight(activePage);
-      let graphBuilt: ReturnType<typeof buildMathGraphStrokesFromEquation> = null;
+      let graphBuilt: ReturnType<MathGraphModule['buildMathGraphStrokesFromEquation']> = null;
 
       if (mode === 'both') {
         const snap = tryBuildOscillationDiagramStrokes(
@@ -56984,6 +56995,12 @@ export default function App() {
         )
       );
 
+      const {
+        detectWaveTwoVarEquation,
+        tryBuildOscillationDiagramStrokes,
+        buildMathGraphStrokesFromEquation,
+      } = await loadMathGraphEngine();
+
       // 0. Αν η εξίσωση είναι κύματος δύο μεταβλητών (x, t) — π.χ. y = A·ημ(2πt/T - 2πx/λ), u_y(x,t), a_y(x,t), φ(x,t) —
       // ρώτα τον χρήστη αν θέλει Στιγμιότυπο Κύματος f(x) με t=σταθ. ή Διάγραμμα Ταλάντωσης f(t) με x=σταθ. (από t_αφ = x/u)!
       for (const candEq of candidateEquations) {
@@ -57005,7 +57022,7 @@ export default function App() {
         }
       }
 
-      let graphBuilt: ReturnType<typeof buildMathGraphStrokesFromEquation> = null;
+      let graphBuilt: ReturnType<MathGraphModule['buildMathGraphStrokesFromEquation']> = null;
       // 1. Check Physics Equations Library across ALL candidate transcriptions first!
       for (const candEq of candidateEquations) {
         graphBuilt = tryBuildOscillationDiagramStrokes(
@@ -57187,7 +57204,7 @@ export default function App() {
 
   // 4. Create 2D Mathematical Coordinate Diagram (`📈 Διάγραμμα`) directly from a typed Text Box or MathOCR Equation Box!
   const handleCreateMathGraphFromTextBox = useCallback(
-    (targetTxtId?: string) => {
+    async (targetTxtId?: string) => {
       const txtId = targetTxtId || selectedTextId || editingTextId;
       const txtObj = (activePage.texts || []).find((t) => t.id === txtId);
       if (!txtObj) {
@@ -57249,6 +57266,12 @@ export default function App() {
         )
       );
 
+      const {
+        detectWaveTwoVarEquation,
+        tryBuildOscillationDiagramStrokes,
+        buildMathGraphStrokesFromEquation,
+      } = await loadMathGraphEngine();
+
       // 0. Αν η εξίσωση είναι κύματος δύο μεταβλητών (x, t) — π.χ. y = A·ημ(2πt/T - 2πx/λ), u_y(x,t), a_y(x,t), φ(x,t) —
       // ρώτα τον χρήστη αν θέλει Στιγμιότυπο Κύματος f(x) με t=σταθ. ή Διάγραμμα Ταλάντωσης f(t) με x=σταθ. (από t_αφ = x/u)!
       for (const candEq of candidateEquations) {
@@ -57270,7 +57293,7 @@ export default function App() {
         }
       }
 
-      let graphBuilt: ReturnType<typeof buildMathGraphStrokesFromEquation> = null;
+      let graphBuilt: ReturnType<MathGraphModule['buildMathGraphStrokesFromEquation']> = null;
       // 1. Check Physics Equations Library across ALL candidate transcriptions first!
       for (const candEq of candidateEquations) {
         graphBuilt = tryBuildOscillationDiagramStrokes(
@@ -58310,6 +58333,9 @@ export default function App() {
 
     if (!existingSpec) {
       trackAiAction('anim', currentUser);
+      const { analyzeImageForSmartSketchAnimation } = await import(
+        './stem-engines/ai/smartSketchAnimator'
+      );
       const analyzed = await analyzeImageForSmartSketchAnimation(snapshotUrl, customGeminiKey);
       if (analyzed) {
         setAiAnimateModal((prev) =>
@@ -72337,20 +72363,21 @@ export default function App() {
                           return !matchedLayer || matchedLayer.visible;
                         })
                         .map((im) => (
-                          <AiAnimatedImageOverlay
-                            key={`ai-anim-${im.id}`}
-                            image={im}
-                            page={pageObj}
-                            onUpdateImage={(updater) => {
-                              updateActivePage((page) => ({
-                                ...page,
-                                images: (page.images || []).map((item) =>
-                                  item.id === im.id ? updater(item) : item
-                                ),
-                              }));
-                            }}
-                            onOpenStudio={() => void handleOpenAiAnimateForSelection(im)}
-                          />
+                          <React.Suspense key={`ai-anim-${im.id}`} fallback={null}>
+                            <LazyAiAnimatedImageOverlay
+                              image={im}
+                              page={pageObj}
+                              onUpdateImage={(updater) => {
+                                updateActivePage((page) => ({
+                                  ...page,
+                                  images: (page.images || []).map((item) =>
+                                    item.id === im.id ? updater(item) : item
+                                  ),
+                                }));
+                              }}
+                              onOpenStudio={() => void handleOpenAiAnimateForSelection(im)}
+                            />
+                          </React.Suspense>
                         ))}
 
                     {/* Layer 2: 2x Retina Desynchronized 0ms Hardware Wet-Ink Canvas */}

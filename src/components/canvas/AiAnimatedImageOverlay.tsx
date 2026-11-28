@@ -3,7 +3,7 @@ import type { ImageObject, NotePage } from '../../types/note';
 import {
   renderSmartSketchOverlayFrame,
   SmartSketchAudioEngine,
-} from '../../utils/geometryAndAlgorithms';
+} from '../../stem-engines/ai/smartSketchAnimator';
 
 export interface AiAnimatedImageOverlayProps {
   image: ImageObject;

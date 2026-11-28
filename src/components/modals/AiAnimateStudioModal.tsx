@@ -1,7 +1,7 @@
 import React from 'react';
 import { RefreshCw, Sparkles, X } from 'lucide-react';
 import type { ImageObject, NotePage, SmartSketchAnimationSpec } from '../../types/note';
-import { analyzeImageForSmartSketchAnimation } from '../../utils/geometryAndAlgorithms';
+import { analyzeImageForSmartSketchAnimation } from '../../stem-engines/ai/smartSketchAnimator';
 import { trackAiAction } from '../../features/admin';
 import { AiAnimatedImageOverlay } from '../canvas/AiAnimatedImageOverlay';
 
