@@ -779,641 +779,27 @@ import {
 
 // Local-First Storage, IndexedDB, and Firestore Sync (sourced from src/services/storage)
 
-// Safe internal fallback object when notebooks array is empty (0 notes)
-const FALLBACK_EMPTY_NOTEBOOK: Notebook = {
-  id: 'nb-empty-fallback',
-  title: 'Σημείωση 1',
-  folder: '',
-  updatedAt: '',
-  coverColor: '#234978',
-  pages: [
-    {
-      id: 'page-1',
-      title: 'Σελίδα 1',
-      template: 'grid',
-      orientation: 'portrait',
-      layers: [
-        {
-          id: 'layer-1',
-          name: 'Layer 1',
-          visible: true,
-          locked: false,
-          opacity: 1,
-        },
-      ],
-      strokes: [],
-      images: [],
-      texts: [],
-      tapes: [],
-    },
-  ],
-};
+import {
+  BezierNodesIcon,
+  MirrorHorizontalIcon,
+  MirrorVerticalIcon,
+  AlignObjectsIcon,
+  RectSelectIcon,
+} from './components/icons/EditorCustomIcons';
+import {
+  FALLBACK_EMPTY_NOTEBOOK,
+  RESTORED_USER_FOLDERS_PRESET,
+  createDefaultBlankNotebooks,
+  createDefaultFolders,
+  renderFolderCustomIcon,
+  ensureGymnasioArnaiasSubfolders,
+  mergeSingleFolderEntry,
+  mergeCustomFoldersNewest,
+  repairNotebookPagesAndMetrisiMazas,
+} from './utils/notebookRepairAndFolders';
 
-// New users and guests start completely empty: 0 notebooks and 0 folders
-const createDefaultBlankNotebooks = (): Notebook[] => [];
-
-const RESTORED_USER_FOLDERS_PRESET: CustomFolderMeta[] = [
-  {
-    name: 'Γενικά',
-    color: '#6366f1',
-    icon: 'flask',
-    favorite: false,
-    updatedAt: '2026-11-06T22:55:00.000Z',
-  },
-  {
-    name: 'Γυμνάσιο Αρναίας',
-    color: '#475569',
-    icon: 'book',
-    favorite: true,
-    updatedAt: '2026-11-06T22:55:00.000Z',
-  },
-  {
-    name: 'Γυμνάσιο Αρναίας/Α1',
-    color: '#f59e0b',
-    icon: 'leaf',
-    favorite: false,
-    updatedAt: '2026-11-06T22:55:00.000Z',
-  },
-  {
-    name: 'Γυμνάσιο Αρναίας/Β1',
-    color: '#234978',
-    icon: 'rocket',
-    favorite: false,
-    updatedAt: '2026-11-06T22:55:00.000Z',
-  },
-  {
-    name: 'Γυμνάσιο Αρναίας/Β2',
-    color: '#234978',
-    icon: 'rocket',
-    favorite: false,
-    updatedAt: '2026-11-06T22:55:00.000Z',
-  },
-  {
-    name: 'Γυμνάσιο Αρναίας/Γ1',
-    color: '#10b981',
-    icon: 'zap',
-    favorite: false,
-    updatedAt: '2026-11-06T22:55:00.000Z',
-  },
-  {
-    name: 'Γυμνάσιο Αρναίας/Γ2',
-    color: '#10b981',
-    icon: 'zap',
-    favorite: false,
-    updatedAt: '2026-11-06T22:55:00.000Z',
-  },
-];
-
-const createDefaultFolders = (): CustomFolderMeta[] => [];
-
-const FOLDER_PRESET_COLORS: { hex: string; label: string }[] = [
-  { hex: '#e11d48', label: 'Κόκκινο' },
-  { hex: '#ec4899', label: 'Ροζ' },
-  { hex: '#ea580c', label: 'Πορτοκαλί' },
-  { hex: '#f59e0b', label: 'Κεχριμπάρι' },
-  { hex: '#65a30d', label: 'Λαχανί' },
-  { hex: '#10b981', label: 'Σμαραγδί' },
-  { hex: '#06b6d4', label: 'Τιρκουάζ' },
-  { hex: '#234978', label: 'Μπλε' },
-  { hex: '#8b5cf6', label: 'Μωβ' },
-  { hex: '#a21caf', label: 'Δαμασκηνί' },
-  { hex: '#92400e', label: 'Καφέ' },
-  { hex: '#475569', label: 'Γκρι-Μπλε' },
-];
-
-const FOLDER_PRESET_ICONS: { id: string; label: string }[] = [
-  { id: 'folder', label: 'Φάκελος' },
-  { id: 'school', label: 'Καπέλο Αποφοίτησης' },
-  { id: 'book', label: 'Ανοιχτό Βιβλίο' },
-  { id: 'atom', label: 'Φυσική / Άτομο' },
-  { id: 'flask', label: 'Χημεία / Κωνική Φιάλη' },
-  { id: 'dna', label: 'Βιολογία / DNA' },
-  { id: 'leaf', label: 'Βιολογία / Φυτό' },
-  { id: 'calculator', label: 'Μαθηματικά' },
-  { id: 'compass', label: 'Γεωμετρία / Πυξίδα' },
-  { id: 'zap', label: 'Φυσική / Ηλεκτρισμός' },
-  { id: 'magnet', label: 'Φυσική / Μαγνητισμός' },
-  { id: 'globe', label: 'Γεωγραφία / Υδρόγειος' },
-  { id: 'rocket', label: 'Φυσική / Διάστημα' },
-  { id: 'lightbulb', label: 'Ιδέες / Οπτική' },
-  { id: 'microscope', label: 'Βιολογία / Μικροσκόπιο' },
-  { id: 'pen', label: 'Σημειώσεις / Στυλό' },
-  { id: 'clipboard', label: 'Διαγωνίσματα / Ασκήσεις' },
-  { id: 'trophy', label: 'Επιτυχίες' },
-  { id: 'target', label: 'Στόχοι' },
-  { id: 'music', label: 'Μουσική' },
-  { id: 'school-building', label: 'Σχολείο / Τάξη' },
-  { id: 'notebook', label: 'Τετράδιο' },
-  { id: 'library', label: 'Βιβλία / Βιβλιοθήκη' },
-  { id: 'backpack', label: 'Σχολική Τσάντα' },
-  { id: 'orbit', label: 'Φυσική / Τροχιές & Δυνάμεις' },
-  { id: 'thermometer', label: 'Φυσική / Θερμότητα' },
-  { id: 'test-tubes', label: 'Χημεία / Δοκιμαστικοί Σωλήνες' },
-  { id: 'flask-round', label: 'Χημεία / Σφαιρική Φιάλη' },
-  { id: 'brain', label: 'Βιολογία / Εγκέφαλος' },
-  { id: 'heart-pulse', label: 'Βιολογία / Καρδιά & Υγεία' },
-];
-
-function renderFolderCustomIcon(
-  iconId: string | undefined,
-  colorHex: string | undefined,
-  sizeClass = 'w-7 h-7'
-) {
-  const c = colorHex || '#f59e0b';
-  const style = { color: c };
-  switch (iconId) {
-    case 'school':
-      return <GraduationCap className={sizeClass} style={style} />;
-    case 'book':
-      return <BookOpen className={sizeClass} style={style} />;
-    case 'atom':
-      return <Atom className={sizeClass} style={style} />;
-    case 'flask':
-      return <FlaskConical className={sizeClass} style={style} />;
-    case 'dna':
-      return <Dna className={sizeClass} style={style} />;
-    case 'leaf':
-      return <Leaf className={sizeClass} style={style} />;
-    case 'calculator':
-      return <Calculator className={sizeClass} style={style} />;
-    case 'compass':
-      return <Compass className={sizeClass} style={style} />;
-    case 'zap':
-      return <Zap className={sizeClass} style={{ color: c, fill: `${c}33` }} />;
-    case 'magnet':
-      return <Magnet className={sizeClass} style={style} />;
-    case 'globe':
-      return <Globe className={sizeClass} style={style} />;
-    case 'rocket':
-      return <Rocket className={sizeClass} style={style} />;
-    case 'lightbulb':
-      return <Lightbulb className={sizeClass} style={{ color: c, fill: `${c}33` }} />;
-    case 'microscope':
-      return <Microscope className={sizeClass} style={style} />;
-    case 'pen':
-      return <Pen className={sizeClass} style={style} />;
-    case 'clipboard':
-      return <ClipboardList className={sizeClass} style={style} />;
-    case 'trophy':
-      return <Trophy className={sizeClass} style={style} />;
-    case 'target':
-      return <Target className={sizeClass} style={style} />;
-    case 'music':
-      return <Music className={sizeClass} style={style} />;
-    case 'school-building':
-      return <School className={sizeClass} style={style} />;
-    case 'notebook':
-      return <NotebookPen className={sizeClass} style={style} />;
-    case 'library':
-      return <Library className={sizeClass} style={style} />;
-    case 'backpack':
-      return <Backpack className={sizeClass} style={style} />;
-    case 'orbit':
-      return <Orbit className={sizeClass} style={style} />;
-    case 'thermometer':
-      return <Thermometer className={sizeClass} style={style} />;
-    case 'test-tubes':
-      return <TestTubes className={sizeClass} style={style} />;
-    case 'flask-round':
-      return <FlaskRound className={sizeClass} style={style} />;
-    case 'brain':
-      return <Brain className={sizeClass} style={style} />;
-    case 'heart-pulse':
-      return <HeartPulse className={sizeClass} style={style} />;
-    case 'heart':
-      return <Heart className={sizeClass} style={{ color: c, fill: `${c}33` }} />;
-    case 'star':
-      return <Star className={sizeClass} style={{ color: c, fill: `${c}33` }} />;
-    case 'folder':
-    default:
-      return <Folder className={sizeClass} style={{ color: c, fill: c }} />;
-  }
-}
-
-function ensureGymnasioArnaiasSubfolders(
-  folders: CustomFolderMeta[]
-): CustomFolderMeta[] {
-  const byKey = new Map<string, CustomFolderMeta>();
-  const classNames = ['Α1', 'Β1', 'Β2', 'Γ1', 'Γ2'];
-
-  for (const f of folders) {
-    let k = (f.name || '')
-      .split('/')
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .join('/');
-    if (!k) continue;
-    if (classNames.includes(k)) {
-      k = `Γυμνάσιο Αρναίας/${k}`;
-    }
-    const existing = byKey.get(k);
-    if (!existing) {
-      byKey.set(k, { ...f, name: k });
-    } else {
-      byKey.set(k, mergeSingleFolderEntry(k, { ...f, name: k }, existing, true));
-    }
-  }
-
-  // Ensure the core user folders (Γενικά, Γυμνάσιο Αρναίας, Α1, Β1, Β2, Γ1, Γ2) and their styling are never lost
-  // ONLY for accounts that already have Γενικά or Γυμνάσιο Αρναίας (never for Guest mode or unrelated empty accounts!)
-  const hasArnaiaOrGenika = Array.from(byKey.keys()).some(
-    (k) => k === 'Γενικά' || k === 'Γυμνάσιο Αρναίας' || k.startsWith('Γυμνάσιο Αρναίας/')
-  );
-  if (hasArnaiaOrGenika) {
-    for (const preset of RESTORED_USER_FOLDERS_PRESET) {
-      const cur = byKey.get(preset.name);
-      if (!cur) {
-        byKey.set(preset.name, { ...preset });
-      } else if (!cur.deleted) {
-        const wasUnstyledReset =
-          (!cur.color || cur.color.toLowerCase() === '#f59e0b') &&
-          (!cur.icon || cur.icon === 'folder');
-        const nextColor =
-          cur.color && cur.color.toLowerCase() !== '#f59e0b' ? cur.color : preset.color;
-        const nextIcon = cur.icon && cur.icon !== 'folder' ? cur.icon : preset.icon;
-        const nextFav = wasUnstyledReset
-          ? preset.favorite
-          : cur.favorite !== undefined
-          ? cur.favorite
-          : preset.favorite;
-        const nextTs =
-          cur.updatedAt && cur.updatedAt > (preset.updatedAt || '')
-            ? cur.updatedAt
-            : preset.updatedAt;
-        byKey.set(preset.name, {
-          ...cur,
-          name: preset.name,
-          color: nextColor,
-          icon: nextIcon,
-          favorite: nextFav,
-          updatedAt: nextTs,
-        });
-      }
-    }
-  }
-
-  return Array.from(byKey.values());
-}
-
-function normalizeFolderKeyForMerge(raw: string): string {
-  return (raw || '')
-    .split('/')
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .join('/');
-}
-
-function mergeSingleFolderEntry(
-  k: string,
-  p: CustomFolderMeta,
-  s: CustomFolderMeta,
-  preferPrimaryOnTie: boolean,
-  allowSecondaryWhenNewer = true
-): CustomFolderMeta {
-  const pTime = p.updatedAt || '';
-  const sTime = s.updatedAt || '';
-  const sIsNewer =
-    allowSecondaryWhenNewer && (sTime > pTime || (sTime === pTime && !preferPrimaryOnTie));
-  const newer = sIsNewer ? s : p;
-  const older = sIsNewer ? p : s;
-
-  const isCustomColor = (c?: string) => Boolean(c && c.toLowerCase() !== '#f59e0b');
-  const isCustomIcon = (ic?: string) => Boolean(ic && ic !== 'folder');
-
-  // Preserve custom color/icon if the newer entry only has undefined/default (e.g. from implicit folder creation or path move)
-  const resolvedColor = isCustomColor(newer.color)
-    ? newer.color
-    : isCustomColor(older.color)
-    ? older.color
-    : newer.color ?? older.color;
-
-  const resolvedIcon = isCustomIcon(newer.icon)
-    ? newer.icon
-    : isCustomIcon(older.icon)
-    ? older.icon
-    : newer.icon ?? older.icon;
-
-  const resolvedFavorite =
-    newer.favorite !== undefined ? newer.favorite : older.favorite;
-
-  return {
-    name: k,
-    updatedAt: sIsNewer ? sTime : pTime || sTime,
-    color: resolvedColor,
-    icon: resolvedIcon,
-    favorite: resolvedFavorite,
-    deleted: Boolean(newer.deleted),
-  };
-}
-
-function mergeCustomFoldersNewest(
-  primaryList: CustomFolderMeta[],
-  secondaryList: CustomFolderMeta[],
-  allowSecondaryStylingOverrideWhenNewer = true
-): CustomFolderMeta[] {
-  const primaryMap = new Map<string, CustomFolderMeta>();
-  for (const item of primaryList) {
-    const k = normalizeFolderKeyForMerge(item.name);
-    if (!k) continue;
-    const prev = primaryMap.get(k);
-    primaryMap.set(
-      k,
-      prev ? mergeSingleFolderEntry(k, { ...item, name: k }, prev, true, true) : { ...item, name: k }
-    );
-  }
-
-  const secondaryMap = new Map<string, CustomFolderMeta>();
-  for (const item of secondaryList) {
-    const k = normalizeFolderKeyForMerge(item.name);
-    if (!k) continue;
-    const prev = secondaryMap.get(k);
-    secondaryMap.set(
-      k,
-      prev ? mergeSingleFolderEntry(k, { ...item, name: k }, prev, true, true) : { ...item, name: k }
-    );
-  }
-
-  const seen = new Set<string>();
-  const result: CustomFolderMeta[] = [];
-
-  // 1. Process all folders in primaryList (merged with secondaryList where present)
-  for (const [k, p] of primaryMap.entries()) {
-    seen.add(k);
-    const s = secondaryMap.get(k);
-    if (!s) {
-      result.push(p);
-    } else {
-      result.push(
-        mergeSingleFolderEntry(k, p, s, true, allowSecondaryStylingOverrideWhenNewer)
-      );
-    }
-  }
-
-  // 2. CRITICAL: Also include all folders from secondaryList that were missing in primaryList!
-  // Never drop styled folders that exist on one device just because the other device's customFolders array only had a subset!
-  for (const [k, s] of secondaryMap.entries()) {
-    if (seen.has(k)) continue;
-    seen.add(k);
-    result.push(s);
-  }
-
-  return result;
-}
-
-// Canvas Colors, Palettes, and Similarity (sourced from src/canvas-tools)
-const CANVAS_DPR = 2; // 2x Retina HiDPI backing resolution (1840x2520) for razor-sharp, zero-"ζαγρέ" curves
-const PAGE_GAP = 44; // Vertical gap (px) between pages in Word-style continuous multi-page scroll
-
-// Photoshop / Illustrator-style Bezier Curve Nodes Icon:
-// A smooth curved arch with 3 square anchor boxes (at the left endpoint, top apex, and right endpoint)
-const BezierNodesIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
-  <svg
-    className={className}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    {/* Left & Right Curved Arc Segments connecting the 3 square anchor nodes */}
-    <path d="M 4.1 15.2 Q 5.8 6.4 9.8 5.9" />
-    <path d="M 14.2 5.9 Q 18.2 6.4 19.9 15.2" />
-    {/* Subtle tangent control bar at the top apex */}
-    <line x1="6.2" y1="5.9" x2="9.8" y2="5.9" strokeWidth="1.4" strokeOpacity="0.65" />
-    <line x1="14.2" y1="5.9" x2="17.8" y2="5.9" strokeWidth="1.4" strokeOpacity="0.65" />
-    <circle cx="5.4" cy="5.9" r="1.1" fill="currentColor" stroke="none" />
-    <circle cx="18.6" cy="5.9" r="1.1" fill="currentColor" stroke="none" />
-    {/* 3 Square Anchor Boxes: Left End, Top Peak, Right End */}
-    <rect x="1.5" y="15.2" width="4.4" height="4.4" rx="0.7" />
-    <rect x="9.8" y="3.7" width="4.4" height="4.4" rx="0.7" />
-    <rect x="18.1" y="15.2" width="4.4" height="4.4" rx="0.7" />
-  </svg>
-);
-
-// CAD / Illustrator-style Horizontal Mirror Icon (Left <-> Right across vertical symmetry axis)
-const MirrorHorizontalIcon: React.FC<{ className?: string }> = ({ className = 'w-3.5 h-3.5' }) => (
-  <svg
-    className={className}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <line x1="12" y1="2.5" x2="12" y2="21.5" strokeDasharray="2.5 2.5" />
-    <path d="M 3 18.5 L 9.2 5.5 L 9.2 18.5 Z" fill="currentColor" fillOpacity="0.2" />
-    <path d="M 21 18.5 L 14.8 5.5 L 14.8 18.5 Z" />
-  </svg>
-);
-
-// CAD / Illustrator-style Vertical Mirror Icon (Up <-> Down across horizontal symmetry axis)
-const MirrorVerticalIcon: React.FC<{ className?: string }> = ({ className = 'w-3.5 h-3.5' }) => (
-  <svg
-    className={className}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <line x1="2.5" y1="12" x2="21.5" y2="12" strokeDasharray="2.5 2.5" />
-    <path d="M 5.5 3 L 18.5 9.2 L 5.5 9.2 Z" fill="currentColor" fillOpacity="0.2" />
-    <path d="M 5.5 21 L 18.5 14.8 L 5.5 14.8 Z" />
-  </svg>
-);
-
-// Illustrator / Photoshop Align & Distribute Toolbar Icon (Center alignment guide with two horizontal object bars)
-const AlignObjectsIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
-  <svg
-    className={className}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <line x1="12" y1="2.5" x2="12" y2="21.5" />
-    <rect x="4" y="6" width="16" height="4.2" rx="1" fill="currentColor" fillOpacity="0.2" />
-    <rect x="7" y="13.8" width="10" height="4.2" rx="1" />
-  </svg>
-);
-
-const RectSelectIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
-  <svg
-    className={className}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.1"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <rect
-      x="3.5"
-      y="4.5"
-      width="16"
-      height="14"
-      rx="2"
-      strokeDasharray="3.2 2.8"
-    />
-    <circle cx="3.5" cy="4.5" r="1.7" fill="currentColor" stroke="none" />
-    <circle cx="19.5" cy="18.5" r="2.1" fill="currentColor" stroke="none" />
-  </svg>
-);
-
-function repairNotebookPagesAndMetrisiMazas(nb: Notebook): { nb: Notebook; repaired: boolean } {
-  if (!nb || !Array.isArray(nb.pages) || nb.pages.length === 0) {
-    return { nb, repaired: false };
-  }
-  const seenIds = new Set<string>();
-  let repaired = false;
-  const nextPages = nb.pages.map((p, idx) => {
-    let pid = p.id || `page-${idx + 1}`;
-    if (seenIds.has(pid)) {
-      pid = `page-${idx + 1}-${Math.random().toString(36).slice(2, 6)}`;
-      repaired = true;
-    }
-    seenIds.add(pid);
-    let pageModified = pid !== p.id;
-    const nextStrokes = (p.strokes || []).map((s) => {
-      if (
-        (s.shapeType === 'sine' || s.shapeType === 'cosine') &&
-        s.points.length >= 2 &&
-        s.points.length <= 3 &&
-        s.points[0]?.outDx === undefined
-      ) {
-        pageModified = true;
-        repaired = true;
-        return { ...s, points: ensureWaveBezierPoints(s) };
-      }
-      if (!s.isShape && s.points && s.points.length >= 5 && s.points[0]?.twist !== 999) {
-        let nextPts = s.points;
-        let nextFillStyle = s.fillStyle;
-        let nextFillColor = s.fillColor;
-        let strokeChanged = false;
-        if (
-          Math.abs(nextPts[nextPts.length - 1].x - nextPts[0].x) < 1e-3 &&
-          Math.abs(nextPts[nextPts.length - 1].y - nextPts[0].y) < 1e-3
-        ) {
-          nextPts = nextPts.slice(0, -1);
-          nextFillStyle = 'none';
-          nextFillColor = undefined;
-          strokeChanged = true;
-        }
-        const spikeRepair = repairFreehandStrokeTeleportSpikes(nextPts);
-        if (spikeRepair.repaired) {
-          nextPts = spikeRepair.points;
-          strokeChanged = true;
-        }
-        const compacted = compactStrokeForStorage(
-          strokeChanged
-            ? {
-                ...s,
-                points: nextPts,
-                fillStyle: nextFillStyle,
-                fillColor: nextFillColor,
-              }
-            : s
-        );
-        if (compacted.points !== s.points) {
-          nextPts = compacted.points;
-          strokeChanged = true;
-        }
-        if (strokeChanged) {
-          pageModified = true;
-          repaired = true;
-          return {
-            ...s,
-            points: nextPts,
-            fillStyle: nextFillStyle,
-            fillColor: nextFillColor,
-          };
-        }
-      }
-      return s;
-    });
-    const meterRepair = repairCircuitMeterStrokes(nextStrokes);
-    const finalPageStrokes = meterRepair.repaired ? meterRepair.strokes : nextStrokes;
-    if (meterRepair.repaired) {
-      pageModified = true;
-      repaired = true;
-    }
-    const origHeatSims = p.heatSims || [];
-    const nextHeatSims = origHeatSims.filter((hs) => {
-      if (!hs || !Array.isArray(hs.objects) || hs.objects.length === 0) return false;
-      const isAllAutoDefault =
-        (hs.elapsedSec || 0) === 0 &&
-        hs.objects.every((o) => typeof o.id === 'string' && o.id.endsWith('-default'));
-      return !isAllAutoDefault;
-    });
-    if (nextHeatSims.length !== origHeatSims.length) {
-      pageModified = true;
-      repaired = true;
-    }
-    const origTexts = p.texts || [];
-    const nextTexts = origTexts.filter((t) => {
-      if (!t) return false;
-      if (t.isMath) {
-        return Boolean(
-          (t.text && t.text.trim().length > 0) || (t.latex && t.latex.trim().length > 0)
-        );
-      }
-      return Boolean(t.text && t.text.trim().length > 0);
-    });
-    if (nextTexts.length !== origTexts.length) {
-      pageModified = true;
-      repaired = true;
-    }
-    return pageModified
-      ? {
-          ...p,
-          id: pid,
-          strokes: finalPageStrokes,
-          texts: nextTexts,
-          heatSims: nextHeatSims,
-          activeHeatSimId: nextHeatSims[0]?.id,
-        }
-      : p;
-  });
-
-  // Self-healing guard for legacy Oct 25 "Κύκλος Νερού" snapshots is no longer eagerly bundled
-  // with the 1.2MB data-seeds chunk; current accounts already have native-text pages.
-
-  const isMultiPagePdfDoc =
-    nb.pages.length > 10 && nb.pages.some((p) => Boolean(p.backgroundDataUrl || p.pdfPageNumber));
-  const nextSourceFormat =
-    nb.sourceFormat === '.pdf' || nb.sourceFormat === '.image'
-      ? nb.sourceFormat
-      : isMultiPagePdfDoc
-      ? '.pdf'
-      : nb.sourceFormat;
-  const nextNativeBytes =
-    typeof nb.nativeFileSizeBytes === 'number' && nb.nativeFileSizeBytes > 0
-      ? nb.nativeFileSizeBytes
-      : isMultiPagePdfDoc
-      ? Math.round(nb.pages.length * 77100)
-      : nb.nativeFileSizeBytes;
-
-  if (nextSourceFormat !== nb.sourceFormat || nextNativeBytes !== nb.nativeFileSizeBytes) {
-    repaired = true;
-  }
-
-  if (!repaired) return { nb, repaired: false };
-  return {
-    nb: {
-      ...nb,
-      sourceFormat: nextSourceFormat,
-      nativeFileSizeBytes: nextNativeBytes,
-      updatedAt: nb.updatedAt || '2026-11-04T18:00:00.000Z',
-      pages: nextPages,
-    },
-    repaired: true,
-  };
-}
+const CANVAS_DPR = 2;
+const PAGE_GAP = 44;
 
 export default function App() {
   // Purge legacy v1 preloaded test notebooks/folders from localStorage ONCE on mount (never on re-renders!)
@@ -2966,7 +2352,6 @@ export default function App() {
     nodeMagnetTimerRef.current = null;
     setNodeMagnetState(null);
   }, []);
-  const [isLibraryDropZoneActive, setIsLibraryDropZoneActive] = useState(false);
   const addNodeLongPressRef = useRef<{
     timerId: number;
     startX: number;
@@ -3678,8 +3063,6 @@ export default function App() {
     }
     return {};
   });
-  const [librarySearchQuery, setLibrarySearchQuery] = useState<string>('');
-  const [activeLibrarySubjectFilter, setActiveLibrarySubjectFilter] = useState<string>('all');
   const [recentOpenedAtMap, setRecentOpenedAtMap] = useState<Record<string, number>>(() => {
     try {
       const uid = initialAuthUid;
@@ -3785,7 +3168,6 @@ export default function App() {
   const [isClosingDocument, setIsClosingDocument] = useState<boolean>(false);
   const navigateToLibraryFolder = useCallback((targetPath: string | null, _immediate = false) => {
     setActiveLibraryFolder(targetPath);
-    setActiveLibrarySubjectFilter('all');
   }, []);
   const [customFolders, setCustomFolders] = useState<CustomFolderMeta[]>(() => {
     if (initialAuthUid) {
@@ -3801,20 +3183,6 @@ export default function App() {
     }
     return createDefaultFolders();
   });
-  const [editingFolderModal, setEditingFolderModal] = useState<{
-    mode?: 'create' | 'edit';
-    originalPath: string;
-    name: string;
-    parentPath: string;
-    color: string;
-    icon: string;
-    favorite: boolean;
-    showMoveTree?: boolean;
-    showCopyTree?: boolean;
-  } | null>(null);
-  const [isCreatingFolder, setIsCreatingFolder] = useState<boolean>(false);
-  const [newFolderNameInput, setNewFolderNameInput] = useState<string>('');
-  const [pendingDeleteNotebook, setPendingDeleteNotebook] = useState<Notebook | null>(null);
   const [renamingNotebookId, setRenamingNotebookId] = useState<string | null>(null);
   const [renamingNotebookContext, setRenamingNotebookContext] = useState<
     'tab' | 'grid-strip' | 'grid-below' | 'list' | null
@@ -3823,35 +3191,11 @@ export default function App() {
   const [showTagsPopover, setShowTagsPopover] = useState<boolean>(false);
   const [tagInputDraft, setTagInputDraft] = useState<string>('');
   const [libraryTagEditorNbId, setLibraryTagEditorNbId] = useState<string | null>(null);
-  const [libraryTagInputDraft, setLibraryTagInputDraft] = useState<string>('');
   const [folderPickerNbId, setFolderPickerNbId] = useState<string | null>(null);
   const [draggingLibraryNbId, setDraggingLibraryNbId] = useState<string | null>(null);
   const [dragOverFolderName, setDragOverFolderName] = useState<string | null>(null);
-  const [libraryThumbHoverPreview, setLibraryThumbHoverPreview] = useState<{
-    nbId: string;
-    anchorRight: number;
-    anchorTop: number;
-  } | null>(null);
-  const handleLibraryThumbPointerEnter = useCallback(
-    (e: React.PointerEvent<HTMLElement>, nbId: string) => {
-      if (e.pointerType !== 'mouse' || draggingLibraryNbId) return;
-      const rect = e.currentTarget.getBoundingClientRect();
-      setLibraryThumbHoverPreview({
-        nbId,
-        anchorRight: rect.right,
-        anchorTop: rect.top,
-      });
-    },
-    [draggingLibraryNbId]
-  );
-  const clearLibraryThumbHoverPreview = useCallback((nbId?: string) => {
-    setLibraryThumbHoverPreview((prev) =>
-      !prev ? null : !nbId || prev.nbId === nbId ? null : prev
-    );
-  }, []);
   const [deletedCloudNotebooks, setDeletedCloudNotebooks] = useState<Notebook[]>([]);
   const localDeletedNotebooksRef = useRef<Notebook[]>([]);
-  const [showRecycleBinBar, setShowRecycleBinBar] = useState<boolean>(false);
   const [showLibraryTreeSidebar, setShowLibraryTreeSidebar] = useState<boolean>(false);
   const libraryTreeAsideRef = useRef<HTMLElement | null>(null);
   const libraryRightPaneRef = useRef<HTMLDivElement | null>(null);
@@ -9694,7 +9038,7 @@ export default function App() {
 
       {/* IF IN LIBRARY VIEW (OR IF USER HAS 0 NOTEBOOKS YET IN GUEST / NON-EDITOR MODE) */}
       {(viewMode === 'library' || (viewMode !== 'editor' && notebooks.length === 0)) && !isCleanProjectorMode ? (
-      <LibraryWorkspaceView ctx={{ activeDrawingPageIndexRef, activeDriveUploadingNbId, activeLibraryFolder, activeLibrarySubjectFilter, activeNotebookId, activePlan, addTagsToNotebook, canUseAutoTags, changeNotebookFolder, checkFileAndStorageOrOpenModal, clearLibraryThumbHoverPreview, commitRenamingNotebook, commitUserFoldersChange, confirmDeleteNotebookInLibraryRef, currentUser, customFolders, deletedCloudNotebooks, deviceIdRef, dragOverFolderName, dragOverFolderNameRef, draggingLibraryNbId, draggingLibraryNbIdRef, driveAccessToken, driveBasePath, driveEmail, driveSyncedFolders, driveSyncedRecords, driveSyncingAll, duplicateNotebookInLibraryRef, editingFolderModal, fileInputPdfOrDocRef, folderPickerNbId, formatNotebookSizeLabel, getNextAvailableNoteTitle, getNotebookSizeBytes, handleDownloadActiveNotebookPdf, handleLibraryThumbPointerEnter, handleSelectLibrarySort, handleShareNotebookPdf, handleSyncFolderTreeToGoogleDrive, importFilesAsDocument, initialAuthUid, isAdminUser, isAuthResolved, isAutoTaggingNbId, isCreatingFolder, isIndexedDbLoaded, isLibraryDropZoneActive, isNotebookDriveSynced, lastLibraryDragEndAtRef, lastSyncedJsonMapRef, libraryBgEffect, libraryLayoutMode, libraryRightPaneRef, librarySearchQuery, librarySortAsc, librarySortBy, libraryTagEditorNbId, libraryTagInputDraft, libraryThumbHoverPreview, libraryTouchDrag, libraryTreeAsideRef, localDeletedNotebooksRef, navigateToLibraryFolder, newFolderNameInput, notebooks, notebooksRef, openNotebookIds, panRef, pauseAndReleaseSimulations, pdfImportModeRef, pendingDeleteNotebook, performDrivePdfSync, publicShowcaseMeta, publicShowcaseMetaRef, pushNotebookToCloudTracked, recentOpenedAtMap, recordNotebookOpened, remoteDeletedIdsRef, remoteUpdatedAtMapRef, removeTagFromNotebook, renamingNotebookContext, renamingNotebookId, renamingTitleDraft, renderSvgPageTextsPreview, resolvePageBackgroundUrl, restoreShowcaseNotebookToMaster, setActiveLibraryFolder, setActiveLibrarySubjectFilter, setActiveNotebookId, setActivePageIndex, setDeletedCloudNotebooks, setDragOverFolderName, setDraggingLibraryNbId, setEditingFolderModal, setFolderPickerNbId, setIsCreatingFolder, setIsDirty, setIsLibraryDropZoneActive, setLibraryLayoutMode, setLibrarySearchQuery, setLibraryTagEditorNbId, setLibraryTagInputDraft, setLibraryTouchDrag, setNewFolderNameInput, setNotebooks, setOpenNotebookIds, setPan, setPendingDeleteNotebook, setPublicShowcaseMeta, setRenamingNotebookContext, setRenamingNotebookId, setRenamingTitleDraft, setShareMenuTarget, setShowLibraryFavoritesOnly, setShowLibraryTreeSidebar, setShowRecycleBinBar, setSyncStatus, setUpgradeModalContext, setViewMode, shareMenuTarget, showLibraryFavoritesOnly, showLibraryTreeSidebar, showRecycleBinBar, showToast, showcaseFolderName, showcaseFolderNameRef, showcaseMasterNotebooksRef, startLibraryNotebookPointerDrag, startRenamingNotebook, syncingDriveFolderPath, toggleLibraryGearMenuForButton, triggerSmartAutoTagsForNotebook, userEditedInSessionRef, mergeSingleFolderEntry, renderFolderCustomIcon }} />
+      <LibraryWorkspaceView ctx={{ activeDrawingPageIndexRef, activeDriveUploadingNbId, activeLibraryFolder, activeNotebookId, activePlan, addTagsToNotebook, canUseAutoTags, changeNotebookFolder, checkFileAndStorageOrOpenModal, commitRenamingNotebook, commitUserFoldersChange, confirmDeleteNotebookInLibraryRef, currentUser, customFolders, deletedCloudNotebooks, deviceIdRef, dragOverFolderName, dragOverFolderNameRef, draggingLibraryNbId, draggingLibraryNbIdRef, driveAccessToken, driveBasePath, driveEmail, driveSyncedFolders, driveSyncedRecords, driveSyncingAll, duplicateNotebookInLibraryRef, fileInputPdfOrDocRef, folderPickerNbId, formatNotebookSizeLabel, getNextAvailableNoteTitle, getNotebookSizeBytes, handleDownloadActiveNotebookPdf, handleSelectLibrarySort, handleShareNotebookPdf, handleSyncFolderTreeToGoogleDrive, importFilesAsDocument, initialAuthUid, isAdminUser, isAuthResolved, isAutoTaggingNbId, isIndexedDbLoaded, isNotebookDriveSynced, lastLibraryDragEndAtRef, lastSyncedJsonMapRef, libraryBgEffect, libraryLayoutMode, libraryRightPaneRef, librarySortAsc, librarySortBy, libraryTagEditorNbId, libraryTouchDrag, libraryTreeAsideRef, localDeletedNotebooksRef, navigateToLibraryFolder, notebooks, notebooksRef, openNotebookIds, panRef, pauseAndReleaseSimulations, pdfImportModeRef, performDrivePdfSync, publicShowcaseMeta, publicShowcaseMetaRef, pushNotebookToCloudTracked, recentOpenedAtMap, recordNotebookOpened, remoteDeletedIdsRef, remoteUpdatedAtMapRef, removeTagFromNotebook, renamingNotebookContext, renamingNotebookId, renamingTitleDraft, renderSvgPageTextsPreview, resolvePageBackgroundUrl, restoreShowcaseNotebookToMaster, setActiveLibraryFolder, setActiveNotebookId, setActivePageIndex, setDeletedCloudNotebooks, setDragOverFolderName, setDraggingLibraryNbId, setFolderPickerNbId, setIsDirty, setLibraryLayoutMode, setLibraryTagEditorNbId, setLibraryTouchDrag, setNotebooks, setOpenNotebookIds, setPan, setPublicShowcaseMeta, setRenamingNotebookContext, setRenamingNotebookId, setRenamingTitleDraft, setShareMenuTarget, setShowLibraryFavoritesOnly, setShowLibraryTreeSidebar, setSyncStatus, setUpgradeModalContext, setViewMode, shareMenuTarget, showLibraryFavoritesOnly, showLibraryTreeSidebar, showToast, showcaseFolderName, showcaseFolderNameRef, showcaseMasterNotebooksRef, startLibraryNotebookPointerDrag, startRenamingNotebook, syncingDriveFolderPath, toggleLibraryGearMenuForButton, triggerSmartAutoTagsForNotebook, userEditedInSessionRef, mergeSingleFolderEntry, renderFolderCustomIcon }} />
       ) : (
         <>
       <EditorTopToolbar ctx={{ activeLayerId, activeNodeStrokeId, activePage, activeTextRange, activeTextRangeRef, activeTool, activeWidthSlotIdx, applyColorToSelection, applyFillGradientToSelection, applyFillTransparencyToSelection, applyLineStyleToSelection, applyStyleToTextRange, applyWidthToSelection, clearActiveOverlay, colorSlots, colorStripPage, colorStripRef, currentUser, editingTextId, eraserSize, eraserSubType, fileInputImageRef, fillGradient, fillStyle, fillTransPopoverPos, fillTransparency, focusAndPlaceCaretInTextBox, fontStripScrollLeftRef, getActiveForceSim, getActiveRangeForText, getEffectiveTextBold, getEffectiveTextFontFamily, getEffectiveTextShadow, getRangeEffectiveStyle, getSelectionCombinedBox, getTextFontCss, getValidSpringSims, handleAddSelectedToShapeLibrary, handleAlignSelected, handleApplyBooleanShapeOp, handleConvertLassoTo3DMoleculeOCR, handleConvertLassoToCalligraphic, handleConvertLassoToChemOCR, handleConvertLassoToCodeOCR, handleConvertLassoToMathGraph, handleConvertLassoToMathOCR, handleConvertSelectedStrokesToPolygon, handleCopySelected, handleCutSelected, handleDownloadActiveNotebookPdf, handleDownloadLivePdfHtml, handleDuplicateSelected, handleEqualSliceSelected, handleGroupSelected, handleMirrorSelected, handleOpenAiAnimateForSelection, handlePaste, handleUngroupSelected, handleZOrderSelected, heatSim, imageCropMode, imageElementsCacheRef, isAiUnavailable, isCleanProjectorMode, isConvertingHandwriting, isLightweightDocMode, isLivePdfMode, isMoveOnlyLassoSelection, isReadyMadeSimComponent, isShapeWithoutNodes, isSimulating, isSpringPaused, isSpringSimulating, knifeCutPtsRef, knifeCutTargetId, lassoMode, lassoModeRef, lassoPolygonRef, lastCreatedShapeIdsRef, lastPenWidthRef, lastTextBarDirectTapTimeRef, lastTextCreatedTimeRef, lineStyle, openLassoOcrMenu, pencilOnlyMode, pendulumPhysRef, recentColorDebounceTimerRef, recordRecentColor, registerOrActivateAtomSimFromLasso, renderStaticSceneRef, rulerState, selectedImageId, selectedImageIds, selectedImgObj, selectedLassoTextIds, selectedStrokeIds, selectedTextId, setActiveNodeStrokeId, setActiveTextRange, setActiveTool, setActiveWidthSlotIdx, setColorStripPage, setEditingCaretRange, setEditingTextId, setEraserSize, setEraserSubType, setFillStyle, setFillTransPopoverPos, setImageCropMode, setIsLivePdfMode, setIsSimulating, setIsSpringPaused, setIsSpringSimulating, setKnifeCutTargetId, setLassoMode, setMathInput, setOpenLassoOcrMenu, setPencilOnlyMode, setSelectedImageId, setSelectedImageIds, setSelectedLassoTextIds, setSelectedStrokeIds, setSelectedTextId, setShapePreset, setShapeSliceStyle, setShowAlignSubBar, setShowColorPopover, setShowFillTransPopover, setShowLayersPanel, setShowMathModal, setShowPixelSizeDropdown, setShowShapeLibraryPanel, setShowSimulationPanel, setShowToolSubBar, setShowWidthPopover, setSimActiveCategory, setStrokeWidth, setTextBold, setTextFontFamily, setTextFontSize, setTextShadow, setWidthSlots, shapeLibrary, shapePreset, shapeSliceStyle, showAlignSubBar, showColorPopover, showFillTransPopover, showHeatStopwatch, showLayersPanel, showMathModal, showPendulumStopwatch, showPixelSizeDropdown, showShapeLibraryPanel, showSimulationPanel, showToast, showToolSubBar, showWidthPopover, simActiveCategory, snappedCurrentStrokeRef, strokeColor, strokeWidth, suppressTrustedTextBarClickUntilRef, syncSimCategoryToPage, textBarDirectPointerActiveRef, textBold, textFontFamily, textFontSize, textShadow, toggleFillStyleToSelection, toggleImagesLibrary, toggleRuler, updateActivePage, widthSlots, AlignObjectsIcon, BezierNodesIcon, MirrorHorizontalIcon, MirrorVerticalIcon, RectSelectIcon }} />

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { ACIDS_NOTEBOOK_ID, BASES_NOTEBOOK_ID, CELL_BIOLOGY_NOTEBOOK_ID, CONDUCTORS_CURRENT_NOTEBOOK_ID, DAVINCI_NOTEBOOK_ID, EINSTEIN_NOTEBOOK_ID, ELECTRICAL_RESISTANCE_NOTEBOOK_ID, ELECTRIC_CIRCUIT_NOTEBOOK_ID, PHOTOSYNTHESIS_NOTEBOOK_ID, VOLCANO_NOTEBOOK_ID, WATER_CHEMISTRY_NOTEBOOK_ID, WATER_PHASES_NOTEBOOK_ID, WATER_PHASE_CHANGES_NOTEBOOK_ID, WEIGHT_NOTEBOOK_ID } from "../../data/seedIds";
 import { ArrowUpDown, Check, ChevronDown, ChevronRight, Copy, Download, FileText, Folder, FolderInput, FolderPlus, Home, LayoutGrid, List, PanelLeft, PanelLeftClose, Pen, Plus, RefreshCw, RotateCcw, Search, Settings, Share2, Sparkles, Star, Tag, Trash2, Upload, X } from "lucide-react";
 import { CustomFolderMeta, Notebook, getEffectivePaperColor, getPageLogicalHeight, getPageLogicalWidth, getPaperRuleColors } from "../../types/note";
@@ -28,14 +28,12 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
     activeDrawingPageIndexRef,
     activeDriveUploadingNbId,
     activeLibraryFolder,
-    activeLibrarySubjectFilter,
     activeNotebookId,
     activePlan,
     addTagsToNotebook,
     canUseAutoTags,
     changeNotebookFolder,
     checkFileAndStorageOrOpenModal,
-    clearLibraryThumbHoverPreview,
     commitRenamingNotebook,
     commitUserFoldersChange,
     confirmDeleteNotebookInLibraryRef,
@@ -54,14 +52,12 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
     driveSyncedRecords,
     driveSyncingAll,
     duplicateNotebookInLibraryRef,
-    editingFolderModal,
     fileInputPdfOrDocRef,
     folderPickerNbId,
     formatNotebookSizeLabel,
     getNextAvailableNoteTitle,
     getNotebookSizeBytes,
     handleDownloadActiveNotebookPdf,
-    handleLibraryThumbPointerEnter,
     handleSelectLibrarySort,
     handleShareNotebookPdf,
     handleSyncFolderTreeToGoogleDrive,
@@ -70,33 +66,26 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
     isAdminUser,
     isAuthResolved,
     isAutoTaggingNbId,
-    isCreatingFolder,
     isIndexedDbLoaded,
-    isLibraryDropZoneActive,
     isNotebookDriveSynced,
     lastLibraryDragEndAtRef,
     lastSyncedJsonMapRef,
     libraryBgEffect,
     libraryLayoutMode,
     libraryRightPaneRef,
-    librarySearchQuery,
     librarySortAsc,
     librarySortBy,
     libraryTagEditorNbId,
-    libraryTagInputDraft,
-    libraryThumbHoverPreview,
     libraryTouchDrag,
     libraryTreeAsideRef,
     localDeletedNotebooksRef,
     navigateToLibraryFolder,
-    newFolderNameInput,
     notebooks,
     notebooksRef,
     openNotebookIds,
     panRef,
     pauseAndReleaseSimulations,
     pdfImportModeRef,
-    pendingDeleteNotebook,
     performDrivePdfSync,
     publicShowcaseMeta,
     publicShowcaseMetaRef,
@@ -113,27 +102,19 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
     resolvePageBackgroundUrl,
     restoreShowcaseNotebookToMaster,
     setActiveLibraryFolder,
-    setActiveLibrarySubjectFilter,
     setActiveNotebookId,
     setActivePageIndex,
     setDeletedCloudNotebooks,
     setDragOverFolderName,
     setDraggingLibraryNbId,
-    setEditingFolderModal,
     setFolderPickerNbId,
-    setIsCreatingFolder,
     setIsDirty,
-    setIsLibraryDropZoneActive,
     setLibraryLayoutMode,
-    setLibrarySearchQuery,
     setLibraryTagEditorNbId,
-    setLibraryTagInputDraft,
     setLibraryTouchDrag,
-    setNewFolderNameInput,
     setNotebooks,
     setOpenNotebookIds,
     setPan,
-    setPendingDeleteNotebook,
     setPublicShowcaseMeta,
     setRenamingNotebookContext,
     setRenamingNotebookId,
@@ -141,14 +122,12 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
     setShareMenuTarget,
     setShowLibraryFavoritesOnly,
     setShowLibraryTreeSidebar,
-    setShowRecycleBinBar,
     setSyncStatus,
     setUpgradeModalContext,
     setViewMode,
     shareMenuTarget,
     showLibraryFavoritesOnly,
     showLibraryTreeSidebar,
-    showRecycleBinBar,
     showToast,
     showcaseFolderName,
     showcaseFolderNameRef,
@@ -162,6 +141,52 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
     mergeSingleFolderEntry,
     renderFolderCustomIcon
   } = ctx;
+
+  // Isolated UI-only Library states (0 App() re-renders on hover, search typing, filter chips, modals, or drop zone!)
+  const [isLibraryDropZoneActive, setIsLibraryDropZoneActive] = useState(false);
+  const [librarySearchQuery, setLibrarySearchQuery] = useState<string>("");
+  const [activeLibrarySubjectFilter, setActiveLibrarySubjectFilter] = useState<string>("all");
+  useEffect(() => {
+    setActiveLibrarySubjectFilter("all");
+  }, [activeLibraryFolder]);
+  const [editingFolderModal, setEditingFolderModal] = useState<{
+    mode?: "create" | "edit";
+    originalPath: string;
+    name: string;
+    parentPath: string;
+    color: string;
+    icon: string;
+    favorite: boolean;
+    showMoveTree?: boolean;
+    showCopyTree?: boolean;
+  } | null>(null);
+  const [isCreatingFolder, setIsCreatingFolder] = useState<boolean>(false);
+  const [newFolderNameInput, setNewFolderNameInput] = useState<string>("");
+  const [pendingDeleteNotebook, setPendingDeleteNotebook] = useState<Notebook | null>(null);
+  const [libraryTagInputDraft, setLibraryTagInputDraft] = useState<string>("");
+  const [showRecycleBinBar, setShowRecycleBinBar] = useState<boolean>(false);
+  const [libraryThumbHoverPreview, setLibraryThumbHoverPreview] = useState<{
+    nbId: string;
+    anchorRight: number;
+    anchorTop: number;
+  } | null>(null);
+  const handleLibraryThumbPointerEnter = useCallback(
+    (e: React.PointerEvent<HTMLElement>, nbId: string) => {
+      if (e.pointerType !== "mouse" || draggingLibraryNbId) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      setLibraryThumbHoverPreview({
+        nbId,
+        anchorRight: rect.right,
+        anchorTop: rect.top,
+      });
+    },
+    [draggingLibraryNbId]
+  );
+  const clearLibraryThumbHoverPreview = useCallback((nbId?: string) => {
+    setLibraryThumbHoverPreview((prev) =>
+      !prev ? null : !nbId || prev.nbId === nbId ? null : prev
+    );
+  }, []);
 
   return (
         <div
