@@ -1,0 +1,327 @@
+import type React from "react";
+import { GUEST_LIMITS, checkStorageAllowed } from "../../features/plans";
+import { NotePage, Notebook, getPageLogicalHeight } from "../../types/note";
+import { SHOWCASE_ID_PREFIX, buildShowcaseCloneFromNotebook, isShowcaseFolderPath, isShowcaseNotebook } from "../storage";
+import { computeTotalNotebooksSizeBytes } from "../../utils/notebookStorageSize";
+import { importGoodnotesFile, renderImageFileToPage, renderPdfFileToPages } from "../../utils/lazyPdfAndDrive";
+import { trackFileCreation } from "../../features/admin";
+
+export interface createImportFilesAsDocumentCtx {
+  activeNotebook: Notebook;
+  activePage: NotePage;
+  notebooks: Notebook[];
+  setNotebooks: React.Dispatch<React.SetStateAction<Notebook[]>>;
+  setOpenNotebookIds: React.Dispatch<React.SetStateAction<string[]>>;
+  [key: string]: any;
+}
+
+export function createImportFilesAsDocument(ctx: createImportFilesAsDocumentCtx) {
+  const {
+    activeDrawingPageIndexRef,
+    activeLibraryFolder,
+    activeNotebook,
+    activePage,
+    activePageIndex,
+    activePlan,
+    applyPaperTransformDirect,
+    checkFileAndStorageOrOpenModal,
+    checkPageLimitOrOpenModal,
+    currentUser,
+    isAdminUserRef,
+    notebooks,
+    pdfImportModeRef,
+    pushNotebookToCloudTracked,
+    setActiveNotebookId,
+    setActivePageIndex,
+    setNotebooks,
+    setOpenNotebookIds,
+    setShowThumbnailsModal,
+    setStatusBanner,
+    setUpgradeModalContext,
+    setViewMode,
+    showToast,
+    showcaseFolderNameRef,
+    showcaseMasterNotebooksRef,
+    triggerSmartAutoTagsForNotebook,
+    userEditedInSessionRef,
+    viewMode,
+    zoomRef,
+    PAGE_GAP
+  } = ctx;
+
+  const importFilesAsDocument = async (
+    files: File[],
+    forceNewNotebook = false,
+    targetFolderOverride?: string
+  ): Promise<void> => {
+    if (files.length === 0) return;
+
+    // Check if any selected/dropped files are .bestnotes / .goodnotes / .zip archives
+    const archiveFiles = files.filter((f) => {
+      const low = f.name.toLowerCase();
+      return low.endsWith('.bestnotes') || low.endsWith('.goodnotes') || low.endsWith('.zip');
+    });
+    if (archiveFiles.length > 0) {
+      let lastImported: Notebook | null = null;
+      let importedArchiveCount = 0;
+      let importedArchiveBytes = 0;
+      for (const archFile of archiveFiles) {
+        const nextBytes = importedArchiveBytes + (archFile.size || 0);
+        if (!checkFileAndStorageOrOpenModal(importedArchiveCount + 1, nextBytes)) {
+          break;
+        }
+        try {
+          const importedNb = await importGoodnotesFile(archFile);
+          importedArchiveCount += 1;
+          importedArchiveBytes = nextBytes;
+          const rawFinalFolder =
+            targetFolderOverride !== undefined
+              ? targetFolderOverride
+              : viewMode === 'library' && activeLibraryFolder
+              ? activeLibraryFolder
+              : importedNb.folder || '';
+          const isFinalShowcase = isShowcaseFolderPath(
+            rawFinalFolder,
+            showcaseFolderNameRef.current
+          );
+          const finalFolder = !isAdminUserRef.current && isFinalShowcase ? '' : rawFinalFolder;
+          const importingAsShowcase = isAdminUserRef.current && isFinalShowcase;
+          const nowIso = new Date().toISOString();
+          const nbWithFolder: Notebook = importingAsShowcase
+            ? buildShowcaseCloneFromNotebook(
+                importedNb,
+                `${SHOWCASE_ID_PREFIX}${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                finalFolder,
+                nowIso
+              )
+            : { ...importedNb, folder: finalFolder };
+          if (importingAsShowcase) {
+            showcaseMasterNotebooksRef.current.set(
+              nbWithFolder.id,
+              structuredClone(nbWithFolder)
+            );
+          }
+          userEditedInSessionRef.current.add(nbWithFolder.id);
+          setNotebooks((prev) => [nbWithFolder, ...prev]);
+          setOpenNotebookIds((prev) =>
+            prev.includes(nbWithFolder.id) ? prev : [...prev, nbWithFolder.id]
+          );
+          if (currentUser) {
+            pushNotebookToCloudTracked(currentUser.uid, nbWithFolder);
+          }
+          trackFileCreation(currentUser);
+          lastImported = nbWithFolder;
+        } catch {
+          showToast(`⚠️ Σφάλμα ανάγνωσης αρχείου "${archFile.name}"`);
+        }
+      }
+      if (lastImported) {
+        if (targetFolderOverride !== undefined && viewMode === 'library') {
+          showToast(
+            `📁 Το "${archiveFiles[0].name}" προστέθηκε στον φάκελο «${targetFolderOverride || 'Βιβλιοθήκη'}»!`
+          );
+        } else {
+          setActiveNotebookId(lastImported.id);
+          setActivePageIndex(0);
+          setViewMode('editor');
+          showToast(
+            `📂 Φορτώθηκε το "${lastImported.title}" (${lastImported.pages.length} σελ.)!`
+          );
+        }
+      }
+      const remainingFiles = files.filter((f) => !archiveFiles.includes(f));
+      if (remainingFiles.length === 0) return;
+      files = remainingFiles;
+    }
+
+    try {
+      const isNewDocMode =
+        forceNewNotebook ||
+        pdfImportModeRef.current === 'new-notebook' ||
+        viewMode === 'library';
+      const incomingRawBytes = files.reduce((acc, f) => acc + (f.size || 0), 0);
+      if (isNewDocMode) {
+        if (!checkFileAndStorageOrOpenModal(1, incomingRawBytes)) {
+          return;
+        }
+      } else {
+        const storageOk = checkStorageAllowed({
+          isAuthenticated: Boolean(currentUser),
+          plan: activePlan,
+          currentTotalBytes: computeTotalNotebooksSizeBytes(
+            notebooks.filter((n) => !isShowcaseNotebook(n))
+          ),
+          additionalBytes: incomingRawBytes,
+        });
+        if (!storageOk.allowed) {
+          setUpgradeModalContext({
+            reason: storageOk.reason || 'storage',
+            currentValue: storageOk.currentValue,
+            limitValue: storageOk.limitValue,
+          });
+          return;
+        }
+      }
+      const targetNbId = isNewDocMode ? `nb-doc-${Date.now()}` : activeNotebook.id;
+      let hasPdf = false;
+      let totalNativeBytes = 0;
+      const importedPages: NotePage[] = [];
+      for (const file of files) {
+        const lower = file.name.toLowerCase();
+        const isPdf = lower.endsWith('.pdf') || file.type === 'application/pdf';
+        const isImg =
+          file.type.startsWith('image/') ||
+          lower.endsWith('.jpg') ||
+          lower.endsWith('.jpeg') ||
+          lower.endsWith('.png') ||
+          lower.endsWith('.gif') ||
+          lower.endsWith('.webp') ||
+          lower.endsWith('.bmp') ||
+          lower.endsWith('.svg');
+        if (!isPdf && !isImg) continue;
+        totalNativeBytes += file.size || 0;
+
+        if (isPdf) {
+          hasPdf = true;
+          setStatusBanner(`⏳ Φόρτωση PDF "${file.name}"...`);
+          const pdfPages = await renderPdfFileToPages(
+            file,
+            'blank',
+            (curr, total) => {
+              setStatusBanner(`⏳ Φόρτωση PDF "${file.name}": Σελίδα ${curr} από ${total}...`);
+            },
+            targetNbId,
+            Boolean(currentUser)
+          );
+          importedPages.push(...pdfPages);
+        } else {
+          setStatusBanner(`⏳ Φόρτωση εικόνας "${file.name}" ως σελίδα εγγράφου...`);
+          const imgPage = await renderImageFileToPage(file, 'blank');
+          importedPages.push(imgPage);
+        }
+      }
+
+      if (importedPages.length === 0) {
+        setStatusBanner(null);
+        showToast('⚠️ Επίλεξε αρχείο .bestNotes, .pdf, .png, .jpg ή .gif!');
+        return;
+      }
+
+      if (isNewDocMode) {
+        // Guests are capped at GUEST_LIMITS.maxPagesPerNativeFile (3 pages) even on imported PDFs
+        if (!currentUser && importedPages.length > GUEST_LIMITS.maxPagesPerNativeFile) {
+          setStatusBanner(null);
+          setUpgradeModalContext({
+            reason: 'pages',
+            currentValue: `${importedPages.length} / ${GUEST_LIMITS.maxPagesPerNativeFile} σελίδες (Επισκέπτης)`,
+            limitValue: `${GUEST_LIMITS.maxPagesPerNativeFile} σελίδες`,
+          });
+          return;
+        }
+        const baseTitle = files[0].name.replace(/\.(pdf|jpe?g|png|gif|webp|bmp|svg)$/i, '');
+        const rawAssignedFolder =
+          targetFolderOverride !== undefined ? targetFolderOverride : activeLibraryFolder || '';
+        const isAssignedShowcase = isShowcaseFolderPath(
+          rawAssignedFolder,
+          showcaseFolderNameRef.current
+        );
+        const assignedFolder =
+          !isAdminUserRef.current && isAssignedShowcase ? '' : rawAssignedFolder;
+        const creatingShowcaseDoc = isAdminUserRef.current && isAssignedShowcase;
+        const effectiveNewNbId = creatingShowcaseDoc
+          ? `${SHOWCASE_ID_PREFIX}${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+          : targetNbId;
+        const newNb: Notebook = {
+          id: effectiveNewNbId,
+          title: baseTitle,
+          folder: assignedFolder,
+          coverColor: hasPdf ? '#dc2626' : '#0284c7',
+          updatedAt: new Date().toISOString(),
+          sourceFormat: hasPdf ? '.pdf' : '.image',
+          nativeFileSizeBytes: totalNativeBytes > 0 ? totalNativeBytes : undefined,
+          ...(creatingShowcaseDoc ? { isShowcase: true } : {}),
+          pages: importedPages,
+        };
+        if (creatingShowcaseDoc) {
+          showcaseMasterNotebooksRef.current.set(newNb.id, structuredClone(newNb));
+        }
+        userEditedInSessionRef.current.add(newNb.id);
+        trackFileCreation(currentUser);
+        setNotebooks((prev) => [newNb, ...prev]);
+        setOpenNotebookIds((prev) => (prev.includes(newNb.id) ? prev : [...prev, newNb.id]));
+        if (targetFolderOverride !== undefined && viewMode === 'library') {
+          setStatusBanner(null);
+          showToast(
+            `📁 Το "${baseTitle}" (${importedPages.length} σελ.) προστέθηκε στον φάκελο «${
+              targetFolderOverride || 'Βιβλιοθήκη'
+            }»!`
+          );
+        } else {
+          setActiveNotebookId(newNb.id);
+          setActivePageIndex(0);
+          activeDrawingPageIndexRef.current = 0;
+          setViewMode('editor');
+          applyPaperTransformDirect(zoomRef.current, 0, 0, true);
+          showToast(
+            `📄 Ανοίχτηκε το "${baseTitle}" (${importedPages.length} σελίδες) — Λειτουργία Ανάγνωσης & Υπογράμμισης!`
+          );
+        }
+      } else {
+        // Insert into current notebook right after activePageIndex (or replace current page if completely blank)
+        const isCurrentPageEmpty =
+          activePage.strokes.length === 0 &&
+          !activePage.backgroundDataUrl &&
+          (activePage.images?.length || 0) === 0 &&
+          (activePage.texts?.length || 0) === 0;
+
+        const netAddedPages = Math.max(0, importedPages.length - (isCurrentPageEmpty ? 1 : 0));
+        if (netAddedPages > 0 && !checkPageLimitOrOpenModal(activeNotebook, netAddedPages)) {
+          setStatusBanner(null);
+          return;
+        }
+
+        const targetInsertIdx = isCurrentPageEmpty ? activePageIndex : activePageIndex + 1;
+        let newTopY = 0;
+        for (let i = 0; i < targetInsertIdx && i < activeNotebook.pages.length; i++) {
+          const p = activeNotebook.pages[i];
+          newTopY += getPageLogicalHeight(p) + PAGE_GAP;
+        }
+
+        userEditedInSessionRef.current.add(activeNotebook.id);
+        setNotebooks((prev) =>
+          prev.map((nb) => {
+            if (nb.id !== activeNotebook.id) return nb;
+            const nextPages = [...nb.pages];
+            if (isCurrentPageEmpty) {
+              nextPages.splice(activePageIndex, 1, ...importedPages);
+            } else {
+              nextPages.splice(targetInsertIdx, 0, ...importedPages);
+            }
+            return { ...nb, updatedAt: new Date().toISOString(), pages: nextPages };
+          })
+        );
+        setActivePageIndex(targetInsertIdx);
+        activeDrawingPageIndexRef.current = targetInsertIdx;
+        applyPaperTransformDirect(zoomRef.current, 0, -newTopY * zoomRef.current, true);
+        setShowThumbnailsModal(false);
+        showToast(
+          `📄 Προστέθηκαν ${importedPages.length} σελίδες (PDF/Εικόνα) — γράψε απευθείας πάνω τους!`
+        );
+        const totalAfterInsert =
+          activeNotebook.pages.length - (isCurrentPageEmpty ? 1 : 0) + importedPages.length;
+        if (totalAfterInsert <= 3 && (activeNotebook.tags?.length || 0) < 4) {
+          const bgUrls = importedPages
+            .map((p) => p.backgroundDataUrl)
+            .filter((u): u is string => Boolean(u && u.startsWith('data:image/')));
+          if (bgUrls.length > 0) {
+            void triggerSmartAutoTagsForNotebook(activeNotebook, bgUrls, true);
+          }
+        }
+      }
+    } catch {
+      showToast('⚠️ Σφάλμα κατά το άνοιγμα του PDF / Εικόνας');
+    }
+  };
+
+  return importFilesAsDocument;
+}

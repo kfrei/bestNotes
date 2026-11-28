@@ -1,0 +1,286 @@
+import type React from "react";
+import type { LiveTvReceiverEngine } from "../../utils/liveTvSync";
+import { Notebook } from "../../types/note";
+
+export interface runLiveTvReceiverEffectCtx {
+  setNotebooks: React.Dispatch<React.SetStateAction<Notebook[]>>;
+  setOpenNotebookIds: React.Dispatch<React.SetStateAction<string[]>>;
+  [key: string]: any;
+}
+
+export function runLiveTvReceiverEffect(ctx: runLiveTvReceiverEffectCtx): void | (() => void) {
+  const {
+    activeCanvasRef,
+    activeCtxRef,
+    activeDrawingPageIndexRef,
+    clearGlobalLaserCanvas,
+    currentStrokePtsRef,
+    drawStrokeOnContext,
+    isTvReceiverMode,
+    laserStrokesRef,
+    liveTvReceiverRef,
+    pageWidth,
+    panRef,
+    paperTransformElRef,
+    renderLaserOverlay,
+    renderStaticSceneRef,
+    setActiveNotebookId,
+    setActivePageIndex,
+    setIsSimulating,
+    setIsSpringPaused,
+    setIsSpringSimulating,
+    setLiveTvRxMode,
+    setNotebooks,
+    setOpenNotebookIds,
+    setSimCircuitSwitchClosed,
+    setSimFlowDirection,
+    setSimParticleStyle,
+    setSimShowDarkWireTrack,
+    setSimShowElectrons,
+    setSimSpeedMultiplier,
+    setViewMode,
+    springSimElapsedRef,
+    tvHasReceivedViewportRef,
+    tvLastVpPacketRef,
+    tvTargetTransformRef,
+    tvTransformRafRef,
+    workspaceRef,
+    zoomRef,
+    CANVAS_DPR
+  } = ctx;
+
+    if (!isTvReceiverMode) {
+      liveTvReceiverRef.current?.destroy();
+      liveTvReceiverRef.current = null;
+      if (tvTransformRafRef.current !== null) {
+        window.cancelAnimationFrame(tvTransformRafRef.current);
+        tvTransformRafRef.current = null;
+      }
+      return;
+    }
+
+    const startSmoothViewportLoop = (lerpSpeed: number) => {
+      if (tvTransformRafRef.current !== null) return;
+      const step = () => {
+        const target = tvTargetTransformRef.current;
+        if (!target) {
+          tvTransformRafRef.current = null;
+          return;
+        }
+        const curZ = zoomRef.current;
+        const curX = panRef.current.x;
+        const curY = panRef.current.y;
+        const dz = target.z - curZ;
+        const dx = target.px - curX;
+        const dy = target.py - curY;
+
+        if (Math.abs(dz) < 0.0015 && Math.abs(dx) < 0.35 && Math.abs(dy) < 0.35) {
+          zoomRef.current = target.z;
+          panRef.current = { x: target.px, y: target.py };
+          if (paperTransformElRef.current) {
+            paperTransformElRef.current.style.transform = `translate3d(${target.px}px, ${target.py}px, 0) scale(${target.z})`;
+          }
+          tvTransformRafRef.current = null;
+          return;
+        }
+
+        const nextZ = curZ + dz * lerpSpeed;
+        const nextX = curX + dx * lerpSpeed;
+        const nextY = curY + dy * lerpSpeed;
+        zoomRef.current = nextZ;
+        panRef.current = { x: nextX, y: nextY };
+        if (paperTransformElRef.current) {
+          paperTransformElRef.current.style.transform = `translate3d(${nextX}px, ${nextY}px, 0) scale(${nextZ})`;
+        }
+        tvTransformRafRef.current = window.requestAnimationFrame(step);
+      };
+      tvTransformRafRef.current = window.requestAnimationFrame(step);
+    };
+
+    let cancelledRx = false;
+    let receiver: LiveTvReceiverEngine | null = null;
+    void import('../../utils/liveTvSync').then(({ LiveTvReceiverEngine: ReceiverCtor }) => {
+      if (cancelledRx) return;
+      receiver = new ReceiverCtor(
+        'default',
+        (packet: any, via: any) => {
+        if (packet.t === 'pages') {
+          const nbId = packet.notebookId || 'nb-tv-live';
+          const tvNb: Notebook = {
+            id: nbId,
+            title: packet.notebookTitle || 'Live 16:9',
+            folder: '',
+            coverColor: '#1b2a4a',
+            updatedAt: new Date().toISOString(),
+            pages: packet.pages,
+          };
+          setNotebooks([tvNb]);
+          setOpenNotebookIds([nbId]);
+          setActiveNotebookId(nbId);
+          if (typeof packet.activePageIndex === 'number') {
+            setActivePageIndex(packet.activePageIndex);
+            activeDrawingPageIndexRef.current = packet.activePageIndex;
+          }
+          setViewMode('editor');
+          window.requestAnimationFrame(() => {
+            renderStaticSceneRef.current();
+          });
+        } else if (packet.t === 'sim') {
+          setIsSimulating(packet.isSimulating);
+          setSimCircuitSwitchClosed(packet.simCircuitSwitchClosed);
+          setSimShowElectrons(packet.simShowElectrons);
+          setSimParticleStyle(packet.simParticleStyle);
+          setSimFlowDirection(packet.simFlowDirection);
+          setSimShowDarkWireTrack(packet.simShowDarkWireTrack);
+          setSimSpeedMultiplier(packet.simSpeedMultiplier);
+          setIsSpringSimulating(packet.isSpringSimulating);
+          setIsSpringPaused(packet.isSpringPaused);
+          springSimElapsedRef.current = packet.springElapsedSec;
+        } else if (packet.t === 'erase') {
+          const c = activeCanvasRef.current;
+          const ctx = activeCtxRef.current;
+          if (c && ctx) {
+            ctx.setTransform(CANVAS_DPR, 0, 0, CANVAS_DPR, 0, 0);
+            ctx.clearRect(0, 0, c.width / CANVAS_DPR, c.height / CANVAS_DPR);
+            if (packet.cursorPt) {
+              ctx.save();
+              ctx.beginPath();
+              ctx.arc(packet.cursorPt.x, packet.cursorPt.y, packet.cursorPt.r, 0, Math.PI * 2);
+              ctx.fillStyle = 'rgba(148, 163, 184, 0.2)';
+              ctx.fill();
+              ctx.lineWidth = 1.5;
+              ctx.strokeStyle = 'rgba(71, 85, 105, 0.78)';
+              ctx.stroke();
+              ctx.restore();
+            }
+          }
+          if (
+            packet.removedIds.length > 0 ||
+            (packet.addedStrokes && packet.addedStrokes.length > 0)
+          ) {
+            const remSet = new Set(packet.removedIds);
+            const added = packet.addedStrokes || [];
+            setNotebooks((prev) =>
+              prev.map((nb) => ({
+                ...nb,
+                pages: nb.pages.map((p) => {
+                  if (p.id !== packet.pageId) return p;
+                  const kept = p.strokes.filter((s) => !remSet.has(s.id));
+                  return {
+                    ...p,
+                    strokes: added.length > 0 ? [...kept, ...added] : kept,
+                  };
+                }),
+              }))
+            );
+            window.requestAnimationFrame(() => {
+              renderStaticSceneRef.current();
+            });
+          }
+        } else if (packet.t === 'ink') {
+          if (!packet.active) {
+            laserStrokesRef.current = [];
+            currentStrokePtsRef.current = [];
+            clearGlobalLaserCanvas();
+            const c = activeCanvasRef.current;
+            const ctx = activeCtxRef.current;
+            if (c && ctx) {
+              ctx.setTransform(CANVAS_DPR, 0, 0, CANVAS_DPR, 0, 0);
+              ctx.clearRect(0, 0, c.width / CANVAS_DPR, c.height / CANVAS_DPR);
+            }
+          } else if (packet.isLaser) {
+            const vw = packet.viewportWidth;
+            const vh = packet.viewportHeight;
+            if (
+              vw &&
+              vh &&
+              (vw !== window.innerWidth || vh !== window.innerHeight)
+            ) {
+              const sx = window.innerWidth / vw;
+              const sy = window.innerHeight / vh;
+              laserStrokesRef.current = (packet.laserPaths || []).map((path: any[]) =>
+                path.map((p: any) => ({ ...p, x: p.x * sx, y: p.y * sy }))
+              );
+              currentStrokePtsRef.current = (packet.pts || []).map((p: any) => ({
+                ...p,
+                x: p.x * sx,
+                y: p.y * sy,
+              }));
+            } else {
+              laserStrokesRef.current = packet.laserPaths || [];
+              currentStrokePtsRef.current = packet.pts || [];
+            }
+            renderLaserOverlay(packet.laserAlpha ?? 1);
+          } else if (packet.pts && packet.pts.length > 0) {
+            const c = activeCanvasRef.current;
+            const ctx = activeCtxRef.current;
+            if (c && ctx) {
+              ctx.setTransform(CANVAS_DPR, 0, 0, CANVAS_DPR, 0, 0);
+              ctx.clearRect(0, 0, c.width / CANVAS_DPR, c.height / CANVAS_DPR);
+              drawStrokeOnContext(ctx, {
+                id: 'tv-live-ink',
+                tool: (packet.tool as any) || 'pen',
+                penType: packet.penType as any,
+                lineStyle: packet.lineStyle,
+                color: packet.color || '#111827',
+                width: packet.width || 2,
+                opacity: packet.opacity ?? 1,
+                points: packet.pts,
+                layerId: 'layer-1',
+              });
+            }
+          }
+        } else if (packet.t === 'vp') {
+          tvLastVpPacketRef.current = {
+            z: packet.z,
+            baseZ: packet.baseZ,
+            px: packet.px,
+            py: packet.py,
+            pW: packet.pW,
+          };
+          const wsW = workspaceRef.current?.clientWidth || window.innerWidth || 1920;
+          const logicalPW = Math.max(200, packet.pW || pageWidth || 794);
+          const boardFitZ = wsW / logicalPW;
+          const senderBaseZ = Math.max(0.2, packet.baseZ || 1);
+          const relZoom = Math.max(0.2, packet.z) / senderBaseZ;
+          const targetBoardZ = Math.min(4.5, Math.max(0.2, boardFitZ * relZoom));
+          const scaleRatio = targetBoardZ / Math.max(0.2, packet.z);
+          const targetBoardPanX = packet.px * scaleRatio;
+          const targetBoardPanY = packet.py * scaleRatio;
+
+          if (!tvHasReceivedViewportRef.current) {
+            tvHasReceivedViewportRef.current = true;
+            zoomRef.current = targetBoardZ;
+            panRef.current = { x: targetBoardPanX, y: targetBoardPanY };
+            if (paperTransformElRef.current) {
+              paperTransformElRef.current.style.transform = `translate3d(${targetBoardPanX}px, ${targetBoardPanY}px, 0) scale(${targetBoardZ})`;
+            }
+          }
+          tvTargetTransformRef.current = {
+            z: targetBoardZ,
+            px: targetBoardPanX,
+            py: targetBoardPanY,
+          };
+          startSmoothViewportLoop(via === 'webrtc' ? 0.65 : 0.35);
+        }
+      },
+      (mode: any) => {
+        setLiveTvRxMode(mode);
+      }
+    );
+      liveTvReceiverRef.current = receiver;
+    });
+
+    return () => {
+      cancelledRx = true;
+      receiver?.destroy();
+      if (receiver && liveTvReceiverRef.current === receiver) {
+        liveTvReceiverRef.current = null;
+      }
+      if (tvTransformRafRef.current !== null) {
+        window.cancelAnimationFrame(tvTransformRafRef.current);
+        tvTransformRafRef.current = null;
+      }
+    };
+  
+}
