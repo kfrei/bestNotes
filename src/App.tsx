@@ -7288,7 +7288,11 @@ export default function App() {
       const activeSim = getActiveSpringSim(page);
       if (!activeSim) return page;
       const nextSim = updater(activeSim);
-      return applySpringSimParametersToStrokes(page, nextSim);
+      const preserveMassGeom =
+        nextSim.mass === activeSim.mass &&
+        nextSim.stiffness === activeSim.stiffness &&
+        nextSim.naturalLengthPx === activeSim.naturalLengthPx;
+      return applySpringSimParametersToStrokes(page, nextSim, preserveMassGeom);
     }, recordUndo);
   };
 

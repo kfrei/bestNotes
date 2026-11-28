@@ -1161,7 +1161,8 @@ export function createApplySpringSimParametersToStrokes(fnCtx: createApplySpring
 
   const applySpringSimParametersToStrokes = (
     page: NotePage,
-    updatedSim: SpringSimConfig
+    updatedSim: SpringSimConfig,
+    preserveCurrentMassGeometry = false
   ): NotePage => {
     const eqSpring = page.strokes.find((s) => s.id === updatedSim.eqSpringStrokeId);
     const massStroke = page.strokes.find((s) => s.id === updatedSim.massStrokeId);
@@ -1175,6 +1176,8 @@ export function createApplySpringSimParametersToStrokes(fnCtx: createApplySpring
     const dLen = Math.max(12, Math.hypot(dx, dy));
     const ux = dx / dLen;
     const uy = dy / dLen;
+    const perpX = -uy;
+    const perpY = ux;
 
     const eqLen = computeEquilibriumLengthPx(
       updatedSim.naturalLengthPx,
@@ -1196,21 +1199,39 @@ export function createApplySpringSimParametersToStrokes(fnCtx: createApplySpring
     const isHookedOrChained =
       massStroke.shapeType === 'hooked-weight' || chainIds.length > 1;
     const scaleM = isHookedOrChained ? 1.0 : Math.pow(updatedSim.mass, 0.38);
+
+    // When only phase/display settings changed (not mass/stiffness), preserve the user's live
+    // manually resized mass dimensions & perpendicular floor seating instead of snapping back!
+    let effectiveBaseW = updatedSim.baseMassWidthPx;
+    let effectiveBaseH = updatedSim.baseMassHeightPx;
+    let effectivePerpOffset = updatedSim.massPerpOffsetPx || 0;
+    if (preserveCurrentMassGeometry && massStroke.shapeType !== 'hooked-weight') {
+      const curMb = getStrokeBounds(massStroke);
+      const curW = Math.max(16, curMb.maxX - curMb.minX);
+      const curH = Math.max(16, curMb.maxY - curMb.minY);
+      const curCx = (curMb.minX + curMb.maxX) * 0.5;
+      const curCy = (curMb.minY + curMb.maxY) * 0.5;
+      effectiveBaseW = Math.max(16, curW / scaleM);
+      effectiveBaseH = Math.max(16, curH / scaleM);
+      const rawPerp = (curCx - freePt.x) * perpX + (curCy - freePt.y) * perpY;
+      effectivePerpOffset = Math.abs(rawPerp) < 1.5 ? 0 : Math.round(rawPerp * 10) / 10;
+    }
+
     const newMassW =
       massStroke.shapeType === 'hooked-weight'
         ? 25
-        : Math.max(16, updatedSim.baseMassWidthPx * scaleM);
+        : Math.max(16, effectiveBaseW * scaleM);
     const newMassH =
       massStroke.shapeType === 'hooked-weight'
         ? 48
-        : Math.max(16, updatedSim.baseMassHeightPx * scaleM);
+        : Math.max(16, effectiveBaseH * scaleM);
     const halfSpanAlongAxis = (w: number, h: number) =>
       Math.abs(ux) * (w / 2) + Math.abs(uy) * (h / 2);
-    // Floor spring has a slight 4px visual breathing gap or direct contact at the top terminal
+    // Floor spring has a slight 2px visual breathing gap or direct contact at the top terminal
     const floorGap = uy < -0.45 ? 2 : massStroke.shapeType === 'hooked-weight' ? -2 : 0;
     const mHalfSpan = halfSpanAlongAxis(newMassW, newMassH);
-    const newMassCx = newFreePt.x + ux * (mHalfSpan + floorGap);
-    const newMassCy = newFreePt.y + uy * (mHalfSpan + floorGap);
+    const newMassCx = newFreePt.x + ux * (mHalfSpan + floorGap) + perpX * effectivePerpOffset;
+    const newMassCy = newFreePt.y + uy * (mHalfSpan + floorGap) + perpY * effectivePerpOffset;
     const nextMassStroke = scaleAndMoveMassStrokeToBox(
       massStroke,
       newMassCx,
@@ -1261,6 +1282,9 @@ export function createApplySpringSimParametersToStrokes(fnCtx: createApplySpring
     const hasAttachedPointer = nextStrokes.some((s: any) => s.attachedToSpringId === eqSpring.id);
     const simWithRecordedRow: SpringSimConfig = {
       ...updatedSim,
+      baseMassWidthPx: effectiveBaseW,
+      baseMassHeightPx: effectiveBaseH,
+      massPerpOffsetPx: effectivePerpOffset,
       hookeMeasurements: hasAttachedPointer
         ? upsertHookeMeasurementRow(
             updatedSim.hookeMeasurements,

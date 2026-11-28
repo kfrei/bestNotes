@@ -4,6 +4,7 @@ import { computeFreehandKeyNodeIndices, createPhysicsStencilStrokes, distance, i
 import { getPeriodicElementByZ } from "../../utils/periodicTableData";
 import { sliceShapeWithPath } from "../../utils/shapeSliceOps";
 import { splitWiresAndSyncPageSims, toggleSwitchStrokeGroup } from "../../simulations";
+import { syncSpringSimsAfterMassTransform } from "../../simulations/modules/springs/springSupportGeometry";
 import { trackFeatureUse } from "../../utils/featureUsageTracker";
 import type { NotePage, Notebook } from "../../types/note";
 
@@ -660,7 +661,31 @@ export function createCanvasPointerUpHandler(ctx: createCanvasPointerUpHandlerCt
               }
               return im;
             });
-            return changed ? { ...page, images: nextImages } : page;
+            const transformedIds =
+              finishedTf.targetStrokeIds && finishedTf.targetStrokeIds.length > 0
+                ? finishedTf.targetStrokeIds
+                : selectedStrokeIds;
+            const springSync =
+              finishedTf.mode === 'scale' ||
+              finishedTf.mode === 'scale-x' ||
+              finishedTf.mode === 'scale-y' ||
+              finishedTf.mode === 'move'
+                ? syncSpringSimsAfterMassTransform(
+                    page,
+                    transformedIds,
+                    getStrokeBounds,
+                    getSpringTerminalsAndWidthVec,
+                    getWeightChainIds
+                  )
+                : { changed: false, nextSpringSims: page.springSims || [] };
+            if (changed || springSync.changed) {
+              return {
+                ...page,
+                ...(changed ? { images: nextImages } : {}),
+                ...(springSync.changed ? { springSims: springSync.nextSpringSims } : {}),
+              };
+            }
+            return page;
           }, false);
         }
         if (finishedTf?.mode === 'crop-side' && finishedTf.cropEdge && (finishedTf.cropInsetPx || 0) >= 4) {

@@ -319,6 +319,7 @@ export interface SpringSimConfig {
   baseSpringWidthPx: number; // Transverse width of spring coils
   baseMassWidthPx: number; // Reference width of mass block at m = 1.0
   baseMassHeightPx: number; // Reference height of mass block at m = 1.0
+  massPerpOffsetPx?: number; // Custom perpendicular offset from spring axis (e.g. seating a resized block cleanly on a horizontal floor)
   mass: number; // Mass multiplier m (0.4 to 2.5, default 1.0)
   stiffness: number; // Spring constant k multiplier (0.5 to 2.5, default 1.0)
   amplitudePx: number; // Oscillation amplitude A in canvas px (default 55)

@@ -1570,7 +1570,9 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
           pt.y <= spHit.posScaleBox.maxY + 6);
       const hitMassBlock =
         (isSpringSimulating ||
-          (activeTool !== 'lasso' &&
+          (showSimulationPanel &&
+            simActiveCategory === 'springs' &&
+            activeTool !== 'lasso' &&
             Boolean(getActiveSpringSim(activePage)?.showAmplitudeLines))) &&
         pt.x >= spHit.massBox.minX - 8 &&
         pt.x <= spHit.massBox.maxX + 8 &&

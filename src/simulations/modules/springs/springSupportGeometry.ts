@@ -260,3 +260,69 @@ export function resolveFixedEndForMassAttachment(
 export function isHorizontalSpringAxis(ux: number, uy: number): boolean {
   return Math.abs(ux) > Math.abs(uy) * 1.15;
 }
+
+/**
+ * Syncs `baseMassWidthPx`, `baseMassHeightPx`, and `massPerpOffsetPx` on any `SpringSimConfig`
+ * whose `massStrokeId` was just resized/adjusted by the user via Lasso, so subsequent pointer drags
+ * or oscillation frames NEVER revert the mass block back to its old dimensions or push it off the floor!
+ */
+export function syncSpringSimsAfterMassTransform(
+  page: import('../../../types/note').NotePage,
+  transformedStrokeIds: string[],
+  getStrokeBounds: (s: StrokeObject) => { minX: number; minY: number; maxX: number; maxY: number },
+  getSpringTerminalsAndWidthVec: (s: StrokeObject) => SpringTerminalInfo,
+  getWeightChainIds: (page: import('../../../types/note').NotePage, rootId: string) => string[]
+): { changed: boolean; nextSpringSims: import('../../../types/note').SpringSimConfig[] } {
+  const sims = page.springSims || [];
+  if (sims.length === 0 || transformedStrokeIds.length === 0) {
+    return { changed: false, nextSpringSims: sims };
+  }
+  const idSet = new Set(transformedStrokeIds);
+  let changed = false;
+
+  const nextSpringSims = sims.map((sm) => {
+    if (!idSet.has(sm.massStrokeId)) return sm;
+    const massSt = page.strokes.find((s) => s.id === sm.massStrokeId);
+    const eqSp = page.strokes.find((s) => s.id === sm.eqSpringStrokeId);
+    if (!massSt || !eqSp || massSt.shapeType === 'hooked-weight') return sm;
+
+    const mb = getStrokeBounds(massSt);
+    const curW = Math.max(16, mb.maxX - mb.minX);
+    const curH = Math.max(16, mb.maxY - mb.minY);
+    const curCx = (mb.minX + mb.maxX) * 0.5;
+    const curCy = (mb.minY + mb.maxY) * 0.5;
+
+    const chainLen = getWeightChainIds(page, massSt.id).length;
+    const scaleM = chainLen > 1 ? 1.0 : Math.pow(Math.max(0.2, sm.mass), 0.38);
+    const nextBaseW = Math.max(16, curW / scaleM);
+    const nextBaseH = Math.max(16, curH / scaleM);
+
+    const spInfo = getSpringTerminalsAndWidthVec(eqSp);
+    const fixedPt = sm.fixedEnd === 'start' ? spInfo.startTerm : spInfo.endTerm;
+    const freePt = sm.fixedEnd === 'start' ? spInfo.endTerm : spInfo.startTerm;
+    const dLen = Math.max(12, Math.hypot(freePt.x - fixedPt.x, freePt.y - fixedPt.y));
+    const ux = (freePt.x - fixedPt.x) / dLen;
+    const uy = (freePt.y - fixedPt.y) / dLen;
+    const perpX = -uy;
+    const perpY = ux;
+    const rawPerpOffset = (curCx - freePt.x) * perpX + (curCy - freePt.y) * perpY;
+    const nextPerpOffset = Math.abs(rawPerpOffset) < 1.5 ? 0 : Math.round(rawPerpOffset * 10) / 10;
+
+    if (
+      Math.abs(nextBaseW - sm.baseMassWidthPx) > 0.4 ||
+      Math.abs(nextBaseH - sm.baseMassHeightPx) > 0.4 ||
+      Math.abs(nextPerpOffset - (sm.massPerpOffsetPx || 0)) > 0.4
+    ) {
+      changed = true;
+      return {
+        ...sm,
+        baseMassWidthPx: nextBaseW,
+        baseMassHeightPx: nextBaseH,
+        massPerpOffsetPx: nextPerpOffset,
+      };
+    }
+    return sm;
+  });
+
+  return { changed, nextSpringSims };
+}
