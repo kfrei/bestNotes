@@ -596,6 +596,12 @@ import { createPerformAllNotebooksDrivePdfSync } from './services/drive/performA
 import { createSyncFolderTreeToGoogleDrive } from './services/drive/handleSyncFolderTreeToGoogleDrive';
 import { runSimBenchmarkEffect } from './utils/simBenchmarkEffect';
 import { runCanvasTouchAndWheelEffect } from './canvas-tools/gestures/canvasTouchAndWheelEffect';
+import {
+  createInitialPullToAddPageState,
+  createPullToAddPageController,
+  type BottomPullUpdateParams,
+  type PullAddPageUiState,
+} from './canvas-tools/gestures/pullToAddPageController';
 import { runLiveTvReceiverEffect } from './services/liveTv/liveTvReceiverEffect';
 import { createImportFilesAsDocument } from './services/import/importFilesAsDocument';
 import {
@@ -1250,10 +1256,9 @@ export default function App() {
     touchCount: number;
   } | null>(null);
 
-  // Outside-page 1-finger scroll & Goodnotes Pull-to-Add-Page (hold 1.2s at top or bottom) + 120Hz Velocity Momentum
-  const [pullAddPageState, setPullAddPageState] = useState<{ side: 'top' | 'bottom'; progress: number } | null>(null);
-  const pullHoldIntervalRef = useRef<number | null>(null);
-  const pullSideActiveRef = useRef<'top' | 'bottom' | null>(null);
+  // Outside-page 1-finger scroll & Bottom Magnetic Pull-to-Add-Page (rubber-band + fast fill) + 120Hz Velocity Momentum
+  const [pullAddPageState, setPullAddPageState] = useState<PullAddPageUiState | null>(null);
+  const pullToAddPageStateRef = useRef(createInitialPullToAddPageState());
   const scrollMomentumRafRef = useRef<number | null>(null);
   // Page buttons (+ Πριν, + Σελίδα Μετά, 📑 Αντίγραφο, 🗑️ Διαγραφή) show prominently for 7s when scrolling, then fade very faintly
   const [pageControlsVisible, setPageControlsVisible] = useState<boolean>(false);
@@ -5465,7 +5470,7 @@ export default function App() {
   const syncActivePageFromPanYRef = useRef<((panY: number) => void) | null>(null);
   const applyPaperTransformDirect = useCallback(
     (...args: Parameters<ReturnType<typeof createApplyPaperTransformDirect>>) =>
-      createApplyPaperTransformDirect({ activeDrawingPageIndexRef, activeNotebook, activePageIndex, activeTextFloatingBarRef, anyPageBottomVisibleRef, checkScrollSpyActiveCircuitRef, computeTotalDocumentHeight, debouncedTransformCommitRef, getMultiPageSpreadCols, getPageTopOffset, isCleanProjectorMode, isFullBleedWidth, isMultiPageSpreadEnabledRef, isTvReceiverModeRef, liveTvSenderRef, outsidePanDragRef, pageWidth, panRef, paperTransformElRef, pinchStateRef, prevSpreadColsRef, scrollMomentumRafRef, setActivePageIndex, setPan, setZoom, simScrollAnimRef, syncActivePageFromPanYRef, totalDocumentHeightRef, triggerPageControlsVisibility, workspaceRef, zoomRef, PAGE_GAP })(...args),
+      createApplyPaperTransformDirect({ activeDrawingPageIndexRef, activeNotebook, activePageIndex, activeTextFloatingBarRef, anyPageBottomVisibleRef, checkScrollSpyActiveCircuitRef, computeTotalDocumentHeight, debouncedTransformCommitRef, getMultiPageSpreadCols, getPageTopOffset, isCleanProjectorMode, isFullBleedWidth, isMultiPageSpreadEnabledRef, isTvReceiverModeRef, liveTvSenderRef, outsidePanDragRef, pageWidth, panRef, paperTransformElRef, pinchStateRef, prevSpreadColsRef, pullToAddPageStateRef, scrollMomentumRafRef, setActivePageIndex, setPan, setZoom, simScrollAnimRef, syncActivePageFromPanYRef, totalDocumentHeightRef, triggerPageControlsVisibility, workspaceRef, zoomRef, PAGE_GAP })(...args),
     [
       pageWidth,
       activeNotebook.pages,
@@ -5636,14 +5641,41 @@ export default function App() {
     [activeNotebook]
   );
 
-  const stopPullToAddPageHold = useCallback(() => {
-    if (pullHoldIntervalRef.current) {
-      window.clearInterval(pullHoldIntervalRef.current);
-      pullHoldIntervalRef.current = null;
-    }
-    pullSideActiveRef.current = null;
-    setPullAddPageState(null);
-  }, []);
+  const insertPageAtIndexRef = useRef(insertPageAtIndex);
+  insertPageAtIndexRef.current = insertPageAtIndex;
+
+  const pullToAddPageController = useMemo(
+    () =>
+      createPullToAddPageController({
+        stateRef: pullToAddPageStateRef,
+        activeNotebookLiveRef,
+        applyPaperTransformDirect,
+        insertPageAtIndexRef,
+        isCleanProjectorMode,
+        isLightweightDocMode,
+        isMultiPageSpreadEnabledRef,
+        isTvReceiverModeRef,
+        outsidePanDragRef,
+        panRef,
+        pinchStateRef,
+        setPullAddPageState,
+        totalDocumentHeightRef,
+        workspaceRef,
+        zoomRef,
+        getMultiPageSpreadCols,
+      }),
+    [
+      applyPaperTransformDirect,
+      isCleanProjectorMode,
+      isLightweightDocMode,
+      getMultiPageSpreadCols,
+    ]
+  );
+
+  const stopPullToAddPageHold = useCallback(
+    (animateSnapBack = true) => pullToAddPageController.stopPullToAddPage(animateSnapBack),
+    [pullToAddPageController]
+  );
 
   const cancelScrollMomentum = useCallback(() => {
     if (scrollMomentumRafRef.current !== null) {
@@ -5660,12 +5692,8 @@ export default function App() {
   );
 
   const checkPullToAddPageHold = useCallback(
-    (_nextPanY: number) => {
-      if (pullSideActiveRef.current) {
-        stopPullToAddPageHold();
-      }
-    },
-    [stopPullToAddPageHold]
+    (params: BottomPullUpdateParams) => pullToAddPageController.updateBottomPull(params),
+    [pullToAddPageController]
   );
 
   // Rotate Page 90° Left or Right (rotates page orientation + all strokes, images, texts, tapes)

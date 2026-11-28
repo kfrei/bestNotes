@@ -1223,6 +1223,7 @@ export function createApplyPaperTransformDirect(fnCtx: createApplyPaperTransform
     paperTransformElRef,
     pinchStateRef,
     prevSpreadColsRef,
+    pullToAddPageStateRef,
     scrollMomentumRafRef,
     setActivePageIndex,
     setPan,
@@ -1290,7 +1291,8 @@ export function createApplyPaperTransformDirect(fnCtx: createApplyPaperTransform
       const scaledDocH = clampedZoom * effectiveDocH;
       const maxPanY = topHeaderAllowance;
       const minPanY = Math.min(maxPanY, wsHeight - scaledDocH - bottomFooterAllowance);
-      const clampedPanY = Math.max(minPanY, Math.min(maxPanY, nextPanY));
+      const bottomRubberBandPx = pullToAddPageStateRef?.current?.visualOverscrollPx || 0;
+      const clampedPanY = Math.max(minPanY - bottomRubberBandPx, Math.min(maxPanY, nextPanY));
 
       const prevPanY = panRef.current.y;
       const didScrollVertically = Math.abs(clampedPanY - prevPanY) > 0.5;

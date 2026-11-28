@@ -375,11 +375,19 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
           st.accumBoostY -
           st.paperOffsetY * (newZoom - st.initialZoom);
 
-        applyPaperTransformDirect(newZoom, nextPanX, nextPanY, false);
         if (Math.abs(newZoom - st.initialZoom) < 0.04) {
-          checkPullToAddPageHold(nextPanY);
+          const handledBottomPull = checkPullToAddPageHold({
+            mode: 'absolute',
+            rawNextPanY: nextPanY,
+            zoom: newZoom,
+            panX: nextPanX,
+          });
+          if (!handledBottomPull) {
+            applyPaperTransformDirect(newZoom, nextPanX, nextPanY, false);
+          }
         } else {
-          stopPullToAddPageHold();
+          stopPullToAddPageHold(false);
+          applyPaperTransformDirect(newZoom, nextPanX, nextPanY, false);
         }
         return;
       }
@@ -452,8 +460,16 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
 
           const nextPanX = panRef.current.x + stepDx;
           const nextPanY = panRef.current.y + stepDy * gain;
-          applyPaperTransformDirect(zoomRef.current, nextPanX, nextPanY, false);
-          checkPullToAddPageHold(nextPanY);
+          const handledBottomPull = checkPullToAddPageHold({
+            mode: 'delta',
+            rawNextPanY: nextPanY,
+            deltaY: stepDy,
+            zoom: zoomRef.current,
+            panX: nextPanX,
+          });
+          if (!handledBottomPull) {
+            applyPaperTransformDirect(zoomRef.current, nextPanX, nextPanY, false);
+          }
           return;
         }
       }
@@ -466,8 +482,9 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
       }
 
       const directTouches = getDirectFingerTouches(e.touches);
+      let hadBottomOverscroll = false;
       if (directTouches.length === 0) {
-        stopPullToAddPageHold();
+        hadBottomOverscroll = Boolean(stopPullToAddPageHold(true));
         if (fingerEmptyTapTrackRef.current) {
           const mod = fingerEmptyTapTrackRef.current;
           fingerEmptyTapTrackRef.current = null;
@@ -568,9 +585,13 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
         const drag = outsidePanDragRef.current;
         outsidePanDragRef.current = null;
         triggerPageControlsVisibility();
-        if (performance.now() - drag.lastMoveTime < 120 && Math.abs(drag.velocityY) > 0.14) {
+        if (
+          !hadBottomOverscroll &&
+          performance.now() - drag.lastMoveTime < 120 &&
+          Math.abs(drag.velocityY) > 0.14
+        ) {
           startScrollMomentum(drag.velocityY);
-        } else {
+        } else if (!hadBottomOverscroll) {
           setPan({ ...panRef.current });
           syncActivePageFromPanY(panRef.current.y);
         }
@@ -623,12 +644,13 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
           triggerPageControlsVisibility();
           setZoom(zoomRef.current);
           if (
+            !hadBottomOverscroll &&
             performance.now() - st.lastMoveTime < 120 &&
             Math.abs(st.velocityY) > 0.14 &&
             Math.abs(zoomRef.current - st.initialZoom) < 0.08
           ) {
             startScrollMomentum(st.velocityY);
-          } else {
+          } else if (!hadBottomOverscroll) {
             setPan({ ...panRef.current });
             syncActivePageFromPanY(panRef.current.y);
           }
@@ -683,6 +705,7 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
     ws.addEventListener('wheel', onWheel, { passive: false });
 
     return () => {
+      stopPullToAddPageHold(false);
       ws.removeEventListener('touchstart', onTouchStart);
       ws.removeEventListener('touchmove', onTouchMove);
       ws.removeEventListener('touchend', onTouchEnd);

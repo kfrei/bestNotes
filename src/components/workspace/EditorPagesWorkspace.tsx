@@ -4046,26 +4046,74 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                 );
               })}
 
-              {/* GOODNOTES PULL-TO-ADD-PAGE PEEK BELOW LAST PAGE */}
-              {pullAddPageState?.side === 'bottom' && (
-                <div
-                  style={{ width: pageWidth, height: 150, bottom: -168 }}
-                  className="absolute left-0 rounded-t-xl bg-[#fffdf7] border-2 border-dashed border-[#234978] shadow-lg flex flex-col items-center justify-start pt-4 pointer-events-none z-30"
-                >
-                  <div className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#234978] text-white text-xs font-bold shadow">
-                    <Plus className="w-4 h-4" />
-                    <span>
-                      Κράτα για προσθήκη Νέας Σελίδας παρακάτω ({pullAddPageState.progress}%)
-                    </span>
-                  </div>
-                  <div className="w-48 h-1.5 bg-slate-200 rounded-full mt-2 overflow-hidden">
+              {/* GOODNOTES-STYLE MAGNETIC PULL-TO-ADD-PAGE PEEK BELOW LAST PAGE */}
+              {pullAddPageState?.side === 'bottom' && (() => {
+                const pct = Math.max(0, Math.min(100, pullAddPageState.progress || 0));
+                const isArmed = Boolean(pullAddPageState.armed);
+                const ringR = 15;
+                const ringC = 2 * Math.PI * ringR;
+                const ringOffset = ringC * (1 - pct / 100);
+                return (
+                  <div
+                    style={{ width: pageWidth, height: 112, bottom: -124 }}
+                    className="absolute left-0 flex flex-col items-center justify-start pt-3 pointer-events-none z-30"
+                  >
                     <div
-                      className="h-full bg-emerald-500 transition-all duration-75"
-                      style={{ width: `${pullAddPageState.progress}%` }}
-                    />
+                      className={`ipados-liquid-glass flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-[#fdfbf7]/92 backdrop-blur-2xl border shadow-xl transition-colors duration-150 ${
+                        isArmed
+                          ? 'border-[#234978]/50 ring-2 ring-[#234978]/15'
+                          : 'border-[#dfd8cb]'
+                      }`}
+                    >
+                      <div className="relative w-9 h-9 flex items-center justify-center shrink-0">
+                        <svg className="w-9 h-9 -rotate-90" viewBox="0 0 36 36">
+                          <circle
+                            cx="18"
+                            cy="18"
+                            r={ringR}
+                            fill="none"
+                            stroke="#e5dfd3"
+                            strokeWidth="3"
+                          />
+                          <circle
+                            cx="18"
+                            cy="18"
+                            r={ringR}
+                            fill="none"
+                            stroke={pct >= 92 ? '#059669' : '#234978'}
+                            strokeWidth="3"
+                            strokeLinecap="round"
+                            strokeDasharray={ringC}
+                            strokeDashoffset={ringOffset}
+                          />
+                        </svg>
+                        <Magnet
+                          className={`w-4 h-4 absolute transition-transform duration-150 ${
+                            isArmed ? 'text-[#234978] scale-110' : 'text-[#5c5346]'
+                          }`}
+                        />
+                      </div>
+                      <div className="flex flex-col min-w-[185px]">
+                        <span className="text-[12px] font-bold text-[#1b2a4a] leading-tight">
+                          {isArmed
+                            ? `Νέα Σελίδα · ${pct}%`
+                            : 'Τράβηξε & κράτα για Νέα Σελίδα'}
+                        </span>
+                        <div className="w-full h-1.5 bg-[#e8e2d6] rounded-full mt-1.5 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full ${
+                              pct >= 92
+                                ? 'bg-emerald-500'
+                                : 'bg-gradient-to-r from-[#234978] to-[#3b6ea5]'
+                            }`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
             </div>
 
             {/* Goodnotes Fast Right-Edge Page Scrubber for Multi-Page PDFs (5+ pages) */}
