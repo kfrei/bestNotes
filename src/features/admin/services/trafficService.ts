@@ -393,10 +393,21 @@ export function exportOcrToCsv(traffic: DailyTrafficStats[]): void {
   URL.revokeObjectURL(url);
 }
 
+import { trackFeatureUse } from '../../../utils/featureUsageTracker';
+
 /**
  * Clean decoupled facade to track an AI action from anywhere in the app
  */
 export function trackAiAction(kind: AiActionKind, user?: { email?: string | null } | null): void {
+  trackFeatureUse(
+    kind === 'text'
+      ? 'ocr_text'
+      : kind === 'math'
+        ? 'ocr_math'
+        : kind === 'chem'
+          ? 'ocr_chem'
+          : 'ai_animate_open'
+  );
   const adminEmail = 'freiderikoskostas@gmail.com';
   void recordOcrUsage(kind, {
     isGuest: !user,

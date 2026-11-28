@@ -163,6 +163,58 @@ const LazyAuthModal = React.lazy(() =>
 const LazyAdminPortal = React.lazy(() =>
   import('./features/admin/AdminPortal').then((m) => ({ default: m.AdminPortal }))
 );
+const LazyGravityControlPanel = React.lazy(() =>
+  import('./simulations/modules/gravity/GravityControlPanel').then((m) => ({
+    default: m.GravityControlPanel,
+  }))
+);
+const LazyCircuitControlPanel = React.lazy(() =>
+  import('./simulations/modules/circuits/CircuitControlPanel').then((m) => ({
+    default: m.CircuitControlPanel,
+  }))
+);
+const LazyHeatControlPanel = React.lazy(() =>
+  import('./simulations/modules/heat/HeatControlPanel').then((m) => ({
+    default: m.HeatControlPanel,
+  }))
+);
+const LazyHeatLiquidConfigModal = React.lazy(() =>
+  import('./simulations/modules/heat/HeatLiquidConfigModal').then((m) => ({
+    default: m.HeatLiquidConfigModal,
+  }))
+);
+const LazyHeatGraphChoiceModal = React.lazy(() =>
+  import('./simulations/modules/heat/HeatGraphChoiceModal').then((m) => ({
+    default: m.HeatGraphChoiceModal,
+  }))
+);
+const LazyPageSettingsModal = React.lazy(() =>
+  import('./components/modals/PageSettingsModal').then((m) => ({ default: m.PageSettingsModal }))
+);
+const LazyPeriodicTableWindow = React.lazy(() =>
+  import('./components/panels/PeriodicTableWindow').then((m) => ({
+    default: m.PeriodicTableWindow,
+  }))
+);
+const LazyLayersFloatingPanel = React.lazy(() =>
+  import('./components/panels/LayersFloatingPanel').then((m) => ({
+    default: m.LayersFloatingPanel,
+  }))
+);
+const LazyPageThumbnailsModal = React.lazy(() =>
+  import('./components/modals/PageThumbnailsModal').then((m) => ({
+    default: m.PageThumbnailsModal,
+  }))
+);
+const LazyMathLatexModal = React.lazy(() =>
+  import('./components/modals/MathLatexModal').then((m) => ({ default: m.MathLatexModal }))
+);
+const LazyAiAnimateStudioModal = React.lazy(() =>
+  import('./components/modals/AiAnimateStudioModal').then((m) => ({
+    default: m.AiAnimateStudioModal,
+  }))
+);
+import { trackFeatureUse } from './utils/featureUsageTracker';
 import {
   Notebook,
   CustomFolderMeta,
@@ -296,9 +348,6 @@ import {
   StopwatchWidget,
   FullscreenLaserCanvas,
   useHeatSimulation,
-  HeatControlPanel,
-  HeatLiquidConfigModal,
-  HeatGraphChoiceModal,
   renderHeatSimulation,
   evictHeatSimCaches,
   isHeatSimulationVisuallyActive,
@@ -319,7 +368,6 @@ import {
   autoAlignAndConnectCircuit,
   convertCircuitComponents,
   analyzeCircuitForSimulation,
-  CircuitControlPanel,
   getValidCircuitSims,
   getAllNotebookCircuitSims as getAllNotebookCircuitSimsHelper,
   getActiveCircuitSim,
@@ -420,7 +468,6 @@ import {
   NativeShareSheetModal,
   WaveDiagramChoiceModal,
 } from './components/modals';
-import { PageSettingsModal } from './components/modals/PageSettingsModal';
 import { ToastHost, emitStatusBanner, emitToast } from './components/ToastHost';
 import { RulerOverlay, type PageRulerState } from './components/canvas/RulerOverlay';
 import {
@@ -482,7 +529,6 @@ import {
   renderGravityOverlay,
   stepGravityScene,
 } from './simulations/modules/gravity/GravityLabEngine';
-import { GravityControlPanel } from './simulations/modules/gravity/GravityControlPanel';
 import {
   drawExtruded3DStroke,
   hasExtrude3D,
@@ -521,11 +567,6 @@ import {
   scoreMindMapItemSearch,
 } from './utils/greekSearchHelpers';
 import { AiAnimatedImageOverlay } from './components/canvas/AiAnimatedImageOverlay';
-import { PeriodicTableWindow } from './components/panels/PeriodicTableWindow';
-import { LayersFloatingPanel } from './components/panels/LayersFloatingPanel';
-import { PageThumbnailsModal } from './components/modals/PageThumbnailsModal';
-import { MathLatexModal } from './components/modals/MathLatexModal';
-import { AiAnimateStudioModal } from './components/modals/AiAnimateStudioModal';
 
 // Local-First Storage, IndexedDB, and Firestore Sync (sourced from src/services/storage)
 
@@ -52331,6 +52372,7 @@ export default function App() {
           setSelectedReactionSimId(null);
           lastNonEraserToolRef.current = 'pen';
           setActiveTool('eraser');
+          trackFeatureUse('double_tap_eraser');
           showToast('🧹 Διπλό Tap σε κενό: Εναλλαγή σε Σβήστρα!');
           return;
         }
@@ -52488,10 +52530,12 @@ export default function App() {
           );
         }
         if (activeTool === 'eraser') {
+          trackFeatureUse('double_tap_eraser');
           const nextTool = lastNonEraserToolRef.current || 'pen';
           setActiveTool(nextTool);
           showToast('✏️ Διπλό Tap σε κενό: Εναλλαγή σε Μολύβι!');
         } else {
+          trackFeatureUse('double_tap_eraser');
           lastNonEraserToolRef.current = activeTool;
           setActiveTool('eraser');
           showToast('🧹 Διπλό Tap σε κενό: Εναλλαγή σε Σβήστρα!');
@@ -55926,6 +55970,7 @@ export default function App() {
             overrideLassoTextIds: prev.prevLassoTextIds,
             overrideActiveNodeId: prev.prevActiveNodeId,
           });
+          trackFeatureUse('color_shortcut_CC');
           showToast('🔵 Μπλε — CC / ΨΨ');
           return;
         }
@@ -56036,6 +56081,7 @@ export default function App() {
             overrideLassoTextIds: prev.prevLassoTextIds,
             overrideActiveNodeId: prev.prevActiveNodeId,
           });
+          trackFeatureUse('color_shortcut_BB');
           showToast('⚫ Μαύρο — BB / ΒΒ');
           return;
         }
@@ -56075,6 +56121,7 @@ export default function App() {
             overrideLassoTextIds: prev.prevLassoTextIds,
             overrideActiveNodeId: prev.prevActiveNodeId,
           });
+          trackFeatureUse('color_shortcut_GG');
           showToast('🟢 Πράσινο — GG / ΓΓ');
           return;
         }
@@ -56145,6 +56192,7 @@ export default function App() {
             toggleRuler();
           }
           applyColorToSelection('#dc2626');
+          trackFeatureUse('color_shortcut_RR');
           showToast('🔴 Κόκκινο — RR / ΡΡ');
           return;
         }
@@ -56169,6 +56217,99 @@ export default function App() {
         return;
       }
   };
+
+  // Daily Feature Usage Log — Rising-Edge Tracker (LocalStorage only, 0 Firestore writes, 0ms drawing impact)
+  const prevTrackedFlagsRef = useRef<{
+    viewMode: string;
+    showSimulationPanel: boolean;
+    simCategory: string;
+    showLiveTv: boolean;
+    showShapeLibraryPanel: boolean;
+    showLayersPanel: boolean;
+    showThumbnailsModal: boolean;
+    showMathModal: boolean;
+    showSettingsModal: boolean;
+    showPeriodicTableModal: boolean;
+    hasAiAnimate: boolean;
+    rulerVisible: boolean;
+  }>({
+    viewMode: '',
+    showSimulationPanel: false,
+    simCategory: '',
+    showLiveTv: false,
+    showShapeLibraryPanel: false,
+    showLayersPanel: false,
+    showThumbnailsModal: false,
+    showMathModal: false,
+    showSettingsModal: false,
+    showPeriodicTableModal: false,
+    hasAiAnimate: false,
+    rulerVisible: false,
+  });
+
+  useEffect(() => {
+    const prev = prevTrackedFlagsRef.current;
+    const isLiveTvActive = Boolean(showLiveTvMenu || isLiveTvBroadcasting);
+    const hasAiAnimate = Boolean(aiAnimateModal);
+    const rulerVisible = Boolean(rulerState.visible);
+    const simCatStr = simActiveCategory || '';
+
+    if (viewMode === 'library' && prev.viewMode !== 'library') {
+      trackFeatureUse('library_view');
+    }
+    if (showSimulationPanel && !prev.showSimulationPanel) {
+      trackFeatureUse('sim_panel_open');
+    }
+    if (
+      showSimulationPanel &&
+      simCatStr &&
+      (!prev.showSimulationPanel || simCatStr !== prev.simCategory)
+    ) {
+      if (simCatStr === 'circuits') trackFeatureUse('sim_circuits');
+      else if (simCatStr === 'heat') trackFeatureUse('sim_heat');
+      else if (simCatStr === 'gravity') trackFeatureUse('sim_gravity');
+      else if (simCatStr === 'atoms') trackFeatureUse('sim_atoms');
+      else trackFeatureUse('sim_mechanics');
+    }
+    if (isLiveTvActive && !prev.showLiveTv) trackFeatureUse('live_tv_open');
+    if (showShapeLibraryPanel && !prev.showShapeLibraryPanel) trackFeatureUse('shape_library_open');
+    if (showLayersPanel && !prev.showLayersPanel) trackFeatureUse('layers_panel');
+    if (showThumbnailsModal && !prev.showThumbnailsModal) trackFeatureUse('thumbnails_modal');
+    if (showMathModal && !prev.showMathModal) trackFeatureUse('math_latex_modal');
+    if (showSettingsModal && !prev.showSettingsModal) trackFeatureUse('page_settings_modal');
+    if (showPeriodicTableModal && !prev.showPeriodicTableModal) trackFeatureUse('periodic_table_open');
+    if (hasAiAnimate && !prev.hasAiAnimate) trackFeatureUse('ai_animate_open');
+    if (rulerVisible && !prev.rulerVisible) trackFeatureUse('ruler_toggle');
+
+    prevTrackedFlagsRef.current = {
+      viewMode,
+      showSimulationPanel,
+      simCategory: simCatStr,
+      showLiveTv: isLiveTvActive,
+      showShapeLibraryPanel,
+      showLayersPanel,
+      showThumbnailsModal,
+      showMathModal,
+      showSettingsModal,
+      showPeriodicTableModal,
+      hasAiAnimate,
+      rulerVisible,
+    };
+  }, [
+    viewMode,
+    showSimulationPanel,
+    simActiveCategory,
+    showLiveTvMenu,
+    isLiveTvBroadcasting,
+    showShapeLibraryPanel,
+    showLayersPanel,
+    showThumbnailsModal,
+    showMathModal,
+    showSettingsModal,
+    showPeriodicTableModal,
+    aiAnimateModal,
+    rulerState.visible,
+  ]);
 
   useEffect(() => {
     if (viewMode !== 'editor') return;
@@ -70439,8 +70580,9 @@ export default function App() {
                   </button>
                 </div>
 
+                <React.Suspense fallback={null}>
                 {simActiveCategory === 'gravity' ? (
-                  <GravityControlPanel
+                  <LazyGravityControlPanel
                     config={gravityConfig}
                     setConfig={setGravityConfig}
                     isRunning={isGravityRunning}
@@ -70470,7 +70612,7 @@ export default function App() {
                     onSetInitialSpeed={setGravityInitialSpeed}
                   />
                 ) : simActiveCategory === 'circuits' ? (
-                  <CircuitControlPanel
+                  <LazyCircuitControlPanel
                     activeNotebook={activeNotebook}
                     activePage={activePage}
                     otherNotebookSims={otherNotebookSims.circuits}
@@ -72702,7 +72844,7 @@ export default function App() {
                     );
                   })()
                 ) : simActiveCategory === 'heat' ? (
-                  <HeatControlPanel
+                  <LazyHeatControlPanel
                     sim={heatSim.activeHeatSim}
                     locationLabel={`📁 ${activeNotebook.folder || 'Γενικά'} / ${activeNotebook.title}`}
                     otherNotebookSims={otherNotebookSims.heat}
@@ -72767,6 +72909,7 @@ export default function App() {
                     }}
                   />
                 ) : null}
+                </React.Suspense>
               </div>
             )}
 
@@ -72851,41 +72994,49 @@ export default function App() {
               />
             )}
 
-            {/* Draggable & Corner-Resizable Periodic Table Floating Window */}
-            <PeriodicTableWindow
-              open={showPeriodicTableModal}
-              onClose={() => setShowPeriodicTableModal(false)}
-              activePage={activePage}
-              getActiveAtomSim={getActiveAtomSim}
-              assignPeriodicElementToAtomSim={assignPeriodicElementToAtomSim}
-              getStickyNavBottom={getStickyNavBottom}
-            />
+            {/* Draggable & Corner-Resizable Periodic Table Floating Window (Lazy-loaded on open) */}
+            {showPeriodicTableModal && (
+              <React.Suspense fallback={null}>
+                <LazyPeriodicTableWindow
+                  open={showPeriodicTableModal}
+                  onClose={() => setShowPeriodicTableModal(false)}
+                  activePage={activePage}
+                  getActiveAtomSim={getActiveAtomSim}
+                  assignPeriodicElementToAtomSim={assignPeriodicElementToAtomSim}
+                  getStickyNavBottom={getStickyNavBottom}
+                />
+              </React.Suspense>
+            )}
 
-            {/* Floating Layers Popover */}
-            <LayersFloatingPanel
-              open={showLayersPanel}
-              onClose={() => setShowLayersPanel(false)}
-              activePage={activePage}
-              activeLayerId={activeLayerId}
-              setActiveLayerId={setActiveLayerId}
-              copiedLayerClip={copiedLayerClip}
-              setCopiedLayerClip={setCopiedLayerClip}
-              internalClipboardRef={internalClipboardRef}
-              lastLassoEmptyTapPtRef={lastLassoEmptyTapPtRef}
-              selectedStrokeIds={selectedStrokeIds}
-              selectedImageId={selectedImageId}
-              selectedImageIds={selectedImageIds}
-              selectedLassoTextIds={selectedLassoTextIds}
-              selectedTextId={selectedTextId}
-              setSelectedStrokeIds={setSelectedStrokeIds}
-              setSelectedImageId={setSelectedImageId}
-              setActiveNodeStrokeId={setActiveNodeStrokeId}
-              getStickyNavBottom={getStickyNavBottom}
-              getNextPageZOrder={getNextPageZOrder}
-              updateActivePage={updateActivePage}
-              pasteFromInternalClipboard={pasteFromInternalClipboard}
-              showToast={showToast}
-            />
+            {/* Floating Layers Popover (Lazy-loaded on open) */}
+            {showLayersPanel && (
+              <React.Suspense fallback={null}>
+                <LazyLayersFloatingPanel
+                  open={showLayersPanel}
+                  onClose={() => setShowLayersPanel(false)}
+                  activePage={activePage}
+                  activeLayerId={activeLayerId}
+                  setActiveLayerId={setActiveLayerId}
+                  copiedLayerClip={copiedLayerClip}
+                  setCopiedLayerClip={setCopiedLayerClip}
+                  internalClipboardRef={internalClipboardRef}
+                  lastLassoEmptyTapPtRef={lastLassoEmptyTapPtRef}
+                  selectedStrokeIds={selectedStrokeIds}
+                  selectedImageId={selectedImageId}
+                  selectedImageIds={selectedImageIds}
+                  selectedLassoTextIds={selectedLassoTextIds}
+                  selectedTextId={selectedTextId}
+                  setSelectedStrokeIds={setSelectedStrokeIds}
+                  setSelectedImageId={setSelectedImageId}
+                  setActiveNodeStrokeId={setActiveNodeStrokeId}
+                  getStickyNavBottom={getStickyNavBottom}
+                  getNextPageZOrder={getNextPageZOrder}
+                  updateActivePage={updateActivePage}
+                  pasteFromInternalClipboard={pasteFromInternalClipboard}
+                  showToast={showToast}
+                />
+              </React.Suspense>
+            )}
 
             {/* WORD-STYLE CONTINUOUS MULTI-PAGE VERTICAL OR SIDE-BY-SIDE DOCUMENT STACK (WITH 2x RETINA 120HZ CANVASES) */}
             <div
@@ -76811,51 +76962,63 @@ export default function App() {
         </>
       )}
 
-      {/* MULTI-PAGE THUMBNAIL GRID VIEW (Virtualized 3 or 4 Columns × Scrollable Rows) */}
-      <PageThumbnailsModal
-        open={showThumbnailsModal}
-        onClose={() => setShowThumbnailsModal(false)}
-        activeNotebook={activeNotebook}
-        activePageIndex={activePageIndex}
-        thumbnailCols={thumbnailCols}
-        isLightweightDocMode={isLightweightDocMode}
-        scrollToPageIndex={scrollToPageIndex}
-        deletePageAtIndex={deletePageAtIndex}
-        resolvePageBackgroundUrl={resolvePageBackgroundUrl}
-        renderSvgPageTextsPreview={renderSvgPageTextsPreview}
-      />
+      {/* MULTI-PAGE THUMBNAIL GRID VIEW (Lazy-loaded on open) */}
+      {showThumbnailsModal && (
+        <React.Suspense fallback={null}>
+          <LazyPageThumbnailsModal
+            open={showThumbnailsModal}
+            onClose={() => setShowThumbnailsModal(false)}
+            activeNotebook={activeNotebook}
+            activePageIndex={activePageIndex}
+            thumbnailCols={thumbnailCols}
+            isLightweightDocMode={isLightweightDocMode}
+            scrollToPageIndex={scrollToPageIndex}
+            deletePageAtIndex={deletePageAtIndex}
+            resolvePageBackgroundUrl={resolvePageBackgroundUrl}
+            renderSvgPageTextsPreview={renderSvgPageTextsPreview}
+          />
+        </React.Suspense>
+      )}
 
-      {/* MATH / LATEX CONVERTER & OFFLINE CAS SOLVER MODAL */}
-      <MathLatexModal
-        open={showMathModal}
-        onClose={() => setShowMathModal(false)}
-        mathInput={mathInput}
-        setMathInput={setMathInput}
-        activePage={activePage}
-        activeLayerId={activeLayerId}
-        selectedTextId={selectedTextId}
-        strokeColor={strokeColor}
-        updateActivePage={updateActivePage}
-        setWaveDiagramPrompt={setWaveDiagramPrompt}
-        animateAndCommitMathGraph={animateAndCommitMathGraph}
-        showToast={showToast}
-      />
+      {/* MATH / LATEX CONVERTER & OFFLINE CAS SOLVER MODAL (Lazy-loaded on open) */}
+      {showMathModal && (
+        <React.Suspense fallback={null}>
+          <LazyMathLatexModal
+            open={showMathModal}
+            onClose={() => setShowMathModal(false)}
+            mathInput={mathInput}
+            setMathInput={setMathInput}
+            activePage={activePage}
+            activeLayerId={activeLayerId}
+            selectedTextId={selectedTextId}
+            strokeColor={strokeColor}
+            updateActivePage={updateActivePage}
+            setWaveDiagramPrompt={setWaveDiagramPrompt}
+            animateAndCommitMathGraph={animateAndCommitMathGraph}
+            showToast={showToast}
+          />
+        </React.Suspense>
+      )}
 
-      {/* SETTINGS MODAL (Memoized standalone component) */}
-      <PageSettingsModal
-        open={showSettingsModal}
-        onClose={() => setShowSettingsModal(false)}
-        activePage={activePage}
-        updateActivePage={updateActivePage}
-        onRotatePage={handleRotatePage}
-        holdToSnapEnabled={holdToSnapEnabled}
-        onChangeHoldToSnap={setHoldToSnapEnabled}
-        scribbleToEraseEnabled={scribbleToEraseEnabled}
-        onChangeScribbleToErase={setScribbleToEraseEnabled}
-        doubleTapEmptyEraserEnabled={doubleTapEmptyEraserEnabled}
-        onChangeDoubleTapEmptyEraser={setDoubleTapEmptyEraserEnabled}
-        bezierNodesIcon={<BezierNodesIcon className="w-3.5 h-3.5 text-[#64748b] shrink-0" />}
-      />
+      {/* SETTINGS MODAL (Lazy-loaded on open) */}
+      {showSettingsModal && (
+        <React.Suspense fallback={null}>
+          <LazyPageSettingsModal
+            open={showSettingsModal}
+            onClose={() => setShowSettingsModal(false)}
+            activePage={activePage}
+            updateActivePage={updateActivePage}
+            onRotatePage={handleRotatePage}
+            holdToSnapEnabled={holdToSnapEnabled}
+            onChangeHoldToSnap={setHoldToSnapEnabled}
+            scribbleToEraseEnabled={scribbleToEraseEnabled}
+            onChangeScribbleToErase={setScribbleToEraseEnabled}
+            doubleTapEmptyEraserEnabled={doubleTapEmptyEraserEnabled}
+            onChangeDoubleTapEmptyEraser={setDoubleTapEmptyEraserEnabled}
+            bezierNodesIcon={<BezierNodesIcon className="w-3.5 h-3.5 text-[#64748b] shrink-0" />}
+          />
+        </React.Suspense>
+      )}
 
       {/* 1-Tap Instant Native Share Sheet Modal (if Safari transient activation expired during multi-page PDF creation) */}
       <NativeShareSheetModal
@@ -76871,20 +77034,24 @@ export default function App() {
         onClose={() => setWaveDiagramPrompt(null)}
       />
 
-      {/* AI ANIMATE STUDIO MODAL (Smart Sketch Animator with Vision & Audio) */}
-      <AiAnimateStudioModal
-        modal={aiAnimateModal}
-        setModal={setAiAnimateModal}
-        activePage={activePage}
-        activeLayerId={activeLayerId}
-        customGeminiKey={customGeminiKey}
-        currentUser={currentUser}
-        isAiUnavailable={isAiUnavailable}
-        consumeAiQuotaOrOpenModal={consumeAiQuotaOrOpenModal}
-        getNextPageZOrder={getNextPageZOrder}
-        updateActivePage={updateActivePage}
-        showToast={showToast}
-      />
+      {/* AI ANIMATE STUDIO MODAL (Lazy-loaded on open) */}
+      {aiAnimateModal && (
+        <React.Suspense fallback={null}>
+          <LazyAiAnimateStudioModal
+            modal={aiAnimateModal}
+            setModal={setAiAnimateModal}
+            activePage={activePage}
+            activeLayerId={activeLayerId}
+            customGeminiKey={customGeminiKey}
+            currentUser={currentUser}
+            isAiUnavailable={isAiUnavailable}
+            consumeAiQuotaOrOpenModal={consumeAiQuotaOrOpenModal}
+            getNextPageZOrder={getNextPageZOrder}
+            updateActivePage={updateActivePage}
+            showToast={showToast}
+          />
+        </React.Suspense>
+      )}
 
       {/* Global Fixed Download Menu (PDF & .bestnotes) for Editor Toolbar */}
       {shareMenuTarget &&
@@ -76952,28 +77119,36 @@ export default function App() {
         </React.Suspense>
       )}
 
-      {/* Heat Simulation Liquid Configuration Glass Modal */}
-      <HeatLiquidConfigModal
-        isOpen={Boolean(heatSim.editingContainer)}
-        container={heatSim.editingContainer}
-        onClose={() => heatSim.setEditingContainer(null)}
-        onSave={(updated) => {
-          heatSim.setEditingContainer(updated);
-          heatSim.updateActiveHeatSim((prev) => ({
-            ...prev,
-            objects: prev.objects.map((o) => (o.id === updated.id ? updated : o)),
-          }));
-          renderStaticSceneRef.current?.();
-        }}
-      />
+      {/* Heat Simulation Liquid Configuration Glass Modal (Lazy-loaded on open) */}
+      {Boolean(heatSim.editingContainer) && (
+        <React.Suspense fallback={null}>
+          <LazyHeatLiquidConfigModal
+            isOpen={Boolean(heatSim.editingContainer)}
+            container={heatSim.editingContainer}
+            onClose={() => heatSim.setEditingContainer(null)}
+            onSave={(updated) => {
+              heatSim.setEditingContainer(updated);
+              heatSim.updateActiveHeatSim((prev) => ({
+                ...prev,
+                objects: prev.objects.map((o) => (o.id === updated.id ? updated : o)),
+              }));
+              renderStaticSceneRef.current?.();
+            }}
+          />
+        </React.Suspense>
+      )}
 
-      {/* Heat Simulation Multi-Curve / New Graph Choice Glass Modal */}
-      <HeatGraphChoiceModal
-        isOpen={Boolean(heatSim.graphChoicePrompt?.isOpen)}
-        targetContainer={heatSim.graphChoicePrompt?.targetContainer || null}
-        onChoose={heatSim.handleGraphChoice}
-        onClose={heatSim.cancelGraphChoice}
-      />
+      {/* Heat Simulation Multi-Curve / New Graph Choice Glass Modal (Lazy-loaded on open) */}
+      {Boolean(heatSim.graphChoicePrompt?.isOpen) && (
+        <React.Suspense fallback={null}>
+          <LazyHeatGraphChoiceModal
+            isOpen={Boolean(heatSim.graphChoicePrompt?.isOpen)}
+            targetContainer={heatSim.graphChoicePrompt?.targetContainer || null}
+            onChoose={heatSim.handleGraphChoice}
+            onClose={heatSim.cancelGraphChoice}
+          />
+        </React.Suspense>
+      )}
 
       {/* Viewport-Level Global Red Laser Pointer Canvas (Active everywhere across entire browser, over all dashboards & modals) */}
       <FullscreenLaserCanvas

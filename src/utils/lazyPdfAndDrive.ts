@@ -5,6 +5,7 @@
  */
 import type { Notebook } from '../types/note';
 import type { PdfQualityMode } from './pdfAndImageImporter';
+import { trackFeatureUse } from './featureUsageTracker';
 
 export type { PdfQualityMode };
 
@@ -56,6 +57,7 @@ function loadPdfImporter(): Promise<PdfImporterModule> {
 export async function syncNotebookPdfToGoogleDrive(
   ...args: Parameters<DrivePdfModule['syncNotebookPdfToGoogleDrive']>
 ): ReturnType<DrivePdfModule['syncNotebookPdfToGoogleDrive']> {
+  trackFeatureUse('drive_sync');
   const m = await loadDrivePdf();
   return m.syncNotebookPdfToGoogleDrive(...args);
 }
@@ -81,6 +83,7 @@ export function clearDriveFolderResolutionCache(): void {
 export async function exportNotebookToPdfBlob(
   ...args: Parameters<DrivePdfModule['exportNotebookToPdfBlob']>
 ): ReturnType<DrivePdfModule['exportNotebookToPdfBlob']> {
+  trackFeatureUse('pdf_export');
   const m = await loadDrivePdf();
   return m.exportNotebookToPdfBlob(...args);
 }
@@ -95,6 +98,7 @@ export async function exportNotebookToLivePdfHtml(
 // --- GoodNotes & .bestnotes Parser ---
 
 export async function importGoodnotesFile(file: File): Promise<Notebook> {
+  trackFeatureUse('goodnotes_import');
   const m = await loadGoodnotes();
   return m.importGoodnotesFile(file);
 }
@@ -116,6 +120,7 @@ export async function createBestnotesFileBlob(
 export async function renderPdfFileToPages(
   ...args: Parameters<PdfImporterModule['renderPdfFileToPages']>
 ): ReturnType<PdfImporterModule['renderPdfFileToPages']> {
+  trackFeatureUse('pdf_import');
   const m = await loadPdfImporter();
   return m.renderPdfFileToPages(...args);
 }
@@ -123,6 +128,7 @@ export async function renderPdfFileToPages(
 export async function renderImageFileToPage(
   ...args: Parameters<PdfImporterModule['renderImageFileToPage']>
 ): ReturnType<PdfImporterModule['renderImageFileToPage']> {
+  trackFeatureUse('pdf_import');
   const m = await loadPdfImporter();
   return m.renderImageFileToPage(...args);
 }

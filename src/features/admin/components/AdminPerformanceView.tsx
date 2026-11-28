@@ -8,11 +8,31 @@ import {
   Layers,
   RotateCcw,
   ShieldCheck,
+  BarChart3,
+  Copy,
+  Check,
+  Trash2,
 } from 'lucide-react';
 import { getPerfSnapshot, resetPerfPeaks, type PerfSnapshot } from '../../../utils/perfTelemetry';
+import {
+  formatFeatureUsageMarkdown,
+  getFeatureUsageReport,
+  resetFeatureUsageLog,
+  type FeatureUsageReport,
+} from '../../../utils/featureUsageTracker';
 
 export const AdminPerformanceView: React.FC = () => {
   const [snap, setSnap] = useState<PerfSnapshot>(() => getPerfSnapshot(true));
+  const [usageWindowDays, setUsageWindowDays] = useState<7 | 14 | 30>(14);
+  const [usageFilter, setUsageFilter] = useState<'all' | 'used' | 'unused'>('all');
+  const [usageReport, setUsageReport] = useState<FeatureUsageReport>(() =>
+    getFeatureUsageReport(14)
+  );
+  const [copiedUsageMd, setCopiedUsageMd] = useState<boolean>(false);
+
+  useEffect(() => {
+    setUsageReport(getFeatureUsageReport(usageWindowDays));
+  }, [usageWindowDays]);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -225,6 +245,173 @@ export const AdminPerformanceView: React.FC = () => {
               </div>
             ))}
           </div>
+        </div>
+      </div>
+
+      {/* Local Rolling Feature Usage Log (7 / 14 / 30 days — 0 Firestore writes) */}
+      <div className="ipados-liquid-glass bg-[#fdfbf7]/90 backdrop-blur-2xl border border-white/85 rounded-3xl p-6 shadow-sm space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#eef3f8] border border-[#1b2a4a]/15 text-[#1b2a4a] text-xs font-extrabold">
+                <BarChart3 className="w-3.5 h-3.5" />
+                <span>Ημερήσιο Log Χρήσης (Τοπικό • 0 Firestore Writes)</span>
+              </span>
+              <span className="text-[11px] font-bold text-slate-500">
+                Έναρξη: {usageReport.startedAt} • Ενεργές μέρες: {usageReport.daysWithActivity} •
+                Σύνολο: {usageReport.totalEvents} ενέργειες
+              </span>
+            </div>
+            <h4 className="text-base font-extrabold text-[#1b2a4a]">
+              Ποιες λειτουργίες χρησιμοποιείς καθημερινά vs ποιες μένουν στο 0
+            </h4>
+            <p className="text-xs text-slate-500">
+              Μετά από 10–21 μέρες πραγματικής δουλειάς, πάτησε «Αντιγραφή Αναφοράς» για να δούμε
+              με σιγουριά τι αξίζει να παραμείνει άμεσο και τι μπορεί να κρυφτεί ή να αφαιρεθεί.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="inline-flex rounded-xl bg-white border border-[#dfd8cb] p-0.5 text-xs font-bold">
+              {([7, 14, 30] as const).map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setUsageWindowDays(d)}
+                  className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                    usageWindowDays === d
+                      ? 'bg-[#1b2a4a] text-white shadow-2xs'
+                      : 'text-slate-600 hover:text-[#1b2a4a]'
+                  }`}
+                >
+                  {d} ημ.
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(formatFeatureUsageMarkdown(usageWindowDays));
+                  setCopiedUsageMd(true);
+                  window.setTimeout(() => setCopiedUsageMd(false), 1800);
+                } catch {
+                  // ignore
+                }
+              }}
+              className="px-3 py-1.5 rounded-xl bg-[#1b2a4a] hover:bg-[#234978] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+            >
+              {copiedUsageMd ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copiedUsageMd ? 'Αντιγράφηκε!' : 'Αντιγραφή Αναφοράς'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                resetFeatureUsageLog();
+                setUsageReport(getFeatureUsageReport(usageWindowDays));
+              }}
+              className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-rose-50 border border-[#dfd8cb] text-slate-600 hover:text-rose-700 text-xs font-bold flex items-center gap-1 transition cursor-pointer"
+              title="Μηδενισμός τοπικού ιστορικού χρήσης"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Μηδενισμός</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Summary Filter Chips */}
+        <div className="flex items-center gap-2 flex-wrap text-xs font-bold">
+          <button
+            type="button"
+            onClick={() => setUsageFilter('all')}
+            className={`px-3 py-1.5 rounded-xl border transition cursor-pointer ${
+              usageFilter === 'all'
+                ? 'bg-[#1b2a4a] text-white border-[#1b2a4a]'
+                : 'bg-white text-slate-600 border-[#dfd8cb] hover:border-[#1b2a4a]/40'
+            }`}
+          >
+            Όλες ({usageReport.rows.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setUsageFilter('used')}
+            className={`px-3 py-1.5 rounded-xl border transition cursor-pointer ${
+              usageFilter === 'used'
+                ? 'bg-emerald-700 text-white border-emerald-700'
+                : 'bg-emerald-50/70 text-emerald-900 border-emerald-200 hover:bg-emerald-100/70'
+            }`}
+          >
+            Χρησιμοποιήθηκαν ({usageReport.usedCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setUsageFilter('unused')}
+            className={`px-3 py-1.5 rounded-xl border transition cursor-pointer ${
+              usageFilter === 'unused'
+                ? 'bg-slate-700 text-white border-slate-700'
+                : 'bg-slate-100/80 text-slate-700 border-slate-200 hover:bg-slate-200/70'
+            }`}
+          >
+            Μηδενική Χρήση / 0 ({usageReport.unusedCount})
+          </button>
+        </div>
+
+        {/* Feature Rows Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          {usageReport.rows
+            .filter((row) =>
+              usageFilter === 'all'
+                ? true
+                : usageFilter === 'used'
+                  ? row.totalCount > 0
+                  : row.totalCount === 0
+            )
+            .map((row) => {
+              const badgeCls =
+                row.tier === 'daily'
+                  ? 'bg-emerald-100 text-emerald-900 border-emerald-300/70'
+                  : row.tier === 'occasional'
+                    ? 'bg-amber-100/80 text-amber-900 border-amber-300/70'
+                    : 'bg-slate-100 text-slate-500 border-slate-200';
+              const badgeText =
+                row.tier === 'daily'
+                  ? 'Καθημερινή'
+                  : row.tier === 'occasional'
+                    ? 'Περιστασιακή'
+                    : '0 χρήσεις';
+              return (
+                <div
+                  key={row.id}
+                  className={`p-3 rounded-2xl border flex items-center justify-between gap-2 ${
+                    row.totalCount === 0
+                      ? 'bg-white/60 border-[#dfd8cb]/70 opacity-80'
+                      : 'bg-white border-[#dfd8cb] shadow-2xs'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-extrabold text-[#1b2a4a] truncate">
+                      {row.label}
+                    </div>
+                    <div className="text-[10px] text-slate-500 mt-0.5 truncate">
+                      {row.group}
+                      {row.lastUsedDate ? ` • Τελευταία: ${row.lastUsedDate}` : ''}
+                    </div>
+                  </div>
+                  <div className="flex flex-col items-end shrink-0 gap-0.5">
+                    <span className="text-sm font-black tabular-nums text-[#1b2a4a]">
+                      {row.totalCount}×
+                    </span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-md border text-[9.5px] font-bold ${badgeCls}`}
+                    >
+                      {row.totalCount > 0 ? `${row.activeDays} ημ. • ${badgeText}` : badgeText}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
         </div>
       </div>
     </div>
