@@ -4570,6 +4570,7 @@ export default function App() {
   const duplicateNotebookInLibraryRef = useRef<
     ((nb: Notebook, targetFolderOverride?: string) => void) | null
   >(null);
+  const confirmDeleteNotebookInLibraryRef = useRef<((nb: Notebook) => void) | null>(null);
   const [libraryTouchDrag, setLibraryTouchDrag] = useState<{
     nbId: string;
     title: string;
@@ -6304,14 +6305,21 @@ export default function App() {
         setLibraryTouchDrag(null);
 
         if (!cancelled && targetFolder !== null) {
-          const destFolder = targetFolder === '__ROOT__' ? '' : targetFolder;
-          if (isCopy) {
+          if (targetFolder === '__TRASH__') {
             const draggedNb = notebooksRef.current.find((n) => n.id === drag.nbId);
             if (draggedNb) {
-              duplicateNotebookInLibraryRef.current?.(draggedNb, destFolder);
+              confirmDeleteNotebookInLibraryRef.current?.(draggedNb);
             }
-          } else if (destFolder !== drag.sourceFolder) {
-            changeNotebookFolder(drag.nbId, destFolder);
+          } else {
+            const destFolder = targetFolder === '__ROOT__' ? '' : targetFolder;
+            if (isCopy) {
+              const draggedNb = notebooksRef.current.find((n) => n.id === drag.nbId);
+              if (draggedNb) {
+                duplicateNotebookInLibraryRef.current?.(draggedNb, destFolder);
+              }
+            } else if (destFolder !== drag.sourceFolder) {
+              changeNotebookFolder(drag.nbId, destFolder);
+            }
           }
         }
       }
@@ -61175,6 +61183,7 @@ export default function App() {
                 }
                 showToast(`🗑️ Μεταφέρθηκε στον Κάδο η σημείωση "${nb.title}".`);
               };
+              confirmDeleteNotebookInLibraryRef.current = confirmDeleteNotebook;
 
               const deleteFolderByName = (folderPathToDelete: string) => {
                 const normTarget = normalizeFolderPath(folderPathToDelete);
@@ -61493,6 +61502,33 @@ export default function App() {
                     <div className="flex gap-2 flex-wrap items-center">
                       <button
                         type="button"
+                        data-library-folder-drop="__TRASH__"
+                        onClick={() => setShowRecycleBinBar((v) => !v)}
+                        className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border text-[14px] font-semibold transition-all cursor-pointer ${
+                          dragOverFolderName === '__TRASH__'
+                            ? 'bg-rose-100 border-rose-500 text-rose-800 ring-2 ring-rose-500/80 scale-105 shadow-md'
+                            : draggingLibraryNbId
+                            ? 'bg-rose-50/90 border-dashed border-rose-400 text-rose-700 shadow-xs'
+                            : deletedCloudNotebooks.length > 0
+                            ? 'bg-rose-50 hover:bg-rose-100 border-rose-300 text-rose-700 shadow-2xs'
+                            : 'bg-white hover:bg-rose-50/60 border-slate-300/90 hover:border-rose-300 text-slate-600 hover:text-rose-700 shadow-2xs'
+                        }`}
+                        title="Κάδος Ανακύκλωσης (προσωρινός φάκελος — σύρε εδώ οποιοδήποτε αρχείο ή πάτησε για άνοιγμα)"
+                      >
+                        <Trash2
+                          className={`w-[17px] h-[17px] shrink-0 transition-transform ${
+                            dragOverFolderName === '__TRASH__' ? 'scale-110 text-rose-700' : ''
+                          }`}
+                        />
+                        <span>
+                          {deletedCloudNotebooks.length > 0
+                            ? `Κάδος (${deletedCloudNotebooks.length})`
+                            : 'Κάδος'}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() =>
                           setUpgradeModalContext({
                             reason: 'view_plans',
@@ -61591,29 +61627,23 @@ export default function App() {
                         <FolderPlus className="w-[17px] h-[17px] text-slate-600 stroke-[2]" />
                         <span>Νέος Φάκελος</span>
                       </button>
-
-                      {deletedCloudNotebooks.length > 0 && (
-                        <button
-                          onClick={() => setShowRecycleBinBar((v) => !v)}
-                          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-700 text-sm font-semibold shadow-xs cursor-pointer"
-                          title="Επαναφορά διαγραμμένων σημειώσεων από το Cloud"
-                        >
-                          <RotateCcw className="w-4 h-4" />
-                          <span>Κάδος ({deletedCloudNotebooks.length})</span>
-                        </button>
-                      )}
                     </div>
                   </div>
 
                   {/* Cloud Recycle Bin Recovery Bar */}
-                  {showRecycleBinBar && deletedCloudNotebooks.length > 0 && (
+                  {showRecycleBinBar && (
                     <div className="bg-white border border-rose-300 rounded-2xl p-3.5 shadow-md space-y-2">
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <span className="text-xs font-bold text-rose-700 flex items-center gap-1.5">
-                          <RotateCcw className="w-4 h-4" />
-                          <span>Διαγραμμένες Σημειώσεις στο Cloud (πάτησε Επαναφορά για ανάκτηση)</span>
+                          <Trash2 className="w-4 h-4" />
+                          <span>
+                            {deletedCloudNotebooks.length > 0
+                              ? 'Κάδος — Διαγραμμένες Σημειώσεις (πάτησε Επαναφορά για ανάκτηση)'
+                              : 'Ο Κάδος είναι άδειος — σύρε οποιαδήποτε σημείωση πάνω στο κουμπί «Κάδος» για μεταφορά'}
+                          </span>
                         </span>
                         <div className="flex items-center gap-2">
+                          {deletedCloudNotebooks.length > 0 && (
                           <button
                             onClick={() => {
                               const toPurge = [...deletedCloudNotebooks];
@@ -61656,6 +61686,7 @@ export default function App() {
                             <Trash2 className="w-3.5 h-3.5" />
                             <span>Άδειασμα Κάδου</span>
                           </button>
+                          )}
                           <button
                             onClick={() => setShowRecycleBinBar(false)}
                             className="p-1 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer"
@@ -63966,16 +63997,19 @@ export default function App() {
 
                   {/* Floating Ghost Card while Dragging a Notebook in Library (always above Sidebar & Main Pane) */}
                   {libraryTouchDrag && (() => {
+                    const isTrashDrop = dragOverFolderName === '__TRASH__';
                     const resolvedDropDest =
                       dragOverFolderName === '__ROOT__' ? '' : dragOverFolderName || '';
                     const isMeaningfulDrop =
-                      dragOverFolderName !== null &&
-                      (libraryTouchDrag.isCopyMode ||
-                        resolvedDropDest !== libraryTouchDrag.sourceFolder);
-                    const destDisplayName =
-                      dragOverFolderName === '__ROOT__'
-                        ? 'Βιβλιοθήκη'
-                        : dragOverFolderName || '';
+                      isTrashDrop ||
+                      (dragOverFolderName !== null &&
+                        (libraryTouchDrag.isCopyMode ||
+                          resolvedDropDest !== libraryTouchDrag.sourceFolder));
+                    const destDisplayName = isTrashDrop
+                      ? 'Κάδος'
+                      : dragOverFolderName === '__ROOT__'
+                      ? 'Βιβλιοθήκη'
+                      : dragOverFolderName || '';
                     const ghostSpineColor = libraryTouchDrag.sourceFolder
                       ? folderMap.get(libraryTouchDrag.sourceFolder)?.color || '#f59e0b'
                       : libraryTouchDrag.coverColor || '#234978';
@@ -63990,33 +64024,45 @@ export default function App() {
                       >
                         <div
                           className={`w-28 h-36 rounded-r-xl rounded-l-md bg-[#fffdf7] border-2 shadow-2xl relative overflow-hidden flex flex-col items-center justify-center px-2 text-center opacity-95 scale-105 ${
-                            libraryTouchDrag.isCopyMode ? 'border-sky-600' : 'border-[#234978]'
+                            isTrashDrop
+                              ? 'border-rose-500'
+                              : libraryTouchDrag.isCopyMode
+                              ? 'border-sky-600'
+                              : 'border-[#234978]'
                           }`}
                         >
                           <div
                             className="absolute left-0 top-0 bottom-0 w-2.5"
-                            style={{ backgroundColor: ghostSpineColor }}
+                            style={{ backgroundColor: isTrashDrop ? '#e11d48' : ghostSpineColor }}
                           />
-                          {libraryTouchDrag.isCopyMode && (
+                          {!isTrashDrop && libraryTouchDrag.isCopyMode && (
                             <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-sky-600 text-white text-xs font-extrabold flex items-center justify-center shadow-sm">
                               +
                             </span>
                           )}
-                          <FileText className="w-7 h-7 text-[#234978] mb-1.5 ml-1" />
+                          <FileText
+                            className={`w-7 h-7 mb-1.5 ml-1 ${
+                              isTrashDrop ? 'text-rose-600' : 'text-[#234978]'
+                            }`}
+                          />
                           <span className="text-[11px] font-bold text-[#1b2a4a] line-clamp-2 ml-1">
                             {libraryTouchDrag.title}
                           </span>
                         </div>
                         <div
                           className={`mt-1.5 px-3 py-1 rounded-full text-[11px] font-bold shadow-lg whitespace-nowrap ${
-                            libraryTouchDrag.isCopyMode
+                            isTrashDrop
+                              ? 'bg-rose-600 text-white ring-2 ring-white'
+                              : libraryTouchDrag.isCopyMode
                               ? 'bg-sky-600 text-white ring-2 ring-white'
                               : isMeaningfulDrop
                               ? 'bg-emerald-600 text-white ring-2 ring-white'
                               : 'bg-[#1b2a4a]/92 text-white'
                           }`}
                         >
-                          {libraryTouchDrag.isCopyMode
+                          {isTrashDrop
+                            ? '🗑️ Μεταφορά στον Κάδο'
+                            : libraryTouchDrag.isCopyMode
                             ? dragOverFolderName
                               ? `➕ Αντιγραφή σε «${destDisplayName}»`
                               : '➕ Αντιγραφή (σύρε σε φάκελο)'
