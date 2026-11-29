@@ -1590,6 +1590,14 @@ export default function App() {
     };
   } | null>(null);
   const simCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [simCanvasMountVersion, setSimCanvasMountVersion] = useState(0);
+  const handleSimCanvasRef = useCallback((el: HTMLCanvasElement | null) => {
+    const prev = simCanvasRef.current;
+    simCanvasRef.current = el;
+    if (el && el !== prev) {
+      setSimCanvasMountVersion((v) => v + 1);
+    }
+  }, []);
   const [simPanelPos, setSimPanelPos] = useState<{ x: number; y: number }>(() => {
     try {
       const savedPos = localStorage.getItem('bestnotes_sim_panel_pos');
@@ -6835,6 +6843,7 @@ export default function App() {
     activeChemCorrection,
     selectedReactionSimId,
     selectedSpringGraphKey,
+    simCanvasMountVersion,
   ]);
 
   useEffect(() => {
@@ -7742,7 +7751,7 @@ export default function App() {
     showPendulumStopwatch, showPeriodicTableModal, showPixelSizeDropdown, showSettingsModal,
     showShapeLibraryPanel, showSimulationPanel, showThumbnailsModal, showToast, showToolSubBar,
     showUserDropdown, showWidthPopover, showcaseFolderName, showcaseFolderNameRef,
-    showcaseMasterNotebooksRef, simActiveCategory, simCanvasRef, simCircuitSwitchClosed,
+    showcaseMasterNotebooksRef, simActiveCategory, handleSimCanvasRef, simCanvasRef, simCircuitSwitchClosed,
     simFlowDirection, simPanelDragRef, simPanelPos, simShowDarkWireTrack, simShowElectrons,
     simSpeedMultiplier, snappedCurrentStrokeRef, springSimElapsedRef, springSimLastFrameTimeRef,
     squeezePalettePos, startLibraryNotebookPointerDrag, startRenamingNotebook, staticCanvasMapRef,

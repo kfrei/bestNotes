@@ -174,7 +174,7 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
     setTextFontSize,
     setTextShadow,
     showToast,
-    simCanvasRef,
+    handleSimCanvasRef,
     squeezePalettePos,
     staticCanvasMapRef,
     staticCanvasRef,
@@ -586,9 +586,7 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                     {/* Layer 1.5: 60fps/120fps Interactive Physics & Circuit Simulation Overlay Canvas — mounted ONLY when page has simulations or Sim panel is open (saves 20.13 MB VRAM on plain pages!) */}
                     {isCurrentActive && hasAnySimOverlayOnActivePage && (
                       <canvas
-                        ref={(el) => {
-                          simCanvasRef.current = el;
-                        }}
+                        ref={handleSimCanvasRef}
                         width={pW * CANVAS_DPR}
                         height={pH * CANVAS_DPR}
                         style={{ width: pW, height: pH }}
