@@ -6,9 +6,7 @@ import {
   FileText,
   Globe,
   Link2,
-  Pause,
   Pencil,
-  Play,
   RefreshCw,
   RotateCcw,
   Ruler,
@@ -26,11 +24,9 @@ export interface StudentLivePdfHeaderProps {
   totalPages: number;
   zoom: number;
   rulerVisible: boolean;
-  anySimPlaying: boolean;
   /** True when an external student opened `?live=<slug>` (hides Teacher Preview capsule). */
   isExternalStudentViewer: boolean;
   isPublishingLink: boolean;
-  onTogglePlayAll: () => void;
   onResetSandbox: () => void;
   onToggleRuler: () => void;
   onChangePage: (nextIdx: number) => void;
@@ -46,14 +42,13 @@ export interface StudentLivePdfHeaderProps {
 
 export const StudentLivePdfHeader: React.FC<StudentLivePdfHeaderProps> = ({
   notebook,
+  activePage,
   activePageIndex,
   totalPages,
   zoom,
   rulerVisible,
-  anySimPlaying,
   isExternalStudentViewer,
   isPublishingLink,
-  onTogglePlayAll,
   onResetSandbox,
   onToggleRuler,
   onChangePage,
@@ -67,6 +62,12 @@ export const StudentLivePdfHeader: React.FC<StudentLivePdfHeaderProps> = ({
   onExitTeacherPreview,
 }) => {
   const isPublished = isNotebookPublishedAsLivePdf(notebook);
+  const showRulerButton = !(
+    (activePage.circuitSims?.length || 0) > 0 &&
+    (activePage.springSims?.length || 0) === 0 &&
+    (activePage.forceSims?.length || 0) === 0 &&
+    !activePage.ruler?.visible
+  );
 
   return (
     <>
@@ -99,25 +100,6 @@ export const StudentLivePdfHeader: React.FC<StudentLivePdfHeaderProps> = ({
 
         {/* Right: Pure Student Interactive Controls (Zero Drawing/Destructive Tools!) */}
         <div className="flex items-center gap-1.5 shrink-0">
-          {/* Play / Pause All Simulations */}
-          <button
-            type="button"
-            onClick={onTogglePlayAll}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
-              anySimPlaying
-                ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs'
-                : 'bg-[#263961] hover:bg-[#31487a] text-sky-100 hover:text-white border border-white/15'
-            }`}
-            title="Εκκίνηση / Παύση όλων των προσομοιώσεων της σελίδας"
-          >
-            {anySimPlaying ? (
-              <Pause className="w-3.5 h-3.5 shrink-0" />
-            ) : (
-              <Play className="w-3.5 h-3.5 shrink-0" />
-            )}
-            <span>{anySimPlaying ? 'Παύση' : 'Play'}</span>
-          </button>
-
           {/* 1-Click Reset Student Sandbox */}
           <button
             type="button"
@@ -129,20 +111,22 @@ export const StudentLivePdfHeader: React.FC<StudentLivePdfHeaderProps> = ({
             <span className="hidden sm:inline">Επαναφορά</span>
           </button>
 
-          {/* Interactive Draggable Ruler Toggle */}
-          <button
-            type="button"
-            onClick={onToggleRuler}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
-              rulerVisible
-                ? 'bg-sky-600 text-white shadow-xs'
-                : 'bg-[#263961] hover:bg-[#31487a] text-sky-100 hover:text-white border border-white/15'
-            }`}
-            title="Εμφάνιση / Απόκρυψη διαδραστικού Χάρακα μέτρησης (cm / mm)"
-          >
-            <Ruler className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden md:inline">Χάρακας</span>
-          </button>
+          {/* Interactive Draggable Ruler Toggle (hidden on pure electrical circuit pages) */}
+          {showRulerButton && (
+            <button
+              type="button"
+              onClick={onToggleRuler}
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                rulerVisible
+                  ? 'bg-sky-600 text-white shadow-xs'
+                  : 'bg-[#263961] hover:bg-[#31487a] text-sky-100 hover:text-white border border-white/15'
+              }`}
+              title="Εμφάνιση / Απόκρυψη διαδραστικού Χάρακα μέτρησης (cm / mm)"
+            >
+              <Ruler className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden md:inline">Χάρακας</span>
+            </button>
+          )}
 
           {/* Multi-Page Navigation */}
           {totalPages > 1 && (

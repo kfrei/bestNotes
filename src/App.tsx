@@ -7464,11 +7464,9 @@ export default function App() {
   const selectedImgObj = activePage.images?.find((im) => im.id === selectedImageId);
 
   const {
-    anyLivePdfSimPlaying,
     enterStudentLivePdfView,
     exitTeacherLivePdfPreview,
     handlePublishAndCopyLivePdfLink,
-    handleToggleLivePdfPlayAll,
     handleUnpublishLivePdfLink,
     isExternalStudentViewer,
     isLoadingExternalLivePdf,
@@ -7656,7 +7654,7 @@ export default function App() {
     handleMirrorSelected, handleOpenAiAnimateForSelection, handlePaste, handlePointerDown,
     handlePointerMove, handlePointerUp, handlePublishAndCopyLivePdfLink, handleRedo, handleRotatePage,
     handleSelectLibrarySort, handleShareNotebookPdf, handleStartCircuitCompletion,
-    handleSyncFolderTreeToGoogleDrive, handleToggleLivePdfPlayAll, handleToggleNodeBezier, handleUndo,
+    handleSyncFolderTreeToGoogleDrive, handleToggleNodeBezier, handleUndo,
     handleUngroupSelected, handleUnpublishLivePdfLink, handleZOrderSelected,
     hasAnySimOverlayOnActivePage, heatSim, heatSimLiveRef, heatSimSpeed, heatStopwatchElapsedMs,
     heatStopwatchLiveMsRef, heatStopwatchPos, heatStopwatchRunning, heatStopwatchWidth,
@@ -7799,10 +7797,8 @@ export default function App() {
             totalPages={activeNotebook.pages.length}
             zoom={zoom}
             rulerVisible={Boolean(rulerState.visible)}
-            anySimPlaying={anyLivePdfSimPlaying}
             isExternalStudentViewer={isExternalStudentViewer}
             isPublishingLink={isPublishingLivePdf}
-            onTogglePlayAll={handleToggleLivePdfPlayAll}
             onResetSandbox={resetStudentLivePdfSandbox}
             onToggleRuler={toggleRuler}
             onChangePage={(nextIdx) => scrollToPageIndex(nextIdx)}
