@@ -1247,7 +1247,8 @@ function drawPageSimulationsSnapshotForPdf(
   page: NotePage,
   options?: PdfExportOptions,
   skipCircuits = false,
-  skipForces = false
+  skipForces = false,
+  skipHooke = false
 ) {
   const visibleLayerIds = new Set(
     (page.layers || []).filter((l) => l.visible).map((l) => l.id)
@@ -1959,9 +1960,11 @@ function drawPageSimulationsSnapshotForPdf(
 
   // 2. Spring Simulations — Hooke's Law Table of Values & Elastic Deformation Diagram F_ελ(N) – Δl(cm)
   const springSims = page.springSims || [];
-  const hookeSim = springSims.find(
-    (sm) => Boolean(sm.showHookeCanvasTable) || Boolean(sm.graphs?.hooke?.visible)
-  );
+  const hookeSim = !skipHooke
+    ? springSims.find(
+        (sm) => Boolean(sm.showHookeCanvasTable) || Boolean(sm.graphs?.hooke?.visible)
+      )
+    : undefined;
   if (hookeSim) {
     const oneMmPx = 4.6;
     const w = getPageLogicalWidth(page);
@@ -4951,9 +4954,9 @@ export async function exportNotebookToLivePdfHtml(notebook: Notebook): Promise<B
       drawStrokeForPdf(ctx, st);
     }
 
-    // Render static Hooke tables/graphs and the Ruler (Χάρακας) if visible on the page
-    // Skip circuits and forceSims so static snapshots are never baked behind the animated Live PDF player
-    drawPageSimulationsSnapshotForPdf(ctx, page, undefined, true, true);
+    // Render static Ruler (Χάρακας) if visible on the page
+    // Skip circuits, forceSims and Hooke tables/graphs so they render 100% interactively in the standalone Live PDF player!
+    drawPageSimulationsSnapshotForPdf(ctx, page, undefined, true, true, true);
     drawRulerAndPointersForPdf(ctx, page);
 
     for (const tx of page.texts || []) {
@@ -4991,6 +4994,98 @@ export async function exportNotebookToLivePdfHtml(notebook: Notebook): Promise<B
       };
     });
 
+    // Precompute interactive Hooke's Law table & diagram layout for standalone .live.html player
+    const pageSpringSims = page.springSims || [];
+    const pageHookeSim = pageSpringSims.find(
+      (sm) => Boolean(sm.showHookeCanvasTable) || Boolean(sm.graphs?.hooke?.visible)
+    );
+    let hookeLiveData: any = null;
+    if (pageHookeSim) {
+      const oneMmPx = 4.6;
+      const getSpringLenPx = (sp: StrokeObject): number => {
+        if (sp.points.length >= 4) {
+          const sTerm = {
+            x: (sp.points[0].x + sp.points[3].x) / 2,
+            y: (sp.points[0].y + sp.points[3].y) / 2,
+          };
+          const eTerm = {
+            x: (sp.points[1].x + sp.points[2].x) / 2,
+            y: (sp.points[1].y + sp.points[2].y) / 2,
+          };
+          return Math.max(8, Math.hypot(eTerm.x - sTerm.x, eTerm.y - sTerm.y));
+        }
+        if (sp.points.length >= 2) {
+          const p0 = sp.points[0];
+          const p1 = sp.points[sp.points.length - 1];
+          return Math.max(8, Math.hypot(p1.x - p0.x, p1.y - p0.y));
+        }
+        return 92;
+      };
+      const getChainCnt = (rootWeightId: string): number => {
+        const visited = new Set<string>();
+        const queue = [rootWeightId];
+        while (queue.length > 0) {
+          const currId = queue.shift()!;
+          if (visited.has(currId)) continue;
+          const st = (page.strokes || []).find((s) => s.id === currId);
+          if (!st) continue;
+          visited.add(currId);
+          for (const s of page.strokes || []) {
+            if (s.attachedToWeightId === currId && !visited.has(s.id)) queue.push(s.id);
+          }
+        }
+        return visited.size;
+      };
+      const plottedSet = new Set<number>(pageHookeSim.hookePlottedWeights || []);
+      for (const sm of pageSpringSims) {
+        for (const pw of sm.hookePlottedWeights || []) plottedSet.add(pw);
+      }
+      const byW = new Map<number, { weightsCount: number; forceN: number; deltaLMm: number; plotted: boolean }>();
+      const allSpr = (page.strokes || []).filter((s) => s.shapeType === 'spring');
+      for (const sp of allSpr) {
+        const ptr = (page.strokes || []).find((s) => s.attachedToSpringId === sp.id && s.points.length >= 2);
+        if (!ptr) continue;
+        const spLen = getSpringLenPx(sp);
+        const sm = pageSpringSims.find((m) => m.eqSpringStrokeId === sp.id);
+        if (sm) {
+          const cnt = getChainCnt(sm.massStrokeId);
+          const dlMm = Math.round(Math.abs(spLen - sm.naturalLengthPx) / oneMmPx);
+          byW.set(cnt, { weightsCount: cnt, forceN: cnt * 1.0, deltaLMm: dlMm, plotted: plottedSet.has(cnt) });
+        } else {
+          byW.set(0, { weightsCount: 0, forceN: 0, deltaLMm: 0, plotted: plottedSet.has(0) });
+        }
+      }
+      const rows = Array.from(byW.values()).sort((a, b) => a.weightsCount - b.weightsCount || a.deltaLMm - b.deltaLMm);
+      const eqSp = (page.strokes || []).find((s) => s.id === pageHookeSim.eqSpringStrokeId) || allSpr[0];
+      const eqB = eqSp ? getStrokeBounds(eqSp) : { minX: 200, maxX: 260, minY: 80, maxY: 260 };
+      const hCfg = pageHookeSim.graphs?.hooke || { visible: false };
+      const defaultHookeW = 248;
+      const hW = Math.max(160, Math.min(520, hCfg.width || defaultHookeW));
+      const uiScale = Math.max(0.66, Math.min(1.24, hW / defaultHookeW));
+      const hPlotH = Math.max(70, Math.min(280, (hCfg.height || 62) * 2));
+      const defaultX = Math.min(Math.max(20, eqB.maxX + 56), logicalW - hW - 14);
+      const defaultY = Math.max(48, eqB.minY + 8);
+      const rawHx = hCfg.customMoved && hCfg.x !== undefined ? hCfg.x : defaultX;
+      const hx = Math.max(8, Math.min(logicalW - hW - 14, rawHx));
+      const hy = hCfg.customMoved && hCfg.y !== undefined ? hCfg.y : defaultY;
+      const lineDrawn =
+        Boolean(pageHookeSim.hookeLineDrawn) || pageSpringSims.some((sm) => Boolean(sm.hookeLineDrawn));
+      hookeLiveData = {
+        hx,
+        hy,
+        hW,
+        hPlotH,
+        uiScale,
+        showTable: Boolean(pageHookeSim.showHookeCanvasTable),
+        showDiagram: Boolean(pageHookeSim.graphs?.hooke?.visible),
+        lineDrawn,
+        initialLineDrawn: lineDrawn,
+        rows,
+        initialPlotted: rows.filter((r) => r.plotted).map((r) => r.weightsCount),
+        isDarkGrid: isDarkPaperColor(getEffectivePaperColor(page)),
+      };
+    }
+
     pagesPayload.push({
       id: page.id,
       title: page.title,
@@ -5000,6 +5095,7 @@ export async function exportNotebookToLivePdfHtml(notebook: Notebook): Promise<B
       strokes: page.strokes || [],
       circuitSims: page.circuitSims || [],
       springSims: page.springSims || [],
+      hookeData: hookeLiveData,
       forceSims: validForceSims,
       atomSims: enrichedAtomSims,
     });
@@ -5132,7 +5228,15 @@ const pageStates = PAGES.map((pg, pIdx) => {
     showChargeCloud: a.showChargeCloud !== false,
   }));
 
-  return { pg, cv, ctx: cv.getContext('2d'), circuits, springs, forces, atoms, hitButtons: [], dragTarget: null };
+  const hooke = pg.hookeData
+    ? {
+        ...pg.hookeData,
+        rows: (pg.hookeData.rows || []).map((r) => ({ ...r })),
+        pulseTarget: null,
+      }
+    : null;
+
+  return { pg, cv, ctx: cv.getContext('2d'), circuits, springs, hooke, forces, atoms, hitButtons: [], dragTarget: null };
 });
 
 function drawSimBorderAndHeader(ctx, x, y, w, h, title, isPlaying, simRef, hitButtons, extraBtns, hidePlayBtn) {
@@ -5389,7 +5493,78 @@ function tick(now) {
       }
     });
 
-    // 2. SPRINGS
+    // 2. SPRINGS & HOOKE'S LAW (Unified clean fieldset frame + Reset + Stop-to-equilibrium + Interactive Hooke Table & Diagram!)
+    if (st.springs.length > 0) {
+      let sMinX = Infinity, sMaxX = -Infinity, sMinY = Infinity, sMaxY = -Infinity;
+      const springAndWeightStrokes = (st.pg.strokes || []).filter(
+        (s) => s.shapeType === 'spring' || s.shapeType === 'hooked-weight'
+      );
+      const springStrokeCount = springAndWeightStrokes.filter((s) => s.shapeType === 'spring').length;
+      springAndWeightStrokes.forEach((s) =>
+        (s.points || []).forEach((p) => {
+          if (p.x < sMinX) sMinX = p.x;
+          if (p.x > sMaxX) sMaxX = p.x;
+          if (p.y < sMinY) sMinY = p.y;
+          if (p.y > sMaxY) sMaxY = p.y;
+        })
+      );
+      const anySpringPlaying = st.springs.some((sp) => sp.playing);
+      if (Number.isFinite(sMinX)) {
+        const rawBw = sMaxX - sMinX + 48;
+        const bw = Math.max(280, rawBw);
+        const bx = sMinX - 24 - Math.max(0, (bw - rawBw) / 2);
+        const by = Math.max(20, sMinY - 22);
+        const bh = Math.max(180, sMaxY - sMinY + 52);
+        drawSimBorderAndHeader(
+          ctx,
+          bx,
+          by,
+          bw,
+          bh,
+          springStrokeCount > 1 ? '🌀 Νόμος Hooke' : '🌀 Ελατήριο',
+          globalPlaying && anySpringPlaying,
+          st.springs[0],
+          st.hitButtons,
+          [
+            {
+              label: anySpringPlaying ? '⏸ Stop' : '▶ Play',
+              active: anySpringPlaying,
+              bg: anySpringPlaying ? '#234978' : '#f3efe6',
+              border: anySpringPlaying ? '#1b2a4a' : '#cfc6b4',
+              textColor: anySpringPlaying ? '#ffffff' : '#1b2a4a',
+              onClick: () => {
+                if (anySpringPlaying) {
+                  st.springs.forEach((sp) => { sp.playing = false; sp.dispPx = 0; sp.velPx = 0; });
+                } else {
+                  st.springs.forEach((sp) => {
+                    sp.playing = true;
+                    if (Math.abs(sp.dispPx) < 4) sp.dispPx = (sp.amplitudePx || 50) * 0.7;
+                  });
+                }
+              }
+            },
+            {
+              label: '↺ Επαναφορά',
+              active: false,
+              bg: '#f3efe6',
+              border: '#cfc6b4',
+              textColor: '#1b2a4a',
+              onClick: () => {
+                st.springs.forEach((sp) => { sp.playing = false; sp.dispPx = 0; sp.velPx = 0; });
+                if (st.hooke) {
+                  const initSet = new Set(st.hooke.initialPlotted || []);
+                  st.hooke.rows.forEach((r) => { r.plotted = initSet.has(r.weightsCount); });
+                  st.hooke.lineDrawn = Boolean(st.hooke.initialLineDrawn);
+                  st.hooke.pulseTarget = null;
+                }
+              }
+            }
+          ],
+          true
+        );
+      }
+    }
+
     st.springs.forEach((spSim) => {
       const spStroke = (st.pg.strokes || []).find((s) => s.id === spSim.eqSpringStrokeId);
       if (!spStroke || spStroke.points.length < 2) return;
@@ -5404,49 +5579,6 @@ function tick(now) {
         spSim.dispPx += spSim.velPx * dt;
       }
       const curEndY = pTop.y + eqLen + spSim.dispPx;
-      drawSimBorderAndHeader(
-        ctx,
-        pTop.x - 140,
-        pTop.y - 24,
-        280,
-        eqLen + (spSim.amplitudePx || 55) + 95,
-        '🌀 Ελατήριο',
-        globalPlaying && spSim.playing,
-        spSim,
-        st.hitButtons,
-        [
-          {
-            label: spSim.playing ? '⏸ Stop' : '▶ Play',
-            active: spSim.playing,
-            bg: spSim.playing ? '#234978' : '#f3efe6',
-            border: spSim.playing ? '#1b2a4a' : '#cfc6b4',
-            textColor: spSim.playing ? '#ffffff' : '#1b2a4a',
-            onClick: () => {
-              if (spSim.playing) {
-                spSim.playing = false;
-                spSim.dispPx = 0;
-                spSim.velPx = 0;
-              } else {
-                spSim.playing = true;
-                if (Math.abs(spSim.dispPx) < 4) spSim.dispPx = (spSim.amplitudePx || 50) * 0.7;
-              }
-            }
-          },
-          {
-            label: '↺ Επαναφορά',
-            active: false,
-            bg: '#f3efe6',
-            border: '#cfc6b4',
-            textColor: '#1b2a4a',
-            onClick: () => {
-              spSim.playing = false;
-              spSim.dispPx = 0;
-              spSim.velPx = 0;
-            }
-          }
-        ],
-        true
-      );
       // Draw spring coils
       ctx.save();
       ctx.strokeStyle = spStroke.color || '#2563eb';
@@ -5472,6 +5604,240 @@ function tick(now) {
       ctx.restore();
       spSim._massCenter = { x: pTop.x, y: curEndY, eqY: pTop.y + eqLen };
     });
+
+    // 2B. INTERACTIVE HOOKE'S LAW TABLE & DIAGRAM (F_ελ – Δl)
+    if (st.hooke && (st.hooke.showTable || st.hooke.showDiagram)) {
+      const hk = st.hooke;
+      const { hx, hy, hW, hPlotH, uiScale, isDarkGrid } = hk;
+      const axisInk = isDarkGrid ? '#f8fafc' : '#0f172a';
+      let diagramTopY = hy;
+
+      if (hk.showTable) {
+        const rowH = Math.max(16, Math.round(20 * uiScale));
+        const headerH = Math.max(18, Math.round(22 * uiScale));
+        const displayRows = hk.rows || [];
+        const tblW = hW;
+        const tblH = headerH + Math.max(1, displayRows.length) * rowH + 5;
+        diagramTopY = hy + tblH + Math.round(20 * uiScale);
+
+        ctx.save();
+        ctx.fillStyle = isDarkGrid ? 'rgba(15, 23, 42, 0.93)' : 'rgba(255, 255, 255, 0.95)';
+        ctx.strokeStyle = isDarkGrid ? '#334155' : '#cbd5e1';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(hx, hy, tblW, tblH, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        const colX = [
+          hx + tblW * 0.12,
+          hx + tblW * 0.34,
+          hx + tblW * 0.56,
+          hx + tblW * 0.77,
+          hx + tblW * 0.92,
+        ];
+        ctx.font = 'bold ' + Math.max(8, Math.round(9.5 * uiScale)) + 'px system-ui, -apple-system, sans-serif';
+        ctx.fillStyle = isDarkGrid ? '#94a3b8' : '#1b2a4a';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Βάρη', colX[0], hy + headerH / 2 + 1);
+        ctx.fillText('m (kg)', colX[1], hy + headerH / 2 + 1);
+        ctx.fillText('W=Fελ(N)', colX[2], hy + headerH / 2 + 1);
+        ctx.fillText('Δl (cm)', colX[3], hy + headerH / 2 + 1);
+        ctx.beginPath();
+        ctx.arc(colX[4], hy + headerH / 2 + 1, Math.max(3.5, 4.2 * uiScale), 0, Math.PI * 2);
+        ctx.fillStyle = '#0284c7';
+        ctx.fill();
+
+        const rowsStartY = hy + headerH;
+        displayRows.forEach((r, rIdx) => {
+          const ry = rowsStartY + rIdx * rowH;
+          const isPulsing = Boolean(
+            hk.pulseTarget && hk.pulseTarget.weightsCount === r.weightsCount && now - hk.pulseTarget.startMs < 2400
+          );
+          if (isPulsing) {
+            ctx.fillStyle = isDarkGrid ? 'rgba(245, 158, 11, 0.34)' : 'rgba(254, 243, 199, 0.95)';
+            ctx.fillRect(hx + 2, ry + 1, tblW - 4, rowH - 1);
+          }
+          ctx.strokeStyle = isDarkGrid ? 'rgba(51, 65, 85, 0.6)' : 'rgba(226, 232, 240, 0.9)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(hx + 4, ry);
+          ctx.lineTo(hx + tblW - 4, ry);
+          ctx.stroke();
+
+          ctx.font = '600 ' + Math.max(8.5, Math.round(10.2 * uiScale)) + 'px system-ui, -apple-system, sans-serif';
+          ctx.fillStyle = isDarkGrid ? '#f1f5f9' : '#334155';
+          const massStr = r.forceN === 0 ? '0' : (r.forceN / 10).toFixed(1).replace('.', ',');
+          const fStr = Number(r.forceN.toFixed(1)).toString().replace('.', ',');
+          const dlStr = Number((r.deltaLMm / 10).toFixed(1)).toString().replace('.', ',');
+          ctx.fillText(String(r.weightsCount), colX[0], ry + rowH / 2 + 1);
+          ctx.fillText(massStr, colX[1], ry + rowH / 2 + 1);
+          ctx.fillText(fStr, colX[2], ry + rowH / 2 + 1);
+          ctx.fillText(dlStr, colX[3], ry + rowH / 2 + 1);
+
+          const dotX = colX[4];
+          const dotY = ry + rowH / 2;
+          const dotR = Math.max(4.5, 5.5 * uiScale);
+          ctx.beginPath();
+          ctx.arc(dotX, dotY, dotR, 0, Math.PI * 2);
+          ctx.fillStyle = r.plotted ? '#0284c7' : '#ffffff';
+          ctx.fill();
+          ctx.strokeStyle = r.plotted ? '#0369a1' : '#64748b';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          // Click dot -> toggle plot (+ pulse if plotted)
+          st.hitButtons.push({
+            x1: dotX - dotR - 6,
+            y1: ry,
+            x2: hx + tblW - 2,
+            y2: ry + rowH,
+            onClick: () => {
+              r.plotted = !r.plotted;
+              if (r.plotted) hk.pulseTarget = { weightsCount: r.weightsCount, startMs: performance.now() };
+            },
+          });
+          // Click rest of row -> ensure plotted + trigger golden pulse on graph dot!
+          st.hitButtons.push({
+            x1: hx + 2,
+            y1: ry,
+            x2: dotX - dotR - 6,
+            y2: ry + rowH,
+            onClick: () => {
+              r.plotted = true;
+              hk.pulseTarget = { weightsCount: r.weightsCount, startMs: performance.now() };
+            },
+          });
+        });
+        ctx.restore();
+      }
+
+      if (hk.showDiagram) {
+        const leftPad = Math.max(22, Math.round(30 * uiScale));
+        const rightPad = Math.max(12, Math.round(16 * uiScale));
+        const axisLeftX = hx + leftPad;
+        const axisRightX = hx + hW - rightPad;
+        const axisTopY = diagramTopY + Math.round(14 * uiScale);
+        const axisBotY = axisTopY + hPlotH;
+        const plotSpanW = Math.max(70, axisRightX - axisLeftX - Math.round(18 * uiScale));
+        const plotSpanH = Math.max(52, axisBotY - axisTopY - Math.round(18 * uiScale));
+        const rows = hk.rows || [];
+        const maxRowForce = Math.max(4, ...rows.map((r) => r.forceN));
+        const maxRowDeltaL = Math.max(40, ...rows.map((r) => r.deltaLMm));
+
+        ctx.save();
+        // Axes
+        ctx.strokeStyle = axisInk;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(axisLeftX, axisBotY);
+        ctx.lineTo(axisRightX, axisBotY);
+        ctx.moveTo(axisLeftX, axisBotY);
+        ctx.lineTo(axisLeftX, axisTopY);
+        ctx.stroke();
+
+        ctx.font = 'bold ' + Math.max(9, Math.round(11 * uiScale)) + 'px system-ui, -apple-system, sans-serif';
+        ctx.fillStyle = axisInk;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Fελ (N)', axisLeftX + 6, axisTopY + 4);
+        ctx.textAlign = 'right';
+        ctx.fillText('Δl (cm)', axisRightX, axisBotY + 14);
+
+        // Green Checkbox "✓ Γραμμή"
+        const cbBoxW = Math.max(58, Math.round(68 * uiScale));
+        const cbBoxH = Math.max(18, Math.round(21 * uiScale));
+        const cbBoxX = axisRightX - cbBoxW;
+        const cbBoxY = axisTopY - 4;
+        ctx.fillStyle = isDarkGrid ? 'rgba(15, 23, 42, 0.88)' : 'rgba(255, 255, 255, 0.94)';
+        ctx.strokeStyle = hk.lineDrawn ? '#16a34a' : '#cbd5e1';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.roundRect(cbBoxX, cbBoxY, cbBoxW, cbBoxH, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = hk.lineDrawn ? '#15803d' : '#334155';
+        ctx.font = 'bold ' + Math.max(8.5, Math.round(9.5 * uiScale)) + 'px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(hk.lineDrawn ? '✓ Γραμμή' : '☐ Γραμμή', cbBoxX + cbBoxW / 2, cbBoxY + cbBoxH / 2 + 0.5);
+        st.hitButtons.push({
+          x1: cbBoxX - 4,
+          y1: cbBoxY - 4,
+          x2: cbBoxX + cbBoxW + 4,
+          y2: cbBoxY + cbBoxH + 4,
+          onClick: () => { hk.lineDrawn = !hk.lineDrawn; },
+        });
+
+        const plottedRows = rows.filter((r) => r.plotted);
+        // Optional Proportionality Line
+        if (hk.lineDrawn && plottedRows.length > 0) {
+          const maxP = plottedRows.reduce((best, r) => (r.deltaLMm > best.deltaLMm ? r : best), plottedRows[0]);
+          const endX = axisLeftX + (Math.max(0, maxP.deltaLMm) / Math.max(1, maxRowDeltaL)) * plotSpanW;
+          const endY = axisBotY - (Math.max(0, maxP.forceN) / Math.max(1, maxRowForce)) * plotSpanH;
+          ctx.strokeStyle = '#0284c7';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(axisLeftX, axisBotY);
+          ctx.lineTo(endX, endY);
+          ctx.stroke();
+        }
+
+        // Plotted Dots + Pulse Highlight
+        plottedRows.forEach((row) => {
+          const px = axisLeftX + (Math.max(0, row.deltaLMm) / Math.max(1, maxRowDeltaL)) * plotSpanW;
+          const py = axisBotY - (Math.max(0, row.forceN) / Math.max(1, maxRowForce)) * plotSpanH;
+          const pEl = hk.pulseTarget && hk.pulseTarget.weightsCount === row.weightsCount ? now - hk.pulseTarget.startMs : -1;
+          const isPulse = pEl >= 0 && pEl < 2400;
+
+          if (row.deltaLMm > 0 || row.forceN > 0) {
+            ctx.strokeStyle = isPulse ? 'rgba(245, 158, 11, 0.92)' : 'rgba(2, 132, 199, 0.55)';
+            ctx.lineWidth = isPulse ? 2.1 : 1.3;
+            ctx.setLineDash([4, 3]);
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.lineTo(px, axisBotY);
+            ctx.moveTo(px, py);
+            ctx.lineTo(axisLeftX, py);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.font = 'bold ' + Math.max(8.5, Math.round(10 * uiScale)) + 'px system-ui, -apple-system, sans-serif';
+            ctx.fillStyle = axisInk;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            ctx.fillText(Number((row.deltaLMm / 10).toFixed(1)).toString().replace('.', ','), px, axisBotY + 4);
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(Number(row.forceN.toFixed(1)).toString().replace('.', ','), axisLeftX - 5, py);
+          }
+
+          if (isPulse) {
+            const cyc = (pEl % 800) / 800;
+            const ringR = 7 * uiScale + cyc * 15 * uiScale;
+            ctx.strokeStyle = 'rgba(245, 158, 11, ' + Math.max(0.15, (1 - cyc) * (1 - pEl / 2400)).toFixed(2) + ')';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(px, py, ringR, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath();
+            ctx.arc(px, py, Math.max(4.6, 5.4 * uiScale), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = '#0284c7';
+            ctx.beginPath();
+            ctx.arc(px, py, Math.max(3.5, 4.3 * uiScale), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+        ctx.restore();
+      }
+    }
 
     // 3. FORCES / PENDULUM / INCLINE
     st.forces.forEach((fSim) => {
