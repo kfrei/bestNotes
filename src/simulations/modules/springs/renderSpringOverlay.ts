@@ -1144,27 +1144,34 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
         height: number;
       } | null = null;
 
+      const hookeOwnerSim =
+        Boolean(activeSpringSim.graphs.hooke?.visible) || Boolean(activeSpringSim.showHookeCanvasTable)
+          ? activeSpringSim
+          : (activePage.springSims || []).find(
+              (sm) => Boolean(sm.graphs?.hooke?.visible) || Boolean(sm.showHookeCanvasTable)
+            ) || activeSpringSim;
+
       if (
-        Boolean(activeSpringSim.graphs.hooke?.visible) ||
-        Boolean(activeSpringSim.showHookeCanvasTable)
+        Boolean(hookeOwnerSim.graphs.hooke?.visible) ||
+        Boolean(hookeOwnerSim.showHookeCanvasTable)
       ) {
         const oneMmPx = 4.6;
         const eqLen1Px = computeEquilibriumLengthPx(
-          activeSpringSim.naturalLengthPx,
+          hookeOwnerSim.naturalLengthPx,
           axisUx,
           axisUy,
           1.0,
-          activeSpringSim.stiffness
+          hookeOwnerSim.stiffness
         );
         const deltaL1Mm = Math.max(
           1,
-          Math.round(Math.abs(eqLen1Px - activeSpringSim.naturalLengthPx) / oneMmPx)
+          Math.round(Math.abs(eqLen1Px - hookeOwnerSim.naturalLengthPx) / oneMmPx)
         );
         const signDir = axisUy < -0.78 ? -1 : 1;
 
-        const recordedRows = getCombinedHookeRowsForPage(activePage, activeSpringSim);
+        const recordedRows = getCombinedHookeRowsForPage(activePage, hookeOwnerSim);
 
-        const hCfg = activeSpringSim.graphs.hooke || { visible: false };
+        const hCfg = hookeOwnerSim.graphs.hooke || { visible: false };
         const defaultHookeW = 248;
         const hW = Math.max(160, Math.min(520, hCfg.width || defaultHookeW));
         const uiScale = Math.max(0.66, Math.min(1.24, hW / defaultHookeW));
@@ -1186,7 +1193,7 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
         let frameBotY = hy;
 
         // 6E-1. Optional Canvas Table of Values (Πίνακας Τιμών Νόμου του Hooke: Βάρη, m (kg), W=Fελ (N), Δl (cm), ●)
-        if (activeSpringSim.showHookeCanvasTable) {
+        if (hookeOwnerSim.showHookeCanvasTable) {
           const rowH = Math.max(16, Math.round(20 * uiScale));
           const headerH = Math.max(18, Math.round(22 * uiScale));
           const displayRowCount = Math.max(1, recordedRows.length);
@@ -1342,7 +1349,7 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
         }
 
         // 6E-2. Elastic Deformation Diagram F_ελ – Δl (Νόμος του Hooke: F_ελ = k · Δl)
-        if (activeSpringSim.graphs.hooke?.visible) {
+        if (hookeOwnerSim.graphs.hooke?.visible) {
           const leftPad = Math.max(22, Math.round(30 * uiScale));
           const rightPad = Math.max(12, Math.round(16 * uiScale));
           const axisLeftX = hx + leftPad;
