@@ -5145,8 +5145,11 @@ function drawSimBorderAndHeader(ctx, x, y, w, h, title, isPlaying, simRef, hitBu
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Fieldset-style legend title seated cleanly in a gap of the top dashed border (clearly non-button)
-  const legendText = title.toLocaleUpperCase('el-GR');
+  // Fieldset-style legend title seated cleanly in a gap of the top dashed border (clearly non-button, accent-free Greek uppercase)
+  const legendText = title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleUpperCase('el-GR');
   ctx.font = '800 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
   const legendW = ctx.measureText(legendText).width + 14;
   const legendX = x + 12;
