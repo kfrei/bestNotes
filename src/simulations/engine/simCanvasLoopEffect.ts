@@ -1588,7 +1588,8 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
           }
 
           if (extraFlowState) {
-            const flowOn = extraFlowState.showElectrons;
+            const flowDisabled = extraSwitchState === false;
+            const flowOn = !flowDisabled && extraFlowState.showElectrons;
             const flowLabel = !flowOn
               ? 'Φορτία OFF'
               : extraFlowState.flowDirection === 'electrons'
@@ -1596,32 +1597,43 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
               : 'Συμβατική Φορά';
             const flowW = ctx.measureText(flowLabel).width + 18;
             curRightX -= flowW + 6;
-            const flowBg = !flowOn
+            const flowBg = flowDisabled
+              ? '#eceef1'
+              : !flowOn
               ? '#f3efe6'
               : extraFlowState.flowDirection === 'electrons'
               ? '#15803d'
               : '#0284c7';
-            const flowBorder = !flowOn
+            const flowBorder = flowDisabled
+              ? '#d4d8de'
+              : !flowOn
               ? '#cfc6b4'
               : extraFlowState.flowDirection === 'electrons'
               ? '#166534'
               : '#0369a1';
+            const flowTextColor = flowDisabled
+              ? '#94a3b8'
+              : flowOn
+              ? '#ffffff'
+              : '#1b2a4a';
             drawUniformLiveBtn(
               curRightX,
               flowW,
               flowLabel,
               flowBg,
               flowBorder,
-              flowOn ? '#ffffff' : '#1b2a4a'
+              flowTextColor
             );
-            nextLiveBtns.push({
-              x1: curRightX,
-              y1: by - 13,
-              x2: curRightX + flowW,
-              y2: by + 11,
-              kind: 'circuit-flow',
-              simId,
-            });
+            if (!flowDisabled) {
+              nextLiveBtns.push({
+                x1: curRightX,
+                y1: by - 13,
+                x2: curRightX + flowW,
+                y2: by + 11,
+                kind: 'circuit-flow',
+                simId,
+              });
+            }
           }
           ctx.restore();
         };

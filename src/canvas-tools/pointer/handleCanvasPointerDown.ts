@@ -467,6 +467,9 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
             const curSim = (activePage.circuitSims || []).find(
               (s) => !targetSimId || s.id === targetSimId
             );
+            if (curSim && curSim.switchClosed === false) {
+              return;
+            }
             const curShow = typeof curSim?.showElectrons === 'boolean' ? curSim.showElectrons : true;
             const curDir: 'electrons' | 'conventional' = curSim?.flowDirection || 'electrons';
             // Cycle: e⁻ (electrons) -> I (conventional) -> OFF -> e⁻ (electrons)
