@@ -1501,17 +1501,38 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
           ctx.textBaseline = 'middle';
           ctx.fillText(title, bx + 18, by - 1);
 
+          const drawUniformLiveBtn = (
+            x: number,
+            w: number,
+            label: string,
+            bg: string,
+            border: string,
+            textColor: string
+          ) => {
+            ctx.fillStyle = bg;
+            ctx.beginPath();
+            ctx.roundRect(x, by - 11, w, 20, 6);
+            ctx.fill();
+            ctx.strokeStyle = border;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.fillStyle = textColor;
+            ctx.textAlign = 'center';
+            ctx.fillText(label, x + w / 2, by - 1);
+          };
+
           let curRightX = bx + bw - 10;
           const playLabel = playing ? '⏸ Stop' : '▶ Play';
           const playW = ctx.measureText(playLabel).width + 18;
           curRightX -= playW;
-          ctx.fillStyle = playing ? '#059669' : '#d97706';
-          ctx.beginPath();
-          ctx.roundRect(curRightX, by - 11, playW, 20, 6);
-          ctx.fill();
-          ctx.fillStyle = '#ffffff';
-          ctx.textAlign = 'center';
-          ctx.fillText(playLabel, curRightX + playW / 2, by - 1);
+          drawUniformLiveBtn(
+            curRightX,
+            playW,
+            playLabel,
+            playing ? '#234978' : '#f3efe6',
+            playing ? '#1b2a4a' : '#cfc6b4',
+            playing ? '#ffffff' : '#1b2a4a'
+          );
           nextLiveBtns.push({
             x1: curRightX,
             y1: by - 13,
@@ -1525,12 +1546,14 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
             const swLabel = extraSwitchState ? 'Διακόπτης ON' : 'Διακόπτης OFF';
             const swW = ctx.measureText(swLabel).width + 18;
             curRightX -= swW + 6;
-            ctx.fillStyle = extraSwitchState ? '#2563eb' : '#475569';
-            ctx.beginPath();
-            ctx.roundRect(curRightX, by - 11, swW, 20, 6);
-            ctx.fill();
-            ctx.fillStyle = '#ffffff';
-            ctx.fillText(swLabel, curRightX + swW / 2, by - 1);
+            drawUniformLiveBtn(
+              curRightX,
+              swW,
+              swLabel,
+              extraSwitchState ? '#234978' : '#f3efe6',
+              extraSwitchState ? '#1b2a4a' : '#cfc6b4',
+              extraSwitchState ? '#ffffff' : '#1b2a4a'
+            );
             nextLiveBtns.push({
               x1: curRightX,
               y1: by - 13,
@@ -1542,23 +1565,32 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
           }
 
           if (extraFlowState) {
-            const flowLabel = !extraFlowState.showElectrons
+            const flowOn = extraFlowState.showElectrons;
+            const flowLabel = !flowOn
               ? 'Φορτία OFF'
               : extraFlowState.flowDirection === 'electrons'
               ? 'e⁻ Ηλεκτρόνια'
               : 'I Συμβατική';
             const flowW = ctx.measureText(flowLabel).width + 18;
             curRightX -= flowW + 6;
-            ctx.fillStyle = !extraFlowState.showElectrons
-              ? '#64748b'
+            const flowBg = !flowOn
+              ? '#f3efe6'
               : extraFlowState.flowDirection === 'electrons'
               ? '#15803d'
               : '#0284c7';
-            ctx.beginPath();
-            ctx.roundRect(curRightX, by - 11, flowW, 20, 6);
-            ctx.fill();
-            ctx.fillStyle = '#ffffff';
-            ctx.fillText(flowLabel, curRightX + flowW / 2, by - 1);
+            const flowBorder = !flowOn
+              ? '#cfc6b4'
+              : extraFlowState.flowDirection === 'electrons'
+              ? '#166534'
+              : '#0369a1';
+            drawUniformLiveBtn(
+              curRightX,
+              flowW,
+              flowLabel,
+              flowBg,
+              flowBorder,
+              flowOn ? '#ffffff' : '#1b2a4a'
+            );
             nextLiveBtns.push({
               x1: curRightX,
               y1: by - 13,
