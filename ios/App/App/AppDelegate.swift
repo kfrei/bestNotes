@@ -64,16 +64,80 @@ final class ExternalDisplayManager {
 
     weak var mainController: ExplainBoardsBridgeViewController?
     weak var hdmiController: HdmiProjectorViewController?
+    private var legacyExternalWindow: UIWindow?
 
     private var lastPayloadJson: String?
     private var lastViewportJson: String?
+    private var screenObserversInstalled = false
 
     var isHdmiConnected: Bool {
         return hdmiController != nil
     }
 
+    func startScreenFallbackObserverIfNeeded() {
+        guard !screenObserversInstalled else { return }
+        screenObserversInstalled = true
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleScreenDidConnect(_:)),
+            name: UIScreen.didConnectNotification,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleScreenDidDisconnect(_:)),
+            name: UIScreen.didDisconnectNotification,
+            object: nil
+        )
+        // Check if an HDMI display is already plugged in at launch
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+            self?.attachFallbackWindowIfNeeded()
+        }
+    }
+
+    @objc private func handleScreenDidConnect(_ notification: Notification) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            self?.attachFallbackWindowIfNeeded()
+        }
+    }
+
+    @objc private func handleScreenDidDisconnect(_ notification: Notification) {
+        if let disconnected = notification.object as? UIScreen,
+           legacyExternalWindow?.screen === disconnected {
+            tearDownFallbackWindow()
+        }
+    }
+
+    private func attachFallbackWindowIfNeeded() {
+        // If ExternalDisplaySceneDelegate already owns the external screen, do nothing
+        if hdmiController != nil { return }
+        let screens = UIScreen.screens
+        guard screens.count > 1, let extScreen = screens.first(where: { $0 !== UIScreen.main }) else {
+            return
+        }
+        extScreen.overscanCompensation = .none
+        let window = UIWindow(frame: extScreen.bounds)
+        window.screen = extScreen
+        let projectorVC = HdmiProjectorViewController()
+        window.rootViewController = projectorVC
+        window.backgroundColor = UIColor(red: 253/255, green: 251/255, blue: 247/255, alpha: 1.0)
+        window.isHidden = false
+        window.makeKeyAndVisible()
+        self.legacyExternalWindow = window
+        print("[ExplainBoards-HDMI] Attached fallback 16:9 external window: \(extScreen.bounds)")
+    }
+
+    private func tearDownFallbackWindow() {
+        if let vc = legacyExternalWindow?.rootViewController as? HdmiProjectorViewController {
+            unregisterHdmi(vc)
+        }
+        legacyExternalWindow?.isHidden = true
+        legacyExternalWindow = nil
+    }
+
     func registerMain(_ vc: ExplainBoardsBridgeViewController) {
         mainController = vc
+        startScreenFallbackObserverIfNeeded()
         notifyMainOfHdmiStatus()
     }
 
@@ -138,6 +202,7 @@ final class ExternalDisplayManager {
 
 // MARK: - Main Scene Delegate (iPad 13" Air / Pro Fullscreen)
 
+@objc(MainSceneDelegate)
 class MainSceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
 
@@ -163,6 +228,7 @@ class MainSceneDelegate: UIResponder, UIWindowSceneDelegate {
 
 // MARK: - External Display Scene Delegate (HDMI / USB-C / AirPlay Clean Canvas Only)
 
+@objc(ExternalDisplaySceneDelegate)
 class ExternalDisplaySceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
 
@@ -172,12 +238,14 @@ class ExternalDisplaySceneDelegate: UIResponder, UIWindowSceneDelegate {
         options connectionOptions: UIScene.ConnectionOptions
     ) {
         guard let windowScene = scene as? UIWindowScene else { return }
+        windowScene.screen.overscanCompensation = .none
         let window = UIWindow(windowScene: windowScene)
         let projectorVC = HdmiProjectorViewController()
         window.rootViewController = projectorVC
         window.backgroundColor = UIColor(red: 253/255, green: 251/255, blue: 247/255, alpha: 1.0)
-        window.isHidden = false
         self.window = window
+        window.makeKeyAndVisible()
+        print("[ExplainBoards-HDMI] ExternalDisplaySceneDelegate connected! bounds=\(windowScene.coordinateSpace.bounds)")
     }
 
     func sceneDidDisconnect(_ scene: UIScene) {

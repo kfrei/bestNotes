@@ -43,6 +43,7 @@ export interface IpadNativeBridgeContext {
 export function attachIpadNativeBridge(
   ctxRef: React.MutableRefObject<IpadNativeBridgeContext>
 ): () => void {
+  document.documentElement.classList.add('bn-native-ipad');
   const onDoubleTap = () => {
     const p = ctxRef.current;
     if (p.viewMode !== 'editor' || p.isCleanProjectorMode || p.isLivePdfMode) return;
