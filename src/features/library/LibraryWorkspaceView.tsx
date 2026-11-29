@@ -2979,11 +2979,10 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                                 notebookId: nb.id,
                                               });
                                             }}
-                                            className="inline-flex items-center gap-1 px-1.5 py-1 rounded-lg bg-[#1b2a4a] hover:bg-[#234978] text-amber-200 hover:text-white border border-white/25 text-[9.5px] font-extrabold shadow-2xs transition cursor-pointer"
+                                            className="p-1.5 rounded-lg bg-white/95 hover:bg-[#234978] text-[#234978] hover:text-white border border-[#234978]/55 hover:border-[#234978] shadow-2xs transition cursor-pointer"
                                             title={`Δες σε βίντεο πώς δημιουργήθηκε: «${nbTutorial.title}» (${nbTutorial.durationLabel})`}
                                           >
-                                            <Film className="w-3 h-3 text-amber-300 shrink-0" />
-                                            <span>Βίντεο</span>
+                                            <Film className="w-3.5 h-3.5" />
                                           </button>
                                         );
                                       })()}
@@ -3665,28 +3664,6 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                       {nb.title}
                                     </p>
                                   )}
-                                  {(() => {
-                                    const nbTutorial = resolveNotebookTutorialVideo(nb);
-                                    if (!nbTutorial) return null;
-                                    return (
-                                      <button
-                                        type="button"
-                                        onPointerDown={(e) => e.stopPropagation()}
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          openTutorialModal?.({
-                                            videoId: nbTutorial.id,
-                                            notebookId: nb.id,
-                                          });
-                                        }}
-                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#1b2a4a] hover:bg-[#234978] text-amber-200 hover:text-white text-[10.5px] font-bold shadow-2xs transition cursor-pointer shrink-0"
-                                        title={`Δες σε βίντεο πώς δημιουργήθηκε: «${nbTutorial.title}» (${nbTutorial.durationLabel})`}
-                                      >
-                                        <Film className="w-3 h-3 text-amber-300 shrink-0" />
-                                        <span>Βίντεο ({nbTutorial.durationLabel})</span>
-                                      </button>
-                                    );
-                                  })()}
                                 </div>
                                 <p className="text-[11px] text-slate-500 flex items-center tabular-nums mt-0.5">
                                   <span className="inline-block w-[55px] shrink-0">
@@ -3735,6 +3712,27 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                   </button>
                                 )}
                               </div>
+                              {(() => {
+                                const nbTutorial = resolveNotebookTutorialVideo(nb);
+                                if (!nbTutorial) return null;
+                                return (
+                                  <button
+                                    type="button"
+                                    onPointerDown={(e) => e.stopPropagation()}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openTutorialModal?.({
+                                        videoId: nbTutorial.id,
+                                        notebookId: nb.id,
+                                      });
+                                    }}
+                                    className="p-1.5 rounded-lg bg-white hover:bg-[#234978] text-[#234978] hover:text-white border border-[#234978]/55 hover:border-[#234978] shadow-2xs transition cursor-pointer"
+                                    title={`Δες σε βίντεο πώς δημιουργήθηκε: «${nbTutorial.title}» (${nbTutorial.durationLabel})`}
+                                  >
+                                    <Film className="w-4 h-4" />
+                                  </button>
+                                );
+                              })()}
                               <button
                                 type="button"
                                 data-popover-trigger="share-menu"
