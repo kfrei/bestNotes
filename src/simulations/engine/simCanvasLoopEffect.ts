@@ -1577,7 +1577,7 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
               ? 'Φορτία OFF'
               : extraFlowState.flowDirection === 'electrons'
               ? 'e⁻ Ηλεκτρόνια'
-              : 'I Συμβατική';
+              : 'Συμβατική Φορά';
             const flowW = ctx.measureText(flowLabel).width + 18;
             curRightX -= flowW + 6;
             const flowBg = !flowOn
