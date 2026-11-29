@@ -68,10 +68,10 @@ function normalizeGreekForMatch(input: string): string {
 /**
  * Resolves the step-by-step tutorial video associated with a notebook:
  * 1. Explicit `nb.tutorialVideoId` ('none' disables auto-matching; valid ID wins immediately)
- * 2. Smart Greek/English title & tags matching for Showcase / Physics / Geography notes
+ * 2. Strict title-only matching for the 3 tutorial notebooks (never matches `nb.tags` or substrings like `αντίσταση`)
  */
 export function resolveNotebookTutorialVideo(
-  nb?: Pick<Notebook, 'id' | 'title' | 'tutorialVideoId' | 'tags'> | null
+  nb?: Pick<Notebook, 'id' | 'title' | 'tutorialVideoId'> | null
 ): TutorialVideoEntry | null {
   if (!nb) return null;
   if (nb.tutorialVideoId === TUTORIAL_VIDEO_NONE) return null;
@@ -81,29 +81,35 @@ export function resolveNotebookTutorialVideo(
   }
 
   const normTitle = normalizeGreekForMatch(nb.title || '');
-  const normTags = normalizeGreekForMatch((nb.tags || []).join(' '));
-  const combined = `${normTitle} ${normTags}`;
+  if (!normTitle) return null;
 
+  // Tokenize into exact words so "αντισταση" never matches "ταση"
+  const words = normTitle.split(/[^a-zα-ω0-9]+/u).filter(Boolean);
+
+  // 1. Ο Κύκλος του Νερού ("Κύκλος Νερού" / "Ο Κύκλος του Νερού")
   if (
-    (combined.includes('κυκλος') && combined.includes('νερ')) ||
-    combined.includes('water cycle')
+    normTitle.includes('κυκλος νερου') ||
+    normTitle.includes('κυκλος του νερου') ||
+    normTitle.includes('water cycle')
   ) {
     return getTutorialVideoById('kyklos-nerou');
   }
 
+  // 2. Νόμος του Hooke ("Νόμος Hooke" / "Νόμος του Hooke" / "Ελαστική Παραμόρφωση")
   if (
-    combined.includes('hook') ||
-    combined.includes('χουκ') ||
-    combined.includes('ελατηρ')
+    words.includes('hooke') ||
+    words.includes('hook') ||
+    words.includes('χουκ') ||
+    normTitle.includes('ελαστικης παραμορφωσης') ||
+    normTitle.includes('ελαστικη παραμορφωση')
   ) {
     return getTutorialVideoById('nomos-hooke');
   }
 
+  // 3. Διαφορά Δυναμικού ("2026-11-11 Φυσική, Τάση" / "Διαφορά Δυναμικού")
   if (
-    combined.includes('διαφορα δυναμικ') ||
-    (combined.includes('φυσικη') && combined.includes('ταση')) ||
-    (combined.includes('ηλεκτρικ') &&
-      (combined.includes('κυκλωμ') || combined.includes('ταση') || combined.includes('πηγη')))
+    normTitle.includes('διαφορα δυναμικου') ||
+    (words.includes('φυσικη') && words.includes('ταση'))
   ) {
     return getTutorialVideoById('diafora-dynamikou');
   }
