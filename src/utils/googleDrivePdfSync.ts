@@ -5086,6 +5086,23 @@ export async function exportNotebookToLivePdfHtml(notebook: Notebook): Promise<B
       };
     }
 
+    // Precompute Kirchhoff MNA continuous particleChains for each circuitSim so .live.html charge flow
+    // follows the exact physical direction (e⁻: − → +, Conventional I: + → −) seamlessly around every corner!
+    const enrichedCircuitSims = (page.circuitSims || []).map((cSim) => {
+      const idSet = new Set(cSim.strokeIds || []);
+      const clusterStrokes = (page.strokes || []).filter(
+        (s) =>
+          (visibleLayerIds.size === 0 || !s.layerId || visibleLayerIds.has(s.layerId)) &&
+          idSet.has(s.id)
+      );
+      const solved = analyzeCircuitForSimulation(clusterStrokes, true);
+      const particleChains = buildParticleChainsForPdf(solved);
+      return {
+        ...cSim,
+        particleChains,
+      };
+    });
+
     pagesPayload.push({
       id: page.id,
       title: page.title,
@@ -5093,7 +5110,7 @@ export async function exportNotebookToLivePdfHtml(notebook: Notebook): Promise<B
       height: logicalH,
       bgDataUrl: canvas.toDataURL('image/jpeg', 0.75),
       strokes: page.strokes || [],
-      circuitSims: page.circuitSims || [],
+      circuitSims: enrichedCircuitSims,
       springSims: page.springSims || [],
       hookeData: hookeLiveData,
       forceSims: validForceSims,
@@ -5435,28 +5452,45 @@ function tick(now) {
               if (p.y < box.minY) box.minY = p.y;
               if (p.y > box.maxY) box.maxY = p.y;
             });
-          } else if (cSim.showElectrons && s.shapeType === 'line' && s.points.length >= 2) {
-            const p0 = s.points[0];
-            const p1 = s.points[s.points.length - 1];
-            const len = Math.hypot(p1.x - p0.x, p1.y - p0.y);
-            const cnt = Math.max(1, Math.floor(len / 28));
-            const isConv = cSim.flowDirection === 'conventional';
-            const rawPhase = isAct ? ((now * 0.0018) % 1) : 0.35;
-            const phase = isConv ? (1 - rawPhase) : rawPhase;
-            for (let k = 0; k < cnt; k++) {
-              const t = (k + phase) / cnt;
-              const ex = p0.x + (p1.x - p0.x) * t;
-              const ey = p0.y + (p1.y - p0.y) * t;
-              ctx.fillStyle = isConv ? '#0284c7' : '#16a34a';
-              ctx.strokeStyle = isConv ? '#7dd3fc' : '#86efac';
-              ctx.lineWidth = 1;
+          }
+        });
+
+        // Draw charge carriers along Kirchhoff MNA continuous particleChains (1:1 with online Live PDF!)
+        if (cSim.showElectrons && cSim.particleChains && cSim.particleChains.length > 0) {
+          const isConv = cSim.flowDirection === 'conventional';
+          const dirSign = isConv ? 1 : -1;
+          ctx.save();
+          ctx.fillStyle = isConv ? '#0284c7' : '#16a34a';
+          ctx.strokeStyle = isConv ? '#7dd3fc' : '#86efac';
+          ctx.lineWidth = 1;
+          cSim.particleChains.forEach((chain) => {
+            const subSegs = chain.subSegs || [];
+            const cumEffDist = chain.cumEffDist || [];
+            const count = chain.count || 0;
+            const stepDist = chain.stepDist || 28;
+            if (subSegs.length === 0 || count <= 0) return;
+            const speedPxPerSec = 52 * Math.max(0.4, chain.avgSpeed || 1);
+            const rawShift = isAct ? ((now * 0.001 * speedPxPerSec * dirSign) % stepDist) : stepDist * 0.35;
+            const offset = ((rawShift % stepDist) + stepDist) % stepDist;
+            let subIdx = 0;
+            for (let k = 0; k < count; k++) {
+              const d = offset + k * stepDist;
+              while (subIdx < subSegs.length - 1 && cumEffDist[subIdx + 1] < d) {
+                subIdx++;
+              }
+              const ss = subSegs[subIdx];
+              const segLenSub = Math.max(0.0001, ss.effLen);
+              const tSub = Math.max(0, Math.min(1, (d - cumEffDist[subIdx]) / segLenSub));
+              const ex = ss.x1 + tSub * (ss.x2 - ss.x1);
+              const ey = ss.y1 + tSub * (ss.y2 - ss.y1);
               ctx.beginPath();
               ctx.arc(ex, ey, 4.4, 0, Math.PI * 2);
               ctx.fill();
               ctx.stroke();
             }
-          }
-        });
+          });
+          ctx.restore();
+        }
 
         bulbGroups.forEach((box) => {
           if (!Number.isFinite(box.minX)) return;
