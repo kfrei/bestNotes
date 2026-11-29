@@ -154,7 +154,6 @@ export function useLivePdfController(params: UseLivePdfControllerParams) {
 
       if (page) {
         const hasCircuits = (page.circuitSims || []).length > 0;
-        const hasSprings = (page.springSims || []).length > 0;
         if (hasCircuits) {
           // Ensure charge carriers (e⁻ / I) are visible by default in Student View even if saved hidden
           const needsShowCharges = (page.circuitSims || []).some(
@@ -174,13 +173,9 @@ export function useLivePdfController(params: UseLivePdfControllerParams) {
           }
         }
         setIsSimulating(hasCircuits);
-        if (hasSprings) {
-          setIsSpringSimulating(true);
-          setIsSpringPaused(false);
-        } else {
-          setIsSpringSimulating(false);
-          setIsSpringPaused(false);
-        }
+        // Springs & Hooke's Law start calmly at exact equilibrium so students can measure with the ruler or drag weights, and press Play whenever they want oscillation!
+        setIsSpringSimulating(false);
+        setIsSpringPaused(false);
       }
       window.requestAnimationFrame(() => {
         staticPageRenderCacheRef.current.clear();

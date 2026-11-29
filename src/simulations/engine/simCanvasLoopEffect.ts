@@ -5,7 +5,7 @@ import { getNaturalOuterOrbitRadiusPx } from "../../utils/periodicTableData";
 import { markSimLoopStopped, recordSimFrameSample } from "../../utils/perfTelemetry";
 import { renderAtomSimOverlay } from "../modules/atoms/renderAtomOverlay";
 import { renderForceSimOverlay } from "../modules/forces/renderForceOverlay";
-import { renderSpringSimOverlay } from "../modules/springs/renderSpringOverlay";
+import { isHookeGraphDotPulseActive, renderSpringSimOverlay } from "../modules/springs/renderSpringOverlay";
 import type { AtomSimConfig, NotePage, Notebook } from "../../types/note";
 
 export interface runSimCanvasLoopEffectCtx {
@@ -1550,6 +1550,28 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
               simId,
             });
             curRightX -= 6;
+            if (playKind === 'spring-play') {
+              const resetLabel = '↺ Επαναφορά';
+              const resetW = ctx.measureText(resetLabel).width + 16;
+              curRightX -= resetW;
+              drawUniformLiveBtn(
+                curRightX,
+                resetW,
+                resetLabel,
+                '#f3efe6',
+                '#cfc6b4',
+                '#1b2a4a'
+              );
+              nextLiveBtns.push({
+                x1: curRightX,
+                y1: by - 13,
+                x2: curRightX + resetW,
+                y2: by + 11,
+                kind: 'spring-reset',
+                simId,
+              });
+              curRightX -= 6;
+            }
           }
 
           if (typeof extraSwitchState === 'boolean') {
@@ -1665,19 +1687,46 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
           }
         }
 
-        // 7b. Spring border
+        // 7b. Spring / Hooke's Law border (embraces all springs & hanging weights cleanly without overlapping title/buttons!)
         if (activeSpringSim && springOverlayHitRef.current) {
           const spHit = springOverlayHitRef.current;
-          const bx = spHit.eqCenterX - 92;
-          const by = Math.max(20, spHit.eqCenterY - (activeSpringSim.naturalLengthPx || 140) - 36);
-          const bw = 184;
-          const bh = (activeSpringSim.naturalLengthPx || 140) + (activeSpringSim.amplitudePx || 55) + 110;
+          const visibleSpringAndWeightStrokes = activePage.strokes.filter(
+            (s: any) =>
+              visibleLayerIds.has(s.layerId) &&
+              (s.shapeType === 'spring' || s.shapeType === 'hooked-weight')
+          );
+          const springCount = visibleSpringAndWeightStrokes.filter(
+            (s: any) => s.shapeType === 'spring'
+          ).length;
+          let sMinX = Infinity,
+            sMaxX = -Infinity,
+            sMinY = Infinity,
+            sMaxY = -Infinity;
+          for (const st of visibleSpringAndWeightStrokes) {
+            const sb = getStrokeBounds(st);
+            if (sb.minX < sMinX) sMinX = sb.minX;
+            if (sb.maxX > sMaxX) sMaxX = sb.maxX;
+            if (sb.minY < sMinY) sMinY = sb.minY;
+            if (sb.maxY > sMaxY) sMaxY = sb.maxY;
+          }
+          const rawBx = Number.isFinite(sMinX) ? sMinX - 24 : spHit.eqCenterX - 140;
+          const rawBy = Number.isFinite(sMinY)
+            ? Math.max(20, sMinY - 22)
+            : Math.max(20, spHit.eqCenterY - (activeSpringSim.naturalLengthPx || 140) - 36);
+          const rawBw = Number.isFinite(sMinX) ? sMaxX - sMinX + 48 : 280;
+          const bw = Math.max(280, rawBw);
+          const bx = Number.isFinite(sMinX)
+            ? rawBx - Math.max(0, (bw - rawBw) / 2)
+            : spHit.eqCenterX - bw / 2;
+          const bh = Number.isFinite(sMinY)
+            ? Math.max(180, sMaxY - sMinY + 52)
+            : (activeSpringSim.naturalLengthPx || 140) + (activeSpringSim.amplitudePx || 55) + 110;
           drawLiveSimFrame(
             bx,
-            by,
+            rawBy,
             bw,
             bh,
-            '🌀 Ελατήριο (Drag & Drop)',
+            springCount > 1 ? '🌀 Νόμος Hooke' : '🌀 Ελατήριο',
             isSpringSimulating && !isSpringPaused,
             'spring-play',
             activeSpringSim.id
@@ -1797,6 +1846,7 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
             springSettleAnim !== null ||
             springPhaseShiftAnim !== null ||
             hookeLineAnim !== null ||
+            isHookeGraphDotPulseActive() ||
             forceSimAnim !== null ||
             forceSimAnimRef.current !== null ||
             anyAtomRotating ||

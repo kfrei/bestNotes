@@ -3,6 +3,7 @@ import { BezierPoint, StrokeObject, TextObject, ToolType, getPageLogicalHeight, 
 import { computeFreehandKeyNodeIndices, computeImageSobelEdgeMap, distance } from "../../utils/geometryAndAlgorithms";
 import { findAngleVertexAtPoint, hitTestAngleArmHandle, isSameAngleEditor } from "../../utils/interactiveAngleTool";
 import { getActiveCircuitSim, toggleSwitchStrokeGroup } from "../../simulations";
+import { triggerHookeGraphDotPulse } from "../../simulations/modules/springs/renderSpringOverlay";
 import { getNaturalOuterOrbitRadiusPx, normalizeCovalentAtomPositions } from "../../utils/periodicTableData";
 import type { NotePage, Notebook } from "../../types/note";
 
@@ -143,6 +144,7 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
     releaseActiveTextBox,
     renderLaserOverlay,
     renderStaticSceneRef,
+    resetStudentLivePdfSandbox,
     resolveMathGraphDiagram,
     resolveTextResizeHandleFromRect,
     resolveWaveAxesDiagram,
@@ -507,12 +509,19 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
                 : '🔵 Συμβατική Φορά Ρεύματος (I : από + προς −)'
             );
           } else if (lBtn.kind === 'spring-play') {
-            if (!isSpringSimulating) {
+            if (isSpringSimulating && !isSpringPaused) {
+              // Stop -> return spring cleanly to exact equilibrium position for ruler measurement!
+              setIsSpringSimulating(false);
+              setIsSpringPaused(false);
+              springSimElapsedRef.current = 0;
+              springSimLastFrameTimeRef.current = null;
+              setSpringGraphClearTick((t: any) => t + 1);
+            } else {
               setIsSpringSimulating(true);
               setIsSpringPaused(false);
-            } else {
-              setIsSpringPaused((p: any) => !p);
             }
+          } else if (lBtn.kind === 'spring-reset') {
+            resetStudentLivePdfSandbox?.();
           } else if (lBtn.kind === 'force-play') {
             updateActivePage(
               (page) => ({
@@ -1429,18 +1438,34 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
         return;
       }
 
-      // 0B) Check Hooke Table of Values Interactive Blue Dots (○ -> ●)
+      // 0B) Check Hooke Table of Values Interactive Blue Dots (○ -> ●) & Full Row Click (pulses corresponding point on graph!)
       if (spHit.hookeTableDotBtns && spHit.hookeTableDotBtns.length > 0) {
         for (const dBtn of spHit.hookeTableDotBtns) {
-          if (Math.hypot(pt.x - dBtn.x, pt.y - dBtn.y) <= dBtn.r + 4) {
+          const hitDot = Math.hypot(pt.x - dBtn.x, pt.y - dBtn.y) <= dBtn.r + 4;
+          const hitRow =
+            !hitDot &&
+            Boolean(
+              dBtn.rowBox &&
+                pt.x >= dBtn.rowBox.x1 &&
+                pt.x <= dBtn.rowBox.x2 &&
+                pt.y >= dBtn.rowBox.y1 &&
+                pt.y <= dBtn.rowBox.y2
+            );
+          if (hitDot || hitRow) {
             e.preventDefault();
+            let willBePlotted = true;
             updateActivePage((page) => {
               const curSim = getActiveSpringSim(page);
               const existingList = curSim?.hookePlottedWeights || [];
               const isAlreadyPlotted = existingList.includes(dBtn.weightsCount);
-              const nextPlotted = isAlreadyPlotted
-                ? existingList.filter((w: any) => w !== dBtn.weightsCount)
+              const nextPlotted = hitDot
+                ? isAlreadyPlotted
+                  ? existingList.filter((w: any) => w !== dBtn.weightsCount)
+                  : [...existingList, dBtn.weightsCount]
+                : isAlreadyPlotted
+                ? existingList
                 : [...existingList, dBtn.weightsCount];
+              willBePlotted = nextPlotted.includes(dBtn.weightsCount);
               return {
                 ...page,
                 springSims: (page.springSims || []).map((sm) => ({
@@ -1448,7 +1473,11 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
                   hookePlottedWeights: nextPlotted,
                 })),
               };
-            }, true);
+            }, !isLivePdfMode);
+            if (willBePlotted) {
+              triggerHookeGraphDotPulse(dBtn.weightsCount);
+              wakeSimCanvas?.();
+            }
             isDrawingRef.current = false;
             activePointerIdRef.current = null;
             activePointerTypeRef.current = null;

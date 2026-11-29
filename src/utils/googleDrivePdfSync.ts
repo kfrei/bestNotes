@@ -5104,8 +5104,8 @@ const pageStates = PAGES.map((pg, pIdx) => {
   }));
   const springs = (pg.springSims || []).map((s) => ({
     ...s,
-    playing: true,
-    dispPx: (s.amplitudePx || 50) * 0.7,
+    playing: false,
+    dispPx: 0,
     velPx: 0,
   }));
   const forces = (pg.forceSims || []).map((f) => ({
@@ -5391,15 +5391,46 @@ function tick(now) {
       const curEndY = pTop.y + eqLen + spSim.dispPx;
       drawSimBorderAndHeader(
         ctx,
-        pTop.x - 75,
+        pTop.x - 140,
         pTop.y - 24,
-        150,
+        280,
         eqLen + (spSim.amplitudePx || 55) + 95,
-        '🌀 Ελατήριο (Drag & Drop)',
+        '🌀 Ελατήριο',
         globalPlaying && spSim.playing,
         spSim,
         st.hitButtons,
-        []
+        [
+          {
+            label: spSim.playing ? '⏸ Stop' : '▶ Play',
+            active: spSim.playing,
+            bg: spSim.playing ? '#234978' : '#f3efe6',
+            border: spSim.playing ? '#1b2a4a' : '#cfc6b4',
+            textColor: spSim.playing ? '#ffffff' : '#1b2a4a',
+            onClick: () => {
+              if (spSim.playing) {
+                spSim.playing = false;
+                spSim.dispPx = 0;
+                spSim.velPx = 0;
+              } else {
+                spSim.playing = true;
+                if (Math.abs(spSim.dispPx) < 4) spSim.dispPx = (spSim.amplitudePx || 50) * 0.7;
+              }
+            }
+          },
+          {
+            label: '↺ Επαναφορά',
+            active: false,
+            bg: '#f3efe6',
+            border: '#cfc6b4',
+            textColor: '#1b2a4a',
+            onClick: () => {
+              spSim.playing = false;
+              spSim.dispPx = 0;
+              spSim.velPx = 0;
+            }
+          }
+        ],
+        true
       );
       // Draw spring coils
       ctx.save();

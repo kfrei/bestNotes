@@ -1,6 +1,19 @@
 import type { NotePage, SpringSimConfig, StrokeObject } from "../../../types/note";
 import { getEffectivePaperColor, isDarkPaperColor } from "../../../types/note";
 
+let hookeRowPulseTarget: { weightsCount: number; startMs: number } | null = null;
+const HOOKE_PULSE_DURATION_MS = 2400;
+
+export function triggerHookeGraphDotPulse(weightsCount: number): void {
+  hookeRowPulseTarget = { weightsCount, startMs: performance.now() };
+}
+
+export function isHookeGraphDotPulseActive(): boolean {
+  return Boolean(
+    hookeRowPulseTarget && performance.now() - hookeRowPulseTarget.startMs < HOOKE_PULSE_DURATION_MS
+  );
+}
+
 export interface SpringOverlayRenderParams {
   ctx: CanvasRenderingContext2D;
   now: number;
@@ -1122,6 +1135,7 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
         x: number;
         y: number;
         r: number;
+        rowBox?: { x1: number; y1: number; x2: number; y2: number };
       }[] = [];
       let hookeDiagramLineCheckboxHit: {
         x: number;
@@ -1246,7 +1260,17 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
               const isSelectedSpringRow = Boolean(
                 r.springStrokeId && r.springStrokeId === targetHighlightSpId
               );
-              if (isSelectedSpringRow) {
+              const isRowPulsing = Boolean(
+                hookeRowPulseTarget &&
+                  hookeRowPulseTarget.weightsCount === r.weightsCount &&
+                  now - hookeRowPulseTarget.startMs < HOOKE_PULSE_DURATION_MS
+              );
+              if (isRowPulsing) {
+                ctx.fillStyle = isDarkGrid
+                  ? 'rgba(245, 158, 11, 0.34)'
+                  : 'rgba(254, 243, 199, 0.95)';
+                ctx.fillRect(tblX + 2, ry + 1, tblW - 4, rowH - 1);
+              } else if (isSelectedSpringRow) {
                 ctx.fillStyle = isDarkGrid
                   ? 'rgba(2, 132, 199, 0.32)'
                   : 'rgba(186, 230, 253, 0.88)';
@@ -1310,6 +1334,7 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
                 x: dotX,
                 y: dotY,
                 r: Math.max(10, dotR + 5),
+                rowBox: { x1: tblX + 2, y1: ry, x2: tblX + tblW - 2, y2: ry + rowH },
               });
             }
           }
@@ -1551,16 +1576,57 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
               ctx.restore();
             }
 
-            // Blue point dot
+            // Blue point dot (with golden pulse flash when clicked from the table of values!)
+            const pulseElapsed =
+              hookeRowPulseTarget && hookeRowPulseTarget.weightsCount === row.weightsCount
+                ? now - hookeRowPulseTarget.startMs
+                : -1;
+            const isDotPulsing = pulseElapsed >= 0 && pulseElapsed < HOOKE_PULSE_DURATION_MS;
             ctx.save();
-            ctx.fillStyle = 'rgba(2, 132, 199, 0.2)';
-            ctx.beginPath();
-            ctx.arc(px, py, Math.max(5.5, 7 * uiScale), 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#0284c7';
-            ctx.beginPath();
-            ctx.arc(px, py, Math.max(3.5, 4.3 * uiScale), 0, Math.PI * 2);
-            ctx.fill();
+            if (isDotPulsing) {
+              if (row.deltaLMm > 0 || row.forceN > 0) {
+                ctx.strokeStyle = 'rgba(245, 158, 11, 0.92)';
+                ctx.lineWidth = 2.1;
+                ctx.setLineDash([4, 3]);
+                ctx.beginPath();
+                ctx.moveTo(px, py);
+                ctx.lineTo(px, axisBotY);
+                ctx.moveTo(px, py);
+                ctx.lineTo(axisLeftX, py);
+                ctx.stroke();
+                ctx.setLineDash([]);
+              }
+              const cycle = (pulseElapsed % 800) / 800;
+              const ringR = Math.max(6, 7 * uiScale) + cycle * 15 * uiScale;
+              const fade = (1 - cycle) * (1 - pulseElapsed / HOOKE_PULSE_DURATION_MS);
+              ctx.strokeStyle = `rgba(245, 158, 11, ${Math.max(0.15, fade * 0.95).toFixed(2)})`;
+              ctx.lineWidth = 2.6;
+              ctx.beginPath();
+              ctx.arc(px, py, ringR, 0, Math.PI * 2);
+              ctx.stroke();
+
+              ctx.fillStyle = 'rgba(245, 158, 11, 0.35)';
+              ctx.beginPath();
+              ctx.arc(px, py, Math.max(8, 10 * uiScale), 0, Math.PI * 2);
+              ctx.fill();
+
+              ctx.fillStyle = '#f59e0b';
+              ctx.beginPath();
+              ctx.arc(px, py, Math.max(4.8, 5.6 * uiScale), 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = '#ffffff';
+              ctx.lineWidth = 1.6;
+              ctx.stroke();
+            } else {
+              ctx.fillStyle = 'rgba(2, 132, 199, 0.2)';
+              ctx.beginPath();
+              ctx.arc(px, py, Math.max(5.5, 7 * uiScale), 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#0284c7';
+              ctx.beginPath();
+              ctx.arc(px, py, Math.max(3.5, 4.3 * uiScale), 0, Math.PI * 2);
+              ctx.fill();
+            }
             ctx.restore();
           }
 
