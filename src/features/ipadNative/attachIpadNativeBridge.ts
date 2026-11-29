@@ -37,6 +37,7 @@ export interface IpadNativeBridgeContext {
   setSimShowDarkWireTrack: React.Dispatch<React.SetStateAction<boolean>>;
   setSimSpeedMultiplier: React.Dispatch<React.SetStateAction<number>>;
   setViewMode: React.Dispatch<React.SetStateAction<'landing' | 'editor' | 'library'>>;
+  setIsLiveTvBroadcasting?: React.Dispatch<React.SetStateAction<boolean>>;
   showToast: (msg: string) => void;
 }
 
@@ -135,15 +136,26 @@ export function attachIpadNativeBridge(
     const connected = Boolean(detail?.connected);
     const p = ctxRef.current;
     p.hasHdmiReceiverRef.current = connected;
-    if (connected && p.latestHdmiPayloadRef.current) {
-      sendNativeHdmiSync(p.latestHdmiPayloadRef.current);
-      p.showToast('HDMI Προβολή: Ενεργή (Μόνο Καμβάς)');
+    (window as any).__bnNativeHdmiConnected = connected;
+    if (connected) {
+      (window as any).__bnNativeHdmiOnly = true;
+      p.setIsLiveTvBroadcasting?.(true);
+      if (p.latestHdmiPayloadRef.current) {
+        sendNativeHdmiSync(p.latestHdmiPayloadRef.current);
+      }
+      p.showToast('HDMI Προβολή 16:9: Ενεργή (Μόνο Σελίδα)');
+    } else if ((window as any).__bnNativeHdmiOnly) {
+      (window as any).__bnNativeHdmiOnly = false;
+      p.setIsLiveTvBroadcasting?.(false);
     }
   };
 
   const onHdmiReady = () => {
     const p = ctxRef.current;
     p.hasHdmiReceiverRef.current = true;
+    (window as any).__bnNativeHdmiConnected = true;
+    (window as any).__bnNativeHdmiOnly = true;
+    p.setIsLiveTvBroadcasting?.(true);
     if (p.latestHdmiPayloadRef.current) {
       sendNativeHdmiSync(p.latestHdmiPayloadRef.current);
     }

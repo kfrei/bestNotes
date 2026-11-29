@@ -3,7 +3,7 @@
  * Browser Fullscreen Tracker, HDMI BroadcastChannel & External Projector Window Mirror.
  */
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type React from 'react';
 import type { Notebook } from '../../types/note';
 import type { LiveTvSenderEngine } from '../../utils/liveTvSync';
@@ -134,6 +134,8 @@ export function useLiveTvSenderAndProjectorEffects(params: UseLiveTvSenderAndPro
     };
   }, [setIsBrowserFullscreen]);
 
+  const [senderReadyTick, setSenderReadyTick] = useState(0);
+
   // WebRTC P2P Sender Engine lifecycle (starts OFF on startup, lazy-imports liveTvSync)
   useEffect(() => {
     if (!isLiveTvBroadcasting || isTvReceiverMode || isCleanProjectorMode) {
@@ -150,9 +152,13 @@ export function useLiveTvSenderAndProjectorEffects(params: UseLiveTvSenderAndPro
         setLiveTvStatus(st);
       });
       liveTvSenderRef.current = sender;
+      setSenderReadyTick((t) => t + 1);
     });
+    const onHdmiReady = () => setSenderReadyTick((t) => t + 1);
+    window.addEventListener('explainboards:hdmi-ready', onHdmiReady);
     return () => {
       cancelled = true;
+      window.removeEventListener('explainboards:hdmi-ready', onHdmiReady);
       sender?.destroy();
       if (sender && liveTvSenderRef.current === sender) {
         liveTvSenderRef.current = null;
@@ -209,6 +215,7 @@ export function useLiveTvSenderAndProjectorEffects(params: UseLiveTvSenderAndPro
     lastEraserPtRef,
     liveTvSenderRef,
     panRef,
+    senderReadyTick,
     workspaceRef,
     zoomRef,
   ]);
@@ -254,42 +261,31 @@ export function useLiveTvSenderAndProjectorEffects(params: UseLiveTvSenderAndPro
     isSpringPaused,
     draggingSpringMassRef,
     liveTvSenderRef,
+    senderReadyTick,
     springSimElapsedRef,
   ]);
 
-  // External Projector popup window canvas mirror
+  // External Projector popup window canvas mirror (lazy-loaded only when opened)
   useEffect(() => {
     if (!isExternalProjectorOpen) return;
-    let raf = 0;
-    const syncProjector = () => {
-      const win = projectorWinRef.current;
-      if (!win || win.closed) {
-        setIsExternalProjectorOpen(false);
-        return;
+    let cleanup: (() => void) | undefined;
+    let cancelled = false;
+    void import('./externalProjectorMirror').then(({ startExternalProjectorCanvasMirror }) => {
+      if (!cancelled) {
+        cleanup = startExternalProjectorCanvasMirror({
+          projectorWinRef,
+          staticCanvasRef,
+          simCanvasRef,
+          activeCanvasRef,
+          isSimulating,
+          setIsExternalProjectorOpen,
+        });
       }
-      const projCanvas = win.document.getElementById('proj-canvas') as HTMLCanvasElement | null;
-      const stCanvas = staticCanvasRef.current;
-      if (projCanvas && stCanvas) {
-        if (projCanvas.width !== stCanvas.width || projCanvas.height !== stCanvas.height) {
-          projCanvas.width = stCanvas.width;
-          projCanvas.height = stCanvas.height;
-        }
-        const pCtx = projCanvas.getContext('2d');
-        if (pCtx) {
-          pCtx.clearRect(0, 0, projCanvas.width, projCanvas.height);
-          pCtx.drawImage(stCanvas, 0, 0);
-          if (simCanvasRef.current && isSimulating) {
-            pCtx.drawImage(simCanvasRef.current, 0, 0);
-          }
-          if (activeCanvasRef.current) {
-            pCtx.drawImage(activeCanvasRef.current, 0, 0);
-          }
-        }
-      }
-      raf = window.requestAnimationFrame(syncProjector);
+    });
+    return () => {
+      cancelled = true;
+      cleanup?.();
     };
-    raf = window.requestAnimationFrame(syncProjector);
-    return () => window.cancelAnimationFrame(raf);
   }, [
     isExternalProjectorOpen,
     isSimulating,

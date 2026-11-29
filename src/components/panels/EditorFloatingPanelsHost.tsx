@@ -141,9 +141,12 @@ export const EditorFloatingPanelsHost: React.FC<EditorFloatingPanelsHostProps> =
     updateActivePage,
   } = ctx;
 
+  const isNativeHdmiRx =
+    typeof window !== 'undefined' && window.location.search.includes('nativeHdmi=1');
+
   return (
     <>
-      {isTvReceiverMode && !isBrowserFullscreen && (
+      {isTvReceiverMode && !isNativeHdmiRx && !isBrowserFullscreen && (
         <button
           type="button"
           onClick={(e) => {
@@ -157,7 +160,7 @@ export const EditorFloatingPanelsHost: React.FC<EditorFloatingPanelsHostProps> =
           <span>⛶ Πλήρης Οθόνη 16:9 (Απόκρυψη μπαρών Chrome)</span>
         </button>
       )}
-      {isTvReceiverMode && (
+      {isTvReceiverMode && !isNativeHdmiRx && (
         <div className="fixed bottom-2 left-2 z-50 flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-900/60 text-white text-[10px] font-medium opacity-20 hover:opacity-95 transition">
           <span
             className={`w-1.5 h-1.5 rounded-full ${
@@ -193,7 +196,7 @@ export const EditorFloatingPanelsHost: React.FC<EditorFloatingPanelsHostProps> =
           </button>
         </div>
       )}
-      <ToastHost />
+      {!isNativeHdmiRx && <ToastHost />}
       {!isCleanProjectorMode && !isTvReceiverMode && !isLivePdfMode && (
         <ShowcaseTutorialFloatingPill
           video={resolveNotebookTutorialVideo(activeNotebook)}
