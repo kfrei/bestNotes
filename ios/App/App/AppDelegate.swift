@@ -19,8 +19,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         configurationForConnecting connectingSceneSession: UISceneSession,
         options: UIScene.ConnectionOptions
     ) -> UISceneConfiguration {
-        if connectingSceneSession.role == .windowExternalDisplayNonInteractive ||
-           connectingSceneSession.role == .windowExternalDisplay {
+        if connectingSceneSession.role == .windowExternalDisplayNonInteractive {
             let config = UISceneConfiguration(
                 name: "External HDMI Projector",
                 sessionRole: connectingSceneSession.role
