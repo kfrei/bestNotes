@@ -2207,12 +2207,12 @@
 
         ctx.save();
         ctx.globalAlpha = alpha;
-        const fontSpec = '800 32px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif';
+        const fontSpec = '800 38px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif';
         ctx.font = fontSpec;
         ctx.textBaseline = 'alphabetic';
         ctx.textAlign = 'left';
 
-        const spaceW = ctx.measureText(' ').width * 1.10;
+        const spaceW = ctx.measureText(' ').width * 1.35;
         const wordWidths = activePhrase.words.map((w) => ctx.measureText(w.text).width);
         let totalW = 0;
         for (let i = 0; i < wordWidths.length; i++) {
@@ -2222,7 +2222,7 @@
         const maxLineW = W - 110;
         const fitScale = totalW > maxLineW ? maxLineW / totalW : 1.0;
         const centerX = W / 2;
-        const baseY = H - 36;
+        const baseY = H - 64;
 
         ctx.translate(centerX, baseY);
         ctx.scale(fitScale, fitScale);
