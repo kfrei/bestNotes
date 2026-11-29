@@ -196,9 +196,6 @@ class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilIntera
     private let selectionHaptic = UISelectionFeedbackGenerator()
     private var messageHandlerRegistered = false
 
-    override var prefersStatusBarHidden: Bool { true }
-    override var prefersHomeIndicatorAutoHidden: Bool { true }
-
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = UIColor(red: 253/255, green: 251/255, blue: 247/255, alpha: 1.0)
@@ -333,8 +330,6 @@ class HdmiProjectorViewController: CAPBridgeViewController, WKScriptMessageHandl
 
     private var readyHandlerRegistered = false
     private var hasRedirectedToHdmi = false
-
-    override var prefersStatusBarHidden: Bool { true }
 
     override func viewDidLoad() {
         super.viewDidLoad()
