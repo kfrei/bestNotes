@@ -3085,22 +3085,23 @@ export default function App() {
     markSimLoopStopped();
   }, [activeNotebook.id, activePage.id]);
 
-  // On-demand PDF page renderer tick & resolver (so 170-page PDFs stay at their exact 13.1 MB native size!)
+  // On-demand PDF page renderer tick & visible-window resolver (150+ page PDFs stay compact with flat WebKit RAM!)
   const [, setPdfPageRenderTick] = useState<number>(0);
   const resolvePageBackgroundUrl = useCallback(
     (nbId: string, pageObj: NotePage | undefined, qualityMode: PdfQualityMode = 'full'): string | undefined => {
       if (!pageObj) return undefined;
       if (pageObj.backgroundDataUrl) return pageObj.backgroundDataUrl;
       if (typeof pageObj.pdfPageNumber === 'number' && pageObj.pdfPageNumber >= 1) {
-        const cached = getCachedPdfPageDataUrl(nbId, pageObj.pdfPageNumber, qualityMode);
+        const pdfKey = pageObj.pdfSourceId || nbId;
+        const cached = getCachedPdfPageDataUrl(pdfKey, pageObj.pdfPageNumber, qualityMode);
         if (cached) return cached;
-        void ensurePdfPageDataUrl(nbId, pageObj.pdfPageNumber, qualityMode).then((url) => {
+        void ensurePdfPageDataUrl(pdfKey, pageObj.pdfPageNumber, qualityMode).then((url) => {
           if (url) {
             setPdfPageRenderTick((t) => t + 1);
           }
         });
         // Progressive fallback: immediately display the best lower-res tier already in memory while higher tier renders!
-        const bestFallback = getBestAvailablePdfPageDataUrl(nbId, pageObj.pdfPageNumber);
+        const bestFallback = getBestAvailablePdfPageDataUrl(pdfKey, pageObj.pdfPageNumber);
         if (bestFallback) return bestFallback;
       }
       return undefined;

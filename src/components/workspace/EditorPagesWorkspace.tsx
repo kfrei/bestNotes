@@ -3,7 +3,8 @@ import { BezierPoint, StrokeObject, TextFontStyle, getEffectivePaperColor, getPa
 import { Eraser, Highlighter, Lasso, Magnet, Pen, Plus, Radio, RotateCcw, RotateCw, Trash2, Undo2, X } from "lucide-react";
 import { HIGHLIGHTER_COLOR_SLOTS } from "../../canvas-tools";
 import { PageHeatSimsThumbCanvas } from "../PageHeatSimsThumbCanvas";
-import type { PdfQualityMode } from "../../utils/lazyPdfAndDrive";
+import { syncVisiblePdfWindow, type PdfQualityMode } from "../../utils/lazyPdfAndDrive";
+import { computeVisiblePdfIndexWindow } from "../../utils/pdfVisibleRangeController";
 import { RulerOverlay } from "../canvas/RulerOverlay";
 import { get3DExtrudeHandleAnchorAndPos, hasExtrude3D, is3DStudioShape } from "../../utils/extrude3DRenderer";
 import type { ShadingStyle3D } from "../../utils/extrude3DRenderer";
@@ -197,6 +198,27 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
     PAGE_GAP
   } = ctx;
 
+  // Visible-range PDF window coordinator: prefetches visible neighborhood on-demand & evicts off-window full-res bitmaps
+  React.useEffect(() => {
+    const pages = activeNotebook.pages || [];
+    const curPage = pages[activePageIndex];
+    if (!curPage || typeof curPage.pdfPageNumber !== 'number') return;
+    const pdfKey = curPage.pdfSourceId || activeNotebook.id;
+    const { startIdx, endIdx, prefetchQuality } = computeVisiblePdfIndexWindow(
+      activePageIndex,
+      pages.length,
+      multiPageSpreadCols
+    );
+    const visibleNums: number[] = [];
+    for (let idx = startIdx; idx <= endIdx; idx++) {
+      const p = pages[idx];
+      if (p && typeof p.pdfPageNumber === 'number' && (p.pdfSourceId || activeNotebook.id) === pdfKey) {
+        visibleNums.push(p.pdfPageNumber);
+      }
+    }
+    syncVisiblePdfWindow(pdfKey, visibleNums, curPage.pdfPageNumber, prefetchQuality);
+  }, [activeNotebook.id, activeNotebook.pages.length, activePageIndex, multiPageSpreadCols]);
+
   return (
     <>
             <div
@@ -260,26 +282,26 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                 // Keep 2x Retina GPU canvases strictly to activePageIndex ± 1 (max 3 pages in single-column, or ± 1 row in spread) to cut iPad VRAM by ~75%!
                 const isCanvasMounted =
                   multiPageSpreadCols > 1 ? rowDist <= 1 : pageDist <= 1;
-                // Mount lightweight preview <img> across 6 full rows above & below in Multi-Page Spread mode (or 8 pages in single column)
+                // Tight visible-range window on large textbooks (>24 pages): max ±3 pages (7 decoded <img> bitmaps max on iOS WebKit!)
                 const isPreviewImgMounted =
-                  activeNotebook.pages.length <= 24 ||
-                  (multiPageSpreadCols > 1 ? rowDist <= 6 : pageDist <= 8);
-                // Proportional Level-of-Detail (LOD) based on pages per row (5+ -> thumb, 4/3 -> med, 2 -> high, 1 -> full)
+                  activeNotebook.pages.length <= 16 ||
+                  (multiPageSpreadCols > 1 ? rowDist <= 3 : pageDist <= 3);
+                // Proportional Level-of-Detail (LOD) based on pages per row & distance from active page
                 const desiredPdfQuality: PdfQualityMode =
                   multiPageSpreadCols >= 5
                     ? 'thumb'
                     : multiPageSpreadCols >= 3
-                    ? rowDist <= 2
+                    ? rowDist <= 1
                       ? 'med'
                       : 'thumb'
                     : multiPageSpreadCols === 2
-                    ? rowDist <= 2
+                    ? rowDist <= 1
                       ? 'high'
                       : 'thumb'
-                    : pageDist <= 2 || activeNotebook.pages.length <= 6
+                    : pageDist <= 1 || activeNotebook.pages.length <= 6
                     ? 'full'
-                    : pageDist <= 4
-                    ? 'high'
+                    : pageDist <= 2
+                    ? 'med'
                     : 'thumb';
                 const resolvedBgUrl =
                   isCanvasMounted || isPreviewImgMounted
@@ -287,7 +309,26 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                     : undefined;
 
                 // Goodnotes-style Viewport Virtualization:
-                // Never allocate 2x Retina GPU canvases for pages far away from the active viewport!
+                // Never allocate 2x Retina GPU canvases or decoded <img> textures for pages outside the visible range!
+                if (!isCanvasMounted && !isPreviewImgMounted) {
+                  return (
+                    <div
+                      key={pageObj.id}
+                      style={{
+                        width: pW,
+                        height: pH,
+                        contain: 'strict',
+                        backgroundColor: getEffectivePaperColor(pageObj),
+                      }}
+                      onPointerDown={() => {
+                        activeDrawingPageIndexRef.current = pageIdx;
+                        setActivePageIndex(pageIdx);
+                      }}
+                      className="relative border border-slate-200/70 shrink-0 select-none"
+                    />
+                  );
+                }
+
                 if (!isCanvasMounted) {
                   const hasPreviewOverlay =
                     isPreviewImgMounted &&

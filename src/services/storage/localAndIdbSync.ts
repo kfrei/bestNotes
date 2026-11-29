@@ -19,6 +19,11 @@ import {
   getNotebookContentScore,
 } from './storageCleaners';
 import {
+  consumeLibraryShelfDirtyNeed,
+  estimateNotebookJsonChars,
+  serializeNotebookIncremental,
+} from './pageDirtyTrackingAndIncrementalJson';
+import {
   saveNotebooksToIndexedDB,
   saveCustomFoldersToIndexedDB,
 } from './indexedDb';
@@ -177,13 +182,20 @@ export function saveLibraryShelfCache(uid: string, nbs: Notebook[]): void {
   }
 }
 
-export function saveNotebooksToLocalAndIdb(uid: string, nbs: Notebook[]): void {
+export function saveNotebooksToLocalAndIdb(
+  uid: string,
+  nbs: Notebook[],
+  options?: { incrementalOnly?: boolean }
+): void {
   const personalNbs = nbs.filter((n) => !isShowcaseNotebook(n));
   void saveNotebooksToIndexedDB(uid, personalNbs);
-  saveLibraryShelfCache(uid, personalNbs);
+  if (!options?.incrementalOnly || consumeLibraryShelfDirtyNeed(personalNbs)) {
+    saveLibraryShelfCache(uid, personalNbs);
+  }
   try {
     // 1. Always cache the currently active notebook in localStorage if it fits (up to 1.8MB)
     // so on page refresh, the active notebook is ready SYNCHRONOUSLY on the very first frame!
+    // Guarded by fast sub-ms `estimateNotebookJsonChars` so 15–30 MB PDF/workbook JSON NEVER triggers wasted JSON.stringify on iOS WebKit!
     const rawSess =
       localStorage.getItem(`${UI_SESSION_STORAGE_KEY}_${uid}`) ||
       localStorage.getItem(`${UI_SESSION_STORAGE_KEY}_latest`);
@@ -198,10 +210,19 @@ export function saveNotebooksToLocalAndIdb(uid: string, nbs: Notebook[]): void {
     const targetNb = (activeId ? personalNbs.find((n) => n.id === activeId) : null) || personalNbs[0];
     if (targetNb) {
       try {
-        const activeSerialized = JSON.stringify(cleanNotebookForStorage(targetNb));
-        if (activeSerialized.length <= 1_800_000) {
-          localStorage.setItem(`${ACTIVE_NOTEBOOK_STORAGE_KEY}_${uid}`, activeSerialized);
-          localStorage.setItem(`${ACTIVE_NOTEBOOK_STORAGE_KEY}_latest`, activeSerialized);
+        const estimatedActiveChars = estimateNotebookJsonChars(targetNb, 1_850_000);
+        if (estimatedActiveChars <= 1_850_000) {
+          const activeSerialized = serializeNotebookIncremental(cleanNotebookForStorage(targetNb));
+          if (activeSerialized.length <= 1_800_000) {
+            localStorage.setItem(`${ACTIVE_NOTEBOOK_STORAGE_KEY}_${uid}`, activeSerialized);
+            localStorage.setItem(`${ACTIVE_NOTEBOOK_STORAGE_KEY}_latest`, activeSerialized);
+          } else {
+            localStorage.removeItem(`${ACTIVE_NOTEBOOK_STORAGE_KEY}_${uid}`);
+            localStorage.removeItem(`${ACTIVE_NOTEBOOK_STORAGE_KEY}_latest`);
+          }
+        } else {
+          localStorage.removeItem(`${ACTIVE_NOTEBOOK_STORAGE_KEY}_${uid}`);
+          localStorage.removeItem(`${ACTIVE_NOTEBOOK_STORAGE_KEY}_latest`);
         }
       } catch {
         // ignore
@@ -209,36 +230,21 @@ export function saveNotebooksToLocalAndIdb(uid: string, nbs: Notebook[]): void {
     }
 
     // 2. Full collection check for localStorage (if whole collection fits under 1.5MB)
-    // Accurately estimate stroke, image, text, and simulation payload sizes so multi-MB closed notebooks never trigger wasted JSON.stringify!
     let estimatedChars = 0;
     for (let i = 0; i < personalNbs.length; i++) {
-      const pages = personalNbs[i].pages || [];
-      for (let j = 0; j < pages.length; j++) {
-        const pg = pages[j];
-        estimatedChars += (pg.backgroundDataUrl?.length || 0) + 256;
-        estimatedChars += (pg.strokes?.length || 0) * 180;
-        if (pg.images) {
-          for (let k = 0; k < pg.images.length; k++) {
-            estimatedChars += (pg.images[k].dataUrl?.length || 0) + 128;
-          }
-        }
-        if (pg.texts) {
-          estimatedChars += pg.texts.length * 140;
-        }
-        if (pg.heatSims) {
-          for (let k = 0; k < pg.heatSims.length; k++) {
-            estimatedChars += 1024 + (pg.heatSims[k].history?.length || 0) * 160;
-          }
-        }
-        if (estimatedChars > 1_500_000) break;
-      }
+      estimatedChars += estimateNotebookJsonChars(
+        personalNbs[i],
+        Math.max(1, 1_500_000 - estimatedChars)
+      );
       if (estimatedChars > 1_500_000) break;
     }
     if (estimatedChars > 1_500_000) {
       localStorage.removeItem(`${STORAGE_KEY}_${uid}`);
       return;
     }
-    const serialized = JSON.stringify(personalNbs.map(cleanNotebookForStorage));
+    const serialized = `[${personalNbs
+      .map((nb) => serializeNotebookIncremental(cleanNotebookForStorage(nb)))
+      .join(',')}]`;
     if (serialized.length <= 1500000) {
       localStorage.setItem(`${STORAGE_KEY}_${uid}`, serialized);
     } else {

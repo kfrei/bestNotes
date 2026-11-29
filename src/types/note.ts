@@ -457,6 +457,7 @@ export interface NotePage {
   rotation?: number; // 0, 90, 180, 270
   backgroundDataUrl?: string; // Full-page PDF page or imported JPG/PNG background to write on top of
   pdfPageNumber?: number; // 1-based PDF page number rendered on-demand from native PDF binary in IndexedDB
+  pdfSourceId?: string; // Unique IndexedDB binary key (`pdf_raw_${pdfSourceId}`) for multi-PDF & Showcase imports
   layers: LayerItem[];
   strokes: StrokeObject[];
   shapes?: StrokeObject[];

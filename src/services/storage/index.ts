@@ -12,6 +12,7 @@
 
 export * from './storageKeys';
 export * from './storageCleaners';
+export * from './pageDirtyTrackingAndIncrementalJson';
 export * from './indexedDb';
 export * from './localAndIdbSync';
 export * from './firestoreSync';

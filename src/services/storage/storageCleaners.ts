@@ -4,6 +4,10 @@
  */
 
 import type { Notebook, StrokeObject, BezierPoint } from '../../types/note';
+import {
+  cleanSinglePageForStorage,
+  serializeNotebookIncremental,
+} from './pageDirtyTrackingAndIncrementalJson';
 
 export function getNotebookContentScore(nb: Notebook): number {
   return (nb.pages || []).reduce(
@@ -97,82 +101,16 @@ const cleanedNotebookStorageCache = new WeakMap<Notebook, Notebook>();
 export function cleanNotebookForStorage(nb: Notebook): Notebook {
   const cached = cleanedNotebookStorageCache.get(nb);
   if (cached) return cached;
-  // Strip duplicate base64 originalDataUrl when image is already cropped to a data: URL,
-  // compact dense 240Hz freehand stroke points losslessly,
-  // and purge empty or whitespace-only non-math text boxes
-  const cleaned: Notebook = {
-    ...nb,
-    pages: (nb.pages || []).map((p) => {
-      const strokes = p.strokes || [];
-      let anyStrokeChanged = false;
-      const cleanStrokes = strokes.map((s) => {
-        const cs = compactStrokeForStorage(s);
-        if (cs !== s) anyStrokeChanged = true;
-        return cs;
-      });
-
-      const imgs = p.images || [];
-      let anyImgChanged = false;
-      for (let i = 0; i < imgs.length; i++) {
-        const im = imgs[i];
-        if (im.originalDataUrl && im.originalDataUrl.startsWith('data:')) {
-          anyImgChanged = true;
-          break;
-        }
-      }
-      const texts = p.texts || [];
-      const cleanTexts = texts.filter((t) => {
-        if (!t) return false;
-        if (t.isMath) {
-          return Boolean(
-            (t.text && t.text.trim().length > 0) || (t.latex && t.latex.trim().length > 0)
-          );
-        }
-        return Boolean(t.text && t.text.trim().length > 0);
-      });
-      const textsChanged = cleanTexts.length !== texts.length;
-
-      const heatSims = p.heatSims;
-      let anyHeatChanged = false;
-      const cleanHeatSims = heatSims
-        ? heatSims.map((hs) => {
-            const hist = hs.history || [];
-            const needsHistCompact = hist.length > 400;
-            const needsPause = Boolean(hs.isRunning);
-            if (!needsHistCompact && !needsPause) return hs;
-            anyHeatChanged = true;
-            const stride = needsHistCompact ? Math.ceil(hist.length / 400) : 1;
-            return {
-              ...hs,
-              isRunning: false,
-              history: needsHistCompact
-                ? hist.filter(
-                    (_, hIdx) => hIdx === 0 || hIdx === hist.length - 1 || hIdx % stride === 0
-                  )
-                : hist,
-            };
-          })
-        : undefined;
-
-      if (!anyStrokeChanged && !anyImgChanged && !textsChanged && !anyHeatChanged) return p;
-      return {
-        ...p,
-        strokes: anyStrokeChanged ? cleanStrokes : p.strokes,
-        texts: textsChanged ? cleanTexts : p.texts,
-        heatSims: anyHeatChanged ? cleanHeatSims : p.heatSims,
-        images: anyImgChanged
-          ? imgs.map((im) => ({
-              ...im,
-              originalDataUrl:
-                im.originalDataUrl && im.originalDataUrl.startsWith('data:')
-                  ? undefined
-                  : im.originalDataUrl,
-            }))
-          : p.images,
-      };
-    }),
-  };
+  const pages = nb.pages || [];
+  let anyPageChanged = false;
+  const nextPages = pages.map((p) => {
+    const cp = cleanSinglePageForStorage(p);
+    if (cp !== p) anyPageChanged = true;
+    return cp;
+  });
+  const cleaned: Notebook = anyPageChanged ? { ...nb, pages: nextPages } : nb;
   cleanedNotebookStorageCache.set(nb, cleaned);
+  cleanedNotebookStorageCache.set(cleaned, cleaned);
   return cleaned;
 }
 
@@ -190,16 +128,11 @@ export function serializeNotebookForFirestore(nb: Notebook): string {
   // For multi-page PDF books (> 5 pages & > 2.5 MB of base64 page backgrounds),
   // keep page 0's cover background + 100% of strokes/texts/images/layers in Firestore while
   // keeping the heavy PDF page bitmaps in fast local IndexedDB so JSON.stringify & Firestore sync never freeze or flood chunks!
-  const forFirestore: Notebook =
-    pages.length > 5 && totalBgChars > 2_500_000
-      ? {
-          ...cleaned,
-          pages: pages.map((p, idx) =>
-            idx === 0 || !p.backgroundDataUrl ? p : { ...p, backgroundDataUrl: undefined }
-          ),
-        }
-      : cleaned;
-  const json = JSON.stringify(forFirestore);
+  // Uses incremental per-page WeakMap JSON assembly so unchanged pages take 0.00 ms!
+  const stripSecondary = pages.length > 5 && totalBgChars > 2_500_000;
+  const json = serializeNotebookIncremental(cleaned, {
+    stripSecondaryPageBackgrounds: stripSecondary,
+  });
   serializedFirestoreCache.set(nb, json);
   return json;
 }

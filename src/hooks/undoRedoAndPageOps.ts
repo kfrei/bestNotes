@@ -1,7 +1,12 @@
 import type React from "react";
 import { NotePage, getPageLogicalHeight, getPageLogicalWidth } from "../types/note";
 import { refitPageContentToOrientation } from "../utils/pageOrientationRefit";
-import { getMonotonicIsoTimestamp, saveUserEditedSessionIds } from "../services/storage";
+import {
+  getMonotonicIsoTimestamp,
+  markNotebookMetaDirty,
+  markNotebookPageDirty,
+  saveUserEditedSessionIds,
+} from "../services/storage";
 import type { Notebook } from "../types/note";
 
 export interface createClonePageFastCtx {
@@ -245,6 +250,7 @@ export function createUpdateActivePage(fnCtx: createUpdateActivePageCtx) {
         : activePageIndexLiveRef.current;
       if (!userEditedInSessionRef.current.has(liveNbId)) {
         userEditedInSessionRef.current.add(liveNbId);
+        markNotebookMetaDirty(liveNbId);
         saveUserEditedSessionIds(userEditedInSessionRef.current);
       }
       const shouldRecordUndo = recordUndo && !suppressNextUndoRecordRef.current;
@@ -267,6 +273,7 @@ export function createUpdateActivePage(fnCtx: createUpdateActivePageCtx) {
           return nb;
         }
         didChangeAny = true;
+        markNotebookPageDirty(nb.id, updatedPage.id);
         const newPages = [...nb.pages];
         newPages[safeIdx] = updatedPage;
         return {
@@ -456,6 +463,7 @@ export function createHandleUndo(fnCtx: createHandleUndoCtx) {
         setRedoStack(nextR);
 
         userEditedInSessionRef.current.add(liveNbId);
+        markNotebookMetaDirty(liveNbId);
         saveUserEditedSessionIds(userEditedInSessionRef.current);
         setNotebooks(nextNotebooks);
         setActivePageIndex(insertedIdx);
@@ -547,6 +555,7 @@ export function createHandleUndo(fnCtx: createHandleUndoCtx) {
       setActivePageIndex(targetIdx);
     }
     const restoredPage = clonePageFast(prevPage);
+    markNotebookPageDirty(liveNbId, restoredPage.id);
     const nextNotebooks = notebooksRef.current.map((nb) => {
       if (nb.id !== liveNbId) return nb;
       const idxById = nb.pages.findIndex((p) => p.id === restoredPage.id);
@@ -759,6 +768,7 @@ export function createHandleRedo(fnCtx: createHandleRedoCtx) {
       setActivePageIndex(targetIdx);
     }
     const restoredPage = clonePageFast(nextPage);
+    markNotebookPageDirty(liveNbId, restoredPage.id);
     const nextNotebooks = notebooksRef.current.map((nb) => {
       if (nb.id !== liveNbId) return nb;
       const idxById = nb.pages.findIndex((p) => p.id === restoredPage.id);
@@ -862,6 +872,7 @@ export function createInsertPageAtIndex(fnCtx: createInsertPageAtIndexCtx) {
       totalDocumentHeightRef.current = nextTotalH;
 
       userEditedInSessionRef.current.add(activeNotebook.id);
+      markNotebookMetaDirty(activeNotebook.id);
       setNotebooks((prev) =>
         prev.map((nb) => {
           if (nb.id !== activeNotebook.id) return nb;
@@ -938,6 +949,7 @@ export function createDuplicatePageAtIndex(fnCtx: createDuplicatePageAtIndexCtx)
       totalDocumentHeightRef.current = nextTotalH;
 
       userEditedInSessionRef.current.add(activeNotebook.id);
+      markNotebookMetaDirty(activeNotebook.id);
       setNotebooks((prev) =>
         prev.map((nb) => {
           if (nb.id !== activeNotebook.id) return nb;

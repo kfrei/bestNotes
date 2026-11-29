@@ -1,5 +1,10 @@
 import * as pdfjsLib from 'pdfjs-dist';
 import { NotePage, PaperTemplateType, A4_SHORT_PX, A4_LONG_PX } from '../types/note';
+import {
+  cancelOffWindowQueuedPdfRenders,
+  evictOffWindowHighResPdfPages,
+  setBoundedPdfPageCacheEntry,
+} from './pdfVisibleRangeController';
 
 // Configure PDF.js worker for Vite bundle
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
@@ -96,19 +101,7 @@ async function getOrLoadPdfDocProxy(notebookId: string): Promise<pdfjsLib.PDFDoc
 export type PdfQualityMode = 'thumb' | 'med' | 'high' | 'full';
 
 function setCachedPageDataUrl(cacheKey: string, dataUrl: string, qualityMode: PdfQualityMode) {
-  if (renderedPdfPageCache.has(cacheKey)) {
-    renderedPdfPageCache.delete(cacheKey);
-  }
-  renderedPdfPageCache.set(cacheKey, dataUrl);
-  const maxEntries = qualityMode === 'thumb' ? 260 : qualityMode === 'med' ? 140 : 80;
-  if (renderedPdfPageCache.size > maxEntries + 80) {
-    let removed = 0;
-    for (const k of renderedPdfPageCache.keys()) {
-      renderedPdfPageCache.delete(k);
-      removed++;
-      if (removed >= 24) break;
-    }
-  }
+  setBoundedPdfPageCacheEntry(renderedPdfPageCache, cacheKey, dataUrl, qualityMode);
 }
 
 interface QueuedPdfPageRender {
@@ -337,6 +330,42 @@ export function ensurePdfPageDataUrl(
 }
 
 /**
+ * Synchronizes the active visible PDF window:
+ * 1. Cancels queued off-screen `pdfDoc.getPage(n)` renders during fast scrolling.
+ * 2. Evicts `'full'` / `'high'` bitmaps outside `centerPageNumber ± 4` to protect iOS WebKit RAM.
+ * 3. Pre-fetches the visible neighborhood (`centerPageNumber`, `+1`, `-1`) on-demand.
+ */
+export function syncVisiblePdfWindow(
+  sourceKey: string,
+  visiblePageNumbers: number[],
+  centerPageNumber: number,
+  qualityMode: PdfQualityMode = 'full'
+): void {
+  if (!sourceKey || centerPageNumber < 1) return;
+  const minKeep = Math.max(1, centerPageNumber - 4);
+  const maxKeep = centerPageNumber + 4;
+  cancelOffWindowQueuedPdfRenders(
+    pendingPdfRenderQueue,
+    inFlightPageRenders,
+    sourceKey,
+    minKeep,
+    maxKeep
+  );
+  evictOffWindowHighResPdfPages(renderedPdfPageCache, sourceKey, centerPageNumber, 4);
+
+  // Enqueue visible pages (ordered farthest-first because ensurePdfPageDataUrl uses LIFO unshift so centerPage renders FIRST!)
+  const ordered = [...visiblePageNumbers].sort(
+    (a, b) => Math.abs(b - centerPageNumber) - Math.abs(a - centerPageNumber)
+  );
+  for (let i = 0; i < ordered.length; i++) {
+    const pNum = ordered[i];
+    if (pNum >= 1) {
+      void ensurePdfPageDataUrl(sourceKey, pNum, qualityMode);
+    }
+  }
+}
+
+/**
  * Imports a PDF file natively without bloating the Notebook JSON to 10x its size.
  * Stores the raw PDF binary in IndexedDB and renders pages on-demand as the user scrolls.
  */
@@ -348,12 +377,19 @@ export async function renderPdfFileToPages(
   persistToIndexedDb = true
 ): Promise<NotePage[]> {
   const arrayBuffer = await file.arrayBuffer();
-  if (notebookId && persistToIndexedDb) {
-    await saveRawPdfToIndexedDB(notebookId, arrayBuffer.slice(0));
+  const pdfSourceId = notebookId
+    ? `pdfsrc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+    : undefined;
+  const effectiveStorageKey = pdfSourceId || notebookId;
+  if (effectiveStorageKey && persistToIndexedDb) {
+    await saveRawPdfToIndexedDB(effectiveStorageKey, arrayBuffer.slice(0));
   }
   const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer.slice(0) });
   const pdfDoc = await loadingTask.promise;
-  if (notebookId) {
+  if (effectiveStorageKey) {
+    pdfDocProxyCache.set(effectiveStorageKey, pdfDoc);
+  }
+  if (notebookId && notebookId !== effectiveStorageKey) {
     pdfDocProxyCache.set(notebookId, pdfDoc);
   }
   const numPages = pdfDoc.numPages;
@@ -365,7 +401,8 @@ export async function renderPdfFileToPages(
   const nowTs = Date.now();
 
   try {
-    // Render Page 1 immediately (for the Library card cover thumbnail and initial view)
+    // Render ONLY Page 1 synchronously on import (for the Library card cover thumbnail & initial frame),
+    // leaving Pages 2..N (`150+` pages!) as 0-byte lightweight descriptors rendered strictly on-demand via `pdfDoc.getPage(n)`!
     const firstPage = await pdfDoc.getPage(1);
     const firstUnscaled = firstPage.getViewport({ scale: 1 });
     const firstAspect = Math.max(
@@ -380,10 +417,9 @@ export async function renderPdfFileToPages(
       ? Math.max(320, Math.round(A4_LONG_PX / firstAspect))
       : A4_LONG_PX;
 
-    // Render Page 1 cover at crisp scale, and pre-warm pages 2..3 in memory cache
-    const prewarmCount = notebookId ? Math.min(numPages, 3) : numPages;
+    const prewarmCount = effectiveStorageKey ? 1 : numPages;
     for (let i = 1; i <= numPages; i++) {
-      if (onProgress && (i === 1 || i === numPages || i % 10 === 0)) {
+      if (onProgress && (i === 1 || i === numPages || i % 25 === 0)) {
         onProgress(i, numPages);
       }
 
@@ -402,7 +438,7 @@ export async function renderPdfFileToPages(
           ? Math.max(320, Math.round(A4_LONG_PX / aspect))
           : A4_LONG_PX;
 
-        const targetScale = i === 1 ? 1.25 : 1.4;
+        const targetScale = i === 1 ? 1.15 : 1.35;
         const scale = Math.min(
           (customWidth * targetScale) / Math.max(1, unscaledViewport.width),
           (customHeight * targetScale) / Math.max(1, unscaledViewport.height)
@@ -419,9 +455,9 @@ export async function renderPdfFileToPages(
           viewport,
         }).promise;
 
-        const renderedUrl = sharedCanvas.toDataURL('image/jpeg', i === 1 ? 0.78 : 0.82);
-        if (notebookId) {
-          setCachedPageDataUrl(`${notebookId}__p${i}__full`, renderedUrl, 'full');
+        const renderedUrl = sharedCanvas.toDataURL('image/jpeg', i === 1 ? 0.76 : 0.82);
+        if (effectiveStorageKey) {
+          setCachedPageDataUrl(`${effectiveStorageKey}__p${i}__full`, renderedUrl, 'full');
         }
         try {
           pdfPage.cleanup();
@@ -437,8 +473,9 @@ export async function renderPdfFileToPages(
           customWidth,
           customHeight,
           pdfPageNumber: i,
-          // Keep backgroundDataUrl ONLY on Page 1 (for Library cover preview) when notebookId is used!
-          backgroundDataUrl: !notebookId || i === 1 ? renderedUrl : undefined,
+          ...(pdfSourceId ? { pdfSourceId } : {}),
+          // Keep backgroundDataUrl ONLY on Page 1 (for Library cover preview) when effectiveStorageKey is used!
+          backgroundDataUrl: !effectiveStorageKey || i === 1 ? renderedUrl : undefined,
           layers: [
             { id: 'layer-1', name: 'Σημειώσεις & Σχήματα', visible: true, locked: false, opacity: 1 },
             { id: 'layer-2', name: 'Λύσεις / Προσθήκες', visible: true, locked: false, opacity: 1 },
@@ -449,7 +486,7 @@ export async function renderPdfFileToPages(
           tapes: [],
         });
       } else {
-        // Lightweight on-demand PDF page reference (zero base64 bloat!)
+        // Lightweight on-demand PDF page reference (zero base64 bloat, zero upfront getPage!)
         pages.push({
           id: `page-pdf-${nowTs}-${i}`,
           title: `${baseTitle} - Σελ. ${i}`,
@@ -458,6 +495,7 @@ export async function renderPdfFileToPages(
           customWidth: defaultCustomWidth,
           customHeight: defaultCustomHeight,
           pdfPageNumber: i,
+          ...(pdfSourceId ? { pdfSourceId } : {}),
           layers: [
             { id: 'layer-1', name: 'Σημειώσεις & Σχήματα', visible: true, locked: false, opacity: 1 },
             { id: 'layer-2', name: 'Λύσεις / Προσθήκες', visible: true, locked: false, opacity: 1 },
@@ -472,7 +510,7 @@ export async function renderPdfFileToPages(
   } finally {
     sharedCanvas.width = 1;
     sharedCanvas.height = 1;
-    if (!notebookId) {
+    if (!effectiveStorageKey) {
       try {
         await pdfDoc.destroy();
       } catch {

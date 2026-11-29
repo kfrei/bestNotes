@@ -1,5 +1,5 @@
 import type React from "react";
-import { DEFAULT_SHOWCASE_FOLDER_COLOR, DEFAULT_SHOWCASE_FOLDER_ICON, DEFAULT_SHOWCASE_FOLDER_NAME, SHOWCASE_ID_PREFIX, buildShowcaseCloneFromNotebook, clearNotebookWrittenChunksCache, getMonotonicIsoTimestamp, getNotebookContentScore, isShowcaseFolderPath, isShowcaseNotebook, saveCustomFoldersToLocalAndIdb, saveNotebookToFirestoreChunked, saveShowcaseMetaToFirestore, saveShowcaseNotebookToFirestoreChunked, saveUserEditedSessionIds, serializeNotebookForFirestore, sessionDeletedNotebookIds, sessionRestoredNotebookIds, softDeleteShowcaseNotebookInFirestore } from "../../services/storage";
+import { DEFAULT_SHOWCASE_FOLDER_COLOR, DEFAULT_SHOWCASE_FOLDER_ICON, DEFAULT_SHOWCASE_FOLDER_NAME, SHOWCASE_ID_PREFIX, ackNotebookCloudSynced, buildShowcaseCloneFromNotebook, clearNotebookWrittenChunksCache, getMonotonicIsoTimestamp, getNotebookContentScore, getNotebookDirtyVersion, isShowcaseFolderPath, isShowcaseNotebook, markNotebookMetaDirty, saveCustomFoldersToLocalAndIdb, saveNotebookToFirestoreChunked, saveShowcaseMetaToFirestore, saveShowcaseNotebookToFirestoreChunked, saveUserEditedSessionIds, serializeNotebookForFirestore, sessionDeletedNotebookIds, sessionRestoredNotebookIds, softDeleteShowcaseNotebookInFirestore } from "../../services/storage";
 import { checkFileCreationAllowed, checkPageAdditionAllowed, checkStorageAllowed } from "../plans";
 import { computeTotalNotebooksSizeBytes } from "../../utils/notebookStorageSize";
 import { CustomFolderMeta, ImageObject, Notebook, StrokeObject, TextObject } from "../../types/note";
@@ -569,6 +569,7 @@ export function createPushNotebookToCloudTracked(fnCtx: createPushNotebookToClou
         window.clearTimeout(existingRetryTimer);
         failedSyncRetryTimersRef.current.delete(nbToSave.id);
       }
+      const dirtyVerBeforeSave = getNotebookDirtyVersion(nbToSave.id);
       const dataJson = effectiveExplicitJson ?? serializeNotebookForFirestore(nbToSave);
       lastSyncedJsonMapRef.current.set(nbToSave.id, dataJson);
       inFlightSavesMapRef.current.set(nbToSave.id, (inFlightSavesMapRef.current.get(nbToSave.id) || 0) + 1);
@@ -580,6 +581,7 @@ export function createPushNotebookToCloudTracked(fnCtx: createPushNotebookToClou
       savePromise
         .then((didWrite) => {
           if (didWrite) {
+            ackNotebookCloudSynced(nbToSave.id, dirtyVerBeforeSave);
             if (isShowcase) {
               showcaseMasterNotebooksRef.current.set(nbToSave.id, structuredClone(nbToSave));
               // Bump public_showcase_meta/config.updatedAt monotonically so non-admin IndexedDB caches always refresh
@@ -615,6 +617,7 @@ export function createPushNotebookToCloudTracked(fnCtx: createPushNotebookToClou
             lastSyncedJsonMapRef.current.delete(nb.id);
           }
           clearNotebookWrittenChunksCache(uid, nb.id);
+          markNotebookMetaDirty(nb.id);
           setIsDirty(true);
           setSyncStatus('dirty');
           if (retryAttempt < 3 && typeof navigator !== 'undefined' && navigator.onLine !== false) {

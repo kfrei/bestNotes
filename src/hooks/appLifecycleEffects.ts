@@ -1,6 +1,6 @@
 import type React from "react";
 import { refreshGoogleDriveTokenSilently } from "../firebase";
-import { ACTIVE_NOTEBOOK_STORAGE_KEY, AUTH_FLAG_STORAGE_KEY, DEFAULT_SHOWCASE_FOLDER_COLOR, DEFAULT_SHOWCASE_FOLDER_ICON, DEFAULT_SHOWCASE_FOLDER_NAME, UI_SESSION_STORAGE_KEY, buildShowcaseCloneFromNotebook, cleanNotebookForStorage, findInitialShowcaseSeedMatches, isShowcaseNotebook, saveLibraryShelfCache, saveNotebooksToLocalAndIdb, saveShowcaseMetaToFirestore, saveShowcaseNotebookToFirestoreChunked, serializeNotebookForFirestore } from "../services/storage";
+import { ACTIVE_NOTEBOOK_STORAGE_KEY, AUTH_FLAG_STORAGE_KEY, DEFAULT_SHOWCASE_FOLDER_COLOR, DEFAULT_SHOWCASE_FOLDER_ICON, DEFAULT_SHOWCASE_FOLDER_NAME, UI_SESSION_STORAGE_KEY, buildShowcaseCloneFromNotebook, cleanNotebookForStorage, findInitialShowcaseSeedMatches, hasNotebookCloudDirtyPages, isShowcaseNotebook, saveLibraryShelfCache, saveNotebooksToLocalAndIdb, saveShowcaseMetaToFirestore, saveShowcaseNotebookToFirestoreChunked, serializeNotebookForFirestore } from "../services/storage";
 import { encodeCanvasOptimizedDataUrl, normalizeGreekSearchText } from "../utils/geometryAndAlgorithms";
 import { ACIDS_NOTEBOOK_ID, BASES_NOTEBOOK_ID, CELL_BIOLOGY_NOTEBOOK_ID, CONDUCTORS_CURRENT_NOTEBOOK_ID, DAVINCI_NOTEBOOK_ID, EINSTEIN_NOTEBOOK_ID, ELECTRICAL_RESISTANCE_NOTEBOOK_ID, ELECTRIC_CIRCUIT_NOTEBOOK_ID, PHOTOSYNTHESIS_NOTEBOOK_ID, VOLCANO_NOTEBOOK_ID, WATER_CHEMISTRY_NOTEBOOK_ID, WATER_PHASES_NOTEBOOK_ID, WATER_PHASE_CHANGES_NOTEBOOK_ID, WEIGHT_NOTEBOOK_ID } from "../data/seedIds";
 import { NotePage, Notebook, TextObject, getPageLogicalHeight, getPageLogicalWidth } from "../types/note";
@@ -790,7 +790,7 @@ export function runAppEffect_8(fnCtx: Record<string, any> & {
     if (!hasLoadedIndexedDbRef.current) return;
     const uid = currentUser.uid;
     const timer = window.setTimeout(() => {
-      saveNotebooksToLocalAndIdb(uid, notebooks);
+      saveNotebooksToLocalAndIdb(uid, notebooks, { incrementalOnly: true });
       if (!hasCompletedInitialCloudLoadRef.current) return;
       let anyUnsynced = false;
       for (const nb of notebooks) {
@@ -800,6 +800,11 @@ export function runAppEffect_8(fnCtx: Record<string, any> & {
           }
           if (!userEditedInSessionRef.current.has(nb.id)) {
             continue;
+          }
+          // O(1) Page-Level Dirty Check: skips full-notebook JSON.stringify 250ms after every stroke!
+          if (hasNotebookCloudDirtyPages(nb.id)) {
+            anyUnsynced = true;
+            break;
           }
           const dataJson = serializeNotebookForFirestore(nb);
           if (lastSyncedJsonMapRef.current.get(nb.id) !== dataJson) {

@@ -176,3 +176,14 @@ export function evictPdfCachesForNotebook(notebookId: string, deleteRawIdb = fal
     void loadPdfImporter().then((m) => m.evictPdfCachesForNotebook(notebookId, true));
   }
 }
+
+export function syncVisiblePdfWindow(
+  sourceKey: string,
+  visiblePageNumbers: number[],
+  centerPageNumber: number,
+  qualityMode: PdfQualityMode = 'full'
+): void {
+  void loadPdfImporter().then((m) =>
+    m.syncVisiblePdfWindow(sourceKey, visiblePageNumbers, centerPageNumber, qualityMode)
+  );
+}

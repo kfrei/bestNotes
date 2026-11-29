@@ -4181,7 +4181,9 @@ export async function exportNotebookToPdfBlob(
 
     const effectiveBgUrl =
       page.backgroundDataUrl ||
-      (page.pdfPageNumber ? await ensurePdfPageDataUrl(notebook.id, page.pdfPageNumber, 'full') : null);
+      (page.pdfPageNumber
+        ? await ensurePdfPageDataUrl(page.pdfSourceId || notebook.id, page.pdfPageNumber, 'full')
+        : null);
 
     if (effectiveBgUrl) {
       ctx.fillStyle = '#ffffff';
@@ -4892,7 +4894,9 @@ export async function exportNotebookToLivePdfHtml(notebook: Notebook): Promise<B
 
     const effectiveBgUrl =
       page.backgroundDataUrl ||
-      (page.pdfPageNumber ? await ensurePdfPageDataUrl(notebook.id, page.pdfPageNumber, 'full') : null);
+      (page.pdfPageNumber
+        ? await ensurePdfPageDataUrl(page.pdfSourceId || notebook.id, page.pdfPageNumber, 'full')
+        : null);
 
     if (effectiveBgUrl) {
       ctx.fillStyle = '#ffffff';
