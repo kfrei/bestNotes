@@ -36,6 +36,7 @@ import { AppGlobalModalsHost } from './components/modals/AppGlobalModalsHost';
 import { buildWorkspaceViewContexts } from './hooks/useWorkspaceViewContexts';
 import { useEditorOcrGraphAndImportActions } from './hooks/useEditorOcrGraphAndImportActions';
 import { useLiveTvSenderAndProjectorEffects } from './services/liveTv/useLiveTvSenderAndHdmiEffects';
+import { useIpadNativeBridge } from './features/ipadNative/useIpadNativeBridge';
 import {
   getCachedEditorEngines,
   loadEditorEngines,
@@ -6856,7 +6857,24 @@ export default function App() {
     simSpeedMultiplier,
   };
 
-  useEffect(() => runAppEffect_23({ hasHdmiReceiverRef, hdmiChannelRef, isCleanProjectorMode, latestHdmiPayloadRef, setActiveNotebookId, setActivePageIndex, setIsSimulating, setNotebooks, setSimCircuitSwitchClosed, setSimFlowDirection, setSimParticleStyle, setSimShowDarkWireTrack, setSimShowElectrons, setSimSpeedMultiplier, setViewMode }), [isCleanProjectorMode]);
+  const hdmiSyncCtx = {
+    hasHdmiReceiverRef,
+    hdmiChannelRef,
+    isCleanProjectorMode,
+    latestHdmiPayloadRef,
+    setActiveNotebookId,
+    setActivePageIndex,
+    setIsSimulating,
+    setNotebooks,
+    setSimCircuitSwitchClosed,
+    setSimFlowDirection,
+    setSimParticleStyle,
+    setSimShowDarkWireTrack,
+    setSimShowElectrons,
+    setSimSpeedMultiplier,
+    setViewMode,
+  };
+  useEffect(() => runAppEffect_23(hdmiSyncCtx), [isCleanProjectorMode]);
 
   useLiveTvSenderAndProjectorEffects({
     activeNotebook,
@@ -6896,6 +6914,20 @@ export default function App() {
     hdmiChannelRef,
     hasHdmiReceiverRef,
     latestHdmiPayloadRef,
+  });
+
+  useIpadNativeBridge({
+    ...hdmiSyncCtx,
+    viewMode,
+    isLivePdfMode,
+    activeTool,
+    setActiveTool,
+    lastNonEraserToolRef,
+    setSqueezePalettePos,
+    activeCanvasRef,
+    pageWidth,
+    pageHeight,
+    showToast,
   });
 
   // Receiver Engine on the 16:9 Interactive Board (No Login Required!)
