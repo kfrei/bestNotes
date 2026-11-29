@@ -7,18 +7,7 @@
  * Write: Admin only (enforced both in client and Firestore Security Rules)
  */
 
-import {
-  collection,
-  doc,
-  setDoc,
-  deleteDoc,
-  writeBatch,
-  getDoc,
-  getDocs,
-  getDocFromServer,
-  onSnapshot,
-} from 'firebase/firestore';
-import { db } from '../../firebase';
+import { loadFirebase } from '../firebaseLazy';
 import type { Notebook } from '../../types/note';
 import { FIRESTORE_SINGLE_DOC_LIMIT, FIRESTORE_CHUNK_SIZE } from './storageKeys';
 import { getUtf8ByteLength, splitStringByUtf8Bytes } from './firestoreSync';
@@ -36,6 +25,7 @@ import {
 export async function saveShowcaseMetaToFirestore(
   meta: Omit<PublicShowcaseMeta, 'id'>
 ): Promise<void> {
+  const { db, doc, setDoc } = await loadFirebase();
   const ref = doc(db, PUBLIC_SHOWCASE_META_COLLECTION, PUBLIC_SHOWCASE_META_DOC_ID);
   const payload: Record<string, any> = {
     id: PUBLIC_SHOWCASE_META_DOC_ID,
@@ -75,6 +65,8 @@ export async function saveShowcaseNotebookToFirestoreChunked(
   deviceId: string,
   options?: { skipServerPreRead?: boolean; knownPrevChunkCount?: number }
 ): Promise<boolean> {
+  const { db, doc, setDoc, deleteDoc, writeBatch, getDoc, getDocFromServer } =
+    await loadFirebase();
   const updatedAt = nb.updatedAt || new Date().toISOString();
   const safeTitle = (nb.title || 'Σημείωση').slice(0, 900);
   const primaryRef = doc(db, PUBLIC_SHOWCASE_NOTEBOOKS_COLLECTION, nb.id);
@@ -278,6 +270,7 @@ export async function softDeleteShowcaseNotebookInFirestore(
   nowIso: string,
   deviceId: string
 ): Promise<void> {
+  const { db, doc, setDoc } = await loadFirebase();
   const primaryRef = doc(db, PUBLIC_SHOWCASE_NOTEBOOKS_COLLECTION, nb.id);
   await setDoc(
     primaryRef,
@@ -294,6 +287,7 @@ export async function softDeleteShowcaseNotebookInFirestore(
 }
 
 export async function fetchPublicShowcaseNotebooksOnce(): Promise<RawShowcaseFirestoreDoc[]> {
+  const { db, collection, getDocs } = await loadFirebase();
   const colRef = collection(db, PUBLIC_SHOWCASE_NOTEBOOKS_COLLECTION);
   const snap = await getDocs(colRef);
   const rawDocs: RawShowcaseFirestoreDoc[] = [];
@@ -306,64 +300,82 @@ export async function fetchPublicShowcaseNotebooksOnce(): Promise<RawShowcaseFir
 export function subscribePublicShowcaseMeta(
   onMeta: (meta: PublicShowcaseMeta | null, exists: boolean, fromCache: boolean) => void
 ): () => void {
-  const ref = doc(db, PUBLIC_SHOWCASE_META_COLLECTION, PUBLIC_SHOWCASE_META_DOC_ID);
-  return onSnapshot(
-    ref,
-    (snap) => {
-      const fromCache = snap.metadata.fromCache;
-      if (!snap.exists()) {
-        onMeta(null, false, fromCache);
-        return;
+  let cancelled = false;
+  let unsub: (() => void) | null = null;
+  void loadFirebase().then(({ db, doc, onSnapshot }) => {
+    if (cancelled) return;
+    const ref = doc(db, PUBLIC_SHOWCASE_META_COLLECTION, PUBLIC_SHOWCASE_META_DOC_ID);
+    unsub = onSnapshot(
+      ref,
+      (snap) => {
+        const fromCache = snap.metadata.fromCache;
+        if (!snap.exists()) {
+          onMeta(null, false, fromCache);
+          return;
+        }
+        const d = snap.data();
+        onMeta(
+          {
+            id: 'config',
+            folderName:
+              typeof d.folderName === 'string' && d.folderName.trim().length > 0
+                ? d.folderName.trim()
+                : DEFAULT_SHOWCASE_FOLDER_NAME,
+            folderColor:
+              typeof d.folderColor === 'string' && d.folderColor.trim().length > 0
+                ? d.folderColor.trim()
+                : DEFAULT_SHOWCASE_FOLDER_COLOR,
+            folderIcon:
+              typeof d.folderIcon === 'string' && d.folderIcon.trim().length > 0
+                ? d.folderIcon.trim()
+                : DEFAULT_SHOWCASE_FOLDER_ICON,
+            seeded: Boolean(d.seeded),
+            seededAt: typeof d.seededAt === 'string' ? d.seededAt : undefined,
+            updatedAt:
+              typeof d.updatedAt === 'string' && d.updatedAt.length > 0
+                ? d.updatedAt
+                : new Date().toISOString(),
+            deviceId: typeof d.deviceId === 'string' ? d.deviceId : undefined,
+          },
+          true,
+          fromCache
+        );
+      },
+      (err) => {
+        console.warn('[Showcase] Meta snapshot error:', err);
       }
-      const d = snap.data();
-      onMeta(
-        {
-          id: 'config',
-          folderName:
-            typeof d.folderName === 'string' && d.folderName.trim().length > 0
-              ? d.folderName.trim()
-              : DEFAULT_SHOWCASE_FOLDER_NAME,
-          folderColor:
-            typeof d.folderColor === 'string' && d.folderColor.trim().length > 0
-              ? d.folderColor.trim()
-              : DEFAULT_SHOWCASE_FOLDER_COLOR,
-          folderIcon:
-            typeof d.folderIcon === 'string' && d.folderIcon.trim().length > 0
-              ? d.folderIcon.trim()
-              : DEFAULT_SHOWCASE_FOLDER_ICON,
-          seeded: Boolean(d.seeded),
-          seededAt: typeof d.seededAt === 'string' ? d.seededAt : undefined,
-          updatedAt:
-            typeof d.updatedAt === 'string' && d.updatedAt.length > 0
-              ? d.updatedAt
-              : new Date().toISOString(),
-          deviceId: typeof d.deviceId === 'string' ? d.deviceId : undefined,
-        },
-        true,
-        fromCache
-      );
-    },
-    (err) => {
-      console.warn('[Showcase] Meta snapshot error:', err);
-    }
-  );
+    );
+  });
+  return () => {
+    cancelled = true;
+    unsub?.();
+  };
 }
 
 export function subscribePublicShowcaseNotebooks(
   onDocs: (rawDocs: RawShowcaseFirestoreDoc[], fromCache: boolean) => void
 ): () => void {
-  const colRef = collection(db, PUBLIC_SHOWCASE_NOTEBOOKS_COLLECTION);
-  return onSnapshot(
-    colRef,
-    (snap) => {
-      const rawDocs: RawShowcaseFirestoreDoc[] = [];
-      snap.forEach((docSnap) => {
-        rawDocs.push({ id: docSnap.id, data: docSnap.data() });
-      });
-      onDocs(rawDocs, snap.metadata.fromCache);
-    },
-    (err) => {
-      console.warn('[Showcase] Notebooks snapshot error:', err);
-    }
-  );
+  let cancelled = false;
+  let unsub: (() => void) | null = null;
+  void loadFirebase().then(({ db, collection, onSnapshot }) => {
+    if (cancelled) return;
+    const colRef = collection(db, PUBLIC_SHOWCASE_NOTEBOOKS_COLLECTION);
+    unsub = onSnapshot(
+      colRef,
+      (snap) => {
+        const rawDocs: RawShowcaseFirestoreDoc[] = [];
+        snap.forEach((docSnap) => {
+          rawDocs.push({ id: docSnap.id, data: docSnap.data() });
+        });
+        onDocs(rawDocs, snap.metadata.fromCache);
+      },
+      (err) => {
+        console.warn('[Showcase] Notebooks snapshot error:', err);
+      }
+    );
+  });
+  return () => {
+    cancelled = true;
+    unsub?.();
+  };
 }

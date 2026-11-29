@@ -34,12 +34,9 @@ import {
   Zap,
 } from 'lucide-react';
 import type { CustomFolderMeta, Notebook } from '../types/note';
-import { repairCircuitMeterStrokes } from '../simulations';
+import { getCachedEditorEngines } from '../canvas-tools/lazyEditorEngines';
 import { compactStrokeForStorage } from '../services/storage';
-import {
-  ensureWaveBezierPoints,
-  repairFreehandStrokeTeleportSpikes,
-} from './geometryAndAlgorithms';
+import { repairFreehandStrokeTeleportSpikes } from './geometry/coreStrokePrimitives';
 
 // Safe internal fallback object when notebooks array is empty (0 notes)
 export const FALLBACK_EMPTY_NOTEBOOK: Notebook = {
@@ -430,8 +427,10 @@ export function repairNotebookPagesAndMetrisiMazas(nb: Notebook): { nb: Notebook
     }
     seenIds.add(pid);
     let pageModified = pid !== p.id;
+    const eng = getCachedEditorEngines();
     const nextStrokes = (p.strokes || []).map((s) => {
       if (
+        eng &&
         (s.shapeType === 'sine' || s.shapeType === 'cosine') &&
         s.points.length >= 2 &&
         s.points.length <= 3 &&
@@ -439,7 +438,7 @@ export function repairNotebookPagesAndMetrisiMazas(nb: Notebook): { nb: Notebook
       ) {
         pageModified = true;
         repaired = true;
-        return { ...s, points: ensureWaveBezierPoints(s) };
+        return { ...s, points: eng.ensureWaveBezierPoints(s) };
       }
       if (!s.isShape && s.points && s.points.length >= 5 && s.points[0]?.twist !== 999) {
         let nextPts = s.points;
@@ -487,7 +486,9 @@ export function repairNotebookPagesAndMetrisiMazas(nb: Notebook): { nb: Notebook
       }
       return s;
     });
-    const meterRepair = repairCircuitMeterStrokes(nextStrokes);
+    const meterRepair = eng
+      ? eng.repairCircuitMeterStrokes(nextStrokes)
+      : { strokes: nextStrokes, repaired: false };
     const finalPageStrokes = meterRepair.repaired ? meterRepair.strokes : nextStrokes;
     if (meterRepair.repaired) {
       pageModified = true;

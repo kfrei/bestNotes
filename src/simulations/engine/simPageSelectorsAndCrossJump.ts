@@ -12,8 +12,8 @@ import type {
   SpringSimConfig,
   StrokeObject,
 } from '../../types/note';
-import { normalizeCovalentAtomPositions } from '../../utils/periodicTableData';
-import { getAllNotebookCircuitSims as getAllNotebookCircuitSimsHelper } from '../index';
+import { getCachedEditorEngines } from '../../canvas-tools/lazyEditorEngines';
+import { getAllNotebookCircuitSims as getAllNotebookCircuitSimsHelper } from '../modules/circuits/circuitPageSelectors';
 
 const EMPTY_SPRING_SIMS: SpringSimConfig[] = [];
 
@@ -195,11 +195,12 @@ export function buildForceArrowStrokePure(
 }
 
 export function selectValidAtomSims(page: NotePage): AtomSimConfig[] {
+  const normFn = getCachedEditorEngines()?.normalizeCovalentAtomPositions;
   return (page.atomSims || [])
     .filter((s) => s && Array.isArray(s.atoms) && s.atoms.length > 0)
     .map((s) => ({
       ...s,
-      atoms: normalizeCovalentAtomPositions(s.atoms, s.bonds),
+      atoms: normFn ? normFn(s.atoms, s.bonds) : s.atoms,
     }));
 }
 

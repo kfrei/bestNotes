@@ -3,15 +3,7 @@
  * Domain 5: Atomic batch writes, tombstone protection, and chunked storage (>750 KB)
  */
 
-import {
-  doc,
-  setDoc,
-  deleteDoc,
-  writeBatch,
-  getDoc,
-  getDocFromServer,
-} from 'firebase/firestore';
-import { db } from '../../firebase';
+import { loadFirebase } from '../firebaseLazy';
 import type { Notebook } from '../../types/note';
 import {
   FIRESTORE_SINGLE_DOC_LIMIT,
@@ -132,6 +124,8 @@ export async function saveNotebookToFirestoreChunked(
   if (sessionDeletedNotebookIds.has(nb.id)) {
     return false;
   }
+  const { db, doc, setDoc, deleteDoc, writeBatch, getDoc, getDocFromServer } =
+    await loadFirebase();
   const updatedAt = nb.updatedAt || new Date().toISOString();
   const safeTitle = (nb.title || 'Σημείωση').slice(0, 900);
   const primaryRef = doc(db, 'users', uid, 'notebooks', nb.id);

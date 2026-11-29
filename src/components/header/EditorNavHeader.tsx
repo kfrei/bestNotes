@@ -1,13 +1,19 @@
 import React from "react";
 import { AUTH_FLAG_STORAGE_KEY, AUTH_UID_STORAGE_KEY, SHOWCASE_ID_PREFIX, UI_SESSION_STORAGE_KEY, USER_EDITED_SESSION_STORAGE_KEY, isShowcaseNotebook, saveLibraryShelfCache, saveNotebooksToLocalAndIdb } from "../../services/storage";
-import { AdminPerfDropdownButton, AdminPerfPill } from "../AdminPerfPill";
 import { ChevronLeft, ChevronRight, Cloud, Download, ExternalLink, Film, Home, Link2, LogIn, LogOut, Play, Plus, Redo2, RefreshCw, Share2, ShieldCheck, SlidersHorizontal, Square, Undo2, User as UserIcon, X, ZoomIn, ZoomOut } from "lucide-react";
 import { resolveNotebookTutorialVideo } from "../../features/tutorials/tutorialVideosCatalog";
 import { buildShowcaseShareUrl, copyShareUrlToClipboard } from "../../features/share/deepLinkSharing";
-import { auth, signInToGoogleDrive, signOut } from "../../firebase";
+import { loadFirebase } from "../../services/firebaseLazy";
 import { isExplainBoardsBrand } from "../../utils/brand";
 import { markSimLoopStopped } from "../../utils/perfTelemetry";
 import type { Notebook, NotePage } from "../../types/note";
+
+const LazyAdminPerfPill = React.lazy(() =>
+  import("../AdminPerfPill").then((m) => ({ default: m.AdminPerfPill }))
+);
+const LazyAdminPerfDropdownButton = React.lazy(() =>
+  import("../AdminPerfPill").then((m) => ({ default: m.AdminPerfDropdownButton }))
+);
 
 export interface EditorNavHeaderCtx {
   notebooks: Notebook[];
@@ -1009,30 +1015,32 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
 
           {/* Persistent Admin Live Performance Portal (trigger lives inside User Profile dropdown) */}
           {isAdminUser && (
-            <AdminPerfPill
-              renderTrigger={false}
-              isOpen={showAdminPerfPanel}
-              onOpenChange={setShowAdminPerfPanel}
-              openTabsCount={openNotebookIds.length}
-              activePageCount={activeNotebook?.pages?.length || 0}
-              activePageStrokeCount={activePage?.strokes?.length || 0}
-              onPauseAllSimulations={() => {
-                setIsSimulating(false);
-                setIsSpringPaused(true);
-                heatSimLiveRef.current?.pauseHeatingAndSim?.();
-                updateActivePage((p) => ({
-                  ...p,
-                  forceSims: (p.forceSims || []).map((fs) => ({ ...fs, isPaused: true })),
-                  atomSims: (p.atomSims || []).map((as) => ({ ...as, isRotating: false })),
-                }));
-                markSimLoopStopped();
-                showToast('⏸ Όλες οι ενεργές προσομοιώσεις μπήκαν σε παύση (0% CPU)');
-              }}
-              onOpenAdminPerfTab={() => {
-                setAdminInitialTab('perf');
-                openAdmin();
-              }}
-            />
+            <React.Suspense fallback={null}>
+              <LazyAdminPerfPill
+                renderTrigger={false}
+                isOpen={showAdminPerfPanel}
+                onOpenChange={setShowAdminPerfPanel}
+                openTabsCount={openNotebookIds.length}
+                activePageCount={activeNotebook?.pages?.length || 0}
+                activePageStrokeCount={activePage?.strokes?.length || 0}
+                onPauseAllSimulations={() => {
+                  setIsSimulating(false);
+                  setIsSpringPaused(true);
+                  heatSimLiveRef.current?.pauseHeatingAndSim?.();
+                  updateActivePage((p) => ({
+                    ...p,
+                    forceSims: (p.forceSims || []).map((fs) => ({ ...fs, isPaused: true })),
+                    atomSims: (p.atomSims || []).map((as) => ({ ...as, isRotating: false })),
+                  }));
+                  markSimLoopStopped();
+                  showToast('⏸ Όλες οι ενεργές προσομοιώσεις μπήκαν σε παύση (0% CPU)');
+                }}
+                onOpenAdminPerfTab={() => {
+                  setAdminInitialTab('perf');
+                  openAdmin();
+                }}
+              />
+            </React.Suspense>
           )}
 
           {/* Classic Person Icon Button & Profile + Google Drive PDF Sync Dropdown */}
@@ -1108,13 +1116,15 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                     <>
                       {isAdminUser && (
                         <div className="grid grid-cols-2 gap-1.5">
-                          <AdminPerfDropdownButton
-                            isOpen={showAdminPerfPanel}
-                            onClick={() => {
-                              setShowAdminPerfPanel((v: any) => !v);
-                              setShowUserDropdown(false);
-                            }}
-                          />
+                          <React.Suspense fallback={<div className="h-8 rounded-xl bg-slate-100" />}>
+                            <LazyAdminPerfDropdownButton
+                              isOpen={showAdminPerfPanel}
+                              onClick={() => {
+                                setShowAdminPerfPanel((v: any) => !v);
+                                setShowUserDropdown(false);
+                              }}
+                            />
+                          </React.Suspense>
                           <button
                             type="button"
                             onClick={() => {
@@ -1186,6 +1196,7 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                         setActiveLibraryFolder(null);
                         localDeletedNotebooksRef.current = [];
                         setDeletedCloudNotebooks([]);
+                        const { auth, signOut } = await loadFirebase();
                         await signOut(auth);
                         setViewMode('landing');
                         showToast('👋 Αποσυνδέθηκες και επέστρεψες στην Αρχική Σελίδα.');
@@ -1200,6 +1211,7 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                           type="button"
                           onClick={async () => {
                             try {
+                              const { signInToGoogleDrive } = await loadFirebase();
                               const res = await signInToGoogleDrive(null, true);
                               saveDriveCredentials(res.accessToken, res.email || res.displayName);
                               await performDrivePdfSync(true, res.accessToken, undefined, true);
@@ -1347,6 +1359,7 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                           type="button"
                           onClick={async () => {
                             try {
+                              const { signInToGoogleDrive } = await loadFirebase();
                               const res = await signInToGoogleDrive(
                                 driveEmail || currentUser.email || null,
                                 false
@@ -1430,6 +1443,7 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                       <button
                         onClick={async () => {
                           try {
+                            const { signInToGoogleDrive } = await loadFirebase();
                             const res = await signInToGoogleDrive(currentUser?.email || null, false);
                             saveDriveCredentials(res.accessToken, res.email || res.displayName);
                             showToast(`✅ Συνδέθηκες στο Google Drive (${res.email})! Συγχρονισμός στο ${driveBasePath}...`);

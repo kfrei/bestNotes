@@ -10,7 +10,7 @@ import { get3DExtrudeHandleAnchorAndPos, hasExtrude3D, is3DStudioShape } from ".
 import type { ShadingStyle3D } from "../../utils/extrude3DRenderer";
 import { computeFreehandKeyNodeIndices, convertPlainTextToMathLatex, splitAndCleanMathLatexLines } from "../../utils/geometryAndAlgorithms";
 import { findAngleVertexAtPoint, isSameAngleEditor } from "../../utils/interactiveAngleTool";
-import katex from "katex";
+import { getCachedKatex, loadKatex } from "../../utils/lazyKatex";
 import { saveNotebooksToLocalAndIdb } from "../../services/storage";
 import { validateAndCorrectChemicalEquation } from "../../utils/periodicTableData";
 import type { Notebook, NotePage } from "../../types/note";
@@ -197,6 +197,23 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
     LazyAiAnimatedImageOverlay,
     PAGE_GAP
   } = ctx;
+
+  const [, setKatexReadyTick] = React.useState(0);
+  const hasAnyMathTextInNotebook = React.useMemo(
+    () => (activeNotebook.pages || []).some((p) => (p.texts || []).some((t) => Boolean(t.isMath && t.latex))),
+    [activeNotebook.pages]
+  );
+
+  React.useEffect(() => {
+    if (!hasAnyMathTextInNotebook || getCachedKatex()) return;
+    let cancelled = false;
+    void loadKatex().then(() => {
+      if (!cancelled) setKatexReadyTick((v) => v + 1);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [hasAnyMathTextInNotebook]);
 
   // Visible-range PDF window coordinator: prefetches visible neighborhood on-demand & evicts off-window full-res bitmaps
   React.useEffect(() => {
@@ -2846,18 +2863,27 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                                           s.id.includes(`-crv-fn${rIdx + 1}-`)
                                       )?.color
                                     : undefined;
-                                  return (
+                                  const katexMod = getCachedKatex();
+                                  return katexMod ? (
                                     <div
                                       key={rIdx}
                                       style={rowFnColor ? { color: rowFnColor } : undefined}
                                       dangerouslySetInnerHTML={{
-                                        __html: katex.renderToString(rowLatex, {
+                                        __html: katexMod.renderToString(rowLatex, {
                                           throwOnError: false,
                                           strict: false,
                                           displayMode: true,
                                         }),
                                       }}
                                     />
+                                  ) : (
+                                    <div
+                                      key={rIdx}
+                                      style={rowFnColor ? { color: rowFnColor } : undefined}
+                                      className="whitespace-pre-wrap"
+                                    >
+                                      {txt.text || rowLatex}
+                                    </div>
                                   );
                                 });
                               })()}

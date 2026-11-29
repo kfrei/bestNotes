@@ -10,12 +10,10 @@ import {
 } from '../stem-engines/ocr/lazyLassoOcrHandlers';
 import { type WaveTwoVarDetection } from '../stem-engines/mathGraphs/lazyMathGraphs';
 import {
-  createHandleCreate3DMoleculeFromTextBox,
-  createHandleInsertPowerCaretInText,
-  createHandleInsertSubscriptInText,
-  createHandleConvertTextToMath,
-} from '../canvas-tools/text/textFormattingAndLayout';
-import { createConvertSelectedStrokesToPolygon } from '../canvas-tools/selection/convertSelectedStrokesToPolygon';
+  getCachedEditorEngines,
+  loadEditorEngines,
+  type EditorEnginesRuntimeMod,
+} from '../canvas-tools/lazyEditorEngines';
 import { createHandleInsertFromShapeLibrary } from '../features/library/librarySyncAndFolderOps';
 import { createImportFilesAsDocument } from '../services/import/importFilesAsDocument';
 import { importGoodnotesFile } from '../utils/lazyPdfAndDrive';
@@ -439,18 +437,23 @@ export function useEditorOcrGraphAndImportActions(deps: Record<string, any>) {
   );
 
   const handleCreate3DMoleculeFromTextBox = useCallback(
-    (...args: Parameters<ReturnType<typeof createHandleCreate3DMoleculeFromTextBox>>) =>
-      createHandleCreate3DMoleculeFromTextBox({
-        activePage,
-        editingTextId,
-        getNextDefaultAtomSimName,
-        getValidAtomSims,
-        selectedTextId,
-        setEditingTextId,
-        setSelectedTextId,
-        showToast,
-        updateActivePage,
-      })(...args),
+    (...args: Parameters<ReturnType<EditorEnginesRuntimeMod['createHandleCreate3DMoleculeFromTextBox']>>) => {
+      const run = (m: EditorEnginesRuntimeMod) =>
+        m.createHandleCreate3DMoleculeFromTextBox({
+          activePage,
+          editingTextId,
+          getNextDefaultAtomSimName,
+          getValidAtomSims,
+          selectedTextId,
+          setEditingTextId,
+          setSelectedTextId,
+          showToast,
+          updateActivePage,
+        })(...args);
+      const cached = getCachedEditorEngines();
+      if (cached) return run(cached);
+      void loadEditorEngines().then(run);
+    },
     [selectedTextId, editingTextId, activePage, getNextDefaultAtomSimName, getValidAtomSims, updateActivePage, showToast]
   );
 
@@ -550,21 +553,26 @@ export function useEditorOcrGraphAndImportActions(deps: Record<string, any>) {
   );
 
   const handleInsertPowerCaretInText = useCallback(
-    (...args: Parameters<ReturnType<typeof createHandleInsertPowerCaretInText>>) =>
-      createHandleInsertPowerCaretInText({
-        activeLayerId,
-        activePage,
-        editingTextId,
-        selectedTextId,
-        setEditingTextId,
-        setSelectedTextId,
-        strokeColor,
-        textBold,
-        textFontFamily,
-        textFontSize,
-        textShadow,
-        updateActivePage,
-      })(...args),
+    (...args: Parameters<ReturnType<EditorEnginesRuntimeMod['createHandleInsertPowerCaretInText']>>) => {
+      const run = (m: EditorEnginesRuntimeMod) =>
+        m.createHandleInsertPowerCaretInText({
+          activeLayerId,
+          activePage,
+          editingTextId,
+          selectedTextId,
+          setEditingTextId,
+          setSelectedTextId,
+          strokeColor,
+          textBold,
+          textFontFamily,
+          textFontSize,
+          textShadow,
+          updateActivePage,
+        })(...args);
+      const cached = getCachedEditorEngines();
+      if (cached) return run(cached);
+      void loadEditorEngines().then(run);
+    },
     [
       editingTextId,
       selectedTextId,
@@ -581,21 +589,26 @@ export function useEditorOcrGraphAndImportActions(deps: Record<string, any>) {
   );
 
   const handleInsertSubscriptInText = useCallback(
-    (...args: Parameters<ReturnType<typeof createHandleInsertSubscriptInText>>) =>
-      createHandleInsertSubscriptInText({
-        activeLayerId,
-        activePage,
-        editingTextId,
-        selectedTextId,
-        setEditingTextId,
-        setSelectedTextId,
-        strokeColor,
-        textBold,
-        textFontFamily,
-        textFontSize,
-        textShadow,
-        updateActivePage,
-      })(...args),
+    (...args: Parameters<ReturnType<EditorEnginesRuntimeMod['createHandleInsertSubscriptInText']>>) => {
+      const run = (m: EditorEnginesRuntimeMod) =>
+        m.createHandleInsertSubscriptInText({
+          activeLayerId,
+          activePage,
+          editingTextId,
+          selectedTextId,
+          setEditingTextId,
+          setSelectedTextId,
+          strokeColor,
+          textBold,
+          textFontFamily,
+          textFontSize,
+          textShadow,
+          updateActivePage,
+        })(...args);
+      const cached = getCachedEditorEngines();
+      if (cached) return run(cached);
+      void loadEditorEngines().then(run);
+    },
     [
       editingTextId,
       selectedTextId,
@@ -612,35 +625,45 @@ export function useEditorOcrGraphAndImportActions(deps: Record<string, any>) {
   );
 
   const handleConvertTextToMath = useCallback(
-    (...args: Parameters<ReturnType<typeof createHandleConvertTextToMath>>) =>
-      createHandleConvertTextToMath({
-        activePage,
-        editingTextId,
-        selectedTextId,
-        setEditingTextId,
-        setSelectedTextId,
-        showToast,
-        updateActivePage,
-      })(...args),
+    (...args: Parameters<ReturnType<EditorEnginesRuntimeMod['createHandleConvertTextToMath']>>) => {
+      const run = (m: EditorEnginesRuntimeMod) =>
+        m.createHandleConvertTextToMath({
+          activePage,
+          editingTextId,
+          selectedTextId,
+          setEditingTextId,
+          setSelectedTextId,
+          showToast,
+          updateActivePage,
+        })(...args);
+      const cached = getCachedEditorEngines();
+      if (cached) return run(cached);
+      void loadEditorEngines().then(run);
+    },
     [editingTextId, selectedTextId, activePage.texts, updateActivePage, showToast]
   );
 
   const handleConvertSelectedStrokesToPolygon = useCallback(
-    (...args: Parameters<ReturnType<typeof createConvertSelectedStrokesToPolygon>>) =>
-      createConvertSelectedStrokesToPolygon({
-        activeLayerId,
-        activeNodeStrokeId,
-        activePage,
-        fillStyle,
-        fillTransparency,
-        selectedStrokeIds,
-        setActiveNodeStrokeId,
-        setSelectedStrokeIds,
-        showToast,
-        strokeColor,
-        strokeWidth,
-        updateActivePage,
-      })(...args),
+    (...args: Parameters<ReturnType<EditorEnginesRuntimeMod['createConvertSelectedStrokesToPolygon']>>) => {
+      const run = (m: EditorEnginesRuntimeMod) =>
+        m.createConvertSelectedStrokesToPolygon({
+          activeLayerId,
+          activeNodeStrokeId,
+          activePage,
+          fillStyle,
+          fillTransparency,
+          selectedStrokeIds,
+          setActiveNodeStrokeId,
+          setSelectedStrokeIds,
+          showToast,
+          strokeColor,
+          strokeWidth,
+          updateActivePage,
+        })(...args);
+      const cached = getCachedEditorEngines();
+      if (cached) return run(cached);
+      void loadEditorEngines().then(run);
+    },
     [
       selectedStrokeIds,
       activeNodeStrokeId,

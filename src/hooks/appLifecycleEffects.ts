@@ -1,7 +1,7 @@
 import type React from "react";
-import { refreshGoogleDriveTokenSilently } from "../firebase";
+import { loadFirebase } from "../services/firebaseLazy";
 import { ACTIVE_NOTEBOOK_STORAGE_KEY, AUTH_FLAG_STORAGE_KEY, DEFAULT_SHOWCASE_FOLDER_COLOR, DEFAULT_SHOWCASE_FOLDER_ICON, DEFAULT_SHOWCASE_FOLDER_NAME, UI_SESSION_STORAGE_KEY, buildShowcaseCloneFromNotebook, cleanNotebookForStorage, findInitialShowcaseSeedMatches, hasNotebookCloudDirtyPages, isShowcaseNotebook, saveLibraryShelfCache, saveNotebooksToLocalAndIdb, saveShowcaseMetaToFirestore, saveShowcaseNotebookToFirestoreChunked, serializeNotebookForFirestore } from "../services/storage";
-import { encodeCanvasOptimizedDataUrl, normalizeGreekSearchText } from "../utils/geometryAndAlgorithms";
+import { normalizeGreekSearchText } from "../utils/search/greekSmartNotebookSearch";
 import { ACIDS_NOTEBOOK_ID, BASES_NOTEBOOK_ID, CELL_BIOLOGY_NOTEBOOK_ID, CONDUCTORS_CURRENT_NOTEBOOK_ID, DAVINCI_NOTEBOOK_ID, EINSTEIN_NOTEBOOK_ID, ELECTRICAL_RESISTANCE_NOTEBOOK_ID, ELECTRIC_CIRCUIT_NOTEBOOK_ID, PHOTOSYNTHESIS_NOTEBOOK_ID, VOLCANO_NOTEBOOK_ID, WATER_CHEMISTRY_NOTEBOOK_ID, WATER_PHASES_NOTEBOOK_ID, WATER_PHASE_CHANGES_NOTEBOOK_ID, WEIGHT_NOTEBOOK_ID } from "../data/seedIds";
 import { NotePage, Notebook, TextObject, getPageLogicalHeight, getPageLogicalWidth } from "../types/note";
 import { loadGravityEngine } from "../simulations/modules/gravity/lazyGravityEngine";
@@ -43,6 +43,7 @@ export function runAppEffect_1(fnCtx: Record<string, any> & {
       const needsRefresh = !driveAccessToken || !issuedAtMs || ageMs >= 30 * 60 * 1000;
       if (!needsRefresh) return;
 
+      const { refreshGoogleDriveTokenSilently } = await loadFirebase();
       const silent = await refreshGoogleDriveTokenSilently(ageMs >= 45 * 60 * 1000);
       if (!cancelled && silent?.accessToken) {
         driveNeedsFullScopeConsentRef.current = false;
@@ -957,38 +958,46 @@ export function runAppEffect_10(fnCtx: Record<string, any> & {
                 const ctx = c.getContext('2d');
                 if (!ctx) return;
                 ctx.drawImage(imgEl, 0, 0, c.width, c.height);
-                const optUrl = encodeCanvasOptimizedDataUrl(c);
-                if (optUrl.length < srcUrl.length * 0.75) {
-                  setNotebooks((prev) =>
-                    prev.map((n) =>
-                      n.id !== targetNbId
-                        ? n
-                        : {
-                            ...n,
-                            pages: n.pages.map((pg) =>
-                              pg.id !== targetPageId
-                                ? pg
-                                : {
-                                    ...pg,
-                                    images: (pg.images || []).map((imgItem) =>
-                                      imgItem.id !== targetImgId
-                                        ? imgItem
-                                        : {
-                                            ...imgItem,
-                                            dataUrl: optUrl,
-                                            originalDataUrl:
-                                              imgItem.originalDataUrl &&
-                                              !imgItem.originalDataUrl.startsWith('data:')
-                                                ? imgItem.originalDataUrl
-                                                : undefined,
-                                          }
-                                    ),
-                                  }
-                            ),
-                          }
-                    )
-                  );
-                }
+                void import('../utils/image/imageSegmentationAndSobel').then(
+                  ({ encodeCanvasOptimizedDataUrl }) => {
+                    try {
+                      const optUrl = encodeCanvasOptimizedDataUrl(c);
+                      if (optUrl.length < srcUrl.length * 0.75) {
+                        setNotebooks((prev) =>
+                          prev.map((n) =>
+                            n.id !== targetNbId
+                              ? n
+                              : {
+                                  ...n,
+                                  pages: n.pages.map((pg) =>
+                                    pg.id !== targetPageId
+                                      ? pg
+                                      : {
+                                          ...pg,
+                                          images: (pg.images || []).map((imgItem) =>
+                                            imgItem.id !== targetImgId
+                                              ? imgItem
+                                              : {
+                                                  ...imgItem,
+                                                  dataUrl: optUrl,
+                                                  originalDataUrl:
+                                                    imgItem.originalDataUrl &&
+                                                    !imgItem.originalDataUrl.startsWith('data:')
+                                                      ? imgItem.originalDataUrl
+                                                      : undefined,
+                                                }
+                                          ),
+                                        }
+                                  ),
+                                }
+                          )
+                        );
+                      }
+                    } catch {
+                      // ignore
+                    }
+                  }
+                );
               } catch {
                 // ignore
               }

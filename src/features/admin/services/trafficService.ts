@@ -3,23 +3,13 @@
  * Domain: Admin, Analytics & Visitor Tracking
  */
 
-import {
-  db,
-  doc,
-  collection,
-  setDoc,
-  getDocs,
-  query,
-  orderBy,
-  limit,
-  increment,
-} from '../../../firebase';
+import { loadFirebase } from '../../../services/firebaseLazy';
 import type { DailyTrafficStats, DailyOcrMetrics, AiActionKind } from '../types';
 import { GEMINI_FREE_TIER_DAILY_CAPACITY } from '../types';
 import {
   getActiveGeminiApiKeySlot,
   type GeminiApiKeySlot,
-} from '../../../utils/geometryAndAlgorithms';
+} from '../../../services/ai/geminiClientProxy';
 
 export function getTodayDateString(): string {
   const now = new Date();
@@ -42,6 +32,7 @@ export async function recordDailyVisit(isGuest: boolean): Promise<void> {
       return; // Already recorded in this tab session today
     }
 
+    const { db, doc, setDoc, increment } = await loadFirebase();
     const trafficDocRef = doc(db, 'daily_traffic', today);
     await setDoc(
       trafficDocRef,
@@ -69,6 +60,7 @@ export async function recordFileCreation(isGuest: boolean, count = 1): Promise<v
   const today = getTodayDateString();
 
   try {
+    const { db, doc, setDoc, increment } = await loadFirebase();
     const trafficDocRef = doc(db, 'daily_traffic', today);
     await setDoc(
       trafficDocRef,
@@ -105,6 +97,7 @@ export async function syncHistoricalLocalGuestFiles(
  */
 export async function fetchDailyTrafficHistory(): Promise<DailyTrafficStats[]> {
   try {
+    const { db, collection, doc, setDoc, getDocs, query, orderBy, limit } = await loadFirebase();
     const colRef = collection(db, 'daily_traffic');
     const q = query(colRef, orderBy('date', 'desc'), limit(180));
     const snap = await getDocs(q);
@@ -260,6 +253,7 @@ export async function recordOcrUsage(
   const keySlot = caller?.apiKeySlot ?? getActiveGeminiApiKeySlot();
 
   try {
+    const { db, doc, setDoc, increment } = await loadFirebase();
     const docRef = doc(db, 'daily_traffic', today);
     const fieldMap: Record<string, any> = {
       date: today,

@@ -7,12 +7,30 @@
  * - Real-time client sync of authoritative server `user_profiles/{uid}` daily/weekly AI usage counters.
  */
 
-import { httpsCallable } from 'firebase/functions';
 import { writeLocalAiUsage } from '../../features/plans/plansService';
 import type { UserAiUsage } from '../../features/plans/types';
 
 export const GEMINI_CLOUD_PROXY_SENTINEL = '__CLOUD_PROXY__';
 export const USER_BYOK_GEMINI_STORAGE_KEY = 'bestnotes_user_byok_gemini_key';
+
+export type GeminiApiKeySlot = 'api1' | 'api2' | 'custom' | 'none';
+
+export function readStoredUserByokGeminiKey(): string {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return (window.localStorage.getItem(USER_BYOK_GEMINI_STORAGE_KEY) || '').trim();
+    }
+  } catch {
+    // ignore localStorage read errors
+  }
+  return '';
+}
+
+export function getActiveGeminiApiKeySlot(customKey?: string): GeminiApiKeySlot {
+  const trimmedCustom = (customKey ?? readStoredUserByokGeminiKey()).trim();
+  if (trimmedCustom && trimmedCustom !== GEMINI_CLOUD_PROXY_SENTINEL) return 'custom';
+  return 'api2';
+}
 
 const ALLOWED_GEMINI_MODEL_RE = /^gemini-[a-z0-9.-]{2,64}$/i;
 
@@ -136,7 +154,7 @@ export async function callGeminiViaCloudProxy(
   );
 
   try {
-    const { auth, cloudFunctions } = await import('../../firebase');
+    const { auth, cloudFunctions, httpsCallable } = await import('../../firebase');
     const user = auth.currentUser;
     if (!user) {
       return { status: 401, ok: false, rawText: null };

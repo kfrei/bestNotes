@@ -3,18 +3,7 @@
  * Domain: Telemetry, Session Tracking & Multi-User Analytics
  */
 
-import type { User } from 'firebase/auth';
-import {
-  db,
-  doc,
-  setDoc,
-  getDoc,
-  collection,
-  getDocs,
-  query,
-  orderBy,
-  limit,
-} from '../../../firebase';
+import { loadFirebase, type User } from '../../../services/firebaseLazy';
 import type { Notebook } from '../../../types/note';
 import type { UserProfileStats, AdminAggregateMetrics } from '../types';
 import { computeTotalNotebooksSizeBytes as unifiedComputeTotalNotebooksSizeBytes } from '../../../utils/notebookStorageSize';
@@ -146,6 +135,7 @@ export async function syncCurrentUserProfileStats(
 ): Promise<UserProfileStats | null> {
   if (!user || !user.uid) return null;
   try {
+    const { db, doc, setDoc } = await loadFirebase();
     const profileData = buildUserProfileFromUser(user, notebooks);
     const docRef = doc(db, 'user_profiles', user.uid);
     // Write clean payload to Firestore (no undefined values)
@@ -165,6 +155,7 @@ export async function fetchAdminUsersList(
   currentUser?: User | null,
   notebooks: Notebook[] = []
 ): Promise<UserProfileStats[]> {
+  const { db, collection, getDocs, query, orderBy, limit } = await loadFirebase();
   const userMap = new Map<string, UserProfileStats>();
 
   // 1. Always include the authenticated admin as a user in the statistics

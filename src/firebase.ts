@@ -417,6 +417,7 @@ export async function fetchAdminFirebaseUsageStats(
 
 export {
   GoogleAuthProvider,
+  httpsCallable,
   signInWithPopup,
   signInWithRedirect,
   getRedirectResult,

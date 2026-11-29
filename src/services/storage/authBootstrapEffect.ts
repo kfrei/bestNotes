@@ -1,7 +1,7 @@
 import type React from "react";
 import { ACTIVE_NOTEBOOK_STORAGE_KEY, AUTH_FLAG_STORAGE_KEY, AUTH_UID_STORAGE_KEY, CUSTOM_FOLDERS_STORAGE_KEY, LIBRARY_CACHE_STORAGE_KEY, RECENT_SHELF_CACHE_KEY, SHAPE_LIBRARY_STORAGE_KEY, STORAGE_KEY, UI_SESSION_STORAGE_KEY, getNotebookContentScore, isShowcaseNotebook, loadCustomFoldersFromIndexedDB, loadNotebooksFromIndexedDB, saveLibraryShelfCache } from "./";
 import { CustomFolderMeta, Notebook } from "../../types/note";
-import { auth, onAuthStateChanged } from "../../firebase";
+import { loadFirebase } from "../firebaseLazy";
 
 export interface runAuthBootstrapEffectCtx {
   setDeletedCloudNotebooks: React.Dispatch<React.SetStateAction<Notebook[]>>;
@@ -48,7 +48,11 @@ export function runAuthBootstrapEffect(ctx: runAuthBootstrapEffectCtx): void | (
     repairNotebookPagesAndMetrisiMazas
   } = ctx;
 
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
+    let cancelled = false;
+    let unsubAuth: (() => void) | null = null;
+    void loadFirebase().then(({ auth, onAuthStateChanged }) => {
+      if (cancelled) return;
+      unsubAuth = onAuthStateChanged(auth, (user) => {
       setCurrentUser(user);
       setIsAuthResolved(true);
       if (isTvReceiverModeRef.current) return;
@@ -374,7 +378,11 @@ export function runAuthBootstrapEffect(ctx: runAuthBootstrapEffectCtx): void | (
       } catch {
         // ignore
       }
+      });
     });
-    return () => unsubscribe();
+    return () => {
+      cancelled = true;
+      unsubAuth?.();
+    };
   
 }

@@ -1,5 +1,6 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import katex from 'katex';
+import { ensureKatexStylesheet } from '../../utils/lazyKatex';
 import { Calculator } from 'lucide-react';
 import {
   getEffectivePaperColor,
@@ -84,6 +85,10 @@ const MathLatexModalInner: React.FC<MathLatexModalProps> = ({
 }) => {
   const [mathEquationToSolve, setMathEquationToSolve] = useState<string>('15 * t = 90');
   const mathTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    if (open) ensureKatexStylesheet();
+  }, [open]);
 
   if (!open) return null;
 

@@ -3,8 +3,8 @@ import { DEFAULT_SHOWCASE_FOLDER_COLOR, DEFAULT_SHOWCASE_FOLDER_ICON, DEFAULT_SH
 import { checkFileCreationAllowed, checkPageAdditionAllowed, checkStorageAllowed } from "../plans";
 import { computeTotalNotebooksSizeBytes } from "../../utils/notebookStorageSize";
 import { CustomFolderMeta, ImageObject, Notebook, StrokeObject, TextObject } from "../../types/note";
-import { db, doc, setDoc } from "../../firebase";
-import { generateSmartGreekTagsFromImages, normalizeGreekSearchText, renderPageStrokesToSnapshotDataUrl } from "../../utils/geometryAndAlgorithms";
+import { loadFirebase } from "../../services/firebaseLazy";
+import { normalizeGreekSearchText } from "../../utils/search/greekSmartNotebookSearch";
 import { trackAiAction, trackFileCreation } from "../admin";
 import { exportNotebookToPdfBlob } from "../../utils/lazyPdfAndDrive";
 import type { SavedLibraryItem } from "../../components/panels/ShapeLibraryPanel";
@@ -185,18 +185,22 @@ export function createPushDriveSyncMetaToCloud(fnCtx: createPushDriveSyncMetaToC
         const nextIso = new Date(nextMs).toISOString();
         remoteDriveSyncMetaUpdatedAtRef.current = nextIso;
         lastPushedDriveSyncJsonRef.current = latestJson;
-        void setDoc(
-          doc(db, 'users', uid, 'notebooks', 'drive_sync_meta_v1'),
-          {
-            id: 'drive_sync_meta_v1',
-            title: '__DRIVE_SYNC_META__',
-            updatedAt: nextIso,
-            dataJson: latestJson,
-            deleted: false,
-            deviceId: devId,
-          },
-          { merge: true }
-        ).catch(() => {});
+        void loadFirebase()
+          .then(({ db, doc, setDoc }) =>
+            setDoc(
+              doc(db, 'users', uid, 'notebooks', 'drive_sync_meta_v1'),
+              {
+                id: 'drive_sync_meta_v1',
+                title: '__DRIVE_SYNC_META__',
+                updatedAt: nextIso,
+                dataJson: latestJson,
+                deleted: false,
+                deviceId: devId,
+              },
+              { merge: true }
+            )
+          )
+          .catch(() => {});
       };
 
       if (driveSyncMetaPushTimerRef.current !== null) {
@@ -700,30 +704,31 @@ export function createCommitUserFoldersChange(fnCtx: createCommitUserFoldersChan
       }
       if (currentUser && foldersStr.length < 900000) {
         lastSyncedMetaRef.current.folders = foldersStr;
-        // 1. Write to dedicated subcollection doc (100% reliable, zero legacy schema conflicts)
-        void setDoc(
-          doc(db, 'users', currentUser.uid, 'notebooks', 'folders_meta_v1'),
-          {
-            id: 'folders_meta_v1',
-            title: '__FOLDERS_META__',
-            updatedAt: nowIso,
-            dataJson: foldersStr,
-            deleted: false,
-            deviceId: deviceIdRef.current,
-          },
-          { merge: true }
-        ).catch(() => {});
-        // 2. Also write to user profile document
-        void setDoc(
-          doc(db, 'users', currentUser.uid),
-          {
-            customFoldersJson: foldersStr,
-            foldersUpdatedAt: nowIso,
-            updatedAt: nowIso,
-            deviceId: deviceIdRef.current,
-          },
-          { merge: true }
-        ).catch(() => {});
+        const targetUid = currentUser.uid;
+        void loadFirebase().then(({ db, doc, setDoc }) => {
+          void setDoc(
+            doc(db, 'users', targetUid, 'notebooks', 'folders_meta_v1'),
+            {
+              id: 'folders_meta_v1',
+              title: '__FOLDERS_META__',
+              updatedAt: nowIso,
+              dataJson: foldersStr,
+              deleted: false,
+              deviceId: deviceIdRef.current,
+            },
+            { merge: true }
+          ).catch(() => {});
+          void setDoc(
+            doc(db, 'users', targetUid),
+            {
+              customFoldersJson: foldersStr,
+              foldersUpdatedAt: nowIso,
+              updatedAt: nowIso,
+              deviceId: deviceIdRef.current,
+            },
+            { merge: true }
+          ).catch(() => {});
+        });
       }
     };
 
@@ -857,6 +862,8 @@ export function createTriggerSmartAutoTagsForNotebook(fnCtx: createTriggerSmartA
         'πολυγωνο',
       ]);
       const collectedUrls: string[] = [...extraImageDataUrls];
+      const { generateSmartGreekTagsFromImages, renderPageStrokesToSnapshotDataUrl } =
+        await import('../../utils/geometryAndAlgorithms');
       for (const p of targetNb.pages || []) {
         if (p.strokes && p.strokes.length > 0) {
           // 1) Prioritize a tight close-up snapshot of FREEHAND handwritten strokes (!s.isShape)
@@ -1056,18 +1063,22 @@ export function createChangeNotebookFolder(fnCtx: createChangeNotebookFolderCtx)
         }
         if (currentUser) {
           pushNotebookToCloudTracked(currentUser.uid, publishedNb);
-          // Soft-delete the old personal notebook doc so it doesn't duplicate
-          void setDoc(
-            doc(db, 'users', currentUser.uid, 'notebooks', existingNb.id),
-            {
-              id: existingNb.id,
-              title: (existingNb.title || 'Σημείωση').slice(0, 900),
-              updatedAt: nowIso,
-              deleted: true,
-              deviceId: deviceIdRef.current,
-            },
-            { merge: true }
-          ).catch(() => {});
+          const targetUid = currentUser.uid;
+          void loadFirebase()
+            .then(({ db, doc, setDoc }) =>
+              setDoc(
+                doc(db, 'users', targetUid, 'notebooks', existingNb.id),
+                {
+                  id: existingNb.id,
+                  title: (existingNb.title || 'Σημείωση').slice(0, 900),
+                  updatedAt: nowIso,
+                  deleted: true,
+                  deviceId: deviceIdRef.current,
+                },
+                { merge: true }
+              )
+            )
+            .catch(() => {});
         }
         setFolderPickerNbId(null);
         setIsDirty(true);

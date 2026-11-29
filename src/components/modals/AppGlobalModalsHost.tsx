@@ -10,9 +10,12 @@ import { isShowcaseNotebook } from '../../services/storage';
 import { buildShowcaseShareUrl, copyShareUrlToClipboard } from '../../features/share/deepLinkSharing';
 import { DeletePageConfirmModal } from './DeletePageConfirmModal';
 import { NativeShareSheetModal, WaveDiagramChoiceModal } from './index';
-import { FullscreenLaserCanvas } from '../../simulations';
-import { RichHoverTooltipHost } from '../RichHoverTooltip';
+import { FullscreenLaserCanvas } from '../../simulations/ui/FullscreenLaserCanvas';
 import { LiquidUpgradeModal } from '../../features/plans';
+
+const LazyRichHoverTooltipHost = React.lazy(() =>
+  import('../RichHoverTooltip').then((m) => ({ default: m.RichHoverTooltipHost }))
+);
 
 const LazyAuthModal = React.lazy(() =>
   import('../LandingPage').then((m) => ({ default: m.AuthModal }))
@@ -387,7 +390,9 @@ export const AppGlobalModalsHost: React.FC<AppGlobalModalsHostProps> = ({ ctx })
         onPointerUp={handleGlobalLaserPointerUp}
         dpr={CANVAS_DPR}
       />
-      <RichHoverTooltipHost />
+      <React.Suspense fallback={null}>
+        <LazyRichHoverTooltipHost />
+      </React.Suspense>
       <LiquidUpgradeModal
         isOpen={Boolean(upgradeModalContext)}
         onClose={() => setUpgradeModalContext(null)}

@@ -2,7 +2,7 @@ type DriveSyncedRecordEntry = { driveFileId?: string; syncedAt?: string; [key: s
 import type React from "react";
 import { CUSTOM_FOLDERS_STORAGE_KEY, clearAllNotebookSyncCaches, clearNotebookWrittenChunksCache, getNotebookContentScore, isShowcaseNotebook, recordRemoteNotebookChunkCount, saveCustomFoldersToLocalAndIdb, saveNotebooksToIndexedDB, saveNotebooksToLocalAndIdb, saveUserEditedSessionIds, serializeNotebookForFirestore, sessionDeletedNotebookIds } from "./";
 import { CustomFolderMeta, Notebook } from "../../types/note";
-import { collection, db, doc, onSnapshot, setDoc } from "../../firebase";
+import { loadFirebase } from "../firebaseLazy";
 
 export interface runCloudFirestoreSyncEffectCtx {
   activeNotebookLiveRef: React.MutableRefObject<Notebook>;
@@ -76,6 +76,10 @@ export function runCloudFirestoreSyncEffect(ctx: runCloudFirestoreSyncEffectCtx)
     }
 
     const uid = currentUser.uid;
+    let cancelled = false;
+    let innerCleanup: (() => void) | null = null;
+    void loadFirebase().then(({ collection, db, doc, onSnapshot, setDoc }) => {
+      if (cancelled) return;
     const nbsColRef = collection(db, 'users', uid, 'notebooks');
     const userDocRef = doc(db, 'users', uid);
 
@@ -992,11 +996,17 @@ export function runCloudFirestoreSyncEffect(ctx: runCloudFirestoreSyncEffectCtx)
       }
     );
 
-    return () => {
+    innerCleanup = () => {
       window.clearTimeout(offlineLoadFallbackTimer);
       unsubNotebooks();
       unsubUserDoc();
       clearAllNotebookSyncCaches(uid);
+    };
+    });
+
+    return () => {
+      cancelled = true;
+      innerCleanup?.();
     };
   
 }

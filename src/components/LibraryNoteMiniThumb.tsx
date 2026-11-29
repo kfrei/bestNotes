@@ -6,7 +6,7 @@ import {
   getPaperRuleColors,
   type NotePage,
 } from '../types/note';
-import { computeResistorOrSpringPoints } from '../utils/geometryAndAlgorithms';
+import { computeResistorOrSpringPoints } from '../utils/geometry/resistorAndSpringThumbPoints';
 import {
   decimatePointsForMiniThumb,
   selectStrokesForMiniThumb,

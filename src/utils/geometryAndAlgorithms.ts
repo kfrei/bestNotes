@@ -12,8 +12,10 @@ import {
   beginLogicalGeminiOperation,
   callGeminiViaCloudProxy,
   GEMINI_CLOUD_PROXY_SENTINEL,
+  getActiveGeminiApiKeySlot,
   partitionClientGeminiKeys,
-  USER_BYOK_GEMINI_STORAGE_KEY,
+  readStoredUserByokGeminiKey,
+  type GeminiApiKeySlot,
 } from '../services/ai/geminiClientProxy';
 import { normalizeGreekSearchText } from './search/greekSmartNotebookSearch';
 export { PHYSICS_EQUATIONS_CATALOG } from './physicsEquationsLibrary';
@@ -2131,7 +2133,7 @@ export async function transcribeEquationForGraphWithGemini(
 // AI ANIMATE (SMART SKETCH ANIMATOR + GEMINI OMNI 1.1 FLASH VIDEO & AUDIO)
 // ============================================================================
 
-export type GeminiApiKeySlot = 'api1' | 'api2' | 'custom' | 'none';
+export { getActiveGeminiApiKeySlot, type GeminiApiKeySlot };
 
 /**
  * Legacy shared key slots now return `''` on the client: all shared Gemini API keys
@@ -2143,27 +2145,6 @@ export function getGeminiApi1Key(): string {
 
 export function getGeminiApi2Key(): string {
   return '';
-}
-
-function readStoredUserByokGeminiKey(): string {
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      return (window.localStorage.getItem(USER_BYOK_GEMINI_STORAGE_KEY) || '').trim();
-    }
-  } catch {
-    // ignore localStorage read errors
-  }
-  return '';
-}
-
-/**
- * Returns `'custom'` when the user provided their own BYOK key, or `'api2'` when routing
- * through the `geminiGenerateProxy` server key pool in `europe-west1`.
- */
-export function getActiveGeminiApiKeySlot(customKey?: string): GeminiApiKeySlot {
-  const trimmedCustom = (customKey ?? readStoredUserByokGeminiKey()).trim();
-  if (trimmedCustom && trimmedCustom !== GEMINI_CLOUD_PROXY_SENTINEL) return 'custom';
-  return 'api2';
 }
 
 export function getEffectiveGeminiApiKey(customKey?: string): string {

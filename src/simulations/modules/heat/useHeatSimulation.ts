@@ -7,19 +7,44 @@ import {
   HeatObjectType,
   FlameIntensity,
 } from './types';
-import { stepHeatSimulation, findDippedVesselForThermometer } from './heatPhysicsEngine';
-import { createDefaultHeatSim } from './HeatSimulationModule';
-import { recognizeHeatSketch, createHeatObjectFromRecognition } from './HeatSketchRecognizer';
 import {
-  getContainerActionButtonsWorldPos,
-  getBurnerActionButtonWorldPos,
-  triggerContainerFillFeedback,
-  notifyContainerSloshMotion,
-  getTripodContainerDockPos,
-  getTripodBurnerDockPos,
-  getWaterBathNestedDockPos,
-  isPointOnHeatObject,
-} from './HeatRenderer';
+  getCachedEditorEngines,
+  type EditorEnginesRuntimeMod,
+} from '../../../canvas-tools/lazyEditorEngines';
+
+const stepHeatSimulation: EditorEnginesRuntimeMod['stepHeatSimulation'] = (...args) =>
+  getCachedEditorEngines()!.stepHeatSimulation(...args);
+const findDippedVesselForThermometer: EditorEnginesRuntimeMod['findDippedVesselForThermometer'] = (
+  ...args
+) => getCachedEditorEngines()!.findDippedVesselForThermometer(...args);
+const createDefaultHeatSim: EditorEnginesRuntimeMod['createDefaultHeatSim'] = (...args) =>
+  getCachedEditorEngines()!.createDefaultHeatSim(...args);
+const recognizeHeatSketch: EditorEnginesRuntimeMod['recognizeHeatSketch'] = (...args) =>
+  getCachedEditorEngines()!.recognizeHeatSketch(...args);
+const createHeatObjectFromRecognition: EditorEnginesRuntimeMod['createHeatObjectFromRecognition'] = (
+  ...args
+) => getCachedEditorEngines()!.createHeatObjectFromRecognition(...args);
+const getContainerActionButtonsWorldPos: EditorEnginesRuntimeMod['getContainerActionButtonsWorldPos'] =
+  (...args) => getCachedEditorEngines()!.getContainerActionButtonsWorldPos(...args);
+const getBurnerActionButtonWorldPos: EditorEnginesRuntimeMod['getBurnerActionButtonWorldPos'] = (
+  ...args
+) => getCachedEditorEngines()!.getBurnerActionButtonWorldPos(...args);
+const triggerContainerFillFeedback: EditorEnginesRuntimeMod['triggerContainerFillFeedback'] = (
+  ...args
+) => getCachedEditorEngines()?.triggerContainerFillFeedback(...args);
+const notifyContainerSloshMotion: EditorEnginesRuntimeMod['notifyContainerSloshMotion'] = (
+  ...args
+) => getCachedEditorEngines()?.notifyContainerSloshMotion(...args);
+const getTripodContainerDockPos: EditorEnginesRuntimeMod['getTripodContainerDockPos'] = (...args) =>
+  getCachedEditorEngines()!.getTripodContainerDockPos(...args);
+const getTripodBurnerDockPos: EditorEnginesRuntimeMod['getTripodBurnerDockPos'] = (...args) =>
+  getCachedEditorEngines()!.getTripodBurnerDockPos(...args);
+const getWaterBathNestedDockPos: EditorEnginesRuntimeMod['getWaterBathNestedDockPos'] = (...args) =>
+  getCachedEditorEngines()!.getWaterBathNestedDockPos(...args);
+const isPointOnHeatObject: EditorEnginesRuntimeMod['isPointOnHeatObject'] = (...args) => {
+  const eng = getCachedEditorEngines();
+  return eng ? eng.isPointOnHeatObject(...args) : false;
+};
 
 export interface UseHeatSimulationReturn {
   activeHeatSim: HeatSimConfig | null;

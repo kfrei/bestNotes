@@ -1,4 +1,5 @@
 import katex from 'katex';
+import { ensureKatexStylesheet } from './lazyKatex';
 import { drawExtruded3DStroke, hasExtrude3D } from './extrude3DRenderer';
 import {
   Notebook,
@@ -2791,6 +2792,7 @@ function drawPageSimulationsSnapshotForPdf(
 
 let katexFontsReadyPromise: Promise<void> | null = null;
 function ensureKatexFontsLoadedForPdf(): Promise<void> {
+  ensureKatexStylesheet();
   if (typeof document === 'undefined' || !document.fonts) return Promise.resolve();
   if (!katexFontsReadyPromise) {
     katexFontsReadyPromise = Promise.race([

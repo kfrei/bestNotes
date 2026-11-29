@@ -1,6 +1,5 @@
 import React, { useEffect, useRef } from 'react';
 import { getEffectivePaperColor, isDarkPaperColor, type NotePage } from '../types/note';
-import { renderHeatSimulation } from '../simulations/modules/heat';
 
 export interface PageHeatSimsThumbCanvasProps {
   page?: NotePage;
@@ -19,48 +18,49 @@ export const PageHeatSimsThumbCanvas: React.FC<PageHeatSimsThumbCanvasProps> = R
     useEffect(() => {
       const canvas = canvasRef.current;
       if (!canvas || !heatSims || heatSims.length === 0) return;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
+      let cancelled = false;
+      void import('../simulations/modules/heat/HeatRenderer').then(({ renderHeatSimulation }) => {
+        if (cancelled || !canvasRef.current) return;
+        const ctx = canvasRef.current.getContext('2d');
+        if (!ctx) return;
 
-      const cw = Math.max(1, Math.round(width * scale));
-      const ch = Math.max(1, Math.round(height * scale));
-      if (canvas.width !== cw) canvas.width = cw;
-      if (canvas.height !== ch) canvas.height = ch;
+        const cw = Math.max(1, Math.round(width * scale));
+        const ch = Math.max(1, Math.round(height * scale));
+        if (canvasRef.current.width !== cw) canvasRef.current.width = cw;
+        if (canvasRef.current.height !== ch) canvasRef.current.height = ch;
 
-      ctx.save();
-      ctx.clearRect(0, 0, cw, ch);
-      ctx.scale(scale, scale);
+        ctx.save();
+        ctx.clearRect(0, 0, cw, ch);
+        ctx.scale(scale, scale);
 
-      const isDark = isDarkPaperColor(effectivePaperColor);
-      for (const hSim of heatSims) {
-        if (!hSim) continue;
-        renderHeatSimulation(
-          ctx,
-          {
-            ...hSim,
-            selectedObjectId: null,
-            selectedObjectIds: [],
-          },
-          { isDark, layer: 'all' }
-        );
-      }
-      ctx.restore();
-    }, [heatSims, effectivePaperColor, width, height, scale]);
+        const isDark = isDarkPaperColor(effectivePaperColor);
+        for (const hSim of heatSims) {
+          if (!hSim) continue;
+          renderHeatSimulation(
+            ctx,
+            {
+              ...hSim,
+              selectedObjectId: null,
+              selectedObjectIds: [],
+            },
+            { isDark, layer: 'all' }
+          );
+        }
+        ctx.restore();
+      });
+      return () => {
+        cancelled = true;
+      };
+    }, [heatSims, width, height, scale, effectivePaperColor]);
 
     if (!heatSims || heatSims.length === 0) return null;
 
     return (
       <canvas
         ref={canvasRef}
-        className={`absolute inset-0 w-full h-full object-contain pointer-events-none ${className}`}
+        aria-hidden="true"
+        className={`pointer-events-none ${className}`}
       />
     );
-  },
-  (prev, next) =>
-    prev.page?.heatSims === next.page?.heatSims &&
-    getEffectivePaperColor(prev.page) === getEffectivePaperColor(next.page) &&
-    prev.width === next.width &&
-    prev.height === next.height &&
-    prev.scale === next.scale &&
-    prev.className === next.className
+  }
 );

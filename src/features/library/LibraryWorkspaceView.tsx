@@ -15,8 +15,9 @@ import { LibraryNoteMiniThumb } from "../../components/LibraryNoteMiniThumb";
 import { PageHeatSimsThumbCanvas } from "../../components/PageHeatSimsThumbCanvas";
 import { buildLibraryFilterChips, formatRecentRelativeLabel } from "../../utils/libraryUiHelpers";
 import { computeNotebookSizeBytes } from "../../utils/notebookStorageSize";
-import { computeResistorOrSpringPoints, matchesGreekSmartQuery, matchesNotebookSmartSearch } from "../../utils/geometryAndAlgorithms";
-import { db, deleteDoc, doc, setDoc } from "../../firebase";
+import { computeResistorOrSpringPoints } from "../../utils/geometry/resistorAndSpringThumbPoints";
+import { matchesGreekSmartQuery, matchesNotebookSmartSearch } from "../../utils/search/greekSmartNotebookSearch";
+import { loadFirebase } from "../../services/firebaseLazy";
 import { loadRawPdfFromIndexedDB, saveRawPdfToIndexedDB } from "../../utils/lazyPdfAndDrive";
 import { trackFileCreation } from "../admin";
 
@@ -1278,19 +1279,22 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                     clearNotebookWrittenChunksCache(currentUser.uid, nb.id);
                     void saveNotebooksToIndexedDB(`${currentUser.uid}__recycle_bin`, nextLocalBin);
                     const softDeleteJson = serializeNotebookForFirestore(nb);
-                    void setDoc(
-                      doc(db, 'users', currentUser.uid, 'notebooks', nb.id),
-                      {
-                        id: nb.id,
-                        title: (nb.title || 'Σημείωση').slice(0, 900),
-                        updatedAt: nowIso,
-                        ...(softDeleteJson.length <= FIRESTORE_SINGLE_DOC_LIMIT
-                          ? { dataJson: softDeleteJson }
-                          : {}),
-                        deleted: true,
-                        deviceId: deviceIdRef.current,
-                      },
-                      { merge: true }
+                    const delUid = currentUser.uid;
+                    void loadFirebase().then(({ db, doc, setDoc }) =>
+                      setDoc(
+                        doc(db, 'users', delUid, 'notebooks', nb.id),
+                        {
+                          id: nb.id,
+                          title: (nb.title || 'Σημείωση').slice(0, 900),
+                          updatedAt: nowIso,
+                          ...(softDeleteJson.length <= FIRESTORE_SINGLE_DOC_LIMIT
+                            ? { dataJson: softDeleteJson }
+                            : {}),
+                          deleted: true,
+                          deviceId: deviceIdRef.current,
+                        },
+                        { merge: true }
+                      )
                     );
                   }
                 }
@@ -1815,17 +1819,19 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                     remoteUpdatedAtMapRef.current.get(item.id)
                                   );
                                   remoteUpdatedAtMapRef.current.set(item.id, purgeIso);
-                                  const nbDocRef = doc(db, 'users', currentUser.uid, 'notebooks', item.id);
-                                  void setDoc(nbDocRef, {
-                                    id: item.id,
-                                    title: '',
-                                    updatedAt: purgeIso,
-                                    dataJson: '',
-                                    deleted: true,
-                                    deviceId: deviceIdRef.current,
-                                  }).catch(() => {
-                                    // Clock-skew fallback: owner deleteDoc is always permitted by Firestore rules
-                                    void deleteDoc(nbDocRef).catch(() => {});
+                                  const purgeUid = currentUser.uid;
+                                  void loadFirebase().then(({ db, doc, setDoc, deleteDoc }) => {
+                                    const nbDocRef = doc(db, 'users', purgeUid, 'notebooks', item.id);
+                                    void setDoc(nbDocRef, {
+                                      id: item.id,
+                                      title: '',
+                                      updatedAt: purgeIso,
+                                      dataJson: '',
+                                      deleted: true,
+                                      deviceId: deviceIdRef.current,
+                                    }).catch(() => {
+                                      void deleteDoc(nbDocRef).catch(() => {});
+                                    });
                                   });
                                 }
                               }
@@ -1934,17 +1940,19 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                       remoteUpdatedAtMapRef.current.get(delNb.id)
                                     );
                                     remoteUpdatedAtMapRef.current.set(delNb.id, purgeIso);
-                                    const nbDocRef = doc(db, 'users', currentUser.uid, 'notebooks', delNb.id);
-                                    void setDoc(nbDocRef, {
-                                      id: delNb.id,
-                                      title: '',
-                                      updatedAt: purgeIso,
-                                      dataJson: '',
-                                      deleted: true,
-                                      deviceId: deviceIdRef.current,
-                                    }).catch(() => {
-                                      // Clock-skew fallback: owner deleteDoc is always permitted by Firestore rules
-                                      void deleteDoc(nbDocRef).catch(() => {});
+                                    const purgeUid = currentUser.uid;
+                                    void loadFirebase().then(({ db, doc, setDoc, deleteDoc }) => {
+                                      const nbDocRef = doc(db, 'users', purgeUid, 'notebooks', delNb.id);
+                                      void setDoc(nbDocRef, {
+                                        id: delNb.id,
+                                        title: '',
+                                        updatedAt: purgeIso,
+                                        dataJson: '',
+                                        deleted: true,
+                                        deviceId: deviceIdRef.current,
+                                      }).catch(() => {
+                                        void deleteDoc(nbDocRef).catch(() => {});
+                                      });
                                     });
                                   }
                                   setDeletedCloudNotebooks((prev: any) =>

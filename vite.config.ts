@@ -10,19 +10,11 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           // Keep manualChunks strictly for pure vendor libraries & static seeds.
-          // Dynamic import() boundaries (Admin, Landing, LiveTV, PDF/Drive, Library Catalogs, Simulations)
-          // are split automatically by Rollup so shared helpers stay in the entry chunk and
-          // lazy chunks NEVER leak into <link rel="modulepreload"> on startup!
+          // Dynamic import() boundaries (Editor runtime, Toolbar, Workspace, KaTeX, Admin, Landing,
+          // LiveTV, PDF/Drive, Library Catalogs, Simulations) split automatically so lazy chunks
+          // NEVER leak into <link rel="modulepreload"> on startup!
           if (id.includes('/src/data/seeds/')) {
             return 'data-seeds';
-          }
-          if (
-            id.includes('/src/simulations/') ||
-            id.includes('/src/canvas-tools/') ||
-            id.includes('/src/utils/geometryAndAlgorithms') ||
-            id.includes('/src/utils/periodicTableData')
-          ) {
-            return 'editor-engines';
           }
           if (id.includes('node_modules/firebase/') || id.includes('node_modules/@firebase/')) {
             return 'vendor-firebase';

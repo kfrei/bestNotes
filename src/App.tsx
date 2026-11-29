@@ -1,8 +1,8 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from 'react';
 import { type LibraryBgEffectMode } from './components/LibraryAmbientArcDial';
-import { auth, db, doc, getDoc, setDoc, GoogleAuthProvider, getRedirectResult, type User } from './firebase';
+import { loadFirebase, type User } from './services/firebaseLazy';
 import { markSimLoopStopped } from './utils/perfTelemetry';
-import { type ActiveAngleEditor } from './utils/interactiveAngleTool';
+import type { ActiveAngleEditor } from './utils/interactiveAngleTool';
 import type { LiveTvSenderEngine, LiveTvReceiverEngine } from './utils/liveTvSync';
 import { verifyDriveAccessToken, clearDriveFolderResolutionCache, exportNotebookToLivePdfHtml, DEFAULT_DRIVE_BASE_PATH, exportBestnotesFile, createBestnotesFileBlob, getCachedPdfPageDataUrl, getBestAvailablePdfPageDataUrl, ensurePdfPageDataUrl, type PdfQualityMode } from './utils/lazyPdfAndDrive';
 
@@ -33,11 +33,124 @@ const LazyAiAnimatedImageOverlay = React.lazy(() =>
   }))
 );
 import { AppGlobalModalsHost } from './components/modals/AppGlobalModalsHost';
-import { EditorFloatingPanelsHost } from './components/panels/EditorFloatingPanelsHost';
 import { buildWorkspaceViewContexts } from './hooks/useWorkspaceViewContexts';
 import { useEditorOcrGraphAndImportActions } from './hooks/useEditorOcrGraphAndImportActions';
-import { buildEditorWetInkAndNodeOverlays } from './canvas-tools/nodes/useEditorWetInkAndNodeOverlays';
 import { useLiveTvSenderAndProjectorEffects } from './services/liveTv/useLiveTvSenderAndHdmiEffects';
+import {
+  getCachedEditorEngines,
+  loadEditorEngines,
+} from './canvas-tools/lazyEditorEngines';
+import {
+  ensureEditorAssetsReadyImmediately,
+  scheduleEditorIdlePrefetch,
+} from './utils/editorIdlePrefetch';
+import {
+  buildEditorWetInkAndNodeOverlays,
+  computeFreehandKeyNodeIndices,
+  createAdjustSelectedWaveAxesGuides,
+  createAdjustTextSpansOnEdit,
+  createApplyColorToSelection,
+  createApplyFillGradientToSelection,
+  createApplyFillTransparencyToSelection,
+  createApplyLineStyleToSelection,
+  createApplySideEdgeCropToImage,
+  createApplySpringSimParametersToStrokes,
+  createApplyStyleToTextRange,
+  createApplyTextDragMove,
+  createApplyTightLassoCropToImage,
+  createApplyWidthToSelection,
+  createAssignPeriodicElementToAtomSim,
+  createAttachBlockToInclineForSim,
+  createAttachBobToRodForPendulum,
+  createAttachMassToSpringAndCreateEquilibriumClone,
+  createAttachPointerToSpring,
+  createAttachVectorsForSynthesis,
+  createAttachWeightToWeightChain,
+  createBakeSoftWrappedLinesForBox,
+  createBondAtomsByElectronDrag,
+  createCanDeleteStrokeNode,
+  createCanvasPointerDownHandler,
+  createCanvasPointerMoveHandler,
+  createCanvasPointerUpHandler,
+  createCheckScrollSpyActiveCircuit,
+  createComputeMaxFitFontSizeForBox,
+  createComputeReactionBondsForAtomSim,
+  createComputeRulerPointerReadout,
+  createEvalCircuitProposalSpan,
+  createFinalizeLassoSelection,
+  createFindNearestStrokeEndpoint,
+  createFindSelectableObjectAtPagePoint,
+  createFinishTextDrag,
+  createFocusAndPlaceCaretInTextBox,
+  createGetCircuitGlowSprites,
+  createGetCombinedHookeRowsForPage,
+  createGetEffectiveRulerGeometry,
+  createGetRangeEffectiveStyle,
+  createGetReferenceNaturalLengthPxForSpring,
+  createGetSelectionBounds,
+  createGetStrokeBounds,
+  createGetTextCaretAndWordAtPoint,
+  createGetTextFontCss,
+  createGetTextVisualBounds,
+  createHandleAlignSelected,
+  createHandleApplyBooleanShapeOp,
+  createHandleCopySelected,
+  createHandleCutSelected,
+  createHandleDuplicateSelected,
+  createHandleMirrorSelected,
+  createHandlePaste,
+  createHandleUngroupSelected,
+  createInsertImageDataUrlOnPage,
+  createIsClientPointInLassoSelection,
+  createIsClientPointOnSelectableOrLasso,
+  createIsClientPointOnTextElementGlyphs,
+  createIsForceSimAtIntegerValues,
+  createIsPointNearStroke,
+  createIsReadyMadeSimComponent,
+  createIsShapeWithoutNodes,
+  createJumpToExternalSim,
+  createMeasureWrappedTextLayout,
+  createPasteFromInternalClipboard,
+  createPauseAndReleaseSimulations,
+  createPerformAllNotebooksDrivePdfSync,
+  createPerformDrivePdfSync,
+  createPerformScrollToSimOnActiveNotebook,
+  createRegisterOrActivateAtomSimFromLasso,
+  createRegisterOrActivateForceSimFromLasso,
+  createRegisterOrActivateSimFromLasso,
+  createRegisterOrActivateSpringSimFromLasso,
+  createReleaseActiveTextBox,
+  createRenderLaserOverlay,
+  createRenderPopStyledWords,
+  createRenderSvgPageTextsPreview,
+  createResolveMathGraphDiagram,
+  createResolveWaveAxesDiagram,
+  createScrollToCircuitSim,
+  createScrollToSpringSim,
+  createSetGravityInitialSpeed,
+  createSetRulerState,
+  createSnapAndAttachRodToSupport,
+  createSnapAndAttachSpringToSupport,
+  createSyncFolderTreeToGoogleDrive,
+  createSyncRulerPointerDomReadout,
+  createSyncSimCategoryToPage,
+  createToggleFillStyleToSelection,
+  createToggleHeatStopwatch,
+  createTriggerAtomReactionAnimation,
+  createTriggerEndpointSnapPulse,
+  createZOrderSelectedHandler,
+  distance,
+  ensureWaveBezierPoints,
+  handleEditorKeyboardShortcuts,
+  isClosedBooleanShape,
+  renderStaticSceneImpl,
+  renderStrokeOnContext,
+  runCanvasTouchAndWheelEffect,
+  runLiveTvReceiverEffect,
+  sliceShapeEqualParts,
+  type EqualSlicePreset,
+  type SliceStyleMode,
+} from './canvas-tools/editorAppBridge';
 import {
   buildForceArrowStrokePure,
   computeNextDefaultAtomSimName,
@@ -60,17 +173,21 @@ import { useTutorialVideoController } from './features/tutorials/useTutorialVide
 import { useInitialDeepLinkHandler } from './features/share/useInitialDeepLinkHandler';
 import type { SavedLibraryItem } from './components/panels/ShapeLibraryPanel';
 import { Notebook, CustomFolderMeta, NotePage, CircuitSimConfig, SpringSimConfig, HookeMeasurementRow, ForceSimConfig, ForceSimMode, AtomSimConfig, StrokeObject, BezierPoint, ToolType, PenSubType, EraserSubType, ShapePresetType, LineStyleType, FillStyleType, ImageObject, SmartSketchAnimationSpec, TextObject, TextStyleSpan, TextFontStyle, getPageLogicalWidth, getPageLogicalHeight } from './types/note';
-import { isClosedBooleanShape } from './utils/shapeBooleanOps';
-import { sliceShapeEqualParts, type EqualSlicePreset, type SliceStyleMode } from './utils/shapeSliceOps';
 import { IS_SIM_BENCH_ENABLED, recordBenchAppRender, updateBenchAppMeta } from './utils/simBenchmarkHud';
-import { distance, computeFreehandKeyNodeIndices, ensureWaveBezierPoints } from './utils/geometryAndAlgorithms';
-import { useHeatSimulation, getValidCircuitSims, getAllNotebookCircuitSims as getAllNotebookCircuitSimsHelper, getActiveCircuitSim, getNextDefaultCircuitSimName, isCircuitSimConnectedStroke } from './simulations';
-import { DEFAULT_COLOR_SLOTS, HIGHLIGHTER_COLOR_SLOTS, APP_NAVY, APP_NAVY_HOVER, areColorsSimilar } from './canvas-tools';
+import { useHeatSimulation } from './simulations/modules/heat/useHeatSimulation';
+import {
+  getValidCircuitSims,
+  getAllNotebookCircuitSims as getAllNotebookCircuitSimsHelper,
+  getActiveCircuitSim,
+  getNextDefaultCircuitSimName,
+  isCircuitSimConnectedStroke,
+} from './simulations/modules/circuits/circuitPageSelectors';
+import { DEFAULT_COLOR_SLOTS, HIGHLIGHTER_COLOR_SLOTS, APP_NAVY, APP_NAVY_HOVER, areColorsSimilar } from './canvas-tools/palette/colorPresets';
 export { APP_NAVY, APP_NAVY_HOVER };
 import { STORAGE_KEY, ACTIVE_NOTEBOOK_STORAGE_KEY, CUSTOM_FOLDERS_STORAGE_KEY, SHAPE_LIBRARY_STORAGE_KEY, UI_SESSION_STORAGE_KEY, AUTH_FLAG_STORAGE_KEY, AUTH_UID_STORAGE_KEY, COLOR_SLOTS_STORAGE_KEY, LIBRARY_CACHE_STORAGE_KEY, RECENT_SHELF_CACHE_KEY, loadUserEditedSessionIds, saveUserEditedSessionIds, getNotebookContentScore, serializeNotebookForFirestore, saveCustomFoldersToLocalAndIdb, saveNotebooksToLocalAndIdb, getMonotonicIsoTimestamp, DEFAULT_SHOWCASE_FOLDER_NAME, isShowcaseNotebook, runTutorialShowcaseSyncEffect, type PublicShowcaseMeta, type RawShowcaseFirestoreDoc } from './services/storage';
 import { type PendingDeletePageInfo } from './components/modals/DeletePageConfirmModal';
 import { emitStatusBanner, emitToast } from './components/ToastHost';
-import { type PageRulerState } from './components/canvas/RulerOverlay';
+import type { PageRulerState } from './components/canvas/RulerOverlay';
 import { ADMIN_EMAIL, useAdminRoute, useAppTelemetry } from './features/admin';
 import { fetchSubscriptionPlans, readCachedPlansSync, fetchUserPlanAndUsage, syncUserAiUsageToCloud, resolveEffectivePlan, normalizeAiUsage, incrementAiUsage, checkAiCallAllowed, checkAutoTagsAllowed, type SubscriptionPlan, type UserAiUsage, type UpgradeModalContext } from './features/plans';
 import { computeNotebookSizeBytes } from './utils/notebookStorageSize';
@@ -93,8 +210,6 @@ import type {
   StickerCategory,
   StickerColorStyle,
 } from './data/stickersCatalog';
-import { renderStrokeOnContext } from './canvas-tools/renderer/drawStrokeOnContext';
-import { renderStaticSceneImpl } from './canvas-tools/renderer/renderStaticScene';
 import {
   runLazySimCanvasLoopEffect,
   createLazyCircuitCompletionController,
@@ -102,7 +217,6 @@ import {
   runLazyForceSimActivator,
   runLazyAtomSimAction,
 } from './simulations/engine/lazySimRuntime';
-import { handleEditorKeyboardShortcuts } from './hooks/handleEditorKeyboardShortcuts';
 import { EditorNavHeader } from './components/header/EditorNavHeader';
 import { LibraryWorkspaceView } from './features/library/LibraryWorkspaceView';
 const loadEditorTopToolbar = () =>
@@ -113,61 +227,22 @@ const loadEditorPagesWorkspace = () =>
   import('./components/workspace/EditorPagesWorkspace').then((m) => ({
     default: m.EditorPagesWorkspace,
   }));
+const loadEditorFloatingPanelsHost = () =>
+  import('./components/panels/EditorFloatingPanelsHost').then((m) => ({
+    default: m.EditorFloatingPanelsHost,
+  }));
 const LazyEditorTopToolbar = React.lazy(loadEditorTopToolbar);
 const LazyEditorPagesWorkspace = React.lazy(loadEditorPagesWorkspace);
-import { createCanvasPointerDownHandler } from './canvas-tools/pointer/handleCanvasPointerDown';
-import { createFinalizeLassoSelection } from './canvas-tools/pointer/finalizeLassoSelection';
-import { createCanvasPointerMoveHandler } from './canvas-tools/pointer/handleCanvasPointerMove';
-import { createCanvasPointerUpHandler } from './canvas-tools/pointer/handleCanvasPointerUp';
-import { createZOrderSelectedHandler } from './canvas-tools/selection/handleZOrderSelected';
-import { createApplyColorToSelection } from './canvas-tools/selection/applyColorToSelection';
+const LazyEditorFloatingPanelsHost = React.lazy(loadEditorFloatingPanelsHost);
 import { runAuthBootstrapEffect } from './services/storage/authBootstrapEffect';
 import { runCloudFirestoreSyncEffect } from './services/storage/cloudFirestoreSyncEffect';
 import { runPublicShowcaseSyncEffect } from './services/storage/publicShowcaseSyncEffect';
-import { createPerformDrivePdfSync } from './services/drive/performDrivePdfSync';
-import { createPerformAllNotebooksDrivePdfSync } from './services/drive/performAllNotebooksDrivePdfSync';
-import { createSyncFolderTreeToGoogleDrive } from './services/drive/handleSyncFolderTreeToGoogleDrive';
-import { runSimBenchmarkEffect } from './utils/simBenchmarkEffect';
-import { runCanvasTouchAndWheelEffect } from './canvas-tools/gestures/canvasTouchAndWheelEffect';
 import {
   createInitialPullToAddPageState,
   createPullToAddPageController,
   type BottomPullUpdateParams,
   type PullAddPageUiState,
 } from './canvas-tools/gestures/pullToAddPageController';
-import { runLiveTvReceiverEffect } from './services/liveTv/liveTvReceiverEffect';
-import {
-  createIsPointNearStroke,
-  createGetSelectionBounds,
-  createIsClientPointInLassoSelection,
-  createFindSelectableObjectAtPagePoint,
-  createIsClientPointOnSelectableOrLasso,
-} from './canvas-tools/hitTest/canvasHitTestHelpers';
-import {
-  createHandleDuplicateSelected,
-  createHandleMirrorSelected,
-  createHandleAlignSelected,
-  createApplyTightLassoCropToImage,
-  createApplySideEdgeCropToImage,
-  createPasteFromInternalClipboard,
-  createToggleFillStyleToSelection,
-} from './canvas-tools/selection/selectionTransformAndCrop';
-import {
-  createRenderSvgPageTextsPreview,
-  createApplyTextDragMove,
-  createGetTextCaretAndWordAtPoint,
-} from './canvas-tools/text/textInteractionHelpers';
-import {
-  createAttachBobToRodForPendulum,
-  createAttachBlockToInclineForSim,
-  createRegisterOrActivateForceSimFromLasso,
-  createRegisterOrActivateAtomSimFromLasso,
-  createAssignPeriodicElementToAtomSim,
-  createApplySpringSimParametersToStrokes,
-  createAttachMassToSpringAndCreateEquilibriumClone,
-  createComputeRulerPointerReadout,
-  createRegisterOrActivateSimFromLasso,
-} from './simulations/engine/simAttachAndRegistration';
 import { createCheckFileAndStorageOrOpenModal, createCheckPageLimitOrOpenModal, createPushDriveSyncMetaToCloud, createMarkFolderDriveSynced, createBuildCurrentSessionSnapshot, createNavigateAppHistory, createPushNotebookToCloudTracked, createCommitUserFoldersChange, createAddTagsToNotebook, createTriggerSmartAutoTagsForNotebook, createChangeNotebookFolder, createHandleDownloadActiveNotebookPdf, createHandleShareNotebookPdf, createHandleCreateNewNoteTab, createHandleCloseCurrentTab } from './features/library/librarySyncAndFolderOps';
 import {
   createClonePageFast,
@@ -183,49 +258,6 @@ import {
   createSyncActivePageFromPanY,
   createStartScrollMomentum,
 } from './hooks/undoRedoAndPageOps';
-import {
-  createHandleCopySelected,
-  createHandleCutSelected,
-  createHandleApplyBooleanShapeOp,
-  createInsertImageDataUrlOnPage,
-  createHandlePaste,
-  createHandleUngroupSelected,
-  createAdjustSelectedWaveAxesGuides,
-  createApplyWidthToSelection,
-  createApplyLineStyleToSelection,
-  createApplyFillTransparencyToSelection,
-  createApplyFillGradientToSelection,
-} from './canvas-tools/clipboard/clipboardAndSelectionOps';
-import { createFindNearestStrokeEndpoint, createTriggerEndpointSnapPulse, createIsShapeWithoutNodes, createCanDeleteStrokeNode, createGetStrokeBounds, createGetTextVisualBounds, createIsClientPointOnTextElementGlyphs, createResolveWaveAxesDiagram, createResolveMathGraphDiagram, createIsReadyMadeSimComponent, createRenderLaserOverlay } from './canvas-tools/geometry/boundsAndDiagramHelpers';
-import { createRenderPopStyledWords, createGetTextFontCss, createGetRangeEffectiveStyle, createApplyStyleToTextRange, createAdjustTextSpansOnEdit, createComputeMaxFitFontSizeForBox, createMeasureWrappedTextLayout, createBakeSoftWrappedLinesForBox, createReleaseActiveTextBox, createFocusAndPlaceCaretInTextBox, createFinishTextDrag } from './canvas-tools/text/textFormattingAndLayout';
-import {
-  createSyncSimCategoryToPage,
-  createSetRulerState,
-  createPauseAndReleaseSimulations,
-  createSetGravityInitialSpeed,
-  createCheckScrollSpyActiveCircuit,
-  createScrollToCircuitSim,
-  createIsForceSimAtIntegerValues,
-  createAttachVectorsForSynthesis,
-  createSnapAndAttachRodToSupport,
-  createToggleHeatStopwatch,
-  createComputeReactionBondsForAtomSim,
-  createTriggerAtomReactionAnimation,
-  createBondAtomsByElectronDrag,
-  createScrollToSpringSim,
-  createPerformScrollToSimOnActiveNotebook,
-  createJumpToExternalSim,
-  createGetCombinedHookeRowsForPage,
-  createGetReferenceNaturalLengthPxForSpring,
-  createSnapAndAttachSpringToSupport,
-  createAttachPointerToSpring,
-  createGetEffectiveRulerGeometry,
-  createSyncRulerPointerDomReadout,
-  createAttachWeightToWeightChain,
-  createRegisterOrActivateSpringSimFromLasso,
-  createEvalCircuitProposalSpan,
-  createGetCircuitGlowSprites,
-} from './simulations/engine/simHelpersAndLifecycle';
 import {
   runAppEffect_1,
   runAppEffect_2,
@@ -2351,13 +2383,16 @@ export default function App() {
         // ignore
       }
       if (currentUser) {
-        void setDoc(
-          doc(db, 'users', currentUser.uid),
-          {
-            driveBasePath: cleaned,
-            updatedAt: new Date().toISOString(),
-          },
-          { merge: true }
+        const targetUid = currentUser.uid;
+        void loadFirebase().then(({ db, doc, setDoc }) =>
+          setDoc(
+            doc(db, 'users', targetUid),
+            {
+              driveBasePath: cleaned,
+              updatedAt: new Date().toISOString(),
+            },
+            { merge: true }
+          )
         );
       }
     },
@@ -2380,15 +2415,20 @@ export default function App() {
         // ignore
       }
       if (currentUser) {
-        void setDoc(
-          doc(db, 'users', currentUser.uid),
-          {
-            driveAccessTokenV3: '',
-            driveTokenIssuedAtV3: 0,
-            updatedAt: new Date().toISOString(),
-          },
-          { merge: true }
-        ).catch(() => {});
+        const targetUid = currentUser.uid;
+        void loadFirebase()
+          .then(({ db, doc, setDoc }) =>
+            setDoc(
+              doc(db, 'users', targetUid),
+              {
+                driveAccessTokenV3: '',
+                driveTokenIssuedAtV3: 0,
+                updatedAt: new Date().toISOString(),
+              },
+              { merge: true }
+            )
+          )
+          .catch(() => {});
       }
     },
     [currentUser]
@@ -2415,14 +2455,17 @@ export default function App() {
         // ignore
       }
       if (currentUser && (token || email)) {
-        void setDoc(
-          doc(db, 'users', currentUser.uid),
-          {
-            ...(email ? { driveEmail: email } : {}),
-            ...(token ? { driveAccessTokenV3: token, driveTokenIssuedAtV3: issuedAt } : {}),
-            updatedAt: new Date().toISOString(),
-          },
-          { merge: true }
+        const targetUid = currentUser.uid;
+        void loadFirebase().then(({ db, doc, setDoc }) =>
+          setDoc(
+            doc(db, 'users', targetUid),
+            {
+              ...(email ? { driveEmail: email } : {}),
+              ...(token ? { driveAccessTokenV3: token, driveTokenIssuedAtV3: issuedAt } : {}),
+              updatedAt: new Date().toISOString(),
+            },
+            { merge: true }
+          )
         );
       }
     },
@@ -2439,16 +2482,18 @@ export default function App() {
     };
     window.addEventListener('bestnotes-drive-auth', onDriveAuthEvent);
 
-    void getRedirectResult(auth)
-      .then((res) => {
-        if (!res) return;
-        const cred = GoogleAuthProvider.credentialFromResult(res);
-        const token = cred?.accessToken || null;
-        const gEmail = res.user.email || res.user.displayName || null;
-        if (token || gEmail) {
-          saveDriveCredentials(token, gEmail);
-        }
-      })
+    void loadFirebase()
+      .then(({ auth, getRedirectResult, GoogleAuthProvider }) =>
+        getRedirectResult(auth).then((res) => {
+          if (!res) return;
+          const cred = GoogleAuthProvider.credentialFromResult(res);
+          const token = cred?.accessToken || null;
+          const gEmail = res.user.email || res.user.displayName || null;
+          if (token || gEmail) {
+            saveDriveCredentials(token, gEmail);
+          }
+        })
+      )
       .catch(() => {
         // ignore
       });
@@ -3573,24 +3618,28 @@ export default function App() {
         lastSyncedMetaRef.current.folders = foldersStr;
         payload.customFoldersJson = foldersStr;
         payload.foldersUpdatedAt = nowIso;
-        void setDoc(
-          doc(db, 'users', uid, 'notebooks', 'folders_meta_v1'),
-          {
-            id: 'folders_meta_v1',
-            title: '__FOLDERS_META__',
-            updatedAt: nowIso,
-            dataJson: foldersStr,
-            deleted: false,
-            deviceId: deviceIdRef.current,
-          },
-          { merge: true }
-        ).catch(() => {});
       }
       if (shapeLibNeedsPush && shapeLibStr.length < 900000) {
         lastSyncedMetaRef.current.shapeLib = shapeLibStr;
         payload.shapeLibraryJson = shapeLibStr;
       }
-      void setDoc(doc(db, 'users', uid), payload, { merge: true }).catch(() => {});
+      void loadFirebase().then(({ db, doc, setDoc }) => {
+        if (foldersNeedPush && foldersStr.length < 900000) {
+          void setDoc(
+            doc(db, 'users', uid, 'notebooks', 'folders_meta_v1'),
+            {
+              id: 'folders_meta_v1',
+              title: '__FOLDERS_META__',
+              updatedAt: nowIso,
+              dataJson: foldersStr,
+              deleted: false,
+              deviceId: deviceIdRef.current,
+            },
+            { merge: true }
+          ).catch(() => {});
+        }
+        void setDoc(doc(db, 'users', uid), payload, { merge: true }).catch(() => {});
+      });
     }, 150);
     return () => window.clearTimeout(timer);
   }, [currentUser, customFolders, shapeLibrary]);
@@ -4058,21 +4107,46 @@ export default function App() {
     showToast,
   });
 
-  // Warm up lazy Editor chunks silently during browser idle time while browsing the Library
+  // Lazy Editor Runtime readiness: 0 bytes on Library Frame 0; warmed silently via `requestIdleCallback`
+  // once Library folders appear, or loaded immediately when entering `viewMode === 'editor'`.
+  const [editorEnginesReady, setEditorEnginesReady] = useState<boolean>(() =>
+    Boolean(getCachedEditorEngines())
+  );
+
   useEffect(() => {
-    if (viewMode !== 'library') return;
-    const warmUp = () => {
-      void loadEditorTopToolbar();
-      void loadEditorPagesWorkspace();
-    };
-    const ric = (window as any).requestIdleCallback as ((cb: () => void, opts?: { timeout: number }) => number) | undefined;
-    if (typeof ric === 'function') {
-      const id = ric(warmUp, { timeout: 1500 });
-      return () => (window as any).cancelIdleCallback?.(id);
+    if (viewMode === 'editor' || isCleanProjectorMode || isTvReceiverMode) {
+      ensureEditorAssetsReadyImmediately();
+      if (!getCachedEditorEngines()) {
+        let cancelled = false;
+        void loadEditorEngines().then(() => {
+          if (!cancelled) {
+            setEditorEnginesReady(true);
+            window.requestAnimationFrame(() => renderStaticSceneRef.current(true));
+          }
+        });
+        return () => {
+          cancelled = true;
+        };
+      }
+      if (!editorEnginesReady) {
+        setEditorEnginesReady(true);
+      }
+      return;
     }
-    const timer = window.setTimeout(warmUp, 800);
-    return () => window.clearTimeout(timer);
-  }, [viewMode]);
+
+    if (viewMode === 'library') {
+      scheduleEditorIdlePrefetch([
+        () =>
+          loadEditorEngines().then((m) => {
+            setEditorEnginesReady(true);
+            return m;
+          }),
+        loadEditorTopToolbar,
+        loadEditorPagesWorkspace,
+        loadEditorFloatingPanelsHost,
+      ]);
+    }
+  }, [viewMode, isCleanProjectorMode, isTvReceiverMode, editorEnginesReady]);
 
   if (IS_SIM_BENCH_ENABLED) {
     const liveH = heatSim.getLiveSim ? heatSim.getLiveSim() : heatSim.activeHeatSim;
@@ -4104,7 +4178,20 @@ export default function App() {
     return () => window.clearInterval(iv);
   }, [openNotebookIds.length, activeNotebook.id, viewMode, isSimulating]);
 
-  useEffect(() => runSimBenchmarkEffect({ activeDrawingPageIndexRef, activeNotebook, activeNotebookId, handleCreateNewNoteTab, heatSimLiveRef, openNotebookIds, pauseAndReleaseSimulationsRef, setActiveNotebookId, setActivePageIndex, setHeatStopwatchRunning, setIsSimulating, setNotebooks, setOpenNotebookIds, setShowHeatStopwatch, setSimCircuitSwitchClosed, setViewMode, wakeSimCanvas }));
+  useEffect(() => {
+    if (!IS_SIM_BENCH_ENABLED) return;
+    let cancelled = false;
+    let cleanup: void | (() => void);
+    void import('./utils/simBenchmarkEffect').then(({ runSimBenchmarkEffect }) => {
+      if (!cancelled) {
+        cleanup = runSimBenchmarkEffect({ activeDrawingPageIndexRef, activeNotebook, activeNotebookId, handleCreateNewNoteTab, heatSimLiveRef, openNotebookIds, pauseAndReleaseSimulationsRef, setActiveNotebookId, setActivePageIndex, setHeatStopwatchRunning, setIsSimulating, setNotebooks, setOpenNotebookIds, setShowHeatStopwatch, setSimCircuitSwitchClosed, setViewMode, wakeSimCanvas });
+      }
+    });
+    return () => {
+      cancelled = true;
+      if (typeof cleanup === 'function') cleanup();
+    };
+  });
 
   // When switching tool to drawing tools (pen, pencil, highlighter, eraser), deselect any simulation object bounding box
   // and ensure fillStyle is reset to 'none' so normal handwriting is never filled!
@@ -5668,6 +5755,7 @@ export default function App() {
 
   // 120Hz 2-FINGER PINCH-TO-ZOOM & PAN + 1-FINGER OUTSIDE-PAGE SCROLL + WORD-STYLE CONTINUOUS MULTI-PAGE SCROLL
   useEffect(() => runCanvasTouchAndWheelEffect({ activeCanvasRef, activeCtxRef, activeNodeStrokeId, activePage, activePointerIdRef, activePointerTypeRef, activeTool, applyPaperTransformDirect, applyTextDragMove, cancelScrollMomentum, canvasRectRef, checkPullToAddPageHold, commitLiveEraserStateIfNeeded, currentStrokePtsRef, draggingAtomHandleRef, draggingForceHandleRef, draggingNodeIdx, draggingProposalCornerRef, draggingSpringAmpHandleRef, draggingSpringGraphRef, draggingSpringGraphResizeRef, draggingSpringMassRef, draggingTextRef, editingTextId, fingerEmptyTapTrackRef, handleRedo, handleUndo, holdTimerRef, isClientPointOnSelectableOrLasso, isDraggingSelectionRef, isDrawingRef, isMultiPageSpreadEnabledRef, lassoPolygonRef, lastFingerEmptyTapRef, lastNonEraserToolRef, lastPenActivityTimeRef, navigateAppHistory, outsidePanDragRef, panRef, paperTransformElRef, pencilOnlyMode, pinchStateRef, releaseActiveTextBox, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedReactionSimIdRef, selectedSpringGraphKey, selectedStrokeIds, selectedTextId, selectionTransformRef, setActiveNodeStrokeId, setActiveTool, setImageCropMode, setPan, setSelectedImageId, setSelectedImageIds, setSelectedLassoTextIds, setSelectedReactionSimId, setSelectedSpringGraphKey, setSelectedStrokeIds, setSqueezePalettePos, setZoom, showToast, snappedCurrentStrokeRef, startScrollMomentum, stopPullToAddPageHold, syncActivePageFromPanY, triggerPageControlsVisibility, updateActivePage, viewMode, workspaceRef, zoomRef, CANVAS_DPR }), [
+    editorEnginesReady,
     viewMode,
     pencilOnlyMode,
     activeTool,
@@ -6460,7 +6548,10 @@ export default function App() {
 
   // Automatically normalize any Hooke-mode springs and hooked-weights (25x48px) on the active page so 1, 2, 3, 4 weights (m = 0,1 kg, g = 10 m/s²)
   // stretch by exact 10 mm (1 cm = 46 px), 20 mm (2 cm = 92 px), 30 mm (3 cm = 138 px), 40 mm (4 cm = 184 px)!
-  useEffect(() => runAppEffect_22({ activePage, applySpringSimParametersToStrokes, computeEquilibriumLengthPx, getReferenceNaturalLengthPxForSpring, getSpringTerminalsAndWidthVec, getStrokeBounds, getValidSpringSims, getWeightChainIds, isDrawingRef, isSpringSimulating, scaleAndMoveMassStrokeToBox, springSettleAnim, updateActivePage }), [activePage, isSpringSimulating, springSettleAnim, updateActivePage]);
+  useEffect(() => {
+    if (!editorEnginesReady) return;
+    return runAppEffect_22({ activePage, applySpringSimParametersToStrokes, computeEquilibriumLengthPx, getReferenceNaturalLengthPxForSpring, getSpringTerminalsAndWidthVec, getStrokeBounds, getValidSpringSims, getWeightChainIds, isDrawingRef, isSpringSimulating, scaleAndMoveMassStrokeToBox, springSettleAnim, updateActivePage });
+  }, [editorEnginesReady, activePage, isSpringSimulating, springSettleAnim, updateActivePage]);
 
   const snapAndAttachSpringToSupport = (...args: Parameters<ReturnType<typeof createSnapAndAttachSpringToSupport>>) =>
     createSnapAndAttachSpringToSupport({ applySpringSimParametersToStrokes, buildSpringQuadCorners, getSpringTerminalsAndWidthVec, getValidSpringSims, orientSpringWidthVec, setSelectedHookeSpringId, showToast, syncAttachedPointersOnSpring, updateActivePage })(...args);
@@ -7597,11 +7688,17 @@ export default function App() {
               isClosingDocument ? 'bn-fast-fade-out' : 'bn-fast-fade-in'
             } ${isCleanProjectorMode ? 'py-0' : 'py-2'} px-0 touch-none`}
           >
-            <EditorFloatingPanelsHost ctx={workspaceScope} simPanelCtx={simPanelCtx} />
+            {editorEnginesReady && (
+              <>
+                <React.Suspense fallback={null}>
+                  <LazyEditorFloatingPanelsHost ctx={workspaceScope} simPanelCtx={simPanelCtx} />
+                </React.Suspense>
 
-            <React.Suspense fallback={null}>
-              <LazyEditorPagesWorkspace ctx={pagesWorkspaceCtx} />
-            </React.Suspense>
+                <React.Suspense fallback={null}>
+                  <LazyEditorPagesWorkspace ctx={pagesWorkspaceCtx} />
+                </React.Suspense>
+              </>
+            )}
           </div>
         </>
       )}

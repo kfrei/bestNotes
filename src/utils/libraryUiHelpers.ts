@@ -1,5 +1,5 @@
 import type { BezierPoint, Notebook, StrokeObject } from '../types/note';
-import { normalizeGreekSearchText } from './geometryAndAlgorithms';
+import { normalizeGreekSearchText } from './search/greekSmartNotebookSearch';
 
 export interface LibraryFilterChip {
   key: string;

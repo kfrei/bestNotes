@@ -12,15 +12,7 @@
  *      - `aiTotalCount`: number
  */
 
-import {
-  db,
-  doc,
-  collection,
-  getDoc,
-  getDocs,
-  setDoc,
-  deleteDoc,
-} from '../../firebase';
+import { loadFirebase } from '../../services/firebaseLazy';
 import type { SubscriptionPlan, UserAiUsage } from './types';
 import {
   DEFAULT_PLANS,
@@ -91,6 +83,7 @@ export async function fetchSubscriptionPlans(forceRefresh = false): Promise<Subs
     }
   }
   try {
+    const { db, collection, getDocs } = await loadFirebase();
     const colRef = collection(db, PLANS_COLLECTION);
     const snap = await getDocs(colRef);
     const fetched: SubscriptionPlan[] = [];
@@ -156,6 +149,7 @@ export async function saveSubscriptionPlan(plan: SubscriptionPlan): Promise<Subs
     updatedAt: nowIso,
   };
 
+  const { db, doc, setDoc } = await loadFirebase();
   await setDoc(doc(db, PLANS_COLLECTION, cleanId), payload, { merge: true });
   invalidateCachedPlansTimestamp();
   return payload;
@@ -169,6 +163,7 @@ export async function deleteSubscriptionPlan(planId: string): Promise<void> {
   if (cleanId === 'free' || cleanId === 'plus' || cleanId === 'ultra') {
     throw new Error('Δεν επιτρέπεται η διαγραφή των βασικών πλάνων (FREE, PLUS, ULTRA).');
   }
+  const { db, doc, deleteDoc } = await loadFirebase();
   await deleteDoc(doc(db, PLANS_COLLECTION, cleanId));
   invalidateCachedPlansTimestamp();
 }
@@ -210,6 +205,7 @@ export async function fetchUserPlanAndUsage(uid: string): Promise<{
     return { planId: 'free', usage: localUsage };
   }
   try {
+    const { db, doc, getDoc } = await loadFirebase();
     const snap = await getDoc(doc(db, 'user_profiles', uid));
     if (snap.exists()) {
       const data = snap.data();
@@ -248,6 +244,7 @@ export async function syncUserAiUsageToCloud(
   if (!uid) return;
   writeLocalAiUsage(uid, usage);
   try {
+    const { db, doc, getDoc, setDoc } = await loadFirebase();
     const nowIso = new Date().toISOString();
     const docRef = doc(db, 'user_profiles', uid);
     const existing = await getDoc(docRef);
@@ -318,6 +315,7 @@ export async function updateUserPlanIdInCloud(
   },
   planId: string
 ): Promise<void> {
+  const { db, doc, getDoc, setDoc } = await loadFirebase();
   const cleanPlanId = planId.trim().toLowerCase() || 'free';
   const nowIso = new Date().toISOString();
   const docRef = doc(db, 'user_profiles', targetUser.uid);
