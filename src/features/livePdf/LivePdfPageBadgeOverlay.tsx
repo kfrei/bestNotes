@@ -28,7 +28,7 @@ export const LivePdfPageBadgeOverlay: React.FC<LivePdfPageBadgeOverlayProps> = (
         position: 'absolute',
         top: 16,
         right: 18,
-        zIndex: 45,
+        zIndex: 65,
         background:
           'linear-gradient(180deg, rgba(236, 253, 245, 0.96) 0%, rgba(209, 250, 229, 0.93) 100%)',
         boxShadow:
