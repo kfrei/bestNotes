@@ -17,3 +17,4 @@ export * from './localAndIdbSync';
 export * from './firestoreSync';
 export * from './publicShowcaseLogic';
 export * from './publicShowcaseSync';
+export * from './tutorialShowcaseSync';

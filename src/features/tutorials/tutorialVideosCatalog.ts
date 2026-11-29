@@ -9,6 +9,8 @@ export interface TutorialVideoEntry {
   id: TutorialVideoId;
   title: string;
   shortTitle: string;
+  /** Exact notebook title(s) in Admin's library used to auto-copy missing tutorial notes into Public Showcase (`Σημειώσεις`) under `shortTitle`. */
+  sourceNotebookTitles: readonly string[];
   badge: string;
   topicIcon: TutorialTopicIconId;
   cardSubtitle: string;
@@ -25,6 +27,7 @@ export const TUTORIAL_VIDEOS_CATALOG: readonly TutorialVideoEntry[] = [
     id: 'diafora-dynamikou',
     title: 'Διαφορά Δυναμικού — Κύκλωμα, Φορά Ρεύματος & Σκιά',
     shortTitle: 'Διαφορά Δυναμικού',
+    sourceNotebookTitles: ['Διαφορά Δυναμικού', '2026-11-11 Φυσική, Τάση'],
     badge: 'Προσομοίωση',
     topicIcon: 'battery',
     cardSubtitle: 'Ηλεκτρικό κύκλωμα με κίνηση φορτίων',
@@ -40,6 +43,7 @@ export const TUTORIAL_VIDEOS_CATALOG: readonly TutorialVideoEntry[] = [
     id: 'kyklos-nerou',
     title: 'Ο Κύκλος του Νερού — Επίπεδα Σελίδας (Layers)',
     shortTitle: 'Κύκλος Νερού',
+    sourceNotebookTitles: ['Κύκλος Νερού'],
     badge: 'Εργαλεία',
     topicIcon: 'layers',
     cardSubtitle: 'Επίπεδα (Layers) οργάνωσης και απόκρυψης',
@@ -55,6 +59,7 @@ export const TUTORIAL_VIDEOS_CATALOG: readonly TutorialVideoEntry[] = [
     id: 'nomos-hooke',
     title: 'Νόμος του Hooke — Ελατήρια, Χάρακας & MathOCR',
     shortTitle: 'Νόμος Hooke',
+    sourceNotebookTitles: ['Νόμος Hooke'],
     badge: 'Προσομοίωση',
     topicIcon: 'spring',
     cardSubtitle: 'Ελατήρια, βαρίδια, ισορροπία',
@@ -85,6 +90,7 @@ function normalizeGreekForMatch(input: string): string {
 const EXACT_NOTEBOOK_TITLE_TO_VIDEO: Readonly<Record<string, TutorialVideoId>> = {
   'κυκλος νερου': 'kyklos-nerou',
   'νομος hooke': 'nomos-hooke',
+  'διαφορα δυναμικου': 'diafora-dynamikou',
   '2026-11-11 φυσικη, ταση': 'diafora-dynamikou',
 };
 

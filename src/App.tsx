@@ -469,6 +469,7 @@ import {
   subscribePublicShowcaseMeta,
   subscribePublicShowcaseNotebooks,
   fetchPublicShowcaseNotebooksOnce,
+  runTutorialShowcaseSyncEffect,
   type PublicShowcaseMeta,
   type RawShowcaseFirestoreDoc,
 } from './services/storage';
@@ -1086,6 +1087,7 @@ export default function App() {
   const showcaseMasterNotebooksRef = useRef<Map<string, Notebook>>(new Map());
   const rawShowcaseDocsRef = useRef<RawShowcaseFirestoreDoc[]>([]);
   const hasTriggeredInitialShowcaseSeedRef = useRef<boolean>(false);
+  const syncedTutorialShowcaseIdsRef = useRef<Set<string>>(new Set());
   const showcaseFolderName = publicShowcaseMeta?.folderName || DEFAULT_SHOWCASE_FOLDER_NAME;
   const showcaseFolderNameRef = useRef<string>(showcaseFolderName);
   showcaseFolderNameRef.current = showcaseFolderName;
@@ -3989,6 +3991,9 @@ export default function App() {
 
   // One-time automatic Admin seed of the 8 demo notebooks into `public_showcase_notebooks`
   useEffect(() => runAppEffect_7({ cloudInitialLoaded, currentUser, deviceIdRef, hasLoadedShowcaseMeta, hasTriggeredInitialShowcaseSeedRef, isAdminUser, notebooks, publicShowcaseMeta, showToast, showcaseMasterNotebooksRef }), [isAdminUser, currentUser, cloudInitialLoaded, hasLoadedShowcaseMeta, publicShowcaseMeta, notebooks, showToast]);
+
+  // Automatic Admin copy of any missing Tutorial Video notebooks into Public Showcase (`Σημειώσεις`) under each video's `shortTitle`
+  useEffect(() => runTutorialShowcaseSyncEffect({ cloudInitialLoaded, currentUser, deviceIdRef, hasLoadedShowcaseMeta, isAdminUser, notebooks, publicShowcaseMeta, showToast, showcaseMasterNotebooksRef, syncedTutorialShowcaseIdsRef }), [isAdminUser, currentUser, cloudInitialLoaded, hasLoadedShowcaseMeta, publicShowcaseMeta, notebooks, showToast]);
 
   const cloudIdleSyncTimerRef = useRef<number | null>(null);
   const cloudMaxWaitSyncTimerRef = useRef<number | null>(null);
