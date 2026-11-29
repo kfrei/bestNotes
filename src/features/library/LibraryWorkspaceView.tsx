@@ -2778,16 +2778,30 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                               </>
                             );
 
+                            const nbCardTutorialVideo = resolveNotebookTutorialVideo(nb);
                             return (
                               <div
                                 key={nb.id}
                                 onPointerDown={(e) => startLibraryNotebookPointerDrag(e, nb)}
                                 onClick={() => openNotebookDirectly(nb)}
                                 title="Πάτα για άνοιγμα ή σύρε (Drag & Drop) μέσα σε φάκελο"
-                                className={`group cursor-grab active:cursor-grabbing flex flex-col items-stretch w-full select-none transition ${
+                                className={`group relative cursor-grab active:cursor-grabbing flex flex-col items-stretch w-full select-none transition ${
                                   isDraggingThisNb ? 'opacity-45 scale-95' : ''
                                 }`}
                               >
+                                {!isLandscapeNb && nbCardTutorialVideo && (
+                                  <VideoBookmarkBadge
+                                    video={nbCardTutorialVideo}
+                                    className="absolute -top-[5px] left-4"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openTutorialModal?.({
+                                        videoId: nbCardTutorialVideo.id,
+                                        notebookId: nb.id,
+                                      });
+                                    }}
+                                  />
+                                )}
                                 <div
                                   className={`w-full aspect-[3/4] [contain:layout_style] ${
                                     isLandscapeNb
@@ -2895,7 +2909,6 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                           className="absolute left-0 top-0 bottom-0 w-3 z-20 shadow-xs"
                                           style={{ backgroundColor: resolveNotebookSpineColor(nb) }}
                                         />
-                                        {renderNbVideoBookmark('absolute top-0 left-4')}
                                         {renderNbDriveBadge('absolute top-2 right-2')}
                                         {renderPageSvgContent()}
                                       </>
