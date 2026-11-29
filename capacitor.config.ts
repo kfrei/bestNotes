@@ -5,12 +5,15 @@ const config: CapacitorConfig = {
   appName: 'ExplainBoards',
   webDir: 'dist',
   server: {
-    iosScheme: 'capacitor',
+    url: 'https://explainboards.web.app',
+    cleartext: false,
     allowNavigation: [
       'explainboards.web.app',
-      '*.firebaseapp.com',
-      '*.googleapis.com',
+      'bestnotes-2026.firebaseapp.com',
       'accounts.google.com',
+      '*.google.com',
+      '*.googleapis.com',
+      '*.gstatic.com',
       '*.googleusercontent.com',
     ],
   },

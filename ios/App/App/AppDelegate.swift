@@ -187,14 +187,19 @@ class ExternalDisplaySceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 }
 
-// MARK: - Main iPad Bridge ViewController (Apple Pencil 2 / Pro + Haptics + HDMI Sender)
+// MARK: - Main iPad Bridge ViewController (Apple Pencil 2 / Pro + Haptics + Google OAuth Popup + HDMI Sender)
 
-class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilInteractionDelegate, WKScriptMessageHandler {
+class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilInteractionDelegate, WKScriptMessageHandler, WKUIDelegate {
 
     private let lightHaptic = UIImpactFeedbackGenerator(style: .light)
     private let mediumHaptic = UIImpactFeedbackGenerator(style: .medium)
     private let selectionHaptic = UISelectionFeedbackGenerator()
     private var messageHandlerRegistered = false
+    private weak var oauthPopupController: UIViewController?
+    private weak var oauthPopupWebView: WKWebView?
+
+    private static let safariIpadUserAgent =
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -234,6 +239,8 @@ class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilIntera
         wv.scrollView.isScrollEnabled = false
         wv.scrollView.contentInsetAdjustmentBehavior = .never
         wv.scrollView.pinchGestureRecognizer?.isEnabled = false
+        wv.customUserAgent = Self.safariIpadUserAgent
+        wv.uiDelegate = self
 
         // Disable system iPadOS Scribble on the WebView so Apple Pencil draws smoothly at 120Hz
         disableScribbleRecursively(in: wv)
@@ -242,6 +249,51 @@ class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilIntera
             wv.configuration.userContentController.add(self, name: "explainboardsNative")
             messageHandlerRegistered = true
         }
+    }
+
+    // MARK: - WKUIDelegate (Support Firebase Google Sign-In & Google Drive OAuth Popups)
+
+    func webView(
+        _ webView: WKWebView,
+        createWebViewWith configuration: WKWebViewConfiguration,
+        for navigationAction: WKNavigationAction,
+        windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
+        let popupWebView = WKWebView(frame: .zero, configuration: configuration)
+        popupWebView.customUserAgent = Self.safariIpadUserAgent
+        popupWebView.uiDelegate = self
+        popupWebView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+
+        let popupVC = UIViewController()
+        popupVC.view.backgroundColor = .systemBackground
+        popupWebView.frame = popupVC.view.bounds
+        popupVC.view.addSubview(popupWebView)
+        popupVC.navigationItem.title = "Σύνδεση Google"
+        popupVC.navigationItem.leftBarButtonItem = UIBarButtonItem(
+            title: "Κλείσιμο",
+            style: .plain,
+            target: self,
+            action: #selector(dismissOAuthPopup)
+        )
+
+        let nav = UINavigationController(rootViewController: popupVC)
+        nav.modalPresentationStyle = .formSheet
+        oauthPopupController = nav
+        oauthPopupWebView = popupWebView
+        present(nav, animated: true, completion: nil)
+        return popupWebView
+    }
+
+    func webViewDidClose(_ webView: WKWebView) {
+        if webView === oauthPopupWebView {
+            dismissOAuthPopup()
+        }
+    }
+
+    @objc private func dismissOAuthPopup() {
+        oauthPopupController?.dismiss(animated: true, completion: nil)
+        oauthPopupController = nil
+        oauthPopupWebView = nil
     }
 
     private func disableScribbleRecursively(in rootView: UIView) {
@@ -370,7 +422,7 @@ class HdmiProjectorViewController: CAPBridgeViewController, WKScriptMessageHandl
         guard !hasRedirectedToHdmi, let wv = webView else { return }
         hasRedirectedToHdmi = true
         // Navigate the external display WebView to the clean ?hdmi=1 projector route
-        let baseUrlString = bridge?.config.localURL.absoluteString ?? "capacitor://localhost"
+        let baseUrlString = bridge?.config.serverURL.absoluteString ?? "https://explainboards.web.app"
         let trimmed = baseUrlString.hasSuffix("/") ? String(baseUrlString.dropLast()) : baseUrlString
         if let hdmiUrl = URL(string: "\(trimmed)/?hdmi=1&nativeHdmi=1") {
             wv.load(URLRequest(url: hdmiUrl))
