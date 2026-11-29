@@ -67,7 +67,8 @@ const PageThumbnailsModalInner: React.FC<PageThumbnailsModalProps> = ({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-4"
+      style={{ zIndex: 100050 }}
+      className="fixed inset-0 bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-4"
     >
       <div
         data-ui-panel="true"
