@@ -1,7 +1,6 @@
 import React from "react";
 import { AUTH_FLAG_STORAGE_KEY, AUTH_UID_STORAGE_KEY, SHOWCASE_ID_PREFIX, UI_SESSION_STORAGE_KEY, USER_EDITED_SESSION_STORAGE_KEY, isShowcaseNotebook, saveLibraryShelfCache, saveNotebooksToLocalAndIdb } from "../../services/storage";
-import { ChevronLeft, ChevronRight, Cloud, Download, ExternalLink, Film, Home, Link2, LogIn, LogOut, Play, Plus, Redo2, RefreshCw, Share2, ShieldCheck, SlidersHorizontal, Square, Undo2, User as UserIcon, X, ZoomIn, ZoomOut } from "lucide-react";
-import { resolveNotebookTutorialVideo } from "../../features/tutorials/tutorialVideosCatalog";
+import { ChevronLeft, ChevronRight, Cloud, Download, ExternalLink, Home, Link2, LogIn, LogOut, Play, Plus, Redo2, RefreshCw, Share2, ShieldCheck, SlidersHorizontal, Square, Undo2, User as UserIcon, X, ZoomIn, ZoomOut } from "lucide-react";
 import { buildShowcaseShareUrl, copyShareUrlToClipboard } from "../../features/share/deepLinkSharing";
 import { isNotebookPublishedAsLivePdf } from "../../features/livePdf/livePdfCloudService";
 import { loadFirebase } from "../../services/firebaseLazy";
@@ -86,7 +85,6 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
     notebooks,
     notebooksRef,
     openAdmin,
-    openTutorialModal,
     openNotebookIds,
     openNotebookIdsRef,
     pageHeight,
@@ -681,28 +679,6 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                     : 'Synced'}
                 </span>
               </button>
-
-              {/* Step-by-Step Video Tutorial Button (strictly shown ONLY on the 3 notebooks that have a video) */}
-              {(() => {
-                const matchedVideo = resolveNotebookTutorialVideo(activeNotebook);
-                if (!matchedVideo) return null;
-                return (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      openTutorialModal?.({
-                        videoId: matchedVideo.id,
-                        notebookId: activeNotebook.id,
-                      })
-                    }
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#263961] hover:bg-[#31487a] text-amber-200 hover:text-white border border-amber-300/35 text-[11px] font-semibold transition cursor-pointer"
-                    title={`Βίντεο Οδηγός (${matchedVideo.durationLabel}): «${matchedVideo.title}»`}
-                  >
-                    <Film className="w-3.5 h-3.5 text-amber-300" />
-                    <span className="hidden sm:inline">Βίντεο</span>
-                  </button>
-                );
-              })()}
 
               {/* Download Arrow Button (opens PDF & .bestnotes Download Menu) */}
               <button

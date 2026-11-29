@@ -4,7 +4,6 @@ import {
   ChevronRight,
   Download,
   FileText,
-  Film,
   Link2,
   Pause,
   Pencil,
@@ -17,7 +16,6 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import type { Notebook, NotePage } from '../../types/note';
-import { resolveNotebookTutorialVideo } from '../tutorials/tutorialVideosCatalog';
 import { isNotebookPublishedAsLivePdf } from './livePdfCloudService';
 
 export interface StudentLivePdfHeaderProps {
@@ -38,7 +36,6 @@ export interface StudentLivePdfHeaderProps {
   onZoomOut: () => void;
   onZoomReset: () => void;
   onZoomIn: () => void;
-  onOpenTutorialVideo?: () => void;
   onPublishAndCopyLink: () => void;
   onUnpublishLivePdf?: () => void;
   onDownloadLiveHtml: () => void;
@@ -62,14 +59,12 @@ export const StudentLivePdfHeader: React.FC<StudentLivePdfHeaderProps> = ({
   onZoomOut,
   onZoomReset,
   onZoomIn,
-  onOpenTutorialVideo,
   onPublishAndCopyLink,
   onUnpublishLivePdf,
   onDownloadLiveHtml,
   onDownloadClassicPdf,
   onExitTeacherPreview,
 }) => {
-  const linkedVideo = resolveNotebookTutorialVideo(notebook);
   const isPublished = isNotebookPublishedAsLivePdf(notebook);
 
   return (
@@ -147,19 +142,6 @@ export const StudentLivePdfHeader: React.FC<StudentLivePdfHeaderProps> = ({
             <Ruler className="w-3.5 h-3.5 shrink-0" />
             <span className="hidden md:inline">Χάρακας</span>
           </button>
-
-          {/* Linked Tutorial Video (if available on this notebook) */}
-          {linkedVideo && onOpenTutorialVideo && (
-            <button
-              type="button"
-              onClick={onOpenTutorialVideo}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-300/40 text-amber-100 text-xs font-semibold transition cursor-pointer"
-              title={`Παρακολούθηση βίντεο οδηγιών: ${linkedVideo.shortTitle}`}
-            >
-              <Film className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-              <span className="hidden md:inline">Βίντεο</span>
-            </button>
-          )}
 
           {/* Multi-Page Navigation */}
           {totalPages > 1 && (

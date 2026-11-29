@@ -7806,12 +7806,6 @@ export default function App() {
               applyPaperTransformDirect(fitZ, 0, Math.round(24 * fitZ), true, true);
             }}
             onZoomIn={() => zoomAroundViewportCenter(zoomRef.current * 1.18)}
-            onOpenTutorialVideo={(() => {
-              const vid = resolveNotebookTutorialVideo(activeNotebook);
-              return vid
-                ? () => openTutorialModal({ videoId: vid.id, notebookId: activeNotebook.id })
-                : undefined;
-            })()}
             onPublishAndCopyLink={() => void handlePublishAndCopyLivePdfLink(activeNotebook)}
             onUnpublishLivePdf={() => void handleUnpublishLivePdfLink(activeNotebook)}
             onDownloadLiveHtml={() => void handleDownloadLivePdfHtml()}
