@@ -33,6 +33,12 @@ import {
   increment,
 } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
+import {
+  initializeAppCheck,
+  ReCaptchaEnterpriseProvider,
+  ReCaptchaV3Provider,
+  type AppCheck,
+} from 'firebase/app-check';
 
 const firebaseConfig = {
   projectId: 'bestnotes-2026',
@@ -62,6 +68,45 @@ export const db = (() => {
   }
 })();
 export const cloudFunctions = getFunctions(firebaseApp, 'europe-west1');
+
+/**
+ * Firebase App Check initialization (attaches `X-Firebase-AppCheck` attestation tokens
+ * automatically to `geminiGenerateProxy` & Firestore requests when configured).
+ */
+export const appCheck: AppCheck | null = (() => {
+  try {
+    if (typeof window === 'undefined') return null;
+    const env = (import.meta as any).env || {};
+    const siteKey = String(
+      env.VITE_FIREBASE_APPCHECK_SITE_KEY ||
+        env.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY ||
+        env.VITE_RECAPTCHA_SITE_KEY ||
+        ''
+    ).trim();
+    if (!siteKey) return null;
+
+    if (env.DEV) {
+      (self as any).FIREBASE_APPCHECK_DEBUG_TOKEN =
+        env.VITE_FIREBASE_APPCHECK_DEBUG_TOKEN || true;
+    }
+
+    const providerKind = String(env.VITE_FIREBASE_APPCHECK_PROVIDER || 'enterprise')
+      .trim()
+      .toLowerCase();
+    const provider =
+      providerKind === 'v3'
+        ? new ReCaptchaV3Provider(siteKey)
+        : new ReCaptchaEnterpriseProvider(siteKey);
+
+    return initializeAppCheck(firebaseApp, {
+      provider,
+      isTokenAutoRefreshEnabled: true,
+    });
+  } catch (err) {
+    console.warn('[AppCheck] Initialization skipped:', err);
+    return null;
+  }
+})();
 
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.addScope('https://www.googleapis.com/auth/drive');

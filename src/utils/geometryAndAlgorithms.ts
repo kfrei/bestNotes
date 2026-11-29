@@ -8,7 +8,13 @@ import type {
   SmartSketchEffectRegion,
   SmartSketchSoundscape,
 } from '../types/note';
-import { callGeminiViaCloudProxy, partitionClientGeminiKeys } from '../services/ai/geminiClientProxy';
+import {
+  beginLogicalGeminiOperation,
+  callGeminiViaCloudProxy,
+  GEMINI_CLOUD_PROXY_SENTINEL,
+  partitionClientGeminiKeys,
+  USER_BYOK_GEMINI_STORAGE_KEY,
+} from '../services/ai/geminiClientProxy';
 import { normalizeGreekSearchText } from './search/greekSmartNotebookSearch';
 export { PHYSICS_EQUATIONS_CATALOG } from './physicsEquationsLibrary';
 export type { PhysicsEquationCatalogEntry } from './physicsEquationsLibrary';
@@ -567,6 +573,7 @@ export async function generateSmartGreekTagsFromImages(
 ): Promise<string[]> {
   const apiKeys = getAllCandidateGeminiApiKeys();
   if (apiKeys.length === 0) return [];
+  beginLogicalGeminiOperation('auto-tags');
   syncVisionQuotaWithActiveKeys(apiKeys);
 
   const parts: any[] = [
@@ -2127,61 +2134,51 @@ export async function transcribeEquationForGraphWithGemini(
 export type GeminiApiKeySlot = 'api1' | 'api2' | 'custom' | 'none';
 
 /**
- * Returns Gemini API Key 1 (legacy project — VITE_GV_A / VITE_GV_B reversed).
- * Never hardcodes any raw key.
+ * Legacy shared key slots now return `''` on the client: all shared Gemini API keys
+ * reside strictly server-side inside `geminiGenerateProxy` (`europe-west1`).
  */
 export function getGeminiApi1Key(): string {
-  const partA = ((import.meta as any).env?.VITE_GV_A || '') as string;
-  const partB = ((import.meta as any).env?.VITE_GV_B || '') as string;
-  if (!partA || !partB) return '';
-  return (partA + partB).split('').reverse().join('').trim();
+  return '';
 }
 
-/**
- * Returns Gemini API Key 2 (new primary project — VITE_GV_PRIMARY).
- * Never hardcodes any raw key.
- */
 export function getGeminiApi2Key(): string {
-  return (((import.meta as any).env?.VITE_GV_PRIMARY || '') as string).trim();
+  return '';
 }
 
-/**
- * Returns which Gemini API key slot is currently primary for outgoing AI/OCR calls.
- */
-export function getActiveGeminiApiKeySlot(customKey?: string): GeminiApiKeySlot {
-  let storedCustom = '';
+function readStoredUserByokGeminiKey(): string {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
-      storedCustom = window.localStorage.getItem('bestnotes_custom_gemini_key') || '';
+      return (window.localStorage.getItem(USER_BYOK_GEMINI_STORAGE_KEY) || '').trim();
     }
   } catch {
     // ignore localStorage read errors
   }
-  if ((customKey ?? storedCustom).trim()) return 'custom';
-  if (getGeminiApi2Key()) return 'api2';
-  if (getGeminiApi1Key()) return 'api1';
-  return 'none';
+  return '';
+}
+
+/**
+ * Returns `'custom'` when the user provided their own BYOK key, or `'api2'` when routing
+ * through the `geminiGenerateProxy` server key pool in `europe-west1`.
+ */
+export function getActiveGeminiApiKeySlot(customKey?: string): GeminiApiKeySlot {
+  const trimmedCustom = (customKey ?? readStoredUserByokGeminiKey()).trim();
+  if (trimmedCustom && trimmedCustom !== GEMINI_CLOUD_PROXY_SENTINEL) return 'custom';
+  return 'api2';
 }
 
 export function getEffectiveGeminiApiKey(customKey?: string): string {
   return getAllCandidateGeminiApiKeys(customKey)[0] || '';
 }
 
+/**
+ * Returns `[trimmedByokKey]` when a personal BYOK key is configured, or
+ * `[GEMINI_CLOUD_PROXY_SENTINEL]` so all standard `FREE` / `PLUS` / `ULTRA` / `Admin`
+ * calls route securely via `geminiGenerateProxy` (`europe-west1`) with 0 client key exposure!
+ */
 export function getAllCandidateGeminiApiKeys(customKey?: string): string[] {
-  const keys: string[] = [];
-  let storedCustom = '';
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      storedCustom = window.localStorage.getItem('bestnotes_custom_gemini_key') || '';
-    }
-  } catch {
-    // ignore localStorage read errors
+  const trimmedCustom = (customKey ?? readStoredUserByokGeminiKey()).trim();
+  if (trimmedCustom && trimmedCustom !== GEMINI_CLOUD_PROXY_SENTINEL) {
+    return [trimmedCustom];
   }
-  const trimmedCustom = (customKey ?? storedCustom).trim();
-  if (trimmedCustom) keys.push(trimmedCustom);
-  const primaryEnv = getGeminiApi2Key();
-  if (primaryEnv && !keys.includes(primaryEnv)) keys.push(primaryEnv);
-  const builtin = getGeminiApi1Key();
-  if (builtin && !keys.includes(builtin)) keys.push(builtin);
-  return keys;
+  return [GEMINI_CLOUD_PROXY_SENTINEL];
 }

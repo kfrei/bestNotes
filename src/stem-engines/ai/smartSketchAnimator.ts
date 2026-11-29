@@ -8,6 +8,11 @@ import {
   getEffectiveGeminiApiKey,
   getAllCandidateGeminiApiKeys,
 } from "../../utils/geometryAndAlgorithms";
+import {
+  beginLogicalGeminiOperation,
+  callGeminiViaCloudProxy,
+  GEMINI_CLOUD_PROXY_SENTINEL,
+} from "../../services/ai/geminiClientProxy";
 
 /**
  * Ensures an image data URL has an opaque paper-white background before sending to
@@ -147,37 +152,54 @@ IMPORTANT RULES FOR "effects":
     'gemini-3-flash-preview',
   ];
 
+  const opId = beginLogicalGeminiOperation('smart-animate');
   for (const key of apiKeys) {
     for (const modelName of candidateModels) {
       const ctrl = new AbortController();
       const timer = window.setTimeout(() => ctrl.abort(), 18000);
       try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(key)}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            signal: ctrl.signal,
-            body: JSON.stringify({
-              contents: [{ parts }],
-              generationConfig: {
-                temperature: 0.2,
-                responseMimeType: 'application/json',
-              },
-            }),
-          }
-        );
-        window.clearTimeout(timer);
-        if (!res.ok) continue;
-        const data = await res.json();
-        const candidateParts: any[] = data?.candidates?.[0]?.content?.parts || [];
         let rawText = '';
-        for (const p of candidateParts) {
-          if (typeof p?.text === 'string' && p.text.includes('{')) {
-            rawText = p.text;
+        if (key === GEMINI_CLOUD_PROXY_SENTINEL) {
+          const proxyRes = await callGeminiViaCloudProxy({
+            model: modelName,
+            feature: 'smart-animate',
+            operationId: opId,
+            contents: [{ parts }],
+            generationConfig: {
+              temperature: 0.2,
+              responseMimeType: 'application/json',
+            },
+          });
+          window.clearTimeout(timer);
+          if (!proxyRes.ok || !proxyRes.rawText) continue;
+          rawText = proxyRes.rawText;
+        } else {
+          const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(key)}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              signal: ctrl.signal,
+              body: JSON.stringify({
+                contents: [{ parts }],
+                generationConfig: {
+                  temperature: 0.2,
+                  responseMimeType: 'application/json',
+                },
+              }),
+            }
+          );
+          window.clearTimeout(timer);
+          if (!res.ok) continue;
+          const data = await res.json();
+          const candidateParts: any[] = data?.candidates?.[0]?.content?.parts || [];
+          for (const p of candidateParts) {
+            if (typeof p?.text === 'string' && p.text.includes('{')) {
+              rawText = p.text;
+            }
           }
+          if (!rawText) rawText = candidateParts[0]?.text || '';
         }
-        if (!rawText) rawText = candidateParts[0]?.text || '';
         if (!rawText) continue;
         const parsed = safeParseVisionJson(rawText);
         if (parsed && Array.isArray(parsed.effects) && parsed.effects.length > 0) {
@@ -301,11 +323,11 @@ export async function generateOmniVideoFromImage(
   needsPaidKey?: boolean;
 }> {
   const apiKey = getEffectiveGeminiApiKey(options?.customApiKey);
-  if (!apiKey) {
+  if (!apiKey || apiKey === GEMINI_CLOUD_PROXY_SENTINEL) {
     return {
       ok: false,
       needsPaidKey: true,
-      error: 'Δεν βρέθηκε Gemini API Key. Εισάγετε το κλειδί σας από το Google AI Studio.',
+      error: 'Για δημιουργία βίντεο MP4 (Omni), εισάγετε το προσωπικό σας Gemini API Key από το Google AI Studio.',
     };
   }
 

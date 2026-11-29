@@ -1,6 +1,16 @@
 import * as admin from 'firebase-admin';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { defineSecret, defineString } from 'firebase-functions/params';
+import {
+  DEFAULT_SERVER_PLANS,
+  evaluateServerPlanAndAiQuota,
+  getAthensDayKey,
+  getAthensIsoWeekKey,
+  normalizeServerAiUsage,
+  resolveServerEffectivePlan,
+  type ServerAiUsageSnapshot,
+  type ServerPlanLimits,
+} from './geminiQuotaAndPlanGuard';
 
 admin.initializeApp();
 const db = admin.firestore();
@@ -1017,16 +1027,182 @@ const GEMINI_MODEL_NAME_RE = /^gemini-[a-z0-9.-]{2,64}$/i;
 const MAX_PROXY_BODY_CHARS = 5_500_000;
 const USER_RATE_WINDOW_MS = 60_000;
 const USER_MAX_CALLS_PER_MINUTE = 30;
+const OPERATION_DEDUPE_TTL_MS = 2 * 60 * 1000;
 
 let cachedServerGeminiKeys: { expiresAt: number; keys: string[] } | null = null;
+let cachedServerPlansMap: { expiresAt: number; map: Map<string, ServerPlanLimits> } | null = null;
+let cachedServerSecurityCfg: { expiresAt: number; enforceAppCheck: boolean } | null = null;
 const perUidMinuteWindow = new Map<string, { windowStartMs: number; count: number }>();
+const chargedOperationKeys = new Map<string, number>();
+
+async function resolveServerPlansMap(): Promise<Map<string, ServerPlanLimits>> {
+  if (cachedServerPlansMap && Date.now() < cachedServerPlansMap.expiresAt) {
+    return cachedServerPlansMap.map;
+  }
+  const map = new Map<string, ServerPlanLimits>();
+  for (const [k, defPlan] of Object.entries(DEFAULT_SERVER_PLANS)) {
+    map.set(k, { ...defPlan });
+  }
+  try {
+    const snap = await db.collection('app_plans').get();
+    snap.forEach((docSnap) => {
+      const d = docSnap.data() || {};
+      const id = docSnap.id.trim().toLowerCase();
+      if (!id) return;
+      const base = DEFAULT_SERVER_PLANS[id];
+      map.set(id, {
+        id,
+        name: typeof d.name === 'string' && d.name.trim() ? d.name.trim() : base?.name || id.toUpperCase(),
+        isUnlimited: typeof d.isUnlimited === 'boolean' ? d.isUnlimited : Boolean(base?.isUnlimited),
+        aiCallsPerDay:
+          typeof d.aiCallsPerDay === 'number' ? Math.floor(d.aiCallsPerDay) : (base?.aiCallsPerDay ?? 3),
+        aiCallsPerWeek:
+          typeof d.aiCallsPerWeek === 'number' ? Math.floor(d.aiCallsPerWeek) : (base?.aiCallsPerWeek ?? 10),
+        allowAutoTags:
+          typeof d.allowAutoTags === 'boolean' ? d.allowAutoTags : Boolean(base?.allowAutoTags),
+      });
+    });
+  } catch {
+    // Fallback to DEFAULT_SERVER_PLANS if transient error
+  }
+  cachedServerPlansMap = {
+    expiresAt: Date.now() + 5 * 60 * 1000,
+    map,
+  };
+  return map;
+}
+
+async function resolveServerSecurityConfig(): Promise<{ enforceAppCheck: boolean }> {
+  if (process.env.ENFORCE_APP_CHECK === 'true') {
+    return { enforceAppCheck: true };
+  }
+  if (cachedServerSecurityCfg && Date.now() < cachedServerSecurityCfg.expiresAt) {
+    return { enforceAppCheck: cachedServerSecurityCfg.enforceAppCheck };
+  }
+  let enforceAppCheck = false;
+  try {
+    const secSnap = await db.collection('app_config_private').doc('security').get();
+    if (secSnap.exists) {
+      enforceAppCheck = Boolean(secSnap.data()?.enforceAppCheck);
+    }
+  } catch {
+    // ignore
+  }
+  cachedServerSecurityCfg = {
+    expiresAt: Date.now() + 5 * 60 * 1000,
+    enforceAppCheck,
+  };
+  return { enforceAppCheck };
+}
+
+function isOriginAllowedForProxy(originHeader: string | undefined): boolean {
+  if (!originHeader) return true;
+  const trimmed = originHeader.trim();
+  return ALLOWED_CORS_ORIGINS.some((rule) =>
+    typeof rule === 'string' ? rule === trimmed : rule.test(trimmed)
+  );
+}
+
+function isOperationAlreadyCharged(uid: string, operationId: string): boolean {
+  if (!operationId) return false;
+  const nowMs = Date.now();
+  const key = `${uid}::${operationId}`;
+  const exp = chargedOperationKeys.get(key);
+  if (exp && exp > nowMs) return true;
+  if (exp) chargedOperationKeys.delete(key);
+  return false;
+}
+
+function markOperationCharged(uid: string, operationId: string): void {
+  if (!operationId) return;
+  const nowMs = Date.now();
+  chargedOperationKeys.set(`${uid}::${operationId}`, nowMs + OPERATION_DEDUPE_TTL_MS);
+  if (chargedOperationKeys.size > 1000) {
+    for (const [k, exp] of chargedOperationKeys.entries()) {
+      if (exp <= nowMs) chargedOperationKeys.delete(k);
+    }
+  }
+}
+
+async function commitServerAiQuotaUsage(
+  uid: string,
+  userEmail: string,
+  operationId: string
+): Promise<ServerAiUsageSnapshot> {
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const todayKey = getAthensDayKey(now);
+  const weekKey = getAthensIsoWeekKey(now);
+  const profileRef = db.collection('user_profiles').doc(uid);
+
+  const updated = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(profileRef);
+    const data = snap.exists ? snap.data() || {} : null;
+    const base = normalizeServerAiUsage(data, now);
+    const nextUsage: ServerAiUsageSnapshot = {
+      dayKey: todayKey,
+      dayCount: base.dayCount + 1,
+      weekKey,
+      weekCount: base.weekCount + 1,
+      totalCount: base.totalCount + 1,
+      updatedAt: nowIso,
+    };
+
+    if (snap.exists) {
+      tx.set(
+        profileRef,
+        {
+          aiDayKey: nextUsage.dayKey,
+          aiDayCount: nextUsage.dayCount,
+          aiWeekKey: nextUsage.weekKey,
+          aiWeekCount: nextUsage.weekCount,
+          aiTotalCount: nextUsage.totalCount,
+          updatedAt: nowIso,
+        },
+        { merge: true }
+      );
+    } else {
+      const safeEmail = userEmail.trim() || `${uid}@user.local`;
+      const safeName = safeEmail.split('@')[0] || 'Χρήστης';
+      tx.set(
+        profileRef,
+        {
+          uid,
+          email: safeEmail,
+          displayName: safeName,
+          createdAt: nowIso,
+          lastSeenAt: nowIso,
+          notebooksCount: 0,
+          totalSizeBytes: 0,
+          totalActiveSeconds: 0,
+          activeDaysCount: 1,
+          avgDailyMinutes: 0,
+          planId: 'free',
+          aiDayKey: nextUsage.dayKey,
+          aiDayCount: nextUsage.dayCount,
+          aiWeekKey: nextUsage.weekKey,
+          aiWeekCount: nextUsage.weekCount,
+          aiTotalCount: nextUsage.totalCount,
+          updatedAt: nowIso,
+        },
+        { merge: true }
+      );
+    }
+    return nextUsage;
+  });
+
+  if (operationId) {
+    markOperationCharged(uid, operationId);
+  }
+  return updated;
+}
 
 function parseCommaOrNewlineKeys(raw: unknown): string[] {
   if (typeof raw !== 'string') return [];
   return raw
     .split(/[\n,;]+/)
     .map((k) => k.trim())
-    .filter((k) => k.length >= 20 && k.startsWith('AIza'));
+    .filter((k) => k.length >= 20 && /^[A-Za-z0-9._-]+$/.test(k));
 }
 
 async function resolveServerGeminiApiKeys(): Promise<string[]> {
@@ -1109,17 +1285,32 @@ export const geminiGenerateProxy = onCall(
   {
     region: 'europe-west1',
     cors: ALLOWED_CORS_ORIGINS,
+    consumeAppCheckToken: false,
     maxInstances: 6,
     timeoutSeconds: 60,
     memory: '256MiB',
   },
   async (request) => {
     const uid = request.auth?.uid;
+    const tokenEmail = typeof request.auth?.token?.email === 'string' ? request.auth.token.email : '';
     if (!uid) {
       throw new HttpsError(
         'unauthenticated',
         'Απαιτείται σύνδεση λογαριασμού για χρήση εργαλείων AI.'
       );
+    }
+
+    const originHeader = request.rawRequest?.headers?.origin;
+    if (!isOriginAllowedForProxy(typeof originHeader === 'string' ? originHeader : undefined)) {
+      throw new HttpsError('permission-denied', 'Μη εξουσιοδοτημένο origin αιτήματος.');
+    }
+
+    const hasValidAppCheckToken = Boolean(request.app?.appId);
+    const { enforceAppCheck } = await resolveServerSecurityConfig();
+    if (hasValidAppCheckToken) {
+      void recordServerFunctionMetric({ geminiAppCheckVerified: 1 });
+    } else {
+      void recordServerFunctionMetric({ geminiAppCheckMissing: 1 });
     }
 
     if (!checkUserProxyRateLimit(uid)) {
@@ -1138,6 +1329,12 @@ export const geminiGenerateProxy = onCall(
       throw new HttpsError('invalid-argument', 'Μη έγκυρο όνομα μοντέλου Gemini.');
     }
 
+    const feature = typeof request.data?.feature === 'string' ? request.data.feature.trim() : 'ocr';
+    const operationId =
+      typeof request.data?.operationId === 'string'
+        ? request.data.operationId.trim().slice(0, 80)
+        : '';
+
     const contents = request.data?.contents;
     const generationConfig = request.data?.generationConfig;
     if (!Array.isArray(contents) || contents.length === 0) {
@@ -1150,6 +1347,54 @@ export const geminiGenerateProxy = onCall(
     });
     if (bodyJson.length > MAX_PROXY_BODY_CHARS) {
       throw new HttpsError('invalid-argument', 'Το μέγεθος του αιτήματος υπερβαίνει το επιτρεπτό όριο.');
+    }
+
+    // Authoritative Server-Side Plan (`user_profiles/{uid}.planId` + `app_plans/{planId}`) & Daily/Weekly AI Quota Guard
+    const [plansMap, profileSnap] = await Promise.all([
+      resolveServerPlansMap(),
+      db.collection('user_profiles').doc(uid).get(),
+    ]);
+    const profileData = profileSnap.exists ? profileSnap.data() || {} : {};
+    const assignedPlanId =
+      typeof profileData.planId === 'string' ? profileData.planId : 'free';
+    const profileEmail =
+      typeof profileData.email === 'string' ? profileData.email : '';
+    const effectivePlan = resolveServerEffectivePlan({
+      userEmail: tokenEmail,
+      profileEmail,
+      assignedPlanId,
+      plansMap,
+    });
+    const currentUsage = normalizeServerAiUsage(profileData);
+    const alreadyChargedForOperation = isOperationAlreadyCharged(uid, operationId);
+
+    const quotaDecision = evaluateServerPlanAndAiQuota({
+      plan: effectivePlan,
+      usage: currentUsage,
+      feature,
+      alreadyChargedForOperation,
+      enforceAppCheck,
+      hasValidAppCheckToken,
+    });
+
+    if (!quotaDecision.allowed) {
+      void recordServerFunctionMetric({ geminiQuotaBlocked: 1 });
+      if (quotaDecision.reason === 'app_check') {
+        throw new HttpsError(
+          'failed-precondition',
+          quotaDecision.message || 'Αποτυχία επαλήθευσης App Check.'
+        );
+      }
+      return {
+        status: quotaDecision.reason === 'auto_tags' ? 403 : 429,
+        ok: false,
+        rawText: null,
+        quotaError: quotaDecision.reason,
+        planId: effectivePlan.id,
+        usage: currentUsage,
+        limitValue: quotaDecision.limitValue,
+        error: quotaDecision.message,
+      };
     }
 
     const keys = await resolveServerGeminiApiKeys();
@@ -1185,12 +1430,36 @@ export const geminiGenerateProxy = onCall(
         const data = (await upstreamRes.json()) as {
           candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
         };
-        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? null;
+        const candidateParts = data?.candidates?.[0]?.content?.parts || [];
+        let rawText: string | null = null;
+        for (const p of candidateParts) {
+          if (typeof p?.text === 'string' && p.text.length > 0) {
+            rawText = p.text;
+            break;
+          }
+        }
+
+        // Charge 1 quota unit atomically ONLY on 200 OK (and at most once per logical `operationId`!)
+        let latestUsage = currentUsage;
+        if (!alreadyChargedForOperation) {
+          try {
+            latestUsage = await commitServerAiQuotaUsage(
+              uid,
+              tokenEmail || profileEmail,
+              operationId
+            );
+          } catch {
+            // Non-fatal if profile write races
+          }
+        }
+
         void recordServerFunctionMetric({ geminiProxyCalls: 1 });
         return {
           status: upstreamRes.status,
           ok: true,
           rawText,
+          planId: effectivePlan.id,
+          usage: latestUsage,
         };
       }
 

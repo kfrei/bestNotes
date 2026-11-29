@@ -557,7 +557,7 @@ service cloud.firestore {
     }
 
     match /app_config/gemini {
-      allow get: if isAuthenticated();
+      allow get: if isAdmin();
       allow create, update: if isAdmin() && isValidAppConfigGemini(request.resource.data);
     }
 
@@ -600,6 +600,11 @@ service cloud.firestore {
 
     // Server-only Google Drive OAuth2 offline refresh tokens (managed exclusively via Firebase Admin SDK in Cloud Functions)
     match /drivePrivateTokens/{userId} {
+      allow read, write: if false;
+    }
+
+    // Server-only Gemini API keys & App Check enforcement config (managed exclusively via Firebase Admin SDK in Cloud Functions)
+    match /app_config_private/{docId} {
       allow read, write: if false;
     }
 

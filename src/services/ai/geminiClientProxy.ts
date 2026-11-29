@@ -1,12 +1,18 @@
 /**
  * Client-side wrapper & pure validators for the secure `geminiGenerateProxy` Cloud Function (`europe-west1`).
- * Allows authenticated plans (`FREE`, `PLUS`, `ULTRA`) to invoke Gemini models without exposing shared API keys
- * in browser network traffic, while keeping full BYOK (Bring Your Own Key) support when a personal key is provided.
+ * Routes all non-BYOK Gemini calls (`FREE`, `PLUS`, `ULTRA`, `Admin`) through `europe-west1` with:
+ * - Zero shared API keys in browser bundle or DevTools Network tab,
+ * - Automatic Firebase App Check attestation header (via `firebase/functions` + `firebase/app-check`),
+ * - Logical `operationId` deduplication across 7-model cascades so 1 user click charges at most 1 daily quota unit,
+ * - Real-time client sync of authoritative server `user_profiles/{uid}` daily/weekly AI usage counters.
  */
 
 import { httpsCallable } from 'firebase/functions';
+import { writeLocalAiUsage } from '../../features/plans/plansService';
+import type { UserAiUsage } from '../../features/plans/types';
 
 export const GEMINI_CLOUD_PROXY_SENTINEL = '__CLOUD_PROXY__';
+export const USER_BYOK_GEMINI_STORAGE_KEY = 'bestnotes_user_byok_gemini_key';
 
 const ALLOWED_GEMINI_MODEL_RE = /^gemini-[a-z0-9.-]{2,64}$/i;
 
@@ -14,13 +20,67 @@ export interface GeminiProxyRequestPayload {
   model: string;
   contents: unknown[];
   generationConfig?: Record<string, unknown>;
+  feature?: string;
+  operationId?: string;
 }
 
 export interface GeminiProxyResponsePayload {
   status: number;
   ok: boolean;
   rawText: string | null;
+  quotaError?: 'ai_daily' | 'ai_weekly' | 'auto_tags' | 'app_check';
+  planId?: string;
+  usage?: UserAiUsage;
+  limitValue?: number;
   error?: string;
+}
+
+let currentLogicalOperation: {
+  id: string;
+  feature: string;
+  expiresAtMs: number;
+} | null = null;
+
+/**
+ * Starts (or refreshes) a short-lived logical AI operation context so multi-model
+ * fallback attempts within the same user click share one `operationId` on the server.
+ */
+export function beginLogicalGeminiOperation(feature = 'ocr'): string {
+  const id = `op-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  currentLogicalOperation = {
+    id,
+    feature,
+    expiresAtMs: Date.now() + 25_000,
+  };
+  return id;
+}
+
+function resolveActiveLogicalOperation(explicitFeature?: string, explicitOpId?: string): {
+  feature: string;
+  operationId: string;
+} {
+  if (explicitOpId) {
+    return {
+      feature: explicitFeature || currentLogicalOperation?.feature || 'ocr',
+      operationId: explicitOpId,
+    };
+  }
+  const nowMs = Date.now();
+  if (!currentLogicalOperation || nowMs > currentLogicalOperation.expiresAtMs) {
+    const id = beginLogicalGeminiOperation(explicitFeature || 'ocr');
+    return { feature: explicitFeature || 'ocr', operationId: id };
+  }
+  return {
+    feature: explicitFeature || currentLogicalOperation.feature,
+    operationId: currentLogicalOperation.id,
+  };
+}
+
+/**
+ * Clears the current logical operation once a cascade finishes so the next click gets a fresh `operationId`.
+ */
+export function finishLogicalGeminiOperation(): void {
+  currentLogicalOperation = null;
 }
 
 /**
@@ -70,9 +130,15 @@ export async function callGeminiViaCloudProxy(
     return { status: 400, ok: false, rawText: null, error: 'Invalid Gemini proxy request' };
   }
 
+  const { feature, operationId } = resolveActiveLogicalOperation(
+    payload.feature,
+    payload.operationId
+  );
+
   try {
     const { auth, cloudFunctions } = await import('../../firebase');
-    if (!auth.currentUser) {
+    const user = auth.currentUser;
+    if (!user) {
       return { status: 401, ok: false, rawText: null };
     }
     const callable = httpsCallable<GeminiProxyRequestPayload, GeminiProxyResponsePayload>(
@@ -83,13 +149,30 @@ export async function callGeminiViaCloudProxy(
       model: cleanModel,
       contents: payload.contents,
       generationConfig: payload.generationConfig,
+      feature,
+      operationId,
     });
     const data = res.data;
     if (data && typeof data.status === 'number') {
+      if (data.usage && typeof data.usage.dayCount === 'number') {
+        writeLocalAiUsage(user.uid, data.usage);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(
+            new CustomEvent('explainboards:server-ai-usage', { detail: data.usage })
+          );
+        }
+      }
+      if (data.ok) {
+        finishLogicalGeminiOperation();
+      }
       return {
         status: data.status,
         ok: Boolean(data.ok),
         rawText: typeof data.rawText === 'string' ? data.rawText : null,
+        quotaError: data.quotaError,
+        planId: data.planId,
+        usage: data.usage,
+        limitValue: data.limitValue,
         error: data.error,
       };
     }
@@ -98,6 +181,15 @@ export async function callGeminiViaCloudProxy(
     const code = String(err?.code || '');
     if (code.includes('unauthenticated')) {
       return { status: 401, ok: false, rawText: null };
+    }
+    if (code.includes('failed-precondition')) {
+      return {
+        status: 412,
+        ok: false,
+        rawText: null,
+        quotaError: 'app_check',
+        error: err?.message,
+      };
     }
     if (code.includes('resource-exhausted')) {
       return { status: 429, ok: false, rawText: null };

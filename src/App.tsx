@@ -1709,46 +1709,30 @@ export default function App() {
     sketchHint?: string;
     isAnalyzing: boolean;
   } | null>(null);
-  const [customGeminiKey, setCustomGeminiKey] = useState<string>(
-    () => localStorage.getItem('bestnotes_custom_gemini_key') || ''
-  );
-
-  // Automatically fetch the Gemini API Key from Firebase Firestore (`app_config/gemini`) with 12h localStorage TTL
-  useEffect(() => {
-    const GEMINI_KEY_TS_STORAGE = 'bestnotes_custom_gemini_key_fetched_at';
-    const GEMINI_KEY_TTL_MS = 12 * 60 * 60 * 1000;
+  // Personal BYOK Gemini key ONLY (central shared keys live strictly server-side in `europe-west1`!)
+  const [customGeminiKey, setCustomGeminiKey] = useState<string>(() => {
     try {
-      const cachedKey = (localStorage.getItem('bestnotes_custom_gemini_key') || '').trim();
-      const fetchedAt = Number(localStorage.getItem(GEMINI_KEY_TS_STORAGE) || '0');
-      if (cachedKey && Number.isFinite(fetchedAt) && fetchedAt > 0 && Date.now() - fetchedAt < GEMINI_KEY_TTL_MS) {
-        return;
-      }
+      // Purge any legacy central key cached by pre-v1.2 clients so it is never sent from browser DevTools
+      localStorage.removeItem('bestnotes_custom_gemini_key');
+      localStorage.removeItem('bestnotes_custom_gemini_key_fetched_at');
+      return (localStorage.getItem('bestnotes_user_byok_gemini_key') || '').trim();
     } catch {
-      // ignore localStorage read error
+      return '';
     }
-    let cancelled = false;
-    void getDoc(doc(db, 'app_config', 'gemini'))
-      .then((snap) => {
-        if (cancelled) return;
-        if (snap.exists()) {
-          const remoteKey = String(snap.data()?.geminiApiKey || '').trim();
-          if (remoteKey) {
-            setCustomGeminiKey(remoteKey);
-            try {
-              localStorage.setItem('bestnotes_custom_gemini_key', remoteKey);
-              localStorage.setItem(GEMINI_KEY_TS_STORAGE, String(Date.now()));
-            } catch {
-              // ignore
-            }
-          }
-        }
-      })
-      .catch(() => {
-        // ignore read error if offline
-      });
-    return () => {
-      cancelled = true;
+  });
+  void setCustomGeminiKey;
+
+  // Keep React `userAiUsage` state synchronized with authoritative server `geminiGenerateProxy` quota responses
+  useEffect(() => {
+    const onServerAiUsage = (ev: Event) => {
+      const detail = (ev as CustomEvent<UserAiUsage>).detail;
+      if (detail && typeof detail.dayCount === 'number') {
+        userAiUsageRef.current = detail;
+        setUserAiUsage(detail);
+      }
     };
+    window.addEventListener('explainboards:server-ai-usage', onServerAiUsage);
+    return () => window.removeEventListener('explainboards:server-ai-usage', onServerAiUsage);
   }, []);
   const [selectedStrokeIds, setSelectedStrokeIds] = useState<string[]>([]);
   const [selectedImageId, setSelectedImageId] = useState<string | null>(null);

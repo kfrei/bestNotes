@@ -7,5 +7,6 @@ firebase-debug.log
 .DS_Store
 *.local
 
+functions/.env
 functions/.env.*
 demos/videos/mp4/*.mp4
