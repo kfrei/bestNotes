@@ -1,8 +1,23 @@
-# 📝 BestNotes / ExplainBoards — `coderRstructure v1.2.0`
+# 📝 BestNotes / ExplainBoards — `videoInstrunctios v1.1.8`
 
 > **Live Web App:** [**https://explainboards.web.app**](https://explainboards.web.app)  
 > **Πολιτική Απορρήτου & Όροι Χρήσης:** [`/privacy`](https://explainboards.web.app/privacy) • [`/terms`](https://explainboards.web.app/terms)  
-> **Τρέχουσα Έκδοση:** **`coderRstructure v1.2.0`** (28 Νοεμβρίου 2026)
+> **Τρέχουσα Έκδοση:** **`videoInstrunctios v1.1.8`** (29 Νοεμβρίου 2026)
+
+### 🎬 Τι Νέο Προστέθηκε στην Έκδοση `videoInstrunctios v1.1.8` (Ενσωματωμένα 60fps Βίντεο Οδηγιών, YouTube-Style Player & UI Βιβλιοθήκης)
+* **Ενσωματωμένοι Progressive 60fps Βίντεο Οδηγοί (`public/tutorial-videos/`, `src/features/tutorials/`, `docs/VIDEO_CREATION_GUIDE.md`):**
+  * **Σταδιακή Φόρτωση (`~0,51–0,57 MB` συνολικά / `0 KB` σε idle / `€0,00/μήνα` Firebase Hosting):** 3 διαδραστικά 60fps Retina tutorials (*Διαφορά Δυναμικού*, *Κύκλος Νερού*, *Νόμος Hooke*) με ελληνική αφήγηση **`Gemini 3.8 Flash TTS`** (`voice_ckna8fkwednk`), γραμματοσειρά **«Πένα»** (`ExplainBoardsPen*.otf` μέσω `FontFace` API), ουδέτερη WebAudio μουσική (`< 920 Hz` low-pass + voice ducking), ηχητικά εφέ κλικ/OCR και καθαρούς λευκούς/πορτοκαλί Karaoke υποτίτλους (`ON/OFF`). Κατεβάζουν ακαριαία μόνο τη Σκηνή 1 (`~46–88 KB` `36 kbps AAC` `.m4a`) ενώ οι επόμενες σκηνές προφορτώνονται στο παρασκήνιο.
+  * **Καθαρός YouTube-Style Player (`TutorialVideoModal.tsx`):** Καθαρό edge-to-edge βίντεο πάνω από θολό γκρι φόντο (χωρίς περιττές μπάρες/κείμενα), **αναλογικό resize (`1280:926`) από τις 4 γωνίες** σε desktop, και διάφανο κάτω overlay με **μόνο `Play/Pause`, Μπάρα Χρόνου & `CC` Υπότιτλους (`ON/OFF`)** (εμφάνιση/απόκρυψη με hover σε υπολογιστή και tap σε iPad/κινητό).
+  * **Πτυσσόμενες Ζώνες «ΒΙΝΤΕΟ ΟΔΗΓΙΩΝ» & «ΠΡΟΣΦΑΤΑ ΑΝΟΙΓΜΕΝΑ» (`TutorialVideosStrip.tsx`, `RecentlyOpenedStrip.tsx`):**
+    * Πτυσσόμενο βελάκι ομαλής σύμπτυξης μπροστά από τον τίτλο και δεξί κουμπί εναλλαγής προβολής (**Οριζόντιες Κάρτες ↔ Μικρογραφίες**), με αποθήκευση κατάστασης ανά συσκευή σε `localStorage` (`0` Firestore writes).
+    * **3 Τυποποιημένα Πεδία Κάρτας + Μονόχρωμη Σειρά Εικονιδίων (`TutorialTopicIcons.tsx`):** Λεπτό ορθογώνιο γαλάζιο tag (`rounded-[5px]`, ευθυγραμμισμένο αριστερά με το κείμενο) με μονόχρωμο θεματικό εικονίδιο (`battery` / `layers` / `spring`), καθαρός μαύρος τίτλος χωρίς παρενθέσεις, και σύντομη επεξήγηση του tag.
+    * **Καθαρές Edge-to-Edge Μικρογραφίες (`thumb-wide.jpg` `640×463`):** Πλήρης περικοπή των γκρι πλαϊνών περιθωρίων του καμβά ώστε να φαίνεται καθαρά ο τίτλος και το φύλλο εργασίας από άκρη σε άκρη, χωρίς επάνω γκρι κορδέλα (μόνο η κάτω γκρι Liquid Glass κορδέλα με tag & διάρκεια/μέγεθος).
+  * **Αυστηρή Αντιστοίχιση 1-προς-1 σε Αρχεία & 3D Liquid Glass Bookmark (`tutorialVideosCatalog.ts`, `VideoBookmarkBadge.tsx`, `ShowcaseTutorialFloatingPill.tsx`):**
+    * Κάθε βίντεο συνδέεται αυστηρά σε **1 ακριβές αρχείο** (`EXACT_NOTEBOOK_TITLE_TO_VIDEO`).
+    * Πάνω αριστερά στη μικρογραφία των αρχείων με βίντεο εμφανίζεται **3D γυριστό γκρι Liquid Glass bookmark** (`-top-[6px]`, πίσω γύρισμα ακριβώς στο επάνω όριο του τετραδίου, απόκρυψη της επάνω γραμμής του τετραδίου πίσω από το γυαλί, μπλε Play απευθείας στο γυαλί), ομοιόμορφο λευκό Play κουμπί στην κάτω μπάρα, και αιωρούμενο κουμπί κάτω από το **`Pencil Only`** στον Editor με ελαστικό pure-CSS hover.
+  * **Αυτόνομα `60fps` `.mp4` (`H.264 + AAC`):** Ντετερμινιστική εξαγωγή καρέ-καρέ (`1280×926`, `60fps`) στον φάκελο `demos/videos/mp4/` (Headless Chrome + hardware Apple Silicon `AVAssetWriter`) για YouTube, Reels & Social Media.
+
+---
 
 ### 🏗️ Τι Νέο Προστέθηκε στην Έκδοση `coderRstructure v1.2.0` (Modular Domain Restructure & Library UX)
 * **Ριζική Διασπορά `src/App.tsx` ανά Domain — Waves 1–5 (`79.140 → 18.728` γραμμές, `-76,3%` / `4,2×` μικρότερο):**

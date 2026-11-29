@@ -1,6 +1,6 @@
-# 🗺️ BestNotes / ExplainBoards — Master Codebase Index & Χάρτης Ενοτήτων (`v1.2.0 — coderRstructure`)
+# 🗺️ BestNotes / ExplainBoards — Master Codebase Index & Χάρτης Ενοτήτων (`v1.1.8 — videoInstrunctios`)
 
-> **Έκδοση:** **`coderRstructure v1.2.0`** (28 Νοεμβρίου 2026)  
+> **Έκδοση:** **`videoInstrunctios v1.1.8`** (29 Νοεμβρίου 2026)  
 > **Συγχρονισμός:** Το ευρετήριο αυτό διατηρείται 100% ταυτόσημο σε [`CODEBASE_INDEX.md`](./CODEBASE_INDEX.md) και [`docs/CODEBASE_INDEX.md`](./docs/CODEBASE_INDEX.md).  
 > **Κανόνας Απόδοσης (`Zero-Slowdown Charter`):** Κάθε προσομοίωση/διάγραμμα πρέπει να συμμορφώνεται με το [`docs/SIMULATION_GUIDELINES.md`](./docs/SIMULATION_GUIDELINES.md) (`0.00 ms / 0 RAF` σε παύση, `< 4.0 ms` ενεργό, lazy `simCanvas`, viewport culling, αυτόματο πάγωμα όταν κλείνει το Sim ή αλλάζει σελίδα/σημείωση).  
 > **Υποχρεωτικός Κανόνας Αναίρεσης (`Undo-First Guarantee`):** ΚΑΘΕ feature που προσθέτει, τροποποιεί, συνδυάζει, κόβει ή διαγράφει strokes, σχήματα, εικόνες, γωνίες ή κείμενα **ΠΡΕΠΕΙ** να υποστηρίζει 100% 1-click Undo (`suppressNextUndoRecordRef.current = false` πριν το `updateActivePage(..., true)`).
@@ -61,14 +61,14 @@
 | Αρχείο / Φάκελος | Γραμμές / Loading | Αρμοδιότητα |
 | :--- | :---: | :--- |
 | `src/features/library/LibraryWorkspaceView.tsx` | `4.205` | Ολόκληρη η Βιβλιοθήκη (Sidebar GPU FLIP, 0-CLS Recents, Φάκελοι, Grid/List, έξυπνος Κάδος drag-drop, `+ Νέος Φάκελος` modal). |
-| `src/features/library/components/` | Core | `TutorialVideosStrip.tsx` (πτυσσόμενη ζώνη «Βίντεο Οδηγιών», έως 5 πρόσφατα, 3 πεδία κάρτας, `localStorage`), `RecentlyOpenedStrip.tsx` (0-CLS synchronized reveal + πτυσσόμενο βελάκι), `VideoBookmarkBadge.tsx` (γκρι Liquid Glass bookmark με μπλε Play), `LibraryFolderTreeSidebar.tsx`, `FolderEditModal.tsx`, `LibraryDeleteModal.tsx`. |
+| `src/features/library/components/` | Core | `TutorialVideosStrip.tsx` (πτυσσόμενη ζώνη «Βίντεο Οδηγιών», οριζόντιες κάρτες ↔ edge-to-edge μικρογραφίες, `rounded-[5px]` ευθυγραμμισμένα tags, `localStorage`), `RecentlyOpenedStrip.tsx` (0-CLS synchronized reveal, πτυσσόμενο βελάκι, οριζόντιες ↔ καθαρές μικρογραφίες χωρίς επάνω κορδέλα), `VideoBookmarkBadge.tsx` (3D γυριστό γκρι Liquid Glass bookmark στο `-top-[6px]` με μπλε Play), `LibraryFolderTreeSidebar.tsx`, `FolderEditModal.tsx`, `LibraryDeleteModal.tsx`. |
 | `src/components/workspace/EditorPagesWorkspace.tsx` | `4.126` | Multi-page A4/PDF canvas stack, pull-to-add-page peeks, text/image overlays & page scrubber. |
 | `src/components/toolbar/EditorTopToolbar.tsx` | `3.662` | Live PDF bar, Goodnotes pill toolbar, thickness/color/fill popovers & contextual sub-bars. |
 | `src/components/header/EditorNavHeader.tsx` | `1.448` | Sticky navy top bar, document tabs, undo/redo, zoom, Live TV/PDF & Google Drive/Profile dropdown. |
 | `src/components/panels/SimulationHostPanel.tsx` | `2.687` (**Lazy `62,5 kB`**) | Πλωτό παράθυρο προσομοιώσεων (φορτώνεται μόνο όταν ανοίξει το `Sim`). |
 | `src/components/panels/ShapeLibraryPanel.tsx` | `1.942` (**Lazy `45,7 kB`**) | Συλλογή Εικόνων, Σκίτσων, Mind Maps, Stickers & Custom Shapes. |
 | `src/components/panels/` & `modals/` (Lazy) | **Lazy chunks** | `LayersFloatingPanel` (`14,5 kB`), `PeriodicTableWindow` (`7,3 kB`), `PageThumbnailsModal` (`6,4 kB`), `MathLatexModal` (`11,0 kB`), `AiAnimateStudioModal` (`6,4 kB`), `PageSettingsModal` (`16,3 kB`), `TutorialVideoModal` (progressive 60fps player), `LandingPage` (`67,5 kB`), `AuthModal`. |
-| `src/features/tutorials/` & `ShowcaseTutorialFloatingPill.tsx` | Core + Lazy Modal | Κατάλογος & αντιστοίχιση βίντεο οδηγών (`tutorialVideosCatalog.ts`, `useTutorialVideoController.ts`), αιωρούμενο Liquid Glass pill στις **Σημειώσεις** & Admin σύνδεση `tutorialVideoId`. |
+| `src/features/tutorials/` & `ShowcaseTutorialFloatingPill.tsx` | Core + Lazy Modal | Κατάλογος & αυστηρή 1-προς-1 αντιστοίχιση βίντεο (`tutorialVideosCatalog.ts`, `useTutorialVideoController.ts`), σειρά μονόχρωμων θεματικών εικονιδίων (`TutorialTopicIcons.tsx`), YouTube-style player (`TutorialVideoModal.tsx` με 4-corner resize & καθαρό Play/Timeline/CC overlay), αιωρούμενο `rounded-lg` Liquid Glass pill κάτω από το `Pencil Only` & Admin σύνδεση `tutorialVideoId`. |
 | `src/hooks/handleEditorKeyboardShortcuts.ts` | `1.089` | EN/GR shortcuts (`X/Χ` Close, `P/E/O/L/F/S/C/N/I/R/H/T/G/A/B`, `BB/RR/GG/CC` double-tap colors, Micro-Nudge, Copy/Paste/Undo/Redo). |
 | `src/features/admin/` (`feature-admin`) | **Lazy (`158,7 kB`)** | `AdminPortal`, `AdminDashboard`, `AdminPlansView`, `AdminUsersTable`, `AdminFirebaseBillingView`, `AdminUsageCharts`, `AdminOcrAnalyticsView`, `AdminPerformanceView` (+ 30d Daily Usage Log). |
 | `src/features/plans/` | Core | `ULTRA`, `PLUS`, `FREE`, custom plans, Guest Mode & `LiquidUpgradeModal.tsx`. |
