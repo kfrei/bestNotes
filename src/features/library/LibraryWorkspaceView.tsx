@@ -1650,8 +1650,8 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                         {isLivePdfCollectionActive && (
                           <>
                             <ChevronRight className="w-5 h-5 text-slate-400 shrink-0" />
-                            <span className="flex items-center gap-2 text-xl font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-xl">
-                              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
+                            <span className="flex items-center gap-1.5 text-xl font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-lg">
+                              <Globe className="w-4 h-4 text-emerald-600 shrink-0" />
                               <span>Live PDF</span>
                             </span>
                           </>
@@ -1659,7 +1659,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                         {showLibraryFavoritesOnly && (
                           <>
                             <ChevronRight className="w-5 h-5 text-slate-400 shrink-0" />
-                            <span className="flex items-center gap-1.5 text-xl font-bold text-amber-600 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-xl">
+                            <span className="flex items-center gap-1.5 text-xl font-bold text-amber-600 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-lg">
                               <Star className="w-5 h-5 fill-amber-400 text-amber-500" />
                               <span>Αγαπημένα</span>
                             </span>
@@ -2080,18 +2080,13 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                 setShowLibraryFavoritesOnly(false);
                               }
                             }}
-                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer focus:outline-none ${
+                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer focus:outline-none ${
                               isLivePdfCollectionActive
                                 ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs'
                                 : 'bg-emerald-50/85 hover:bg-emerald-100 text-emerald-900 border-emerald-200/95'
                             }`}
                             title="Συλλογή Live PDF: Προβολή όλων των διαδραστικών αρχείων με σύνδεσμο μαθητή (?live=...)"
                           >
-                            <span
-                              className={`w-2 h-2 rounded-full shrink-0 ${
-                                isLivePdfCollectionActive ? 'bg-white' : 'bg-emerald-500'
-                              }`}
-                            />
                             <span>Live PDF</span>
                             {totalLivePdfCount > 0 && (
                               <span
@@ -2110,7 +2105,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                           <button
                             type="button"
                             onClick={() => setShowLibraryFavoritesOnly((v: any) => !v)}
-                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer focus:outline-none ${
+                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer focus:outline-none ${
                               showLibraryFavoritesOnly
                                 ? 'bg-amber-400 text-slate-900 border-amber-500 shadow-xs'
                                 : 'bg-amber-50/80 hover:bg-amber-100 text-amber-800 border-amber-200/90'
@@ -2127,7 +2122,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                             <span>Αγαπημένα</span>
                             {totalFavoritesCount > 0 && (
                               <span
-                                className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${
+                                className={`px-1.5 py-0.2 rounded-[5px] text-[10px] font-extrabold tabular-nums ${
                                   showLibraryFavoritesOnly
                                     ? 'bg-slate-900/15 text-slate-900'
                                     : 'bg-amber-200/80 text-amber-900'
