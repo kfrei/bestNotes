@@ -1,4 +1,5 @@
 import type { Notebook } from '../../types/note';
+import type { TutorialTopicIconId } from './TutorialTopicIcons';
 
 export type TutorialVideoId = 'kyklos-nerou' | 'nomos-hooke' | 'diafora-dynamikou';
 
@@ -9,12 +10,14 @@ export interface TutorialVideoEntry {
   title: string;
   shortTitle: string;
   badge: string;
+  topicIcon: TutorialTopicIconId;
   cardSubtitle: string;
   durationLabel: string;
   sizeLabel: string;
   description: string;
   playerUrl: string;
   thumbUrl: string;
+  thumbWideUrl: string;
 }
 
 export const TUTORIAL_VIDEOS_CATALOG: readonly TutorialVideoEntry[] = [
@@ -23,6 +26,7 @@ export const TUTORIAL_VIDEOS_CATALOG: readonly TutorialVideoEntry[] = [
     title: 'Διαφορά Δυναμικού — Κύκλωμα, Φορά Ρεύματος & Σκιά',
     shortTitle: 'Διαφορά Δυναμικού',
     badge: 'Προσομοίωση',
+    topicIcon: 'battery',
     cardSubtitle: 'Ηλεκτρικό κύκλωμα με κίνηση φορτίων',
     durationLabel: '1:30',
     sizeLabel: '~0,53 MB',
@@ -30,12 +34,14 @@ export const TUTORIAL_VIDEOS_CATALOG: readonly TutorialVideoEntry[] = [
       'Τίτλος με διαβάθμιση χρώματος, κύκλωμα με μπαταρία & λαμπτήρα, πραγματική και συμβατική φορά ρεύματος και ανάγλυφη σκιά γραμμάτων.',
     playerUrl: '/tutorial-videos/diafora-dynamikou/player.html?embed=1',
     thumbUrl: '/tutorial-videos/diafora-dynamikou/thumb.jpg',
+    thumbWideUrl: '/tutorial-videos/diafora-dynamikou/thumb-wide.jpg',
   },
   {
     id: 'kyklos-nerou',
     title: 'Ο Κύκλος του Νερού — Επίπεδα Σελίδας (Layers)',
     shortTitle: 'Κύκλος Νερού',
     badge: 'Εργαλεία',
+    topicIcon: 'layers',
     cardSubtitle: 'Επίπεδα (Layers) οργάνωσης και απόκρυψης',
     durationLabel: '1:26',
     sizeLabel: '~0,51 MB',
@@ -43,12 +49,14 @@ export const TUTORIAL_VIDEOS_CATALOG: readonly TutorialVideoEntry[] = [
       'Πώς τοποθετούμε εικόνες στο ένα επίπεδο, γράφουμε τίτλο και κείμενο με «Πένα» στο άλλο, και κρύβουμε ή κλειδώνουμε κάθε Layer ανεξάρτητα.',
     playerUrl: '/tutorial-videos/kyklos-nerou/player.html?embed=1',
     thumbUrl: '/tutorial-videos/kyklos-nerou/thumb.jpg',
+    thumbWideUrl: '/tutorial-videos/kyklos-nerou/thumb-wide.jpg',
   },
   {
     id: 'nomos-hooke',
     title: 'Νόμος του Hooke — Ελατήρια, Χάρακας & MathOCR',
     shortTitle: 'Νόμος Hooke',
     badge: 'Προσομοίωση',
+    topicIcon: 'spring',
     cardSubtitle: 'Ελατήρια, βαρίδια, ισορροπία',
     durationLabel: '1:34',
     sizeLabel: '~0,56 MB',
@@ -56,6 +64,7 @@ export const TUTORIAL_VIDEOS_CATALOG: readonly TutorialVideoEntry[] = [
       'Ζωντανή προσομοίωση ελατηρίων με μαγνητικά βαρίδια, μέτρηση επιμήκυνσης με χάρακα, αυτόματο διάγραμμα Fελ–Δl και αναγνώριση εξίσωσης.',
     playerUrl: '/tutorial-videos/nomos-hooke/player.html?embed=1',
     thumbUrl: '/tutorial-videos/nomos-hooke/thumb.jpg',
+    thumbWideUrl: '/tutorial-videos/nomos-hooke/thumb-wide.jpg',
   },
 ] as const;
 

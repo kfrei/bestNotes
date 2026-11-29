@@ -1,11 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Play } from 'lucide-react';
+import { ChevronDown, LayoutGrid, LayoutList, Play } from 'lucide-react';
 import {
   TUTORIAL_VIDEOS_CATALOG,
   type TutorialVideoId,
 } from '../../tutorials/tutorialVideosCatalog';
+import { TutorialTopicIcon } from '../../tutorials/TutorialTopicIcons';
 
 const TUTORIAL_STRIP_COLLAPSED_KEY = 'bestnotes_tutorial_videos_collapsed_v1';
+const TUTORIAL_VIEW_MODE_KEY = 'bestnotes_tutorial_view_mode_v1';
+type TutorialViewMode = 'horizontal' | 'cards';
 
 function readSavedCollapsed(): boolean {
   try {
@@ -13,6 +16,16 @@ function readSavedCollapsed(): boolean {
   } catch {
     return false;
   }
+}
+
+function readSavedViewMode(): TutorialViewMode {
+  try {
+    const raw = window.localStorage.getItem(TUTORIAL_VIEW_MODE_KEY);
+    if (raw === 'cards' || raw === 'horizontal') return raw;
+  } catch {
+    // ignore storage errors
+  }
+  return 'horizontal';
 }
 
 function computeVisibleVideoCount(containerWidth: number): number {
@@ -29,8 +42,9 @@ export interface TutorialVideosStripProps {
 
 /**
  * Collapsible "ΒΙΝΤΕΟ ΟΔΗΓΙΩΝ" strip placed directly above "ΠΡΟΣΦΑΤΑ ΑΝΟΙΓΜΕΝΑ"
- * on the Library home screen, matching the exact white horizontal card frame of
- * RecentlyOpenedStrip and displaying up to the 5 most recent tutorial videos.
+ * on the Library home screen, with per-device localStorage persistence for both
+ * collapsed state and view mode (horizontal white cards vs 1280:926 video thumbnails
+ * with top & bottom frosted grey ribbons + monochrome topic icons).
  */
 export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
   onOpenTutorialVideo,
@@ -38,6 +52,9 @@ export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() =>
     typeof window !== 'undefined' ? readSavedCollapsed() : false
+  );
+  const [viewMode, setViewMode] = useState<TutorialViewMode>(() =>
+    typeof window !== 'undefined' ? readSavedViewMode() : 'horizontal'
   );
   const [visibleCols, setVisibleCols] = useState<number>(() =>
     typeof window !== 'undefined'
@@ -74,6 +91,18 @@ export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
     });
   };
 
+  const toggleViewMode = () => {
+    setViewMode((prev) => {
+      const next: TutorialViewMode = prev === 'horizontal' ? 'cards' : 'horizontal';
+      try {
+        window.localStorage.setItem(TUTORIAL_VIEW_MODE_KEY, next);
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
   const recentVideos = TUTORIAL_VIDEOS_CATALOG.slice(0, 5);
   if (recentVideos.length === 0) return null;
 
@@ -83,23 +112,44 @@ export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
 
   return (
     <div ref={containerRef} className="select-none">
-      {/* Header with leading small grey chevron to smoothly collapse/expand */}
-      <button
-        type="button"
-        onClick={toggleCollapsed}
-        className="group/hdr inline-flex items-center gap-1.5 h-[18px] text-[11px] font-bold uppercase tracking-wider text-slate-500 hover:text-[#1b2a4a] transition cursor-pointer focus:outline-none"
-        title={isCollapsed ? 'Άνοιγμα «Βίντεο Οδηγιών»' : 'Σύμπτυξη «Βίντεο Οδηγιών»'}
-        aria-expanded={!isCollapsed}
-      >
-        <ChevronDown
-          className={`w-3.5 h-3.5 text-slate-400 group-hover/hdr:text-slate-600 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-            isCollapsed ? '-rotate-90' : 'rotate-0'
-          }`}
-        />
-        <span>Βίντεο Οδηγιών</span>
-      </button>
+      {/* Header with leading small grey chevron + right-side view mode toggle (exactly like RecentlyOpenedStrip) */}
+      <div className="inline-flex items-center gap-2 h-[18px]">
+        <button
+          type="button"
+          onClick={toggleCollapsed}
+          className="group/hdr inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 hover:text-[#1b2a4a] transition cursor-pointer focus:outline-none"
+          title={isCollapsed ? 'Άνοιγμα «Βίντεο Οδηγιών»' : 'Σύμπτυξη «Βίντεο Οδηγιών»'}
+          aria-expanded={!isCollapsed}
+        >
+          <ChevronDown
+            className={`w-3.5 h-3.5 text-slate-400 group-hover/hdr:text-slate-600 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              isCollapsed ? '-rotate-90' : 'rotate-0'
+            }`}
+          />
+          <span>Βίντεο Οδηγιών</span>
+        </button>
 
-      {/* Smooth Accordion Wrapper (collapses cleanly to 0px leaving only the title) */}
+        {!isCollapsed && (
+          <button
+            type="button"
+            onClick={toggleViewMode}
+            className="p-0.5 rounded text-slate-400 hover:text-[#234978] transition cursor-pointer focus:outline-none"
+            title={
+              viewMode === 'horizontal'
+                ? 'Πάτα για προβολή μικρογραφιών βίντεο'
+                : 'Πάτα για εναλλαγή σε οριζόντιες κάρτες'
+            }
+          >
+            {viewMode === 'cards' ? (
+              <LayoutList className="w-3.5 h-3.5" />
+            ) : (
+              <LayoutGrid className="w-3.5 h-3.5" />
+            )}
+          </button>
+        )}
+      </div>
+
+      {/* Smooth Accordion Wrapper */}
       <div
         className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isCollapsed ? 'grid-rows-[0fr] opacity-0 pointer-events-none' : 'grid-rows-[1fr] opacity-100'
@@ -111,51 +161,100 @@ export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
               isCollapsed ? '-translate-y-2 scale-[0.985]' : 'translate-y-0 scale-100'
             }`}
           >
-            <div className="grid gap-3.5" style={gridStyle}>
-              {recentVideos.slice(0, visibleCols).map((video) => (
-                <button
-                  key={`tut-strip-${video.id}`}
-                  type="button"
-                  onClick={() => onOpenTutorialVideo(video.id)}
-                  title={`Αναπαραγωγή βίντεο: «${video.title}» (${video.durationLabel})`}
-                  className="group text-left bg-white/95 hover:bg-white rounded-2xl border border-slate-200/90 hover:border-slate-300 p-3.5 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition flex items-center gap-4 cursor-pointer select-none"
-                >
-                  {/* Final-result thumbnail matching the exact 82x110 frame of RecentlyOpenedStrip */}
-                  <div className="relative w-[82px] h-[110px] rounded-r-xl rounded-l-md overflow-hidden border border-slate-200/90 bg-[#fffdf7] shrink-0 shadow-2xs group-hover:shadow-sm transition">
-                    <div className="absolute left-0 top-0 bottom-0 w-2 bg-[#234978] z-10" />
+            {viewMode === 'cards' ? (
+              /* MODE B: Pure Video Frame Thumbnails (1280:926 aspect) with Top & Bottom Frosted Grey Ribbons */
+              <div className="grid gap-4 sm:gap-5" style={gridStyle}>
+                {recentVideos.slice(0, visibleCols).map((video) => (
+                  <button
+                    key={`tut-card-${video.id}`}
+                    type="button"
+                    onClick={() => onOpenTutorialVideo(video.id)}
+                    title={`Αναπαραγωγή βίντεο: «${video.shortTitle}» — ${video.cardSubtitle} (${video.durationLabel})`}
+                    className="group relative aspect-[1280/926] w-full rounded-2xl overflow-hidden shadow-xs hover:shadow-lg hover:-translate-y-1 transition-all duration-200 cursor-pointer select-none ring-1 ring-slate-200/90 hover:ring-[#234978]/40 bg-[#fffdf7] text-left"
+                  >
                     <img
-                      src={video.thumbUrl}
+                      src={video.thumbWideUrl}
                       alt={video.shortTitle}
                       loading="lazy"
-                      className="w-full h-full object-cover object-top pl-1.5 group-hover:scale-105 transition-transform duration-300"
+                      className="w-full h-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-300"
                     />
-                    <div className="absolute inset-0 bg-slate-900/10 group-hover:bg-slate-900/20 transition-colors flex items-center justify-center pl-1.5">
-                      <span className="w-8 h-8 rounded-full bg-white/92 group-hover:bg-[#234978] text-[#0284c7] group-hover:text-white shadow-md flex items-center justify-center transition-all duration-200 group-hover:scale-110">
-                        <Play className="w-3.5 h-3.5 fill-current translate-x-[0.5px]" />
+
+                    {/* Subtle Center Blue Play Button */}
+                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                      <span className="w-10 h-10 rounded-full bg-white/90 group-hover:bg-[#234978] text-[#0284c7] group-hover:text-white shadow-md ring-1 ring-slate-900/10 flex items-center justify-center transition-all duration-200 group-hover:scale-110">
+                        <Play className="w-4 h-4 fill-current translate-x-[0.5px]" />
                       </span>
                     </div>
-                  </div>
 
-                  {/* Right metadata: 1) Blue category tag, 2) Clean title, 3) Short explanation, 4) Duration */}
-                  <div className="min-w-0 flex-1 flex flex-col justify-between self-stretch py-0.5">
-                    <div>
-                      <span className="inline-block max-w-full truncate px-2.5 py-0.5 rounded-lg bg-indigo-50/90 text-[#234978] text-[10.5px] font-semibold leading-snug mb-1">
-                        {video.badge}
-                      </span>
-                      <p className="text-[13.5px] font-bold text-[#0f172a] group-hover:text-[#234978] truncate leading-snug">
+                    {/* Top Frosted Grey Ribbon: Clean Title */}
+                    <div className="absolute top-3 left-0 right-0 z-20 px-3 py-1.5 bg-slate-300/72 backdrop-blur-[3px] border-y border-slate-400/55 shadow-[0_2px_10px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.6)]">
+                      <p className="text-[12px] font-bold text-[#0f172a] group-hover:text-[#234978] truncate leading-snug">
                         {video.shortTitle}
                       </p>
-                      <p className="text-[11px] font-medium text-slate-500 line-clamp-2 leading-snug mt-0.5">
-                        {video.cardSubtitle}
+                    </div>
+
+                    {/* Bottom Frosted Grey Ribbon: Monochrome Topic Icon + Category Tag & Duration */}
+                    <div className="absolute bottom-2.5 left-0 right-0 z-20 px-3 py-1.5 bg-slate-300/72 backdrop-blur-[3px] border-y border-slate-400/55 shadow-[0_2px_10px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.6)] flex items-center justify-between gap-1.5">
+                      <span className="inline-flex items-center gap-1.5 max-w-[78%] truncate px-2 py-0.5 rounded-md bg-[#234978] text-white text-[9.5px] font-bold leading-tight shadow-2xs">
+                        <TutorialTopicIcon icon={video.topicIcon} className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{video.badge}</span>
+                      </span>
+                      <span className="text-[10px] font-semibold text-slate-700 tabular-nums shrink-0">
+                        {video.durationLabel}
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              /* MODE A: Uniform Horizontal White Cards (matching RecentlyOpenedStrip horizontal cards) */
+              <div className="grid gap-3.5" style={gridStyle}>
+                {recentVideos.slice(0, visibleCols).map((video) => (
+                  <button
+                    key={`tut-strip-${video.id}`}
+                    type="button"
+                    onClick={() => onOpenTutorialVideo(video.id)}
+                    title={`Αναπαραγωγή βίντεο: «${video.title}» (${video.durationLabel})`}
+                    className="group text-left bg-white/95 hover:bg-white rounded-2xl border border-slate-200/90 hover:border-slate-300 p-3.5 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition flex items-center gap-4 cursor-pointer select-none"
+                  >
+                    {/* Final-result thumbnail matching the exact 82x110 frame of RecentlyOpenedStrip */}
+                    <div className="relative w-[82px] h-[110px] rounded-r-xl rounded-l-md overflow-hidden border border-slate-200/90 bg-[#fffdf7] shrink-0 shadow-2xs group-hover:shadow-sm transition">
+                      <div className="absolute left-0 top-0 bottom-0 w-2 bg-[#234978] z-10" />
+                      <img
+                        src={video.thumbUrl}
+                        alt={video.shortTitle}
+                        loading="lazy"
+                        className="w-full h-full object-cover object-top pl-1.5 group-hover:scale-105 transition-transform duration-300"
+                      />
+                      <div className="absolute inset-0 bg-slate-900/10 group-hover:bg-slate-900/20 transition-colors flex items-center justify-center pl-1.5">
+                        <span className="w-8 h-8 rounded-full bg-white/92 group-hover:bg-[#234978] text-[#0284c7] group-hover:text-white shadow-md flex items-center justify-center transition-all duration-200 group-hover:scale-110">
+                          <Play className="w-3.5 h-3.5 fill-current translate-x-[0.5px]" />
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Right metadata: 1) Blue category tag + monochrome icon, 2) Clean title, 3) Short explanation, 4) Duration */}
+                    <div className="min-w-0 flex-1 flex flex-col justify-between self-stretch py-0.5">
+                      <div>
+                        <span className="inline-flex items-center gap-1.5 max-w-full truncate px-2.5 py-0.5 rounded-lg bg-indigo-50/90 text-[#234978] text-[10.5px] font-semibold leading-snug mb-1">
+                          <TutorialTopicIcon icon={video.topicIcon} className="w-3 h-3 shrink-0" />
+                          <span className="truncate">{video.badge}</span>
+                        </span>
+                        <p className="text-[13.5px] font-bold text-[#0f172a] group-hover:text-[#234978] truncate leading-snug">
+                          {video.shortTitle}
+                        </p>
+                        <p className="text-[11px] font-medium text-slate-500 line-clamp-2 leading-snug mt-0.5">
+                          {video.cardSubtitle}
+                        </p>
+                      </div>
+                      <p className="text-[10.5px] font-semibold text-slate-400 mt-1 tabular-nums">
+                        {video.durationLabel}
                       </p>
                     </div>
-                    <p className="text-[10.5px] font-semibold text-slate-400 mt-1 tabular-nums">
-                      {video.durationLabel}
-                    </p>
-                  </div>
-                </button>
-              ))}
-            </div>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>
