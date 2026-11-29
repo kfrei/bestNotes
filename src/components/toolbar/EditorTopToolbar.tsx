@@ -76,7 +76,6 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
     handleCopySelected,
     handleCutSelected,
     handleDownloadActiveNotebookPdf,
-    handleDownloadLivePdfHtml,
     handleDuplicateSelected,
     handleEqualSliceSelected,
     handleGroupSelected,
@@ -266,16 +265,6 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                       <Play className="w-3.5 h-3.5" />
                     )}
                     <span>Play / Stop Όλων</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => void handleDownloadLivePdfHtml()}
-                    className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#fdfbf7] hover:bg-[#efebe3] border border-[#dfd8cb] text-[#1b2a4a] text-xs font-semibold transition cursor-pointer"
-                    title="Λήψη αυτόνομου διαδραστικού αρχείου Live PDF (.live.html) που ανοίγει παντού χωρίς εργαλεία επεξεργασίας"
-                  >
-                    <Download className="w-3.5 h-3.5 text-[#234978]" />
-                    <span>Λήψη Live PDF (.html)</span>
                   </button>
 
                   <button

@@ -4,7 +4,7 @@ import { loadFirebase, type User } from './services/firebaseLazy';
 import { markSimLoopStopped } from './utils/perfTelemetry';
 import type { ActiveAngleEditor } from './utils/interactiveAngleTool';
 import type { LiveTvSenderEngine, LiveTvReceiverEngine } from './utils/liveTvSync';
-import { verifyDriveAccessToken, clearDriveFolderResolutionCache, exportNotebookToLivePdfHtml, DEFAULT_DRIVE_BASE_PATH, exportBestnotesFile, createBestnotesFileBlob, getCachedPdfPageDataUrl, getBestAvailablePdfPageDataUrl, ensurePdfPageDataUrl, type PdfQualityMode } from './utils/lazyPdfAndDrive';
+import { verifyDriveAccessToken, clearDriveFolderResolutionCache, DEFAULT_DRIVE_BASE_PATH, exportBestnotesFile, createBestnotesFileBlob, getCachedPdfPageDataUrl, getBestAvailablePdfPageDataUrl, ensurePdfPageDataUrl, type PdfQualityMode } from './utils/lazyPdfAndDrive';
 
 const LazyLandingPage = React.lazy(() =>
   import('./components/LandingPage').then((m) => ({ default: m.LandingPage }))
@@ -3925,34 +3925,6 @@ export default function App() {
   // ONLY for logged-in accounts that already have "Ο κύκλος του νερού" (NEVER for Guests or empty new accounts!)
   useEffect(() => runAppEffect_13({ allRemotePrimaryIdsRef, currentUser, deletedCloudNotebooks, hasCompletedInitialCloudLoadRef, hasLoadedIndexedDbRef, notebooks, notebooksRef, pushNotebookToCloudTracked, setNotebooks }), [notebooks, deletedCloudNotebooks, currentUser, cloudInitialLoaded, pushNotebookToCloudTracked]);
 
-  const handleDownloadLivePdfHtml = useCallback(async () => {
-    if (!canUseLiveBroadcast) {
-      setUpgradeModalContext({
-        reason: 'live_broadcast',
-        featureLabel: 'Live PDF',
-        currentValue: activePlan?.name || 'Επισκέπτης',
-        limitValue: 'PLUS / ULTRA',
-      });
-      return;
-    }
-    try {
-      showToast(`🎬 Δημιουργία Διαδραστικού Live PDF «${activeNotebook.title}.live.html»...`);
-      const blob = await exportNotebookToLivePdfHtml(activeNotebook);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      const safeTitle = (activeNotebook.title || 'Σημείωση').replace(/[\\/:*?"<>|]/g, '_').trim();
-      a.href = url;
-      a.download = `${safeTitle}.live.html`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.setTimeout(() => URL.revokeObjectURL(url), 5000);
-      showToast(`📥 Κατέβηκε το Διαδραστικό Live PDF «${safeTitle}.live.html»!`);
-    } catch (err: any) {
-      showToast(`❌ Σφάλμα εξαγωγής Live PDF: ${err?.message || 'Άγνωστο σφάλμα'}`);
-    }
-  }, [activeNotebook, activePlan?.name, canUseLiveBroadcast, showToast]);
-
   const handleShareNotebookPdf = useCallback(
     (...args: Parameters<ReturnType<typeof createHandleShareNotebookPdf>>) =>
       createHandleShareNotebookPdf({ activeNotebook, activePage, isSimulating, rulersByPageId, setPendingShareFile, setStatusBanner, showToast, simCanvasRef, simCircuitSwitchClosed, simFlowDirection, simShowDarkWireTrack, simShowElectrons })(...args),
@@ -7659,7 +7631,7 @@ export default function App() {
     handleConvertSelectedStrokesToPolygon, handleConvertTextToMath, handleCopySelected,
     handleCreate3DMoleculeFromTextBox, handleCreateMathGraphFromTextBox, handleCreateNewNoteTab,
     handleCutSelected, handleDeleteSingleNode, handleDownloadActiveNotebookPdf,
-    handleDownloadLivePdfHtml, handleDuplicateSelected, handleEqualSliceSelected,
+    handleDuplicateSelected, handleEqualSliceSelected,
     handleExportBestnotesFile, handleForceSimAction, handleGlobalLaserPointerDown,
     handleGlobalLaserPointerMove, handleGlobalLaserPointerUp, handleGroupSelected,
     handleInsertFromShapeLibrary, handleInsertPowerCaretInText, handleInsertSubscriptInText,
@@ -7821,7 +7793,6 @@ export default function App() {
             onZoomIn={() => zoomAroundViewportCenter(zoomRef.current * 1.18)}
             onPublishAndCopyLink={() => void handlePublishAndCopyLivePdfLink(activeNotebook)}
             onUnpublishLivePdf={() => void handleUnpublishLivePdfLink(activeNotebook)}
-            onDownloadLiveHtml={() => void handleDownloadLivePdfHtml()}
             onDownloadClassicPdf={() => void handleDownloadActiveNotebookPdf()}
             onExitTeacherPreview={exitTeacherLivePdfPreview}
           />

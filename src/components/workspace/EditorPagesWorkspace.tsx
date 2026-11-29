@@ -13,6 +13,8 @@ import { findAngleVertexAtPoint, isSameAngleEditor } from "../../utils/interacti
 import { getCachedKatex, loadKatex } from "../../utils/lazyKatex";
 import { saveNotebooksToLocalAndIdb } from "../../services/storage";
 import { validateAndCorrectChemicalEquation } from "../../utils/periodicTableData";
+import { LivePdfPageBadgeOverlay } from "../../features/livePdf/LivePdfPageBadgeOverlay";
+import { buildLivePdfShareUrl, isNotebookPublishedAsLivePdf } from "../../features/livePdf/livePdfCloudService";
 import type { Notebook, NotePage } from "../../types/note";
 
 export interface EditorPagesWorkspaceCtx {
@@ -64,6 +66,7 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
     duplicatePageAtIndex,
     editingCaretRange,
     editingTextId,
+    enterStudentLivePdfView,
     findSelectableObjectAtPagePoint,
     finishTextDrag,
     focusAndPlaceCaretInTextBox,
@@ -593,6 +596,17 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                         className="absolute inset-0 pointer-events-none z-30"
                       />
                     )}
+
+                    {/* Layer 1.5b: Live PDF Clickable Page-1 Badge (shown top-right on original file when published as Live PDF) */}
+                    {pageIdx === 0 &&
+                      !isLivePdfMode &&
+                      !isCleanProjectorMode &&
+                      isNotebookPublishedAsLivePdf(activeNotebook) && (
+                        <LivePdfPageBadgeOverlay
+                          liveUrl={buildLivePdfShareUrl(activeNotebook)}
+                          onClick={() => enterStudentLivePdfView(activeNotebook)}
+                        />
+                      )}
 
                     {/* Layer 1.6: AI Animated Images Overlay (Smart Sketch Animator + Gemini Omni 1.1 Flash Video) */}
                     {isCurrentActive &&

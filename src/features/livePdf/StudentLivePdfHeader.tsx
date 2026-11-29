@@ -2,7 +2,6 @@ import React from 'react';
 import {
   ChevronLeft,
   ChevronRight,
-  Download,
   FileText,
   Globe,
   Link2,
@@ -33,7 +32,6 @@ export interface StudentLivePdfHeaderProps {
   onZoomIn: () => void;
   onPublishAndCopyLink: () => void;
   onUnpublishLivePdf?: () => void;
-  onDownloadLiveHtml: () => void;
   onDownloadClassicPdf: () => void;
   onExitTeacherPreview: () => void;
 }
@@ -54,7 +52,6 @@ export const StudentLivePdfHeader: React.FC<StudentLivePdfHeaderProps> = ({
   onZoomIn,
   onPublishAndCopyLink,
   onUnpublishLivePdf,
-  onDownloadLiveHtml,
   onDownloadClassicPdf,
   onExitTeacherPreview,
 }) => {
@@ -193,16 +190,6 @@ export const StudentLivePdfHeader: React.FC<StudentLivePdfHeaderProps> = ({
               <Link2 className="w-3.5 h-3.5 text-sky-200 shrink-0" />
             )}
             <span>Αντιγραφή Link</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onDownloadLiveHtml}
-            className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#f3efe6] hover:bg-[#e8e2d5] border border-[#dfd8cb] text-[#1b2a4a] text-xs font-semibold transition cursor-pointer shrink-0"
-            title="Λήψη αυτόνομου διαδραστικού αρχείου .live.html για αποστολή χωρίς internet"
-          >
-            <Download className="w-3.5 h-3.5 text-[#234978]" />
-            <span>.html</span>
           </button>
 
           <button

@@ -88,13 +88,6 @@ export async function exportNotebookToPdfBlob(
   return m.exportNotebookToPdfBlob(...args);
 }
 
-export async function exportNotebookToLivePdfHtml(
-  ...args: Parameters<DrivePdfModule['exportNotebookToLivePdfHtml']>
-): ReturnType<DrivePdfModule['exportNotebookToLivePdfHtml']> {
-  const m = await loadDrivePdf();
-  return m.exportNotebookToLivePdfHtml(...args);
-}
-
 // --- GoodNotes & .bestnotes Parser ---
 
 export async function importGoodnotesFile(file: File): Promise<Notebook> {

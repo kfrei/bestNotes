@@ -29,6 +29,7 @@ import {
 } from './geometryAndAlgorithms';
 import { drawStickmanStroke } from '../data/stickFiguresSvg';
 import { drawStickman3DStroke } from '../data/stickFigures3D';
+import { buildLivePdfShareUrl, isNotebookPublishedAsLivePdf } from '../features/livePdf/livePdfCloudService';
 
 function getStrokeBounds(s: StrokeObject): { minX: number; maxX: number; minY: number; maxY: number } {
   let minX = Infinity,
@@ -4161,11 +4162,133 @@ function hasCanvasAnyVisiblePixels(srcCanvas: HTMLCanvasElement): boolean {
  * Renders all pages of a Notebook into a standard multi-page PDF-1.4 binary Blob (`application/pdf`).
  * Includes all live simulations (atoms, 3D molecules, circuits, springs, pendulums, force vectors) and the Ruler.
  */
+/**
+ * Draws the compact 2-line soft-green Liquid Glass "Ζωντανή Προσομοίωση / Πάτησε για εκκίνηση"
+ * button-tag (with monochrome globe, subtle shadow & white pointer hand) top-right on Page 1 of
+ * exported PDFs whenever the notebook has an active Live PDF link. Returns its logical bounding box.
+ */
+function drawLivePdfBadgeForPdf(
+  ctx: CanvasRenderingContext2D,
+  logicalW: number
+): { x: number; y: number; w: number; h: number } {
+  ctx.save();
+  const titleText = 'Ζωντανή Προσομοίωση';
+  const subText = 'Πάτησε για εκκίνηση';
+  ctx.font = '800 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  const titleW = ctx.measureText(titleText).width;
+  ctx.font = '600 9.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  const subW = ctx.measureText(subText).width;
+
+  const iconBoxSize = 24;
+  const padX = 10;
+  const gap = 8;
+  const rightExtra = 5;
+  const w = Math.ceil(padX + iconBoxSize + gap + Math.max(titleW, subW) + rightExtra + padX);
+  const h = 38;
+  const x = logicalW - w - 18;
+  const y = 16;
+
+  // Soft elevation shadow so it reads immediately as a clickable button inside PDF readers
+  ctx.save();
+  ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 3;
+  const bgGrad = ctx.createLinearGradient(x, y, x, y + h);
+  bgGrad.addColorStop(0, 'rgba(236, 253, 245, 0.97)');
+  bgGrad.addColorStop(1, 'rgba(209, 250, 229, 0.94)');
+  ctx.fillStyle = bgGrad;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 8);
+  ctx.fill();
+  ctx.restore();
+
+  // Crisp soft-green border + top Liquid Glass specular highlight
+  ctx.strokeStyle = 'rgba(110, 231, 183, 0.95)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 8);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x + 7, y + 1.2);
+  ctx.lineTo(x + w - 7, y + 1.2);
+  ctx.stroke();
+
+  // Left icon tile with monochrome emerald Globe
+  const ix = x + padX;
+  const iy = y + (h - iconBoxSize) / 2;
+  ctx.fillStyle = 'rgba(5, 150, 105, 0.12)';
+  ctx.strokeStyle = 'rgba(52, 211, 153, 0.48)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(ix, iy, iconBoxSize, iconBoxSize, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  const gcx = ix + iconBoxSize / 2;
+  const gcy = iy + iconBoxSize / 2;
+  const gr = 6.2;
+  ctx.strokeStyle = '#059669';
+  ctx.lineWidth = 1.35;
+  ctx.beginPath();
+  ctx.arc(gcx, gcy, gr, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(gcx, gcy, gr * 0.46, gr, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(gcx - gr, gcy);
+  ctx.lineTo(gcx + gr, gcy);
+  ctx.stroke();
+
+  // 2-line Greek label
+  const tx = ix + iconBoxSize + gap;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = '800 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  ctx.fillStyle = '#064e3b';
+  ctx.fillText(titleText, tx, y + h * 0.36);
+
+  ctx.font = '600 9.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  ctx.fillStyle = 'rgba(4, 120, 87, 0.88)';
+  ctx.fillText(subText, tx, y + h * 0.69);
+
+  // Crisp white pointer hand touching the bottom-right corner
+  ctx.save();
+  const handScale = 20 / 24;
+  ctx.translate(x + w - 14, y + h - 9);
+  ctx.scale(handScale, handScale);
+  ctx.shadowColor = 'rgba(15, 23, 42, 0.22)';
+  ctx.shadowBlur = 3;
+  ctx.shadowOffsetY = 1.5;
+  const handPath = new Path2D(
+    'M9 11V4.5a1.5 1.5 0 0 1 3 0V10m0-1.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v1.5m0-0.5a1.5 1.5 0 0 1 3 0v3.5c0 4-2.5 6.5-6.5 6.5H12c-2.6 0-4.4-1.3-5.8-3.4l-2.3-3.5a1.4 1.4 0 0 1 2.2-1.7L9 13.5V11z'
+  );
+  ctx.fillStyle = '#ffffff';
+  ctx.fill(handPath);
+  ctx.shadowColor = 'transparent';
+  ctx.strokeStyle = '#1b2a4a';
+  ctx.lineWidth = 1.8;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.stroke(handPath);
+  ctx.restore();
+
+  ctx.restore();
+  return { x, y, w, h };
+}
+
 export async function exportNotebookToPdfBlob(
   notebook: Notebook,
   options?: PdfExportOptions
 ): Promise<Blob> {
   await ensureNotebookFontsLoadedForPdf(notebook);
+
+  const hasPublishedLivePdf = isNotebookPublishedAsLivePdf(notebook);
+  const livePdfShareUrl = hasPublishedLivePdf ? buildLivePdfShareUrl(notebook) : null;
 
   const pageImages: {
     jpegBytes: Uint8Array;
@@ -4173,9 +4296,11 @@ export async function exportNotebookToPdfBlob(
     pixelH: number;
     ptW: number;
     ptH: number;
+    uriLink?: { rectPdf: [number, number, number, number]; url: string };
   }[] = [];
 
-  for (const page of notebook.pages) {
+  for (let pageIdx = 0; pageIdx < notebook.pages.length; pageIdx++) {
+    const page = notebook.pages[pageIdx];
     const logicalW = getPageLogicalWidth(page);
     const logicalH = getPageLogicalHeight(page);
     const canvas = document.createElement('canvas');
@@ -4266,6 +4391,12 @@ export async function exportNotebookToPdfBlob(
       }
     }
 
+    // Draw clickable "Ζωντανή Προσομοίωση" button-tag top-right on Page 1 when Live PDF is published
+    let pageBadgeBox: { x: number; y: number; w: number; h: number } | null = null;
+    if (pageIdx === 0 && livePdfShareUrl) {
+      pageBadgeBox = drawLivePdfBadgeForPdf(ctx, logicalW);
+    }
+
     // Use 0.75 JPEG quality (enables 4:2:0 chroma subsampling in browsers vs 4:4:4 at >0.90),
     // reducing exported PDF size by ~65-70% while keeping vector strokes & text sharp!
     const hasPhotos = Boolean(page.backgroundDataUrl || (page.images && page.images.length > 0));
@@ -4276,20 +4407,35 @@ export async function exportNotebookToPdfBlob(
     const ptShortA4 = 595.28;
     const isStandardA4Ratio =
       Math.abs(Math.max(logicalW, logicalH) / Math.max(1, Math.min(logicalW, logicalH)) - 1334 / 943) < 0.015;
+    const ptW = isLandscape
+      ? ptLong
+      : isStandardA4Ratio
+      ? ptShortA4
+      : Math.round(ptLong * (logicalW / Math.max(1, logicalH)) * 100) / 100;
+    const ptH = isLandscape
+      ? isStandardA4Ratio
+        ? ptShortA4
+        : Math.round(ptLong * (logicalH / Math.max(1, logicalW)) * 100) / 100
+      : ptLong;
+    const uriLink =
+      pageBadgeBox && livePdfShareUrl
+        ? {
+            rectPdf: [
+              pageBadgeBox.x * (ptW / logicalW),
+              ptH - (pageBadgeBox.y + pageBadgeBox.h + 8) * (ptH / logicalH),
+              (pageBadgeBox.x + pageBadgeBox.w + 6) * (ptW / logicalW),
+              ptH - pageBadgeBox.y * (ptH / logicalH),
+            ] as [number, number, number, number],
+            url: livePdfShareUrl,
+          }
+        : undefined;
     pageImages.push({
       jpegBytes,
       pixelW: canvas.width,
       pixelH: canvas.height,
-      ptW: isLandscape
-        ? ptLong
-        : isStandardA4Ratio
-        ? ptShortA4
-        : Math.round(ptLong * (logicalW / Math.max(1, logicalH)) * 100) / 100,
-      ptH: isLandscape
-        ? isStandardA4Ratio
-          ? ptShortA4
-          : Math.round(ptLong * (logicalH / Math.max(1, logicalW)) * 100) / 100
-        : ptLong,
+      ptW,
+      ptH,
+      uriLink,
     });
   }
 
@@ -4315,21 +4461,28 @@ export async function exportNotebookToPdfBlob(
   xrefOffsets[1] = offset;
   pushStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
 
-  // Object 2: Pages (kids are 3, 6, 9, ...)
-  const pageObjIds = pageImages.map((_, idx) => 3 + idx * 3);
+  // Pre-assign object IDs per page: Page, Content, Image, and optional URI Link Annotation
+  let nextObjId = 3;
+  const pageObjPlan = pageImages.map((pg) => {
+    const pageId = nextObjId++;
+    const contentId = nextObjId++;
+    const imgId = nextObjId++;
+    const annotId = pg.uriLink ? nextObjId++ : null;
+    return { pageId, contentId, imgId, annotId };
+  });
+
+  // Object 2: Pages
   xrefOffsets[2] = offset;
   pushStr(
-    `2 0 obj\n<< /Type /Pages /Count ${pageImages.length} /Kids [${pageObjIds
-      .map((id) => `${id} 0 R`)
+    `2 0 obj\n<< /Type /Pages /Count ${pageImages.length} /Kids [${pageObjPlan
+      .map((p) => `${p.pageId} 0 R`)
       .join(' ')}] >>\nendobj\n`
   );
 
-  // For each page: Page obj (3+3i), Content stream obj (4+3i), Image XObject (5+3i)
   pageImages.forEach((pg, idx) => {
-    const pageId = 3 + idx * 3;
-    const contentId = 4 + idx * 3;
-    const imgId = 5 + idx * 3;
+    const { pageId, contentId, imgId, annotId } = pageObjPlan[idx];
     const imgName = `/Im${idx + 1}`;
+    const annotsField = annotId ? ` /Annots [${annotId} 0 R]` : '';
 
     xrefOffsets[pageId] = offset;
     pushStr(
@@ -4337,7 +4490,7 @@ export async function exportNotebookToPdfBlob(
         2
       )} ${pg.ptH.toFixed(
         2
-      )}] /Resources << /XObject << ${imgName} ${imgId} 0 R >> >> /Contents ${contentId} 0 R >>\nendobj\n`
+      )}] /Resources << /XObject << ${imgName} ${imgId} 0 R >> >> /Contents ${contentId} 0 R${annotsField} >>\nendobj\n`
     );
 
     const contentStream = `q\n${pg.ptW.toFixed(2)} 0 0 ${pg.ptH.toFixed(
@@ -4355,6 +4508,19 @@ export async function exportNotebookToPdfBlob(
     );
     pushBytes(pg.jpegBytes);
     pushStr('\nendstream\nendobj\n');
+
+    if (annotId && pg.uriLink) {
+      const [rx1, ry1, rx2, ry2] = pg.uriLink.rectPdf;
+      const escapedUrl = pg.uriLink.url.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+      xrefOffsets[annotId] = offset;
+      pushStr(
+        `${annotId} 0 obj\n<< /Type /Annot /Subtype /Link /Rect [${rx1.toFixed(2)} ${ry1.toFixed(
+          2
+        )} ${rx2.toFixed(2)} ${ry2.toFixed(
+          2
+        )}] /Border [0 0 0] /A << /S /URI /URI (${escapedUrl}) >> >>\nendobj\n`
+      );
+    }
   });
 
   const xrefStart = offset;
@@ -4875,1370 +5041,5 @@ export async function syncNotebookPdfToGoogleDrive(
     webViewLink: primaryUploaded.webViewLink,
     folderWebViewLink: `https://drive.google.com/drive/folders/${targetFolderId}`,
   };
-}
-
-/**
- * Exports a Notebook as a standalone, self-contained Interactive "Live PDF" (.live.html) file.
- * Has zero editing/drawing tools, looks like a clean PDF reader, draws a subtle interactive
- * border ONLY around animated simulations with Play/Stop controls, and allows full interaction
- * with circuits (switch ON/OFF), pendulums (drag & drop), springs (drag & drop), force vectors
- * (angle drag, synthesis & analysis), and 2D/3D atoms & molecules.
- */
-export async function exportNotebookToLivePdfHtml(notebook: Notebook): Promise<Blob> {
-  await ensureNotebookFontsLoadedForPdf(notebook);
-  const pagesPayload: any[] = [];
-
-  for (const page of notebook.pages) {
-    const logicalW = getPageLogicalWidth(page);
-    const logicalH = getPageLogicalHeight(page);
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(logicalW * PDF_SCALE);
-    canvas.height = Math.round(logicalH * PDF_SCALE);
-    const ctx = canvas.getContext('2d')!;
-    ctx.scale(PDF_SCALE, PDF_SCALE);
-
-    const effectiveBgUrl =
-      page.backgroundDataUrl ||
-      (page.pdfPageNumber
-        ? await ensurePdfPageDataUrl(page.pdfSourceId || notebook.id, page.pdfPageNumber, 'full')
-        : null);
-
-    if (effectiveBgUrl) {
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, logicalW, logicalH);
-      const bgImg = await loadImageElement(effectiveBgUrl);
-      if (bgImg) {
-        ctx.drawImage(bgImg, 0, 0, logicalW, logicalH);
-      }
-    } else {
-      drawPaperTemplateForPdf(ctx, page.template, logicalW, logicalH, page.paperColor);
-    }
-
-    const visibleLayerIds = new Set(
-      (page.layers || []).filter((l) => l.visible).map((l) => l.id)
-    );
-
-    for (const im of page.images || []) {
-      if (visibleLayerIds.size > 0 && im.layerId && !visibleLayerIds.has(im.layerId)) continue;
-      const imgEl = await loadImageElement(im.dataUrl);
-      if (!imgEl) continue;
-      ctx.save();
-      if (im.rotation) {
-        const cx = im.x + im.width / 2;
-        const cy = im.y + im.height / 2;
-        ctx.translate(cx, cy);
-        ctx.rotate((im.rotation * Math.PI) / 180);
-        ctx.translate(-cx, -cy);
-      }
-      ctx.drawImage(imgEl, im.x, im.y, im.width, im.height);
-      ctx.restore();
-    }
-
-    // Collect stroke IDs that will be dynamically animated in the Live PDF player
-    // (pendulum rod/bob, oscillating spring/mass, and draggable force vectors)
-    const activeForceSim = getActiveForceSimForPdf(page, visibleLayerIds);
-    const validForceSims = activeForceSim ? [activeForceSim] : [];
-    const dynamicStrokeIds = new Set<string>();
-    for (const sp of page.springSims || []) {
-      if (sp.eqSpringStrokeId) dynamicStrokeIds.add(sp.eqSpringStrokeId);
-      if (sp.massStrokeId) dynamicStrokeIds.add(sp.massStrokeId);
-    }
-    for (const fs of validForceSims) {
-      if (fs.primaryStrokeId) dynamicStrokeIds.add(fs.primaryStrokeId);
-      if (fs.secondaryStrokeId) dynamicStrokeIds.add(fs.secondaryStrokeId);
-    }
-
-    for (const st of page.strokes || []) {
-      if (visibleLayerIds.size > 0 && st.layerId && !visibleLayerIds.has(st.layerId)) continue;
-      if (dynamicStrokeIds.has(st.id)) continue;
-      drawStrokeForPdf(ctx, st);
-    }
-
-    // Render static Ruler (Χάρακας) if visible on the page
-    // Skip circuits, forceSims and Hooke tables/graphs so they render 100% interactively in the standalone Live PDF player!
-    drawPageSimulationsSnapshotForPdf(ctx, page, undefined, true, true, true);
-    drawRulerAndPointersForPdf(ctx, page);
-
-    for (const tx of page.texts || []) {
-      if (visibleLayerIds.size > 0 && tx.layerId && !visibleLayerIds.has(tx.layerId)) continue;
-      await drawTextObjectForPdf(ctx, tx, page);
-    }
-
-    // Enrich atomSims with precomputed 2D element info & 3D molecule geometry for standalone player
-    const enrichedAtomSims = (page.atomSims || []).map((aSim) => {
-      const inferred = inferReactionFromCanvasAtoms((aSim.atoms || []).map((a) => a.z));
-      const rawEq =
-        aSim.userRawReactionText || aSim.reactionEquationText || inferred.equationDisplay;
-      const chemVal = validateAndCorrectChemicalEquation(rawEq, aSim.reactionEquationText);
-      const mol3D = get3DMoleculeModel(
-        aSim.activeReactionTerm || aSim.reactionEquationText || inferred.equationDisplay,
-        (aSim.atoms || []).map((a) => a.z),
-        aSim.selected3DMolId || aSim.activeReactionTerm
-      );
-      return {
-        ...aSim,
-        chemVal,
-        mol3D,
-        atomsMeta: (aSim.atoms || []).map((at) => {
-          const el = getPeriodicElementByZ(at.z);
-          return {
-            ...at,
-            symbol: el.symbol,
-            nameEl: el.nameEl,
-            massNum: el.a,
-            shells: el.shells,
-            rNuc: Math.max(13, Math.min(26, getNaturalNucleusRadiusPx(at.z))),
-            rOuter: at.outerRadiusPx || getNaturalOuterOrbitRadiusPx(at.z),
-          };
-        }),
-      };
-    });
-
-    // Precompute interactive Hooke's Law table & diagram layout for standalone .live.html player
-    const pageSpringSims = page.springSims || [];
-    const pageHookeSim = pageSpringSims.find(
-      (sm) => Boolean(sm.showHookeCanvasTable) || Boolean(sm.graphs?.hooke?.visible)
-    );
-    let hookeLiveData: any = null;
-    if (pageHookeSim) {
-      const oneMmPx = 4.6;
-      const getSpringLenPx = (sp: StrokeObject): number => {
-        if (sp.points.length >= 4) {
-          const sTerm = {
-            x: (sp.points[0].x + sp.points[3].x) / 2,
-            y: (sp.points[0].y + sp.points[3].y) / 2,
-          };
-          const eTerm = {
-            x: (sp.points[1].x + sp.points[2].x) / 2,
-            y: (sp.points[1].y + sp.points[2].y) / 2,
-          };
-          return Math.max(8, Math.hypot(eTerm.x - sTerm.x, eTerm.y - sTerm.y));
-        }
-        if (sp.points.length >= 2) {
-          const p0 = sp.points[0];
-          const p1 = sp.points[sp.points.length - 1];
-          return Math.max(8, Math.hypot(p1.x - p0.x, p1.y - p0.y));
-        }
-        return 92;
-      };
-      const getChainCnt = (rootWeightId: string): number => {
-        const visited = new Set<string>();
-        const queue = [rootWeightId];
-        while (queue.length > 0) {
-          const currId = queue.shift()!;
-          if (visited.has(currId)) continue;
-          const st = (page.strokes || []).find((s) => s.id === currId);
-          if (!st) continue;
-          visited.add(currId);
-          for (const s of page.strokes || []) {
-            if (s.attachedToWeightId === currId && !visited.has(s.id)) queue.push(s.id);
-          }
-        }
-        return visited.size;
-      };
-      const plottedSet = new Set<number>(pageHookeSim.hookePlottedWeights || []);
-      for (const sm of pageSpringSims) {
-        for (const pw of sm.hookePlottedWeights || []) plottedSet.add(pw);
-      }
-      const byW = new Map<number, { weightsCount: number; forceN: number; deltaLMm: number; plotted: boolean }>();
-      const allSpr = (page.strokes || []).filter((s) => s.shapeType === 'spring');
-      for (const sp of allSpr) {
-        const ptr = (page.strokes || []).find((s) => s.attachedToSpringId === sp.id && s.points.length >= 2);
-        if (!ptr) continue;
-        const spLen = getSpringLenPx(sp);
-        const sm = pageSpringSims.find((m) => m.eqSpringStrokeId === sp.id);
-        if (sm) {
-          const cnt = getChainCnt(sm.massStrokeId);
-          const dlMm = Math.round(Math.abs(spLen - sm.naturalLengthPx) / oneMmPx);
-          byW.set(cnt, { weightsCount: cnt, forceN: cnt * 1.0, deltaLMm: dlMm, plotted: plottedSet.has(cnt) });
-        } else {
-          byW.set(0, { weightsCount: 0, forceN: 0, deltaLMm: 0, plotted: plottedSet.has(0) });
-        }
-      }
-      const rows = Array.from(byW.values()).sort((a, b) => a.weightsCount - b.weightsCount || a.deltaLMm - b.deltaLMm);
-      const eqSp = (page.strokes || []).find((s) => s.id === pageHookeSim.eqSpringStrokeId) || allSpr[0];
-      const eqB = eqSp ? getStrokeBounds(eqSp) : { minX: 200, maxX: 260, minY: 80, maxY: 260 };
-      const hCfg = pageHookeSim.graphs?.hooke || { visible: false };
-      const defaultHookeW = 248;
-      const hW = Math.max(160, Math.min(520, hCfg.width || defaultHookeW));
-      const uiScale = Math.max(0.66, Math.min(1.24, hW / defaultHookeW));
-      const hPlotH = Math.max(70, Math.min(280, (hCfg.height || 62) * 2));
-      const defaultX = Math.min(Math.max(20, eqB.maxX + 56), logicalW - hW - 14);
-      const defaultY = Math.max(48, eqB.minY + 8);
-      const rawHx = hCfg.customMoved && hCfg.x !== undefined ? hCfg.x : defaultX;
-      const hx = Math.max(8, Math.min(logicalW - hW - 14, rawHx));
-      const hy = hCfg.customMoved && hCfg.y !== undefined ? hCfg.y : defaultY;
-      const lineDrawn =
-        Boolean(pageHookeSim.hookeLineDrawn) || pageSpringSims.some((sm) => Boolean(sm.hookeLineDrawn));
-      hookeLiveData = {
-        hx,
-        hy,
-        hW,
-        hPlotH,
-        uiScale,
-        showTable: Boolean(pageHookeSim.showHookeCanvasTable),
-        showDiagram: Boolean(pageHookeSim.graphs?.hooke?.visible),
-        lineDrawn,
-        initialLineDrawn: lineDrawn,
-        rows,
-        initialPlotted: rows.filter((r) => r.plotted).map((r) => r.weightsCount),
-        isDarkGrid: isDarkPaperColor(getEffectivePaperColor(page)),
-      };
-    }
-
-    // Precompute Kirchhoff MNA continuous particleChains for each circuitSim so .live.html charge flow
-    // follows the exact physical direction (e⁻: − → +, Conventional I: + → −) seamlessly around every corner!
-    const enrichedCircuitSims = (page.circuitSims || []).map((cSim) => {
-      const idSet = new Set(cSim.strokeIds || []);
-      const clusterStrokes = (page.strokes || []).filter(
-        (s) =>
-          (visibleLayerIds.size === 0 || !s.layerId || visibleLayerIds.has(s.layerId)) &&
-          idSet.has(s.id)
-      );
-      const solved = analyzeCircuitForSimulation(clusterStrokes, true);
-      const particleChains = buildParticleChainsForPdf(solved);
-      return {
-        ...cSim,
-        particleChains,
-      };
-    });
-
-    pagesPayload.push({
-      id: page.id,
-      title: page.title,
-      width: logicalW,
-      height: logicalH,
-      bgDataUrl: canvas.toDataURL('image/jpeg', 0.75),
-      strokes: page.strokes || [],
-      circuitSims: enrichedCircuitSims,
-      springSims: page.springSims || [],
-      hookeData: hookeLiveData,
-      forceSims: validForceSims,
-      atomSims: enrichedAtomSims,
-    });
-  }
-
-  const safeDocTitle = (notebook.title || 'ExplainBoards Live PDF')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-
-  const html = `<!DOCTYPE html>
-<html lang="el">
-<head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>${safeDocTitle} — Live PDF (Διαδραστικές Προσομοιώσεις)</title>
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
-  body { background: #eef1f5; color: #1b2a4a; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; min-height: 100vh; display: flex; flex-direction: column; }
-  header { position: sticky; top: 0; z-index: 50; background: #1b2a4a; color: #fff; border-bottom: 1px solid rgba(255,255,255,0.15); padding: 8px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; box-shadow: 0 2px 10px rgba(15,23,42,0.18); }
-  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-  .badge-live { background: #059669; color: #fff; font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 5px; letter-spacing: 0.05em; text-transform: uppercase; display: inline-flex; align-items: center; gap: 5px; }
-  .doc-title { font-size: 13.5px; font-weight: 700; color: #ffffff; }
-  .controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .btn { background: #263961; border: 1px solid rgba(255,255,255,0.15); color: #e0f2fe; font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: all 0.15s; }
-  .btn:hover { background: #31487a; color: #fff; }
-  .zoom-pill { display: inline-flex; align-items: center; gap: 4px; background: #263961; border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 2px 6px; }
-  .zoom-btn { background: transparent; border: none; color: #e0f2fe; font-size: 13px; font-weight: 700; padding: 2px 6px; border-radius: 5px; cursor: pointer; }
-  .zoom-btn:hover { background: rgba(255,255,255,0.12); color: #fff; }
-  main { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 22px 12px 48px; gap: 24px; overflow: auto; }
-  .page-wrap { position: relative; background: #fff; border-radius: 8px; box-shadow: 0 12px 32px rgba(15,23,42,0.16); overflow: hidden; transform-origin: top center; }
-  .page-bg { display: block; width: 100%; height: 100%; pointer-events: none; }
-  .sim-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: default; }
-  @media print {
-    header { display: none !important; }
-    body { background: #fff; }
-    main { padding: 0; gap: 0; }
-    .page-wrap { box-shadow: none; border-radius: 0; page-break-after: always; }
-  }
-</style>
-</head>
-<body>
-<header>
-  <div class="brand">
-    <span class="badge-live">
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
-      LIVE PDF
-    </span>
-    <span class="doc-title">${safeDocTitle}</span>
-  </div>
-  <div class="controls">
-    <div class="zoom-pill">
-      <button class="zoom-btn" onclick="changeZoom(-0.12)" title="Σμίκρυνση">−</button>
-      <span id="zoomLabel" style="font-size:11.5px;font-weight:700;min-width:40px;text-align:center;color:#fff;cursor:pointer;" onclick="changeZoom(1 - currentZoom)" title="Επαναφορά 100%">100%</span>
-      <button class="zoom-btn" onclick="changeZoom(0.12)" title="Μεγέθυνση">+</button>
-    </div>
-    <button class="btn" onclick="window.print()" title="Εκτύπωση / Αποθήκευση PDF">Εκτύπωση / PDF</button>
-  </div>
-</header>
-<main id="pagesContainer"></main>
-<script>
-const PAGES = ${JSON.stringify(pagesPayload)};
-let globalPlaying = true;
-let currentZoom = 1;
-
-function changeZoom(delta) {
-  currentZoom = Math.max(0.5, Math.min(1.8, Math.round((currentZoom + delta) * 100) / 100));
-  document.getElementById('zoomLabel').textContent = Math.round(currentZoom * 100) + '%';
-  document.querySelectorAll('.page-wrap').forEach((el, idx) => {
-    const pg = PAGES[idx];
-    el.style.width = (pg.width * currentZoom) + 'px';
-    el.style.height = (pg.height * currentZoom) + 'px';
-  });
-}
-
-const container = document.getElementById('pagesContainer');
-const pageStates = PAGES.map((pg, pIdx) => {
-  const wrap = document.createElement('div');
-  wrap.className = 'page-wrap';
-  wrap.style.width = pg.width + 'px';
-  wrap.style.height = pg.height + 'px';
-
-  const img = document.createElement('img');
-  img.className = 'page-bg';
-  img.src = pg.bgDataUrl;
-  wrap.appendChild(img);
-
-  const cv = document.createElement('canvas');
-  cv.className = 'sim-canvas';
-  cv.width = pg.width * 2;
-  cv.height = pg.height * 2;
-  wrap.appendChild(cv);
-  container.appendChild(wrap);
-
-  // Per-simulation interactive state
-  const circuits = (pg.circuitSims || []).map((c) => ({
-    ...c,
-    playing: true,
-    switchClosed: typeof c.switchClosed === 'boolean' ? c.switchClosed : false,
-    showElectrons: typeof c.showElectrons === 'boolean' ? c.showElectrons : true,
-    flowDirection: c.flowDirection || 'electrons',
-  }));
-  const springs = (pg.springSims || []).map((s) => ({
-    ...s,
-    playing: false,
-    dispPx: 0,
-    velPx: 0,
-  }));
-  const forces = (pg.forceSims || []).map((f) => ({
-    ...f,
-    playing: !f.isPaused,
-    angleRad: f.pendulumAngleRad ?? Math.PI / 5,
-    angVel: 0,
-    showDecomp: true,
-    showRes: true,
-    fxPx: (f.fxUnits ?? 8) * 23,
-    fyPx: -(f.fyUnits ?? 6) * 23,
-    f1xPx: (f.f1xUnits ?? 8) * 23,
-    f1yPx: -(f.f1yUnits ?? 0) * 23,
-    f2xPx: (f.f2xUnits ?? 0) * 23,
-    f2yPx: -(f.f2yUnits ?? 6) * 23,
-  }));
-  const atoms = (pg.atomSims || []).map((a) => ({
-    ...a,
-    playing: a.isRotating !== false,
-    yawOffset: 0,
-    rot3DYaw: a.rot3DYaw ?? 0.42,
-    rot3DPitch: a.rot3DPitch ?? 0.24,
-    show3DMolecule: Boolean(a.show3DMolecule),
-    showChargeCloud: a.showChargeCloud !== false,
-  }));
-
-  const hooke = pg.hookeData
-    ? {
-        ...pg.hookeData,
-        rows: (pg.hookeData.rows || []).map((r) => ({ ...r })),
-        pulseTarget: null,
-      }
-    : null;
-
-  return { pg, cv, ctx: cv.getContext('2d'), circuits, springs, hooke, forces, atoms, hitButtons: [], dragTarget: null };
-});
-
-function drawSimBorderAndHeader(ctx, x, y, w, h, title, isPlaying, simRef, hitButtons, extraBtns, hidePlayBtn) {
-  ctx.save();
-  ctx.strokeStyle = isPlaying ? 'rgba(14, 165, 233, 0.78)' : 'rgba(148, 163, 184, 0.65)';
-  ctx.lineWidth = 1.8;
-  ctx.setLineDash([7, 5]);
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, 14);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  // Fieldset-style legend title seated cleanly in a gap of the top dashed border (clearly non-button, accent-free Greek uppercase)
-  const legendText = title
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLocaleUpperCase('el-GR');
-  ctx.font = '800 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-  const legendW = ctx.measureText(legendText).width + 14;
-  const legendX = x + 12;
-  ctx.clearRect(legendX - 2, y - 4, legendW + 4, 8);
-  ctx.fillStyle = 'rgba(253, 251, 247, 0.92)';
-  ctx.fillRect(legendX, y - 9, legendW, 18);
-  ctx.fillStyle = '#475569';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(legendText, legendX + 7, y);
-  ctx.font = '700 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-
-  const drawUniformBtn = (bx, bw, label, bg, border, textCol) => {
-    ctx.fillStyle = bg;
-    ctx.beginPath();
-    ctx.roundRect(bx, y - 12, bw, 22, 7);
-    ctx.fill();
-    ctx.strokeStyle = border;
-    ctx.lineWidth = 1.1;
-    ctx.stroke();
-    ctx.fillStyle = textCol;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(label, bx + bw / 2, y - 1);
-  };
-
-  let curRightX = x + w - 8;
-  if (!hidePlayBtn) {
-    const playLabel = isPlaying ? '⏸ Stop' : '▶ Play';
-    const playW = ctx.measureText(playLabel).width + 18;
-    curRightX -= playW;
-    drawUniformBtn(
-      curRightX,
-      playW,
-      playLabel,
-      isPlaying ? '#234978' : '#f3efe6',
-      isPlaying ? '#1b2a4a' : '#cfc6b4',
-      isPlaying ? '#ffffff' : '#1b2a4a'
-    );
-    hitButtons.push({ x1: curRightX, y1: y - 13, x2: curRightX + playW, y2: y + 11, onClick: () => { simRef.playing = !simRef.playing; } });
-    curRightX -= 6;
-  }
-
-  for (const eb of (extraBtns || [])) {
-    const bw = ctx.measureText(eb.label).width + 18;
-    curRightX -= bw;
-    drawUniformBtn(
-      curRightX,
-      bw,
-      eb.label,
-      eb.bg || (eb.active ? '#234978' : '#f3efe6'),
-      eb.border || (eb.active ? '#1b2a4a' : '#cfc6b4'),
-      eb.textColor || (eb.active ? '#ffffff' : '#1b2a4a')
-    );
-    if (!eb.disabled && typeof eb.onClick === 'function') {
-      hitButtons.push({ x1: curRightX, y1: y - 13, x2: curRightX + bw, y2: y + 11, onClick: eb.onClick });
-    }
-    curRightX -= 6;
-  }
-  ctx.restore();
-}
-
-function drawArrow(ctx, x1, y1, x2, y2, color, width, label) {
-  const ang = Math.atan2(y2 - y1, x2 - x1);
-  const head = 11;
-  ctx.save();
-  ctx.strokeStyle = color;
-  ctx.fillStyle = color;
-  ctx.lineWidth = width;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(x1, y1);
-  ctx.lineTo(x2, y2);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(x2, y2);
-  ctx.lineTo(x2 - head * Math.cos(ang - Math.PI / 6), y2 - head * Math.sin(ang - Math.PI / 6));
-  ctx.lineTo(x2 - head * Math.cos(ang + Math.PI / 6), y2 - head * Math.sin(ang + Math.PI / 6));
-  ctx.closePath();
-  ctx.fill();
-  if (label) {
-    ctx.font = 'bold 12px -apple-system, sans-serif';
-    ctx.fillText(label, x2 + 12 * Math.cos(ang), y2 + 12 * Math.sin(ang));
-  }
-  ctx.restore();
-}
-
-let lastNow = performance.now();
-function tick(now) {
-  const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
-  lastNow = now;
-
-  pageStates.forEach((st) => {
-    const ctx = st.ctx;
-    const w = st.pg.width;
-    const h = st.pg.height;
-    ctx.save();
-    ctx.setTransform(2, 0, 0, 2, 0, 0);
-    ctx.clearRect(0, 0, w, h);
-    st.hitButtons = [];
-
-    // 1. CIRCUITS
-    st.circuits.forEach((cSim) => {
-      const idSet = new Set(cSim.strokeIds || []);
-      const simStrokes = (st.pg.strokes || []).filter((s) => idSet.has(s.id));
-      if (simStrokes.length === 0) return;
-      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-      simStrokes.forEach((s) => (s.points || []).forEach((p) => {
-        if (p.x < minX) minX = p.x;
-        if (p.x > maxX) maxX = p.x;
-        if (p.y < minY) minY = p.y;
-        if (p.y > maxY) maxY = p.y;
-      }));
-      if (!Number.isFinite(minX)) return;
-      const isAct = globalPlaying && cSim.playing && cSim.switchClosed;
-      const flowDisabled = !cSim.switchClosed;
-      const flowOn = !flowDisabled && cSim.showElectrons;
-      const flowLabel = !flowOn
-        ? 'Φορτία OFF'
-        : cSim.flowDirection === 'electrons'
-        ? 'e⁻ Ηλεκτρόνια'
-        : 'Συμβατική Φορά';
-      drawSimBorderAndHeader(
-        ctx,
-        minX - 24,
-        minY - 24,
-        maxX - minX + 48,
-        maxY - minY + 48,
-        '⚡ Κύκλωμα',
-        isAct,
-        cSim,
-        st.hitButtons,
-        [
-          {
-            label: cSim.switchClosed ? 'Διακόπτης ON' : 'Διακόπτης OFF',
-            active: cSim.switchClosed,
-            bg: cSim.switchClosed ? '#234978' : '#f3efe6',
-            border: cSim.switchClosed ? '#1b2a4a' : '#cfc6b4',
-            textColor: cSim.switchClosed ? '#ffffff' : '#1b2a4a',
-            onClick: () => { cSim.switchClosed = !cSim.switchClosed; }
-          },
-          {
-            label: flowLabel,
-            disabled: flowDisabled,
-            bg: flowDisabled ? '#eceef1' : !flowOn ? '#f3efe6' : cSim.flowDirection === 'electrons' ? '#15803d' : '#0284c7',
-            border: flowDisabled ? '#d4d8de' : !flowOn ? '#cfc6b4' : cSim.flowDirection === 'electrons' ? '#166534' : '#0369a1',
-            textColor: flowDisabled ? '#94a3b8' : flowOn ? '#ffffff' : '#1b2a4a',
-            onClick: () => {
-              if (!cSim.switchClosed) return;
-              if (cSim.showElectrons && cSim.flowDirection === 'electrons') {
-                cSim.flowDirection = 'conventional';
-              } else if (cSim.showElectrons && cSim.flowDirection === 'conventional') {
-                cSim.showElectrons = false;
-                cSim.flowDirection = 'electrons';
-              } else {
-                cSim.showElectrons = true;
-                cSim.flowDirection = 'electrons';
-              }
-            }
-          }
-        ],
-        true
-      );
-
-      if (cSim.switchClosed) {
-        // Group all sub-strokes of each pictorial bulb (glass, filament, screw, leads) by groupId so each bulb renders ONE clean halo & rays!
-        const bulbGroups = new Map();
-        simStrokes.forEach((s) => {
-          if (s.shapeType === 'bulb' && s.points.length >= 2) {
-            const gKey = s.groupId || s.id;
-            let box = bulbGroups.get(gKey);
-            if (!box) {
-              box = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
-              bulbGroups.set(gKey, box);
-            }
-            s.points.forEach((p) => {
-              if (p.x < box.minX) box.minX = p.x;
-              if (p.x > box.maxX) box.maxX = p.x;
-              if (p.y < box.minY) box.minY = p.y;
-              if (p.y > box.maxY) box.maxY = p.y;
-            });
-          }
-        });
-
-        // Draw charge carriers along Kirchhoff MNA continuous particleChains (1:1 with online Live PDF!)
-        if (cSim.showElectrons && cSim.particleChains && cSim.particleChains.length > 0) {
-          const isConv = cSim.flowDirection === 'conventional';
-          const dirSign = isConv ? 1 : -1;
-          ctx.save();
-          ctx.fillStyle = isConv ? '#0284c7' : '#16a34a';
-          ctx.strokeStyle = isConv ? '#7dd3fc' : '#86efac';
-          ctx.lineWidth = 1;
-          cSim.particleChains.forEach((chain) => {
-            const subSegs = chain.subSegs || [];
-            const cumEffDist = chain.cumEffDist || [];
-            const count = chain.count || 0;
-            const stepDist = chain.stepDist || 28;
-            if (subSegs.length === 0 || count <= 0) return;
-            const speedPxPerSec = 52 * Math.max(0.4, chain.avgSpeed || 1);
-            const rawShift = isAct ? ((now * 0.001 * speedPxPerSec * dirSign) % stepDist) : stepDist * 0.35;
-            const offset = ((rawShift % stepDist) + stepDist) % stepDist;
-            let subIdx = 0;
-            for (let k = 0; k < count; k++) {
-              const d = offset + k * stepDist;
-              while (subIdx < subSegs.length - 1 && cumEffDist[subIdx + 1] < d) {
-                subIdx++;
-              }
-              const ss = subSegs[subIdx];
-              const segLenSub = Math.max(0.0001, ss.effLen);
-              const tSub = Math.max(0, Math.min(1, (d - cumEffDist[subIdx]) / segLenSub));
-              const ex = ss.x1 + tSub * (ss.x2 - ss.x1);
-              const ey = ss.y1 + tSub * (ss.y2 - ss.y1);
-              ctx.beginPath();
-              ctx.arc(ex, ey, 4.4, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.stroke();
-            }
-          });
-          ctx.restore();
-        }
-
-        bulbGroups.forEach((box) => {
-          if (!Number.isFinite(box.minX)) return;
-          const bw = Math.max(24, box.maxX - box.minX);
-          const bh = Math.max(24, box.maxY - box.minY);
-          const cx = (box.minX + box.maxX) / 2;
-          const cy = box.minY + bh * 0.35;
-          const glassR = Math.max(16, Math.min(34, Math.min(bw, bh) * 0.36));
-          const glowR = glassR * 1.95;
-          const grad = ctx.createRadialGradient(cx, cy, glassR * 0.15, cx, cy, glowR);
-          grad.addColorStop(0, 'rgba(254, 240, 138, 0.72)');
-          grad.addColorStop(0.5, 'rgba(250, 204, 21, 0.32)');
-          grad.addColorStop(1, 'rgba(250, 204, 21, 0)');
-          ctx.fillStyle = grad;
-          ctx.beginPath();
-          ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.save();
-          ctx.strokeStyle = 'rgba(245, 158, 11, 0.78)';
-          ctx.lineWidth = 2.2;
-          ctx.lineCap = 'round';
-          const innerR = glassR + 5;
-          const outerR = innerR + 11;
-          for (let r = 0; r < 7; r++) {
-            const ang = -Math.PI * 0.92 + (r / 6) * (Math.PI * 0.84);
-            ctx.beginPath();
-            ctx.moveTo(cx + Math.cos(ang) * innerR, cy + Math.sin(ang) * innerR);
-            ctx.lineTo(cx + Math.cos(ang) * outerR, cy + Math.sin(ang) * outerR);
-            ctx.stroke();
-          }
-          ctx.restore();
-        });
-      }
-    });
-
-    // 2. SPRINGS & HOOKE'S LAW (Unified clean fieldset frame + Reset + Stop-to-equilibrium + Interactive Hooke Table & Diagram!)
-    if (st.springs.length > 0) {
-      let sMinX = Infinity, sMaxX = -Infinity, sMinY = Infinity, sMaxY = -Infinity;
-      const springAndWeightStrokes = (st.pg.strokes || []).filter(
-        (s) => s.shapeType === 'spring' || s.shapeType === 'hooked-weight'
-      );
-      const springStrokeCount = springAndWeightStrokes.filter((s) => s.shapeType === 'spring').length;
-      springAndWeightStrokes.forEach((s) =>
-        (s.points || []).forEach((p) => {
-          if (p.x < sMinX) sMinX = p.x;
-          if (p.x > sMaxX) sMaxX = p.x;
-          if (p.y < sMinY) sMinY = p.y;
-          if (p.y > sMaxY) sMaxY = p.y;
-        })
-      );
-      const anySpringPlaying = st.springs.some((sp) => sp.playing);
-      if (Number.isFinite(sMinX)) {
-        const rawBw = sMaxX - sMinX + 48;
-        const bw = Math.max(280, rawBw);
-        const bx = sMinX - 24 - Math.max(0, (bw - rawBw) / 2);
-        const by = Math.max(20, sMinY - 22);
-        const bh = Math.max(180, sMaxY - sMinY + 52);
-        const isHookeMulti = springStrokeCount > 1 || Boolean(st.hooke);
-        const springBtns = isHookeMulti
-          ? [
-              {
-                label: '↺ Επαναφορά',
-                active: false,
-                bg: '#f3efe6',
-                border: '#cfc6b4',
-                textColor: '#1b2a4a',
-                onClick: () => {
-                  st.springs.forEach((sp) => { sp.playing = false; sp.dispPx = 0; sp.velPx = 0; });
-                  if (st.hooke) {
-                    const initSet = new Set(st.hooke.initialPlotted || []);
-                    st.hooke.rows.forEach((r) => { r.plotted = initSet.has(r.weightsCount); });
-                    st.hooke.lineDrawn = Boolean(st.hooke.initialLineDrawn);
-                    st.hooke.pulseTarget = null;
-                  }
-                }
-              }
-            ]
-          : [
-              {
-                label: anySpringPlaying ? '⏸ Stop' : '▶ Play',
-                active: anySpringPlaying,
-                bg: anySpringPlaying ? '#234978' : '#f3efe6',
-                border: anySpringPlaying ? '#1b2a4a' : '#cfc6b4',
-                textColor: anySpringPlaying ? '#ffffff' : '#1b2a4a',
-                onClick: () => {
-                  if (anySpringPlaying) {
-                    st.springs.forEach((sp) => { sp.playing = false; sp.dispPx = 0; sp.velPx = 0; });
-                  } else {
-                    st.springs.forEach((sp) => {
-                      sp.playing = true;
-                      if (Math.abs(sp.dispPx) < 4) sp.dispPx = (sp.amplitudePx || 50) * 0.7;
-                    });
-                  }
-                }
-              },
-              {
-                label: '↺ Επαναφορά',
-                active: false,
-                bg: '#f3efe6',
-                border: '#cfc6b4',
-                textColor: '#1b2a4a',
-                onClick: () => {
-                  st.springs.forEach((sp) => { sp.playing = false; sp.dispPx = 0; sp.velPx = 0; });
-                }
-              }
-            ];
-        drawSimBorderAndHeader(
-          ctx,
-          bx,
-          by,
-          bw,
-          bh,
-          isHookeMulti ? '🌀 Νόμος Hooke' : '🌀 Ελατήριο',
-          globalPlaying && anySpringPlaying,
-          st.springs[0],
-          st.hitButtons,
-          springBtns,
-          true
-        );
-      }
-    }
-
-    st.springs.forEach((spSim) => {
-      const spStroke = (st.pg.strokes || []).find((s) => s.id === spSim.eqSpringStrokeId);
-      if (!spStroke || spStroke.points.length < 2) return;
-      const pTop = spStroke.points[0];
-      const pBot = spStroke.points[1] || { x: pTop.x, y: pTop.y + 140 };
-      const eqLen = Math.hypot(pBot.x - pTop.x, pBot.y - pTop.y) || 140;
-      const isAct = globalPlaying && spSim.playing && (!st.dragTarget || st.dragTarget.sim !== spSim);
-      if (isAct) {
-        const omega = 2.6 * Math.sqrt((spSim.stiffness || 1) / Math.max(0.2, spSim.mass || 1));
-        const acc = -omega * omega * spSim.dispPx;
-        spSim.velPx += acc * dt;
-        spSim.dispPx += spSim.velPx * dt;
-      }
-      const curEndY = pTop.y + eqLen + spSim.dispPx;
-      // Draw spring coils
-      ctx.save();
-      ctx.strokeStyle = spStroke.color || '#2563eb';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.moveTo(pTop.x, pTop.y);
-      const coils = 9;
-      for (let i = 1; i <= coils * 2; i++) {
-        const ty = pTop.y + ((curEndY - 22 - pTop.y) * i) / (coils * 2 + 1);
-        const tx = pTop.x + (i % 2 === 0 ? -14 : 14);
-        ctx.lineTo(tx, ty);
-      }
-      ctx.lineTo(pTop.x, curEndY - 18);
-      ctx.stroke();
-      // Draw hanging mass block
-      ctx.fillStyle = '#dbeafe';
-      ctx.strokeStyle = '#1d4ed8';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(pTop.x - 22, curEndY - 18, 44, 36, 6);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-      spSim._massCenter = { x: pTop.x, y: curEndY, eqY: pTop.y + eqLen };
-    });
-
-    // 2B. INTERACTIVE HOOKE'S LAW TABLE & DIAGRAM (F_ελ – Δl)
-    if (st.hooke && (st.hooke.showTable || st.hooke.showDiagram)) {
-      const hk = st.hooke;
-      const { hx, hy, hW, hPlotH, uiScale, isDarkGrid } = hk;
-      const axisInk = isDarkGrid ? '#f8fafc' : '#0f172a';
-      let diagramTopY = hy;
-
-      if (hk.showTable) {
-        const rowH = Math.max(16, Math.round(20 * uiScale));
-        const headerH = Math.max(18, Math.round(22 * uiScale));
-        const displayRows = hk.rows || [];
-        const tblW = hW;
-        const tblH = headerH + Math.max(1, displayRows.length) * rowH + 5;
-        diagramTopY = hy + tblH + Math.round(20 * uiScale);
-
-        ctx.save();
-        ctx.fillStyle = isDarkGrid ? 'rgba(15, 23, 42, 0.93)' : 'rgba(255, 255, 255, 0.95)';
-        ctx.strokeStyle = isDarkGrid ? '#334155' : '#cbd5e1';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.roundRect(hx, hy, tblW, tblH, 8);
-        ctx.fill();
-        ctx.stroke();
-
-        const colX = [
-          hx + tblW * 0.12,
-          hx + tblW * 0.34,
-          hx + tblW * 0.56,
-          hx + tblW * 0.77,
-          hx + tblW * 0.92,
-        ];
-        ctx.font = 'bold ' + Math.max(8, Math.round(9.5 * uiScale)) + 'px system-ui, -apple-system, sans-serif';
-        ctx.fillStyle = isDarkGrid ? '#94a3b8' : '#1b2a4a';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('Βάρη', colX[0], hy + headerH / 2 + 1);
-        ctx.fillText('m (kg)', colX[1], hy + headerH / 2 + 1);
-        ctx.fillText('W=Fελ(N)', colX[2], hy + headerH / 2 + 1);
-        ctx.fillText('Δl (cm)', colX[3], hy + headerH / 2 + 1);
-        ctx.beginPath();
-        ctx.arc(colX[4], hy + headerH / 2 + 1, Math.max(3.5, 4.2 * uiScale), 0, Math.PI * 2);
-        ctx.fillStyle = '#0284c7';
-        ctx.fill();
-
-        const rowsStartY = hy + headerH;
-        displayRows.forEach((r, rIdx) => {
-          const ry = rowsStartY + rIdx * rowH;
-          const isPulsing = Boolean(
-            hk.pulseTarget && hk.pulseTarget.weightsCount === r.weightsCount && now - hk.pulseTarget.startMs < 2400
-          );
-          if (isPulsing) {
-            ctx.fillStyle = isDarkGrid ? 'rgba(245, 158, 11, 0.34)' : 'rgba(254, 243, 199, 0.95)';
-            ctx.fillRect(hx + 2, ry + 1, tblW - 4, rowH - 1);
-          }
-          ctx.strokeStyle = isDarkGrid ? 'rgba(51, 65, 85, 0.6)' : 'rgba(226, 232, 240, 0.9)';
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.moveTo(hx + 4, ry);
-          ctx.lineTo(hx + tblW - 4, ry);
-          ctx.stroke();
-
-          ctx.font = '600 ' + Math.max(8.5, Math.round(10.2 * uiScale)) + 'px system-ui, -apple-system, sans-serif';
-          ctx.fillStyle = isDarkGrid ? '#f1f5f9' : '#334155';
-          const massStr = r.forceN === 0 ? '0' : (r.forceN / 10).toFixed(1).replace('.', ',');
-          const fStr = Number(r.forceN.toFixed(1)).toString().replace('.', ',');
-          const dlStr = Number((r.deltaLMm / 10).toFixed(1)).toString().replace('.', ',');
-          ctx.fillText(String(r.weightsCount), colX[0], ry + rowH / 2 + 1);
-          ctx.fillText(massStr, colX[1], ry + rowH / 2 + 1);
-          ctx.fillText(fStr, colX[2], ry + rowH / 2 + 1);
-          ctx.fillText(dlStr, colX[3], ry + rowH / 2 + 1);
-
-          const dotX = colX[4];
-          const dotY = ry + rowH / 2;
-          const dotR = Math.max(4.5, 5.5 * uiScale);
-          ctx.beginPath();
-          ctx.arc(dotX, dotY, dotR, 0, Math.PI * 2);
-          ctx.fillStyle = r.plotted ? '#0284c7' : '#ffffff';
-          ctx.fill();
-          ctx.strokeStyle = r.plotted ? '#0369a1' : '#64748b';
-          ctx.lineWidth = 1.5;
-          ctx.stroke();
-
-          // Click dot -> toggle plot (+ pulse if plotted)
-          st.hitButtons.push({
-            x1: dotX - dotR - 6,
-            y1: ry,
-            x2: hx + tblW - 2,
-            y2: ry + rowH,
-            onClick: () => {
-              r.plotted = !r.plotted;
-              if (r.plotted) hk.pulseTarget = { weightsCount: r.weightsCount, startMs: performance.now() };
-            },
-          });
-          // Click rest of row -> ensure plotted + trigger golden pulse on graph dot!
-          st.hitButtons.push({
-            x1: hx + 2,
-            y1: ry,
-            x2: dotX - dotR - 6,
-            y2: ry + rowH,
-            onClick: () => {
-              r.plotted = true;
-              hk.pulseTarget = { weightsCount: r.weightsCount, startMs: performance.now() };
-            },
-          });
-        });
-        ctx.restore();
-      }
-
-      if (hk.showDiagram) {
-        const leftPad = Math.max(22, Math.round(30 * uiScale));
-        const rightPad = Math.max(12, Math.round(16 * uiScale));
-        const axisLeftX = hx + leftPad;
-        const axisRightX = hx + hW - rightPad;
-        const axisTopY = diagramTopY + Math.round(14 * uiScale);
-        const axisBotY = axisTopY + hPlotH;
-        const plotSpanW = Math.max(70, axisRightX - axisLeftX - Math.round(18 * uiScale));
-        const plotSpanH = Math.max(52, axisBotY - axisTopY - Math.round(18 * uiScale));
-        const rows = hk.rows || [];
-        const maxRowForce = Math.max(4, ...rows.map((r) => r.forceN));
-        const maxRowDeltaL = Math.max(40, ...rows.map((r) => r.deltaLMm));
-
-        ctx.save();
-        // Axes
-        ctx.strokeStyle = axisInk;
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.moveTo(axisLeftX, axisBotY);
-        ctx.lineTo(axisRightX, axisBotY);
-        ctx.moveTo(axisLeftX, axisBotY);
-        ctx.lineTo(axisLeftX, axisTopY);
-        ctx.stroke();
-
-        ctx.font = 'bold ' + Math.max(9, Math.round(11 * uiScale)) + 'px system-ui, -apple-system, sans-serif';
-        ctx.fillStyle = axisInk;
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('Fελ (N)', axisLeftX + 6, axisTopY + 4);
-        ctx.textAlign = 'right';
-        ctx.fillText('Δl (cm)', axisRightX, axisBotY + 14);
-
-        // Green Checkbox "✓ Γραμμή"
-        const cbBoxW = Math.max(58, Math.round(68 * uiScale));
-        const cbBoxH = Math.max(18, Math.round(21 * uiScale));
-        const cbBoxX = axisRightX - cbBoxW;
-        const cbBoxY = axisTopY - 4;
-        ctx.fillStyle = isDarkGrid ? 'rgba(15, 23, 42, 0.88)' : 'rgba(255, 255, 255, 0.94)';
-        ctx.strokeStyle = hk.lineDrawn ? '#16a34a' : '#cbd5e1';
-        ctx.lineWidth = 1.3;
-        ctx.beginPath();
-        ctx.roundRect(cbBoxX, cbBoxY, cbBoxW, cbBoxH, 5);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = hk.lineDrawn ? '#15803d' : '#334155';
-        ctx.font = 'bold ' + Math.max(8.5, Math.round(9.5 * uiScale)) + 'px system-ui, -apple-system, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(hk.lineDrawn ? '✓ Γραμμή' : '☐ Γραμμή', cbBoxX + cbBoxW / 2, cbBoxY + cbBoxH / 2 + 0.5);
-        st.hitButtons.push({
-          x1: cbBoxX - 4,
-          y1: cbBoxY - 4,
-          x2: cbBoxX + cbBoxW + 4,
-          y2: cbBoxY + cbBoxH + 4,
-          onClick: () => { hk.lineDrawn = !hk.lineDrawn; },
-        });
-
-        const plottedRows = rows.filter((r) => r.plotted);
-        // Optional Proportionality Line
-        if (hk.lineDrawn && plottedRows.length > 0) {
-          const maxP = plottedRows.reduce((best, r) => (r.deltaLMm > best.deltaLMm ? r : best), plottedRows[0]);
-          const endX = axisLeftX + (Math.max(0, maxP.deltaLMm) / Math.max(1, maxRowDeltaL)) * plotSpanW;
-          const endY = axisBotY - (Math.max(0, maxP.forceN) / Math.max(1, maxRowForce)) * plotSpanH;
-          ctx.strokeStyle = '#0284c7';
-          ctx.lineWidth = 2.4;
-          ctx.beginPath();
-          ctx.moveTo(axisLeftX, axisBotY);
-          ctx.lineTo(endX, endY);
-          ctx.stroke();
-        }
-
-        // Plotted Dots + Pulse Highlight
-        plottedRows.forEach((row) => {
-          const px = axisLeftX + (Math.max(0, row.deltaLMm) / Math.max(1, maxRowDeltaL)) * plotSpanW;
-          const py = axisBotY - (Math.max(0, row.forceN) / Math.max(1, maxRowForce)) * plotSpanH;
-          const pEl = hk.pulseTarget && hk.pulseTarget.weightsCount === row.weightsCount ? now - hk.pulseTarget.startMs : -1;
-          const isPulse = pEl >= 0 && pEl < 2400;
-
-          if (row.deltaLMm > 0 || row.forceN > 0) {
-            ctx.strokeStyle = isPulse ? 'rgba(245, 158, 11, 0.92)' : 'rgba(2, 132, 199, 0.55)';
-            ctx.lineWidth = isPulse ? 2.1 : 1.3;
-            ctx.setLineDash([4, 3]);
-            ctx.beginPath();
-            ctx.moveTo(px, py);
-            ctx.lineTo(px, axisBotY);
-            ctx.moveTo(px, py);
-            ctx.lineTo(axisLeftX, py);
-            ctx.stroke();
-            ctx.setLineDash([]);
-
-            ctx.font = 'bold ' + Math.max(8.5, Math.round(10 * uiScale)) + 'px system-ui, -apple-system, sans-serif';
-            ctx.fillStyle = axisInk;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'top';
-            ctx.fillText(Number((row.deltaLMm / 10).toFixed(1)).toString().replace('.', ','), px, axisBotY + 4);
-            ctx.textAlign = 'right';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(Number(row.forceN.toFixed(1)).toString().replace('.', ','), axisLeftX - 5, py);
-          }
-
-          if (isPulse) {
-            const cyc = (pEl % 800) / 800;
-            const ringR = 7 * uiScale + cyc * 15 * uiScale;
-            ctx.strokeStyle = 'rgba(245, 158, 11, ' + Math.max(0.15, (1 - cyc) * (1 - pEl / 2400)).toFixed(2) + ')';
-            ctx.lineWidth = 2.5;
-            ctx.beginPath();
-            ctx.arc(px, py, ringR, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.fillStyle = '#f59e0b';
-            ctx.beginPath();
-            ctx.arc(px, py, Math.max(4.6, 5.4 * uiScale), 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 1.5;
-            ctx.stroke();
-          } else {
-            ctx.fillStyle = '#0284c7';
-            ctx.beginPath();
-            ctx.arc(px, py, Math.max(3.5, 4.3 * uiScale), 0, Math.PI * 2);
-            ctx.fill();
-          }
-        });
-        ctx.restore();
-      }
-    }
-
-    // 3. FORCES / PENDULUM / INCLINE
-    st.forces.forEach((fSim) => {
-      const ox = fSim.originX;
-      const oy = fSim.originY;
-      if (fSim.mode === 'pendulum') {
-        const L = fSim.rodLengthPx || 220;
-        const isAct = globalPlaying && fSim.playing && (!st.dragTarget || st.dragTarget.sim !== fSim);
-        if (isAct) {
-          const gOverL = (9.81 * 32) / Math.max(80, L);
-          const angAcc = -gOverL * Math.sin(fSim.angleRad);
-          fSim.angVel += angAcc * dt;
-          fSim.angVel *= 0.999;
-          fSim.angleRad += fSim.angVel * dt;
-        }
-        const bx = ox + L * Math.sin(fSim.angleRad);
-        const by = oy + L * Math.cos(fSim.angleRad);
-        fSim._bobPt = { x: bx, y: by };
-
-        drawSimBorderAndHeader(
-          ctx,
-          ox - L - 28,
-          oy - 24,
-          L * 2 + 56,
-          L + 75,
-          '⏱️ Εκκρεμές (Drag & Drop)',
-          globalPlaying && fSim.playing,
-          fSim,
-          st.hitButtons,
-          [{
-            label: fSim.showDecomp ? '📐 Δυνάμεις ON' : '📐 Δυνάμεις OFF',
-            active: fSim.showDecomp,
-            onClick: () => { fSim.showDecomp = !fSim.showDecomp; }
-          }]
-        );
-
-        ctx.save();
-        ctx.strokeStyle = '#94a3b8';
-        ctx.setLineDash([4, 4]);
-        ctx.beginPath();
-        ctx.moveTo(ox, oy);
-        ctx.lineTo(ox, oy + L + 16);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        ctx.strokeStyle = '#334155';
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        ctx.moveTo(ox, oy);
-        ctx.lineTo(bx, by);
-        ctx.stroke();
-
-        if (fSim.showDecomp) {
-          drawArrow(ctx, bx, by, bx, by + 56, '#dc2626', 2.2, 'B');
-          drawArrow(ctx, bx, by, bx - 52 * Math.sin(fSim.angleRad), by - 52 * Math.cos(fSim.angleRad), '#0284c7', 2.2, 'T');
-        }
-
-        ctx.fillStyle = '#2563eb';
-        ctx.strokeStyle = '#1e3a8a';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(bx, by, 16, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
-      } else {
-        // Force Analysis / Synthesis
-        drawSimBorderAndHeader(
-          ctx,
-          ox - 190,
-          oy - 190,
-          380,
-          310,
-          fSim.mode === 'synthesis' ? '🎯 Σύνθεση Δυνάμεων' : '🎯 Ανάλυση Δύναμης (Drag Κορυφή)',
-          globalPlaying && fSim.playing,
-          fSim,
-          st.hitButtons,
-          [
-            {
-              label: fSim.showDecomp ? 'Fx/Fy ON' : 'Fx/Fy OFF',
-              active: fSim.showDecomp,
-              onClick: () => { fSim.showDecomp = !fSim.showDecomp; }
-            },
-            {
-              label: fSim.showRes ? 'ΣF ON' : 'ΣF OFF',
-              active: fSim.showRes,
-              onClick: () => { fSim.showRes = !fSim.showRes; }
-            }
-          ]
-        );
-        const tx = ox + fSim.fxPx;
-        const ty = oy + fSim.fyPx;
-        fSim._tipPt = { x: tx, y: ty };
-        if (fSim.showDecomp) {
-          ctx.save();
-          ctx.strokeStyle = '#94a3b8';
-          ctx.setLineDash([4, 4]);
-          ctx.beginPath();
-          ctx.moveTo(tx, oy);
-          ctx.lineTo(tx, ty);
-          ctx.lineTo(ox, ty);
-          ctx.stroke();
-          ctx.restore();
-          drawArrow(ctx, ox, oy, tx, oy, '#16a34a', 2.4, 'Fx');
-          drawArrow(ctx, ox, oy, ox, ty, '#dc2626', 2.4, 'Fy');
-        }
-        if (fSim.showRes) {
-          drawArrow(ctx, ox, oy, tx, ty, '#2563eb', 3.2, 'F');
-        }
-      }
-    });
-
-    // 4. ATOMS & 3D MOLECULES
-    const atomPalette = ['#2563eb', '#dc2626', '#7c3aed', '#0d9488', '#d97706', '#db2777'];
-    st.atoms.forEach((aSim) => {
-      const metas = aSim.atomsMeta || [];
-      if (metas.length === 0) return;
-      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-      metas.forEach((m) => {
-        if (m.x - m.rOuter < minX) minX = m.x - m.rOuter;
-        if (m.x + m.rOuter > maxX) maxX = m.x + m.rOuter;
-        if (m.y - m.rOuter < minY) minY = m.y - m.rOuter;
-        if (m.y + m.rOuter > maxY) maxY = m.y + m.rOuter;
-      });
-      const simCenterX = (minX + maxX) / 2;
-      const topBarY = Math.max(28, minY - 54);
-      const isAct = globalPlaying && aSim.playing;
-      if (isAct && (!st.dragTarget || st.dragTarget.sim !== aSim)) {
-        aSim.yawOffset = (aSim.yawOffset + dt * 0.45) % (Math.PI * 2);
-      }
-
-      const bX = Math.min(minX - 28, simCenterX - 230);
-      const bW = Math.max(maxX - minX + 56, 460);
-      const bH = (aSim.show3DMolecule ? 260 : 0) + (maxY - topBarY) + 64;
-      drawSimBorderAndHeader(
-        ctx,
-        bX,
-        topBarY - 18,
-        bW,
-        bH,
-        '⚛️ Άτομο & 3D Μόριο',
-        isAct,
-        aSim,
-        st.hitButtons,
-        [
-          {
-            label: aSim.show3DMolecule ? '🧊 3D ON' : '🧊 3D OFF',
-            active: aSim.show3DMolecule,
-            onClick: () => { aSim.show3DMolecule = !aSim.show3DMolecule; }
-          }
-        ]
-      );
-
-      if (aSim.showAtomsBelowReaction !== false) {
-        const colorByZ = new Map();
-        metas.forEach((atom, atomIdx) => {
-          if (!colorByZ.has(atom.z)) colorByZ.set(atom.z, atom.color || atomPalette[colorByZ.size % atomPalette.length]);
-          const col = colorByZ.get(atom.z);
-          const nShells = Math.max(1, atom.shells.length);
-          for (let s = 0; s < nShells; s++) {
-            const isOuter = s === nShells - 1;
-            const r_s = nShells === 1 ? atom.rOuter : atom.rNuc + 14 + ((atom.rOuter - (atom.rNuc + 14)) * (s + 1)) / nShells;
-            ctx.save();
-            ctx.strokeStyle = col;
-            ctx.globalAlpha = isOuter ? 0.85 : 0.35;
-            ctx.lineWidth = isOuter ? 1.8 : 1.1;
-            ctx.setLineDash([4, 4]);
-            ctx.beginPath();
-            ctx.arc(atom.x, atom.y, r_s, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.restore();
-
-            const eCount = Math.max(0, atom.shells[s] + (isOuter ? atom.extraElectrons || 0 : 0));
-            const numPairs = Math.floor(eCount / 2);
-            const hasUnpaired = eCount % 2 === 1;
-            const totalSlots = Math.max(1, numPairs + (hasUnpaired ? 1 : 0));
-            const pairHalfAng = Math.min(0.16, 6.5 / r_s);
-            const baseRot = (isAct ? now * 0.00036 * (s % 2 === 0 ? 1 : -0.75) : 0) + atomIdx * 0.55;
-            for (let g = 0; g < totalSlots; g++) {
-              const slotAng = baseRot - Math.PI / 2 + (g * Math.PI * 2) / totalSlots;
-              const angs = g < numPairs ? [slotAng - pairHalfAng, slotAng + pairHalfAng] : [slotAng];
-              angs.forEach((ang) => {
-                ctx.save();
-                ctx.fillStyle = col;
-                ctx.globalAlpha = isOuter ? 0.95 : 0.5;
-                ctx.beginPath();
-                ctx.arc(atom.x + r_s * Math.cos(ang), atom.y + r_s * Math.sin(ang), isOuter ? 4.2 : 3.1, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.restore();
-              });
-            }
-          }
-          ctx.save();
-          ctx.fillStyle = col;
-          ctx.beginPath();
-          ctx.arc(atom.x, atom.y, atom.rNuc, 0, Math.PI * 2);
-          ctx.fill();
-          const lbl = metas.length === 1 ? (atom.symbol + ' , ' + atom.nameEl) : atom.symbol;
-          ctx.font = 'bold 12px -apple-system, sans-serif';
-          ctx.fillStyle = '#fff';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(atom.symbol, atom.x, atom.y);
-          ctx.fillStyle = col;
-          ctx.fillText(lbl, atom.x, atom.y + atom.rNuc + 14);
-          ctx.restore();
-        });
-      }
-
-      if (aSim.show3DMolecule && aSim.mol3D) {
-        const mol3D = aSim.mol3D;
-        const boxW = 420, boxH = 216;
-        const boxX = aSim.mol3DBoxX ?? Math.max(18, simCenterX - boxW / 2);
-        const boxY = aSim.mol3DBoxY ?? Math.max(topBarY + 50, maxY + 34);
-        const cx3d = boxX + boxW * 0.5, cy3d = boxY + 116;
-        aSim._mol3DBox = { x1: boxX, y1: boxY, x2: boxX + boxW, y2: boxY + boxH };
-
-        ctx.save();
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.roundRect(boxX, boxY, boxW, boxH, 16);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#f8fafc';
-        ctx.font = 'bold 13px -apple-system, sans-serif';
-        ctx.fillText('🧊 ' + mol3D.nameEl + ' (Σύρετε με το ποντίκι για 3D περιστροφή)', boxX + 14, boxY + 20);
-
-        const yaw = aSim.rot3DYaw + aSim.yawOffset;
-        const pitch = aSim.rot3DPitch;
-        const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
-        const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
-        const scale3D = 62;
-        const projAtoms = (mol3D.atoms || []).map((at, idx) => {
-          const x1 = at.x * cosY + at.z3d * sinY;
-          const z1 = -at.x * sinY + at.z3d * cosY;
-          const y2 = at.y * cosP - z1 * sinP;
-          const z2 = at.y * sinP + z1 * cosP;
-          const persp = 1 / (1 - z2 * 0.14);
-          return { ...at, idx, px: cx3d + x1 * scale3D * persp, py: cy3d + y2 * scale3D * persp, depth: z2, rPx: 21 * at.radiusFactor * persp };
-        });
-        (mol3D.bonds || []).forEach((b) => {
-          const a1 = projAtoms[b.fromIdx], a2 = projAtoms[b.toIdx];
-          if (!a1 || !a2) return;
-          ctx.strokeStyle = '#cbd5e1';
-          ctx.lineWidth = 5;
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.moveTo(a1.px, a1.py);
-          ctx.lineTo(a2.px, a2.py);
-          ctx.stroke();
-        });
-        [...projAtoms].sort((a, b) => a.depth - b.depth).forEach((at) => {
-          ctx.fillStyle = at.color;
-          ctx.beginPath();
-          ctx.arc(at.px, at.py, at.rPx, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = '#e2e8f0';
-          ctx.lineWidth = 1.4;
-          ctx.stroke();
-          ctx.fillStyle = '#fff';
-          ctx.font = 'bold 12px -apple-system, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(at.symbol, at.px, at.py);
-        });
-        ctx.restore();
-      }
-    });
-
-    ctx.restore();
-  });
-
-  requestAnimationFrame(tick);
-}
-requestAnimationFrame(tick);
-
-// Pointer events for interactive simulations (Zero drawing/editing tools!)
-pageStates.forEach((st) => {
-  const getPt = (e) => {
-    const r = st.cv.getBoundingClientRect();
-    return {
-      x: ((e.clientX - r.left) / r.width) * st.pg.width,
-      y: ((e.clientY - r.top) / r.height) * st.pg.height,
-    };
-  };
-
-  st.cv.addEventListener('pointerdown', (e) => {
-    const pt = getPt(e);
-    for (const btn of st.hitButtons) {
-      if (pt.x >= btn.x1 && pt.x <= btn.x2 && pt.y >= btn.y1 && pt.y <= btn.y2) {
-        btn.onClick();
-        return;
-      }
-    }
-    for (const fSim of st.forces) {
-      if (fSim.mode === 'pendulum' && fSim._bobPt && Math.hypot(pt.x - fSim._bobPt.x, pt.y - fSim._bobPt.y) <= 28) {
-        st.dragTarget = { kind: 'pendulum', sim: fSim };
-        st.cv.setPointerCapture(e.pointerId);
-        return;
-      }
-      if (fSim.mode !== 'pendulum' && fSim._tipPt && Math.hypot(pt.x - fSim._tipPt.x, pt.y - fSim._tipPt.y) <= 28) {
-        st.dragTarget = { kind: 'force-tip', sim: fSim };
-        st.cv.setPointerCapture(e.pointerId);
-        return;
-      }
-    }
-    for (const spSim of st.springs) {
-      if (spSim._massCenter && Math.hypot(pt.x - spSim._massCenter.x, pt.y - spSim._massCenter.y) <= 34) {
-        st.dragTarget = { kind: 'spring-mass', sim: spSim };
-        st.cv.setPointerCapture(e.pointerId);
-        return;
-      }
-    }
-    for (const aSim of st.atoms) {
-      const b = aSim._mol3DBox;
-      if (b && pt.x >= b.x1 && pt.x <= b.x2 && pt.y >= b.y1 && pt.y <= b.y2) {
-        st.dragTarget = { kind: 'mol3d', sim: aSim, startX: pt.x, startY: pt.y, origYaw: aSim.rot3DYaw, origPitch: aSim.rot3DPitch };
-        st.cv.setPointerCapture(e.pointerId);
-        return;
-      }
-    }
-  });
-
-  st.cv.addEventListener('pointermove', (e) => {
-    if (!st.dragTarget) return;
-    const pt = getPt(e);
-    const dtg = st.dragTarget;
-    if (dtg.kind === 'pendulum') {
-      dtg.sim.angleRad = Math.max(-1.35, Math.min(1.35, Math.atan2(pt.x - dtg.sim.originX, Math.max(20, pt.y - dtg.sim.originY))));
-      dtg.sim.angVel = 0;
-    } else if (dtg.kind === 'force-tip') {
-      dtg.sim.fxPx = Math.max(-180, Math.min(180, pt.x - dtg.sim.originX));
-      dtg.sim.fyPx = Math.max(-180, Math.min(180, pt.y - dtg.sim.originY));
-    } else if (dtg.kind === 'spring-mass') {
-      dtg.sim.dispPx = Math.max(-85, Math.min(85, pt.y - dtg.sim._massCenter.eqY));
-      dtg.sim.velPx = 0;
-    } else if (dtg.kind === 'mol3d') {
-      dtg.sim.rot3DYaw = dtg.origYaw + (pt.x - dtg.startX) * 0.0085;
-      dtg.sim.rot3DPitch = Math.max(-1.35, Math.min(1.35, dtg.origPitch - (pt.y - dtg.startY) * 0.0075));
-    }
-  });
-
-  const endDrag = () => { st.dragTarget = null; };
-  st.cv.addEventListener('pointerup', endDrag);
-  st.cv.addEventListener('pointercancel', endDrag);
-});
-</script>
-</body>
-</html>`;
-
-  return new Blob([html], { type: 'text/html;charset=utf-8' });
 }
 
