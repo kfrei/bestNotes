@@ -7,17 +7,16 @@
 
 ---
 
-## 🧭 1. Πίνακας Πλοήγησης & Χάρτης του Slim `src/App.tsx` (`18.728` γραμμές — από `79.140`, `-76,3%`)
+## 🧭 1. Πίνακας Πλοήγησης & Χάρτης του Slim `src/App.tsx` (`7.627` γραμμές — από `79.140`, `-90,4%`)
 
 | Ενότητα | Γραμμές | Περιγραφή & Delegated Domain Modules |
 | :--- | :---: | :--- |
-| **Imports, Lazy Panels & Helper Constants** | `L1 – L1291` | Lazy imports (`LandingPage`, `AuthModal`, `SimulationHostPanel`, `ShapeLibraryPanel`, `LayersFloatingPanel`, `PeriodicTableWindow`, `PageThumbnailsModal`, `MathLatexModal`, `AiAnimateStudioModal`, `PageSettingsModal`, `AdminPortal`), constants (`A4_GRID_STEP_PX`, `CANVAS_DPR`), `repairNotebookPagesAndMetrisiMazas`. |
-| **App State, Refs, Plans & Auth Bootstrap** | `L1292 – L6108` | `function App()`, editor/library/sim state, `runAuthBootstrapEffect` (`L1786`), Subscription Plans & Quotas, Undo/Redo stacks, `recentOpenedAtMap` (0-CLS guarded), session snapshot, `pushNotebookToCloudTracked`, folder management. |
-| **Cloud Sync, Showcase & Google Drive Bindings** | `L6109 – L7500` | `runCloudFirestoreSyncEffect` (`L6109`), `runPublicShowcaseSyncEffect`, `createPerformDrivePdfSync` (`L6496`), `createPerformAllNotebooksDrivePdfSync`, `createSyncFolderTreeToGoogleDrive`, `runSimBenchmarkEffect`. |
-| **Hit-Testing, Static Renderer & Selection Bindings** | `L7501 – L12415` | `pauseAndReleaseSimulations`, `handleUndo`/`handleRedo`, `canvasHitTestHelpers` bindings, `renderStaticSceneImpl` (`L9224`), `applyPaperTransformDirect`, `selectionTransformAndCrop` bindings, `textInteractionHelpers` bindings. |
-| **120Hz Gestures & Sim Engine Bindings** | `L12416 – L16394` | `runCanvasTouchAndWheelEffect` (`L12416`), `simAttachAndRegistration`, `createOrActivateForceSim`, `executeForceSimAction`, `executeAtomSimAction`, `createCircuitCompletionController` (`L15221`), `runSimCanvasLoopEffect` (`L15435`), `runLiveTvReceiverEffect`, `nodeAndOverlayHelpers`. |
-| **Pointer, Lasso, Shortcuts & OCR/AI Bindings** | `L16395 – L18236` | `createCanvasPointerDownHandler` (`L16395`), `createFinalizeLassoSelection`, `createCanvasPointerMoveHandler`, `createCanvasPointerUpHandler`, `handleEditorKeyboardShortcuts` (`L17247`), `lassoOcrAndMathHandlers`, `createImportFilesAsDocument`. |
-| **Top-Level View Composition & Modals JSX** | `L18237 – L18728` | `<EditorNavHeader />` (`L18237`), `<LibraryWorkspaceView />` (`L18241`), `<EditorTopToolbar />` (`L18244`), `<LazyShapeLibraryPanel />`, `<LazySimulationHostPanel />` (`L18365`), `<EditorPagesWorkspace />` (`L18495`), lazy modals & `<FullscreenLaserCanvas />`. |
+| **Imports & Core Lazy Views** | `L1 – L280` | Lazy views (`LandingPage`, `AdminPortal`, `EditorTopToolbar`, `EditorPagesWorkspace`), host components (`AppGlobalModalsHost`, `EditorFloatingPanelsHost`) & domain hooks (`useWorkspaceViewContexts`, `useEditorOcrGraphAndImportActions`, `buildEditorWetInkAndNodeOverlays`, `useLiveTvSenderAndProjectorEffects`, `simPageSelectorsAndCrossJump`). |
+| **App State, Refs, Plans & Auth Bootstrap** | `L281 – L3650` | `function App()`, editor/library/sim state, `runAuthBootstrapEffect`, Subscription Plans & Quotas, Undo/Redo stacks, `recentOpenedAtMap` (0-CLS guarded), session snapshot, `pushNotebookToCloudTracked`, folder management. |
+| **Cloud Sync, Showcase & Google Drive Bindings** | `L3651 – L4950` | `runCloudFirestoreSyncEffect`, `runPublicShowcaseSyncEffect`, `runTutorialShowcaseSyncEffect`, `createPerformDrivePdfSync`, `createPerformAllNotebooksDrivePdfSync`, `createSyncFolderTreeToGoogleDrive`. |
+| **Hit-Testing, Static Renderer, Gestures & Sim Loop** | `L4951 – L6795` | `undoRedoAndPageOps`, `canvasHitTestHelpers`, `renderStaticSceneImpl`, `runCanvasTouchAndWheelEffect`, `simPageSelectorsAndCrossJump`, `simAttachAndRegistration`, `runLazySimCanvasLoopEffect`, `useLiveTvSenderAndProjectorEffects`. |
+| **Pointer, Wet-Ink, Shortcuts & OCR/Import Hook** | `L6796 – L7340` | `buildEditorWetInkAndNodeOverlays`, `createCanvasPointerDownHandler`, `createFinalizeLassoSelection`, `createCanvasPointerMoveHandler`, `createCanvasPointerUpHandler`, `handleEditorKeyboardShortcuts`, `useEditorOcrGraphAndImportActions`. |
+| **Structured View Contexts & Top-Level JSX** | `L7341 – L7627` | `buildWorkspaceViewContexts` (`navHeaderCtx`, `libraryCtx`, `toolbarCtx`, `simPanelCtx`, `pagesWorkspaceCtx`), `<EditorNavHeader />`, `<LibraryWorkspaceView />`, `<LazyEditorTopToolbar />`, `<EditorFloatingPanelsHost />`, `<LazyEditorPagesWorkspace />` & `<AppGlobalModalsHost />`. |
 
 ---
 
@@ -32,7 +31,7 @@
 | `pointer/finalizeLassoSelection.ts` | `851` | Κλείσιμο επιλογής Lasso / Rect-Lasso / Magnetic Lasso (strokes, images, texts, sims). |
 | `pointer/handleCanvasPointerMove.ts` | `6.016` | 120Hz pointer-move hot path (0 React re-renders στο drawing, Bézier/parallel node snap, incline-peak drag, spring/pendulum drag). |
 | `pointer/handleCanvasPointerUp.ts` | `2.114` | Ολοκλήρωση stroke/shape/drag, shape recognition, auto-arrowhead weld & Undo snapshot commit. |
-| `nodes/nodeAndOverlayHelpers.ts` | `2.190` | Live overlay ink, `computeHoverAddNodePoint`, `insertNodeAtHoverPreview`, `drawParallelSnapGuidesOverlay`, `handleToggleNodeBezier`, `handleDeleteSingleNode`, `drawSmartAlignmentGuidesForBox`, `eraseAtPoints`, `tryMatchManualArrowheadOnLine`. |
+| `nodes/nodeAndOverlayHelpers.ts` & `useEditorWetInkAndNodeOverlays.ts` | `2.190` / `387` | Live wet-ink 2x Retina overlay, eraser cursor, `computeHoverAddNodePoint`, `insertNodeAtHoverPreview`, `drawParallelSnapGuidesOverlay`, `handleToggleNodeBezier`, `handleDeleteSingleNode`, `drawSmartAlignmentGuidesForBox`, `eraseAtPoints`. |
 | `selection/selectionTransformAndCrop.ts` | `1.639` | `handleDuplicateSelected`, `handleMirrorSelected`, `handleAlignSelected`, `applyTightLassoCropToImage`, `applySideEdgeCropToImage`, `pasteFromInternalClipboard`, `toggleFillStyleToSelection`. |
 | `selection/handleZOrderSelected.ts` | `390` | Z-Order (μπροστά/πίσω ±1 επίπεδο & άκρα) για strokes, images, texts & heat objects. |
 | `selection/applyColorToSelection.ts` | `402` | Άμεση αλλαγή χρώματος/πάχους/στυλ σε επιλεγμένα σχήματα, κείμενα ή active stroke. |
@@ -47,9 +46,9 @@
 | Αρχείο / Φάκελος | Γραμμές / Loading | Αρμοδιότητα |
 | :--- | :---: | :--- |
 | `engine/simCanvasLoopEffect.ts` | `1.746` | Κύριος `simCanvas` RAF βρόχος με `0.00 ms / 0 RAF` idle pause & viewport culling. |
-| `engine/simAttachAndRegistration.ts` | `2.045` | Εκκρεμές/Κεκλιμένο/Δυνάμεις/Άτομο/Ελατήρια Lasso registration, Periodic Table assignment & Ruler readout. |
+| `engine/simAttachAndRegistration.ts` & `simPageSelectorsAndCrossJump.ts` | `2.045` / `423` | Εκκρεμές/Κεκλιμένο/Δυνάμεις/Άτομο/Ελατήρια Lasso registration, pure sim selectors, Periodic Table assignment, Ruler readout & cross-notebook sim jump. |
 | `modules/circuits/circuitCompletionController.ts` | `2.458` | Αυτόματη ολοκλήρωση/ευθυγράμμιση κυκλωμάτων & μετατροπή εικονιστικού ↔ σχηματικού. |
-| `modules/circuits/` (`circuitEngine.ts`, `CircuitControlPanel.tsx`) | Lazy Panel (`13,9 kB`) | `O(1)` LRU Kirchhoff solver, `m.active` (`V_πηγής`), `bulb-bridge`, UI control panel. |
+| `modules/circuits/` (4 ενότητες + `CircuitControlPanel.tsx`) | `7.453` σε 4 αρχεία | `circuitSymbolClassifierAndTerminals.ts` (`2.685`), `circuitHandDrawnRecognizer.ts` (`1.670`), `circuitAutoAlignAndPictorial.ts` (`1.745`), `circuitKirchhoffSolver.ts` (`1.347` — `O(1)` LRU MNA Kirchhoff solver) & barrel `circuitEngine.ts` (`13`). |
 | `modules/springs/renderSpringOverlay.ts` | `1.725` | 60/120fps overlay Α.Α.Τ., Hooke, σταθμών, χάρακα & live διαγραμμάτων `x(t), v(t), a(t), F-Δl`. |
 | `modules/forces/` (`renderForceOverlay.ts`, `forceSimActions.ts`, `createOrActivateForceSim.ts`) | `1.700` / `779` / `500` | Δυνάμεις (Ανάλυση, Σύνθεση, Κεκλιμένο ανοιχτό `∠` / κλειστό, Εκκρεμές) overlays & actions. |
 | `modules/atoms/` (`renderAtomOverlay.ts`, `atomSimActions.ts`) | `2.322` / `914` | Bohr τροχιές, Lewis/Hund δεσμοί, στοιχειομετρία αντιδράσεων & 3D μόρια. |
@@ -68,9 +67,9 @@
 | `src/components/panels/SimulationHostPanel.tsx` | `2.687` (**Lazy `62,5 kB`**) | Πλωτό παράθυρο προσομοιώσεων (φορτώνεται μόνο όταν ανοίξει το `Sim`). |
 | `src/components/panels/ShapeLibraryPanel.tsx` | `2.055` (**Lazy `48,1 kB`**) | Συλλογή Εικόνων, Σκίτσων, Mind Maps, Stickers & **«Τα Στοιχεία μου»** με Universal 120Hz Pointer Drag & Drop στον καμβά. |
 | `src/features/share/` & `src/features/snippets/` | Core | `deepLinkSharing.ts` & `useInitialDeepLinkHandler.ts` (`?showcase=...` & `?video=...` share links), `customSnippetsEngine.ts` (normalization & point-targeted instantiation μικτών snippets). |
-| `src/components/panels/` & `modals/` (Lazy) | **Lazy chunks** | `LayersFloatingPanel` (`14,5 kB`), `PeriodicTableWindow` (`7,3 kB`), `PageThumbnailsModal` (`6,4 kB`), `MathLatexModal` (`11,0 kB`), `AiAnimateStudioModal` (`6,4 kB`), `PageSettingsModal` (`16,3 kB`), `TutorialVideoModal` (progressive 60fps player), `LandingPage` (`67,5 kB`), `AuthModal`. |
+| `src/components/panels/` & `modals/` (Hosts + Lazy) | **Hosts + Lazy chunks** | `EditorFloatingPanelsHost.tsx`, `AppGlobalModalsHost.tsx`, `LayersFloatingPanel`, `PeriodicTableWindow`, `PageThumbnailsModal`, `MathLatexModal`, `AiAnimateStudioModal`, `PageSettingsModal`, `TutorialVideoModal`, `LandingPage`, `AuthModal`. |
 | `src/features/tutorials/` & `ShowcaseTutorialFloatingPill.tsx` | Core + Lazy Modal | Κατάλογος & αυστηρή 1-προς-1 αντιστοίχιση βίντεο (`tutorialVideosCatalog.ts`, `useTutorialVideoController.ts`), σειρά μονόχρωμων θεματικών εικονιδίων (`TutorialTopicIcons.tsx`), YouTube-style player (`TutorialVideoModal.tsx` με 4-corner resize & καθαρό Play/Timeline/CC overlay), αιωρούμενο `rounded-lg` Liquid Glass pill κάτω από το `Pencil Only` & Admin σύνδεση `tutorialVideoId`. |
-| `src/hooks/handleEditorKeyboardShortcuts.ts` | `1.089` | EN/GR shortcuts (`X/Χ` Close, `P/E/O/L/F/S/C/N/I/R/H/T/G/A/B`, `BB/RR/GG/CC` double-tap colors, Micro-Nudge, Copy/Paste/Undo/Redo). |
+| `src/hooks/` (`Shortcuts`, `Undo/Redo`, `Contexts`, `OCR/Import`) | Core | `handleEditorKeyboardShortcuts.ts` (`1.089`), `undoRedoAndPageOps.ts` (`1.546`), `useWorkspaceViewContexts.ts` (`43`), `useEditorOcrGraphAndImportActions.ts` (`628`). |
 | `src/features/admin/` (`feature-admin`) | **Lazy (`158,7 kB`)** | `AdminPortal`, `AdminDashboard`, `AdminPlansView`, `AdminUsersTable`, `AdminFirebaseBillingView`, `AdminUsageCharts`, `AdminOcrAnalyticsView`, `AdminPerformanceView` (+ 30d Daily Usage Log). |
 | `src/features/plans/` | Core | `ULTRA`, `PLUS`, `FREE`, custom plans, Guest Mode & `LiquidUpgradeModal.tsx`. |
 
@@ -78,14 +77,14 @@
 | Αρχείο / Φάκελος | Γραμμές / Loading | Αρμοδιότητα |
 | :--- | :---: | :--- |
 | `src/stem-engines/ocr/lassoOcrAndMathHandlers.ts` | `2.642` | Calligraphic, Code, Math, Chem, 3D Molecule OCR, Math/Wave Graphs, Shape Library save & AI Animate trigger. |
-| `src/stem-engines/mathGraphs/oscillationAndGraphPlotter.ts` | `8.270` (**Lazy `127,7 kB`**) | Σχεδίαση διαγραμμάτων Φυσικής/Μαθηματικών, ταλαντώσεων, κυμάτων & αερίων (`lazyMathGraphs.ts`). |
+| `src/stem-engines/mathGraphs/` (5 ενότητες) | **Lazy (`127,7 kB`)** | `oscillationAndGraphPlotter.ts` (`2.191`), `mathEquationParserAndEvaluator.ts` (`1.242`), `curriculumGasAndPhysicsDiagrams.ts` (`2.559`), `cartesianMathGraphBuilder.ts` (`1.988`) & `mathGraphDrawingAnimation.ts` (`367`). |
 | `src/stem-engines/ai/smartSketchAnimator.ts` | `1.627` (**Lazy `28,2 kB`**) | AI Sketch Animator + lazy `AiAnimatedImageOverlay` (`4,6 kB`). |
 | `src/services/storage/` | Core | `authBootstrapEffect.ts` (`381`), `cloudFirestoreSyncEffect.ts` (`1.003`), `publicShowcaseSyncEffect.ts` (`228`), `tutorialShowcaseSync.ts` (αυτόματο copy βίντεο στις Δημόσιες `Σημειώσεις`), `indexedDb.ts` (+ custom snippets IDB store), `firestoreSync.ts` (chunk diffing), `localAndIdbSync.ts`, `storageCleaners.ts`, `publicShowcaseLogic.ts`, `publicShowcaseSync.ts`. |
 | `src/services/ai/geminiClientProxy.ts` | Core | Client wrapper & validators για το ασφαλές `geminiGenerateProxy` Cloud Function (`europe-west1`) με full BYOK συμβατότητα. |
-| `src/__tests__/` (`Vitest`) | Test Suite (`< 200 ms`) | `deepLinkSharing.test.ts`, `customSnippetsEngine.test.ts`, `showcaseAndSyncInvariants.test.ts`, `geminiClientProxy.test.ts`. |
+| `src/__tests__/` (`Vitest` — `42` tests) | Test Suite (`~350 ms`) | `undoRedoEngine.test.ts` (`9`), `mnaCircuitSolver.test.ts` (`10`), `ocrParsingAndMathSearch.test.ts` (`11`), `deepLinkSharing.test.ts` (`4`), `showcaseAndSyncInvariants.test.ts` (`4`), `customSnippetsEngine.test.ts` (`2`), `geminiClientProxy.test.ts` (`2`). |
 | `src/services/drive/` | Core + Lazy PDF | `performDrivePdfSync.ts` (`391`), `performAllNotebooksDrivePdfSync.ts` (`309`), `handleSyncFolderTreeToGoogleDrive.ts` (`505`). |
-| `src/services/liveTv/` & `import/` | Core + Lazy | `liveTvReceiverEffect.ts` (`287`, lazy `liveTvSync.ts` `16,8 kB`), `importFilesAsDocument.ts` (`328`, lazy `goodnotesParser` / `pdfAndImageImporter`). |
-| `src/utils/geometryAndAlgorithms.ts` | `8.536` (`-53,6%`) | 7-model Gemini Vision chain, **protected `textOCR` prompt** (`transcribeHandwrittenStrokesWithGemini`), vector geometry & shape recognition. |
+| `src/services/liveTv/` & `import/` | Core + Lazy | `liveTvReceiverEffect.ts` (`287`), `useLiveTvSenderAndHdmiEffects.ts` (`306`), lazy `liveTvSync.ts` (`16,8 kB`), `importFilesAsDocument.ts` (`328`, lazy `goodnotesParser` / `pdfAndImageImporter`). |
+| `src/utils/geometryAndAlgorithms.ts` + 6 sub-modules | `2.187` (`-88,1%` από `18.417`) | 7-model Gemini Vision chain, **protected `textOCR` prompt** (`transcribeHandwrittenStrokesWithGemini`), + `geometry/coreStrokePrimitives.ts`, `geometry/physicsStencilsAndShapeRecognition.ts`, `geometry/bezierNodesAndCircleErase.ts`, `geometry/shaded3DShapesAndShadows.ts`, `image/imageSegmentationAndSobel.ts`, `search/greekSmartNotebookSearch.ts`. |
 | `src/utils/featureUsageTracker.ts` | `290` | 30-day rolling local-only Daily Feature Usage Log (`window.__explainboardsUsageReport()`). |
 | `src/utils/` (υπόλοιπα) | Core / Lazy | `simBenchmarkEffect.ts` (`395`), `lazyPdfAndDrive.ts`, lazy `googleDrivePdfSync.ts` (`109,5 kB`), `extrude3DRenderer.ts`, `interactiveAngleTool.ts`, `shapeBooleanOps.ts`, `shapeSliceOps.ts`, `perfTelemetry.ts`, `libraryUiHelpers.ts`. |
 | `src/data/` | **Lazy chunks** | `seedIds.ts` + lazy `seeds/` (`1,34 MB`), `vectors/`, lazy `mindMapsCatalog.ts` (`1,04 MB`), lazy `stickersCatalog.ts` (`411,7 kB`), lazy `bannerFramesCatalog.ts` (`33,7 kB`). |
