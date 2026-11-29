@@ -7481,7 +7481,6 @@ export default function App() {
     isExternalStudentViewer,
     isLoadingExternalLivePdf,
     isPublishingLivePdf,
-    resetStudentLivePdfSandbox,
   } = useLivePdfController({
     activeNotebook,
     activeNotebookLiveRef,
@@ -7809,7 +7808,6 @@ export default function App() {
             rulerVisible={Boolean(rulerState.visible)}
             isExternalStudentViewer={isExternalStudentViewer}
             isPublishingLink={isPublishingLivePdf}
-            onResetSandbox={resetStudentLivePdfSandbox}
             onToggleRuler={toggleRuler}
             onChangePage={(nextIdx) => scrollToPageIndex(nextIdx)}
             onZoomOut={() => zoomAroundViewportCenter(zoomRef.current / 1.18)}

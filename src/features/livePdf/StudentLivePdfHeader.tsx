@@ -8,7 +8,6 @@ import {
   Link2,
   Pencil,
   RefreshCw,
-  RotateCcw,
   Ruler,
   Trash2,
   ZoomIn,
@@ -27,7 +26,6 @@ export interface StudentLivePdfHeaderProps {
   /** True when an external student opened `?live=<slug>` (hides Teacher Preview capsule). */
   isExternalStudentViewer: boolean;
   isPublishingLink: boolean;
-  onResetSandbox: () => void;
   onToggleRuler: () => void;
   onChangePage: (nextIdx: number) => void;
   onZoomOut: () => void;
@@ -49,7 +47,6 @@ export const StudentLivePdfHeader: React.FC<StudentLivePdfHeaderProps> = ({
   rulerVisible,
   isExternalStudentViewer,
   isPublishingLink,
-  onResetSandbox,
   onToggleRuler,
   onChangePage,
   onZoomOut,
@@ -100,17 +97,6 @@ export const StudentLivePdfHeader: React.FC<StudentLivePdfHeaderProps> = ({
 
         {/* Right: Pure Student Interactive Controls (Zero Drawing/Destructive Tools!) */}
         <div className="flex items-center gap-1.5 shrink-0">
-          {/* 1-Click Reset Student Sandbox */}
-          <button
-            type="button"
-            onClick={onResetSandbox}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#263961] hover:bg-[#31487a] text-sky-100 hover:text-white border border-white/15 text-xs font-semibold transition cursor-pointer"
-            title="Επαναφορά όλων των προσομοιώσεων, βαριδίων και διακοπτών στην αρχική κατάσταση του καθηγητή"
-          >
-            <RotateCcw className="w-3.5 h-3.5 text-sky-300 shrink-0" />
-            <span className="hidden sm:inline">Επαναφορά</span>
-          </button>
-
           {/* Interactive Draggable Ruler Toggle (hidden on pure electrical circuit pages) */}
           {showRulerButton && (
             <button
