@@ -136,17 +136,20 @@ export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
                     </div>
                   </div>
 
-                  {/* Right metadata matching RecentlyOpenedStrip horizontal card */}
-                  <div className="min-w-0 flex-1 flex flex-col justify-between self-stretch py-1">
+                  {/* Right metadata: 1) Blue category tag, 2) Clean title, 3) Short explanation, 4) Duration */}
+                  <div className="min-w-0 flex-1 flex flex-col justify-between self-stretch py-0.5">
                     <div>
-                      <span className="inline-block max-w-full truncate px-2.5 py-0.5 rounded-lg bg-indigo-50/90 text-[#234978] text-[10.5px] font-semibold leading-snug mb-1.5">
+                      <span className="inline-block max-w-full truncate px-2.5 py-0.5 rounded-lg bg-indigo-50/90 text-[#234978] text-[10.5px] font-semibold leading-snug mb-1">
                         {video.badge}
                       </span>
-                      <p className="text-[13.5px] font-bold text-[#0f172a] group-hover:text-[#234978] line-clamp-2 leading-snug">
+                      <p className="text-[13.5px] font-bold text-[#0f172a] group-hover:text-[#234978] truncate leading-snug">
                         {video.shortTitle}
                       </p>
+                      <p className="text-[11px] font-medium text-slate-500 line-clamp-2 leading-snug mt-0.5">
+                        {video.cardSubtitle}
+                      </p>
                     </div>
-                    <p className="text-[11px] font-semibold text-slate-400 mt-1.5 tabular-nums">
+                    <p className="text-[10.5px] font-semibold text-slate-400 mt-1 tabular-nums">
                       {video.durationLabel}
                     </p>
                   </div>

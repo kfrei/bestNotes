@@ -61,7 +61,7 @@
 | Αρχείο / Φάκελος | Γραμμές / Loading | Αρμοδιότητα |
 | :--- | :---: | :--- |
 | `src/features/library/LibraryWorkspaceView.tsx` | `4.205` | Ολόκληρη η Βιβλιοθήκη (Sidebar GPU FLIP, 0-CLS Recents, Φάκελοι, Grid/List, έξυπνος Κάδος drag-drop, `+ Νέος Φάκελος` modal). |
-| `src/features/library/components/` | Core | `RecentlyOpenedStrip.tsx` (`336` γρ., 0-CLS synchronized reveal), `LibraryFolderTreeSidebar.tsx`, `FolderEditModal.tsx` (Create & Edit modes), `LibraryDeleteModal.tsx`. |
+| `src/features/library/components/` | Core | `TutorialVideosStrip.tsx` (πτυσσόμενη ζώνη «Βίντεο Οδηγιών», έως 5 πρόσφατα, 3 πεδία κάρτας, `localStorage`), `RecentlyOpenedStrip.tsx` (0-CLS synchronized reveal + πτυσσόμενο βελάκι), `VideoBookmarkBadge.tsx` (γκρι Liquid Glass bookmark με μπλε Play), `LibraryFolderTreeSidebar.tsx`, `FolderEditModal.tsx`, `LibraryDeleteModal.tsx`. |
 | `src/components/workspace/EditorPagesWorkspace.tsx` | `4.126` | Multi-page A4/PDF canvas stack, pull-to-add-page peeks, text/image overlays & page scrubber. |
 | `src/components/toolbar/EditorTopToolbar.tsx` | `3.662` | Live PDF bar, Goodnotes pill toolbar, thickness/color/fill popovers & contextual sub-bars. |
 | `src/components/header/EditorNavHeader.tsx` | `1.448` | Sticky navy top bar, document tabs, undo/redo, zoom, Live TV/PDF & Google Drive/Profile dropdown. |

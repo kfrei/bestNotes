@@ -9,6 +9,7 @@ export interface TutorialVideoEntry {
   title: string;
   shortTitle: string;
   badge: string;
+  cardSubtitle: string;
   durationLabel: string;
   sizeLabel: string;
   description: string;
@@ -20,8 +21,9 @@ export const TUTORIAL_VIDEOS_CATALOG: readonly TutorialVideoEntry[] = [
   {
     id: 'diafora-dynamikou',
     title: 'Διαφορά Δυναμικού — Κύκλωμα, Φορά Ρεύματος & Σκιά',
-    shortTitle: 'Διαφορά Δυναμικού (Κύκλωμα)',
-    badge: 'Ηλεκτρικό Κύκλωμα',
+    shortTitle: 'Διαφορά Δυναμικού',
+    badge: 'Προσομοίωση',
+    cardSubtitle: 'Ηλεκτρικό κύκλωμα με κίνηση φορτίων',
     durationLabel: '1:30',
     sizeLabel: '~0,53 MB',
     description:
@@ -32,8 +34,9 @@ export const TUTORIAL_VIDEOS_CATALOG: readonly TutorialVideoEntry[] = [
   {
     id: 'kyklos-nerou',
     title: 'Ο Κύκλος του Νερού — Επίπεδα Σελίδας (Layers)',
-    shortTitle: 'Κύκλος Νερού (Layers)',
-    badge: 'Επίπεδα & Εικόνες',
+    shortTitle: 'Κύκλος Νερού',
+    badge: 'Εργαλεία',
+    cardSubtitle: 'Επίπεδα (Layers) οργάνωσης και απόκρυψης',
     durationLabel: '1:26',
     sizeLabel: '~0,51 MB',
     description:
@@ -44,8 +47,9 @@ export const TUTORIAL_VIDEOS_CATALOG: readonly TutorialVideoEntry[] = [
   {
     id: 'nomos-hooke',
     title: 'Νόμος του Hooke — Ελατήρια, Χάρακας & MathOCR',
-    shortTitle: 'Νόμος Hooke (Ελατήρια)',
-    badge: 'Προσομοίωση Sim',
+    shortTitle: 'Νόμος Hooke',
+    badge: 'Προσομοίωση',
+    cardSubtitle: 'Ελατήρια, βαρίδια, ισορροπία',
     durationLabel: '1:34',
     sizeLabel: '~0,56 MB',
     description:
