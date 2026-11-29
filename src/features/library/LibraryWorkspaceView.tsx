@@ -2549,7 +2549,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                           <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
                             Σημειώσεις ({isLibraryDataLoading && visibleNotebooks.length === 0 ? '...' : visibleNotebooks.length})
                           </h2>
-                          <span className="text-[11px] font-bold text-slate-600 bg-slate-200/80 border border-slate-300/70 px-2.5 py-0.5 rounded-full">
+                          <span className="text-[11px] font-bold text-slate-600 bg-slate-200/80 border border-slate-300/70 px-2 py-0.5 rounded-md">
                             {isLibraryDataLoading && visibleNotebooks.length === 0
                               ? 'Φόρτωση...'
                               : `Σύνολο: ${formatNotebookSizeLabel(totalVisibleBytes)}`}
@@ -3124,7 +3124,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                       <span
                                         key={tag}
                                         onClick={() => setLibrarySearchQuery(tag)}
-                                        className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold transition cursor-pointer ${
+                                        className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] text-[10px] font-semibold transition cursor-pointer ${
                                           isMatched
                                             ? 'bg-emerald-500 text-white shadow-2xs'
                                             : 'bg-sky-50 hover:bg-sky-100 text-[#234978] border border-sky-200/80'
@@ -3166,7 +3166,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                         );
                                         setLibraryTagInputDraft('');
                                       }}
-                                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-slate-100 hover:bg-[#234978] text-slate-600 hover:text-white text-[10px] font-semibold transition cursor-pointer"
+                                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] bg-slate-100 hover:bg-[#234978] text-slate-600 hover:text-white text-[10px] font-semibold transition cursor-pointer"
                                       title="Προσθήκη λέξεων-κλειδιών (Tags) για αναζήτηση"
                                     >
                                       <Tag className="w-2.5 h-2.5" />
