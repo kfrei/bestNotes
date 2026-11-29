@@ -164,33 +164,8 @@ export const TutorialVideoModal: React.FC<TutorialVideoModalProps> = ({
         {/* Shield overlay during desktop corner-drag so iframe never steals pointermove */}
         {isResizing && <div className="absolute inset-0 z-40 cursor-nwse-resize" />}
 
-        {/* Minimal Floating Share Link + Close Controls (Top-Right, rounded-lg) */}
+        {/* Minimal Floating Close Control (Top-Right, rounded-lg) */}
         <div className="absolute top-3 right-3 z-50 flex items-center gap-1.5 sm:opacity-75 sm:group-hover/vframe:opacity-100 transition-opacity">
-          <button
-            type="button"
-            onClick={async (e) => {
-              e.stopPropagation();
-              const ok = await copyShareUrlToClipboard(buildVideoShareUrl(activeEntry.id));
-              if (ok) {
-                setLinkCopied(true);
-                window.setTimeout(() => setLinkCopied(false), 1800);
-              }
-            }}
-            title="Αντιγραφή συνδέσμου βίντεο για αποστολή σε μαθητές"
-            className="h-9 px-2.5 rounded-lg bg-slate-900/55 hover:bg-slate-900/85 text-white/90 hover:text-white border border-white/25 backdrop-blur-md flex items-center gap-1.5 text-[11px] font-semibold shadow-md transition cursor-pointer"
-          >
-            {linkCopied ? (
-              <>
-                <Check className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Αντιγράφηκε</span>
-              </>
-            ) : (
-              <>
-                <Link2 className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Σύνδεσμος</span>
-              </>
-            )}
-          </button>
           <button
             type="button"
             onClick={onClose}
@@ -199,6 +174,75 @@ export const TutorialVideoModal: React.FC<TutorialVideoModalProps> = ({
             className="w-9 h-9 rounded-lg bg-slate-900/55 hover:bg-slate-900/85 text-white/90 hover:text-white border border-white/25 backdrop-blur-md flex items-center justify-center shadow-md transition cursor-pointer"
           >
             <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Icon-Only Copy Video Link Button (Bottom-Right, aligned right next to CC, hover tooltip + WebAudio chime) */}
+        <div
+          className={`group/copylink absolute bottom-[15px] right-[14px] z-50 transition-opacity duration-200 ${
+            linkCopied
+              ? 'opacity-100'
+              : 'opacity-85 sm:opacity-0 sm:group-hover/vframe:opacity-100'
+          }`}
+        >
+          {/* Pure CSS hover/copied tooltip */}
+          <span
+            className={`pointer-events-none absolute bottom-full right-0 mb-2 px-2 py-1 rounded-md text-[10.5px] font-semibold whitespace-nowrap bg-slate-900/90 text-white border border-white/15 shadow-lg transition-all duration-150 ${
+              linkCopied
+                ? 'opacity-100 translate-y-0'
+                : 'opacity-0 translate-y-1 group-hover/copylink:opacity-100 group-hover/copylink:translate-y-0'
+            }`}
+          >
+            {linkCopied ? 'Αντιγράφηκε!' : 'Αντιγραφή συνδέσμου'}
+          </span>
+          <button
+            type="button"
+            onClick={async (e) => {
+              e.stopPropagation();
+              // Soft pleasant 2-note WebAudio chime feedback
+              try {
+                const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+                if (AudioCtx) {
+                  const ctx = new AudioCtx();
+                  const now = ctx.currentTime;
+                  const playNote = (freq: number, start: number, dur: number) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, start);
+                    gain.gain.setValueAtTime(0.001, start);
+                    gain.gain.exponentialRampToValueAtTime(0.085, start + 0.015);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + dur + 0.01);
+                  };
+                  playNote(880, now, 0.09);
+                  playNote(1318.5, now + 0.065, 0.14);
+                  window.setTimeout(() => void ctx.close().catch(() => {}), 350);
+                }
+              } catch {
+                // ignore audio errors
+              }
+              const ok = await copyShareUrlToClipboard(buildVideoShareUrl(activeEntry.id));
+              if (ok) {
+                setLinkCopied(true);
+                window.setTimeout(() => setLinkCopied(false), 1800);
+              }
+            }}
+            aria-label="Αντιγραφή συνδέσμου βίντεο"
+            className={`w-[30px] h-[26px] rounded-[6px] border-[1.5px] flex items-center justify-center transition-all duration-150 cursor-pointer ${
+              linkCopied
+                ? 'bg-emerald-600/85 border-emerald-300 text-white scale-105'
+                : 'bg-slate-900/35 hover:bg-white/20 border-white/80 text-white hover:scale-110 active:scale-95'
+            }`}
+          >
+            {linkCopied ? (
+              <Check className="w-3.5 h-3.5" />
+            ) : (
+              <Link2 className="w-3.5 h-3.5" />
+            )}
           </button>
         </div>
 
