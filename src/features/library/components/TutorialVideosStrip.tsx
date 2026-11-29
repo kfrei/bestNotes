@@ -186,13 +186,6 @@ export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
                       </span>
                     </div>
 
-                    {/* Top Frosted Grey Ribbon: Clean Title */}
-                    <div className="absolute top-3 left-0 right-0 z-20 px-3 py-1.5 bg-slate-300/72 backdrop-blur-[3px] border-y border-slate-400/55 shadow-[0_2px_10px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.6)]">
-                      <p className="text-[12px] font-bold text-[#0f172a] group-hover:text-[#234978] truncate leading-snug">
-                        {video.shortTitle}
-                      </p>
-                    </div>
-
                     {/* Bottom Frosted Grey Ribbon: Monochrome Topic Icon + Category Tag & Duration */}
                     <div className="absolute bottom-2.5 left-0 right-0 z-20 px-3 py-1.5 bg-slate-300/72 backdrop-blur-[3px] border-y border-slate-400/55 shadow-[0_2px_10px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.6)] flex items-center justify-between gap-1.5">
                       <span className="inline-flex items-center gap-1.5 max-w-[78%] truncate px-2 py-0.5 rounded-md bg-[#234978] text-white text-[9.5px] font-bold leading-tight shadow-2xs">
@@ -233,10 +226,10 @@ export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
                       </div>
                     </div>
 
-                    {/* Right metadata: 1) Blue category tag + monochrome icon, 2) Clean title, 3) Short explanation, 4) Duration */}
+                    {/* Right metadata: 1) Blue category tag aligned with text, 2) Clean title, 3) Short explanation, 4) Duration */}
                     <div className="min-w-0 flex-1 flex flex-col justify-between self-stretch py-0.5">
                       <div>
-                        <span className="inline-flex items-center gap-1.5 max-w-full truncate px-2.5 py-0.5 rounded-lg bg-indigo-50/90 text-[#234978] text-[10.5px] font-semibold leading-snug mb-1">
+                        <span className="-ml-2 inline-flex items-center gap-1.5 max-w-[calc(100%+0.5rem)] truncate px-2 py-0.5 rounded-lg bg-indigo-50/90 text-[#234978] text-[10.5px] font-semibold leading-snug mb-1">
                           <TutorialTopicIcon icon={video.topicIcon} className="w-3 h-3 shrink-0" />
                           <span className="truncate">{video.badge}</span>
                         </span>
