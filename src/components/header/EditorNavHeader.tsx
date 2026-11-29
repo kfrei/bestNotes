@@ -671,29 +671,21 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                 </span>
               </button>
 
-              {/* Step-by-Step Video Tutorial Button (shown whenever this note has a matched video, or for Admin to link one) */}
+              {/* Step-by-Step Video Tutorial Button (strictly shown ONLY on the 3 notebooks that have a video) */}
               {(() => {
                 const matchedVideo = resolveNotebookTutorialVideo(activeNotebook);
-                if (!matchedVideo && !isAdminUser) return null;
+                if (!matchedVideo) return null;
                 return (
                   <button
                     type="button"
                     onClick={() =>
                       openTutorialModal?.({
-                        videoId: matchedVideo?.id || null,
+                        videoId: matchedVideo.id,
                         notebookId: activeNotebook.id,
                       })
                     }
-                    className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
-                      matchedVideo
-                        ? 'bg-[#263961] hover:bg-[#31487a] text-amber-200 hover:text-white border border-amber-300/35'
-                        : 'bg-[#263961] hover:bg-[#31487a] text-sky-200 hover:text-white'
-                    }`}
-                    title={
-                      matchedVideo
-                        ? `Βίντεο Οδηγός (${matchedVideo.durationLabel}): «${matchedVideo.title}»`
-                        : 'Σύνδεση ή προβολή βίντεο οδηγού για αυτή τη σημείωση'
-                    }
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#263961] hover:bg-[#31487a] text-amber-200 hover:text-white border border-amber-300/35 text-[11px] font-semibold transition cursor-pointer"
+                    title={`Βίντεο Οδηγός (${matchedVideo.durationLabel}): «${matchedVideo.title}»`}
                   >
                     <Film className="w-3.5 h-3.5 text-amber-300" />
                     <span className="hidden sm:inline">Βίντεο</span>

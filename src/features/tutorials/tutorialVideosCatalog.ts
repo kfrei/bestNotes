@@ -65,10 +65,15 @@ function normalizeGreekForMatch(input: string): string {
     .trim();
 }
 
+const EXACT_NOTEBOOK_TITLE_TO_VIDEO: Readonly<Record<string, TutorialVideoId>> = {
+  'κυκλος νερου': 'kyklos-nerou',
+  'νομος hooke': 'nomos-hooke',
+  '2026-11-11 φυσικη, ταση': 'diafora-dynamikou',
+};
+
 /**
- * Resolves the step-by-step tutorial video associated with a notebook:
- * 1. Explicit `nb.tutorialVideoId` ('none' disables auto-matching; valid ID wins immediately)
- * 2. Strict title-only matching for the 3 tutorial notebooks (never matches `nb.tags` or substrings like `αντίσταση`)
+ * Strict 1-to-1 mapping: each of the 3 tutorial videos corresponds to ONLY its 1 exact notebook
+ * (or an explicit `nb.tutorialVideoId` override). Never matches tags or partial words.
  */
 export function resolveNotebookTutorialVideo(
   nb?: Pick<Notebook, 'id' | 'title' | 'tutorialVideoId'> | null
@@ -81,38 +86,6 @@ export function resolveNotebookTutorialVideo(
   }
 
   const normTitle = normalizeGreekForMatch(nb.title || '');
-  if (!normTitle) return null;
-
-  // Tokenize into exact words so "αντισταση" never matches "ταση"
-  const words = normTitle.split(/[^a-zα-ω0-9]+/u).filter(Boolean);
-
-  // 1. Ο Κύκλος του Νερού ("Κύκλος Νερού" / "Ο Κύκλος του Νερού")
-  if (
-    normTitle.includes('κυκλος νερου') ||
-    normTitle.includes('κυκλος του νερου') ||
-    normTitle.includes('water cycle')
-  ) {
-    return getTutorialVideoById('kyklos-nerou');
-  }
-
-  // 2. Νόμος του Hooke ("Νόμος Hooke" / "Νόμος του Hooke" / "Ελαστική Παραμόρφωση")
-  if (
-    words.includes('hooke') ||
-    words.includes('hook') ||
-    words.includes('χουκ') ||
-    normTitle.includes('ελαστικης παραμορφωσης') ||
-    normTitle.includes('ελαστικη παραμορφωση')
-  ) {
-    return getTutorialVideoById('nomos-hooke');
-  }
-
-  // 3. Διαφορά Δυναμικού ("2026-11-11 Φυσική, Τάση" / "Διαφορά Δυναμικού")
-  if (
-    normTitle.includes('διαφορα δυναμικου') ||
-    (words.includes('φυσικη') && words.includes('ταση'))
-  ) {
-    return getTutorialVideoById('diafora-dynamikou');
-  }
-
-  return null;
+  const matchedId = EXACT_NOTEBOOK_TITLE_TO_VIDEO[normTitle];
+  return matchedId ? getTutorialVideoById(matchedId) : null;
 }
