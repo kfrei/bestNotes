@@ -2163,7 +2163,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                         <button
                           type="button"
                           onClick={() => setActiveLibrarySubjectFilter('all')}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
                             effSubjectFilter === 'all'
                               ? 'bg-[#234978] border-[#234978] text-white shadow-2xs'
                               : 'bg-white/90 hover:bg-slate-50 border-slate-200/90 text-slate-600'
@@ -2180,7 +2180,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                               onClick={() =>
                                 setActiveLibrarySubjectFilter(isActive ? 'all' : chip.key)
                               }
-                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer ${
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
                                 isActive
                                   ? 'bg-[#234978] border-[#234978] text-white shadow-2xs'
                                   : 'bg-white/90 hover:bg-slate-50 border-slate-200/90 text-slate-700'
