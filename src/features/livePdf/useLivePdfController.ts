@@ -297,19 +297,22 @@ export function useLivePdfController(params: UseLivePdfControllerParams) {
     showToast,
   ]);
 
-  // Responsive Auto Fit-to-Width when entering Live PDF (and on mobile resize / orientationchange)
+  const fitHelpersRef = useRef({ applyPaperTransformDirect, computeFitWidthZoom });
+  fitHelpersRef.current = { applyPaperTransformDirect, computeFitWidthZoom };
+
+  // Responsive Auto Fit-to-Width ONCE when entering Live PDF (or rotating phone) — NEVER resets zoom when tapping simulation buttons!
   useEffect(() => {
     if (!isLivePdfMode) return;
     const applyResponsiveFit = () => {
       const vw = window.innerWidth || 1024;
       const isNarrowViewport = vw < 768;
-      const rawFit = computeFitWidthZoom(undefined, isNarrowViewport);
+      const rawFit = fitHelpersRef.current.computeFitWidthZoom(undefined, isNarrowViewport);
       // On phones/tablets fit 100% of page width cleanly; on wide desktop cap at comfortable reading zoom (1.25x)
       const targetZ = isNarrowViewport
         ? Math.max(0.25, Math.min(1.2, rawFit * 0.985))
         : Math.max(0.45, Math.min(1.25, rawFit));
       const topPad = isNarrowViewport ? 10 : 20;
-      applyPaperTransformDirect(targetZ, 0, Math.round(topPad * targetZ), true, true);
+      fitHelpersRef.current.applyPaperTransformDirect(targetZ, 0, Math.round(topPad * targetZ), true, true);
     };
 
     // Wait 2 frames (+ 220ms fallback for Suspense mount on cold ?live= load)
@@ -339,7 +342,7 @@ export function useLivePdfController(params: UseLivePdfControllerParams) {
       window.removeEventListener('resize', handleViewportChange);
       window.removeEventListener('orientationchange', applyResponsiveFit);
     };
-  }, [isLivePdfMode, activeNotebook.id, computeFitWidthZoom, applyPaperTransformDirect]);
+  }, [isLivePdfMode, activeNotebook.id]);
 
   const enterStudentLivePdfView = useCallback(
     (explicitNb?: Notebook) => {
