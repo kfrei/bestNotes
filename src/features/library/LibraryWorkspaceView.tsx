@@ -2867,30 +2867,30 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                   isDraggingThisNb ? 'opacity-45 scale-95' : ''
                                 }`}
                               >
+                                {!isLandscapeNb && isNotebookPublishedAsLivePdf(nb) && (
+                                  <LivePdfBookmarkBadge
+                                    title={nb.title}
+                                    className="absolute -top-[6px] left-[12px]"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      enterStudentLivePdfView?.(nb);
+                                    }}
+                                  />
+                                )}
                                 {!isLandscapeNb && nbCardTutorialVideo && (
                                   <VideoBookmarkBadge
                                     video={nbCardTutorialVideo}
-                                    className="absolute -top-[6px] left-4"
+                                    className={
+                                      isNotebookPublishedAsLivePdf(nb)
+                                        ? 'absolute -top-[6px] left-[45px]'
+                                        : 'absolute -top-[6px] left-[12px]'
+                                    }
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       openTutorialModal?.({
                                         videoId: nbCardTutorialVideo.id,
                                         notebookId: nb.id,
                                       });
-                                    }}
-                                  />
-                                )}
-                                {!isLandscapeNb && isNotebookPublishedAsLivePdf(nb) && (
-                                  <LivePdfBookmarkBadge
-                                    title={nb.title}
-                                    className={
-                                      nbCardTutorialVideo
-                                        ? 'absolute -top-[6px] left-[54px]'
-                                        : 'absolute -top-[6px] left-4'
-                                    }
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      enterStudentLivePdfView?.(nb);
                                     }}
                                   />
                                 )}
@@ -2989,20 +2989,20 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                             className="absolute left-0 top-0 bottom-0 w-2.5 z-20 shadow-xs"
                                             style={{ backgroundColor: resolveNotebookSpineColor(nb) }}
                                           />
-                                          {renderNbVideoBookmark('absolute top-0 left-3.5')}
                                           {isNotebookPublishedAsLivePdf(nb) && (
                                             <LivePdfBookmarkBadge
                                               title={nb.title}
-                                              className={
-                                                nbTutorialVideo
-                                                  ? 'absolute top-0 left-[52px]'
-                                                  : 'absolute top-0 left-3.5'
-                                              }
+                                              className="absolute top-0 left-[10px]"
                                               onClick={(e) => {
                                                 e.stopPropagation();
                                                 enterStudentLivePdfView?.(nb);
                                               }}
                                             />
+                                          )}
+                                          {renderNbVideoBookmark(
+                                            isNotebookPublishedAsLivePdf(nb)
+                                              ? 'absolute top-0 left-[43px]'
+                                              : 'absolute top-0 left-[10px]'
                                           )}
                                           {renderNbDriveBadge('absolute top-1.5 right-1.5')}
                                           {renderPageSvgContent()}
