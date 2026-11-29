@@ -1496,11 +1496,27 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
 
           ctx.font = 'bold 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
           const lblW = ctx.measureText(title).width + 16;
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+          const lblX = bx + 10;
+          const lblY = by - 11;
+          const lblGrad = ctx.createLinearGradient(lblX, lblY, lblX, lblY + 20);
+          lblGrad.addColorStop(0, 'rgba(248, 250, 252, 0.94)');
+          lblGrad.addColorStop(0.5, 'rgba(224, 232, 241, 0.90)');
+          lblGrad.addColorStop(1, 'rgba(206, 216, 228, 0.88)');
+          ctx.fillStyle = lblGrad;
           ctx.beginPath();
-          ctx.roundRect(bx + 10, by - 11, lblW, 20, 6);
+          ctx.roundRect(lblX, lblY, lblW, 20, 6);
           ctx.fill();
-          ctx.fillStyle = '#e0f2fe';
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.72)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          // Subtle Liquid Glass top specular edge highlight
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(lblX + 5, lblY + 1.2);
+          ctx.lineTo(lblX + lblW - 5, lblY + 1.2);
+          ctx.stroke();
+          ctx.fillStyle = '#1b2a4a';
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
           ctx.fillText(title, bx + 18, by - 1);
