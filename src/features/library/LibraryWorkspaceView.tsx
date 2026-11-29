@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ACIDS_NOTEBOOK_ID, BASES_NOTEBOOK_ID, CELL_BIOLOGY_NOTEBOOK_ID, CONDUCTORS_CURRENT_NOTEBOOK_ID, DAVINCI_NOTEBOOK_ID, EINSTEIN_NOTEBOOK_ID, ELECTRICAL_RESISTANCE_NOTEBOOK_ID, ELECTRIC_CIRCUIT_NOTEBOOK_ID, PHOTOSYNTHESIS_NOTEBOOK_ID, VOLCANO_NOTEBOOK_ID, WATER_CHEMISTRY_NOTEBOOK_ID, WATER_PHASES_NOTEBOOK_ID, WATER_PHASE_CHANGES_NOTEBOOK_ID, WEIGHT_NOTEBOOK_ID } from "../../data/seedIds";
-import { ArrowUpDown, Check, ChevronDown, ChevronRight, Copy, Download, FileText, Film, Folder, FolderInput, FolderPlus, Home, LayoutGrid, List, PanelLeft, PanelLeftClose, Pen, Plus, RefreshCw, RotateCcw, Search, Settings, Share2, Sparkles, Star, Tag, Trash2, Upload, X } from "lucide-react";
+import { ArrowUpDown, Check, ChevronDown, ChevronRight, Copy, Download, FileText, Folder, FolderInput, FolderPlus, Home, LayoutGrid, List, PanelLeft, PanelLeftClose, Pen, Play, Plus, RefreshCw, RotateCcw, Search, Settings, Share2, Sparkles, Star, Tag, Trash2, Upload, X } from "lucide-react";
 import { resolveNotebookTutorialVideo } from "../tutorials/tutorialVideosCatalog";
 import { CustomFolderMeta, Notebook, getEffectivePaperColor, getPageLogicalHeight, getPageLogicalWidth, getPaperRuleColors } from "../../types/note";
 import { DEFAULT_SHOWCASE_FOLDER_COLOR, DEFAULT_SHOWCASE_FOLDER_ICON, DEFAULT_SHOWCASE_FOLDER_NAME, FIRESTORE_SINGLE_DOC_LIMIT, SHOWCASE_ID_PREFIX, buildPersonalCopyFromShowcase, buildShowcaseCloneFromNotebook, clearNotebookWrittenChunksCache, getMonotonicIsoTimestamp, getNotebookContentScore, isExactShowcaseRootFolder, isShowcaseFolderPath, isShowcaseNotebook, saveNotebooksToIndexedDB, saveNotebooksToLocalAndIdb, saveShowcaseMetaToFirestore, saveUserEditedSessionIds, serializeNotebookForFirestore, sessionDeletedNotebookIds, sessionRestoredNotebookIds, softDeleteShowcaseNotebookInFirestore } from "../../services/storage";
@@ -2979,10 +2979,10 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                                 notebookId: nb.id,
                                               });
                                             }}
-                                            className="p-1.5 rounded-lg bg-white/95 hover:bg-[#234978] text-[#234978] hover:text-white border border-[#234978]/55 hover:border-[#234978] shadow-2xs transition cursor-pointer"
+                                            className="p-1.5 rounded-lg bg-white/95 hover:bg-[#234978] text-[#0284c7] hover:text-white border border-slate-200/80 shadow-2xs transition cursor-pointer"
                                             title={`Δες σε βίντεο πώς δημιουργήθηκε: «${nbTutorial.title}» (${nbTutorial.durationLabel})`}
                                           >
-                                            <Film className="w-3.5 h-3.5" />
+                                            <Play className="w-3.5 h-3.5 fill-current translate-x-[0.5px]" />
                                           </button>
                                         );
                                       })()}
@@ -3726,10 +3726,10 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                         notebookId: nb.id,
                                       });
                                     }}
-                                    className="p-1.5 rounded-lg bg-white hover:bg-[#234978] text-[#234978] hover:text-white border border-[#234978]/55 hover:border-[#234978] shadow-2xs transition cursor-pointer"
+                                    className="p-2 rounded-lg text-[#0284c7] hover:bg-[#234978] hover:text-white transition cursor-pointer"
                                     title={`Δες σε βίντεο πώς δημιουργήθηκε: «${nbTutorial.title}» (${nbTutorial.durationLabel})`}
                                   >
-                                    <Film className="w-4 h-4" />
+                                    <Play className="w-4 h-4 fill-current translate-x-[0.5px]" />
                                   </button>
                                 );
                               })()}
