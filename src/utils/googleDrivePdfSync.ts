@@ -5018,24 +5018,23 @@ export async function exportNotebookToLivePdfHtml(notebook: Notebook): Promise<B
 <title>${safeDocTitle} — Live PDF (Διαδραστικές Προσομοιώσεις)</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
-  body { background: #1e293b; color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; min-height: 100vh; display: flex; flex-direction: column; }
-  header { position: sticky; top: 0; z-index: 50; background: #0f172a; border-bottom: 1px solid #334155; padding: 10px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; box-shadow: 0 4px 16px rgba(0,0,0,0.28); }
-  .brand { display: flex; align-items: center; gap: 10px; }
-  .badge-live { background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px; letter-spacing: 0.03em; display: inline-flex; align-items: center; gap: 5px; }
-  .doc-title { font-size: 15px; font-weight: 700; color: #f1f5f9; }
-  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .btn { background: #1e293b; border: 1px solid #475569; color: #e2e8f0; font-size: 12px; font-weight: 700; padding: 6px 13px; border-radius: 9px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s; }
-  .btn:hover { background: #334155; color: #fff; }
-  .btn-play { background: #059669; border-color: #10b981; color: #fff; }
-  .btn-play.paused { background: #d97706; border-color: #f59e0b; }
-  .hint-bar { background: rgba(15, 23, 42, 0.85); color: #94a3b8; font-size: 12px; text-align: center; padding: 6px 12px; border-bottom: 1px solid #1e293b; }
-  .hint-bar b { color: #38bdf8; }
-  main { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 24px 12px 48px; gap: 28px; overflow: auto; }
-  .page-wrap { position: relative; background: #fff; border-radius: 10px; box-shadow: 0 16px 40px rgba(0,0,0,0.42); overflow: hidden; transform-origin: top center; }
+  body { background: #eef1f5; color: #1b2a4a; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; min-height: 100vh; display: flex; flex-direction: column; }
+  header { position: sticky; top: 0; z-index: 50; background: #1b2a4a; color: #fff; border-bottom: 1px solid rgba(255,255,255,0.15); padding: 8px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; box-shadow: 0 2px 10px rgba(15,23,42,0.18); }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .badge-live { background: #059669; color: #fff; font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 5px; letter-spacing: 0.05em; text-transform: uppercase; display: inline-flex; align-items: center; gap: 5px; }
+  .doc-title { font-size: 13.5px; font-weight: 700; color: #ffffff; }
+  .controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .btn { background: #263961; border: 1px solid rgba(255,255,255,0.15); color: #e0f2fe; font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: all 0.15s; }
+  .btn:hover { background: #31487a; color: #fff; }
+  .zoom-pill { display: inline-flex; align-items: center; gap: 4px; background: #263961; border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 2px 6px; }
+  .zoom-btn { background: transparent; border: none; color: #e0f2fe; font-size: 13px; font-weight: 700; padding: 2px 6px; border-radius: 5px; cursor: pointer; }
+  .zoom-btn:hover { background: rgba(255,255,255,0.12); color: #fff; }
+  main { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 22px 12px 48px; gap: 24px; overflow: auto; }
+  .page-wrap { position: relative; background: #fff; border-radius: 8px; box-shadow: 0 12px 32px rgba(15,23,42,0.16); overflow: hidden; transform-origin: top center; }
   .page-bg { display: block; width: 100%; height: 100%; pointer-events: none; }
   .sim-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: default; }
   @media print {
-    header, .hint-bar { display: none !important; }
+    header { display: none !important; }
     body { background: #fff; }
     main { padding: 0; gap: 0; }
     .page-wrap { box-shadow: none; border-radius: 0; page-break-after: always; }
@@ -5045,34 +5044,26 @@ export async function exportNotebookToLivePdfHtml(notebook: Notebook): Promise<B
 <body>
 <header>
   <div class="brand">
-    <span class="badge-live">🎬 LIVE PDF</span>
+    <span class="badge-live">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+      LIVE PDF
+    </span>
     <span class="doc-title">${safeDocTitle}</span>
   </div>
   <div class="controls">
-    <button id="globalPlayBtn" class="btn btn-play" onclick="toggleGlobalPlay()">⏸ Παύση Όλων των Animations</button>
-    <button class="btn" onclick="changeZoom(-0.12)">➖</button>
-    <span id="zoomLabel" style="font-size:12px;font-weight:700;min-width:44px;text-align:center;">100%</span>
-    <button class="btn" onclick="changeZoom(0.12)">➕</button>
-    <button class="btn" onclick="window.print()">🖨️ Εκτύπωση / PDF</button>
+    <div class="zoom-pill">
+      <button class="zoom-btn" onclick="changeZoom(-0.12)" title="Σμίκρυνση">−</button>
+      <span id="zoomLabel" style="font-size:11.5px;font-weight:700;min-width:40px;text-align:center;color:#fff;cursor:pointer;" onclick="changeZoom(1 - currentZoom)" title="Επαναφορά 100%">100%</span>
+      <button class="zoom-btn" onclick="changeZoom(0.12)" title="Μεγέθυνση">+</button>
+    </div>
+    <button class="btn" onclick="window.print()" title="Εκτύπωση / Αποθήκευση PDF">Εκτύπωση / PDF</button>
   </div>
 </header>
-<div class="hint-bar">
-  🔒 <b>Λειτουργία Ανάγνωσης &amp; Ζωντανών Προσομοιώσεων (Χωρίς Εργαλεία Σχεδίασης):</b> Κάντε κλικ στα περιγράμματα των προσομοιώσεων για <b>Play/Stop</b>, ανοίξτε/κλείστε τον <b>διακόπτη κυκλώματος (ON/OFF)</b>, σύρετε το <b>εκκρεμές</b>, το <b>ελατήριο</b>, τα <b>διανύσματα δυνάμεων</b> ή περιστρέψτε το <b>3D μόριο</b>!
-</div>
 <main id="pagesContainer"></main>
 <script>
 const PAGES = ${JSON.stringify(pagesPayload)};
 let globalPlaying = true;
 let currentZoom = 1;
-
-function toggleGlobalPlay() {
-  globalPlaying = !globalPlaying;
-  const btn = document.getElementById('globalPlayBtn');
-  if (btn) {
-    btn.textContent = globalPlaying ? '⏸ Παύση Όλων των Animations' : '▶ Εκκίνηση Όλων των Animations';
-    btn.className = globalPlaying ? 'btn btn-play' : 'btn btn-play paused';
-  }
-}
 
 function changeZoom(delta) {
   currentZoom = Math.max(0.5, Math.min(1.8, Math.round((currentZoom + delta) * 100) / 100));
@@ -5107,7 +5098,9 @@ const pageStates = PAGES.map((pg, pIdx) => {
   const circuits = (pg.circuitSims || []).map((c) => ({
     ...c,
     playing: true,
-    switchClosed: true,
+    switchClosed: typeof c.switchClosed === 'boolean' ? c.switchClosed : false,
+    showElectrons: typeof c.showElectrons === 'boolean' ? c.showElectrons : true,
+    flowDirection: c.flowDirection || 'electrons',
   }));
   const springs = (pg.springSims || []).map((s) => ({
     ...s,
@@ -5142,7 +5135,7 @@ const pageStates = PAGES.map((pg, pIdx) => {
   return { pg, cv, ctx: cv.getContext('2d'), circuits, springs, forces, atoms, hitButtons: [], dragTarget: null };
 });
 
-function drawSimBorderAndHeader(ctx, x, y, w, h, title, isPlaying, simRef, hitButtons, extraBtns) {
+function drawSimBorderAndHeader(ctx, x, y, w, h, title, isPlaying, simRef, hitButtons, extraBtns, hidePlayBtn) {
   ctx.save();
   ctx.strokeStyle = isPlaying ? 'rgba(14, 165, 233, 0.78)' : 'rgba(148, 163, 184, 0.65)';
   ctx.lineWidth = 1.8;
@@ -5152,42 +5145,70 @@ function drawSimBorderAndHeader(ctx, x, y, w, h, title, isPlaying, simRef, hitBu
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Top-left label badge
-  ctx.font = 'bold 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-  const lblW = ctx.measureText(title).width + 16;
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+  // Top-left frosted grey Liquid Glass title badge
+  ctx.font = '700 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  const lblW = ctx.measureText(title).width + 18;
+  const titleGrad = ctx.createLinearGradient(0, y - 12, 0, y + 10);
+  titleGrad.addColorStop(0, 'rgba(241, 245, 249, 0.94)');
+  titleGrad.addColorStop(1, 'rgba(218, 226, 236, 0.90)');
+  ctx.fillStyle = titleGrad;
   ctx.beginPath();
-  ctx.roundRect(x + 8, y - 11, lblW, 20, 999);
+  ctx.roundRect(x + 8, y - 12, lblW, 22, 7);
   ctx.fill();
-  ctx.fillStyle = '#e0f2fe';
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.65)';
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
+  ctx.fillStyle = '#1b2a4a';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(title, x + 16, y - 1);
+  ctx.fillText(title, x + 17, y - 1);
 
-  // Top-right Play/Stop button + extra buttons
+  const drawUniformBtn = (bx, bw, label, bg, border, textCol) => {
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.roundRect(bx, y - 12, bw, 22, 7);
+    ctx.fill();
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+    ctx.fillStyle = textCol;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, bx + bw / 2, y - 1);
+  };
+
   let curRightX = x + w - 8;
-  const playLabel = isPlaying ? '⏸ Stop' : '▶ Play';
-  const playW = ctx.measureText(playLabel).width + 18;
-  curRightX -= playW;
-  ctx.fillStyle = isPlaying ? '#059669' : '#d97706';
-  ctx.beginPath();
-  ctx.roundRect(curRightX, y - 11, playW, 20, 999);
-  ctx.fill();
-  ctx.fillStyle = '#ffffff';
-  ctx.textAlign = 'center';
-  ctx.fillText(playLabel, curRightX + playW / 2, y - 1);
-  hitButtons.push({ x1: curRightX, y1: y - 13, x2: curRightX + playW, y2: y + 11, onClick: () => { simRef.playing = !simRef.playing; } });
+  if (!hidePlayBtn) {
+    const playLabel = isPlaying ? '⏸ Stop' : '▶ Play';
+    const playW = ctx.measureText(playLabel).width + 18;
+    curRightX -= playW;
+    drawUniformBtn(
+      curRightX,
+      playW,
+      playLabel,
+      isPlaying ? '#234978' : '#f3efe6',
+      isPlaying ? '#1b2a4a' : '#cfc6b4',
+      isPlaying ? '#ffffff' : '#1b2a4a'
+    );
+    hitButtons.push({ x1: curRightX, y1: y - 13, x2: curRightX + playW, y2: y + 11, onClick: () => { simRef.playing = !simRef.playing; } });
+    curRightX -= 6;
+  }
 
   for (const eb of (extraBtns || [])) {
-    const bw = ctx.measureText(eb.label).width + 16;
-    curRightX -= (bw + 6);
-    ctx.fillStyle = eb.active ? '#2563eb' : '#334155';
-    ctx.beginPath();
-    ctx.roundRect(curRightX, y - 11, bw, 20, 999);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(eb.label, curRightX + bw / 2, y - 1);
-    hitButtons.push({ x1: curRightX, y1: y - 13, x2: curRightX + bw, y2: y + 11, onClick: eb.onClick });
+    const bw = ctx.measureText(eb.label).width + 18;
+    curRightX -= bw;
+    drawUniformBtn(
+      curRightX,
+      bw,
+      eb.label,
+      eb.bg || (eb.active ? '#234978' : '#f3efe6'),
+      eb.border || (eb.active ? '#1b2a4a' : '#cfc6b4'),
+      eb.textColor || (eb.active ? '#ffffff' : '#1b2a4a')
+    );
+    if (!eb.disabled && typeof eb.onClick === 'function') {
+      hitButtons.push({ x1: curRightX, y1: y - 13, x2: curRightX + bw, y2: y + 11, onClick: eb.onClick });
+    }
+    curRightX -= 6;
   }
   ctx.restore();
 }
@@ -5244,7 +5265,14 @@ function tick(now) {
         if (p.y > maxY) maxY = p.y;
       }));
       if (!Number.isFinite(minX)) return;
-      const isAct = globalPlaying && cSim.playing;
+      const isAct = globalPlaying && cSim.playing && cSim.switchClosed;
+      const flowDisabled = !cSim.switchClosed;
+      const flowOn = !flowDisabled && cSim.showElectrons;
+      const flowLabel = !flowOn
+        ? 'Φορτία OFF'
+        : cSim.flowDirection === 'electrons'
+        ? 'e⁻ Ηλεκτρόνια'
+        : 'Συμβατική Φορά';
       drawSimBorderAndHeader(
         ctx,
         minX - 24,
@@ -5255,37 +5283,90 @@ function tick(now) {
         isAct,
         cSim,
         st.hitButtons,
-        [{
-          label: cSim.switchClosed ? '🟢 Διακόπτης ON' : '🔴 Διακόπτης OFF',
-          active: cSim.switchClosed,
-          onClick: () => { cSim.switchClosed = !cSim.switchClosed; }
-        }]
+        [
+          {
+            label: cSim.switchClosed ? 'Διακόπτης ON' : 'Διακόπτης OFF',
+            active: cSim.switchClosed,
+            bg: cSim.switchClosed ? '#234978' : '#f3efe6',
+            border: cSim.switchClosed ? '#1b2a4a' : '#cfc6b4',
+            textColor: cSim.switchClosed ? '#ffffff' : '#1b2a4a',
+            onClick: () => { cSim.switchClosed = !cSim.switchClosed; }
+          },
+          {
+            label: flowLabel,
+            disabled: flowDisabled,
+            bg: flowDisabled ? '#eceef1' : !flowOn ? '#f3efe6' : cSim.flowDirection === 'electrons' ? '#15803d' : '#0284c7',
+            border: flowDisabled ? '#d4d8de' : !flowOn ? '#cfc6b4' : cSim.flowDirection === 'electrons' ? '#166534' : '#0369a1',
+            textColor: flowDisabled ? '#94a3b8' : flowOn ? '#ffffff' : '#1b2a4a',
+            onClick: () => {
+              if (!cSim.switchClosed) return;
+              if (cSim.showElectrons && cSim.flowDirection === 'electrons') {
+                cSim.flowDirection = 'conventional';
+              } else if (cSim.showElectrons && cSim.flowDirection === 'conventional') {
+                cSim.showElectrons = false;
+                cSim.flowDirection = 'electrons';
+              } else {
+                cSim.showElectrons = true;
+                cSim.flowDirection = 'electrons';
+              }
+            }
+          }
+        ],
+        true
       );
 
       if (cSim.switchClosed) {
         simStrokes.forEach((s) => {
           if (s.shapeType === 'bulb' && s.points.length >= 2) {
-            const cx = (s.points[0].x + s.points[1].x) / 2;
-            const cy = (s.points[0].y + s.points[1].y) / 2;
-            const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, 36);
-            grad.addColorStop(0, 'rgba(250, 204, 21, 0.78)');
+            let bMinX = Infinity, bMaxX = -Infinity, bMinY = Infinity, bMaxY = -Infinity;
+            s.points.forEach((p) => {
+              if (p.x < bMinX) bMinX = p.x;
+              if (p.x > bMaxX) bMaxX = p.x;
+              if (p.y < bMinY) bMinY = p.y;
+              if (p.y > bMaxY) bMaxY = p.y;
+            });
+            const bw = Math.max(20, bMaxX - bMinX);
+            const bh = Math.max(20, bMaxY - bMinY);
+            const cx = (bMinX + bMaxX) / 2;
+            const cy = bMinY + bh * 0.36;
+            const glowR = Math.max(24, Math.min(44, bw * 0.78));
+            const grad = ctx.createRadialGradient(cx, cy, glowR * 0.12, cx, cy, glowR);
+            grad.addColorStop(0, 'rgba(254, 240, 138, 0.65)');
+            grad.addColorStop(0.5, 'rgba(250, 204, 21, 0.32)');
             grad.addColorStop(1, 'rgba(250, 204, 21, 0)');
             ctx.fillStyle = grad;
             ctx.beginPath();
-            ctx.arc(cx, cy, 36, 0, Math.PI * 2);
+            ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
             ctx.fill();
-          } else if (s.shapeType === 'line' && s.points.length >= 2) {
+            // Crisp warm light rays around glass globe
+            ctx.save();
+            ctx.strokeStyle = 'rgba(245, 158, 11, 0.72)';
+            ctx.lineWidth = 2;
+            ctx.lineCap = 'round';
+            const innerR = bw * 0.48;
+            const outerR = innerR + 10;
+            for (let r = 0; r < 7; r++) {
+              const ang = -Math.PI * 0.92 + (r / 6) * (Math.PI * 0.84);
+              ctx.beginPath();
+              ctx.moveTo(cx + Math.cos(ang) * innerR, cy + Math.sin(ang) * innerR);
+              ctx.lineTo(cx + Math.cos(ang) * outerR, cy + Math.sin(ang) * outerR);
+              ctx.stroke();
+            }
+            ctx.restore();
+          } else if (cSim.showElectrons && s.shapeType === 'line' && s.points.length >= 2) {
             const p0 = s.points[0];
             const p1 = s.points[s.points.length - 1];
             const len = Math.hypot(p1.x - p0.x, p1.y - p0.y);
             const cnt = Math.max(1, Math.floor(len / 28));
-            const phase = isAct ? ((now * 0.0018) % 1) : 0.35;
+            const isConv = cSim.flowDirection === 'conventional';
+            const rawPhase = isAct ? ((now * 0.0018) % 1) : 0.35;
+            const phase = isConv ? (1 - rawPhase) : rawPhase;
             for (let k = 0; k < cnt; k++) {
               const t = (k + phase) / cnt;
               const ex = p0.x + (p1.x - p0.x) * t;
               const ey = p0.y + (p1.y - p0.y) * t;
-              ctx.fillStyle = '#84cc16';
-              ctx.strokeStyle = '#4ade80';
+              ctx.fillStyle = isConv ? '#0284c7' : '#16a34a';
+              ctx.strokeStyle = isConv ? '#7dd3fc' : '#86efac';
               ctx.lineWidth = 1;
               ctx.beginPath();
               ctx.arc(ex, ey, 4.4, 0, Math.PI * 2);
