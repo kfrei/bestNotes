@@ -1,8 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Globe, LayoutGrid, LayoutList } from 'lucide-react';
+import { ChevronDown, Globe, LayoutGrid, LayoutList, Play } from 'lucide-react';
 import type { Notebook, NotePage } from '../../../types/note';
 import { LibraryNoteMiniThumb } from '../../../components/LibraryNoteMiniThumb';
 import { isNotebookPublishedAsLivePdf } from '../../livePdf/livePdfCloudService';
+import {
+  resolveNotebookTutorialVideo,
+  type TutorialVideoId,
+} from '../../tutorials/tutorialVideosCatalog';
 
 const RECENT_VIEW_MODE_KEY = 'bestnotes_recent_view_mode_v1';
 const RECENT_COLLAPSED_KEY = 'bestnotes_recent_collapsed_v1';
@@ -55,6 +59,7 @@ export interface RecentlyOpenedStripProps {
   formatNotebookSizeLabel: (bytes: number) => string;
   formatRecentRelativeLabel: (isoOrTs: string | number) => string;
   onOpenNotebook: (nb: Notebook) => void;
+  onOpenTutorialVideo?: (opts: { videoId: TutorialVideoId; notebookId?: string }) => void;
   onNotebookPointerDrag: (e: React.PointerEvent<HTMLDivElement>, nb: Notebook) => void;
   onThumbPointerEnter: (e: React.PointerEvent<HTMLDivElement>, nbId: string) => void;
   onClearThumbHover: (nbId?: string) => void;
@@ -70,6 +75,7 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
   formatNotebookSizeLabel,
   formatRecentRelativeLabel,
   onOpenNotebook,
+  onOpenTutorialVideo,
   onNotebookPointerDrag,
   onThumbPointerEnter,
   onClearThumbHover,
@@ -271,6 +277,8 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
                   .filter(Boolean)
                   .join(' / ')
               : 'Βιβλιοθήκη';
+            const rNbTutorialVideo = resolveNotebookTutorialVideo(rNb);
+            const rNbIsLivePdf = isNotebookPublishedAsLivePdf(rNb);
 
             return (
               <div
@@ -307,7 +315,24 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
                       <span className="-ml-1.5 inline-block max-w-[calc(100%+0.375rem)] break-words px-1.5 py-[1.5px] rounded-[5px] bg-indigo-50/90 text-[#234978] text-[10.5px] font-semibold leading-snug">
                         {fullFolderPath}
                       </span>
-                      {isNotebookPublishedAsLivePdf(rNb) && (
+                      {rNbTutorialVideo && (
+                        <button
+                          type="button"
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenTutorialVideo?.({
+                              videoId: rNbTutorialVideo.id,
+                              notebookId: rNb.id,
+                            });
+                          }}
+                          className="inline-flex items-center justify-center w-5 h-5 rounded-[5px] bg-slate-200/80 hover:bg-[#0284c7] border border-slate-300/80 hover:border-[#0284c7] text-[#0284c7] hover:text-white shadow-2xs transition cursor-pointer"
+                          title={`Δες σε βίντεο πώς δημιουργήθηκε: «${rNbTutorialVideo.title}» (${rNbTutorialVideo.durationLabel})`}
+                        >
+                          <Play className="w-2.5 h-2.5 fill-current translate-x-[0.5px]" />
+                        </button>
+                      )}
+                      {rNbIsLivePdf && (
                         <span
                           className="inline-flex items-center justify-center w-5 h-5 rounded-[5px] bg-slate-200/80 border border-slate-300/80 text-emerald-600 shadow-2xs"
                           title="Διαδραστικό Live PDF Μαθητή"
@@ -369,14 +394,40 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
                 className="w-full h-full border-0 shadow-none"
               />
 
-              {isNotebookPublishedAsLivePdf(rNb) && (
-                <span
-                  className="absolute top-2 right-2 z-20 inline-flex items-center justify-center w-6 h-6 rounded-[6px] bg-slate-200/85 backdrop-blur-[3px] border border-slate-300/85 text-emerald-600 shadow-xs"
-                  title="Διαδραστικό Live PDF Μαθητή"
-                >
-                  <Globe className="w-3.5 h-3.5" />
-                </span>
-              )}
+              {(() => {
+                const rNbTutorialVideo = resolveNotebookTutorialVideo(rNb);
+                const rNbIsLivePdf = isNotebookPublishedAsLivePdf(rNb);
+                if (!rNbTutorialVideo && !rNbIsLivePdf) return null;
+                return (
+                  <div className="absolute top-2 right-2 z-20 flex items-center gap-1">
+                    {rNbTutorialVideo && (
+                      <button
+                        type="button"
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenTutorialVideo?.({
+                            videoId: rNbTutorialVideo.id,
+                            notebookId: rNb.id,
+                          });
+                        }}
+                        className="inline-flex items-center justify-center w-6 h-6 rounded-[6px] bg-slate-200/85 hover:bg-[#0284c7] backdrop-blur-[3px] border border-slate-300/85 hover:border-[#0284c7] text-[#0284c7] hover:text-white shadow-xs transition cursor-pointer"
+                        title={`Δες σε βίντεο πώς δημιουργήθηκε: «${rNbTutorialVideo.title}» (${rNbTutorialVideo.durationLabel})`}
+                      >
+                        <Play className="w-3 h-3 fill-current translate-x-[0.5px]" />
+                      </button>
+                    )}
+                    {rNbIsLivePdf && (
+                      <span
+                        className="inline-flex items-center justify-center w-6 h-6 rounded-[6px] bg-slate-200/85 backdrop-blur-[3px] border border-slate-300/85 text-emerald-600 shadow-xs"
+                        title="Διαδραστικό Live PDF Μαθητή"
+                      >
+                        <Globe className="w-3.5 h-3.5" />
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Bottom Frosted Liquid Glass Ribbon (slightly deeper slate-grey, inset from bottom, full-width over spine) */}
               <div className="absolute bottom-3 left-0 right-0 z-20 pl-3.5 pr-2.5 py-2 bg-slate-300/72 backdrop-blur-[3px] border-y border-slate-400/55 shadow-[0_2px_10px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.6)] flex items-center justify-between gap-1.5">

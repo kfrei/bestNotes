@@ -2305,6 +2305,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                     formatNotebookSizeLabel={formatNotebookSizeLabel}
                     formatRecentRelativeLabel={formatRecentRelativeLabel}
                     onOpenNotebook={openNotebookDirectly}
+                    onOpenTutorialVideo={openTutorialModal}
                     onNotebookPointerDrag={startLibraryNotebookPointerDrag}
                     onThumbPointerEnter={handleLibraryThumbPointerEnter}
                     onClearThumbHover={clearLibraryThumbHoverPreview}
