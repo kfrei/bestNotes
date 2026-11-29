@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ACIDS_NOTEBOOK_ID, BASES_NOTEBOOK_ID, CELL_BIOLOGY_NOTEBOOK_ID, CONDUCTORS_CURRENT_NOTEBOOK_ID, DAVINCI_NOTEBOOK_ID, EINSTEIN_NOTEBOOK_ID, ELECTRICAL_RESISTANCE_NOTEBOOK_ID, ELECTRIC_CIRCUIT_NOTEBOOK_ID, PHOTOSYNTHESIS_NOTEBOOK_ID, VOLCANO_NOTEBOOK_ID, WATER_CHEMISTRY_NOTEBOOK_ID, WATER_PHASES_NOTEBOOK_ID, WATER_PHASE_CHANGES_NOTEBOOK_ID, WEIGHT_NOTEBOOK_ID } from "../../data/seedIds";
-import { ArrowUpDown, Check, ChevronDown, ChevronRight, Copy, Download, Eye, FileText, Folder, FolderInput, FolderPlus, Home, LayoutGrid, Link2, List, PanelLeft, PanelLeftClose, Pen, Play, Plus, RefreshCw, RotateCcw, Search, Settings, Share2, Sparkles, Star, Tag, Trash2, Upload, X } from "lucide-react";
+import { ArrowUpDown, Check, ChevronDown, ChevronRight, Copy, Download, Eye, FileText, Folder, FolderInput, FolderPlus, Globe, Home, LayoutGrid, Link2, List, PanelLeft, PanelLeftClose, Pen, Play, Plus, RefreshCw, RotateCcw, Search, Settings, Share2, Sparkles, Star, Tag, Trash2, Upload, X } from "lucide-react";
 import { buildShowcaseShareUrl, copyShareUrlToClipboard } from "../share/deepLinkSharing";
 import {
   LIVE_PDF_LIBRARY_FOLDER_KEY,
@@ -15,6 +15,7 @@ import { LibraryAmbientArcDial } from "../../components/LibraryAmbientArcDial";
 import { LibraryFolderTreeSidebar } from "./components/LibraryFolderTreeSidebar";
 import { TutorialVideosStrip } from "./components/TutorialVideosStrip";
 import { VideoBookmarkBadge } from "./components/VideoBookmarkBadge";
+import { LivePdfBookmarkBadge } from "./components/LivePdfBookmarkBadge";
 import { LibraryNoteMiniThumb } from "../../components/LibraryNoteMiniThumb";
 import { PageHeatSimsThumbCanvas } from "../../components/PageHeatSimsThumbCanvas";
 import { buildLibraryFilterChips, formatRecentRelativeLabel } from "../../utils/libraryUiHelpers";
@@ -2884,6 +2885,20 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                     }}
                                   />
                                 )}
+                                {!isLandscapeNb && isNotebookPublishedAsLivePdf(nb) && (
+                                  <LivePdfBookmarkBadge
+                                    title={nb.title}
+                                    className={
+                                      nbCardTutorialVideo
+                                        ? 'absolute -top-[6px] left-[54px]'
+                                        : 'absolute -top-[6px] left-4'
+                                    }
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      enterStudentLivePdfView?.(nb);
+                                    }}
+                                  />
+                                )}
                                 <div
                                   className={`w-full aspect-[3/4] [contain:layout_style] ${
                                     isLandscapeNb
@@ -2980,6 +2995,20 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                             style={{ backgroundColor: resolveNotebookSpineColor(nb) }}
                                           />
                                           {renderNbVideoBookmark('absolute top-0 left-3.5')}
+                                          {isNotebookPublishedAsLivePdf(nb) && (
+                                            <LivePdfBookmarkBadge
+                                              title={nb.title}
+                                              className={
+                                                nbTutorialVideo
+                                                  ? 'absolute top-0 left-[52px]'
+                                                  : 'absolute top-0 left-3.5'
+                                              }
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                enterStudentLivePdfView?.(nb);
+                                              }}
+                                            />
+                                          )}
                                           {renderNbDriveBadge('absolute top-1.5 right-1.5')}
                                           {renderPageSvgContent()}
                                         </div>
@@ -2991,19 +3020,6 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                           className="absolute left-0 top-0 bottom-0 w-3 z-20 shadow-xs"
                                           style={{ backgroundColor: resolveNotebookSpineColor(nb) }}
                                         />
-                                        {isNotebookPublishedAsLivePdf(nb) && (
-                                          <span
-                                            onClick={(e) => {
-                                              e.stopPropagation();
-                                              enterStudentLivePdfView?.(nb);
-                                            }}
-                                            title="Διαδραστικό Live PDF Μαθητή — Πάτα για άνοιγμα στην Προβολή Μαθητή (Student View)"
-                                            className="absolute top-2 left-3.5 z-20 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] bg-emerald-600/95 hover:bg-emerald-700 text-white text-[9px] font-extrabold tracking-wide shadow-xs transition cursor-pointer"
-                                          >
-                                            <span className="w-1.5 h-1.5 rounded-full bg-white" />
-                                            LIVE PDF
-                                          </span>
-                                        )}
                                         {renderNbDriveBadge('absolute top-2 right-2')}
                                         {renderPageSvgContent()}
                                       </>
@@ -3110,10 +3126,10 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                             e.stopPropagation();
                                             void handlePublishAndCopyLivePdfLink?.(nb);
                                           }}
-                                          className="p-1.5 rounded-lg bg-white/95 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-slate-200/80 shadow-2xs transition cursor-pointer"
+                                          className="p-1.5 rounded-lg bg-white/95 hover:bg-emerald-600 text-emerald-600 hover:text-white border border-slate-200/80 shadow-2xs transition cursor-pointer"
                                           title={`Αντιγραφή συνδέσμου Live PDF μαθητή για «${nb.title}» (?live=...)`}
                                         >
-                                          <Link2 className="w-3.5 h-3.5" />
+                                          <Globe className="w-3.5 h-3.5" />
                                         </button>
                                       )}
                                       {(() => {
@@ -3884,10 +3900,10 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                     e.stopPropagation();
                                     void handlePublishAndCopyLivePdfLink?.(nb);
                                   }}
-                                  className="p-2 rounded-lg text-emerald-700 hover:bg-emerald-600 hover:text-white transition cursor-pointer"
+                                  className="p-2 rounded-lg text-emerald-600 hover:bg-emerald-600 hover:text-white transition cursor-pointer"
                                   title={`Αντιγραφή συνδέσμου Live PDF μαθητή για «${nb.title}» (?live=...)`}
                                 >
-                                  <Link2 className="w-4 h-4" />
+                                  <Globe className="w-4 h-4" />
                                 </button>
                               )}
                               {(() => {

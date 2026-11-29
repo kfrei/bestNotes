@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, LayoutGrid, LayoutList } from 'lucide-react';
+import { ChevronDown, Globe, LayoutGrid, LayoutList } from 'lucide-react';
 import type { Notebook, NotePage } from '../../../types/note';
 import { LibraryNoteMiniThumb } from '../../../components/LibraryNoteMiniThumb';
 import { isNotebookPublishedAsLivePdf } from '../../livePdf/livePdfCloudService';
@@ -308,9 +308,11 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
                         {fullFolderPath}
                       </span>
                       {isNotebookPublishedAsLivePdf(rNb) && (
-                        <span className="inline-flex items-center gap-1 px-1.5 py-[1.5px] rounded-[5px] bg-emerald-600 text-white text-[9.5px] font-extrabold tracking-wide leading-snug shadow-2xs">
-                          <span className="w-1.5 h-1.5 rounded-full bg-white" />
-                          LIVE PDF
+                        <span
+                          className="inline-flex items-center justify-center w-5 h-5 rounded-[5px] bg-slate-200/80 border border-slate-300/80 text-emerald-600 shadow-2xs"
+                          title="Διαδραστικό Live PDF Μαθητή"
+                        >
+                          <Globe className="w-3 h-3" />
                         </span>
                       )}
                     </div>
@@ -368,9 +370,11 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
               />
 
               {isNotebookPublishedAsLivePdf(rNb) && (
-                <span className="absolute top-2 right-2 z-20 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] bg-emerald-600/95 text-white text-[9px] font-extrabold tracking-wide shadow-xs">
-                  <span className="w-1.5 h-1.5 rounded-full bg-white" />
-                  LIVE PDF
+                <span
+                  className="absolute top-2 right-2 z-20 inline-flex items-center justify-center w-6 h-6 rounded-[6px] bg-slate-200/85 backdrop-blur-[3px] border border-slate-300/85 text-emerald-600 shadow-xs"
+                  title="Διαδραστικό Live PDF Μαθητή"
+                >
+                  <Globe className="w-3.5 h-3.5" />
                 </span>
               )}
 
