@@ -51,11 +51,180 @@
     .eb-unlock { position: absolute; inset: 0; background: rgba(15,23,42,0.26); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; z-index: 20; cursor: pointer; }
     .eb-unlock.hidden { display: none !important; }
     .eb-stream-pill { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(35,73,120,0.22); background: rgba(35,73,120,0.08); color: #234978; white-space: nowrap; }
-    body.eb-embed { padding: 8px 10px; background: transparent; }
-    body.eb-embed .eb-shell { max-width: 100%; gap: 8px; }
-    body.eb-embed #btnRecord { display: none !important; }
-    body.eb-embed .eb-bar { padding: 7px 12px; border-radius: 14px; }
-    body.eb-embed .eb-stage-wrap { border-radius: 14px; box-shadow: 0 8px 24px rgba(15,23,42,0.08); }
+    .yt-only { display: none; }
+    body.eb-embed { padding: 0 !important; margin: 0 !important; width: 100vw; height: 100vh; overflow: hidden; background: #0f172a; }
+    body.eb-embed .eb-shell { max-width: 100% !important; width: 100vw; height: 100vh; margin: 0; gap: 0; }
+    body.eb-embed .eb-bar { display: none !important; }
+    body.eb-embed .eb-stage-wrap { width: 100%; height: 100%; border-radius: 0 !important; border: 0 !important; box-shadow: none !important; background: #0f172a; display: flex; align-items: center; justify-content: center; }
+    body.eb-embed .eb-canvas { width: 100%; height: 100%; object-fit: contain; display: block; cursor: pointer; }
+    body.eb-embed #soundUnlockOverlay { display: none !important; }
+    body.eb-embed .yt-only { display: flex; }
+
+    /* Centered YouTube-style circular Play button when paused */
+    .yt-center-play {
+      position: absolute;
+      inset: 0;
+      align-items: center;
+      justify-content: center;
+      background: rgba(15, 23, 42, 0.22);
+      z-index: 25;
+      cursor: pointer;
+      opacity: 1;
+      transition: opacity 220ms ease;
+    }
+    .yt-center-play.yt-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .yt-center-circle {
+      width: 78px;
+      height: 78px;
+      border-radius: 999px;
+      border: 2.5px solid rgba(255, 255, 255, 0.94);
+      background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+      transition: transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1), background 180ms ease;
+    }
+    .yt-center-play:hover .yt-center-circle {
+      transform: scale(1.1);
+      background: rgba(15, 23, 42, 0.72);
+    }
+
+    /* YouTube-style transparent bottom gradient overlay bar */
+    .yt-controls {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      padding: 28px 16px 12px 16px;
+      background: linear-gradient(to top, rgba(15, 23, 42, 0.84) 0%, rgba(15, 23, 42, 0.42) 58%, rgba(15, 23, 42, 0) 100%);
+      flex-direction: row;
+      align-items: center;
+      gap: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 220ms ease;
+    }
+    .yt-controls.yt-visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .yt-icon-btn {
+      background: transparent;
+      border: 0;
+      color: #ffffff;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+      transition: background 150ms ease, transform 150ms ease, opacity 150ms ease;
+    }
+    .yt-icon-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      transform: scale(1.06);
+    }
+    .yt-scrubber-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .yt-range {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.32);
+      outline: none;
+      cursor: pointer;
+      transition: height 140ms ease;
+    }
+    .yt-range:hover {
+      height: 6px;
+    }
+    .yt-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 999px;
+      background: #ef4444;
+      box-shadow: 0 0 0 2px rgba(255,255,255,0.92);
+      cursor: pointer;
+      transition: transform 140ms ease;
+    }
+    .yt-range:hover::-webkit-slider-thumb {
+      transform: scale(1.18);
+    }
+    .yt-range::-moz-range-thumb {
+      width: 13px;
+      height: 13px;
+      border: 2px solid rgba(255,255,255,0.92);
+      border-radius: 999px;
+      background: #ef4444;
+      cursor: pointer;
+    }
+    .yt-time {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.94);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+    }
+    .yt-cc-btn {
+      position: relative;
+      background: transparent;
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      color: #ffffff;
+      height: 26px;
+      padding: 0 7px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      opacity: 0.62;
+      transition: opacity 160ms ease, background 160ms ease, transform 150ms ease;
+    }
+    .yt-cc-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      opacity: 1;
+      transform: scale(1.05);
+    }
+    .yt-cc-btn.yt-cc-on {
+      opacity: 1;
+      background: rgba(255, 255, 255, 0.14);
+    }
+    .yt-cc-btn.yt-cc-on::after {
+      content: '';
+      position: absolute;
+      left: 3px;
+      right: 3px;
+      bottom: -5px;
+      height: 2.5px;
+      border-radius: 999px;
+      background: #ef4444;
+    }
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 m-0 select-none">
@@ -112,6 +281,29 @@
     <!-- Recorded Viewport Canvas -->
     <div class="eb-stage-wrap">
       <canvas id="stage" width="1280" height="926" class="eb-canvas"></canvas>
+      <div id="ytCenterPlay" class="yt-only yt-center-play" aria-label="Αναπαραγωγή">
+        <div class="yt-center-circle">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="#ffffff" style="margin-left:3px;">
+            <polygon points="6,4 20,12 6,20"></polygon>
+          </svg>
+        </div>
+      </div>
+      <div id="ytControls" class="yt-only yt-controls">
+        <button id="ytBtnPlay" type="button" class="yt-icon-btn" title="Αναπαραγωγή / Παύση" aria-label="Αναπαραγωγή / Παύση">
+          <svg id="ytIconPlay" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="6,4 20,12 6,20"></polygon>
+          </svg>
+          <svg id="ytIconPause" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="display:none;">
+            <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+            <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+          </svg>
+        </button>
+        <div class="yt-scrubber-wrap">
+          <input id="ytScrubber" class="yt-range" type="range" min="0" max="1000" value="0" aria-label="Μπάρα χρόνου" />
+          <span id="ytTime" class="yt-time">0:00 / 1:30</span>
+        </div>
+        <button id="ytBtnCC" type="button" class="yt-cc-btn yt-cc-on" title="Υπότιτλοι ON / OFF" aria-label="Υπότιτλοι ON / OFF">CC</button>
+      </div>
       <div id="soundUnlockOverlay" class="eb-unlock hidden">
         <div style="background:rgba(253,251,247,0.96);border:1px solid #fff;box-shadow:0 24px 48px rgba(15,23,42,0.24);border-radius:24px;padding:20px 28px;display:flex;align-items:center;gap:16px;">
           <div style="width:48px;height:48px;border-radius:16px;background:#1b2a4a;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;">🔊</div>
@@ -126,9 +318,11 @@
 
   <script>
     (() => {
+      let isEmbedMode = false;
       try {
         const params = new URLSearchParams(window.location.search);
         if (params.get('embed') === '1') {
+          isEmbedMode = true;
           document.body.classList.add('eb-embed');
         }
       } catch (_) {}
@@ -3010,6 +3204,8 @@
         renderSceneAt(currentT);
         requestAnimationFrame(tick);
       }
+
+
 
 
 

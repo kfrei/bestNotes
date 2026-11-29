@@ -1,9 +1,8 @@
-import React, { useEffect, useState } from 'react';
-import { Check, Film, Link2, Sparkles, X } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { X } from 'lucide-react';
 import type { Notebook } from '../../types/note';
 import {
   TUTORIAL_VIDEOS_CATALOG,
-  TUTORIAL_VIDEO_NONE,
   getTutorialVideoById,
   resolveNotebookTutorialVideo,
   type TutorialVideoId,
@@ -18,18 +17,33 @@ export interface TutorialVideoModalProps {
   onClose: () => void;
 }
 
+const VIDEO_ASPECT = 1280 / 926; // Exact stage aspect ratio (~1.382)
+
+function computeInitialModalWidth(): number {
+  if (typeof window === 'undefined') return 880;
+  const maxByW = Math.floor(window.innerWidth * 0.88);
+  const maxByH = Math.floor(window.innerHeight * 0.86 * VIDEO_ASPECT);
+  return Math.max(320, Math.min(960, maxByW, maxByH));
+}
+
 export const TutorialVideoModal: React.FC<TutorialVideoModalProps> = ({
   isOpen,
   initialVideoId,
   targetNotebook,
-  isAdminUser = false,
-  onAssignNotebookVideo,
   onClose,
 }) => {
   const notebookMatchedVideo = resolveNotebookTutorialVideo(targetNotebook);
   const [selectedId, setSelectedId] = useState<TutorialVideoId>(
     initialVideoId || notebookMatchedVideo?.id || 'kyklos-nerou'
   );
+  const [frameWidth, setFrameWidth] = useState<number>(() => computeInitialModalWidth());
+  const [isResizing, setIsResizing] = useState<boolean>(false);
+  const resizeRef = useRef<{
+    corner: 'nw' | 'ne' | 'sw' | 'se';
+    startX: number;
+    startY: number;
+    startWidth: number;
+  } | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -38,7 +52,21 @@ export const TutorialVideoModal: React.FC<TutorialVideoModalProps> = ({
       notebookMatchedVideo?.id ||
       'kyklos-nerou';
     setSelectedId(preferred);
+    setFrameWidth(computeInitialModalWidth());
   }, [isOpen, initialVideoId, notebookMatchedVideo?.id]);
+
+  // Keep responsive on window resize / iPad orientation change
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleViewportResize = () => {
+      const maxW = Math.floor(window.innerWidth * 0.94);
+      const maxH = Math.floor(window.innerHeight * 0.92 * VIDEO_ASPECT);
+      const cap = Math.max(300, Math.min(maxW, maxH));
+      setFrameWidth((prev) => Math.min(prev, cap));
+    };
+    window.addEventListener('resize', handleViewportResize);
+    return () => window.removeEventListener('resize', handleViewportResize);
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -52,139 +80,151 @@ export const TutorialVideoModal: React.FC<TutorialVideoModalProps> = ({
     return () => window.removeEventListener('keydown', handleKey);
   }, [isOpen, onClose]);
 
+  const startCornerResize = useCallback(
+    (corner: 'nw' | 'ne' | 'sw' | 'se', e: React.PointerEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setIsResizing(true);
+      resizeRef.current = {
+        corner,
+        startX: e.clientX,
+        startY: e.clientY,
+        startWidth: frameWidth,
+      };
+
+      const onMove = (ev: PointerEvent) => {
+        const st = resizeRef.current;
+        if (!st) return;
+        const dxRaw = ev.clientX - st.startX;
+        const dyRaw = ev.clientY - st.startY;
+        const signX = st.corner === 'ne' || st.corner === 'se' ? 1 : -1;
+        const signY = st.corner === 'sw' || st.corner === 'se' ? 1 : -1;
+        // Centered window: dragging any corner outward by d expands total width by 2*d
+        const deltaByX = dxRaw * signX * 2;
+        const deltaByY = dyRaw * signY * VIDEO_ASPECT * 2;
+        const delta = Math.abs(deltaByX) >= Math.abs(deltaByY) ? deltaByX : deltaByY;
+
+        const maxW = Math.floor(window.innerWidth * 0.95);
+        const maxH = Math.floor(window.innerHeight * 0.92 * VIDEO_ASPECT);
+        const maxAllowed = Math.max(380, Math.min(maxW, maxH));
+        const nextW = Math.max(380, Math.min(maxAllowed, Math.round(st.startWidth + delta)));
+        setFrameWidth(nextW);
+      };
+
+      const onUp = () => {
+        resizeRef.current = null;
+        setIsResizing(false);
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+      };
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    },
+    [frameWidth]
+  );
+
   if (!isOpen) return null;
 
   const activeEntry =
     TUTORIAL_VIDEOS_CATALOG.find((v) => v.id === selectedId) || TUTORIAL_VIDEOS_CATALOG[0];
+
+  const frameHeight = Math.round(frameWidth / VIDEO_ASPECT);
 
   return (
     <div
       data-ui-panel="true"
       onClick={onClose}
       onPointerDown={(e) => e.stopPropagation()}
-      className="fixed inset-0 z-[100040] flex items-center justify-center p-2.5 sm:p-5 bg-slate-900/50 backdrop-blur-sm select-none"
+      className="fixed inset-0 z-[100040] flex flex-col items-center justify-center p-3 sm:p-5 bg-slate-900/55 backdrop-blur-md select-none"
     >
+      {/* Pure Edge-to-Edge Responsive & 4-Corner Resizable Video Frame */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[1060px] max-h-[95dvh] flex flex-col ipados-liquid-glass bg-[#fdfbf7]/96 backdrop-blur-2xl border border-white/90 rounded-3xl shadow-[0_28px_70px_-12px_rgba(15,23,42,0.34),inset_0_1px_1px_rgba(255,255,255,0.95)] ring-1 ring-black/5 overflow-hidden text-[#1b2a4a]"
+        style={{
+          width: `${frameWidth}px`,
+          height: `${frameHeight}px`,
+          maxWidth: '95vw',
+          maxHeight: '90dvh',
+        }}
+        className="group/vframe relative rounded-2xl overflow-hidden bg-[#0f172a] shadow-[0_32px_80px_-14px_rgba(0,0,0,0.62)] ring-1 ring-white/20"
       >
-        {/* Top Header Bar */}
-        <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-[#dfd8cb]/80 bg-[#fdfbf7]/90 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-2xl bg-[#1b2a4a] text-white flex items-center justify-center shadow-xs shrink-0">
-              <Film className="w-4 h-4 text-sky-300" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-sm sm:text-base font-extrabold text-[#1b2a4a] truncate">
-                  {activeEntry.title}
-                </h2>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/90 text-emerald-800 text-[10.5px] font-bold shrink-0">
-                  <Sparkles className="w-3 h-3 text-emerald-600" />
-                  <span>Σταδιακή Φόρτωση ({activeEntry.sizeLabel} · 60fps)</span>
-                </span>
-              </div>
-              <p className="text-[11.5px] text-slate-600 truncate mt-0.5">
-                {activeEntry.description}
-              </p>
-            </div>
-          </div>
+        <iframe
+          key={activeEntry.id}
+          src={activeEntry.playerUrl}
+          title={activeEntry.title}
+          allow="autoplay"
+          className="w-full h-full border-0 block bg-[#0f172a]"
+        />
 
-          <button
-            type="button"
-            onClick={onClose}
-            title="Κλείσιμο Βίντεο (Esc)"
-            className="p-2 rounded-2xl bg-[#efebe3] hover:bg-[#e3ddd1] text-[#1b2a4a] border border-[#dfd8cb] transition cursor-pointer shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+        {/* Shield overlay during desktop corner-drag so iframe never steals pointermove */}
+        {isResizing && <div className="absolute inset-0 z-40 cursor-nwse-resize" />}
 
-        {/* Video Switcher Strip (All 3 Guides Accessible in 1 Click) */}
-        <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-2 bg-[#f5f1e8]/85 border-b border-[#dfd8cb]/70 overflow-x-auto shrink-0">
-          <div className="flex items-center gap-1.5">
-            {TUTORIAL_VIDEOS_CATALOG.map((video) => {
-              const isSelected = video.id === activeEntry.id;
-              const isMatchedToCurrentNote = notebookMatchedVideo?.id === video.id;
-              return (
-                <button
-                  key={video.id}
-                  type="button"
-                  onClick={() => setSelectedId(video.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap border transition cursor-pointer ${
-                    isSelected
-                      ? 'bg-[#1b2a4a] text-white border-[#1b2a4a] shadow-xs'
-                      : 'bg-[#fdfbf7] hover:bg-[#efebe3] text-[#1b2a4a] border-[#dfd8cb]'
-                  }`}
-                >
-                  <span>{video.shortTitle}</span>
-                  <span
-                    className={`text-[10px] px-1.5 py-0.2 rounded-md font-semibold ${
-                      isSelected
-                        ? 'bg-white/15 text-sky-200'
-                        : 'bg-[#efebe3] text-slate-600'
-                    }`}
-                  >
-                    {video.durationLabel}
-                  </span>
-                  {isMatchedToCurrentNote && (
-                    <span
-                      className={`text-[9.5px] px-1.5 py-0.2 rounded-md font-extrabold ${
-                        isSelected
-                          ? 'bg-amber-400/25 text-amber-200 border border-amber-300/40'
-                          : 'bg-amber-100 text-amber-900 border border-amber-300/70'
-                      }`}
-                    >
-                      Αυτή η Σημείωση
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+        {/* Minimal Floating Close Button (Top-Right) */}
+        <button
+          type="button"
+          onClick={onClose}
+          title="Κλείσιμο (Esc)"
+          aria-label="Κλείσιμο βίντεο"
+          className="absolute top-3 right-3 z-50 w-9 h-9 rounded-full bg-slate-900/55 hover:bg-slate-900/85 text-white/90 hover:text-white border border-white/25 backdrop-blur-md flex items-center justify-center shadow-md transition cursor-pointer sm:opacity-70 sm:group-hover/vframe:opacity-100"
+        >
+          <X className="w-4 h-4" />
+        </button>
 
-          {/* Optional Admin 1-Click Assignment onto Active Notebook (including Σημειώσεις Showcase!) */}
-          {isAdminUser && targetNotebook && onAssignNotebookVideo && (
-            <div className="flex items-center gap-1.5 shrink-0 pl-2">
-              <span className="text-[10.5px] font-bold text-slate-500 hidden md:inline">
-                Σύνδεση με «{targetNotebook.title.slice(0, 22)}»:
-              </span>
-              {targetNotebook.tutorialVideoId === activeEntry.id ? (
-                <button
-                  type="button"
-                  onClick={() => onAssignNotebookVideo(targetNotebook, TUTORIAL_VIDEO_NONE)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-100 hover:bg-rose-100 text-emerald-900 hover:text-rose-800 border border-emerald-300 hover:border-rose-300 text-[11px] font-bold transition cursor-pointer"
-                  title="Αφαίρεση συνδεδεμένου βίντεο από αυτή τη σημείωση"
-                >
-                  <Check className="w-3.5 h-3.5" />
-                  <span>Συνδεδεμένο (Αφαίρεση)</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => onAssignNotebookVideo(targetNotebook, activeEntry.id)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#efebe3] hover:bg-[#234978] text-[#1b2a4a] hover:text-white border border-[#dfd8cb] text-[11px] font-bold transition cursor-pointer"
-                  title="Σύνδεσε αυτό το βίντεο με την ανοιχτή σημείωση ώστε να εμφανίζεται στους επισκέπτες"
-                >
-                  <Link2 className="w-3.5 h-3.5" />
-                  <span>Σύνδεση στη Σημείωση</span>
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Progressive Web Player Stage (Unmounts to 0 RAF on Close) */}
-        <div className="flex-1 min-h-0 p-2 sm:p-3 bg-[#f5f3ee] overflow-y-auto flex items-center justify-center">
-          <iframe
-            key={activeEntry.id}
-            src={activeEntry.playerUrl}
-            title={activeEntry.title}
-            allow="autoplay"
-            className="w-full max-w-[980px] h-[68dvh] min-h-[460px] max-h-[780px] rounded-2xl border border-[#dfd8cb] bg-[#f5f3ee] shadow-xs"
-          />
+        {/* 4 Proportional Corner Resize Handles (Desktop) */}
+        <div
+          onPointerDown={(e) => startCornerResize('nw', e)}
+          title="Σύρε τη γωνία για αλλαγή μεγέθους"
+          className="hidden sm:block absolute top-0 left-0 w-5 h-5 z-50 cursor-nwse-resize"
+        />
+        <div
+          onPointerDown={(e) => startCornerResize('ne', e)}
+          title="Σύρε τη γωνία για αλλαγή μεγέθους"
+          className="hidden sm:block absolute top-0 right-0 w-4 h-4 z-40 cursor-nesw-resize"
+        />
+        <div
+          onPointerDown={(e) => startCornerResize('sw', e)}
+          title="Σύρε τη γωνία για αλλαγή μεγέθους"
+          className="hidden sm:block absolute bottom-0 left-0 w-5 h-5 z-50 cursor-nesw-resize"
+        />
+        <div
+          onPointerDown={(e) => startCornerResize('se', e)}
+          title="Σύρε τη γωνία για αλλαγή μεγέθους"
+          className="hidden sm:flex items-end justify-end absolute bottom-0 right-0 w-6 h-6 z-50 cursor-nwse-resize p-1 opacity-40 group-hover/vframe:opacity-90 transition-opacity"
+        >
+          <svg width="10" height="10" viewBox="0 0 10 10" className="text-white/85 pointer-events-none">
+            <path d="M9 1L1 9M9 5L5 9" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+          </svg>
         </div>
       </div>
+
+      {/* Subtle Minimal Video Switcher Pills ONLY when opened from Landing Page (never on a specific notebook!) */}
+      {!targetNotebook && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="mt-3 flex items-center gap-1.5 px-2 py-1.5 rounded-full bg-slate-900/55 backdrop-blur-md border border-white/15 shadow-lg"
+        >
+          {TUTORIAL_VIDEOS_CATALOG.map((video) => {
+            const isSelected = video.id === activeEntry.id;
+            return (
+              <button
+                key={video.id}
+                type="button"
+                onClick={() => setSelectedId(video.id)}
+                className={`px-3 py-1 rounded-full text-[11.5px] font-bold transition cursor-pointer ${
+                  isSelected
+                    ? 'bg-white text-[#1b2a4a] shadow-xs'
+                    : 'text-white/80 hover:text-white hover:bg-white/10'
+                }`}
+              >
+                {video.shortTitle}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };
