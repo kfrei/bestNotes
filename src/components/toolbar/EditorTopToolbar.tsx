@@ -316,7 +316,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
             <div className="flex items-center gap-1.5">
               <button
                 onClick={() => setPencilOnlyMode(!pencilOnlyMode)}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition cursor-pointer ${
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
                   pencilOnlyMode
                     ? 'bg-[#234978] text-white shadow-xs'
                     : 'bg-[#fdfbf7] text-[#2c3e50] border border-[#dfd8cb] hover:bg-[#ece7dc]'
