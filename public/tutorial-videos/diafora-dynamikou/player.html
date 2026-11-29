@@ -3139,6 +3139,7 @@
 
 
 
+
       window.__ebTotalDur = TOTAL_DUR;
       window.__ebSeekForExport = async function(t) {
         isPlaying = false;
@@ -3218,6 +3219,166 @@
         }
         return new Blob([buf], { type: 'audio/wav' });
       };
+
+
+      // =========================================================================
+      // YOUTUBE-STYLE EMBED OVERLAY CONTROLS (PLAY/PAUSE, SCRUBBER, CC ONLY)
+      // =========================================================================
+      (function initYtEmbedControls() {
+        if (!isEmbedMode) return;
+        const stageWrap = document.querySelector('.eb-stage-wrap');
+        const ytCenter = document.getElementById('ytCenterPlay');
+        const ytControls = document.getElementById('ytControls');
+        const ytBtnPlay = document.getElementById('ytBtnPlay');
+        const ytIconPlay = document.getElementById('ytIconPlay');
+        const ytIconPause = document.getElementById('ytIconPause');
+        const ytScrubber = document.getElementById('ytScrubber');
+        const ytTime = document.getElementById('ytTime');
+        const ytBtnCC = document.getElementById('ytBtnCC');
+        if (!stageWrap || !ytControls || !ytScrubber) return;
+
+        let hideTimer = null;
+        let controlsVisible = true;
+        let lastPointerType = 'mouse';
+
+        const fmtMinSec = (sec) => {
+          const s = Math.max(0, Math.floor(sec || 0));
+          const m = Math.floor(s / 60);
+          const r = s % 60;
+          return m + ':' + String(r).padStart(2, '0');
+        };
+
+        const setControlsVisible = (vis) => {
+          controlsVisible = vis;
+          ytControls.classList.toggle('yt-visible', vis);
+        };
+
+        const scheduleAutoHide = (ms) => {
+          if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+          if (isPlaying) {
+            hideTimer = setTimeout(() => {
+              if (isPlaying) setControlsVisible(false);
+            }, ms);
+          }
+        };
+
+        const syncYtUi = () => {
+          const pct = Math.max(0, Math.min(100, (currentT / Math.max(0.01, TOTAL_DUR)) * 100));
+          ytScrubber.value = String(Math.round(pct * 10));
+          ytScrubber.style.background =
+            'linear-gradient(to right, #ef4444 0%, #ef4444 ' + pct.toFixed(2) + '%, rgba(255,255,255,0.34) ' + pct.toFixed(2) + '%, rgba(255,255,255,0.34) 100%)';
+          ytTime.textContent = fmtMinSec(currentT) + ' / ' + fmtMinSec(TOTAL_DUR);
+          if (ytIconPlay && ytIconPause) {
+            ytIconPlay.style.display = isPlaying ? 'none' : 'block';
+            ytIconPause.style.display = isPlaying ? 'block' : 'none';
+          }
+          if (ytCenter) {
+            ytCenter.classList.toggle('yt-hidden', isPlaying);
+          }
+          if (!isPlaying) {
+            setControlsVisible(true);
+            if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+          }
+          if (ytBtnCC) {
+            ytBtnCC.classList.toggle('yt-cc-on', Boolean(subsEnabled));
+          }
+        };
+
+        // Sync UI smoothly with playback
+        setInterval(syncYtUi, 120);
+        syncYtUi();
+
+        const triggerPlayToggle = () => {
+          const origPlay = document.getElementById('btnPlay');
+          if (origPlay) origPlay.click();
+          setTimeout(() => {
+            syncYtUi();
+            if (isPlaying) scheduleAutoHide(lastPointerType === 'touch' ? 2400 : 1800);
+          }, 40);
+        };
+
+        if (ytCenter) {
+          ytCenter.addEventListener('click', (e) => {
+            e.stopPropagation();
+            triggerPlayToggle();
+          });
+        }
+
+        if (ytBtnPlay) {
+          ytBtnPlay.addEventListener('click', (e) => {
+            e.stopPropagation();
+            triggerPlayToggle();
+          });
+        }
+
+        ytControls.addEventListener('click', (e) => e.stopPropagation());
+        ytControls.addEventListener('pointerdown', (e) => e.stopPropagation());
+
+        ytScrubber.addEventListener('input', (e) => {
+          e.stopPropagation();
+          const origScrubber = document.getElementById('scrubber');
+          if (origScrubber) {
+            origScrubber.value = ytScrubber.value;
+            origScrubber.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+          syncYtUi();
+          scheduleAutoHide(2400);
+        });
+
+        if (ytBtnCC) {
+          ytBtnCC.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const origSubs = document.getElementById('btnSubs');
+            if (origSubs) origSubs.click();
+            syncYtUi();
+            scheduleAutoHide(2200);
+          });
+        }
+
+        // Desktop: hover shows transparent controls, leaving or pausing mouse hides them
+        stageWrap.addEventListener('pointerenter', (e) => {
+          lastPointerType = e.pointerType || 'mouse';
+          if (lastPointerType !== 'touch') {
+            setControlsVisible(true);
+            scheduleAutoHide(2200);
+          }
+        });
+        stageWrap.addEventListener('pointermove', (e) => {
+          lastPointerType = e.pointerType || 'mouse';
+          if (lastPointerType !== 'touch') {
+            setControlsVisible(true);
+            scheduleAutoHide(2200);
+          }
+        });
+        stageWrap.addEventListener('pointerleave', (e) => {
+          if ((e.pointerType || 'mouse') !== 'touch' && isPlaying) {
+            setControlsVisible(false);
+          }
+        });
+
+        // iPad & Mobile touch: tapping video toggles controls on/off (instead of immediately pausing)
+        canvas.addEventListener('pointerdown', (e) => {
+          lastPointerType = e.pointerType || 'mouse';
+        }, true);
+        canvas.addEventListener('click', (e) => {
+          if (lastPointerType === 'touch') {
+            e.stopImmediatePropagation();
+            if (!isPlaying) {
+              triggerPlayToggle();
+              return;
+            }
+            const nextVis = !controlsVisible;
+            setControlsVisible(nextVis);
+            if (nextVis) scheduleAutoHide(3000);
+          } else {
+            // Desktop click on video toggles play/pause smoothly and updates overlay
+            setTimeout(() => {
+              syncYtUi();
+              if (isPlaying) scheduleAutoHide(1800);
+            }, 40);
+          }
+        }, true);
+      })();
 
     })();
   </script>
