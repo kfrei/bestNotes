@@ -2255,7 +2255,7 @@
         ctx.textBaseline = 'alphabetic';
         ctx.textAlign = 'left';
 
-        const spaceW = ctx.measureText(' ').width * 1.35;
+        const spaceW = ctx.measureText(' ').width * 1.65;
         const wordWidths = activePhrase.words.map((w) => ctx.measureText(w.text).width);
         let totalW = 0;
         for (let i = 0; i < wordWidths.length; i++) {
@@ -2265,7 +2265,7 @@
         const maxLineW = W - 110;
         const fitScale = totalW > maxLineW ? maxLineW / totalW : 1.0;
         const centerX = W / 2;
-        const baseY = H - 64;
+        const baseY = H - 96;
 
         ctx.translate(centerX, baseY);
         ctx.scale(fitScale, fitScale);
