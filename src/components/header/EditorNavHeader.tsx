@@ -891,7 +891,7 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                   !canUseLiveBroadcast && !isShowcaseNotebook(activeNotebook)
                     ? 'bg-[#263961]/55 text-sky-200/60 hover:bg-[#31487a]/75'
                     : isNotebookPublishedAsLivePdf(activeNotebook)
-                    ? 'bg-[#263961] hover:bg-[#31487a] text-white ring-1 ring-emerald-400/50'
+                    ? 'bg-[#263961] hover:bg-[#31487a] text-white'
                     : 'bg-[#263961] hover:bg-[#31487a] text-sky-200 hover:text-white'
                 }`}
                 title="Προβολή Μαθητή (Live PDF): Δες ακριβώς ό,τι βλέπει ο μαθητής & πάρε το Link διαμοιρασμού (?live=...)"
