@@ -211,24 +211,8 @@ export const StudentLivePdfHeader: React.FC<StudentLivePdfHeaderProps> = ({
         <div
           data-ui-panel="true"
           style={{ zIndex: 100005 }}
-          className="fixed bottom-4 right-4 max-w-[calc(100vw-2rem)] ipados-liquid-glass bg-[#fdfbf7]/95 backdrop-blur-2xl border border-[#dfd8cb] rounded-xl shadow-[0_18px_42px_-10px_rgba(27,42,74,0.28)] px-3.5 py-2.5 flex flex-col gap-2 text-[#1b2a4a]"
+          className="fixed top-[54px] left-3.5 max-w-[calc(100vw-1.75rem)] ipados-liquid-glass bg-[#fdfbf7]/95 backdrop-blur-2xl border border-[#dfd8cb] rounded-xl shadow-[0_14px_34px_-10px_rgba(27,42,74,0.22)] px-3 py-2 flex flex-col gap-1.5 text-[#1b2a4a]"
         >
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded-[5px] bg-[#1b2a4a] text-white text-[10px] font-bold tracking-wide">
-                ΠΡΟΒΟΛΗ ΜΑΘΗΤΗ
-              </span>
-              <span className="text-[11px] font-semibold text-[#475569]">
-                Ακριβής προεπισκόπηση (χωρίς αλλοίωση αρχείου)
-              </span>
-            </div>
-            {isPublished && (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
-                Ενεργό Link
-              </span>
-            )}
-          </div>
-
           {isPublished && liveShareUrl && (
             <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#f3efe6]/90 border border-[#dfd8cb] text-[11px]">
               <span className="font-bold text-[#64748b] shrink-0">Link:</span>
