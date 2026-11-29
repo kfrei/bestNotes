@@ -238,6 +238,31 @@ export function runLiveTvReceiverEffect(ctx: runLiveTvReceiverEffectCtx): void |
             py: packet.py,
             pW: packet.pW,
           };
+          const isNativeHdmiRx =
+            typeof window !== 'undefined' && window.location.search.includes('nativeHdmi=1');
+          if (isNativeHdmiRx && packet.h && packet.h > 80) {
+            // GoodNotes-style 16:9 Height-Matched Aspect Expansion:
+            // Preserve the exact vertical page span shown on the 4:3 iPad while naturally
+            // revealing more horizontal page width across the wider 16:9 external display.
+            const wsH = workspaceRef.current?.clientHeight || window.innerHeight || 1080;
+            const senderH = Math.max(200, packet.h);
+            const heightRatio = wsH / senderH;
+            const senderZ = Math.max(0.2, packet.z);
+            const targetBoardZ = Math.min(6, Math.max(0.2, senderZ * heightRatio));
+            const scaleRatio = targetBoardZ / senderZ;
+            const targetBoardPanX = packet.px * scaleRatio;
+            const targetBoardPanY = packet.py * scaleRatio;
+
+            tvHasReceivedViewportRef.current = true;
+            zoomRef.current = targetBoardZ;
+            panRef.current = { x: targetBoardPanX, y: targetBoardPanY };
+            tvTargetTransformRef.current = null;
+            if (paperTransformElRef.current) {
+              paperTransformElRef.current.style.transform = `translate3d(${targetBoardPanX}px, ${targetBoardPanY}px, 0) scale(${targetBoardZ})`;
+            }
+            return;
+          }
+
           const wsW = workspaceRef.current?.clientWidth || window.innerWidth || 1920;
           const logicalPW = Math.max(200, packet.pW || pageWidth || 794);
           const boardFitZ = wsW / logicalPW;

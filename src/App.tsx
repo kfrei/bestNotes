@@ -6927,6 +6927,7 @@ export default function App() {
     activeCanvasRef,
     pageWidth,
     pageHeight,
+    setIsLiveTvBroadcasting,
     showToast,
   });
 

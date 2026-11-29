@@ -2,7 +2,7 @@ import UIKit
 import WebKit
 import Capacitor
 
-// MARK: - AppDelegate (Multi-Scene: iPad Main + HDMI External Projector)
+// MARK: - AppDelegate (Multi-Scene: iPad Main + GoodNotes-style 16:9 External HDMI Display)
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -20,6 +20,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         options: UIScene.ConnectionOptions
     ) -> UISceneConfiguration {
         if connectingSceneSession.role == .windowExternalDisplayNonInteractive {
+            print("🟢 [ExplainBoards-HDMI] Configuring ExternalDisplaySceneDelegate for 16:9 monitor")
             let config = UISceneConfiguration(
                 name: "External HDMI Projector",
                 sessionRole: connectingSceneSession.role
@@ -56,98 +57,38 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 }
 
-// MARK: - External HDMI / AirPlay Projector Manager (0ms local Swift relay)
+// MARK: - External HDMI / AirPlay Projector Manager (0ms local Swift 60fps packet relay)
 
 final class ExternalDisplayManager {
     static let shared = ExternalDisplayManager()
 
     weak var mainController: ExplainBoardsBridgeViewController?
     weak var hdmiController: HdmiProjectorViewController?
-    private var legacyExternalWindow: UIWindow?
 
-    private var lastPayloadJson: String?
-    private var lastViewportJson: String?
-    private var screenObserversInstalled = false
+    private var cachedPagesJson: String?
+    private var cachedSimJson: String?
+    private var cachedVpJson: String?
+    private var isReceiverDomReady = false
 
     var isHdmiConnected: Bool {
         return hdmiController != nil
     }
 
-    func startScreenFallbackObserverIfNeeded() {
-        guard !screenObserversInstalled else { return }
-        screenObserversInstalled = true
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(handleScreenDidConnect(_:)),
-            name: UIScreen.didConnectNotification,
-            object: nil
-        )
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(handleScreenDidDisconnect(_:)),
-            name: UIScreen.didDisconnectNotification,
-            object: nil
-        )
-        // Check if an HDMI display is already plugged in at launch
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
-            self?.attachFallbackWindowIfNeeded()
-        }
-    }
-
-    @objc private func handleScreenDidConnect(_ notification: Notification) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
-            self?.attachFallbackWindowIfNeeded()
-        }
-    }
-
-    @objc private func handleScreenDidDisconnect(_ notification: Notification) {
-        if let disconnected = notification.object as? UIScreen,
-           legacyExternalWindow?.screen === disconnected {
-            tearDownFallbackWindow()
-        }
-    }
-
-    private func attachFallbackWindowIfNeeded() {
-        // If ExternalDisplaySceneDelegate already owns the external screen, do nothing
-        if hdmiController != nil { return }
-        let screens = UIScreen.screens
-        guard screens.count > 1, let extScreen = screens.first(where: { $0 !== UIScreen.main }) else {
-            return
-        }
-        extScreen.overscanCompensation = .none
-        let window = UIWindow(frame: extScreen.bounds)
-        window.screen = extScreen
-        let projectorVC = HdmiProjectorViewController()
-        window.rootViewController = projectorVC
-        window.backgroundColor = UIColor(red: 253/255, green: 251/255, blue: 247/255, alpha: 1.0)
-        window.isHidden = false
-        window.makeKeyAndVisible()
-        self.legacyExternalWindow = window
-        print("[ExplainBoards-HDMI] Attached fallback 16:9 external window: \(extScreen.bounds)")
-    }
-
-    private func tearDownFallbackWindow() {
-        if let vc = legacyExternalWindow?.rootViewController as? HdmiProjectorViewController {
-            unregisterHdmi(vc)
-        }
-        legacyExternalWindow?.isHidden = true
-        legacyExternalWindow = nil
-    }
-
     func registerMain(_ vc: ExplainBoardsBridgeViewController) {
         mainController = vc
-        startScreenFallbackObserverIfNeeded()
         notifyMainOfHdmiStatus()
     }
 
     func registerHdmi(_ vc: HdmiProjectorViewController) {
         hdmiController = vc
+        isReceiverDomReady = false
         notifyMainOfHdmiStatus()
     }
 
     func unregisterHdmi(_ vc: HdmiProjectorViewController) {
         if hdmiController === vc {
             hdmiController = nil
+            isReceiverDomReady = false
             notifyMainOfHdmiStatus()
         }
     }
@@ -165,36 +106,52 @@ final class ExternalDisplayManager {
         }
     }
 
-    func forwardToHdmi(jsonString: String, isViewport: Bool = false) {
-        if isViewport {
-            lastViewportJson = jsonString
-        } else {
-            lastPayloadJson = jsonString
+    func forwardPacketToHdmi(kind: String, jsonString: String) {
+        switch kind {
+        case "pages":
+            cachedPagesJson = jsonString
+        case "sim":
+            cachedSimJson = jsonString
+        case "vp":
+            cachedVpJson = jsonString
+        default:
+            break
         }
-        guard let hdmiWebView = hdmiController?.webView else { return }
+        guard isReceiverDomReady, let hdmiWebView = hdmiController?.webView else { return }
         let js = "window.__explainboardsReceiveNativeHdmi && window.__explainboardsReceiveNativeHdmi(\(jsonString));"
         DispatchQueue.main.async {
             hdmiWebView.evaluateJavaScript(js, completionHandler: nil)
         }
     }
 
-    func replayLatestToHdmi() {
+    func markReceiverReadyAndReplay() {
+        isReceiverDomReady = true
         guard let hdmiWebView = hdmiController?.webView else { return }
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
-            if let payload = self.lastPayloadJson {
-                let js = "window.__explainboardsReceiveNativeHdmi && window.__explainboardsReceiveNativeHdmi(\(payload));"
-                hdmiWebView.evaluateJavaScript(js, completionHandler: nil)
+            if let pages = self.cachedPagesJson {
+                hdmiWebView.evaluateJavaScript(
+                    "window.__explainboardsReceiveNativeHdmi && window.__explainboardsReceiveNativeHdmi(\(pages));",
+                    completionHandler: nil
+                )
             }
-            if let viewport = self.lastViewportJson {
-                let js = "window.__explainboardsReceiveNativeHdmi && window.__explainboardsReceiveNativeHdmi(\(viewport));"
-                hdmiWebView.evaluateJavaScript(js, completionHandler: nil)
+            if let vp = self.cachedVpJson {
+                hdmiWebView.evaluateJavaScript(
+                    "window.__explainboardsReceiveNativeHdmi && window.__explainboardsReceiveNativeHdmi(\(vp));",
+                    completionHandler: nil
+                )
             }
-        }
-        // Also ask the main iPad WebView to push fresh state now that HDMI is ready
-        DispatchQueue.main.async { [weak self] in
-            let js = "window.dispatchEvent(new CustomEvent('explainboards:hdmi-ready'));"
-            self?.mainController?.webView?.evaluateJavaScript(js, completionHandler: nil)
+            if let sim = self.cachedSimJson {
+                hdmiWebView.evaluateJavaScript(
+                    "window.__explainboardsReceiveNativeHdmi && window.__explainboardsReceiveNativeHdmi(\(sim));",
+                    completionHandler: nil
+                )
+            }
+            // Also ask main iPad WebView to push fresh pages + viewport immediately
+            self.mainController?.webView?.evaluateJavaScript(
+                "window.dispatchEvent(new CustomEvent('explainboards:hdmi-ready'));",
+                completionHandler: nil
+            )
         }
     }
 }
@@ -215,8 +172,8 @@ class MainSceneDelegate: UIResponder, UIWindowSceneDelegate {
         let rootVC = ExplainBoardsBridgeViewController()
         window.rootViewController = rootVC
         window.backgroundColor = UIColor(red: 253/255, green: 251/255, blue: 247/255, alpha: 1.0)
-        window.makeKeyAndVisible()
         self.window = window
+        window.makeKeyAndVisible()
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
@@ -225,7 +182,7 @@ class MainSceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 }
 
-// MARK: - External Display Scene Delegate (HDMI / USB-C / AirPlay Clean Canvas Only)
+// MARK: - External Display Scene Delegate (16:9 HDMI / AirPlay — Clean Page Only, No Menus)
 
 @objc(ExternalDisplaySceneDelegate)
 class ExternalDisplaySceneDelegate: UIResponder, UIWindowSceneDelegate {
@@ -238,20 +195,23 @@ class ExternalDisplaySceneDelegate: UIResponder, UIWindowSceneDelegate {
     ) {
         guard let windowScene = scene as? UIWindowScene else { return }
         windowScene.screen.overscanCompensation = .none
-        let window = UIWindow(windowScene: windowScene)
+        let externalWindow = UIWindow(windowScene: windowScene)
+        externalWindow.frame = windowScene.coordinateSpace.bounds
         let projectorVC = HdmiProjectorViewController()
-        window.rootViewController = projectorVC
-        window.backgroundColor = UIColor(red: 253/255, green: 251/255, blue: 247/255, alpha: 1.0)
-        self.window = window
-        window.makeKeyAndVisible()
-        print("[ExplainBoards-HDMI] ExternalDisplaySceneDelegate connected! bounds=\(windowScene.coordinateSpace.bounds)")
+        externalWindow.rootViewController = projectorVC
+        externalWindow.backgroundColor = UIColor(red: 241/255, green: 243/255, blue: 246/255, alpha: 1.0)
+        self.window = externalWindow
+        externalWindow.makeKeyAndVisible()
+        print("🟢 [ExplainBoards-HDMI] 16:9 External window active! bounds=\(windowScene.coordinateSpace.bounds)")
     }
 
     func sceneDidDisconnect(_ scene: UIScene) {
         if let projectorVC = window?.rootViewController as? HdmiProjectorViewController {
             ExternalDisplayManager.shared.unregisterHdmi(projectorVC)
         }
+        window?.windowScene = nil
         window = nil
+        print("⚪ [ExplainBoards-HDMI] External display disconnected")
     }
 }
 
@@ -267,7 +227,7 @@ class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilIntera
     private weak var oauthPopupController: UIViewController?
     private weak var oauthPopupWebView: WKWebView?
 
-    private static let safariIpadUserAgent =
+    static let safariIpadUserAgent =
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
 
     override func viewDidLoad() {
@@ -306,7 +266,6 @@ class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilIntera
         wv.customUserAgent = Self.safariIpadUserAgent
         wv.uiDelegate = self
 
-        // Disable system iPadOS Scribble on the WebView so Apple Pencil draws smoothly at 120Hz
         disableScribbleRecursively(in: wv)
 
         if !pencilInteractionInstalled {
@@ -323,7 +282,18 @@ class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilIntera
         }
     }
 
-    // MARK: - WKUIDelegate (Support Firebase Google Sign-In & Google Drive OAuth Popups)
+    private func disableScribbleRecursively(in rootView: UIView) {
+        for interaction in rootView.interactions {
+            if interaction is UIScribbleInteraction {
+                rootView.removeInteraction(interaction)
+            }
+        }
+        for subview in rootView.subviews {
+            disableScribbleRecursively(in: subview)
+        }
+    }
+
+    // MARK: - WKUIDelegate (Google Sign-In & Google Drive OAuth Popups)
 
     func webView(
         _ webView: WKWebView,
@@ -368,17 +338,6 @@ class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilIntera
         oauthPopupWebView = nil
     }
 
-    private func disableScribbleRecursively(in rootView: UIView) {
-        for interaction in rootView.interactions {
-            if interaction is UIScribbleInteraction {
-                rootView.removeInteraction(interaction)
-            }
-        }
-        for subview in rootView.subviews {
-            disableScribbleRecursively(in: subview)
-        }
-    }
-
     // MARK: - Apple Pencil 2 & Pencil Pro Double-Tap -> Toggle Eraser
 
     private func dispatchPencilDoubleTap() {
@@ -398,7 +357,7 @@ class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilIntera
         dispatchPencilDoubleTap()
     }
 
-    // MARK: - Apple Pencil Pro Squeeze -> Toggle Color & Tool Palette
+    // MARK: - Apple Pencil Pro Squeeze -> Toggle Curved Beige Palette
 
     @available(iOS 17.5, *)
     func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveSqueeze squeeze: UIPencilInteraction.Squeeze) {
@@ -423,7 +382,7 @@ class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilIntera
         }
     }
 
-    // MARK: - JS -> Native Bridge (HDMI Relay + Haptics)
+    // MARK: - JS -> Native Bridge (60fps HDMI Packet Relay + Haptics)
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.name == "explainboardsNative",
@@ -431,13 +390,14 @@ class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilIntera
               let type = body["type"] as? String else { return }
 
         switch type {
+        case "hdmi-packet":
+            let kind = body["kind"] as? String ?? ""
+            if let json = body["json"] as? String {
+                ExternalDisplayManager.shared.forwardPacketToHdmi(kind: kind, jsonString: json)
+            }
         case "hdmi-sync":
             if let json = body["json"] as? String {
-                ExternalDisplayManager.shared.forwardToHdmi(jsonString: json, isViewport: false)
-            }
-        case "hdmi-viewport":
-            if let json = body["json"] as? String {
-                ExternalDisplayManager.shared.forwardToHdmi(jsonString: json, isViewport: true)
+                ExternalDisplayManager.shared.forwardPacketToHdmi(kind: "sync", jsonString: json)
             }
         case "hdmi-query":
             ExternalDisplayManager.shared.notifyMainOfHdmiStatus()
@@ -457,7 +417,7 @@ class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilIntera
     }
 }
 
-// MARK: - HDMI External Display ViewController (Lightweight Full-Screen 16:9 Clean Canvas Only)
+// MARK: - HDMI External Display ViewController (Full-Screen 16:9 Clean Page Only)
 
 class HdmiProjectorViewController: UIViewController, WKScriptMessageHandler {
 
@@ -466,7 +426,7 @@ class HdmiProjectorViewController: UIViewController, WKScriptMessageHandler {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(red: 253/255, green: 251/255, blue: 247/255, alpha: 1.0)
+        view.backgroundColor = UIColor(red: 241/255, green: 243/255, blue: 246/255, alpha: 1.0)
 
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
@@ -478,20 +438,19 @@ class HdmiProjectorViewController: UIViewController, WKScriptMessageHandler {
         let wv = WKWebView(frame: view.bounds, configuration: config)
         wv.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         wv.isOpaque = true
-        wv.backgroundColor = UIColor(red: 253/255, green: 251/255, blue: 247/255, alpha: 1.0)
+        wv.backgroundColor = UIColor(red: 241/255, green: 243/255, blue: 246/255, alpha: 1.0)
         wv.scrollView.bounces = false
         wv.scrollView.isScrollEnabled = false
         wv.scrollView.contentInsetAdjustmentBehavior = .never
         wv.isUserInteractionEnabled = false
-        wv.customUserAgent =
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
+        wv.customUserAgent = ExplainBoardsBridgeViewController.safariIpadUserAgent
 
         view.addSubview(wv)
         self.webView = wv
 
         ExternalDisplayManager.shared.registerHdmi(self)
 
-        if let hdmiUrl = URL(string: "https://explainboards.web.app/?hdmi=1&nativeHdmi=1") {
+        if let hdmiUrl = URL(string: "https://explainboards.web.app/?tv=1&hdmi=1&nativeHdmi=1") {
             wv.load(URLRequest(url: hdmiUrl))
         }
     }
@@ -509,7 +468,7 @@ class HdmiProjectorViewController: UIViewController, WKScriptMessageHandler {
               let type = body["type"] as? String else { return }
 
         if type == "hdmi-receiver-ready" {
-            ExternalDisplayManager.shared.replayLatestToHdmi()
+            ExternalDisplayManager.shared.markReceiverReadyAndReplay()
         }
     }
 }

@@ -90,6 +90,23 @@ const RTC_CONFIG: RTCConfiguration = {
 
 const CHUNK_SIZE = 16000;
 
+function sendNativeHdmiPacket(packet: LiveTvPacket): boolean {
+  const w = typeof window !== 'undefined' ? (window as any) : null;
+  if (!w?.__bnNativeHdmiConnected) return false;
+  const handler = w?.webkit?.messageHandlers?.explainboardsNative;
+  if (!handler) return false;
+  try {
+    handler.postMessage({
+      type: 'hdmi-packet',
+      kind: packet.t,
+      json: JSON.stringify(packet),
+    });
+    return Boolean(w.__bnNativeHdmiOnly);
+  } catch {
+    return false;
+  }
+}
+
 function sendChunkedOverChannel(dc: RTCDataChannel, rawJson: string) {
   if (dc.readyState !== 'open') return false;
   try {
@@ -217,6 +234,14 @@ export class LiveTvSenderEngine {
   }
 
   private start() {
+    if (typeof window !== 'undefined' && (window as any).__bnNativeHdmiOnly) {
+      this.onStatusChange?.({
+        connected: true,
+        mode: 'webrtc',
+        latencyMs: 0,
+      });
+      return;
+    }
     const roomRef = doc(db, 'live_rooms', this.roomId);
 
     // Initialize room presence from iPad Sender
@@ -473,6 +498,7 @@ export class LiveTvSenderEngine {
       ts: Date.now(),
     };
     this.latestVpPacket = packet;
+    if (sendNativeHdmiPacket(packet)) return;
 
     // 1. Instant 60fps WebRTC DataChannel send (< 10ms latency, 0 Firestore writes!)
     const sentRtc =
@@ -528,6 +554,7 @@ export class LiveTvSenderEngine {
       ts: Date.now(),
     };
     this.latestInkPacket = packet;
+    if (sendNativeHdmiPacket(packet)) return;
 
     // 1. Instant 60fps WebRTC DataChannel send (prefer reliable stateDc for stroke end; 0 Firestore writes!)
     const raw = JSON.stringify(packet);
@@ -590,6 +617,7 @@ export class LiveTvSenderEngine {
       t: 'erase',
       ts: Date.now(),
     };
+    if (sendNativeHdmiPacket(packet)) return;
     const raw = JSON.stringify(packet);
 
     // 1. Instant <10ms WebRTC DataChannel send (both fastDc and stateDc for guaranteed + immediate delivery, 0 Firestore writes!)
@@ -631,6 +659,7 @@ export class LiveTvSenderEngine {
       ts: Date.now(),
     };
     this.latestSimPacket = packet;
+    if (sendNativeHdmiPacket(packet)) return;
     const raw = JSON.stringify(packet);
     const sentRtc =
       (this.stateDc?.readyState === 'open' && sendChunkedOverChannel(this.stateDc, raw)) ||
@@ -656,6 +685,7 @@ export class LiveTvSenderEngine {
       ts: Date.now(),
     };
     this.latestPagesPacket = packet;
+    if (sendNativeHdmiPacket(packet)) return;
     const sentRtc =
       this.stateDc?.readyState === 'open' &&
       sendChunkedOverChannel(this.stateDc, JSON.stringify(packet));
@@ -856,6 +886,27 @@ export class LiveTvReceiverEngine {
   }
 
   private start() {
+    const isNativeHdmiRx =
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('nativeHdmi') === '1';
+    if (isNativeHdmiRx) {
+      this.isRtcConnected = true;
+      this.onConnectionModeChange?.('webrtc');
+      (window as any).__explainboardsReceiveNativeHdmi = (packet: LiveTvPacket) => {
+        if (packet && typeof packet.t === 'string') {
+          this.onPacket(packet, 'webrtc');
+        }
+      };
+      try {
+        (window as any)?.webkit?.messageHandlers?.explainboardsHdmiReceiver?.postMessage({
+          type: 'hdmi-receiver-ready',
+        });
+      } catch {
+        // ignore
+      }
+      return;
+    }
+
     this.onConnectionModeChange?.('connecting');
     const roomRef = doc(db, 'live_rooms', this.roomId);
 
