@@ -5145,23 +5145,19 @@ function drawSimBorderAndHeader(ctx, x, y, w, h, title, isPlaying, simRef, hitBu
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Top-left frosted grey Liquid Glass title badge
-  ctx.font = '700 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-  const lblW = ctx.measureText(title).width + 18;
-  const titleGrad = ctx.createLinearGradient(0, y - 12, 0, y + 10);
-  titleGrad.addColorStop(0, 'rgba(241, 245, 249, 0.94)');
-  titleGrad.addColorStop(1, 'rgba(218, 226, 236, 0.90)');
-  ctx.fillStyle = titleGrad;
-  ctx.beginPath();
-  ctx.roundRect(x + 8, y - 12, lblW, 22, 7);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.65)';
-  ctx.lineWidth = 1.1;
-  ctx.stroke();
-  ctx.fillStyle = '#1b2a4a';
+  // Fieldset-style legend title seated cleanly in a gap of the top dashed border (clearly non-button)
+  const legendText = title.toLocaleUpperCase('el-GR');
+  ctx.font = '800 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  const legendW = ctx.measureText(legendText).width + 14;
+  const legendX = x + 12;
+  ctx.clearRect(legendX - 2, y - 4, legendW + 4, 8);
+  ctx.fillStyle = 'rgba(253, 251, 247, 0.92)';
+  ctx.fillRect(legendX, y - 9, legendW, 18);
+  ctx.fillStyle = '#475569';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(title, x + 17, y - 1);
+  ctx.fillText(legendText, legendX + 7, y);
+  ctx.font = '700 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 
   const drawUniformBtn = (bx, bw, label, bg, border, textCol) => {
     ctx.fillStyle = bg;
