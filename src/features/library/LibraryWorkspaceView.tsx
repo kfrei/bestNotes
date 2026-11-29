@@ -9,6 +9,7 @@ import { FolderEditModal, LibraryDeleteModal, RecentlyOpenedStrip } from "./";
 import { LibraryAmbientArcDial } from "../../components/LibraryAmbientArcDial";
 import { LibraryFolderTreeSidebar } from "./components/LibraryFolderTreeSidebar";
 import { TutorialVideosStrip } from "./components/TutorialVideosStrip";
+import { VideoBookmarkBadge } from "./components/VideoBookmarkBadge";
 import { LibraryNoteMiniThumb } from "../../components/LibraryNoteMiniThumb";
 import { PageHeatSimsThumbCanvas } from "../../components/PageHeatSimsThumbCanvas";
 import { buildLibraryFilterChips, formatRecentRelativeLabel } from "../../utils/libraryUiHelpers";
@@ -2847,6 +2848,21 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                           />
                                         </button>
                                       ) : null;
+                                    const nbTutorialVideo = resolveNotebookTutorialVideo(nb);
+                                    const renderNbVideoBookmark = (posClass: string) =>
+                                      nbTutorialVideo ? (
+                                        <VideoBookmarkBadge
+                                          video={nbTutorialVideo}
+                                          className={posClass}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            openTutorialModal?.({
+                                              videoId: nbTutorialVideo.id,
+                                              notebookId: nb.id,
+                                            });
+                                          }}
+                                        />
+                                      ) : null;
 
                                     return isLandscapeNb ? (
                                       /* IDEA 2: Authentic GoodNotes-Style Horizontal Notebook (4:3 / A4 Landscape) floating cleanly with no vertical background frame */
@@ -2867,6 +2883,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                             className="absolute left-0 top-0 bottom-0 w-2.5 z-20 shadow-xs"
                                             style={{ backgroundColor: resolveNotebookSpineColor(nb) }}
                                           />
+                                          {renderNbVideoBookmark('absolute top-0 left-3.5')}
                                           {renderNbDriveBadge('absolute top-1.5 right-1.5')}
                                           {renderPageSvgContent()}
                                         </div>
@@ -2878,6 +2895,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                           className="absolute left-0 top-0 bottom-0 w-3 z-20 shadow-xs"
                                           style={{ backgroundColor: resolveNotebookSpineColor(nb) }}
                                         />
+                                        {renderNbVideoBookmark('absolute top-0 left-4')}
                                         {renderNbDriveBadge('absolute top-2 right-2')}
                                         {renderPageSvgContent()}
                                       </>
