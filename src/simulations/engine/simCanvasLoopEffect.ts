@@ -1478,14 +1478,15 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
           playing: boolean,
           playKind: 'circuit-play' | 'spring-play' | 'force-play' | 'atom-play',
           simId?: string,
-          extraSwitchState?: boolean
+          extraSwitchState?: boolean,
+          extraFlowState?: { showElectrons: boolean; flowDirection: 'electrons' | 'conventional' }
         ) => {
           ctx.save();
           ctx.strokeStyle = playing ? 'rgba(14, 165, 233, 0.78)' : 'rgba(148, 163, 184, 0.65)';
           ctx.lineWidth = 1.8;
           ctx.setLineDash([7, 5]);
           ctx.beginPath();
-          ctx.roundRect(bx, by, bw, bh, 14);
+          ctx.roundRect(bx, by, bw, bh, 12);
           ctx.stroke();
           ctx.setLineDash([]);
 
@@ -1493,7 +1494,7 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
           const lblW = ctx.measureText(title).width + 16;
           ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
           ctx.beginPath();
-          ctx.roundRect(bx + 10, by - 11, lblW, 20, 999);
+          ctx.roundRect(bx + 10, by - 11, lblW, 20, 6);
           ctx.fill();
           ctx.fillStyle = '#e0f2fe';
           ctx.textAlign = 'left';
@@ -1506,7 +1507,7 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
           curRightX -= playW;
           ctx.fillStyle = playing ? '#059669' : '#d97706';
           ctx.beginPath();
-          ctx.roundRect(curRightX, by - 11, playW, 20, 999);
+          ctx.roundRect(curRightX, by - 11, playW, 20, 6);
           ctx.fill();
           ctx.fillStyle = '#ffffff';
           ctx.textAlign = 'center';
@@ -1521,12 +1522,12 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
           });
 
           if (typeof extraSwitchState === 'boolean') {
-            const swLabel = extraSwitchState ? '🟢 Διακόπτης ON' : '🔴 Διακόπτης OFF';
+            const swLabel = extraSwitchState ? 'Διακόπτης ON' : 'Διακόπτης OFF';
             const swW = ctx.measureText(swLabel).width + 18;
             curRightX -= swW + 6;
             ctx.fillStyle = extraSwitchState ? '#2563eb' : '#475569';
             ctx.beginPath();
-            ctx.roundRect(curRightX, by - 11, swW, 20, 999);
+            ctx.roundRect(curRightX, by - 11, swW, 20, 6);
             ctx.fill();
             ctx.fillStyle = '#ffffff';
             ctx.fillText(swLabel, curRightX + swW / 2, by - 1);
@@ -1536,6 +1537,34 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
               x2: curRightX + swW,
               y2: by + 11,
               kind: 'circuit-switch',
+              simId,
+            });
+          }
+
+          if (extraFlowState) {
+            const flowLabel = !extraFlowState.showElectrons
+              ? 'Φορτία OFF'
+              : extraFlowState.flowDirection === 'electrons'
+              ? 'e⁻ Ηλεκτρόνια'
+              : 'I Συμβατική';
+            const flowW = ctx.measureText(flowLabel).width + 18;
+            curRightX -= flowW + 6;
+            ctx.fillStyle = !extraFlowState.showElectrons
+              ? '#64748b'
+              : extraFlowState.flowDirection === 'electrons'
+              ? '#15803d'
+              : '#0284c7';
+            ctx.beginPath();
+            ctx.roundRect(curRightX, by - 11, flowW, 20, 6);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(flowLabel, curRightX + flowW / 2, by - 1);
+            nextLiveBtns.push({
+              x1: curRightX,
+              y1: by - 13,
+              x2: curRightX + flowW,
+              y2: by + 11,
+              kind: 'circuit-flow',
               simId,
             });
           }
@@ -1557,6 +1586,16 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
             }
           }
           if (Number.isFinite(cMinX)) {
+            const activeSwitchClosed =
+              typeof activeSim.switchClosed === 'boolean'
+                ? activeSim.switchClosed
+                : simCircuitSwitchClosed;
+            const activeShowElectrons =
+              typeof activeSim.showElectrons === 'boolean'
+                ? activeSim.showElectrons
+                : simShowElectrons;
+            const activeFlowDir: 'electrons' | 'conventional' =
+              activeSim.flowDirection || simFlowDirection || 'electrons';
             drawLiveSimFrame(
               cMinX - 24,
               cMinY - 24,
@@ -1566,7 +1605,8 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
               isSimulating,
               'circuit-play',
               activeSim.id,
-              simCircuitSwitchClosed
+              activeSwitchClosed,
+              { showElectrons: activeShowElectrons, flowDirection: activeFlowDir }
             );
           }
         }

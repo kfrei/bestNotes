@@ -462,6 +462,47 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
             if (!targetSimId || targetSimId === getActiveCircuitSim(activePage)?.id) {
               setSimCircuitSwitchClosed(nextClosed);
             }
+          } else if (lBtn.kind === 'circuit-flow') {
+            const targetSimId = lBtn.simId;
+            const curSim = (activePage.circuitSims || []).find(
+              (s) => !targetSimId || s.id === targetSimId
+            );
+            const curShow = typeof curSim?.showElectrons === 'boolean' ? curSim.showElectrons : true;
+            const curDir: 'electrons' | 'conventional' = curSim?.flowDirection || 'electrons';
+            // Cycle: e⁻ (electrons) -> I (conventional) -> OFF -> e⁻ (electrons)
+            let nextShow = true;
+            let nextDir: 'electrons' | 'conventional' = 'electrons';
+            if (curShow && curDir === 'electrons') {
+              nextShow = true;
+              nextDir = 'conventional';
+            } else if (curShow && curDir === 'conventional') {
+              nextShow = false;
+              nextDir = 'electrons';
+            } else {
+              nextShow = true;
+              nextDir = 'electrons';
+            }
+            if (nextShow) {
+              setIsSimulating(true);
+            }
+            updateActivePage(
+              (page) => ({
+                ...page,
+                circuitSims: (page.circuitSims || []).map((s) =>
+                  !targetSimId || s.id === targetSimId
+                    ? { ...s, showElectrons: nextShow, flowDirection: nextDir }
+                    : s
+                ),
+              }),
+              false
+            );
+            showToast(
+              !nextShow
+                ? 'Φορτία κυκλώματος: Κρυφά'
+                : nextDir === 'electrons'
+                ? '🟢 Κίνηση Ηλεκτρονίων (e⁻ : από − προς +)'
+                : '🔵 Συμβατική Φορά Ρεύματος (I : από + προς −)'
+            );
           } else if (lBtn.kind === 'spring-play') {
             if (!isSpringSimulating) {
               setIsSpringSimulating(true);

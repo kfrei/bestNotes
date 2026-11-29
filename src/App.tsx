@@ -1699,7 +1699,13 @@ export default function App() {
       y1: number;
       x2: number;
       y2: number;
-      kind: 'circuit-play' | 'circuit-switch' | 'spring-play' | 'force-play' | 'atom-play';
+      kind:
+        | 'circuit-play'
+        | 'circuit-switch'
+        | 'circuit-flow'
+        | 'spring-play'
+        | 'force-play'
+        | 'atom-play';
       simId?: string;
     }[]
   >([]);

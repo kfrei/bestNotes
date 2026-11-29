@@ -155,6 +155,24 @@ export function useLivePdfController(params: UseLivePdfControllerParams) {
       if (page) {
         const hasCircuits = (page.circuitSims || []).length > 0;
         const hasSprings = (page.springSims || []).length > 0;
+        if (hasCircuits) {
+          // Ensure charge carriers (e⁻ / I) are visible by default in Student View even if saved hidden
+          const needsShowCharges = (page.circuitSims || []).some(
+            (cs) => cs.showElectrons !== true
+          );
+          if (needsShowCharges) {
+            updateActivePage(
+              (p) => ({
+                ...p,
+                circuitSims: (p.circuitSims || []).map((cs) => ({
+                  ...cs,
+                  showElectrons: true,
+                })),
+              }),
+              false
+            );
+          }
+        }
         setIsSimulating(hasCircuits);
         if (hasSprings) {
           setIsSpringSimulating(true);

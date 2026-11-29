@@ -70,6 +70,7 @@ export const EditorFloatingPanelsHost: React.FC<EditorFloatingPanelsHostProps> =
     internalClipboardRef,
     isBrowserFullscreen,
     isCleanProjectorMode,
+    isLivePdfMode,
     isTvReceiverMode,
     isTvReceiverModeRef,
     lastLassoEmptyTapPtRef,
@@ -193,7 +194,7 @@ export const EditorFloatingPanelsHost: React.FC<EditorFloatingPanelsHostProps> =
         </div>
       )}
       <ToastHost />
-      {!isCleanProjectorMode && !isTvReceiverMode && (
+      {!isCleanProjectorMode && !isTvReceiverMode && !isLivePdfMode && (
         <ShowcaseTutorialFloatingPill
           video={resolveNotebookTutorialVideo(activeNotebook)}
           isShowcaseNote={isShowcaseNotebook(activeNotebook)}

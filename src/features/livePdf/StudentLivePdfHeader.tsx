@@ -16,7 +16,10 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import type { Notebook, NotePage } from '../../types/note';
-import { isNotebookPublishedAsLivePdf } from './livePdfCloudService';
+import {
+  buildLivePdfShareUrl,
+  isNotebookPublishedAsLivePdf,
+} from './livePdfCloudService';
 
 export interface StudentLivePdfHeaderProps {
   notebook: Notebook;
@@ -66,6 +69,7 @@ export const StudentLivePdfHeader: React.FC<StudentLivePdfHeaderProps> = ({
   onExitTeacherPreview,
 }) => {
   const isPublished = isNotebookPublishedAsLivePdf(notebook);
+  const liveShareUrl = isPublished ? buildLivePdfShareUrl(notebook) : '';
 
   return (
     <>
@@ -220,11 +224,25 @@ export const StudentLivePdfHeader: React.FC<StudentLivePdfHeaderProps> = ({
             </div>
             {isPublished && (
               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                 Ενεργό Link
               </span>
             )}
           </div>
+
+          {isPublished && liveShareUrl && (
+            <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#f3efe6]/90 border border-[#dfd8cb] text-[11px]">
+              <span className="font-bold text-[#64748b] shrink-0">Link:</span>
+              <a
+                href={liveShareUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-mono text-[#234978] hover:underline truncate select-all"
+                title="Άνοιγμα του συνδέσμου Live PDF σε νέα καρτέλα (όπως ακριβώς τον ανοίγει ο μαθητής)"
+              >
+                {liveShareUrl}
+              </a>
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center gap-1.5">
             <button
