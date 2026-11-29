@@ -195,6 +195,7 @@ class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilIntera
     private let mediumHaptic = UIImpactFeedbackGenerator(style: .medium)
     private let selectionHaptic = UISelectionFeedbackGenerator()
     private var messageHandlerRegistered = false
+    private var pencilInteractionInstalled = false
     private weak var oauthPopupController: UIViewController?
     private weak var oauthPopupWebView: WKWebView?
 
@@ -204,11 +205,6 @@ class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilIntera
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = UIColor(red: 253/255, green: 251/255, blue: 247/255, alpha: 1.0)
-
-        // Apple Pencil 2 (Double-Tap -> Eraser) & Apple Pencil Pro (Squeeze -> Palette)
-        let pencilInteraction = UIPencilInteraction()
-        pencilInteraction.delegate = self
-        view.addInteraction(pencilInteraction)
 
         lightHaptic.prepare()
         mediumHaptic.prepare()
@@ -244,6 +240,14 @@ class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilIntera
 
         // Disable system iPadOS Scribble on the WebView so Apple Pencil draws smoothly at 120Hz
         disableScribbleRecursively(in: wv)
+
+        if !pencilInteractionInstalled {
+            let pencilInteraction = UIPencilInteraction()
+            pencilInteraction.delegate = self
+            pencilInteraction.isEnabled = true
+            wv.addInteraction(pencilInteraction)
+            pencilInteractionInstalled = true
+        }
 
         if !messageHandlerRegistered {
             wv.configuration.userContentController.add(self, name: "explainboardsNative")
@@ -307,14 +311,23 @@ class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilIntera
         }
     }
 
-    // MARK: - Apple Pencil Double-Tap -> Toggle Eraser
+    // MARK: - Apple Pencil 2 & Pencil Pro Double-Tap -> Toggle Eraser
 
-    func pencilInteractionDidTap(_ interaction: UIPencilInteraction) {
+    private func dispatchPencilDoubleTap() {
         lightHaptic.impactOccurred()
         let js = "window.dispatchEvent(new CustomEvent('explainboards:pencil-double-tap'));"
         DispatchQueue.main.async { [weak self] in
             self?.webView?.evaluateJavaScript(js, completionHandler: nil)
         }
+    }
+
+    func pencilInteractionDidTap(_ interaction: UIPencilInteraction) {
+        dispatchPencilDoubleTap()
+    }
+
+    @available(iOS 17.5, *)
+    func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveTap tap: UIPencilInteraction.Tap) {
+        dispatchPencilDoubleTap()
     }
 
     // MARK: - Apple Pencil Pro Squeeze -> Toggle Color & Tool Palette
