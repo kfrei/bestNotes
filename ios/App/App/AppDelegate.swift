@@ -193,6 +193,7 @@ class ExternalDisplaySceneDelegate: UIResponder, UIWindowSceneDelegate {
         willConnectTo session: UISceneSession,
         options connectionOptions: UIScene.ConnectionOptions
     ) {
+        print("🟢 [ExplainBoards-HDMI] ExternalDisplaySceneDelegate.willConnectTo role=\(session.role.rawValue)")
         guard let windowScene = scene as? UIWindowScene else { return }
         windowScene.screen.overscanCompensation = .none
         let externalWindow = UIWindow(windowScene: windowScene)
@@ -224,6 +225,7 @@ class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilIntera
     private let selectionHaptic = UISelectionFeedbackGenerator()
     private var messageHandlerRegistered = false
     private var pencilInteractionInstalled = false
+    private var externalDisplayAccessoryRegistration: AnyObject?
     private weak var oauthPopupController: UIViewController?
     private weak var oauthPopupWebView: WKWebView?
 
@@ -245,7 +247,27 @@ class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilIntera
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         configureWebViewForIpad()
+        registerExternalDisplayAccessoryIfNeeded()
         ExternalDisplayManager.shared.notifyMainOfHdmiStatus()
+    }
+
+    /// iPadOS 27+: External displays are no longer handed to apps automatically via Info.plist.
+    /// Apps must register a `UISceneAccessory.externalNonInteractive` (like GoodNotes) so the system
+    /// presents our dedicated 16:9 clean-page scene instead of mirroring the whole iPad UI.
+    private func registerExternalDisplayAccessoryIfNeeded() {
+        guard externalDisplayAccessoryRegistration == nil else { return }
+        if #available(iOS 27.0, *) {
+            let config = UISceneConfiguration(
+                name: "External HDMI Projector",
+                sessionRole: .windowExternalDisplayNonInteractive
+            )
+            config.delegateClass = ExternalDisplaySceneDelegate.self
+            let accessory = UISceneAccessory.externalNonInteractive(sceneConfiguration: config)
+            let registration = registerSceneAccessory(accessory)
+            registration.isEnabled = true
+            externalDisplayAccessoryRegistration = registration
+            print("🟢 [ExplainBoards-HDMI] Registered iPadOS 27 external display scene accessory (available=\(registration.isAvailable))")
+        }
     }
 
     deinit {
