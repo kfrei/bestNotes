@@ -1,8 +1,9 @@
 import React from "react";
 import { AUTH_FLAG_STORAGE_KEY, AUTH_UID_STORAGE_KEY, SHOWCASE_ID_PREFIX, UI_SESSION_STORAGE_KEY, USER_EDITED_SESSION_STORAGE_KEY, isShowcaseNotebook, saveLibraryShelfCache, saveNotebooksToLocalAndIdb } from "../../services/storage";
 import { AdminPerfDropdownButton, AdminPerfPill } from "../AdminPerfPill";
-import { ChevronLeft, ChevronRight, Cloud, Download, ExternalLink, Film, Home, LogIn, LogOut, Play, Plus, Redo2, RefreshCw, Share2, ShieldCheck, SlidersHorizontal, Square, Undo2, User as UserIcon, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ChevronLeft, ChevronRight, Cloud, Download, ExternalLink, Film, Home, Link2, LogIn, LogOut, Play, Plus, Redo2, RefreshCw, Share2, ShieldCheck, SlidersHorizontal, Square, Undo2, User as UserIcon, X, ZoomIn, ZoomOut } from "lucide-react";
 import { resolveNotebookTutorialVideo } from "../../features/tutorials/tutorialVideosCatalog";
+import { buildShowcaseShareUrl, copyShareUrlToClipboard } from "../../features/share/deepLinkSharing";
 import { auth, signInToGoogleDrive, signOut } from "../../firebase";
 import { isExplainBoardsBrand } from "../../utils/brand";
 import { markSimLoopStopped } from "../../utils/perfTelemetry";
@@ -944,6 +945,27 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
               >
                 <span>{isLivePdfMode ? 'Live PDF ON' : 'Live PDF'}</span>
               </button>
+
+              {/* Direct 1-Click Share Link Button for Public Showcase Notebooks */}
+              {isShowcaseNotebook(activeNotebook) && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const url = buildShowcaseShareUrl(activeNotebook);
+                    const ok = await copyShareUrlToClipboard(url);
+                    if (ok) {
+                      showToast(
+                        `🔗 Αντιγράφηκε ο σύνδεσμος της σημείωσης «${activeNotebook.title}» για αποστολή σε μαθητές!`
+                      );
+                    }
+                  }}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#263961] hover:bg-[#234978] text-[11px] font-semibold text-sky-100 hover:text-white transition cursor-pointer"
+                  title={`Αντιγραφή συνδέσμου σημείωσης «${activeNotebook.title}» για αποστολή σε μαθητές`}
+                >
+                  <Link2 className="w-3.5 h-3.5 text-sky-300" />
+                  <span className="hidden lg:inline">Σύνδεσμος</span>
+                </button>
+              )}
 
               {/* Classic Direct 1-Click Native PDF Share Button (AirDrop, Viber, Messenger, Goodnotes, Mail, Files) */}
               <button

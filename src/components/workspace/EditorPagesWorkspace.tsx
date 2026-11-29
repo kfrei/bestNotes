@@ -78,6 +78,7 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
     getSelectionCombinedBox,
     getTextCaretAndWordAtPoint,
     getTextFontCss,
+    handleAddSelectedToShapeLibrary,
     getTextShadowCss,
     handleAlignSelected,
     handleCheckChemistryInTextBox,
@@ -565,6 +566,10 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
 
                     {/* Layer 2: 2x Retina Desynchronized 0ms Hardware Wet-Ink Canvas */}
                     <canvas
+                      data-eb-page-canvas="true"
+                      data-eb-page-idx={pageIdx}
+                      data-eb-page-w={pW}
+                      data-eb-page-h={pH}
                       ref={(el) => {
                         if (el) {
                           const targetW = Math.round(pW * CANVAS_DPR);
@@ -3545,6 +3550,74 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                               className="h-[22px] px-2.5 rounded-full bg-[#334155] hover:bg-[#1e293b] text-[10px] font-bold text-white shadow-md transition cursor-pointer whitespace-nowrap"
                             >
                               Κέντραρε
+                            </button>
+                          </div>
+                        );
+                      })()}
+
+                    {/* Floating Quick "+ Στοιχεία μου" Action Button below any Lasso Selection */}
+                    {isCurrentActive &&
+                      (activeTool === 'lasso' || activeTool === 'rect-lasso') &&
+                      (selectedStrokeIds.length > 0 ||
+                        selectedLassoTextIds.length > 0 ||
+                        selectedImageIds.length > 0 ||
+                        Boolean(selectedImageId)) &&
+                      typeof handleAddSelectedToShapeLibrary === 'function' &&
+                      (() => {
+                        let selBox = getSelectionCombinedBox(
+                          selectedStrokeIds,
+                          selectedLassoTextIds
+                        );
+                        const imgIds = new Set<string>(selectedImageIds || []);
+                        if (selectedImageId) imgIds.add(selectedImageId);
+                        if (imgIds.size > 0) {
+                          let minX = selBox ? selBox.cx - selBox.w / 2 : Infinity;
+                          let minY = selBox ? selBox.minY : Infinity;
+                          let maxX = selBox ? selBox.cx + selBox.w / 2 : -Infinity;
+                          let maxY = selBox ? selBox.maxY : -Infinity;
+                          for (const im of activePage.images || []) {
+                            if (!imgIds.has(im.id)) continue;
+                            minX = Math.min(minX, im.x);
+                            minY = Math.min(minY, im.y);
+                            maxX = Math.max(maxX, im.x + (im.width || 160));
+                            maxY = Math.max(maxY, im.y + (im.height || 120));
+                          }
+                          if (Number.isFinite(minX) && Number.isFinite(maxY)) {
+                            selBox = {
+                              minX,
+                              minY,
+                              maxX,
+                              maxY,
+                              w: maxX - minX,
+                              h: maxY - minY,
+                              cx: (minX + maxX) / 2,
+                              cy: (minY + maxY) / 2,
+                            };
+                          }
+                        }
+                        if (!selBox) return null;
+                        const btnX = Math.max(82, Math.min(pW - 82, selBox.cx - 56));
+                        const btnY = Math.min(pH - 26, selBox.maxY + 28);
+                        return (
+                          <div
+                            data-ui-panel="true"
+                            data-popover-trigger="library"
+                            onPointerDown={(ev) => ev.stopPropagation()}
+                            onMouseDown={(ev) => ev.stopPropagation()}
+                            style={{
+                              left: btnX,
+                              top: btnY,
+                              touchAction: 'manipulation',
+                            }}
+                            className="absolute z-[60] -translate-x-1/2 -translate-y-1/2 flex items-center"
+                          >
+                            <button
+                              type="button"
+                              onClick={handleAddSelectedToShapeLibrary}
+                              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg ipados-liquid-glass bg-[#fdfbf7]/90 hover:bg-[#234978] backdrop-blur-2xl backdrop-saturate-200 text-[#1b2a4a] hover:text-white text-[11px] font-bold shadow-[0_8px_24px_-6px_rgba(0,0,0,0.16),inset_0_1px_1px_rgba(255,255,255,0.95)] border border-white/85 ring-1 ring-black/5 transition cursor-pointer whitespace-nowrap"
+                              title="Αποθήκευση στα «Στοιχεία μου» για Drag & Drop παντού"
+                            >
+                              <span>+ Στοιχεία μου</span>
                             </button>
                           </div>
                         );

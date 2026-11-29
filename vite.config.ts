@@ -16,6 +16,14 @@ export default defineConfig({
           if (id.includes('/src/data/seeds/')) {
             return 'data-seeds';
           }
+          if (
+            id.includes('/src/simulations/') ||
+            id.includes('/src/canvas-tools/') ||
+            id.includes('/src/utils/geometryAndAlgorithms') ||
+            id.includes('/src/utils/periodicTableData')
+          ) {
+            return 'editor-engines';
+          }
           if (id.includes('node_modules/firebase/') || id.includes('node_modules/@firebase/')) {
             return 'vendor-firebase';
           }

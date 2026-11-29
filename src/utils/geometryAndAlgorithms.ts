@@ -9,6 +9,7 @@ import {
   SmartSketchSoundscape,
 } from '../types/note';
 import { drawPolyExtruded3D } from './extrude3DRenderer';
+import { callGeminiViaCloudProxy, partitionClientGeminiKeys } from '../services/ai/geminiClientProxy';
 export { PHYSICS_EQUATIONS_CATALOG } from './physicsEquationsLibrary';
 export type { PhysicsEquationCatalogEntry } from './physicsEquationsLibrary';
 
@@ -5396,10 +5397,22 @@ async function fetchVisionCompletionRawText(
     return { status: res.status, ok: true, rawText };
   }
 
-  const candidateKeys = (Array.isArray(geminiApiKey) ? geminiApiKey : [geminiApiKey])
-    .map((k) => (k || '').trim())
-    .filter((k) => k.length > 0);
+  const { directKeys: candidateKeys, shouldFallbackToProxy } =
+    partitionClientGeminiKeys(geminiApiKey);
   if (candidateKeys.length === 0) {
+    if (shouldFallbackToProxy) {
+      const proxyRes = await callGeminiViaCloudProxy({
+        model: cleanName,
+        contents: [{ parts }],
+        generationConfig: buildVisionGenerationConfig(cleanName) as Record<string, unknown>,
+      });
+      recordVisionHttpStatus(proxyRes.status, cleanName);
+      return {
+        status: proxyRes.status,
+        ok: proxyRes.ok,
+        rawText: proxyRes.rawText,
+      };
+    }
     return { status: 0, ok: false, rawText: null };
   }
 
@@ -5442,6 +5455,18 @@ async function fetchVisionCompletionRawText(
     // Non-key error (e.g. 404 model not found, 503 overloaded): stop trying keys on this model
     brokeOnNonKeyError = true;
     break;
+  }
+
+  if (!brokeOnNonKeyError && shouldFallbackToProxy) {
+    const proxyRes = await callGeminiViaCloudProxy({
+      model: cleanName,
+      contents: [{ parts }],
+      generationConfig: buildVisionGenerationConfig(cleanName) as Record<string, unknown>,
+    });
+    if (proxyRes.ok) {
+      recordVisionHttpStatus(proxyRes.status, cleanName);
+      return { status: proxyRes.status, ok: true, rawText: proxyRes.rawText };
+    }
   }
 
   const effectiveStatus =

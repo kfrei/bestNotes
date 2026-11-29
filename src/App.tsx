@@ -1,158 +1,11 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from 'react';
-import katex from 'katex';
-import { LibraryAmbientArcDial, type LibraryBgEffectMode } from './components/LibraryAmbientArcDial';
-import { LibraryFolderTreeSidebar } from './features/library/components/LibraryFolderTreeSidebar';
-import {
-  PanelLeft,
-  PanelLeftClose,
-  Pen,
-  Highlighter,
-  Eraser,
-  Shapes,
-  Lasso,
-  Image as ImageIcon,
-  Layers,
-  Undo2,
-  Redo2,
-  Plus,
-  Cloud,
-  Lock,
-  Unlock,
-  Eye,
-  EyeOff,
-  Group,
-  Ungroup,
-  Sparkles,
-  Calculator,
-  Trash2,
-  Wand2,
-  Ruler,
-  Radio,
-  Play,
-  Pause,
-  Square,
-  ChevronLeft,
-  ChevronRight,
-  ChevronDown,
-  SlidersHorizontal,
-  Upload,
-  LayoutGrid,
-  RotateCcw,
-  RotateCw,
-  Magnet,
-  Type,
-  Bandage,
-  Sticker,
-  X,
-  Check,
-  ZoomIn,
-  ZoomOut,
-  Scissors,
-  Copy,
-  ClipboardPaste,
-  FileText,
-  GripVertical,
-  ArrowUp,
-  ArrowDown,
-  LogIn,
-  LogOut,
-  Home,
-  User as UserIcon,
-  RefreshCw,
-  ExternalLink,
-  Folder,
-  FolderPlus,
-  List,
-  Search,
-  ArrowUpDown,
-  Share2,
-  Download,
-  Tag,
-  Star,
-  BookOpen,
-  GraduationCap,
-  Atom,
-  FlaskConical,
-  Dna,
-  Leaf,
-  Compass,
-  Zap,
-  Globe,
-  Rocket,
-  Lightbulb,
-  Microscope,
-  ClipboardList,
-  Trophy,
-  Heart,
-  Target,
-  Music,
-  School,
-  NotebookPen,
-  Library,
-  Backpack,
-  Orbit,
-  Thermometer,
-  TestTubes,
-  FlaskRound,
-  Brain,
-  HeartPulse,
-  ShieldCheck,
-  Settings,
-  FolderInput,
-} from 'lucide-react';
-import {
-  auth,
-  db,
-  doc,
-  collection,
-  getDoc,
-  setDoc,
-  deleteDoc,
-  writeBatch,
-  onSnapshot,
-  onAuthStateChanged,
-  signOut,
-  signInToGoogleDrive,
-  refreshGoogleDriveTokenSilently,
-  GoogleAuthProvider,
-  getRedirectResult,
-  type User,
-} from './firebase';
-import { isExplainBoardsBrand } from './utils/brand';
-import { AdminPerfPill, AdminPerfDropdownButton } from './components/AdminPerfPill';
-import { recordSimFrameSample, markSimLoopStopped } from './utils/perfTelemetry';
-import {
-  type ActiveAngleEditor,
-  findAngleVertexAtPoint,
-  isSameAngleEditor,
-  getAngleGeometry,
-  hitTestAngleArmHandle,
-  computeSnappedAngleArmPosition,
-  applyAngleArmMoveToStrokes,
-  drawInteractiveAngleOverlay,
-} from './utils/interactiveAngleTool';
+import { type LibraryBgEffectMode } from './components/LibraryAmbientArcDial';
+import { Sparkles, FileText, Download, Link2 } from 'lucide-react';
+import { auth, db, doc, getDoc, setDoc, GoogleAuthProvider, getRedirectResult, type User } from './firebase';
+import { markSimLoopStopped } from './utils/perfTelemetry';
+import { type ActiveAngleEditor } from './utils/interactiveAngleTool';
 import type { LiveTvSenderEngine, LiveTvReceiverEngine } from './utils/liveTvSync';
-import {
-  syncNotebookPdfToGoogleDrive,
-  syncDriveFolderStructureToGoogleDrive,
-  verifyDriveAccessToken,
-  clearDriveFolderResolutionCache,
-  exportNotebookToPdfBlob,
-  exportNotebookToLivePdfHtml,
-  DEFAULT_DRIVE_BASE_PATH,
-  importGoodnotesFile,
-  exportBestnotesFile,
-  createBestnotesFileBlob,
-  renderPdfFileToPages,
-  renderImageFileToPage,
-  getCachedPdfPageDataUrl,
-  getBestAvailablePdfPageDataUrl,
-  ensurePdfPageDataUrl,
-  loadRawPdfFromIndexedDB,
-  saveRawPdfToIndexedDB,
-  evictPdfCachesForNotebook,
-  type PdfQualityMode,
-} from './utils/lazyPdfAndDrive';
+import { verifyDriveAccessToken, clearDriveFolderResolutionCache, exportNotebookToLivePdfHtml, DEFAULT_DRIVE_BASE_PATH, importGoodnotesFile, exportBestnotesFile, createBestnotesFileBlob, getCachedPdfPageDataUrl, getBestAvailablePdfPageDataUrl, ensurePdfPageDataUrl, type PdfQualityMode } from './utils/lazyPdfAndDrive';
 
 const LazyLandingPage = React.lazy(() =>
   import('./components/LandingPage').then((m) => ({ default: m.LandingPage }))
@@ -227,256 +80,20 @@ const LazyShapeLibraryPanel = React.lazy(() =>
 const LazyTutorialVideoModal = React.lazy(() => import('./components/modals/TutorialVideoModal'));
 import { ShowcaseTutorialFloatingPill } from './components/canvas/ShowcaseTutorialFloatingPill';
 import { useTutorialVideoController } from './features/tutorials/useTutorialVideoController';
+import { buildShowcaseShareUrl, copyShareUrlToClipboard } from './features/share/deepLinkSharing';
+import { useInitialDeepLinkHandler } from './features/share/useInitialDeepLinkHandler';
 import type { SavedLibraryItem } from './components/panels/ShapeLibraryPanel';
-import { trackFeatureUse } from './utils/featureUsageTracker';
-import {
-  loadMathGraphEngine,
-  getCachedMathGraphEngine,
-  type WaveTwoVarDetection,
-  type MathGraphModule,
-} from './stem-engines/mathGraphs/lazyMathGraphs';
-import {
-  Notebook,
-  CustomFolderMeta,
-  NotePage,
-  CircuitSimConfig,
-  SpringSimConfig,
-  SpringGraphBox,
-  HookeMeasurementRow,
-  ForceSimConfig,
-  ForceSimMode,
-  AtomSimConfig,
-  AtomNode,
-  AtomBond,
-  StrokeObject,
-  BezierPoint,
-  ToolType,
-  PenSubType,
-  EraserSubType,
-  ShapePresetType,
-  LineStyleType,
-  FillStyleType,
-  PaperTemplateType,
-  ImageObject,
-  SmartSketchAnimationSpec,
-  TextObject,
-  TextStyleSpan,
-  TextFontStyle,
-  TapeObject,
-  A4_SHORT_PX,
-  A4_LONG_PX,
-  A4_GRID_STEP_PX,
-  getPageLogicalWidth,
-  getPageLogicalHeight,
-  PAPER_WHITE_GREY_SWATCHES,
-  PAPER_BEIGE_VINTAGE_SWATCHES,
-  getEffectivePaperColor,
-  isDarkPaperColor,
-  getPaperRuleColors,
-} from './types/note';
-import {
-  applyBooleanShapeOp,
-  isClosedBooleanShape,
-  type BooleanShapeOp,
-} from './utils/shapeBooleanOps';
-import {
-  sliceShapeWithPath,
-  sliceShapeEqualParts,
-  type EqualSlicePreset,
-  type SliceStyleMode,
-} from './utils/shapeSliceOps';
-import { ShapeBooleanDropdown } from './components/ShapeBooleanDropdown';
-import { ShapeSliceDropdown } from './components/ShapeSliceDropdown';
+import { type WaveTwoVarDetection } from './stem-engines/mathGraphs/lazyMathGraphs';
+import { Notebook, CustomFolderMeta, NotePage, CircuitSimConfig, SpringSimConfig, HookeMeasurementRow, ForceSimConfig, ForceSimMode, AtomSimConfig, StrokeObject, BezierPoint, ToolType, PenSubType, EraserSubType, ShapePresetType, LineStyleType, FillStyleType, ImageObject, SmartSketchAnimationSpec, TextObject, TextStyleSpan, TextFontStyle, getPageLogicalWidth, getPageLogicalHeight } from './types/note';
+import { isClosedBooleanShape } from './utils/shapeBooleanOps';
+import { sliceShapeEqualParts, type EqualSlicePreset, type SliceStyleMode } from './utils/shapeSliceOps';
 import { RichHoverTooltipHost } from './components/RichHoverTooltip';
-import {
-  VOLCANO_NOTEBOOK_ID,
-  PHOTOSYNTHESIS_NOTEBOOK_ID,
-  ACIDS_NOTEBOOK_ID,
-  BASES_NOTEBOOK_ID,
-  WEIGHT_NOTEBOOK_ID,
-  WATER_PHASES_NOTEBOOK_ID,
-  DAVINCI_NOTEBOOK_ID,
-  EINSTEIN_NOTEBOOK_ID,
-  WATER_CHEMISTRY_NOTEBOOK_ID,
-  WATER_PHASE_CHANGES_NOTEBOOK_ID,
-  CELL_BIOLOGY_NOTEBOOK_ID,
-  ELECTRICAL_RESISTANCE_NOTEBOOK_ID,
-  ELECTRIC_CIRCUIT_NOTEBOOK_ID,
-  CONDUCTORS_CURRENT_NOTEBOOK_ID,
-} from './data/seedIds';
-import {
-  IS_SIM_BENCH_ENABLED,
-  recordBenchAppRender,
-  registerBenchActions,
-  updateBenchAppMeta,
-} from './utils/simBenchmarkHud';
-import {
-  distance,
-  smoothStrokeToBezier,
-  repairFreehandStrokeTeleportSpikes,
-  recognizeAndSnapShape,
-  isScribbleEraseGesture,
-  tryMatchShadowCornerOnBox,
-  tryMatchSphereEquatorOnCircle,
-  createPhysicsStencilStrokes,
-  computeInclinedPlaneBlockPoints,
-  beautifyHandwritingStrokes,
-  removeImageBackground,
-  computeImageSobelEdgeMap,
-  snapMagneticLassoPoint,
-  computeFreehandKeyNodeIndices,
-  deformStrokeAtKeyNode,
-  weldFreehandEndpointsSmoothly,
-  isFreehandLoopClosed,
-  eraseStrokeByCircle,
-  computeResistorOrSpringPoints,
-  get3DShapeSubPaths,
-  encodeCanvasOptimizedDataUrl,
-  matchesGreekSmartQuery,
-  matchesNotebookSmartSearch,
-  normalizeGreekSearchText,
-  generateSmartGreekTagsFromImages,
-  formatGreekPseudocodeIfDetected,
-  transcribeHandwrittenStrokesWithGemini,
-  transcribeHandwrittenCodeWithGemini,
-  transcribeHandwrittenMathWithGemini,
-  transcribeHandwrittenChemistryWithGemini,
-  analyzeTypedChemistryWithGemini,
-  transcribeEquationForGraphWithGemini,
-  getUnifiedOcrErrorMessage,
-  convertPlainTextToMathLatex,
-  splitAndCleanMathLatexLines,
-  renderPageStrokesToSnapshotDataUrl,
-  getCubicSegmentControlPoints,
-  recomputeAutoSmoothHandles,
-  reverseBezierPointsExact,
-  convertOpenStrokeToBezierSplinePoints,
-  ensureWaveBezierPoints,
-} from './utils/geometryAndAlgorithms';
-import { LibraryNoteMiniThumb } from './components/LibraryNoteMiniThumb';
-import { PageHeatSimsThumbCanvas } from './components/PageHeatSimsThumbCanvas';
-import { WarmStudioToggle } from './components/WarmStudioToggle';
-import {
-  StopwatchWidget,
-  FullscreenLaserCanvas,
-  useHeatSimulation,
-  renderHeatSimulation,
-  evictHeatSimCaches,
-  isHeatSimulationVisuallyActive,
-  getHeatSimulationWorldBounds,
-  stepHeatSimulation,
-  createHeatObjectFromRecognition,
-  HeatSimConfig,
-  isPointOnHeatObject,
-  getCircuitComponentsWithTerminals,
-  repairCircuitMeterStrokes,
-  classifyCircuitStrokeKind,
-  splitWiresUnderCircuitComponent,
-  getCircuitWireRailSnapDelta,
-  adaptCircuitWiresOnComponentMove,
-  adaptCircuitWiresOnScaleTransform,
-  toggleSwitchStrokeGroup,
-  recognizeHandDrawnCircuitSymbols,
-  autoAlignAndConnectCircuit,
-  convertCircuitComponents,
-  analyzeCircuitForSimulation,
-  getValidCircuitSims,
-  getAllNotebookCircuitSims as getAllNotebookCircuitSimsHelper,
-  getActiveCircuitSim,
-  getNextDefaultCircuitSimName,
-  isCircuitEligibleStroke,
-  isCircuitSimConnectedStroke,
-  areStrokesWithinCircuitTol,
-  getSimExpandedStrokeSet,
-  expandWholeCircuitStrokeIds,
-  runScopedCircuitOperationOnPage,
-  splitWiresAndSyncPageSims,
-} from './simulations';
-import { LassoOcrButtons } from './stem-engines';
-import {
-  RecentlyOpenedStrip,
-  LibraryDeleteModal,
-  FolderEditModal,
-} from './features/library';
-import {
-  PRESET_COLORS,
-  DEFAULT_COLOR_SLOTS,
-  HIGHLIGHTER_COLOR_SLOTS,
-  HIGHLIGHTER_PRESET_COLORS,
-  THICKNESS_PRESETS,
-  APP_NAVY,
-  APP_NAVY_HOVER,
-  parseHexColor,
-  areColorsSimilar,
-} from './canvas-tools';
+import { IS_SIM_BENCH_ENABLED, recordBenchAppRender, updateBenchAppMeta } from './utils/simBenchmarkHud';
+import { distance, beautifyHandwritingStrokes, computeFreehandKeyNodeIndices, ensureWaveBezierPoints } from './utils/geometryAndAlgorithms';
+import { StopwatchWidget, FullscreenLaserCanvas, useHeatSimulation, getValidCircuitSims, getAllNotebookCircuitSims as getAllNotebookCircuitSimsHelper, getActiveCircuitSim, getNextDefaultCircuitSimName, isCircuitSimConnectedStroke } from './simulations';
+import { DEFAULT_COLOR_SLOTS, HIGHLIGHTER_COLOR_SLOTS, APP_NAVY, APP_NAVY_HOVER, areColorsSimilar } from './canvas-tools';
 export { APP_NAVY, APP_NAVY_HOVER };
-import {
-  STORAGE_KEY,
-  ACTIVE_NOTEBOOK_STORAGE_KEY,
-  CUSTOM_FOLDERS_STORAGE_KEY,
-  SHAPE_LIBRARY_STORAGE_KEY,
-  UI_SESSION_STORAGE_KEY,
-  AUTH_FLAG_STORAGE_KEY,
-  AUTH_UID_STORAGE_KEY,
-  COLOR_SLOTS_STORAGE_KEY,
-  USER_EDITED_SESSION_STORAGE_KEY,
-  LIBRARY_CACHE_STORAGE_KEY,
-  RECENT_SHELF_CACHE_KEY,
-  IDB_NAME,
-  IDB_STORE,
-  FIRESTORE_SINGLE_DOC_LIMIT,
-  FIRESTORE_CHUNK_SIZE,
-  loadUserEditedSessionIds,
-  saveUserEditedSessionIds,
-  getNotebookContentScore,
-  cleanNotebookForStorage,
-  compactStrokeForStorage,
-  serializeNotebookForFirestore,
-  cleanNotebookForLibraryCache,
-  openBestNotesIdb,
-  saveNotebooksToIndexedDB,
-  loadNotebooksFromIndexedDB,
-  saveCustomFoldersToIndexedDB,
-  loadCustomFoldersFromIndexedDB,
-  saveShowcaseCacheToIndexedDB,
-  loadShowcaseCacheFromIndexedDB,
-  saveCustomFoldersToLocalAndIdb,
-  saveLibraryShelfCache,
-  saveNotebooksToLocalAndIdb,
-  sessionDeletedNotebookIds,
-  sessionRestoredNotebookIds,
-  getMonotonicIsoTimestamp,
-  saveNotebookToFirestoreChunked,
-  recordRemoteNotebookChunkCount,
-  clearNotebookWrittenChunksCache,
-  clearAllNotebookSyncCaches,
-  DEFAULT_SHOWCASE_FOLDER_NAME,
-  DEFAULT_SHOWCASE_FOLDER_COLOR,
-  DEFAULT_SHOWCASE_FOLDER_ICON,
-  SHOWCASE_ID_PREFIX,
-  isShowcaseNotebook,
-  isShowcaseFolderPath,
-  isExactShowcaseRootFolder,
-  findInitialShowcaseSeedMatches,
-  buildShowcaseCloneFromNotebook,
-  buildPersonalCopyFromShowcase,
-  reassembleShowcaseNotebooksFromDocs,
-  saveShowcaseMetaToFirestore,
-  saveShowcaseNotebookToFirestoreChunked,
-  recordRemoteShowcaseChunkCount,
-  clearShowcaseWrittenChunksCache,
-  softDeleteShowcaseNotebookInFirestore,
-  subscribePublicShowcaseMeta,
-  subscribePublicShowcaseNotebooks,
-  fetchPublicShowcaseNotebooksOnce,
-  runTutorialShowcaseSyncEffect,
-  type PublicShowcaseMeta,
-  type RawShowcaseFirestoreDoc,
-} from './services/storage';
-import {
-  buildLibraryFilterChips,
-  formatRecentRelativeLabel,
-} from './utils/libraryUiHelpers';
+import { STORAGE_KEY, ACTIVE_NOTEBOOK_STORAGE_KEY, CUSTOM_FOLDERS_STORAGE_KEY, SHAPE_LIBRARY_STORAGE_KEY, UI_SESSION_STORAGE_KEY, AUTH_FLAG_STORAGE_KEY, AUTH_UID_STORAGE_KEY, COLOR_SLOTS_STORAGE_KEY, LIBRARY_CACHE_STORAGE_KEY, RECENT_SHELF_CACHE_KEY, loadUserEditedSessionIds, saveUserEditedSessionIds, getNotebookContentScore, serializeNotebookForFirestore, saveCustomFoldersToLocalAndIdb, saveNotebooksToLocalAndIdb, loadCustomSnippetsFromIndexedDB, saveCustomSnippetsToIndexedDB, getMonotonicIsoTimestamp, DEFAULT_SHOWCASE_FOLDER_NAME, isShowcaseNotebook, runTutorialShowcaseSyncEffect, type PublicShowcaseMeta, type RawShowcaseFirestoreDoc } from './services/storage';
 import {
   NativeShareSheetModal,
   WaveDiagramChoiceModal,
@@ -486,45 +103,14 @@ import {
   type PendingDeletePageInfo,
 } from './components/modals/DeletePageConfirmModal';
 import { ToastHost, emitStatusBanner, emitToast } from './components/ToastHost';
-import { RulerOverlay, type PageRulerState } from './components/canvas/RulerOverlay';
-import {
-  ADMIN_EMAIL,
-  useAdminRoute,
-  useAppTelemetry,
-  trackAiAction,
-  trackFileCreation,
-} from './features/admin';
-import {
-  LiquidUpgradeModal,
-  GUEST_LIMITS,
-  fetchSubscriptionPlans,
-  readCachedPlansSync,
-  fetchUserPlanAndUsage,
-  syncUserAiUsageToCloud,
-  resolveEffectivePlan,
-  normalizeAiUsage,
-  incrementAiUsage,
-  checkFileCreationAllowed,
-  checkPageAdditionAllowed,
-  checkStorageAllowed,
-  checkAiCallAllowed,
-  checkAutoTagsAllowed,
-  type SubscriptionPlan,
-  type UserAiUsage,
-  type UpgradeModalContext,
-} from './features/plans';
-import {
-  computeNotebookSizeBytes,
-  computeTotalNotebooksSizeBytes,
-} from './utils/notebookStorageSize';
+import { type PageRulerState } from './components/canvas/RulerOverlay';
+import { ADMIN_EMAIL, useAdminRoute, useAppTelemetry, trackFileCreation } from './features/admin';
+import { LiquidUpgradeModal, fetchSubscriptionPlans, readCachedPlansSync, fetchUserPlanAndUsage, syncUserAiUsageToCloud, resolveEffectivePlan, normalizeAiUsage, incrementAiUsage, checkAiCallAllowed, checkAutoTagsAllowed, type SubscriptionPlan, type UserAiUsage, type UpgradeModalContext } from './features/plans';
+import { computeNotebookSizeBytes } from './utils/notebookStorageSize';
 import type {
   MindMapSubject,
   MindMapGrade,
 } from './data/mindMapsCatalog';
-import {
-  autoTrimCanvasToVisibleBounds,
-  tintMonochromeSketchDataUrl,
-} from './utils/canvasImageTrim';
 import {
   DEFAULT_GRAVITY_CONFIG,
   type GravityBodyState,
@@ -536,35 +122,12 @@ import {
   getCachedGravityEngine,
   loadGravityEngine,
 } from './simulations/modules/gravity/lazyGravityEngine';
-import {
-  hasExtrude3D,
-  isExtrudable2DShape,
-  is3DStudioShape,
-  get3DExtrudeHandleAnchorAndPos,
-  type ShadingStyle3D,
-} from './utils/extrude3DRenderer';
 
-import {
-  getPeriodicElementByZ,
-  formatChemEquationText,
-  parseChemicalReactionToAtomSetup,
-  inferReactionFromCanvasAtoms,
-  validateAndCorrectChemicalEquation,
-  registerAiChemValidation,
-  get3DMoleculeModel,
-  PRESET_3D_MOLECULES,
-  normalizeHandwrittenCompoundFormula,
-  getNaturalNucleusRadiusPx,
-  getNaturalOuterOrbitRadiusPx,
-  buildAtomNodesAndBondsForTerm,
-  normalizeCovalentAtomPositions,
-  analyzeCompoundOxidationNumbers,
-} from './utils/periodicTableData';
+import { normalizeCovalentAtomPositions } from './utils/periodicTableData';
 import type {
   StickerCategory,
   StickerColorStyle,
 } from './data/stickersCatalog';
-import { drawPaperBackground } from './canvas-tools/renderer/drawPaperBackground';
 import { renderStrokeOnContext } from './canvas-tools/renderer/drawStrokeOnContext';
 import { renderStaticSceneImpl } from './canvas-tools/renderer/renderStaticScene';
 import {
@@ -581,8 +144,16 @@ import {
 import { handleEditorKeyboardShortcuts } from './hooks/handleEditorKeyboardShortcuts';
 import { EditorNavHeader } from './components/header/EditorNavHeader';
 import { LibraryWorkspaceView } from './features/library/LibraryWorkspaceView';
-import { EditorTopToolbar } from './components/toolbar/EditorTopToolbar';
-import { EditorPagesWorkspace } from './components/workspace/EditorPagesWorkspace';
+const loadEditorTopToolbar = () =>
+  import('./components/toolbar/EditorTopToolbar').then((m) => ({
+    default: m.EditorTopToolbar,
+  }));
+const loadEditorPagesWorkspace = () =>
+  import('./components/workspace/EditorPagesWorkspace').then((m) => ({
+    default: m.EditorPagesWorkspace,
+  }));
+const LazyEditorTopToolbar = React.lazy(loadEditorTopToolbar);
+const LazyEditorPagesWorkspace = React.lazy(loadEditorPagesWorkspace);
 const LazySimulationHostPanel = React.lazy(() => import('./components/panels/SimulationHostPanel'));
 import { createParallelNodeSnapper } from './canvas-tools/geometry/computeParallelNodeSnap';
 import { createCanvasPointerDownHandler } from './canvas-tools/pointer/handleCanvasPointerDown';
@@ -652,7 +223,6 @@ import {
   createEraseAtPoints,
   createTryMatchManualArrowheadOnLine,
 } from './canvas-tools/nodes/nodeAndOverlayHelpers';
-import { normalizeGreekText } from './utils/greekSearchHelpers';
 import {
   createCheckFileAndStorageOrOpenModal,
   createCheckPageLimitOrOpenModal,
@@ -967,6 +537,9 @@ export default function App() {
       const params = new URLSearchParams(window.location.search);
       if (params.get('tv') || params.get('projector') === '1' || params.get('hdmi') === '1') {
         return 'editor';
+      }
+      if (params.get('showcase') || params.get('note') || params.get('video')) {
+        return 'library';
       }
     } catch {
       // ignore
@@ -2204,9 +1777,9 @@ export default function App() {
     () => initialSession?.stickerColorStyleFilter || 'all'
   );
   const [shapeLibrary, setShapeLibrary] = useState<SavedLibraryItem[]>(() => {
-    if (!initialAuthUid) return [];
+    const ownerKey = initialAuthUid || '__guest__';
     try {
-      const saved = localStorage.getItem(`${SHAPE_LIBRARY_STORAGE_KEY}_${initialAuthUid}`);
+      const saved = localStorage.getItem(`${SHAPE_LIBRARY_STORAGE_KEY}_${ownerKey}`);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) return parsed;
@@ -4592,6 +4165,33 @@ export default function App() {
     setSyncStatus,
     showToast,
   });
+
+  useInitialDeepLinkHandler({
+    notebooks,
+    hasLoadedShowcaseMeta,
+    setActiveNotebookId,
+    setActivePageIndex,
+    setOpenNotebookIds,
+    setViewMode,
+    openTutorialModal,
+    showToast,
+  });
+
+  // Warm up lazy Editor chunks silently during browser idle time while browsing the Library
+  useEffect(() => {
+    if (viewMode !== 'library') return;
+    const warmUp = () => {
+      void loadEditorTopToolbar();
+      void loadEditorPagesWorkspace();
+    };
+    const ric = (window as any).requestIdleCallback as ((cb: () => void, opts?: { timeout: number }) => number) | undefined;
+    if (typeof ric === 'function') {
+      const id = ric(warmUp, { timeout: 1500 });
+      return () => (window as any).cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(warmUp, 800);
+    return () => window.clearTimeout(timer);
+  }, [viewMode]);
 
   if (IS_SIM_BENCH_ENABLED) {
     const liveH = heatSim.getLiveSim ? heatSim.getLiveSim() : heatSim.activeHeatSim;
@@ -8901,19 +8501,32 @@ export default function App() {
   };
   void _handleBeautifySelected;
 
-  // Persist custom Shape Library to localStorage (ONLY for logged-in users — Guests are strictly temporary!)
+  // Hydrate & Persist «Τα Δικά μου Στοιχεία» (`shapeLibrary`) across IndexedDB (high-capacity) + localStorage
   useEffect(() => {
-    if (!currentUser) return;
+    const ownerKey = currentUser?.uid || initialAuthUid || '__guest__';
+    let cancelled = false;
+    void loadCustomSnippetsFromIndexedDB<SavedLibraryItem>(ownerKey).then((idbItems) => {
+      if (cancelled || !idbItems || idbItems.length === 0) return;
+      setShapeLibrary((prev) => (prev.length >= idbItems.length ? prev : idbItems));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.uid, initialAuthUid]);
+
+  useEffect(() => {
+    const ownerKey = currentUser?.uid || '__guest__';
+    void saveCustomSnippetsToIndexedDB(ownerKey, shapeLibrary);
     try {
-      localStorage.setItem(`${SHAPE_LIBRARY_STORAGE_KEY}_${currentUser.uid}`, JSON.stringify(shapeLibrary));
+      localStorage.setItem(`${SHAPE_LIBRARY_STORAGE_KEY}_${ownerKey}`, JSON.stringify(shapeLibrary));
     } catch {
-      // ignore quota errors
+      // IndexedDB preserves full snippets even if 5MB localStorage quota is exceeded
     }
   }, [currentUser, shapeLibrary]);
 
-  // Add currently selected Shape / Group of Strokes / Image / Text to the Custom Shape Library ("+Βιβλιοθήκη")
+  // Add currently selected Shape / Group of Strokes / Image / Text to the Custom Shape Library ("+ Στοιχεία μου")
   const handleAddSelectedToShapeLibrary = (...args: Parameters<ReturnType<LassoOcrHandlersMod['createHandleAddSelectedToShapeLibrary']>>) => {
-    void loadLassoOcrHandlers().then((m) => m.createHandleAddSelectedToShapeLibrary({ activeNodeStrokeId, activePage, drawStrokeOnContext, editingTextId, getStrokeSamplePoints, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedStrokeIds, selectedTextId, setEditingLibItemId, setEditingLibTagsInput, setEditingLibTitle, setLibraryTab, setShapeLibrary, setShowShapeLibraryPanel, shapeLibrary, showToast })(...args));
+    void loadLassoOcrHandlers().then((m) => m.createHandleAddSelectedToShapeLibrary({ activeNodeStrokeId, activePage, drawStrokeOnContext, editingTextId, getStrokeSamplePoints, imageElementsCacheRef, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedStrokeIds, selectedTextId, setEditingLibItemId, setEditingLibTagsInput, setEditingLibTitle, setLibraryTab, setShapeLibrary, setShowShapeLibraryPanel, shapeLibrary, showToast })(...args));
   };
 
   // Open AI Animate Studio (Smart Sketch Animator + Gemini Omni 1.1 Flash Video) for selected Image or Lasso composite
@@ -8923,7 +8536,7 @@ export default function App() {
 
   // Insert a saved Shape / Group / Image from the Library onto the current active page
   const handleInsertFromShapeLibrary = (...args: Parameters<ReturnType<typeof createHandleInsertFromShapeLibrary>>) =>
-    createHandleInsertFromShapeLibrary({ activeLayerId, activePage, getNextPageZOrder, setActiveNodeStrokeId, setActiveTool, setSelectedImageId, setSelectedLassoTextIds, setSelectedStrokeIds, setShowShapeLibraryPanel, showToast, updateActivePage })(...args);
+    createHandleInsertFromShapeLibrary({ activeLayerId, activePage, getNextPageZOrder, setActiveNodeStrokeId, setActiveTool, setSelectedImageId, setSelectedImageIds, setSelectedLassoTextIds, setSelectedStrokeIds, setShowShapeLibraryPanel, showToast, suppressNextUndoRecordRef, updateActivePage })(...args);
 
   const handleGoodnotesFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -9105,7 +8718,9 @@ export default function App() {
       <LibraryWorkspaceView ctx={{ activeDrawingPageIndexRef, activeDriveUploadingNbId, activeLibraryFolder, activeNotebookId, activePlan, addTagsToNotebook, canUseAutoTags, changeNotebookFolder, checkFileAndStorageOrOpenModal, commitRenamingNotebook, commitUserFoldersChange, confirmDeleteNotebookInLibraryRef, currentUser, customFolders, deletedCloudNotebooks, deviceIdRef, dragOverFolderName, dragOverFolderNameRef, draggingLibraryNbId, draggingLibraryNbIdRef, driveAccessToken, driveBasePath, driveEmail, driveSyncedFolders, driveSyncedRecords, driveSyncingAll, duplicateNotebookInLibraryRef, fileInputPdfOrDocRef, folderPickerNbId, formatNotebookSizeLabel, getNextAvailableNoteTitle, getNotebookSizeBytes, handleDownloadActiveNotebookPdf, handleSelectLibrarySort, handleShareNotebookPdf, handleSyncFolderTreeToGoogleDrive, importFilesAsDocument, initialAuthUid, isAdminUser, isAuthResolved, isAutoTaggingNbId, isIndexedDbLoaded, isNotebookDriveSynced, lastLibraryDragEndAtRef, lastSyncedJsonMapRef, libraryBgEffect, libraryLayoutMode, libraryRightPaneRef, librarySortAsc, librarySortBy, libraryTagEditorNbId, libraryTouchDrag, libraryTreeAsideRef, localDeletedNotebooksRef, navigateToLibraryFolder, notebooks, notebooksRef, openNotebookIds, openTutorialModal, panRef, pauseAndReleaseSimulations, pdfImportModeRef, performDrivePdfSync, publicShowcaseMeta, publicShowcaseMetaRef, pushNotebookToCloudTracked, recentOpenedAtMap, recordNotebookOpened, remoteDeletedIdsRef, remoteUpdatedAtMapRef, removeTagFromNotebook, renamingNotebookContext, renamingNotebookId, renamingTitleDraft, renderSvgPageTextsPreview, resolvePageBackgroundUrl, restoreShowcaseNotebookToMaster, setActiveLibraryFolder, setActiveNotebookId, setActivePageIndex, setDeletedCloudNotebooks, setDragOverFolderName, setDraggingLibraryNbId, setFolderPickerNbId, setIsDirty, setLibraryLayoutMode, setLibraryTagEditorNbId, setLibraryTouchDrag, setNotebooks, setOpenNotebookIds, setPan, setPublicShowcaseMeta, setRenamingNotebookContext, setRenamingNotebookId, setRenamingTitleDraft, setShareMenuTarget, setShowLibraryFavoritesOnly, setShowLibraryTreeSidebar, setSyncStatus, setUpgradeModalContext, setViewMode, shareMenuTarget, showLibraryFavoritesOnly, showLibraryTreeSidebar, showToast, showcaseFolderName, showcaseFolderNameRef, showcaseMasterNotebooksRef, startLibraryNotebookPointerDrag, startRenamingNotebook, syncingDriveFolderPath, toggleLibraryGearMenuForButton, triggerSmartAutoTagsForNotebook, userEditedInSessionRef, mergeSingleFolderEntry, renderFolderCustomIcon }} />
       ) : (
         <>
-      <EditorTopToolbar ctx={{ activeLayerId, activeNodeStrokeId, activePage, activeTextRange, activeTextRangeRef, activeTool, activeWidthSlotIdx, applyColorToSelection, applyFillGradientToSelection, applyFillTransparencyToSelection, applyLineStyleToSelection, applyStyleToTextRange, applyWidthToSelection, clearActiveOverlay, colorSlots, colorStripPage, colorStripRef, currentUser, editingTextId, eraserSize, eraserSubType, fileInputImageRef, fillGradient, fillStyle, fillTransPopoverPos, fillTransparency, focusAndPlaceCaretInTextBox, fontStripScrollLeftRef, getActiveForceSim, getActiveRangeForText, getEffectiveTextBold, getEffectiveTextFontFamily, getEffectiveTextShadow, getRangeEffectiveStyle, getSelectionCombinedBox, getTextFontCss, getValidSpringSims, handleAddSelectedToShapeLibrary, handleAlignSelected, handleApplyBooleanShapeOp, handleConvertLassoTo3DMoleculeOCR, handleConvertLassoToCalligraphic, handleConvertLassoToChemOCR, handleConvertLassoToCodeOCR, handleConvertLassoToMathGraph, handleConvertLassoToMathOCR, handleConvertSelectedStrokesToPolygon, handleCopySelected, handleCutSelected, handleDownloadActiveNotebookPdf, handleDownloadLivePdfHtml, handleDuplicateSelected, handleEqualSliceSelected, handleGroupSelected, handleMirrorSelected, handleOpenAiAnimateForSelection, handlePaste, handleUngroupSelected, handleZOrderSelected, heatSim, imageCropMode, imageElementsCacheRef, isAiUnavailable, isCleanProjectorMode, isConvertingHandwriting, isLightweightDocMode, isLivePdfMode, isMoveOnlyLassoSelection, isReadyMadeSimComponent, isShapeWithoutNodes, isSimulating, isSpringPaused, isSpringSimulating, knifeCutPtsRef, knifeCutTargetId, lassoMode, lassoModeRef, lassoPolygonRef, lastCreatedShapeIdsRef, lastPenWidthRef, lastTextBarDirectTapTimeRef, lastTextCreatedTimeRef, lineStyle, openLassoOcrMenu, pencilOnlyMode, pendulumPhysRef, recentColorDebounceTimerRef, recordRecentColor, registerOrActivateAtomSimFromLasso, renderStaticSceneRef, rulerState, selectedImageId, selectedImageIds, selectedImgObj, selectedLassoTextIds, selectedStrokeIds, selectedTextId, setActiveNodeStrokeId, setActiveTextRange, setActiveTool, setActiveWidthSlotIdx, setColorStripPage, setEditingCaretRange, setEditingTextId, setEraserSize, setEraserSubType, setFillStyle, setFillTransPopoverPos, setImageCropMode, setIsLivePdfMode, setIsSimulating, setIsSpringPaused, setIsSpringSimulating, setKnifeCutTargetId, setLassoMode, setMathInput, setOpenLassoOcrMenu, setPencilOnlyMode, setSelectedImageId, setSelectedImageIds, setSelectedLassoTextIds, setSelectedStrokeIds, setSelectedTextId, setShapePreset, setShapeSliceStyle, setShowAlignSubBar, setShowColorPopover, setShowFillTransPopover, setShowLayersPanel, setShowMathModal, setShowPixelSizeDropdown, setShowShapeLibraryPanel, setShowSimulationPanel, setShowToolSubBar, setShowWidthPopover, setSimActiveCategory, setStrokeWidth, setTextBold, setTextFontFamily, setTextFontSize, setTextShadow, setWidthSlots, shapeLibrary, shapePreset, shapeSliceStyle, showAlignSubBar, showColorPopover, showFillTransPopover, showHeatStopwatch, showLayersPanel, showMathModal, showPendulumStopwatch, showPixelSizeDropdown, showShapeLibraryPanel, showSimulationPanel, showToast, showToolSubBar, showWidthPopover, simActiveCategory, snappedCurrentStrokeRef, strokeColor, strokeWidth, suppressTrustedTextBarClickUntilRef, syncSimCategoryToPage, textBarDirectPointerActiveRef, textBold, textFontFamily, textFontSize, textShadow, toggleFillStyleToSelection, toggleImagesLibrary, toggleRuler, updateActivePage, widthSlots, AlignObjectsIcon, BezierNodesIcon, MirrorHorizontalIcon, MirrorVerticalIcon, RectSelectIcon }} />
+          <React.Suspense fallback={<div className="h-11 bg-[#f7f5f0] border-b border-[#dfd8cb] shrink-0" />}>
+            <LazyEditorTopToolbar ctx={{ activeLayerId, activeNodeStrokeId, activePage, activeTextRange, activeTextRangeRef, activeTool, activeWidthSlotIdx, applyColorToSelection, applyFillGradientToSelection, applyFillTransparencyToSelection, applyLineStyleToSelection, applyStyleToTextRange, applyWidthToSelection, clearActiveOverlay, colorSlots, colorStripPage, colorStripRef, currentUser, editingTextId, eraserSize, eraserSubType, fileInputImageRef, fillGradient, fillStyle, fillTransPopoverPos, fillTransparency, focusAndPlaceCaretInTextBox, fontStripScrollLeftRef, getActiveForceSim, getActiveRangeForText, getEffectiveTextBold, getEffectiveTextFontFamily, getEffectiveTextShadow, getRangeEffectiveStyle, getSelectionCombinedBox, getTextFontCss, getValidSpringSims, handleAddSelectedToShapeLibrary, handleAlignSelected, handleApplyBooleanShapeOp, handleConvertLassoTo3DMoleculeOCR, handleConvertLassoToCalligraphic, handleConvertLassoToChemOCR, handleConvertLassoToCodeOCR, handleConvertLassoToMathGraph, handleConvertLassoToMathOCR, handleConvertSelectedStrokesToPolygon, handleCopySelected, handleCutSelected, handleDownloadActiveNotebookPdf, handleDownloadLivePdfHtml, handleDuplicateSelected, handleEqualSliceSelected, handleGroupSelected, handleMirrorSelected, handleOpenAiAnimateForSelection, handlePaste, handleUngroupSelected, handleZOrderSelected, heatSim, imageCropMode, imageElementsCacheRef, isAiUnavailable, isCleanProjectorMode, isConvertingHandwriting, isLightweightDocMode, isLivePdfMode, isMoveOnlyLassoSelection, isReadyMadeSimComponent, isShapeWithoutNodes, isSimulating, isSpringPaused, isSpringSimulating, knifeCutPtsRef, knifeCutTargetId, lassoMode, lassoModeRef, lassoPolygonRef, lastCreatedShapeIdsRef, lastPenWidthRef, lastTextBarDirectTapTimeRef, lastTextCreatedTimeRef, lineStyle, openLassoOcrMenu, pencilOnlyMode, pendulumPhysRef, recentColorDebounceTimerRef, recordRecentColor, registerOrActivateAtomSimFromLasso, renderStaticSceneRef, rulerState, selectedImageId, selectedImageIds, selectedImgObj, selectedLassoTextIds, selectedStrokeIds, selectedTextId, setActiveNodeStrokeId, setActiveTextRange, setActiveTool, setActiveWidthSlotIdx, setColorStripPage, setEditingCaretRange, setEditingTextId, setEraserSize, setEraserSubType, setFillStyle, setFillTransPopoverPos, setImageCropMode, setIsLivePdfMode, setIsSimulating, setIsSpringPaused, setIsSpringSimulating, setKnifeCutTargetId, setLassoMode, setMathInput, setOpenLassoOcrMenu, setPencilOnlyMode, setSelectedImageId, setSelectedImageIds, setSelectedLassoTextIds, setSelectedStrokeIds, setSelectedTextId, setShapePreset, setShapeSliceStyle, setShowAlignSubBar, setShowColorPopover, setShowFillTransPopover, setShowLayersPanel, setShowMathModal, setShowPixelSizeDropdown, setShowShapeLibraryPanel, setShowSimulationPanel, setShowToolSubBar, setShowWidthPopover, setSimActiveCategory, setStrokeWidth, setTextBold, setTextFontFamily, setTextFontSize, setTextShadow, setWidthSlots, shapeLibrary, shapePreset, shapeSliceStyle, showAlignSubBar, showColorPopover, showFillTransPopover, showHeatStopwatch, showLayersPanel, showMathModal, showPendulumStopwatch, showPixelSizeDropdown, showShapeLibraryPanel, showSimulationPanel, showToast, showToolSubBar, showWidthPopover, simActiveCategory, snappedCurrentStrokeRef, strokeColor, strokeWidth, suppressTrustedTextBarClickUntilRef, syncSimCategoryToPage, textBarDirectPointerActiveRef, textBold, textFontFamily, textFontSize, textShadow, toggleFillStyleToSelection, toggleImagesLibrary, toggleRuler, updateActivePage, widthSlots, AlignObjectsIcon, BezierNodesIcon, MirrorHorizontalIcon, MirrorVerticalIcon, RectSelectIcon }} />
+          </React.Suspense>
 
           {/* =========================================================================
               3. DUAL-CANVAS 120Hz WORKSPACE (Static Scene + 0ms Desynchronized Ink Layer)
@@ -9367,7 +8982,9 @@ export default function App() {
             )}
 
             {/* WORD-STYLE CONTINUOUS MULTI-PAGE VERTICAL OR SIDE-BY-SIDE DOCUMENT STACK (WITH 2x RETINA 120HZ CANVASES) */}
-      <EditorPagesWorkspace ctx={{ DEFAULT_PAGE_RULER_STATE, activeBezierNodeRef, activeCanvasMapRef, activeCanvasRef, activeChemCorrection, activeChemCorrectionRef, activeCtxRef, activeDeleteNodeRef, activeDrawingPageIndexRef, activeNodeStrokeId, activeNotebook, activePage, activePageIndex, activeTextFloatingBarRef, activeTextRange, activeTextRangeRef, activeTool, adjustTextSpansOnEdit, applyColorToSelection, applyStyleToTextRange, applyTextDragMove, canDeleteStrokeNode, cancelScrollMomentum, clearActiveOverlay, colorSlots, computeRulerPointerReadout, currentUser, deletePageAtIndex, draggingNodeIdx, draggingTextRef, duplicatePageAtIndex, editingCaretRange, editingTextId, findSelectableObjectAtPagePoint, finishTextDrag, focusAndPlaceCaretInTextBox, focusedNodeUi, getActiveRangeForText, getDefaultTextLineHeight, getEffectiveRulerGeometry, getEffectiveTextBold, getEffectiveTextFontFamily, getEffectiveTextShadow, getRangeEffectiveStyle, getSelectionBounds, getSelectionCombinedBox, getTextCaretAndWordAtPoint, getTextFontCss, getTextShadowCss, handleAlignSelected, handleCheckChemistryInTextBox, handleConvertSelectedStrokesToPolygon, handleConvertTextToMath, handleCreate3DMoleculeFromTextBox, handleCreateMathGraphFromTextBox, handleDeleteSingleNode, handleGroupSelected, handleInsertPowerCaretInText, handleInsertSubscriptInText, handleOpenAiAnimateForSelection, handlePointerDown, handlePointerMove, handlePointerUp, handleRotatePage, handleToggleNodeBezier, handleUndo, handleUngroupSelected, hasAnySimOverlayOnActivePage, heatSim, heatStopwatchRunning, hoverAddNodePreviewRef, insertPageAtIndex, isCleanProjectorMode, isClientPointOnTextElementGlyphs, isDirectNodeTool, isLightweightDocMode, isLivePdfMode, isMathGraphAnimating, isPagePointOnTextGlyphs, isReadyMadeSimComponent, isShapeWithoutNodes, lastChemCorrectionClickTimeRef, lastProgrammaticSelectionTimeRef, lastTextBarDirectTapTimeRef, lastTextCreatedTimeRef, lastTextTapRef, mathGraphAnimCanvasRef, measureWrappedTextLayout, mountedCanvasNodesRef, multiPageSpreadCols, nodeMagnetState, notebooksRef, outsidePanDragRef, overCanvasDirtyMapRef, overTextCanvasMapRef, overTextCanvasRef, pageControlsVisible, pageWidth, pan, paperTransformElRef, pendingCaretSelectionRef, pinchStateRef, pullAddPageState, pushUndoSnapshot, releaseActiveTextBox, renderPopStyledWords, renderStaticSceneRef, renderSvgPageTextsPreview, resolvePageBackgroundUrl, resolveTextResizeHandleFromRect, rulersByPageId, scheduleCoalescedStaticRender, scrollToPageIndex, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedStrokeIds, selectedTextId, setActiveAngleEditor, setActiveChemCorrection, setActiveNodeStrokeId, setActivePageIndex, setActiveTextRange, setActiveTool, setEditingCaretRange, setEditingTextId, setFocusedNodeUiSynced, setRulerState, setSelectedImageId, setSelectedImageIds, setSelectedLassoTextIds, setSelectedStrokeIds, setSelectedTextId, setShowToolSubBar, setSqueezePalettePos, setSymmetricBezierHandles, setTextAlign, setTextBold, setTextFontFamily, setTextFontSize, setTextShadow, showToast, simCanvasRef, squeezePalettePos, staticCanvasMapRef, staticCanvasRef, staticPageRenderCacheRef, strokeColor, suppressNextUndoRecordRef, suppressTrustedTextBarClickUntilRef, symmetricBezierHandles, textBarDirectPointerActiveRef, textEditUndoRecordedForIdRef, textFontSize, totalDocumentHeightRef, triggerPageControlsVisibility, updateActivePage, wakeSimCanvas, workspaceRef, zoom, zoomRef, CANVAS_DPR, LazyAiAnimatedImageOverlay, PAGE_GAP }} />
+            <React.Suspense fallback={null}>
+              <LazyEditorPagesWorkspace ctx={{ DEFAULT_PAGE_RULER_STATE, activeBezierNodeRef, activeCanvasMapRef, activeCanvasRef, activeChemCorrection, activeChemCorrectionRef, activeCtxRef, activeDeleteNodeRef, activeDrawingPageIndexRef, activeNodeStrokeId, activeNotebook, activePage, activePageIndex, activeTextFloatingBarRef, activeTextRange, activeTextRangeRef, activeTool, adjustTextSpansOnEdit, applyColorToSelection, applyStyleToTextRange, applyTextDragMove, canDeleteStrokeNode, cancelScrollMomentum, clearActiveOverlay, colorSlots, computeRulerPointerReadout, currentUser, deletePageAtIndex, draggingNodeIdx, draggingTextRef, duplicatePageAtIndex, editingCaretRange, editingTextId, findSelectableObjectAtPagePoint, finishTextDrag, focusAndPlaceCaretInTextBox, focusedNodeUi, getActiveRangeForText, getDefaultTextLineHeight, getEffectiveRulerGeometry, getEffectiveTextBold, getEffectiveTextFontFamily, getEffectiveTextShadow, getRangeEffectiveStyle, getSelectionBounds, getSelectionCombinedBox, getTextCaretAndWordAtPoint, getTextFontCss, getTextShadowCss, handleAddSelectedToShapeLibrary, handleAlignSelected, handleCheckChemistryInTextBox, handleConvertSelectedStrokesToPolygon, handleConvertTextToMath, handleCreate3DMoleculeFromTextBox, handleCreateMathGraphFromTextBox, handleDeleteSingleNode, handleGroupSelected, handleInsertPowerCaretInText, handleInsertSubscriptInText, handleOpenAiAnimateForSelection, handlePointerDown, handlePointerMove, handlePointerUp, handleRotatePage, handleToggleNodeBezier, handleUndo, handleUngroupSelected, hasAnySimOverlayOnActivePage, heatSim, heatStopwatchRunning, hoverAddNodePreviewRef, insertPageAtIndex, isCleanProjectorMode, isClientPointOnTextElementGlyphs, isDirectNodeTool, isLightweightDocMode, isLivePdfMode, isMathGraphAnimating, isPagePointOnTextElementGlyphs: isPagePointOnTextGlyphs, isPagePointOnTextGlyphs, isReadyMadeSimComponent, isShapeWithoutNodes, lastChemCorrectionClickTimeRef, lastProgrammaticSelectionTimeRef, lastTextBarDirectTapTimeRef, lastTextCreatedTimeRef, lastTextTapRef, mathGraphAnimCanvasRef, measureWrappedTextLayout, mountedCanvasNodesRef, multiPageSpreadCols, nodeMagnetState, notebooksRef, outsidePanDragRef, overCanvasDirtyMapRef, overTextCanvasMapRef, overTextCanvasRef, pageControlsVisible, pageWidth, pan, paperTransformElRef, pendingCaretSelectionRef, pinchStateRef, pullAddPageState, pushUndoSnapshot, releaseActiveTextBox, renderPopStyledWords, renderStaticSceneRef, renderSvgPageTextsPreview, resolvePageBackgroundUrl, resolveTextResizeHandleFromRect, rulersByPageId, scheduleCoalescedStaticRender, scrollToPageIndex, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedStrokeIds, selectedTextId, setActiveAngleEditor, setActiveChemCorrection, setActiveNodeStrokeId, setActivePageIndex, setActiveTextRange, setActiveTool, setEditingCaretRange, setEditingTextId, setFocusedNodeUiSynced, setRulerState, setSelectedImageId, setSelectedImageIds, setSelectedLassoTextIds, setSelectedStrokeIds, setSelectedTextId, setShowToolSubBar, setSqueezePalettePos, setSymmetricBezierHandles, setTextAlign, setTextBold, setTextFontFamily, setTextFontSize, setTextShadow, showToast, simCanvasRef, squeezePalettePos, staticCanvasMapRef, staticCanvasRef, staticPageRenderCacheRef, strokeColor, suppressNextUndoRecordRef, suppressTrustedTextBarClickUntilRef, symmetricBezierHandles, textBarDirectPointerActiveRef, textEditUndoRecordedForIdRef, textFontSize, totalDocumentHeightRef, triggerPageControlsVisibility, updateActivePage, wakeSimCanvas, workspaceRef, zoom, zoomRef, CANVAS_DPR, LazyAiAnimatedImageOverlay, PAGE_GAP }} />
+            </React.Suspense>
           </div>
         </>
       )}
@@ -9494,6 +9111,25 @@ export default function App() {
               <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#64748b] truncate">
                 Λήψη «{targetNb.title}»
               </div>
+              {isShowcaseNotebook(targetNb) && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setShareMenuTarget(null);
+                    const url = buildShowcaseShareUrl(targetNb);
+                    const ok = await copyShareUrlToClipboard(url);
+                    if (ok) {
+                      showToast(
+                        `🔗 Αντιγράφηκε ο σύνδεσμος της σημείωσης «${targetNb.title}» για αποστολή σε μαθητές!`
+                      );
+                    }
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-[#efebe3] text-[#234978] text-xs font-semibold transition cursor-pointer text-left"
+                >
+                  <Link2 className="w-4 h-4 text-[#234978] shrink-0" />
+                  <span>Αντιγραφή Συνδέσμου</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {

@@ -164,3 +164,45 @@ export async function loadShowcaseCacheFromIndexedDB(): Promise<ShowcaseIdbCache
     return null;
   }
 }
+
+export async function saveCustomSnippetsToIndexedDB(
+  ownerKey: string,
+  items: unknown[]
+): Promise<void> {
+  if (!ownerKey) return;
+  try {
+    const idb = await openBestNotesIdb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = idb.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(items, `${ownerKey}__custom_snippets`);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
+    });
+  } catch {
+    // ignore
+  }
+}
+
+export async function loadCustomSnippetsFromIndexedDB<T = unknown>(
+  ownerKey: string
+): Promise<T[] | null> {
+  if (!ownerKey) return null;
+  try {
+    const idb = await openBestNotesIdb();
+    return await new Promise<T[] | null>((resolve, reject) => {
+      const tx = idb.transaction(IDB_STORE, 'readonly');
+      const req = tx.objectStore(IDB_STORE).get(`${ownerKey}__custom_snippets`);
+      req.onsuccess = () => {
+        if (Array.isArray(req.result)) {
+          resolve(req.result as T[]);
+        } else {
+          resolve(null);
+        }
+      };
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    return null;
+  }
+}

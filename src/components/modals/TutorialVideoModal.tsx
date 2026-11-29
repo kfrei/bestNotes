@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { Check, Link2, X } from 'lucide-react';
 import type { Notebook } from '../../types/note';
 import {
   TUTORIAL_VIDEOS_CATALOG,
@@ -7,6 +7,7 @@ import {
   resolveNotebookTutorialVideo,
   type TutorialVideoId,
 } from '../../features/tutorials/tutorialVideosCatalog';
+import { buildVideoShareUrl, copyShareUrlToClipboard } from '../../features/share/deepLinkSharing';
 
 export interface TutorialVideoModalProps {
   isOpen: boolean;
@@ -38,6 +39,7 @@ export const TutorialVideoModal: React.FC<TutorialVideoModalProps> = ({
   );
   const [frameWidth, setFrameWidth] = useState<number>(() => computeInitialModalWidth());
   const [isResizing, setIsResizing] = useState<boolean>(false);
+  const [linkCopied, setLinkCopied] = useState<boolean>(false);
   const resizeRef = useRef<{
     corner: 'nw' | 'ne' | 'sw' | 'se';
     startX: number;
@@ -162,16 +164,43 @@ export const TutorialVideoModal: React.FC<TutorialVideoModalProps> = ({
         {/* Shield overlay during desktop corner-drag so iframe never steals pointermove */}
         {isResizing && <div className="absolute inset-0 z-40 cursor-nwse-resize" />}
 
-        {/* Minimal Floating Close Button (Top-Right) */}
-        <button
-          type="button"
-          onClick={onClose}
-          title="Κλείσιμο (Esc)"
-          aria-label="Κλείσιμο βίντεο"
-          className="absolute top-3 right-3 z-50 w-9 h-9 rounded-full bg-slate-900/55 hover:bg-slate-900/85 text-white/90 hover:text-white border border-white/25 backdrop-blur-md flex items-center justify-center shadow-md transition cursor-pointer sm:opacity-70 sm:group-hover/vframe:opacity-100"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        {/* Minimal Floating Share Link + Close Controls (Top-Right, rounded-lg) */}
+        <div className="absolute top-3 right-3 z-50 flex items-center gap-1.5 sm:opacity-75 sm:group-hover/vframe:opacity-100 transition-opacity">
+          <button
+            type="button"
+            onClick={async (e) => {
+              e.stopPropagation();
+              const ok = await copyShareUrlToClipboard(buildVideoShareUrl(activeEntry.id));
+              if (ok) {
+                setLinkCopied(true);
+                window.setTimeout(() => setLinkCopied(false), 1800);
+              }
+            }}
+            title="Αντιγραφή συνδέσμου βίντεο για αποστολή σε μαθητές"
+            className="h-9 px-2.5 rounded-lg bg-slate-900/55 hover:bg-slate-900/85 text-white/90 hover:text-white border border-white/25 backdrop-blur-md flex items-center gap-1.5 text-[11px] font-semibold shadow-md transition cursor-pointer"
+          >
+            {linkCopied ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Αντιγράφηκε</span>
+              </>
+            ) : (
+              <>
+                <Link2 className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Σύνδεσμος</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            title="Κλείσιμο (Esc)"
+            aria-label="Κλείσιμο βίντεο"
+            className="w-9 h-9 rounded-lg bg-slate-900/55 hover:bg-slate-900/85 text-white/90 hover:text-white border border-white/25 backdrop-blur-md flex items-center justify-center shadow-md transition cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
 
         {/* 4 Proportional Corner Resize Handles (Desktop) */}
         <div
@@ -204,7 +233,7 @@ export const TutorialVideoModal: React.FC<TutorialVideoModalProps> = ({
       {!targetNotebook && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="mt-3 flex items-center gap-1.5 px-2 py-1.5 rounded-full bg-slate-900/55 backdrop-blur-md border border-white/15 shadow-lg"
+          className="mt-3 flex items-center gap-1.5 px-2 py-1.5 rounded-xl bg-slate-900/55 backdrop-blur-md border border-white/15 shadow-lg"
         >
           {TUTORIAL_VIDEOS_CATALOG.map((video) => {
             const isSelected = video.id === activeEntry.id;
@@ -213,7 +242,7 @@ export const TutorialVideoModal: React.FC<TutorialVideoModalProps> = ({
                 key={video.id}
                 type="button"
                 onClick={() => setSelectedId(video.id)}
-                className={`px-3 py-1 rounded-full text-[11.5px] font-bold transition cursor-pointer ${
+                className={`px-3 py-1 rounded-lg text-[11.5px] font-bold transition cursor-pointer ${
                   isSelected
                     ? 'bg-white text-[#1b2a4a] shadow-xs'
                     : 'text-white/80 hover:text-white hover:bg-white/10'

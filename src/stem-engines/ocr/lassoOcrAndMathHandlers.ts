@@ -2317,18 +2317,20 @@ export function createHandleAddSelectedToShapeLibrary(fnCtx: createHandleAddSele
     const selTexts = (activePage.texts || []).filter(
       (t) => textBaseSet.has(t.id) || (t.groupId && groupIds.has(t.groupId))
     );
-    const targetImgId =
-      selectedImageId || (selectedImageIds.length > 0 ? selectedImageIds[0] : null);
-    const selImg = targetImgId ? activePage.images?.find((im) => im.id === targetImgId) : undefined;
+    const imgIdSet = new Set<string>(selectedImageIds || []);
+    if (selectedImageId) imgIdSet.add(selectedImageId);
+    const selImages = (activePage.images || []).filter((im) => imgIdSet.has(im.id));
 
-    if (selImg && selStrokes.length === 0 && selTexts.length === 0) {
+    if (selImages.length === 1 && selStrokes.length === 0 && selTexts.length === 0) {
+      const selImg = selImages[0];
       const newItem: SavedLibraryItem = {
         id: `lib-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        title: `Εικόνα #${shapeLibrary.length + 1}`,
+        title: `Στοιχείο #${shapeLibrary.length + 1}`,
         createdAt: new Date().toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' }),
         thumbnailDataUrl: selImg.dataUrl,
         tags: [],
         image: structuredClone(selImg),
+        images: [structuredClone(selImg)],
       };
       setShapeLibrary((prev: any) => [newItem, ...prev]);
       setShowShapeLibraryPanel(true);
@@ -2336,16 +2338,16 @@ export function createHandleAddSelectedToShapeLibrary(fnCtx: createHandleAddSele
       setEditingLibItemId(newItem.id);
       setEditingLibTitle(newItem.title);
       setEditingLibTagsInput('');
-      showToast('📚 Προστέθηκε στη Βιβλιοθήκη — δώστε όνομα & tags δεξιά!');
+      showToast('⭐ Αποθηκεύτηκε στα «Στοιχεία μου» — σύρε το παντού με Drag & Drop!');
       return;
     }
 
-    if (selStrokes.length === 0 && selTexts.length === 0) {
-      showToast('ℹ️ Επίλεξε πρώτα ένα αντικείμενο ή σχήμα με το Lasso!');
+    if (selStrokes.length === 0 && selTexts.length === 0 && selImages.length === 0) {
+      showToast('ℹ️ Επίλεξε πρώτα σχήματα, μολυβιές, κείμενα ή εικόνες με το Λάσο!');
       return;
     }
 
-    // Compute tight bounding box of the selected stroke(s) and text(s)
+    // Compute tight bounding box across all selected strokes, texts, and images
     let minX = Infinity,
       minY = Infinity,
       maxX = -Infinity,
@@ -2367,6 +2369,14 @@ export function createHandleAddSelectedToShapeLibrary(fnCtx: createHandleAddSele
       if (t.x + tw > maxX) maxX = t.x + tw;
       if (t.y + th > maxY) maxY = t.y + th;
     }
+    for (const im of selImages) {
+      const iw = Math.max(16, im.width || 160);
+      const ih = Math.max(16, im.height || 120);
+      if (im.x < minX) minX = im.x;
+      if (im.y < minY) minY = im.y;
+      if (im.x + iw > maxX) maxX = im.x + iw;
+      if (im.y + ih > maxY) maxY = im.y + ih;
+    }
     const spanW = Math.max(24, maxX - minX);
     const spanH = Math.max(24, maxY - minY);
     const centerX = (minX + maxX) / 2;
@@ -2386,6 +2396,16 @@ export function createHandleAddSelectedToShapeLibrary(fnCtx: createHandleAddSele
     ctx.translate(thumbW / 2, thumbH / 2);
     ctx.scale(scale, scale);
     ctx.translate(-centerX, -centerY);
+    for (const im of selImages) {
+      const cachedEl = fnCtx.imageElementsCacheRef?.current?.get(im.dataUrl);
+      if (cachedEl && cachedEl.complete && cachedEl.naturalWidth > 0) {
+        try {
+          ctx.drawImage(cachedEl, im.x, im.y, im.width || 160, im.height || 120);
+        } catch {
+          // ignore tainted/incomplete image
+        }
+      }
+    }
     for (const s of selStrokes) {
       drawStrokeOnContext(ctx, s, false);
     }
@@ -2403,11 +2423,14 @@ export function createHandleAddSelectedToShapeLibrary(fnCtx: createHandleAddSele
     }
     ctx.restore();
 
-    const thumbnailDataUrl = c.toDataURL('image/png');
+    let thumbnailDataUrl = c.toDataURL('image/webp', 0.85);
+    if (!thumbnailDataUrl.startsWith('data:image/webp')) {
+      thumbnailDataUrl = c.toDataURL('image/png');
+    }
     const defaultTitle =
       selTexts.length > 0 && selTexts[0].text?.trim()
         ? selTexts[0].text.trim().split('\n')[0].slice(0, 28)
-        : `Σχήμα #${shapeLibrary.length + 1}`;
+        : `Στοιχείο #${shapeLibrary.length + 1}`;
     const newItem: SavedLibraryItem = {
       id: `lib-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       title: defaultTitle,
@@ -2416,6 +2439,7 @@ export function createHandleAddSelectedToShapeLibrary(fnCtx: createHandleAddSele
       tags: [],
       strokes: selStrokes.length > 0 ? structuredClone(selStrokes) : undefined,
       texts: selTexts.length > 0 ? structuredClone(selTexts) : undefined,
+      images: selImages.length > 0 ? structuredClone(selImages) : undefined,
     };
 
     setShapeLibrary((prev: any) => [newItem, ...prev]);
@@ -2424,7 +2448,7 @@ export function createHandleAddSelectedToShapeLibrary(fnCtx: createHandleAddSele
     setEditingLibItemId(newItem.id);
     setEditingLibTitle(newItem.title);
     setEditingLibTagsInput('');
-    showToast('📚 Προστέθηκε στη Βιβλιοθήκη — δώστε όνομα & tags δεξιά!');
+    showToast('⭐ Αποθηκεύτηκε στα «Στοιχεία μου» — σύρε το παντού με Drag & Drop!');
   };
 
   return handleAddSelectedToShapeLibrary;

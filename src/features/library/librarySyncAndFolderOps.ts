@@ -8,6 +8,7 @@ import { generateSmartGreekTagsFromImages, normalizeGreekSearchText, renderPageS
 import { trackAiAction, trackFileCreation } from "../admin";
 import { exportNotebookToPdfBlob } from "../../utils/lazyPdfAndDrive";
 import type { SavedLibraryItem } from "../../components/panels/ShapeLibraryPanel";
+import { instantiateSavedSnippetAtPoint } from "../snippets/customSnippetsEngine";
 import type { NotePage } from "../../types/note";
 
 export interface createCheckFileAndStorageOrOpenModalCtx {
@@ -1488,101 +1489,71 @@ export function createHandleInsertFromShapeLibrary(fnCtx: createHandleInsertFrom
     setActiveNodeStrokeId,
     setActiveTool,
     setSelectedImageId,
+    setSelectedImageIds,
     setSelectedLassoTextIds,
     setSelectedStrokeIds,
     setShowShapeLibraryPanel,
     showToast,
+    suppressNextUndoRecordRef,
     updateActivePage
   } = fnCtx;
 
-  const handleInsertFromShapeLibrary = (item: SavedLibraryItem) => {
-    if (item.image) {
-      const clonedImg: ImageObject = {
-        ...structuredClone(item.image),
-        id: `img-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        x: 240,
-        y: 260,
-        layerId: activeLayerId,
-      };
-      updateActivePage((page) => ({
-        ...page,
-        images: [...(page.images || []), { ...clonedImg, zOrder: getNextPageZOrder(page) }],
-      }));
-      setSelectedImageId(clonedImg.id);
-      setSelectedStrokeIds([]);
-      setActiveNodeStrokeId(null);
-      setActiveTool('lasso');
-      setShowShapeLibraryPanel(false);
-      showToast(`📥 Εισήχθη "${item.title}" από τη Συλλογή Εικόνων!`);
+  const handleInsertFromShapeLibrary = (
+    item: SavedLibraryItem,
+    opts?: { dropPoint?: { x: number; y: number }; keepPanelOpen?: boolean }
+  ) => {
+    const targetPoint = opts?.dropPoint || { x: 420, y: 380 };
+    const instantiated = instantiateSavedSnippetAtPoint(
+      item,
+      targetPoint,
+      activeLayerId,
+      getNextPageZOrder(activePage)
+    );
+
+    if (
+      instantiated.strokes.length === 0 &&
+      instantiated.texts.length === 0 &&
+      instantiated.images.length === 0
+    ) {
       return;
     }
 
-    if ((item.strokes && item.strokes.length > 0) || (item.texts && item.texts.length > 0)) {
-      let minX = Infinity,
-        minY = Infinity,
-        maxX = -Infinity,
-        maxY = -Infinity;
-      for (const s of item.strokes || []) {
-        for (const p of s.points) {
-          if (p.x < minX) minX = p.x;
-          if (p.y < minY) minY = p.y;
-          if (p.x > maxX) maxX = p.x;
-          if (p.y > maxY) maxY = p.y;
-        }
-      }
-      for (const t of item.texts || []) {
-        const tw = t.boxWidth || 120;
-        const th = t.boxHeight || 36;
-        if (t.x < minX) minX = t.x;
-        if (t.y < minY) minY = t.y;
-        if (t.x + tw > maxX) maxX = t.x + tw;
-        if (t.y + th > maxY) maxY = t.y + th;
-      }
-      const targetCenterX = 420;
-      const targetCenterY = 380;
-      const dx = targetCenterX - (minX + maxX) / 2;
-      const dy = targetCenterY - (minY + maxY) / 2;
-      const totalCount = (item.strokes?.length || 0) + (item.texts?.length || 0);
-      const newGroupId = totalCount > 1 ? `grp-${Date.now()}` : undefined;
-
-      const baseZ = getNextPageZOrder(activePage);
-      const insertedStrokes: StrokeObject[] = (item.strokes || []).map((s, idx) => ({
-        ...structuredClone(s),
-        id: `st-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
-        layerId: activeLayerId,
-        groupId: newGroupId,
-        zOrder: baseZ + idx,
-        points: s.points.map((p) => ({
-          ...p,
-          x: p.x + dx,
-          y: p.y + dy,
-          cx: p.cx !== undefined ? p.cx + dx : undefined,
-          cy: p.cy !== undefined ? p.cy + dy : undefined,
-        })),
-      }));
-      const insertedTexts: TextObject[] = (item.texts || []).map((t, idx) => ({
-        ...structuredClone(t),
-        id: `txt-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
-        layerId: activeLayerId,
-        groupId: newGroupId,
-        zOrder: baseZ + insertedStrokes.length + idx,
-        x: Math.round(t.x + dx),
-        y: Math.round(t.y + dy),
-      }));
-
-      updateActivePage((page) => ({
-        ...page,
-        strokes: [...page.strokes, ...insertedStrokes],
-        texts: [...(page.texts || []), ...insertedTexts],
-      }));
-      setSelectedStrokeIds(insertedStrokes.map((s) => s.id));
-      setSelectedLassoTextIds(insertedTexts.map((t) => t.id));
-      setSelectedImageId(null);
-      setActiveNodeStrokeId(null);
-      setActiveTool('lasso');
-      setShowShapeLibraryPanel(false);
-      showToast(`📥 Εισήχθη "${item.title}" από τη Βιβλιοθήκη Σχημάτων!`);
+    if (suppressNextUndoRecordRef) {
+      suppressNextUndoRecordRef.current = false;
     }
+
+    updateActivePage(
+      (page) => ({
+        ...page,
+        strokes: [...page.strokes, ...instantiated.strokes],
+        texts: [...(page.texts || []), ...instantiated.texts],
+        images: [...(page.images || []), ...instantiated.images],
+      }),
+      true
+    );
+
+    setSelectedStrokeIds(instantiated.strokes.map((s) => s.id));
+    setSelectedLassoTextIds(instantiated.texts.map((t) => t.id));
+    if (setSelectedImageIds) {
+      setSelectedImageIds(instantiated.images.map((im) => im.id));
+    }
+    setSelectedImageId(
+      instantiated.images.length === 1 &&
+        instantiated.strokes.length === 0 &&
+        instantiated.texts.length === 0
+        ? instantiated.images[0].id
+        : null
+    );
+    setActiveNodeStrokeId(null);
+    setActiveTool('lasso');
+    if (!opts?.keepPanelOpen) {
+      setShowShapeLibraryPanel(false);
+    }
+    showToast(
+      opts?.dropPoint
+        ? `📥 Τοποθετήθηκε το «${item.title}» από τα Στοιχεία μου!`
+        : `📥 Εισήχθη το «${item.title}» από τα Στοιχεία μου!`
+    );
   };
 
   return handleInsertFromShapeLibrary;

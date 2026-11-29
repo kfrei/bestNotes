@@ -1005,3 +1005,225 @@ export const getAdminFirebaseUsageStats = onCall(
     return resultPayload;
   }
 );
+
+// ============================================================================
+// SECURE GEMINI CLOUD PROXY (`geminiGenerateProxy`)
+// Keeps shared Gemini API keys strictly on the server (never exposed in client DevTools),
+// enforces authentication, model allowlisting, per-UID sliding-window rate limiting,
+// and automatic multi-key failover.
+// ============================================================================
+
+const GEMINI_MODEL_NAME_RE = /^gemini-[a-z0-9.-]{2,64}$/i;
+const MAX_PROXY_BODY_CHARS = 5_500_000;
+const USER_RATE_WINDOW_MS = 60_000;
+const USER_MAX_CALLS_PER_MINUTE = 30;
+
+let cachedServerGeminiKeys: { expiresAt: number; keys: string[] } | null = null;
+const perUidMinuteWindow = new Map<string, { windowStartMs: number; count: number }>();
+
+function parseCommaOrNewlineKeys(raw: unknown): string[] {
+  if (typeof raw !== 'string') return [];
+  return raw
+    .split(/[\n,;]+/)
+    .map((k) => k.trim())
+    .filter((k) => k.length >= 20 && k.startsWith('AIza'));
+}
+
+async function resolveServerGeminiApiKeys(): Promise<string[]> {
+  if (cachedServerGeminiKeys && Date.now() < cachedServerGeminiKeys.expiresAt) {
+    return cachedServerGeminiKeys.keys;
+  }
+
+  const collected: string[] = [];
+  const seen = new Set<string>();
+  const pushKey = (k: string) => {
+    if (k && !seen.has(k)) {
+      seen.add(k);
+      collected.push(k);
+    }
+  };
+
+  parseCommaOrNewlineKeys(process.env.GEMINI_API_KEYS).forEach(pushKey);
+  parseCommaOrNewlineKeys(process.env.GEMINI_API_KEY).forEach(pushKey);
+
+  // 1. Prefer server-only Firestore doc `app_config_private/gemini` (unreadable by all clients per default-deny rules)
+  try {
+    const privSnap = await db.collection('app_config_private').doc('gemini').get();
+    if (privSnap.exists) {
+      const d = privSnap.data() || {};
+      if (Array.isArray(d.geminiApiKeys)) {
+        d.geminiApiKeys.forEach((item: unknown) => parseCommaOrNewlineKeys(item).forEach(pushKey));
+      }
+      parseCommaOrNewlineKeys(d.geminiApiKey).forEach(pushKey);
+    }
+  } catch {
+    // ignore
+  }
+
+  // 2. Fallback to existing Admin config doc `app_config/gemini` during transition
+  if (collected.length === 0) {
+    try {
+      const pubSnap = await db.collection('app_config').doc('gemini').get();
+      if (pubSnap.exists) {
+        const d = pubSnap.data() || {};
+        if (Array.isArray(d.geminiApiKeys)) {
+          d.geminiApiKeys.forEach((item: unknown) => parseCommaOrNewlineKeys(item).forEach(pushKey));
+        }
+        parseCommaOrNewlineKeys(d.geminiApiKey).forEach(pushKey);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  cachedServerGeminiKeys = {
+    expiresAt: Date.now() + 5 * 60 * 1000,
+    keys: collected,
+  };
+  return collected;
+}
+
+function checkUserProxyRateLimit(uid: string): boolean {
+  const nowMs = Date.now();
+  const entry = perUidMinuteWindow.get(uid);
+  if (!entry || nowMs - entry.windowStartMs >= USER_RATE_WINDOW_MS) {
+    perUidMinuteWindow.set(uid, { windowStartMs: nowMs, count: 1 });
+    // Opportunistic cleanup so Map never grows unbounded
+    if (perUidMinuteWindow.size > 500) {
+      for (const [k, v] of perUidMinuteWindow.entries()) {
+        if (nowMs - v.windowStartMs >= USER_RATE_WINDOW_MS) {
+          perUidMinuteWindow.delete(k);
+        }
+      }
+    }
+    return true;
+  }
+  if (entry.count >= USER_MAX_CALLS_PER_MINUTE) {
+    return false;
+  }
+  entry.count += 1;
+  return true;
+}
+
+export const geminiGenerateProxy = onCall(
+  {
+    region: 'europe-west1',
+    cors: ALLOWED_CORS_ORIGINS,
+    maxInstances: 6,
+    timeoutSeconds: 60,
+    memory: '256MiB',
+  },
+  async (request) => {
+    const uid = request.auth?.uid;
+    if (!uid) {
+      throw new HttpsError(
+        'unauthenticated',
+        'Απαιτείται σύνδεση λογαριασμού για χρήση εργαλείων AI.'
+      );
+    }
+
+    if (!checkUserProxyRateLimit(uid)) {
+      return {
+        status: 429,
+        ok: false,
+        rawText: null,
+        error: 'Υπέρβαση ορίου αιτημάτων ανά λεπτό. Δοκίμασε ξανά σε λίγο.',
+      };
+    }
+
+    const rawModel = String(request.data?.model || '')
+      .trim()
+      .replace(/^models\//, '');
+    if (!GEMINI_MODEL_NAME_RE.test(rawModel)) {
+      throw new HttpsError('invalid-argument', 'Μη έγκυρο όνομα μοντέλου Gemini.');
+    }
+
+    const contents = request.data?.contents;
+    const generationConfig = request.data?.generationConfig;
+    if (!Array.isArray(contents) || contents.length === 0) {
+      throw new HttpsError('invalid-argument', 'Λείπει το περιεχόμενο (contents) του αιτήματος.');
+    }
+
+    const bodyJson = JSON.stringify({
+      contents,
+      ...(generationConfig && typeof generationConfig === 'object' ? { generationConfig } : {}),
+    });
+    if (bodyJson.length > MAX_PROXY_BODY_CHARS) {
+      throw new HttpsError('invalid-argument', 'Το μέγεθος του αιτήματος υπερβαίνει το επιτρεπτό όριο.');
+    }
+
+    const keys = await resolveServerGeminiApiKeys();
+    if (keys.length === 0) {
+      return {
+        status: 503,
+        ok: false,
+        rawText: null,
+        error: 'Δεν έχουν ρυθμιστεί server κλειδιά Gemini.',
+      };
+    }
+
+    let lastStatus = 0;
+    let saw402Or403 = false;
+    let saw429 = false;
+    let brokeOnNonKeyError = false;
+
+    for (let i = 0; i < keys.length; i++) {
+      const apiKey = keys[i];
+      const upstreamRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+          rawModel
+        )}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: bodyJson,
+        }
+      );
+
+      lastStatus = upstreamRes.status;
+      if (upstreamRes.ok) {
+        const data = (await upstreamRes.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? null;
+        void recordServerFunctionMetric({ geminiProxyCalls: 1 });
+        return {
+          status: upstreamRes.status,
+          ok: true,
+          rawText,
+        };
+      }
+
+      if (
+        upstreamRes.status === 402 ||
+        upstreamRes.status === 429 ||
+        upstreamRes.status === 403 ||
+        upstreamRes.status === 400
+      ) {
+        if (upstreamRes.status === 402 || upstreamRes.status === 403) {
+          saw402Or403 = true;
+        } else if (upstreamRes.status === 429) {
+          saw429 = true;
+        }
+        continue;
+      }
+
+      brokeOnNonKeyError = true;
+      break;
+    }
+
+    const effectiveStatus =
+      !brokeOnNonKeyError && saw402Or403
+        ? 402
+        : !brokeOnNonKeyError && saw429
+        ? 429
+        : lastStatus || 502;
+
+    void recordServerFunctionMetric({ geminiProxyErrors: 1 });
+    return {
+      status: effectiveStatus,
+      ok: false,
+      rawText: null,
+    };
+  }
+);

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ACIDS_NOTEBOOK_ID, BASES_NOTEBOOK_ID, CELL_BIOLOGY_NOTEBOOK_ID, CONDUCTORS_CURRENT_NOTEBOOK_ID, DAVINCI_NOTEBOOK_ID, EINSTEIN_NOTEBOOK_ID, ELECTRICAL_RESISTANCE_NOTEBOOK_ID, ELECTRIC_CIRCUIT_NOTEBOOK_ID, PHOTOSYNTHESIS_NOTEBOOK_ID, VOLCANO_NOTEBOOK_ID, WATER_CHEMISTRY_NOTEBOOK_ID, WATER_PHASES_NOTEBOOK_ID, WATER_PHASE_CHANGES_NOTEBOOK_ID, WEIGHT_NOTEBOOK_ID } from "../../data/seedIds";
-import { ArrowUpDown, Check, ChevronDown, ChevronRight, Copy, Download, FileText, Folder, FolderInput, FolderPlus, Home, LayoutGrid, List, PanelLeft, PanelLeftClose, Pen, Play, Plus, RefreshCw, RotateCcw, Search, Settings, Share2, Sparkles, Star, Tag, Trash2, Upload, X } from "lucide-react";
+import { ArrowUpDown, Check, ChevronDown, ChevronRight, Copy, Download, FileText, Folder, FolderInput, FolderPlus, Home, LayoutGrid, Link2, List, PanelLeft, PanelLeftClose, Pen, Play, Plus, RefreshCw, RotateCcw, Search, Settings, Share2, Sparkles, Star, Tag, Trash2, Upload, X } from "lucide-react";
+import { buildShowcaseShareUrl, copyShareUrlToClipboard } from "../share/deepLinkSharing";
 import { resolveNotebookTutorialVideo } from "../tutorials/tutorialVideosCatalog";
 import { CustomFolderMeta, Notebook, getEffectivePaperColor, getPageLogicalHeight, getPageLogicalWidth, getPaperRuleColors } from "../../types/note";
 import { DEFAULT_SHOWCASE_FOLDER_COLOR, DEFAULT_SHOWCASE_FOLDER_ICON, DEFAULT_SHOWCASE_FOLDER_NAME, FIRESTORE_SINGLE_DOC_LIMIT, SHOWCASE_ID_PREFIX, buildPersonalCopyFromShowcase, buildShowcaseCloneFromNotebook, clearNotebookWrittenChunksCache, getMonotonicIsoTimestamp, getNotebookContentScore, isExactShowcaseRootFolder, isShowcaseFolderPath, isShowcaseNotebook, saveNotebooksToIndexedDB, saveNotebooksToLocalAndIdb, saveShowcaseMetaToFirestore, saveUserEditedSessionIds, serializeNotebookForFirestore, sessionDeletedNotebookIds, sessionRestoredNotebookIds, softDeleteShowcaseNotebookInFirestore } from "../../services/storage";
@@ -2214,6 +2215,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                     effSubjectFilter === 'all' && (
                       <TutorialVideosStrip
                         onOpenTutorialVideo={(videoId) => openTutorialModal?.({ videoId })}
+                        onShowToast={showToast}
                       />
                     )}
 
@@ -3890,6 +3892,27 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                           <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#64748b] truncate">
                             {targetNb.title}
                           </div>
+
+                          {/* 0. Αντιγραφή Συνδέσμου (για όλες τις Δημόσιες Σημειώσεις) */}
+                          {isShowcaseNotebook(targetNb) && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                setShareMenuTarget(null);
+                                const url = buildShowcaseShareUrl(targetNb);
+                                const ok = await copyShareUrlToClipboard(url);
+                                if (ok) {
+                                  showToast(
+                                    `🔗 Αντιγράφηκε ο σύνδεσμος της σημείωσης «${targetNb.title}» για αποστολή σε μαθητές!`
+                                  );
+                                }
+                              }}
+                              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-[#efebe3] text-[#234978] text-xs font-semibold transition cursor-pointer text-left"
+                            >
+                              <Link2 className="w-4 h-4 text-[#234978] shrink-0" />
+                              <span>Αντιγραφή Συνδέσμου</span>
+                            </button>
+                          )}
 
                           {/* 1. Διαμοιρασμός */}
                           <button

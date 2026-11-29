@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, LayoutGrid, LayoutList, Play } from 'lucide-react';
+import { Check, ChevronDown, LayoutGrid, LayoutList, Link2, Play } from 'lucide-react';
 import {
   TUTORIAL_VIDEOS_CATALOG,
   type TutorialVideoId,
 } from '../../tutorials/tutorialVideosCatalog';
 import { TutorialTopicIcon } from '../../tutorials/TutorialTopicIcons';
+import { buildVideoShareUrl, copyShareUrlToClipboard } from '../../share/deepLinkSharing';
 
 const TUTORIAL_STRIP_COLLAPSED_KEY = 'bestnotes_tutorial_videos_collapsed_v1';
 const TUTORIAL_VIEW_MODE_KEY = 'bestnotes_tutorial_view_mode_v1';
@@ -38,6 +39,7 @@ function computeVisibleVideoCount(containerWidth: number): number {
 
 export interface TutorialVideosStripProps {
   onOpenTutorialVideo: (videoId: TutorialVideoId) => void;
+  onShowToast?: (msg: string) => void;
 }
 
 /**
@@ -48,8 +50,26 @@ export interface TutorialVideosStripProps {
  */
 export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
   onOpenTutorialVideo,
+  onShowToast,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [copiedVideoId, setCopiedVideoId] = useState<TutorialVideoId | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  const handleCopyVideoShareLink = async (
+    e: React.MouseEvent,
+    videoId: TutorialVideoId,
+    shortTitle: string
+  ) => {
+    e.stopPropagation();
+    const url = buildVideoShareUrl(videoId);
+    const ok = await copyShareUrlToClipboard(url);
+    if (!ok) return;
+    setCopiedVideoId(videoId);
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => setCopiedVideoId(null), 1800);
+    onShowToast?.(`🔗 Αντιγράφηκε ο σύνδεσμος βίντεο «${shortTitle}» για αποστολή σε μαθητές!`);
+  };
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() =>
     typeof window !== 'undefined' ? readSavedCollapsed() : false
   );
@@ -165,10 +185,17 @@ export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
               /* MODE B: Pure Video Frame Thumbnails (1280:926 aspect) with Top & Bottom Frosted Grey Ribbons */
               <div className="grid gap-4 sm:gap-5" style={gridStyle}>
                 {recentVideos.slice(0, visibleCols).map((video) => (
-                  <button
+                  <div
                     key={`tut-card-${video.id}`}
-                    type="button"
+                    role="button"
+                    tabIndex={0}
                     onClick={() => onOpenTutorialVideo(video.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onOpenTutorialVideo(video.id);
+                      }
+                    }}
                     title={`Αναπαραγωγή βίντεο: «${video.shortTitle}» — ${video.cardSubtitle} (${video.durationLabel})`}
                     className="group relative aspect-[1280/926] w-full rounded-2xl overflow-hidden shadow-xs hover:shadow-lg hover:-translate-y-1 transition-all duration-200 cursor-pointer select-none ring-1 ring-slate-200/90 hover:ring-[#234978]/40 bg-[#fffdf7] text-left"
                   >
@@ -178,6 +205,20 @@ export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
                       loading="lazy"
                       className="w-full h-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-300"
                     />
+
+                    {/* Direct 1-Click Share Link Button (Top-Right) */}
+                    <button
+                      type="button"
+                      onClick={(e) => void handleCopyVideoShareLink(e, video.id, video.shortTitle)}
+                      title={`Αντιγραφή συνδέσμου βίντεο «${video.shortTitle}»`}
+                      className="absolute top-2 right-2 z-20 p-1.5 rounded-lg bg-white/90 hover:bg-[#234978] text-slate-600 hover:text-white border border-slate-200/90 shadow-xs backdrop-blur-xs opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-pointer"
+                    >
+                      {copiedVideoId === video.id ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-600 group-hover:text-emerald-300" />
+                      ) : (
+                        <Link2 className="w-3.5 h-3.5" />
+                      )}
+                    </button>
 
                     {/* Subtle Center Blue Play Button */}
                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
@@ -196,20 +237,41 @@ export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
                         {video.durationLabel}
                       </span>
                     </div>
-                  </button>
+                  </div>
                 ))}
               </div>
             ) : (
               /* MODE A: Uniform Horizontal White Cards (matching RecentlyOpenedStrip horizontal cards) */
               <div className="grid gap-3.5" style={gridStyle}>
                 {recentVideos.slice(0, visibleCols).map((video) => (
-                  <button
+                  <div
                     key={`tut-strip-${video.id}`}
-                    type="button"
+                    role="button"
+                    tabIndex={0}
                     onClick={() => onOpenTutorialVideo(video.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onOpenTutorialVideo(video.id);
+                      }
+                    }}
                     title={`Αναπαραγωγή βίντεο: «${video.title}» (${video.durationLabel})`}
-                    className="group text-left bg-white/95 hover:bg-white rounded-2xl border border-slate-200/90 hover:border-slate-300 p-3.5 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition flex items-center gap-4 cursor-pointer select-none"
+                    className="group relative text-left bg-white/95 hover:bg-white rounded-2xl border border-slate-200/90 hover:border-slate-300 p-3.5 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition flex items-center gap-4 cursor-pointer select-none"
                   >
+                    {/* Direct 1-Click Share Link Button (Top-Right) */}
+                    <button
+                      type="button"
+                      onClick={(e) => void handleCopyVideoShareLink(e, video.id, video.shortTitle)}
+                      title={`Αντιγραφή συνδέσμου βίντεο «${video.shortTitle}»`}
+                      className="absolute top-2.5 right-2.5 z-20 p-1.5 rounded-lg bg-slate-100/90 hover:bg-[#234978] text-slate-500 hover:text-white border border-slate-200/80 opacity-85 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-pointer"
+                    >
+                      {copiedVideoId === video.id ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      ) : (
+                        <Link2 className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+
                     {/* Final-result thumbnail matching the exact 82x110 frame of RecentlyOpenedStrip */}
                     <div className="relative w-[82px] h-[110px] rounded-r-xl rounded-l-md overflow-hidden border border-slate-200/90 bg-[#fffdf7] shrink-0 shadow-2xs group-hover:shadow-sm transition">
                       <div className="absolute left-0 top-0 bottom-0 w-2 bg-[#234978] z-10" />
@@ -244,7 +306,7 @@ export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
                         {video.durationLabel}
                       </p>
                     </div>
-                  </button>
+                  </div>
                 ))}
               </div>
             )}

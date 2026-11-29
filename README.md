@@ -4,6 +4,20 @@
 > **Πολιτική Απορρήτου & Όροι Χρήσης:** [`/privacy`](https://explainboards.web.app/privacy) • [`/terms`](https://explainboards.web.app/terms)  
 > **Τρέχουσα Έκδοση:** **`videoInstrunctios v1.1.8`** (29 Νοεμβρίου 2026)
 
+### 🚀 Νέες Προσθήκες: Share Links, «Τα Στοιχεία μου» (Drag & Drop), Code-Splitting `< 200 KB`, Gemini Cloud Proxy & Vitest Suite
+* **Άμεσα Links Διαμοιρασμού (`Share Link` — `src/features/share/deepLinkSharing.ts`, `useInitialDeepLinkHandler.ts`):**
+  * Κουμπί **«Αντιγραφή Συνδέσμου» (`Link2`)** στις Δημόσιες Σημειώσεις (`Σημειώσεις` — τόσο στη Βιβλιοθήκη όσο και στον Editor) και στις κάρτες/player των **Βίντεο Οδηγιών** που παράγει καθαρά URLs (π.χ. `https://explainboards.web.app/?showcase=nomos-hooke`, `?showcase=i-fotosynthesi`, `?video=diafora-dynamikou`).
+  * Μαθητές και επισκέπτες (Guests & Συνδεδεμένοι) ανοίγουν τον σύνδεσμο απευθείας στη σημείωση (έτοιμη για ανάγνωση & ζωντανές προσομοιώσεις `Sim`) ή στο βίντεο, παρακάμπτοντας το Landing Page.
+* **«Τα Στοιχεία μου» με Universal 120Hz Drag & Drop (`src/features/snippets/customSnippetsEngine.ts`, `ShapeLibraryPanel.tsx`):**
+  * Επιλογή οποιουδήποτε μικτού συνόλου από **σχήματα, μολυβιές, κείμενα και εικόνες** με το Λάσο → αιωρούμενο κουμπί **`+ Στοιχεία μου`** (και στην επάνω μπάρα) → αποθήκευση στη Βιβλιοθήκη Αντικειμένων με Retina WebP μικρογραφία, όνομα & `#tags`.
+  * **Universal 120Hz Pointer Drag & Drop** (ποντίκι, trackpad, iPad δάχτυλο & Apple Pencil με GPU `translate3d` ghost preview και `0` React re-renders) απευθείας στο ακριβές σημείο της σελίδας με **100% 1-Click Undo**, αποθήκευση υψηλής χωρητικότητας σε `IndexedDB` + συγχρονισμό Firestore (`shapeLibraryJson`).
+* **Code-Splitting Βιβλιοθήκης vs Editor (`190 kB` gzip κύριο bundle, `-66,7%`), Gemini Cloud Proxy & Vitest Suite:**
+  * Lazy-loading των `EditorTopToolbar` (`31,7 kB` gzip) και `EditorPagesWorkspace` (`25,6 kB` gzip) με αθόρυβο `requestIdleCallback` prefetch στη Βιβλιοθήκη, αφαίρεση `296` αχρησιμοποίητων eager imports (`src/App.tsx`: `9.250` γραμμές) και on-demand φόρτωση `KaTeX`.
+  * **Ασφαλές `geminiGenerateProxy` (`functions/src/index.ts` & `src/services/ai/geminiClientProxy.ts`):** Server-side διαχείριση κλειδιών Gemini (`europe-west1`), έλεγχος αυθεντικοποίησης/μοντέλων, per-UID rate limiting και αυτόματο multi-key failover χωρίς έκθεση shared API keys στο browser network tab (διατηρώντας 100% υποστήριξη BYOK).
+  * **Σουίτα Αυτόματων Ελέγχων `Vitest` (`src/__tests__/`):** Γρήγορα unit tests (`< 200 ms`) για Deep Links, Custom Snippets Drag & Drop, Public Showcase Auto-Sync, Monotonic Timestamps, UTF-8 Chunking & Gemini Proxy security.
+
+---
+
 ### 🎬 Τι Νέο Προστέθηκε στην Έκδοση `videoInstrunctios v1.1.8` (Ενσωματωμένα 60fps Βίντεο Οδηγιών, YouTube-Style Player & UI Βιβλιοθήκης)
 * **Ενσωματωμένοι Progressive 60fps Βίντεο Οδηγοί (`public/tutorial-videos/`, `src/features/tutorials/`, `docs/VIDEO_CREATION_GUIDE.md`):**
   * **Σταδιακή Φόρτωση (`~0,51–0,57 MB` συνολικά / `0 KB` σε idle / `€0,00/μήνα` Firebase Hosting):** 3 διαδραστικά 60fps Retina tutorials (*Διαφορά Δυναμικού*, *Κύκλος Νερού*, *Νόμος Hooke*) με ελληνική αφήγηση **`Gemini 3.8 Flash TTS`** (`voice_ckna8fkwednk`), γραμματοσειρά **«Πένα»** (`ExplainBoardsPen*.otf` μέσω `FontFace` API), ουδέτερη WebAudio μουσική (`< 920 Hz` low-pass + voice ducking), ηχητικά εφέ κλικ/OCR και καθαρούς λευκούς/πορτοκαλί Karaoke υποτίτλους (`ON/OFF`). Κατεβάζουν ακαριαία μόνο τη Σκηνή 1 (`~46–88 KB` `36 kbps AAC` `.m4a`) ενώ οι επόμενες σκηνές προφορτώνονται στο παρασκήνιο.

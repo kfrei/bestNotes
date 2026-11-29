@@ -17,6 +17,7 @@ export interface SavedLibraryItem {
   tags?: string[];
   strokes?: StrokeObject[];
   image?: ImageObject;
+  images?: ImageObject[];
   texts?: TextObject[];
 }
 import type { MindMapGrade, MindMapSubject } from "../../data/mindMapsCatalog";
@@ -77,7 +78,10 @@ export interface ShapeLibraryPanelProps {
   getNextPageZOrder: (page: NotePage) => number;
   updateActivePage: (updater: (page: NotePage) => NotePage, recordUndo?: boolean) => void;
   insertImageDataUrlOnPage: (dataUrl: string, customToast?: string) => void;
-  handleInsertFromShapeLibrary: (item: SavedLibraryItem) => void;
+  handleInsertFromShapeLibrary: (
+    item: SavedLibraryItem,
+    opts?: { dropPoint?: { x: number; y: number }; keepPanelOpen?: boolean }
+  ) => void;
   showToast: (msg: string) => void;
 }
 
@@ -138,6 +142,111 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
   >("all");
   const [libVisibleCount, setLibVisibleCount] = useState<number>(36);
   const [stickerCustomColor, setStickerCustomColor] = useState<string | null>(null);
+  const panelRootRef = useRef<HTMLDivElement | null>(null);
+
+  /**
+   * Universal 120Hz Pointer Drag-and-Drop (Mouse + Trackpad + iPad Touch + Apple Pencil)
+   * Uses a pure-DOM `translate3d` ghost preview (`0` React state re-renders during drag) and drops
+   * the saved snippet accurately at the hovered `<canvas data-eb-page-canvas="true">` page coordinates.
+   */
+  const startSnippetPointerDrag = (
+    e: React.PointerEvent<HTMLDivElement>,
+    item: SavedLibraryItem
+  ) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const targetEl = e.target as HTMLElement | null;
+    if (targetEl?.closest('button, input, textarea')) return;
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let dragging = false;
+    let ghostEl: HTMLDivElement | null = null;
+
+    const cleanup = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      if (ghostEl) {
+        ghostEl.remove();
+        ghostEl = null;
+      }
+    };
+
+    const onMove = (ev: PointerEvent) => {
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      if (!dragging) {
+        if (Math.hypot(dx, dy) < 7) return;
+        dragging = true;
+        ghostEl = document.createElement('div');
+        ghostEl.style.cssText =
+          'position:fixed;left:0;top:0;width:116px;padding:6px;border-radius:10px;background:rgba(253,251,247,0.94);border:1.5px solid #234978;box-shadow:0 16px 36px rgba(15,23,42,0.24);pointer-events:none;z-index:100020;display:flex;flex-direction:column;align-items:center;gap:4px;backdrop-filter:blur(10px);will-change:transform;';
+        const img = document.createElement('img');
+        img.src = item.thumbnailDataUrl;
+        img.style.cssText = 'width:96px;height:64px;object-fit:contain;display:block;';
+        const lbl = document.createElement('div');
+        lbl.textContent = item.title;
+        lbl.style.cssText =
+          'font-size:10px;font-weight:700;color:#1b2a4a;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+        ghostEl.appendChild(img);
+        ghostEl.appendChild(lbl);
+        document.body.appendChild(ghostEl);
+      }
+      if (ghostEl) {
+        ghostEl.style.transform = `translate3d(${Math.round(ev.clientX - 58)}px, ${Math.round(
+          ev.clientY - 44
+        )}px, 0)`;
+      }
+    };
+
+    const onUp = (ev: PointerEvent) => {
+      const wasDragging = dragging;
+      cleanup();
+      if (!wasDragging) {
+        handleInsertFromShapeLibrary(item);
+        return;
+      }
+      // Ignore if released back inside the ShapeLibraryPanel itself
+      if (panelRootRef.current) {
+        const pRect = panelRootRef.current.getBoundingClientRect();
+        if (
+          ev.clientX >= pRect.left &&
+          ev.clientX <= pRect.right &&
+          ev.clientY >= pRect.top &&
+          ev.clientY <= pRect.bottom
+        ) {
+          return;
+        }
+      }
+      const hitEls = document.elementsFromPoint(ev.clientX, ev.clientY);
+      const canvasEl = hitEls.find(
+        (el) => el instanceof HTMLCanvasElement && el.dataset.ebPageCanvas === 'true'
+      ) as HTMLCanvasElement | undefined;
+      if (canvasEl) {
+        const rect = canvasEl.getBoundingClientRect();
+        const pageW = Number(canvasEl.dataset.ebPageW) || 794;
+        const pageH = Number(canvasEl.dataset.ebPageH) || 1123;
+        if (rect.width > 0 && rect.height > 0) {
+          const dropX = Math.max(24, Math.min(pageW - 24, (ev.clientX - rect.left) * (pageW / rect.width)));
+          const dropY = Math.max(24, Math.min(pageH - 24, (ev.clientY - rect.top) * (pageH / rect.height)));
+          handleInsertFromShapeLibrary(item, {
+            dropPoint: { x: Math.round(dropX), y: Math.round(dropY) },
+            keepPanelOpen: true,
+          });
+          return;
+        }
+      }
+      handleInsertFromShapeLibrary(item, { keepPanelOpen: true });
+    };
+
+    const onCancel = () => {
+      cleanup();
+    };
+
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+  };
   const [stickerCustomWidth, setStickerCustomWidth] = useState<number | null>(null);
   const [stickerSearchQuery, setStickerSearchQuery] = useState<string>("");
   const [onlineStickerResults, setOnlineStickerResults] = useState<StickerCatalogItem[]>([]);
@@ -212,6 +321,7 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
 
   return (
   <div
+    ref={panelRootRef}
     data-ui-panel="true"
     data-popover-panel="library"
     onPointerDown={(e) => e.stopPropagation()}
@@ -385,7 +495,7 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                 : 'text-[#475569] hover:text-[#234978]'
             }`}
           >
-            Δικά μου ({shapeLibrary.length})
+            Στοιχεία μου ({shapeLibrary.length})
           </button>
         </div>
       );
@@ -668,17 +778,18 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                 {matchedCustom.length > 0 && (
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-[10.5px] font-bold text-amber-800">
-                        Δικά μου ({matchedCustom.length})
+                      <span className="text-[10.5px] font-bold text-[#234978]">
+                        Στοιχεία μου ({matchedCustom.length})
                       </span>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       {matchedCustom.map((item) => (
                         <div
                           key={item.id}
-                          onClick={() => handleInsertFromShapeLibrary(item)}
-                          className="group relative flex flex-col items-center justify-between p-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-emerald-50/60 hover:border-emerald-400 transition cursor-pointer shadow-2xs"
-                          title={`Εισαγωγή "${item.title}" στη σελίδα`}
+                          onPointerDown={(e) => startSnippetPointerDrag(e, item)}
+                          style={{ touchAction: 'none' }}
+                          className="group relative flex flex-col items-center justify-between p-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-emerald-50/60 hover:border-emerald-400 transition cursor-grab active:cursor-grabbing shadow-2xs select-none"
+                          title={`Σύρε στη σελίδα (Drag & Drop) ή πάτα για εισαγωγή: «${item.title}»`}
                         >
                           <button
                             onClick={(e) => {
@@ -708,7 +819,7 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                               {item.tags.slice(0, 3).map((tg) => (
                                 <span
                                   key={tg}
-                                  className="px-1.5 py-0.2 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[8.5px] font-semibold"
+                                  className="px-1.5 py-0.2 rounded-[5px] bg-emerald-50 text-emerald-700 border border-emerald-200 text-[8.5px] font-semibold"
                                 >
                                   #{tg}
                                 </span>
@@ -1640,11 +1751,11 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
       })()
     ) : shapeLibrary.length === 0 ? (
       <div className="py-8 px-3 text-center flex flex-col items-center gap-2 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-        <ImageIcon className="w-7 h-7 text-emerald-400" />
-        <p className="text-xs font-semibold text-slate-600">Τα Δικά μου Σχήματα είναι κενά</p>
+        <ImageIcon className="w-7 h-7 text-[#234978]" />
+        <p className="text-xs font-semibold text-slate-600">Τα Στοιχεία μου είναι κενά</p>
         <p className="text-[11px] text-slate-400 leading-relaxed">
-          Επίλεξε οποιοδήποτε σχήμα, γραμμή ή group με το <b>Lasso</b> και πάτα το κουμπί{' '}
-          <span className="text-emerald-700 font-bold">«+Βιβλιοθήκη»</span> στην πάνω μπάρα για να αποθηκευτεί εδώ με όνομα και tags!
+          Επίλεξε οποιοδήποτε σύνολο από σχήματα, μολυβιές, κείμενα ή εικόνες με το <b>Λάσο</b> και πάτα{' '}
+          <span className="text-[#234978] font-bold">«+ Στοιχεία μου»</span> για να είναι διαθέσιμο παντού με Drag &amp; Drop!
         </p>
       </div>
     ) : (
@@ -1788,7 +1899,7 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                             : [...currentTags, preset];
                           setEditingLibTagsInput(nextTags.join(', '));
                         }}
-                        className={`px-1.5 py-0.5 rounded-full text-[9px] font-semibold border transition cursor-pointer ${
+                        className={`px-1.5 py-0.5 rounded-[5px] text-[9px] font-semibold border transition cursor-pointer ${
                           isAdded
                             ? 'bg-[#234978] text-white border-[#234978]'
                             : 'bg-[#fdfbf7] text-[#234978] border-[#dfd8cb] hover:bg-[#efebe3]'
@@ -1850,13 +1961,14 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                 return (
                   <div
                     key={item.id}
-                    onClick={() => handleInsertFromShapeLibrary(item)}
-                    className={`group relative flex flex-col items-center justify-between p-2 rounded-xl border transition cursor-pointer shadow-2xs ${
+                    onPointerDown={(e) => startSnippetPointerDrag(e, item)}
+                    style={{ touchAction: 'none' }}
+                    className={`group relative flex flex-col items-center justify-between p-2 rounded-xl border transition cursor-grab active:cursor-grabbing shadow-2xs select-none ${
                       isBeingEdited
                         ? 'border-[#234978] bg-[#efebe3] ring-2 ring-[#234978]/30'
                         : 'border-[#dfd8cb] bg-[#fdfbf7] hover:bg-[#efebe3]/50 hover:border-[#234978]/40'
                     }`}
-                    title={`Εισαγωγή "${item.title}" στη σελίδα`}
+                    title={`Σύρε στη σελίδα (Drag & Drop) ή πάτα για εισαγωγή: «${item.title}»`}
                   >
                     <div className="absolute top-1.5 right-1.5 flex items-center gap-1 z-10">
                       <button
@@ -1915,7 +2027,7 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                               e.stopPropagation();
                               setShapeLibSearchQuery(tg);
                             }}
-                            className="px-1.5 py-0.2 rounded-full bg-[#efebe3] hover:bg-[#e4ded2] text-[#234978] border border-[#dfd8cb] text-[8.5px] font-semibold cursor-pointer transition"
+                            className="px-1.5 py-0.2 rounded-[5px] bg-[#efebe3] hover:bg-[#e4ded2] text-[#234978] border border-[#dfd8cb] text-[8.5px] font-semibold cursor-pointer transition"
                             title={`Φιλτράρισμα με #${tg}`}
                           >
                             #{tg}

@@ -2924,10 +2924,12 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                       <button
                         data-popover-trigger="library"
                         onClick={handleAddSelectedToShapeLibrary}
-                        className="flex items-center gap-1 px-2.5 py-0.5 rounded-lg hover:bg-[#fdfbf7] text-[#2c3e50] font-medium cursor-pointer whitespace-nowrap transition"
+                        className="flex items-center gap-1 px-2.5 py-0.5 rounded-lg hover:bg-[#fdfbf7] text-[#234978] font-semibold cursor-pointer whitespace-nowrap transition"
+                        title="Αποθήκευση της επιλογής στα «Στοιχεία μου» (διαθέσιμο παντού με Drag & Drop)"
                         data-rich-tip="add-library"
                       >
-                        <span>+Βιβλιοθήκη</span>
+                        <Shapes className="w-3.5 h-3.5 text-[#234978]" />
+                        <span>+ Στοιχεία μου</span>
                       </button>
 
                       <button
