@@ -19,7 +19,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         configurationForConnecting connectingSceneSession: UISceneSession,
         options: UIScene.ConnectionOptions
     ) -> UISceneConfiguration {
-        if connectingSceneSession.role == .windowExternalDisplayNonInteractive {
+        if connectingSceneSession.role == .windowExternalDisplayNonInteractive ||
+           connectingSceneSession.role == .windowExternalDisplay {
             let config = UISceneConfiguration(
                 name: "External HDMI Projector",
                 sessionRole: connectingSceneSession.role
@@ -389,24 +390,43 @@ class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilIntera
     }
 }
 
-// MARK: - HDMI External Display ViewController (Loads ?hdmi=1 Clean Canvas Only)
+// MARK: - HDMI External Display ViewController (Lightweight Full-Screen 16:9 Clean Canvas Only)
 
-class HdmiProjectorViewController: CAPBridgeViewController, WKScriptMessageHandler {
+class HdmiProjectorViewController: UIViewController, WKScriptMessageHandler {
 
+    private(set) var webView: WKWebView?
     private var readyHandlerRegistered = false
-    private var hasRedirectedToHdmi = false
 
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = UIColor(red: 253/255, green: 251/255, blue: 247/255, alpha: 1.0)
-        configureProjectorWebView()
-        ExternalDisplayManager.shared.registerHdmi(self)
-    }
 
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        configureProjectorWebView()
-        ensureHdmiQueryParam()
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .default()
+        config.allowsInlineMediaPlayback = true
+        config.defaultWebpagePreferences.preferredContentMode = .desktop
+        config.userContentController.add(self, name: "explainboardsHdmiReceiver")
+        readyHandlerRegistered = true
+
+        let wv = WKWebView(frame: view.bounds, configuration: config)
+        wv.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        wv.isOpaque = true
+        wv.backgroundColor = UIColor(red: 253/255, green: 251/255, blue: 247/255, alpha: 1.0)
+        wv.scrollView.bounces = false
+        wv.scrollView.isScrollEnabled = false
+        wv.scrollView.contentInsetAdjustmentBehavior = .never
+        wv.isUserInteractionEnabled = false
+        wv.customUserAgent =
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
+
+        view.addSubview(wv)
+        self.webView = wv
+
+        ExternalDisplayManager.shared.registerHdmi(self)
+
+        if let hdmiUrl = URL(string: "https://explainboards.web.app/?hdmi=1&nativeHdmi=1") {
+            wv.load(URLRequest(url: hdmiUrl))
+        }
     }
 
     deinit {
@@ -414,32 +434,6 @@ class HdmiProjectorViewController: CAPBridgeViewController, WKScriptMessageHandl
             webView?.configuration.userContentController.removeScriptMessageHandler(forName: "explainboardsHdmiReceiver")
         }
         ExternalDisplayManager.shared.unregisterHdmi(self)
-    }
-
-    private func configureProjectorWebView() {
-        guard let wv = webView else { return }
-        wv.isOpaque = true
-        wv.backgroundColor = UIColor(red: 253/255, green: 251/255, blue: 247/255, alpha: 1.0)
-        wv.scrollView.bounces = false
-        wv.scrollView.isScrollEnabled = false
-        wv.scrollView.contentInsetAdjustmentBehavior = .never
-        wv.isUserInteractionEnabled = false
-
-        if !readyHandlerRegistered {
-            wv.configuration.userContentController.add(self, name: "explainboardsHdmiReceiver")
-            readyHandlerRegistered = true
-        }
-    }
-
-    private func ensureHdmiQueryParam() {
-        guard !hasRedirectedToHdmi, let wv = webView else { return }
-        hasRedirectedToHdmi = true
-        // Navigate the external display WebView to the clean ?hdmi=1 projector route
-        let baseUrlString = bridge?.config.serverURL.absoluteString ?? "https://explainboards.web.app"
-        let trimmed = baseUrlString.hasSuffix("/") ? String(baseUrlString.dropLast()) : baseUrlString
-        if let hdmiUrl = URL(string: "\(trimmed)/?hdmi=1&nativeHdmi=1") {
-            wv.load(URLRequest(url: hdmiUrl))
-        }
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
