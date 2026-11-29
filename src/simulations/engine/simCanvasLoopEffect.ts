@@ -1481,8 +1481,12 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
           extraSwitchState?: boolean,
           extraFlowState?: { showElectrons: boolean; flowDirection: 'electrons' | 'conventional' }
         ) => {
+          const isActiveFrame =
+            playKind === 'circuit-play'
+              ? playing && extraSwitchState !== false
+              : playing;
           ctx.save();
-          ctx.strokeStyle = playing ? 'rgba(14, 165, 233, 0.78)' : 'rgba(148, 163, 184, 0.65)';
+          ctx.strokeStyle = isActiveFrame ? 'rgba(14, 165, 233, 0.78)' : 'rgba(148, 163, 184, 0.65)';
           ctx.lineWidth = 1.8;
           ctx.setLineDash([7, 5]);
           ctx.beginPath();
@@ -1522,30 +1526,33 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
           };
 
           let curRightX = bx + bw - 10;
-          const playLabel = playing ? '⏸ Stop' : '▶ Play';
-          const playW = ctx.measureText(playLabel).width + 18;
-          curRightX -= playW;
-          drawUniformLiveBtn(
-            curRightX,
-            playW,
-            playLabel,
-            playing ? '#234978' : '#f3efe6',
-            playing ? '#1b2a4a' : '#cfc6b4',
-            playing ? '#ffffff' : '#1b2a4a'
-          );
-          nextLiveBtns.push({
-            x1: curRightX,
-            y1: by - 13,
-            x2: curRightX + playW,
-            y2: by + 11,
-            kind: playKind,
-            simId,
-          });
+          if (playKind !== 'circuit-play') {
+            const playLabel = playing ? '⏸ Stop' : '▶ Play';
+            const playW = ctx.measureText(playLabel).width + 18;
+            curRightX -= playW;
+            drawUniformLiveBtn(
+              curRightX,
+              playW,
+              playLabel,
+              playing ? '#234978' : '#f3efe6',
+              playing ? '#1b2a4a' : '#cfc6b4',
+              playing ? '#ffffff' : '#1b2a4a'
+            );
+            nextLiveBtns.push({
+              x1: curRightX,
+              y1: by - 13,
+              x2: curRightX + playW,
+              y2: by + 11,
+              kind: playKind,
+              simId,
+            });
+            curRightX -= 6;
+          }
 
           if (typeof extraSwitchState === 'boolean') {
             const swLabel = extraSwitchState ? 'Διακόπτης ON' : 'Διακόπτης OFF';
             const swW = ctx.measureText(swLabel).width + 18;
-            curRightX -= swW + 6;
+            curRightX -= swW;
             drawUniformLiveBtn(
               curRightX,
               swW,
