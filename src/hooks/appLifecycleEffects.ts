@@ -259,6 +259,7 @@ export function runAppEffect_3(fnCtx: Record<string, any> & {
   } = fnCtx;
 
     const flushSessionBeforeReload = () => {
+      if (fnCtx.isLivePdfModeRef?.current) return;
       const uid = currentUser?.uid || initialAuthUid;
       if (!uid) return;
       try {
@@ -335,6 +336,7 @@ export function runAppEffect_4(fnCtx: Record<string, any> & {
     }
 
     const onPopState = (ev: PopStateEvent) => {
+      if (fnCtx.isLivePdfModeRef?.current) return;
       const targetIdx = ev.state?.bestNotesNavIdx;
       const stack = navHistoryStackRef.current;
       const curIdx = navHistoryIndexRef.current;
@@ -787,10 +789,12 @@ export function runAppEffect_8(fnCtx: Record<string, any> & {
   } = fnCtx;
 
     if (!currentUser) return;
+    if (fnCtx.isLivePdfModeRef?.current) return;
     // CRITICAL: Never overwrite IndexedDB with stale localStorage state before initial IndexedDB load has completed!
     if (!hasLoadedIndexedDbRef.current) return;
     const uid = currentUser.uid;
     const timer = window.setTimeout(() => {
+      if (fnCtx.isLivePdfModeRef?.current) return;
       saveNotebooksToLocalAndIdb(uid, notebooks, { incrementalOnly: true });
       if (!hasCompletedInitialCloudLoadRef.current) return;
       let anyUnsynced = false;
@@ -863,6 +867,7 @@ export function runAppEffect_9(fnCtx: Record<string, any> & {
 
     if (!currentUser) return;
     const flushOnVisibilityChange = () => {
+      if (fnCtx.isLivePdfModeRef?.current) return;
       if (document.visibilityState === 'hidden') {
         saveNotebooksToLocalAndIdb(currentUser.uid, notebooksRef.current);
         performCloudFirestoreSyncNow();
@@ -888,6 +893,7 @@ export function runAppEffect_9(fnCtx: Record<string, any> & {
       }
     };
     const flushOnPageHide = () => {
+      if (fnCtx.isLivePdfModeRef?.current) return;
       saveNotebooksToLocalAndIdb(currentUser.uid, notebooksRef.current);
       performCloudFirestoreSyncNow();
       if (driveSyncMetaPushTimerRef.current !== null) {
@@ -1646,6 +1652,7 @@ export function runAppEffect_17(fnCtx: Record<string, any> & {
     };
 
     const onCaptureUndoRedoKeyDown = (e: KeyboardEvent) => {
+      if (fnCtx.isLivePdfModeRef?.current) return;
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       if (showMathModal) return;
 

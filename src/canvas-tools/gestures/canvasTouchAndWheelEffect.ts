@@ -257,7 +257,7 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
       //   do NOT scroll — let handlePointerDown / text box handlers drag, resize, or rotate it!
       if (
         directTouches.length === 1 &&
-        (isOutsideCanvas || pencilOnlyMode)
+        (isOutsideCanvas || pencilOnlyMode || Boolean(ctx.isLivePdfMode))
       ) {
         const t = directTouches[0] as any;
         if (!isOutsideCanvas && ((t.radiusX && t.radiusX > 78) || (t.radiusY && t.radiusY > 78))) {
@@ -460,13 +460,15 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
 
           const nextPanX = panRef.current.x + stepDx;
           const nextPanY = panRef.current.y + stepDy * gain;
-          const handledBottomPull = checkPullToAddPageHold({
-            mode: 'delta',
-            rawNextPanY: nextPanY,
-            deltaY: stepDy,
-            zoom: zoomRef.current,
-            panX: nextPanX,
-          });
+          const handledBottomPull = ctx.isLivePdfMode
+            ? false
+            : checkPullToAddPageHold({
+                mode: 'delta',
+                rawNextPanY: nextPanY,
+                deltaY: stepDy,
+                zoom: zoomRef.current,
+                panX: nextPanX,
+              });
           if (!handledBottomPull) {
             applyPaperTransformDirect(zoomRef.current, nextPanX, nextPanY, false);
           }
@@ -484,7 +486,7 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
       const directTouches = getDirectFingerTouches(e.touches);
       let hadBottomOverscroll = false;
       if (directTouches.length === 0) {
-        hadBottomOverscroll = Boolean(stopPullToAddPageHold(true));
+        hadBottomOverscroll = ctx.isLivePdfMode ? false : Boolean(stopPullToAddPageHold(true));
         if (fingerEmptyTapTrackRef.current) {
           const mod = fingerEmptyTapTrackRef.current;
           fingerEmptyTapTrackRef.current = null;
@@ -533,7 +535,7 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
                 );
               }
               lastFingerEmptyTapRef.current = null;
-            } else if (pencilOnlyMode && nowTap - mod.startTime <= 320) {
+            } else if (!ctx.isLivePdfMode && pencilOnlyMode && nowTap - mod.startTime <= 320) {
               const prevFingerTap = lastFingerEmptyTapRef.current;
               if (
                 prevFingerTap &&
@@ -610,6 +612,7 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
 
         // 1) 2-Finger Horizontal Swipe Left/Right (when not pinching/zooming & at normal <=112% zoom) -> Back / Forward Navigation!
         if (
+          !ctx.isLivePdfMode &&
           st.touchCount === 2 &&
           elapsed >= 50 &&
           elapsed <= 520 &&
@@ -629,6 +632,7 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
 
         // 2) Goodnotes 6 Gesture: Quick 2-finger tap = Undo, Quick 3-finger tap = Redo
         if (
+          !ctx.isLivePdfMode &&
           elapsed < 260 &&
           st.maxMoved < 14 &&
           performance.now() - lastPenActivityTimeRef.current > 400
@@ -682,6 +686,7 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
       } else {
         // Mac Trackpad 2-Finger Horizontal Swipe Left/Right (when at normal <=112% zoom) -> Back / Forward Navigation!
         if (
+          !ctx.isLivePdfMode &&
           zoomRef.current <= 1.12 &&
           Math.abs(e.deltaX) >= 42 &&
           Math.abs(e.deltaX) > Math.abs(e.deltaY) * 2.2

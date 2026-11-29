@@ -1041,7 +1041,7 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
         proposalOverlayHitRef.current = null;
       }
 
-      if ((isSimulating || showSimulationPanel) && preparedCircuitSims.length > 0) {
+      if ((isSimulating || showSimulationPanel || isLivePdfMode) && preparedCircuitSims.length > 0) {
         for (const pcs of preparedCircuitSims) {
           if (pcs.bounds && !isPageYRangeVisible(pcs.bounds.minY, pcs.bounds.maxY)) {
             continue;

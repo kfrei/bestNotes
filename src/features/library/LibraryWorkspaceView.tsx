@@ -1,7 +1,11 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ACIDS_NOTEBOOK_ID, BASES_NOTEBOOK_ID, CELL_BIOLOGY_NOTEBOOK_ID, CONDUCTORS_CURRENT_NOTEBOOK_ID, DAVINCI_NOTEBOOK_ID, EINSTEIN_NOTEBOOK_ID, ELECTRICAL_RESISTANCE_NOTEBOOK_ID, ELECTRIC_CIRCUIT_NOTEBOOK_ID, PHOTOSYNTHESIS_NOTEBOOK_ID, VOLCANO_NOTEBOOK_ID, WATER_CHEMISTRY_NOTEBOOK_ID, WATER_PHASES_NOTEBOOK_ID, WATER_PHASE_CHANGES_NOTEBOOK_ID, WEIGHT_NOTEBOOK_ID } from "../../data/seedIds";
-import { ArrowUpDown, Check, ChevronDown, ChevronRight, Copy, Download, FileText, Folder, FolderInput, FolderPlus, Home, LayoutGrid, Link2, List, PanelLeft, PanelLeftClose, Pen, Play, Plus, RefreshCw, RotateCcw, Search, Settings, Share2, Sparkles, Star, Tag, Trash2, Upload, X } from "lucide-react";
+import { ArrowUpDown, Check, ChevronDown, ChevronRight, Copy, Download, Eye, FileText, Folder, FolderInput, FolderPlus, Home, LayoutGrid, Link2, List, PanelLeft, PanelLeftClose, Pen, Play, Plus, RefreshCw, RotateCcw, Search, Settings, Share2, Sparkles, Star, Tag, Trash2, Upload, X } from "lucide-react";
 import { buildShowcaseShareUrl, copyShareUrlToClipboard } from "../share/deepLinkSharing";
+import {
+  LIVE_PDF_LIBRARY_FOLDER_KEY,
+  isNotebookPublishedAsLivePdf,
+} from "../livePdf/livePdfCloudService";
 import { resolveNotebookTutorialVideo } from "../tutorials/tutorialVideosCatalog";
 import { CustomFolderMeta, Notebook, getEffectivePaperColor, getPageLogicalHeight, getPageLogicalWidth, getPaperRuleColors } from "../../types/note";
 import { DEFAULT_SHOWCASE_FOLDER_COLOR, DEFAULT_SHOWCASE_FOLDER_ICON, DEFAULT_SHOWCASE_FOLDER_NAME, FIRESTORE_SINGLE_DOC_LIMIT, SHOWCASE_ID_PREFIX, buildPersonalCopyFromShowcase, buildShowcaseCloneFromNotebook, clearNotebookWrittenChunksCache, getMonotonicIsoTimestamp, getNotebookContentScore, isExactShowcaseRootFolder, isShowcaseFolderPath, isShowcaseNotebook, saveNotebooksToIndexedDB, saveNotebooksToLocalAndIdb, saveShowcaseMetaToFirestore, saveUserEditedSessionIds, serializeNotebookForFirestore, sessionDeletedNotebookIds, sessionRestoredNotebookIds, softDeleteShowcaseNotebookInFirestore } from "../../services/storage";
@@ -57,15 +61,18 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
     driveSyncedRecords,
     driveSyncingAll,
     duplicateNotebookInLibraryRef,
+    enterStudentLivePdfView,
     fileInputPdfOrDocRef,
     folderPickerNbId,
     formatNotebookSizeLabel,
     getNextAvailableNoteTitle,
     getNotebookSizeBytes,
     handleDownloadActiveNotebookPdf,
+    handlePublishAndCopyLivePdfLink,
     handleSelectLibrarySort,
     handleShareNotebookPdf,
     handleSyncFolderTreeToGoogleDrive,
+    handleUnpublishLivePdfLink,
     importFilesAsDocument,
     initialAuthUid,
     isAdminUser,
@@ -210,7 +217,11 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                   .filter(Boolean)
                   .join('/');
 
-              const currentFolderPath = normalizeFolderPath(activeLibraryFolder || '');
+              const isLivePdfCollectionActive =
+                activeLibraryFolder === LIVE_PDF_LIBRARY_FOLDER_KEY;
+              const currentFolderPath = isLivePdfCollectionActive
+                ? ''
+                : normalizeFolderPath(activeLibraryFolder || '');
 
               // Build unified hierarchical folder map from customFolders + notebooks (supports folders inside folders!)
               const folderMap = new Map<
@@ -341,6 +352,9 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
               const totalFavoritesCount =
                 Array.from(folderMap.values()).filter((f) => f.favorite).length +
                 notebooks.filter((nb) => nb.favorite).length;
+              const totalLivePdfCount = notebooks.filter((nb) =>
+                isNotebookPublishedAsLivePdf(nb)
+              ).length;
 
               // Collect all unique tags across notebooks (filtered by active folder or its subfolders if inside one)
               const allLibraryTags = Array.from(
@@ -365,8 +379,9 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
 
               // Collect filter chips (subjects + explicit #tags) across notebooks in the current Library scope
               const scopeNotebooksForChips = notebooks.filter((nb) => {
+                if (isLivePdfCollectionActive && !isNotebookPublishedAsLivePdf(nb)) return false;
                 if (showLibraryFavoritesOnly && !nb.favorite) return false;
-                if (!currentFolderPath) return true;
+                if (isLivePdfCollectionActive || !currentFolderPath) return true;
                 const nbF = normalizeFolderPath(nb.folder || '');
                 return nbF === currentFolderPath || nbF.startsWith(`${currentFolderPath}/`);
               });
@@ -381,6 +396,9 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
               // Filter & Sort Folders (shows direct child folders of currentFolderPath, or matching folders when searching / filtering by Favorites)
               const visibleFolders = Array.from(folderMap.values())
                 .filter((f) => {
+                  if (isLivePdfCollectionActive) {
+                    return false;
+                  }
                   if (effSubjectFilter !== 'all' && currentFolderPath === '' && !query) {
                     return false;
                   }
@@ -420,6 +438,9 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
               // Filter & Sort Notes (Greek Smart Search: accent/case/inflection-insensitive across title, folder, #tags & page texts)
               const visibleNotebooks = notebooks
                 .filter((nb) => {
+                  if (isLivePdfCollectionActive && !isNotebookPublishedAsLivePdf(nb)) {
+                    return false;
+                  }
                   if (showLibraryFavoritesOnly && !nb.favorite) {
                     return false;
                   }
@@ -430,7 +451,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                     return false;
                   }
                   const nbF = normalizeFolderPath(nb.folder || '');
-                  if (!showLibraryFavoritesOnly) {
+                  if (!showLibraryFavoritesOnly && !isLivePdfCollectionActive) {
                     if (currentFolderPath !== '' && nbF !== currentFolderPath) {
                       if ((!query && effSubjectFilter === 'all') || !nbF.startsWith(`${currentFolderPath}/`)) {
                         return false;
@@ -474,6 +495,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
 
               const recentlyOpenedNotebooks =
                 currentFolderPath === '' &&
+                !isLivePdfCollectionActive &&
                 !query &&
                 !showLibraryFavoritesOnly &&
                 effSubjectFilter === 'all' &&
@@ -533,6 +555,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                   : personalNotebooksLoadedCount >= 5;
               const shouldShowRecentLoadingSkeleton =
                 currentFolderPath === '' &&
+                !isLivePdfCollectionActive &&
                 !query &&
                 !showLibraryFavoritesOnly &&
                 effSubjectFilter === 'all' &&
@@ -1474,6 +1497,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                     folderMap={folderMap}
                     notebooks={notebooks}
                     currentFolderPath={currentFolderPath}
+                    isLivePdfCollectionActive={isLivePdfCollectionActive}
                     draggingLibraryNbId={draggingLibraryNbId}
                     dragOverFolderName={dragOverFolderName}
                     isDragCopyMode={Boolean(libraryTouchDrag?.isCopyMode)}
@@ -1622,6 +1646,15 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                             </React.Fragment>
                           );
                         })}
+                        {isLivePdfCollectionActive && (
+                          <>
+                            <ChevronRight className="w-5 h-5 text-slate-400 shrink-0" />
+                            <span className="flex items-center gap-2 text-xl font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-xl">
+                              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
+                              <span>Live PDF</span>
+                            </span>
+                          </>
+                        )}
                         {showLibraryFavoritesOnly && (
                           <>
                             <ChevronRight className="w-5 h-5 text-slate-400 shrink-0" />
@@ -2032,8 +2065,46 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                           )}
                         </div>
 
-                        {/* Right Controls: Favorites + Sort (Alphabetical vs Date) + View Mode (Icons vs List) */}
+                        {/* Right Controls: Live PDF Collection + Favorites + Sort (Alphabetical vs Date) + View Mode (Icons vs List) */}
                         <div className="flex items-center gap-2.5 flex-wrap">
+                          {/* Live PDF Collection Toggle Button */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigateToLibraryFolder(
+                                isLivePdfCollectionActive ? null : LIVE_PDF_LIBRARY_FOLDER_KEY,
+                                true
+                              );
+                              if (!isLivePdfCollectionActive) {
+                                setShowLibraryFavoritesOnly(false);
+                              }
+                            }}
+                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer focus:outline-none ${
+                              isLivePdfCollectionActive
+                                ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs'
+                                : 'bg-emerald-50/85 hover:bg-emerald-100 text-emerald-900 border-emerald-200/95'
+                            }`}
+                            title="Συλλογή Live PDF: Προβολή όλων των διαδραστικών αρχείων με σύνδεσμο μαθητή (?live=...)"
+                          >
+                            <span
+                              className={`w-2 h-2 rounded-full shrink-0 ${
+                                isLivePdfCollectionActive ? 'bg-white' : 'bg-emerald-500'
+                              }`}
+                            />
+                            <span>Live PDF</span>
+                            {totalLivePdfCount > 0 && (
+                              <span
+                                className={`px-1.5 py-0.2 rounded-[5px] text-[10px] font-extrabold tabular-nums ${
+                                  isLivePdfCollectionActive
+                                    ? 'bg-white/20 text-white'
+                                    : 'bg-emerald-200/85 text-emerald-950'
+                                }`}
+                              >
+                                {totalLivePdfCount}
+                              </span>
+                            )}
+                          </button>
+
                           {/* Favorites Toggle Button */}
                           <button
                             type="button"
@@ -2218,6 +2289,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
 
                   {/* Collapsible Tutorial Videos Strip directly before Recently Opened (Home Screen) */}
                   {currentFolderPath === '' &&
+                    !isLivePdfCollectionActive &&
                     !query &&
                     !showLibraryFavoritesOnly &&
                     effSubjectFilter === 'all' && (
@@ -2919,6 +2991,19 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                           className="absolute left-0 top-0 bottom-0 w-3 z-20 shadow-xs"
                                           style={{ backgroundColor: resolveNotebookSpineColor(nb) }}
                                         />
+                                        {isNotebookPublishedAsLivePdf(nb) && (
+                                          <span
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              enterStudentLivePdfView?.(nb);
+                                            }}
+                                            title="Διαδραστικό Live PDF Μαθητή — Πάτα για άνοιγμα στην Προβολή Μαθητή (Student View)"
+                                            className="absolute top-2 left-3.5 z-20 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] bg-emerald-600/95 hover:bg-emerald-700 text-white text-[9px] font-extrabold tracking-wide shadow-xs transition cursor-pointer"
+                                          >
+                                            <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                                            LIVE PDF
+                                          </span>
+                                        )}
                                         {renderNbDriveBadge('absolute top-2 right-2')}
                                         {renderPageSvgContent()}
                                       </>
@@ -3017,6 +3102,20 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                       )}
                                     </div>
                                     <div className="flex items-center gap-1">
+                                      {isNotebookPublishedAsLivePdf(nb) && (
+                                        <button
+                                          type="button"
+                                          onPointerDown={(e) => e.stopPropagation()}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            void handlePublishAndCopyLivePdfLink?.(nb);
+                                          }}
+                                          className="p-1.5 rounded-lg bg-white/95 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-slate-200/80 shadow-2xs transition cursor-pointer"
+                                          title={`Αντιγραφή συνδέσμου Live PDF μαθητή για «${nb.title}» (?live=...)`}
+                                        >
+                                          <Link2 className="w-3.5 h-3.5" />
+                                        </button>
+                                      )}
                                       {(() => {
                                         const nbTutorial = resolveNotebookTutorialVideo(nb);
                                         if (!nbTutorial) return null;
@@ -3716,6 +3815,19 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                       {nb.title}
                                     </p>
                                   )}
+                                  {isNotebookPublishedAsLivePdf(nb) && (
+                                    <span
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        enterStudentLivePdfView?.(nb);
+                                      }}
+                                      title="Διαδραστικό Live PDF Μαθητή — Πάτα για Προβολή Μαθητή (Student View)"
+                                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] bg-emerald-600 hover:bg-emerald-700 text-white text-[9.5px] font-extrabold tracking-wide shadow-2xs transition cursor-pointer shrink-0"
+                                    >
+                                      <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                                      LIVE PDF
+                                    </span>
+                                  )}
                                 </div>
                                 <p className="text-[11px] text-slate-500 flex items-center tabular-nums mt-0.5">
                                   <span className="inline-block w-[55px] shrink-0">
@@ -3764,6 +3876,20 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                   </button>
                                 )}
                               </div>
+                              {isNotebookPublishedAsLivePdf(nb) && (
+                                <button
+                                  type="button"
+                                  onPointerDown={(e) => e.stopPropagation()}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    void handlePublishAndCopyLivePdfLink?.(nb);
+                                  }}
+                                  className="p-2 rounded-lg text-emerald-700 hover:bg-emerald-600 hover:text-white transition cursor-pointer"
+                                  title={`Αντιγραφή συνδέσμου Live PDF μαθητή για «${nb.title}» (?live=...)`}
+                                >
+                                  <Link2 className="w-4 h-4" />
+                                </button>
+                              )}
                               {(() => {
                                 const nbTutorial = resolveNotebookTutorialVideo(nb);
                                 if (!nbTutorial) return null;
@@ -3901,7 +4027,50 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                             {targetNb.title}
                           </div>
 
-                          {/* 0. Αντιγραφή Συνδέσμου (για όλες τις Δημόσιες Σημειώσεις) */}
+                          {/* 0A. Live PDF Μαθητή: Προβολή Μαθητή (Student View) & Link Διαμοιρασμού (?live=...) */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShareMenuTarget(null);
+                              enterStudentLivePdfView?.(targetNb);
+                            }}
+                            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-emerald-50 text-[#1b2a4a] hover:text-emerald-800 text-xs font-semibold transition cursor-pointer text-left"
+                          >
+                            <Eye className="w-4 h-4 text-emerald-600 shrink-0" />
+                            <span>Προβολή Μαθητή (Live PDF)</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShareMenuTarget(null);
+                              void handlePublishAndCopyLivePdfLink?.(targetNb);
+                            }}
+                            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-emerald-50 text-emerald-800 text-xs font-semibold transition cursor-pointer text-left"
+                          >
+                            <Link2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                            <span>
+                              {isNotebookPublishedAsLivePdf(targetNb)
+                                ? 'Αντιγραφή Link Live PDF'
+                                : 'Δημοσίευση & Link Live PDF'}
+                            </span>
+                          </button>
+
+                          {isNotebookPublishedAsLivePdf(targetNb) && !isShowcaseNotebook(targetNb) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShareMenuTarget(null);
+                                void handleUnpublishLivePdfLink?.(targetNb);
+                              }}
+                              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-rose-50 text-rose-700 text-xs font-semibold transition cursor-pointer text-left"
+                            >
+                              <X className="w-4 h-4 text-rose-600 shrink-0" />
+                              <span>Διακοπή Link Live PDF</span>
+                            </button>
+                          )}
+
+                          {/* 0B. Αντιγραφή Συνδέσμου (για όλες τις Δημόσιες Σημειώσεις) */}
                           {isShowcaseNotebook(targetNb) && (
                             <button
                               type="button"

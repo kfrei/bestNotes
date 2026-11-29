@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, LayoutGrid, LayoutList } from 'lucide-react';
 import type { Notebook, NotePage } from '../../../types/note';
 import { LibraryNoteMiniThumb } from '../../../components/LibraryNoteMiniThumb';
+import { isNotebookPublishedAsLivePdf } from '../../livePdf/livePdfCloudService';
 
 const RECENT_VIEW_MODE_KEY = 'bestnotes_recent_view_mode_v1';
 const RECENT_COLLAPSED_KEY = 'bestnotes_recent_collapsed_v1';
@@ -302,9 +303,17 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
                   title={`Άνοιγμα «${rNb.title}» (${fullFolderPath})`}
                 >
                   <div>
-                    <span className="-ml-1.5 inline-block max-w-[calc(100%+0.375rem)] break-words px-1.5 py-[1.5px] rounded-[5px] bg-indigo-50/90 text-[#234978] text-[10.5px] font-semibold leading-snug mb-1.5">
-                      {fullFolderPath}
-                    </span>
+                    <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
+                      <span className="-ml-1.5 inline-block max-w-[calc(100%+0.375rem)] break-words px-1.5 py-[1.5px] rounded-[5px] bg-indigo-50/90 text-[#234978] text-[10.5px] font-semibold leading-snug">
+                        {fullFolderPath}
+                      </span>
+                      {isNotebookPublishedAsLivePdf(rNb) && (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-[1.5px] rounded-[5px] bg-emerald-600 text-white text-[9.5px] font-extrabold tracking-wide leading-snug shadow-2xs">
+                          <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                          LIVE PDF
+                        </span>
+                      )}
+                    </div>
                     <p className="text-[13.5px] font-bold text-[#0f172a] group-hover:text-[#234978] line-clamp-2 leading-snug">
                       {rNb.title}
                     </p>
@@ -357,6 +366,13 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
                 forceWhitePaper
                 className="w-full h-full border-0 shadow-none"
               />
+
+              {isNotebookPublishedAsLivePdf(rNb) && (
+                <span className="absolute top-2 right-2 z-20 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] bg-emerald-600/95 text-white text-[9px] font-extrabold tracking-wide shadow-xs">
+                  <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                  LIVE PDF
+                </span>
+              )}
 
               {/* Bottom Frosted Liquid Glass Ribbon (slightly deeper slate-grey, inset from bottom, full-width over spine) */}
               <div className="absolute bottom-3 left-0 right-0 z-20 pl-3.5 pr-2.5 py-2 bg-slate-300/72 backdrop-blur-[3px] border-y border-slate-400/55 shadow-[0_2px_10px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.6)] flex items-center justify-between gap-1.5">

@@ -109,6 +109,7 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
     imageCropMode,
     isDraggingSelectionRef,
     isDrawingRef,
+    isLivePdfMode,
     isNearExactInt,
     isPointNearSegment,
     isSpringSimulating,
@@ -4105,9 +4106,9 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
                   (sm: any) => sm.eqSpringStrokeId === other.id
                 );
                 if (!existingSimOnSp) {
-                  // Auto-snap mass onto unloaded spring ONLY when Sim -> Springs tab is open
+                  // Auto-snap mass onto unloaded spring when Sim -> Springs tab is open OR in Live PDF Student View
                   if (
-                    !(showSimulationPanel && simActiveCategory === 'springs') ||
+                    !((showSimulationPanel && simActiveCategory === 'springs') || Boolean(isLivePdfMode)) ||
                     validSims.some((sm: any) => sm.naturalSpringStrokeId === other.id)
                   ) {
                     continue;
@@ -4538,6 +4539,10 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
                     );
                   }
                 });
+                if (isLivePdfMode) {
+                  setSelectedStrokeIds([]);
+                  setActiveNodeStrokeId(null);
+                }
                 return;
               }
               timerObj.rafId = window.requestAnimationFrame(stepPhysicsMagnet);

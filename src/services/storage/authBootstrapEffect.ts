@@ -53,9 +53,12 @@ export function runAuthBootstrapEffect(ctx: runAuthBootstrapEffectCtx): void | (
     void loadFirebase().then(({ auth, onAuthStateChanged }) => {
       if (cancelled) return;
       unsubAuth = onAuthStateChanged(auth, (user) => {
+      if (isTvReceiverModeRef.current || ctx.isExternalStudentViewerRef?.current) {
+        setIsAuthResolved(true);
+        return;
+      }
       setCurrentUser(user);
       setIsAuthResolved(true);
-      if (isTvReceiverModeRef.current) return;
       try {
         if (user) {
           try {

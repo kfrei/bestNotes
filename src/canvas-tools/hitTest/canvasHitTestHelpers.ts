@@ -1141,7 +1141,7 @@ export function createIsClientPointOnSelectableOrLasso(fnCtx: createIsClientPoin
         }
       }
 
-      if (isSimulating && ((showSimulationPanel && simActiveCategory === 'circuits') || isLivePdfMode)) {
+      if (((isSimulating && showSimulationPanel && simActiveCategory === 'circuits') || isLivePdfMode)) {
         const hits =
           autoSwitchHitsRef.current.length > 0
             ? autoSwitchHitsRef.current
@@ -1160,6 +1160,34 @@ export function createIsClientPointOnSelectableOrLasso(fnCtx: createIsClientPoin
             return true;
           }
         }
+      }
+
+      if (isLivePdfMode) {
+        const liveBtns = fnCtx.livePdfSimButtonsRef?.current || [];
+        for (const lBtn of liveBtns) {
+          if (
+            ptX >= lBtn.x1 - 6 &&
+            ptX <= lBtn.x2 + 6 &&
+            ptY >= lBtn.y1 - 6 &&
+            ptY <= lBtn.y2 + 6
+          ) {
+            return true;
+          }
+        }
+        for (let i = targetPageObj.strokes.length - 1; i >= 0; i--) {
+          const st = targetPageObj.strokes[i];
+          if (
+            st.shapeType === 'switch-knob' ||
+            st.shapeType === 'switch-blade' ||
+            st.shapeType === 'hooked-weight' ||
+            st.shapeType === 'spring-pointer'
+          ) {
+            if (isPointNearStroke({ x: ptX, y: ptY }, st, 18, st.shapeType === 'hooked-weight')) {
+              return true;
+            }
+          }
+        }
+        return false;
       }
 
       const waveCandIds =

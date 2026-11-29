@@ -615,6 +615,11 @@ export function createCanvasPointerUpHandler(ctx: createCanvasPointerUpHandlerCt
             attachPointerToSpring(pendingPhys.springStrokeId, pendingPhys.pointerStrokeId);
           }
         });
+        if (ctx.isLivePdfMode) {
+          setSelectedStrokeIds([]);
+          setActiveNodeStrokeId(null);
+          setShowToolSubBar(false);
+        }
         return;
       }
       if (selectionTransformRef.current || isDraggingSelectionRef.current) {
@@ -687,6 +692,13 @@ export function createCanvasPointerUpHandler(ctx: createCanvasPointerUpHandlerCt
             }
             return page;
           }, false);
+        }
+        if (ctx.isLivePdfMode) {
+          setSelectedStrokeIds([]);
+          setActiveNodeStrokeId(null);
+          setShowToolSubBar(false);
+          renderStaticSceneRef.current();
+          return;
         }
         if (finishedTf?.mode === 'crop-side' && finishedTf.cropEdge && (finishedTf.cropInsetPx || 0) >= 4) {
           const targetId = finishedTf.targetImageId || selectedImageId;

@@ -116,6 +116,7 @@ export function buildVideoShareUrl(
 export interface ParsedDeepLinkParams {
   showcaseParam: string | null;
   videoParam: TutorialVideoId | null;
+  liveParam: string | null;
 }
 
 export function parseInitialDeepLinkParams(search?: string): ParsedDeepLinkParams {
@@ -127,11 +128,12 @@ export function parseInitialDeepLinkParams(search?: string): ParsedDeepLinkParam
         ? window.location.search
         : '';
     if (!rawSearch) {
-      return { showcaseParam: null, videoParam: null };
+      return { showcaseParam: null, videoParam: null, liveParam: null };
     }
     const params = new URLSearchParams(rawSearch);
     const rawShowcase = (params.get('showcase') || params.get('note') || '').trim();
     const rawVideo = (params.get('video') || '').trim();
+    const rawLive = (params.get('live') || '').trim();
 
     let resolvedVideo: TutorialVideoId | null = null;
     if (rawVideo) {
@@ -150,9 +152,10 @@ export function parseInitialDeepLinkParams(search?: string): ParsedDeepLinkParam
     return {
       showcaseParam: rawShowcase || null,
       videoParam: resolvedVideo,
+      liveParam: rawLive || null,
     };
   } catch {
-    return { showcaseParam: null, videoParam: null };
+    return { showcaseParam: null, videoParam: null, liveParam: null };
   }
 }
 

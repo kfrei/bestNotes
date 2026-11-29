@@ -3,6 +3,7 @@ import { AUTH_FLAG_STORAGE_KEY, AUTH_UID_STORAGE_KEY, SHOWCASE_ID_PREFIX, UI_SES
 import { ChevronLeft, ChevronRight, Cloud, Download, ExternalLink, Film, Home, Link2, LogIn, LogOut, Play, Plus, Redo2, RefreshCw, Share2, ShieldCheck, SlidersHorizontal, Square, Undo2, User as UserIcon, X, ZoomIn, ZoomOut } from "lucide-react";
 import { resolveNotebookTutorialVideo } from "../../features/tutorials/tutorialVideosCatalog";
 import { buildShowcaseShareUrl, copyShareUrlToClipboard } from "../../features/share/deepLinkSharing";
+import { isNotebookPublishedAsLivePdf } from "../../features/livePdf/livePdfCloudService";
 import { loadFirebase } from "../../services/firebaseLazy";
 import { isExplainBoardsBrand } from "../../utils/brand";
 import { markSimLoopStopped } from "../../utils/perfTelemetry";
@@ -52,8 +53,10 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
     driveSyncingAll,
     explicitLandingNavRef,
     getMultiPageSpreadCols,
+    enterStudentLivePdfView,
     getPageTopOffset,
     handleCreateNewNoteTab,
+    handlePublishAndCopyLivePdfLink,
     handleRedo,
     handleShareNotebookPdf,
     handleSyncFolderTreeToGoogleDrive,
@@ -70,6 +73,7 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
     isLivePdfMode,
     isLiveTvBroadcasting,
     isMultiPageSpreadEnabledRef,
+    isPublishingLivePdf,
     isTvReceiverMode,
     isTvReceiverModeRef,
     lastDrivePdfLink,
@@ -906,51 +910,43 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                 )}
               </div>
 
-              {/* Live PDF Interactive Player & Standalone Export Button (No Edit Tools, Only Simulation Interaction + Play/Stop) */}
-              <button
-                onClick={() => {
-                  if (!canUseLiveBroadcast) {
-                    setUpgradeModalContext({
-                      reason: 'live_broadcast',
-                      featureLabel: 'Live PDF',
-                      currentValue: activePlan?.name || 'Επισκέπτης',
-                      limitValue: 'PLUS / ULTRA',
-                    });
-                    return;
-                  }
-                  const next = !isLivePdfMode;
-                  setIsLivePdfMode(next);
-                  if (next) {
-                    setSelectedStrokeIds([]);
-                    setActiveNodeStrokeId(null);
-                    setSelectedTextId(null);
-                    setEditingTextId(null);
-                    setShowSimulationPanel(false);
-                    setShowLayersPanel(false);
-                    setShowShapeLibraryPanel(false);
-                    if ((activePage.circuitSims || []).length > 0) setIsSimulating(true);
-                    if ((activePage.springSims || []).length > 0) {
-                      setIsSpringSimulating(true);
-                      setIsSpringPaused(false);
+              {/* Live PDF Student View Preview + 1-Click Shareable Student Link (?live=...) */}
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => enterStudentLivePdfView(activeNotebook)}
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                    !canUseLiveBroadcast && !isShowcaseNotebook(activeNotebook)
+                      ? 'bg-[#263961]/55 text-sky-200/60 hover:bg-[#31487a]/75'
+                      : isNotebookPublishedAsLivePdf(activeNotebook)
+                      ? 'bg-[#263961] hover:bg-[#31487a] text-white ring-1 ring-emerald-400/50'
+                      : 'bg-[#263961] hover:bg-[#31487a] text-sky-200 hover:text-white'
+                  }`}
+                  title="Προβολή Μαθητή (Live PDF): Δες ακριβώς ό,τι βλέπει ο μαθητής (ελατήρια, βαρίδια, διακόπτες, χάρακας — χωρίς εργαλεία επεξεργασίας & χωρίς αλλοίωση αρχείου)"
+                >
+                  {isNotebookPublishedAsLivePdf(activeNotebook) && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                  )}
+                  <span>Live PDF</span>
+                </button>
+
+                {(canUseLiveBroadcast || isShowcaseNotebook(activeNotebook)) && (
+                  <button
+                    type="button"
+                    disabled={isPublishingLivePdf}
+                    onClick={() => void handlePublishAndCopyLivePdfLink(activeNotebook)}
+                    className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[#263961] hover:bg-[#234978] disabled:opacity-60 text-[11px] font-semibold text-emerald-200 hover:text-white transition cursor-pointer"
+                    title={
+                      isNotebookPublishedAsLivePdf(activeNotebook)
+                        ? `Αντιγραφή & Ενημέρωση συνδέσμου Live PDF μαθητή για «${activeNotebook.title}» (?live=...)`
+                        : `Δημοσίευση & Αντιγραφή συνδέσμου Live PDF μαθητή για «${activeNotebook.title}» (?live=...)`
                     }
-                    showToast(
-                      'Λειτουργία Live PDF: Χωρίς εργαλεία σχεδίασης — αλληλεπιδράστε ελεύθερα με τις προσομοιώσεις ή κατεβάστε το αρχείο Live PDF!'
-                    );
-                  } else {
-                    showToast('✏️ Επιστροφή σε Λειτουργία Επεξεργασίας.');
-                  }
-                }}
-                className={`flex items-center px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
-                  !canUseLiveBroadcast
-                    ? 'bg-[#263961]/55 text-sky-200/60 hover:bg-[#31487a]/75'
-                    : isLivePdfMode
-                    ? 'bg-[#31487a] text-white ring-1 ring-sky-400/60'
-                    : 'bg-[#263961] hover:bg-[#31487a] text-sky-200 hover:text-white'
-                }`}
-                title="Live PDF: Προβολή & Εξαγωγή Διαδραστικού Αρχείου χωρίς εργαλεία επεξεργασίας (Play/Stop, διακόπτης κυκλώματος, εκκρεμές, ελατήριο, διανύσματα, 3D μόρια)"
-              >
-                <span>{isLivePdfMode ? 'Live PDF ON' : 'Live PDF'}</span>
-              </button>
+                  >
+                    <Link2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                    <span className="hidden xl:inline">Link Live</span>
+                  </button>
+                )}
+              </div>
 
               {/* Direct 1-Click Share Link Button for Public Showcase Notebooks */}
               {isShowcaseNotebook(activeNotebook) && (

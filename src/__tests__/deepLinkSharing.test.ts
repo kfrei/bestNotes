@@ -65,14 +65,21 @@ describe('Shareable Deep Links (`?showcase=...` & `?video=...`)', () => {
     );
   });
 
-  it('parses `?showcase=` and `?video=` query parameters safely', () => {
+  it('parses `?showcase=`, `?video=`, and `?live=` query parameters safely', () => {
     expect(parseInitialDeepLinkParams('?showcase=nomos-hooke&video=diafora-dynamikou')).toEqual({
       showcaseParam: 'nomos-hooke',
       videoParam: 'diafora-dynamikou',
+      liveParam: null,
+    });
+    expect(parseInitialDeepLinkParams('?live=nomos-hooke')).toEqual({
+      showcaseParam: null,
+      videoParam: null,
+      liveParam: 'nomos-hooke',
     });
     expect(parseInitialDeepLinkParams('?video=unknown-video')).toEqual({
       showcaseParam: null,
       videoParam: null,
+      liveParam: null,
     });
   });
 

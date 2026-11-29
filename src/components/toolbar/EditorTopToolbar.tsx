@@ -212,7 +212,8 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
           {/* =========================================================================
               2A. LIVE PDF INTERACTIVE PLAYER BAR (Appears ONLY when isLivePdfMode is ON)
              ========================================================================= */}
-          {isLivePdfMode && (() => {
+          {/* Superseded by StudentLivePdfHeader at the top of the app when isLivePdfMode is ON */}
+          {false && isLivePdfMode && (() => {
             const anyLivePdfSimPlaying =
               isSimulating ||
               (isSpringSimulating && !isSpringPaused) ||

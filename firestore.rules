@@ -147,6 +147,19 @@ rules_version = '2';
 //   - deleted: bool (optional) - soft-deletion tombstone flag
 //   - deviceId: string (optional, 0..256 chars) - originating admin device identifier
 //
+// Collection: public_live_pdfs
+// Document ID: {docId} (primary published Live PDF docs and chunked '{docId}__chunk_{n}' docs; must match data.id, immutable)
+// Fields:
+//   - id: string (required, 1..256 chars, immutable, matches {docId}) - unique Live PDF document or chunk identifier
+//   - ownerUid: string (required, 1..128 chars, immutable) - UID of the authenticated user who published the Live PDF
+//   - sourceNotebookId: string (required, 1..256 chars) - originating personal notebook identifier
+//   - slug: string (required, 1..256 chars) - public shareable Live PDF slug identifier
+//   - title: string (required, 0..1000 chars) - published Live PDF display title (or '__CHUNK__' for chunk docs)
+//   - updatedAt: string (required, 1..100 chars) - ISO timestamp of last publication or sync update
+//   - dataJson: string (optional, 0..1000000 chars) - serialized Live PDF content, manifest, or chunk JSON
+//   - deleted: bool (optional) - soft-deletion tombstone flag
+//   - deviceId: string (optional, 0..256 chars) - originating client device identifier
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -505,6 +518,38 @@ service cloud.firestore {
         isValidOptionalString('deviceId', 0, 256);
     }
 
+    function isValidPublicLivePdfDoc(data, docId) {
+      return hasOnlyAllowedFields([
+          'id',
+          'ownerUid',
+          'sourceNotebookId',
+          'slug',
+          'title',
+          'updatedAt',
+          'dataJson',
+          'deleted',
+          'deviceId'
+        ]) &&
+        hasRequiredFields([
+          'id',
+          'ownerUid',
+          'sourceNotebookId',
+          'slug',
+          'title',
+          'updatedAt'
+        ]) &&
+        data.id == docId &&
+        validStringLength('id', 1, 256) &&
+        validStringLength('ownerUid', 1, 128) &&
+        validStringLength('sourceNotebookId', 1, 256) &&
+        validStringLength('slug', 1, 256) &&
+        validStringLength('title', 0, 1000) &&
+        validStringLength('updatedAt', 1, 100) &&
+        isValidOptionalString('dataJson', 0, 1000000) &&
+        isValidOptionalBool('deleted') &&
+        isValidOptionalString('deviceId', 0, 256);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -596,6 +641,20 @@ service cloud.firestore {
         isValidNotebookDoc(request.resource.data, notebookId) &&
         areImmutableFieldsUnchanged(['id']);
       allow delete: if isAdmin();
+    }
+
+    // Published Live PDFs and chunks (public read via ?live=<slug> for Guests + Students, owner write + Admin management)
+    match /public_live_pdfs/{docId} {
+      allow read: if true;
+      allow create: if isAuthenticated() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        isValidPublicLivePdfDoc(request.resource.data, docId);
+      allow update: if isAuthenticated() &&
+        (resource.data.ownerUid == request.auth.uid || isAdmin()) &&
+        isValidPublicLivePdfDoc(request.resource.data, docId) &&
+        areImmutableFieldsUnchanged(['id', 'ownerUid']);
+      allow delete: if isAuthenticated() &&
+        (isAdmin() || (resource != null && resource.data.ownerUid == request.auth.uid));
     }
 
     // Server-only Google Drive OAuth2 offline refresh tokens (managed exclusively via Firebase Admin SDK in Cloud Functions)

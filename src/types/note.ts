@@ -510,6 +510,9 @@ export interface Notebook {
   nativeFileSizeBytes?: number; // Exact original file size in bytes (e.g. 13.1 MB PDF stays 13.1 MB)
   isShowcase?: boolean; // Public read-only demo notebook managed by Admin (`public_showcase_notebooks`)
   tutorialVideoId?: string; // Optional linked walkthrough tutorial slug ('kyklos-nerou' | 'nomos-hooke' | 'diafora-dynamikou' | 'none')
+  livePdfId?: string; // Published public Live PDF document ID in `public_live_pdfs/{livePdfId}`
+  livePdfSlug?: string; // Clean URL slug for `https://explainboards.web.app/?live=<livePdfSlug>`
+  livePdfPublishedAt?: string; // ISO timestamp when Live PDF link was published/updated (undefined when unpublished)
   pages: NotePage[];
 }
 

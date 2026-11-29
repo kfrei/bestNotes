@@ -317,9 +317,9 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
 
       const hadActiveTextOnTouch = Boolean(selectedTextId || editingTextId);
 
-      // When Pencil-Only Mode is ON, 1 finger on a shape/image/Lasso-box/text selects & transforms it;
-      // 1 finger on empty paper (including when Laser is active!) scrolls the page smoothly!
-      if (pencilOnlyMode) {
+      // When Pencil-Only Mode is ON (or in Live PDF Student View), 1 finger on a simulation/selectable object interacts with it;
+      // 1 finger on empty paper scrolls the page smoothly!
+      if (pencilOnlyMode || isLivePdfMode) {
         if (isClientPointOnSelectableOrLasso(e.clientX, e.clientY, e.currentTarget)) {
           outsidePanDragRef.current = null;
           fingerEmptyTapTrackRef.current = null;
@@ -448,6 +448,9 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
             const nextClosed = curSim
               ? !curSim.switchClosed
               : !simCircuitSwitchClosed;
+            if (nextClosed) {
+              setIsSimulating(true);
+            }
             updateActivePage((page) => ({
               ...page,
               circuitSims: (page.circuitSims || []).map((s) =>
@@ -1570,6 +1573,7 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
           pt.y <= spHit.posScaleBox.maxY + 6);
       const hitMassBlock =
         (isSpringSimulating ||
+          isLivePdfMode ||
           (showSimulationPanel &&
             simActiveCategory === 'springs' &&
             activeTool !== 'lasso' &&
@@ -1709,8 +1713,10 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
       });
       if (hitSwitchKnob) {
         const swKey = hitSwitchKnob.groupId || hitSwitchKnob.id;
+        let closedAfterToggle = false;
         updateActivePage((page) => {
           const toggled = toggleSwitchStrokeGroup(page.strokes, swKey);
+          closedAfterToggle = Boolean(toggled.newClosedState);
           showToast(
             toggled.newClosedState
               ? '🟢 Διακόπτης ΚΛΕΙΣΤΟΣ (Ροή Ρεύματος ON)'
@@ -1718,12 +1724,64 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
           );
           return { ...page, strokes: toggled.strokes };
         });
+        if (closedAfterToggle && isLivePdfMode) {
+          setIsSimulating(true);
+        }
         return;
       }
     }
 
-    // In Live PDF Mode, block all drawing, erasing, lasso selection, and text creation — only simulation interactions above are active!
+    // In Live PDF Student View, allow hanging/unhooking lab weights (`0,1 kg`) & spring pointers on springs without exposing Lasso edit tools!
     if (isLivePdfMode) {
+      const hiddenOrLockedLayerIds = new Set(
+        targetPage.layers.filter((l) => !l.visible || l.locked).map((l) => l.id)
+      );
+      let hitLiveWeightStroke: StrokeObject | null = null;
+      for (let i = targetPage.strokes.length - 1; i >= 0; i--) {
+        const s = targetPage.strokes[i];
+        if (hiddenOrLockedLayerIds.has(s.layerId)) continue;
+        if (s.shapeType !== 'hooked-weight' && s.shapeType !== 'spring-pointer') continue;
+        if (isPointNearStroke(pt, s, 12, s.shapeType === 'hooked-weight')) {
+          hitLiveWeightStroke = s;
+          break;
+        }
+      }
+      if (hitLiveWeightStroke) {
+        e.preventDefault();
+        clearActiveOverlay();
+        const wb = getStrokeBounds(hitLiveWeightStroke);
+        const wcx = (wb.minX + wb.maxX) / 2;
+        const wcy = (wb.minY + wb.maxY) / 2;
+        const nextIds = [hitLiveWeightStroke.id];
+        setSelectedStrokeIds(nextIds);
+        setSelectedImageIds([]);
+        setSelectedImageId(null);
+        setActiveNodeStrokeId(null);
+        setShowToolSubBar(false);
+        unhookingDragStrokeIdsRef.current = new Set();
+        selectionTransformRef.current = {
+          mode: 'move',
+          startX: pt.x,
+          startY: pt.y,
+          centerX: wcx,
+          centerY: wcy,
+          anchorX: wcx,
+          anchorY: wcy,
+          initialDist: 1,
+          initialAngle: 0,
+          targetStrokeIds: nextIds,
+        };
+        isDraggingSelectionRef.current = { startX: pt.x, startY: pt.y };
+        activePointerIdRef.current = e.pointerId;
+        activePointerTypeRef.current = e.pointerType;
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // ignore
+        }
+        isDrawingRef.current = true;
+        return;
+      }
       return;
     }
 

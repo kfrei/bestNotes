@@ -849,6 +849,7 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
           );
         if (
           selBounds &&
+          !ctx.isLivePdfMode &&
           !isSelectedForceSimVector &&
           (!isDirectNodeTool || isShapeWithoutNodes(activeNodeTarget))
         ) {

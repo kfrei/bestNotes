@@ -9,9 +9,14 @@ import {
   GripVertical,
   Home,
   PanelLeftClose,
+  Play,
 } from 'lucide-react';
 import type { Notebook } from '../../../types/note';
 import { isShowcaseFolderPath, isShowcaseNotebook } from '../../../services/storage';
+import {
+  LIVE_PDF_LIBRARY_FOLDER_KEY,
+  isNotebookPublishedAsLivePdf,
+} from '../../livePdf/livePdfCloudService';
 
 export interface LibraryTreeFolderEntry {
   path: string;
@@ -33,6 +38,7 @@ export interface LibraryFolderTreeSidebarProps {
   folderMap: Map<string, LibraryTreeFolderEntry>;
   notebooks: Notebook[];
   currentFolderPath: string;
+  isLivePdfCollectionActive?: boolean;
   draggingLibraryNbId: string | null;
   dragOverFolderName: string | null;
   isDragCopyMode: boolean;
@@ -60,6 +66,7 @@ export const LibraryFolderTreeSidebar: React.FC<LibraryFolderTreeSidebarProps> =
   folderMap,
   notebooks,
   currentFolderPath,
+  isLivePdfCollectionActive = false,
   draggingLibraryNbId,
   dragOverFolderName,
   isDragCopyMode,
@@ -72,7 +79,6 @@ export const LibraryFolderTreeSidebar: React.FC<LibraryFolderTreeSidebarProps> =
   onThumbPointerEnter,
   onClearThumbHover,
 }) => {
-  void onSelectFolder;
   const [expandedPaths, setExpandedPaths] = useState<Set<string>>(() => new Set(['__ROOT__']));
 
   // Auto-expand ancestors of the currently opened folder so the user always sees where they are
@@ -168,14 +174,20 @@ export const LibraryFolderTreeSidebar: React.FC<LibraryFolderTreeSidebarProps> =
 
   const rootNotes = notesByFolder.get('') || [];
   const rootFolders = childrenByParent.get('') || [];
+  const livePdfNotes = useMemo(
+    () => notebooks.filter((nb) => isNotebookPublishedAsLivePdf(nb)),
+    [notebooks]
+  );
   const isRootExpanded = expandedPaths.has('__ROOT__');
-  const isRootActive = !currentFolderPath;
+  const isLivePdfExpanded = expandedPaths.has(LIVE_PDF_LIBRARY_FOLDER_KEY);
+  const isRootActive = !currentFolderPath && !isLivePdfCollectionActive;
   const isRootDropHover = dragOverFolderName === '__ROOT__' && Boolean(draggingLibraryNbId);
 
   const renderNoteRow = (nb: Notebook, depth: number) => {
     const spineColor = resolveNotebookSpineColor(nb);
     const isDraggingThis = draggingLibraryNbId === nb.id;
     const isLockedShowcase = isShowcaseNotebook(nb) && !isAdminUser;
+    const isLivePdf = isNotebookPublishedAsLivePdf(nb);
 
     return (
       <div
@@ -207,6 +219,11 @@ export const LibraryFolderTreeSidebar: React.FC<LibraryFolderTreeSidebarProps> =
           style={{ backgroundColor: spineColor }}
         />
         <span className="truncate flex-1 font-medium leading-tight">{nb.title}</span>
+        {isLivePdf && (
+          <span className="px-1 py-[1px] rounded-[4px] bg-emerald-600 text-white text-[8.5px] font-extrabold tracking-wide shrink-0">
+            LIVE
+          </span>
+        )}
         {!isLockedShowcase && (
           <GripVertical className="w-3.5 h-3.5 text-slate-300 group-hover:text-slate-500 shrink-0 transition-colors" />
         )}
@@ -392,6 +409,61 @@ export const LibraryFolderTreeSidebar: React.FC<LibraryFolderTreeSidebarProps> =
 
             {isRootExpanded && (
               <div className="mt-1 space-y-0.5">
+                {/* Smart Collection: Live PDF (Διαδραστικά Αρχεία Μαθητή) */}
+                {livePdfNotes.length > 0 && (
+                  <div>
+                    <div
+                      onClick={() =>
+                        onSelectFolder(
+                          isLivePdfCollectionActive ? null : LIVE_PDF_LIBRARY_FOLDER_KEY
+                        )
+                      }
+                      style={{ paddingLeft: '20px' }}
+                      className={`group flex items-center gap-1.5 pr-2 py-1.5 rounded-xl text-[12.5px] cursor-pointer transition-all select-none ${
+                        isLivePdfCollectionActive
+                          ? 'bg-emerald-600/14 text-emerald-900 font-bold ring-1 ring-emerald-600/30'
+                          : 'text-[#1b2a4a] hover:bg-emerald-50/80 font-semibold'
+                      }`}
+                      title="Συλλογή Live PDF: Προβολή όλων των διαδραστικών αρχείων με σύνδεσμο μαθητή"
+                    >
+                      <button
+                        type="button"
+                        data-no-card-drag="true"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleExpand(LIVE_PDF_LIBRARY_FOLDER_KEY);
+                        }}
+                        className="w-5 h-5 flex items-center justify-center rounded-md hover:bg-black/5 text-slate-500 shrink-0 transition-colors"
+                        aria-label={isLivePdfExpanded ? 'Σύμπτυξη Live PDF' : 'Ανάπτυξη Live PDF'}
+                      >
+                        {isLivePdfExpanded ? (
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                      <span className="inline-flex items-center justify-center w-4 h-4 rounded-[4px] bg-emerald-600 text-white shrink-0 shadow-2xs">
+                        <Play className="w-2.5 h-2.5 fill-current translate-x-[0.5px]" />
+                      </span>
+                      <span className="truncate flex-1 leading-tight">Live PDF</span>
+                      <span
+                        className={`text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded-md shrink-0 ${
+                          isLivePdfCollectionActive
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-emerald-100 text-emerald-800'
+                        }`}
+                      >
+                        {livePdfNotes.length}
+                      </span>
+                    </div>
+                    {isLivePdfExpanded && (
+                      <div className="mt-0.5 space-y-0.5">
+                        {livePdfNotes.map((nb) => renderNoteRow(nb, 2))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {rootFolders.map((entry) => renderFolderNode(entry, 1))}
                 {rootNotes.length > 0 && (
                   <div className="pt-1 mt-1 border-t border-[#dfd8cb]/60 space-y-0.5">

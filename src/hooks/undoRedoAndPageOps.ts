@@ -244,16 +244,17 @@ export function createUpdateActivePage(fnCtx: createUpdateActivePageCtx) {
   } = fnCtx;
 
   const updateActivePage = (updater: (prev: NotePage) => NotePage, recordUndo = true) => {
+      const isSandbox = Boolean(fnCtx.isLivePdfModeRef?.current);
       const liveNbId = activeNotebookLiveRef.current.id;
       const targetIdx = isDrawingRef.current
         ? (activeDrawingPageIndexRef.current ?? activePageIndexLiveRef.current)
         : activePageIndexLiveRef.current;
-      if (!userEditedInSessionRef.current.has(liveNbId)) {
+      if (!isSandbox && !userEditedInSessionRef.current.has(liveNbId)) {
         userEditedInSessionRef.current.add(liveNbId);
         markNotebookMetaDirty(liveNbId);
         saveUserEditedSessionIds(userEditedInSessionRef.current);
       }
-      const shouldRecordUndo = recordUndo && !suppressNextUndoRecordRef.current;
+      const shouldRecordUndo = !isSandbox && recordUndo && !suppressNextUndoRecordRef.current;
       suppressNextUndoRecordRef.current = false;
 
       // Compute synchronously against notebooksRef.current so pushUndoSnapshot & notebooksRef never race with React async batching!
@@ -273,12 +274,16 @@ export function createUpdateActivePage(fnCtx: createUpdateActivePageCtx) {
           return nb;
         }
         didChangeAny = true;
-        markNotebookPageDirty(nb.id, updatedPage.id);
+        if (!isSandbox) {
+          markNotebookPageDirty(nb.id, updatedPage.id);
+        }
         const newPages = [...nb.pages];
         newPages[safeIdx] = updatedPage;
         return {
           ...nb,
-          updatedAt: getMonotonicIsoTimestamp(nb.updatedAt, remoteUpdatedAtMapRef.current.get(nb.id)),
+          updatedAt: isSandbox
+            ? nb.updatedAt
+            : getMonotonicIsoTimestamp(nb.updatedAt, remoteUpdatedAtMapRef.current.get(nb.id)),
           pages: newPages,
         };
       });
@@ -303,8 +308,10 @@ export function createUpdateActivePage(fnCtx: createUpdateActivePageCtx) {
           simDragCommitRafRef.current = window.requestAnimationFrame(() => {
             simDragCommitRafRef.current = null;
             setNotebooks(notebooksRef.current);
-            setIsDirty(true);
-            setSyncStatus('dirty');
+            if (!isSandbox) {
+              setIsDirty(true);
+              setSyncStatus('dirty');
+            }
           });
         }
       } else {
@@ -313,8 +320,10 @@ export function createUpdateActivePage(fnCtx: createUpdateActivePageCtx) {
           simDragCommitRafRef.current = null;
         }
         setNotebooks(nextNotebooks);
-        setIsDirty(true);
-        setSyncStatus('dirty');
+        if (!isSandbox) {
+          setIsDirty(true);
+          setSyncStatus('dirty');
+        }
       }
     };
 
