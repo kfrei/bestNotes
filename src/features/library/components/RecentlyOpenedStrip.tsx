@@ -1,10 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { LayoutGrid, LayoutList } from 'lucide-react';
+import { ChevronDown, LayoutGrid, LayoutList } from 'lucide-react';
 import type { Notebook, NotePage } from '../../../types/note';
 import { LibraryNoteMiniThumb } from '../../../components/LibraryNoteMiniThumb';
 
 const RECENT_VIEW_MODE_KEY = 'bestnotes_recent_view_mode_v1';
+const RECENT_COLLAPSED_KEY = 'bestnotes_recent_collapsed_v1';
 type RecentViewMode = 'cards' | 'horizontal';
+
+function readSavedRecentCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(RECENT_COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 function readSavedRecentViewMode(): RecentViewMode {
   try {
@@ -72,6 +81,9 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
   const [recentViewMode, setRecentViewMode] = useState<RecentViewMode>(() =>
     typeof window !== 'undefined' ? readSavedRecentViewMode() : 'cards'
   );
+  const [isCollapsed, setIsCollapsed] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? readSavedRecentCollapsed() : false
+  );
   const [visibleCount, setVisibleCount] = useState<number>(() =>
     typeof window !== 'undefined'
       ? computeVisibleRecentCount(Math.max(320, window.innerWidth - 64))
@@ -88,6 +100,18 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
       const next: RecentViewMode = prev === 'cards' ? 'horizontal' : 'cards';
       try {
         window.localStorage.setItem(RECENT_VIEW_MODE_KEY, next);
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const toggleCollapsed = () => {
+    setIsCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(RECENT_COLLAPSED_KEY, next ? '1' : '0');
       } catch {
         // ignore storage errors
       }
@@ -131,13 +155,16 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
         aria-label="Φόρτωση πρόσφατων σημειώσεων"
         className="select-none pointer-events-none"
       >
-        <div className="inline-flex items-center gap-2 mb-3 h-[16.5px]">
+        <div className="inline-flex items-center gap-1.5 mb-3 h-[18px]">
+          <ChevronDown
+            className={`w-3.5 h-3.5 text-slate-400 ${isCollapsed ? '-rotate-90' : 'rotate-0'}`}
+          />
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 leading-none">
             Πρόσφατα Ανοιγμένα
           </span>
           <span className="h-2.5 w-2.5 rounded-sm bn-shimmer opacity-80" />
         </div>
-        {recentViewMode === 'horizontal' ? (
+        {isCollapsed ? null : recentViewMode === 'horizontal' ? (
           <div className="grid gap-3.5" style={horizGridStyle}>
             {Array.from({ length: visibleHorizontalCount }).map((_, idx) => (
               <div
@@ -186,24 +213,52 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
 
   return (
     <div ref={containerRef} className="bn-recent-fade-in">
-      <button
-        type="button"
-        onClick={toggleRecentViewMode}
-        className="group/hdr inline-flex items-center gap-1.5 mb-3 h-[16.5px] text-[11px] font-bold uppercase tracking-wider text-slate-500 hover:text-[#1b2a4a] transition cursor-pointer select-none focus:outline-none"
-        title={
-          recentViewMode === 'cards'
-            ? 'Πάτα για εναλλαγή σε οριζόντιες κάρτες'
-            : 'Πάτα για εναλλαγή σε κάθετες μικρογραφίες'
-        }
-      >
-        <span>Πρόσφατα Ανοιγμένα</span>
-        {recentViewMode === 'cards' ? (
-          <LayoutList className="w-3.5 h-3.5 text-slate-400 group-hover/hdr:text-[#234978] transition-colors" />
-        ) : (
-          <LayoutGrid className="w-3.5 h-3.5 text-slate-400 group-hover/hdr:text-[#234978] transition-colors" />
+      <div className="inline-flex items-center gap-2 h-[18px]">
+        <button
+          type="button"
+          onClick={toggleCollapsed}
+          className="group/hdr inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 hover:text-[#1b2a4a] transition cursor-pointer select-none focus:outline-none"
+          title={isCollapsed ? 'Άνοιγμα «Πρόσφατα Ανοιγμένα»' : 'Σύμπτυξη «Πρόσφατα Ανοιγμένα»'}
+          aria-expanded={!isCollapsed}
+        >
+          <ChevronDown
+            className={`w-3.5 h-3.5 text-slate-400 group-hover/hdr:text-slate-600 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              isCollapsed ? '-rotate-90' : 'rotate-0'
+            }`}
+          />
+          <span>Πρόσφατα Ανοιγμένα</span>
+        </button>
+        {!isCollapsed && (
+          <button
+            type="button"
+            onClick={toggleRecentViewMode}
+            className="p-0.5 rounded text-slate-400 hover:text-[#234978] transition cursor-pointer focus:outline-none"
+            title={
+              recentViewMode === 'cards'
+                ? 'Πάτα για εναλλαγή σε οριζόντιες κάρτες'
+                : 'Πάτα για εναλλαγή σε κάθετες μικρογραφίες'
+            }
+          >
+            {recentViewMode === 'cards' ? (
+              <LayoutList className="w-3.5 h-3.5" />
+            ) : (
+              <LayoutGrid className="w-3.5 h-3.5" />
+            )}
+          </button>
         )}
-      </button>
+      </div>
 
+      <div
+        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          isCollapsed ? 'grid-rows-[0fr] opacity-0 pointer-events-none' : 'grid-rows-[1fr] opacity-100'
+        }`}
+      >
+        <div className="overflow-hidden">
+          <div
+            className={`pt-3 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] origin-top ${
+              isCollapsed ? '-translate-y-2 scale-[0.985]' : 'translate-y-0 scale-100'
+            }`}
+          >
       {recentViewMode === 'horizontal' ? (
         <div className="grid gap-3.5" style={horizGridStyle}>
           {recentlyOpenedNotebooks.slice(0, visibleHorizontalCount).map((rNb) => {
@@ -330,6 +385,9 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
         })}
       </div>
       )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

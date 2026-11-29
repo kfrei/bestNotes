@@ -8,6 +8,7 @@ import type { PublicShowcaseMeta } from "../../services/storage";
 import { FolderEditModal, LibraryDeleteModal, RecentlyOpenedStrip } from "./";
 import { LibraryAmbientArcDial } from "../../components/LibraryAmbientArcDial";
 import { LibraryFolderTreeSidebar } from "./components/LibraryFolderTreeSidebar";
+import { TutorialVideosStrip } from "./components/TutorialVideosStrip";
 import { LibraryNoteMiniThumb } from "../../components/LibraryNoteMiniThumb";
 import { PageHeatSimsThumbCanvas } from "../../components/PageHeatSimsThumbCanvas";
 import { buildLibraryFilterChips, formatRecentRelativeLabel } from "../../utils/libraryUiHelpers";
@@ -2204,6 +2205,16 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                       </div>
                     )}
                   </div>
+
+                  {/* Collapsible Tutorial Videos Strip directly before Recently Opened (Home Screen) */}
+                  {currentFolderPath === '' &&
+                    !query &&
+                    !showLibraryFavoritesOnly &&
+                    effSubjectFilter === 'all' && (
+                      <TutorialVideosStrip
+                        onOpenTutorialVideo={(videoId) => openTutorialModal?.({ videoId })}
+                      />
+                    )}
 
                   {/* Recently Opened Strip on Home Screen (Larger Vertical Thumbnails for 1-Tap Resume) */}
                   <RecentlyOpenedStrip

@@ -13,9 +13,22 @@ export interface TutorialVideoEntry {
   sizeLabel: string;
   description: string;
   playerUrl: string;
+  thumbUrl: string;
 }
 
 export const TUTORIAL_VIDEOS_CATALOG: readonly TutorialVideoEntry[] = [
+  {
+    id: 'diafora-dynamikou',
+    title: 'Διαφορά Δυναμικού — Κύκλωμα, Φορά Ρεύματος & Σκιά',
+    shortTitle: 'Διαφορά Δυναμικού (Κύκλωμα)',
+    badge: 'Ηλεκτρικό Κύκλωμα',
+    durationLabel: '1:30',
+    sizeLabel: '~0,53 MB',
+    description:
+      'Τίτλος με διαβάθμιση χρώματος, κύκλωμα με μπαταρία & λαμπτήρα, πραγματική και συμβατική φορά ρεύματος και ανάγλυφη σκιά γραμμάτων.',
+    playerUrl: '/tutorial-videos/diafora-dynamikou/player.html?embed=1',
+    thumbUrl: '/tutorial-videos/diafora-dynamikou/thumb.jpg',
+  },
   {
     id: 'kyklos-nerou',
     title: 'Ο Κύκλος του Νερού — Επίπεδα Σελίδας (Layers)',
@@ -26,6 +39,7 @@ export const TUTORIAL_VIDEOS_CATALOG: readonly TutorialVideoEntry[] = [
     description:
       'Πώς τοποθετούμε εικόνες στο ένα επίπεδο, γράφουμε τίτλο και κείμενο με «Πένα» στο άλλο, και κρύβουμε ή κλειδώνουμε κάθε Layer ανεξάρτητα.',
     playerUrl: '/tutorial-videos/kyklos-nerou/player.html?embed=1',
+    thumbUrl: '/tutorial-videos/kyklos-nerou/thumb.jpg',
   },
   {
     id: 'nomos-hooke',
@@ -37,17 +51,7 @@ export const TUTORIAL_VIDEOS_CATALOG: readonly TutorialVideoEntry[] = [
     description:
       'Ζωντανή προσομοίωση ελατηρίων με μαγνητικά βαρίδια, μέτρηση επιμήκυνσης με χάρακα, αυτόματο διάγραμμα Fελ–Δl και αναγνώριση εξίσωσης.',
     playerUrl: '/tutorial-videos/nomos-hooke/player.html?embed=1',
-  },
-  {
-    id: 'diafora-dynamikou',
-    title: 'Διαφορά Δυναμικού — Κύκλωμα, Φορά Ρεύματος & Σκιά',
-    shortTitle: 'Διαφορά Δυναμικού (Κύκλωμα)',
-    badge: 'Ηλεκτρικό Κύκλωμα',
-    durationLabel: '1:30',
-    sizeLabel: '~0,53 MB',
-    description:
-      'Τίτλος με διαβάθμιση χρώματος, κύκλωμα με μπαταρία & λαμπτήρα, πραγματική και συμβατική φορά ρεύματος και ανάγλυφη σκιά γραμμάτων.',
-    playerUrl: '/tutorial-videos/diafora-dynamikou/player.html?embed=1',
+    thumbUrl: '/tutorial-videos/nomos-hooke/thumb.jpg',
   },
 ] as const;
 
