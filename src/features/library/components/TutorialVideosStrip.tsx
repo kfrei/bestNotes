@@ -229,7 +229,7 @@ export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
                     {/* Right metadata: 1) Blue category tag aligned with text, 2) Clean title, 3) Short explanation, 4) Duration */}
                     <div className="min-w-0 flex-1 flex flex-col justify-between self-stretch py-0.5">
                       <div>
-                        <span className="-ml-2 inline-flex items-center gap-1.5 max-w-[calc(100%+0.5rem)] truncate px-2 py-0.5 rounded-lg bg-indigo-50/90 text-[#234978] text-[10.5px] font-semibold leading-snug mb-1">
+                        <span className="-ml-1.5 inline-flex items-center gap-1.5 max-w-[calc(100%+0.375rem)] truncate px-1.5 py-[1.5px] rounded-[5px] bg-indigo-50/90 text-[#234978] text-[10.5px] font-semibold leading-snug mb-1">
                           <TutorialTopicIcon icon={video.topicIcon} className="w-3 h-3 shrink-0" />
                           <span className="truncate">{video.badge}</span>
                         </span>

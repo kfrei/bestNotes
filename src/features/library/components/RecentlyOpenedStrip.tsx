@@ -302,7 +302,7 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
                   title={`Άνοιγμα «${rNb.title}» (${fullFolderPath})`}
                 >
                   <div>
-                    <span className="-ml-2 inline-block max-w-[calc(100%+0.5rem)] break-words px-2 py-0.5 rounded-lg bg-indigo-50/90 text-[#234978] text-[10.5px] font-semibold leading-snug mb-1.5">
+                    <span className="-ml-1.5 inline-block max-w-[calc(100%+0.375rem)] break-words px-1.5 py-[1.5px] rounded-[5px] bg-indigo-50/90 text-[#234978] text-[10.5px] font-semibold leading-snug mb-1.5">
                       {fullFolderPath}
                     </span>
                     <p className="text-[13.5px] font-bold text-[#0f172a] group-hover:text-[#234978] line-clamp-2 leading-snug">
