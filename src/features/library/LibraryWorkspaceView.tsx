@@ -2792,7 +2792,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                 {!isLandscapeNb && nbCardTutorialVideo && (
                                   <VideoBookmarkBadge
                                     video={nbCardTutorialVideo}
-                                    className="absolute -top-[5px] left-4"
+                                    className="absolute -top-[6px] left-4"
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       openTutorialModal?.({
