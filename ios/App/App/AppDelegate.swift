@@ -270,6 +270,18 @@ class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilIntera
         }
     }
 
+    /// Editor open -> dedicated clean 16:9 page scene. Library/folders -> system mirrors the iPad.
+    private func setExternalDisplayAccessoryEnabled(_ enabled: Bool) {
+        if #available(iOS 27.0, *) {
+            registerExternalDisplayAccessoryIfNeeded()
+            guard let registration = externalDisplayAccessoryRegistration as? UISceneAccessoryRegistration else { return }
+            if registration.isEnabled != enabled {
+                registration.isEnabled = enabled
+                print("🟢 [ExplainBoards-HDMI] External clean page \(enabled ? "ENABLED (editor)" : "DISABLED -> mirroring library")")
+            }
+        }
+    }
+
     deinit {
         if messageHandlerRegistered {
             webView?.configuration.userContentController.removeScriptMessageHandler(forName: "explainboardsNative")
@@ -423,6 +435,9 @@ class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilIntera
             }
         case "hdmi-query":
             ExternalDisplayManager.shared.notifyMainOfHdmiStatus()
+        case "hdmi-accessory":
+            let enabled = body["enabled"] as? Bool ?? true
+            setExternalDisplayAccessoryEnabled(enabled)
         case "haptic":
             let style = body["style"] as? String ?? "light"
             switch style {

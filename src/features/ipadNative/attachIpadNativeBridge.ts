@@ -162,12 +162,27 @@ export function attachIpadNativeBridge(
   };
 
   (window as any).__bnNativeHdmiSend = sendNativeHdmiSync;
+  // Clean 16:9 page-only output only while a notebook is open in the Editor;
+  // in Library / folders the external display mirrors the iPad exactly.
+  const setHdmiViewMode = (mode: string) => {
+    try {
+      (window as any)?.webkit?.messageHandlers?.explainboardsNative?.postMessage({
+        type: 'hdmi-accessory',
+        enabled: mode === 'editor',
+      });
+    } catch {
+      // ignore
+    }
+  };
+  (window as any).__bnSetHdmiViewMode = setHdmiViewMode;
+  setHdmiViewMode(ctxRef.current.viewMode);
   window.addEventListener('explainboards:hdmi-status', onHdmiStatus);
   window.addEventListener('explainboards:hdmi-ready', onHdmiReady);
   queryNativeHdmiStatus();
 
   return () => {
     delete (window as any).__bnNativeHdmiSend;
+    delete (window as any).__bnSetHdmiViewMode;
     window.removeEventListener('explainboards:pencil-double-tap', onDoubleTap);
     window.removeEventListener('explainboards:pencil-squeeze', onSqueeze);
     window.removeEventListener('explainboards:hdmi-status', onHdmiStatus);

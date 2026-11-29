@@ -25,4 +25,8 @@ export function useIpadNativeBridge(params: UseIpadNativeBridgeParams): void {
       cleanup?.();
     };
   }, [params.isCleanProjectorMode]);
+
+  useEffect(() => {
+    (window as any).__bnSetHdmiViewMode?.(params.viewMode);
+  }, [params.viewMode]);
 }
