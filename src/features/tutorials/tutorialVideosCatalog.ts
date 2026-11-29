@@ -67,7 +67,7 @@ export const TUTORIAL_VIDEOS_CATALOG: readonly TutorialVideoEntry[] = [
     sizeLabel: '~0,56 MB',
     description:
       'Ζωντανή προσομοίωση ελατηρίων με μαγνητικά βαρίδια, μέτρηση επιμήκυνσης με χάρακα, αυτόματο διάγραμμα Fελ–Δl και αναγνώριση εξίσωσης.',
-    playerUrl: '/tutorial-videos/nomos-hooke/player.html?embed=1',
+    playerUrl: '/tutorial-videos/nomos-hooke/player.html?embed=1&v=2',
     thumbUrl: '/tutorial-videos/nomos-hooke/thumb.jpg',
     thumbWideUrl: '/tutorial-videos/nomos-hooke/thumb-wide.jpg?v=2',
   },

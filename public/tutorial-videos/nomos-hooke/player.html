@@ -3205,10 +3205,30 @@
         requestAnimationFrame(tick);
       }
 
-
-
-
-
+      (async () => {
+        await loadCustomPenFonts();
+        renderSceneAt(0);
+        lastFrameMs = performance.now();
+        requestAnimationFrame(tick);
+        try {
+          await initAudioEngine();
+          if (audioCtx && audioCtx.state === 'suspended') {
+            try { await audioCtx.resume(); } catch (_) {}
+          }
+          if (audioCtx && audioCtx.state === 'running') {
+            isPlaying = true;
+            syncPlayUi();
+            startAudioAt(0);
+          } else {
+            currentT = st(0, 0.85);
+            renderSceneAt(currentT);
+            unlockOverlay.classList.remove('hidden');
+          }
+        } catch (_) {
+          isPlaying = true;
+          syncPlayUi();
+        }
+      })();
 
       window.__ebTotalDur = TOTAL_DUR;
       window.__ebSeekForExport = async function(t) {
