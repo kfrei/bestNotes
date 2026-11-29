@@ -11,9 +11,9 @@ export interface ShowcaseTutorialFloatingPillProps {
 }
 
 /**
- * Non-intrusive Warm Liquid Glass floating pill shown in the bottom-right corner
- * of the Editor when a visitor opens a Showcase / video-linked notebook, allowing
- * 1-tap playback of how the note was created right inside the document.
+ * Non-intrusive Warm Liquid Glass floating pill shown in the top-left of the Editor
+ * workspace (directly below the "Pencil Only" button) when opening a Showcase /
+ * video-linked notebook, allowing 1-tap playback of how the note was created.
  */
 export const ShowcaseTutorialFloatingPill: React.FC<ShowcaseTutorialFloatingPillProps> = ({
   video,
@@ -29,7 +29,7 @@ export const ShowcaseTutorialFloatingPill: React.FC<ShowcaseTutorialFloatingPill
       data-ui-panel="true"
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
-      className="fixed bottom-4 right-4 z-40 flex items-center gap-1.5 pl-2 pr-1.5 py-1.5 rounded-2xl ipados-liquid-glass bg-[#fdfbf7]/94 backdrop-blur-2xl border border-white/90 shadow-[0_14px_34px_-6px_rgba(15,23,42,0.22),inset_0_1px_1px_rgba(255,255,255,0.95)] ring-1 ring-black/5 text-[#1b2a4a] select-none"
+      className="absolute top-2.5 left-4 z-30 max-w-[calc(100vw-2rem)] flex items-center gap-1.5 pl-1.5 pr-1 py-1 rounded-2xl ipados-liquid-glass bg-[#fdfbf7]/94 backdrop-blur-2xl border border-white/90 shadow-[0_12px_30px_-6px_rgba(15,23,42,0.18),inset_0_1px_1px_rgba(255,255,255,0.95)] ring-1 ring-black/5 text-[#1b2a4a] select-none"
     >
       <button
         type="button"
