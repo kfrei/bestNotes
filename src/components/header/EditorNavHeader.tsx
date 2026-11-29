@@ -1,7 +1,6 @@
 import React from "react";
 import { AUTH_FLAG_STORAGE_KEY, AUTH_UID_STORAGE_KEY, SHOWCASE_ID_PREFIX, UI_SESSION_STORAGE_KEY, USER_EDITED_SESSION_STORAGE_KEY, isShowcaseNotebook, saveLibraryShelfCache, saveNotebooksToLocalAndIdb } from "../../services/storage";
-import { ChevronLeft, ChevronRight, Cloud, Download, ExternalLink, Home, Link2, LogIn, LogOut, Play, Plus, Redo2, RefreshCw, Share2, ShieldCheck, SlidersHorizontal, Square, Undo2, User as UserIcon, X, ZoomIn, ZoomOut } from "lucide-react";
-import { buildShowcaseShareUrl, copyShareUrlToClipboard } from "../../features/share/deepLinkSharing";
+import { ChevronLeft, ChevronRight, Cloud, Download, ExternalLink, Globe, Home, LogIn, LogOut, Play, Plus, Redo2, RefreshCw, Share2, ShieldCheck, SlidersHorizontal, Square, Undo2, User as UserIcon, X, ZoomIn, ZoomOut } from "lucide-react";
 import { isNotebookPublishedAsLivePdf } from "../../features/livePdf/livePdfCloudService";
 import { loadFirebase } from "../../services/firebaseLazy";
 import { isExplainBoardsBrand } from "../../utils/brand";
@@ -55,7 +54,6 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
     enterStudentLivePdfView,
     getPageTopOffset,
     handleCreateNewNoteTab,
-    handlePublishAndCopyLivePdfLink,
     handleRedo,
     handleShareNotebookPdf,
     handleSyncFolderTreeToGoogleDrive,
@@ -72,7 +70,6 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
     isLivePdfMode,
     isLiveTvBroadcasting,
     isMultiPageSpreadEnabledRef,
-    isPublishingLivePdf,
     isTvReceiverMode,
     isTvReceiverModeRef,
     lastDrivePdfLink,
@@ -886,64 +883,28 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                 )}
               </div>
 
-              {/* Live PDF Student View Preview + 1-Click Shareable Student Link (?live=...) */}
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => enterStudentLivePdfView(activeNotebook)}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
-                    !canUseLiveBroadcast && !isShowcaseNotebook(activeNotebook)
-                      ? 'bg-[#263961]/55 text-sky-200/60 hover:bg-[#31487a]/75'
-                      : isNotebookPublishedAsLivePdf(activeNotebook)
-                      ? 'bg-[#263961] hover:bg-[#31487a] text-white ring-1 ring-emerald-400/50'
-                      : 'bg-[#263961] hover:bg-[#31487a] text-sky-200 hover:text-white'
+              {/* Live PDF Student View Preview & Link Publishing */}
+              <button
+                type="button"
+                onClick={() => enterStudentLivePdfView(activeNotebook)}
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                  !canUseLiveBroadcast && !isShowcaseNotebook(activeNotebook)
+                    ? 'bg-[#263961]/55 text-sky-200/60 hover:bg-[#31487a]/75'
+                    : isNotebookPublishedAsLivePdf(activeNotebook)
+                    ? 'bg-[#263961] hover:bg-[#31487a] text-white ring-1 ring-emerald-400/50'
+                    : 'bg-[#263961] hover:bg-[#31487a] text-sky-200 hover:text-white'
+                }`}
+                title="Προβολή Μαθητή (Live PDF): Δες ακριβώς ό,τι βλέπει ο μαθητής & πάρε το Link διαμοιρασμού (?live=...)"
+              >
+                <Globe
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    isNotebookPublishedAsLivePdf(activeNotebook)
+                      ? 'text-emerald-400'
+                      : 'text-sky-300/80'
                   }`}
-                  title="Προβολή Μαθητή (Live PDF): Δες ακριβώς ό,τι βλέπει ο μαθητής (ελατήρια, βαρίδια, διακόπτες, χάρακας — χωρίς εργαλεία επεξεργασίας & χωρίς αλλοίωση αρχείου)"
-                >
-                  {isNotebookPublishedAsLivePdf(activeNotebook) && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
-                  )}
-                  <span>Live PDF</span>
-                </button>
-
-                {(canUseLiveBroadcast || isShowcaseNotebook(activeNotebook)) && (
-                  <button
-                    type="button"
-                    disabled={isPublishingLivePdf}
-                    onClick={() => void handlePublishAndCopyLivePdfLink(activeNotebook)}
-                    className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[#263961] hover:bg-[#234978] disabled:opacity-60 text-[11px] font-semibold text-emerald-200 hover:text-white transition cursor-pointer"
-                    title={
-                      isNotebookPublishedAsLivePdf(activeNotebook)
-                        ? `Αντιγραφή & Ενημέρωση συνδέσμου Live PDF μαθητή για «${activeNotebook.title}» (?live=...)`
-                        : `Δημοσίευση & Αντιγραφή συνδέσμου Live PDF μαθητή για «${activeNotebook.title}» (?live=...)`
-                    }
-                  >
-                    <Link2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                    <span className="hidden xl:inline">Link Live</span>
-                  </button>
-                )}
-              </div>
-
-              {/* Direct 1-Click Share Link Button for Public Showcase Notebooks */}
-              {isShowcaseNotebook(activeNotebook) && (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const url = buildShowcaseShareUrl(activeNotebook);
-                    const ok = await copyShareUrlToClipboard(url);
-                    if (ok) {
-                      showToast(
-                        `🔗 Αντιγράφηκε ο σύνδεσμος της σημείωσης «${activeNotebook.title}» για αποστολή σε μαθητές!`
-                      );
-                    }
-                  }}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#263961] hover:bg-[#234978] text-[11px] font-semibold text-sky-100 hover:text-white transition cursor-pointer"
-                  title={`Αντιγραφή συνδέσμου σημείωσης «${activeNotebook.title}» για αποστολή σε μαθητές`}
-                >
-                  <Link2 className="w-3.5 h-3.5 text-sky-300" />
-                  <span className="hidden lg:inline">Σύνδεσμος</span>
-                </button>
-              )}
+                />
+                <span>Live PDF</span>
+              </button>
 
               {/* Classic Direct 1-Click Native PDF Share Button (AirDrop, Viber, Messenger, Goodnotes, Mail, Files) */}
               <button

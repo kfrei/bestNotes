@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Download,
   FileText,
+  Globe,
   Link2,
   Pause,
   Pencil,
@@ -89,7 +90,7 @@ export const StudentLivePdfHeader: React.FC<StudentLivePdfHeaderProps> = ({
             className="w-6 h-6 rounded-md object-cover shrink-0 border border-white/20"
           />
           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[5px] bg-emerald-600 text-white text-[10px] font-extrabold tracking-wider uppercase shrink-0 shadow-2xs">
-            <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+            <Globe className="w-3 h-3 shrink-0" />
             LIVE PDF
           </span>
           <h1 className="text-xs sm:text-sm font-bold text-white truncate max-w-[180px] sm:max-w-[340px]">
