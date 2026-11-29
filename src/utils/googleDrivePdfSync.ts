@@ -5315,43 +5315,22 @@ function tick(now) {
       );
 
       if (cSim.switchClosed) {
+        // Group all sub-strokes of each pictorial bulb (glass, filament, screw, leads) by groupId so each bulb renders ONE clean halo & rays!
+        const bulbGroups = new Map();
         simStrokes.forEach((s) => {
           if (s.shapeType === 'bulb' && s.points.length >= 2) {
-            let bMinX = Infinity, bMaxX = -Infinity, bMinY = Infinity, bMaxY = -Infinity;
-            s.points.forEach((p) => {
-              if (p.x < bMinX) bMinX = p.x;
-              if (p.x > bMaxX) bMaxX = p.x;
-              if (p.y < bMinY) bMinY = p.y;
-              if (p.y > bMaxY) bMaxY = p.y;
-            });
-            const bw = Math.max(20, bMaxX - bMinX);
-            const bh = Math.max(20, bMaxY - bMinY);
-            const cx = (bMinX + bMaxX) / 2;
-            const cy = bMinY + bh * 0.36;
-            const glowR = Math.max(24, Math.min(44, bw * 0.78));
-            const grad = ctx.createRadialGradient(cx, cy, glowR * 0.12, cx, cy, glowR);
-            grad.addColorStop(0, 'rgba(254, 240, 138, 0.65)');
-            grad.addColorStop(0.5, 'rgba(250, 204, 21, 0.32)');
-            grad.addColorStop(1, 'rgba(250, 204, 21, 0)');
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
-            ctx.fill();
-            // Crisp warm light rays around glass globe
-            ctx.save();
-            ctx.strokeStyle = 'rgba(245, 158, 11, 0.72)';
-            ctx.lineWidth = 2;
-            ctx.lineCap = 'round';
-            const innerR = bw * 0.48;
-            const outerR = innerR + 10;
-            for (let r = 0; r < 7; r++) {
-              const ang = -Math.PI * 0.92 + (r / 6) * (Math.PI * 0.84);
-              ctx.beginPath();
-              ctx.moveTo(cx + Math.cos(ang) * innerR, cy + Math.sin(ang) * innerR);
-              ctx.lineTo(cx + Math.cos(ang) * outerR, cy + Math.sin(ang) * outerR);
-              ctx.stroke();
+            const gKey = s.groupId || s.id;
+            let box = bulbGroups.get(gKey);
+            if (!box) {
+              box = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+              bulbGroups.set(gKey, box);
             }
-            ctx.restore();
+            s.points.forEach((p) => {
+              if (p.x < box.minX) box.minX = p.x;
+              if (p.x > box.maxX) box.maxX = p.x;
+              if (p.y < box.minY) box.minY = p.y;
+              if (p.y > box.maxY) box.maxY = p.y;
+            });
           } else if (cSim.showElectrons && s.shapeType === 'line' && s.points.length >= 2) {
             const p0 = s.points[0];
             const p1 = s.points[s.points.length - 1];
@@ -5373,6 +5352,39 @@ function tick(now) {
               ctx.stroke();
             }
           }
+        });
+
+        bulbGroups.forEach((box) => {
+          if (!Number.isFinite(box.minX)) return;
+          const bw = Math.max(24, box.maxX - box.minX);
+          const bh = Math.max(24, box.maxY - box.minY);
+          const cx = (box.minX + box.maxX) / 2;
+          const cy = box.minY + bh * 0.35;
+          const glassR = Math.max(16, Math.min(34, Math.min(bw, bh) * 0.36));
+          const glowR = glassR * 1.95;
+          const grad = ctx.createRadialGradient(cx, cy, glassR * 0.15, cx, cy, glowR);
+          grad.addColorStop(0, 'rgba(254, 240, 138, 0.72)');
+          grad.addColorStop(0.5, 'rgba(250, 204, 21, 0.32)');
+          grad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.save();
+          ctx.strokeStyle = 'rgba(245, 158, 11, 0.78)';
+          ctx.lineWidth = 2.2;
+          ctx.lineCap = 'round';
+          const innerR = glassR + 5;
+          const outerR = innerR + 11;
+          for (let r = 0; r < 7; r++) {
+            const ang = -Math.PI * 0.92 + (r / 6) * (Math.PI * 0.84);
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(ang) * innerR, cy + Math.sin(ang) * innerR);
+            ctx.lineTo(cx + Math.cos(ang) * outerR, cy + Math.sin(ang) * outerR);
+            ctx.stroke();
+          }
+          ctx.restore();
         });
       }
     });
