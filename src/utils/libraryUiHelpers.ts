@@ -247,12 +247,14 @@ export function resolveNotebookFilterCategories(nb: Notebook): {
 
 /**
  * Builds the active filter chips bar from notebooks in the current Library scope,
- * keeping only categories with at least `minCount` notes (default 3) and sorting
- * subjects first, followed by popular custom #tags.
+ * keeping only categories with at least `minCount` notes (default 3) and capping
+ * the bar to the top `maxChips` (default 10) most frequent tags — subjects first,
+ * followed by popular custom #tags.
  */
 export function buildLibraryFilterChips(
   notebooksInScope: Notebook[],
-  minCount = 3
+  minCount = 3,
+  maxChips = 10
 ): {
   chips: LibraryFilterChip[];
   noteChipKeys: Map<string, Set<string>>;
@@ -277,7 +279,10 @@ export function buildLibraryFilterChips(
   }
 
   const allChips = Array.from(chipCounts.values()).filter((c) => c.count >= minCount);
-  const subjects = allChips.filter((c) => c.isSubject).sort((a, b) => b.count - a.count);
+  const subjects = allChips
+    .filter((c) => c.isSubject)
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'el'))
+    .slice(0, maxChips);
 
   // Constraint: filter out any compound/longer tags that contain a shorter core tag already present
   const customRaw = allChips.filter((c) => !c.isSubject);
@@ -291,9 +296,10 @@ export function buildLibraryFilterChips(
     return !hasShorterBase;
   });
 
+  const remainingSlots = Math.max(0, maxChips - subjects.length);
   const custom = customFiltered
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'el'))
-    .slice(0, 6);
+    .slice(0, remainingSlots);
 
   return {
     chips: [...subjects, ...custom],
