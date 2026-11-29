@@ -470,8 +470,8 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                         className="absolute inset-0 w-full h-full object-fill pointer-events-none select-none"
                       />
                     )}
-                    {/* Word/Goodnotes Page Separator Header Badge + Quick Insert/Delete Page Actions (hidden in Lightweight PDF/Image Mode) */}
-                    {!isCleanProjectorMode && (
+                    {/* Word/Goodnotes Page Separator Header Badge + Quick Insert/Delete Page Actions (hidden in Lightweight PDF/Image Mode & Live PDF) */}
+                    {!isCleanProjectorMode && !isLivePdfMode && (
                       <div className="absolute -top-7 left-0 right-0 flex items-center justify-between px-1 select-none z-20">
                         <span
                           className={`text-xs font-bold transition-opacity duration-500 ${
