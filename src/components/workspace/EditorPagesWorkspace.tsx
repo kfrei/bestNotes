@@ -6,6 +6,7 @@ import { PageHeatSimsThumbCanvas } from "../PageHeatSimsThumbCanvas";
 import { syncVisiblePdfWindow, type PdfQualityMode } from "../../utils/lazyPdfAndDrive";
 import { computeVisiblePdfIndexWindow } from "../../utils/pdfVisibleRangeController";
 import { RulerOverlay } from "../canvas/RulerOverlay";
+import { PencilProArcPalette } from "../canvas/PencilProArcPalette";
 import { get3DExtrudeHandleAnchorAndPos, hasExtrude3D, is3DStudioShape } from "../../utils/extrude3DRenderer";
 import type { ShadingStyle3D } from "../../utils/extrude3DRenderer";
 import { computeFreehandKeyNodeIndices, convertPlainTextToMathLatex, splitAndCleanMathLatexLines } from "../../utils/geometryAndAlgorithms";
@@ -170,6 +171,7 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
     setSelectedTextId,
     setShowToolSubBar,
     setSqueezePalettePos,
+    setStrokeWidth,
     setSymmetricBezierHandles,
     setTextAlign,
     setTextBold,
@@ -183,6 +185,7 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
     staticCanvasRef,
     staticPageRenderCacheRef,
     strokeColor,
+    strokeWidth,
     suppressNextUndoRecordRef,
     suppressTrustedTextBarClickUntilRef,
     symmetricBezierHandles,
@@ -193,6 +196,7 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
     triggerPageControlsVisibility,
     updateActivePage,
     wakeSimCanvas,
+    widthSlots,
     workspaceRef,
     zoom,
     zoomRef,
@@ -4045,136 +4049,25 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                       </div>
                     )}
 
-                    {/* Floating Apple Pencil Squeeze Palette (opened via Apple Pencil Pro Hover Barrel Twist or 1-Finger Double-Tap on Empty Paper) */}
+                    {/* Warm Beige Liquid Glass Curved Arc Apple Pencil Pro Squeeze Palette */}
                     {isCurrentActive && squeezePalettePos && (
-                      <div
-                        data-ui-panel="true"
-                        onPointerDown={(ev) => ev.stopPropagation()}
-                        onMouseDown={(ev) => ev.stopPropagation()}
-                        style={{
-                          left: Math.max(150, Math.min(pW - 150, squeezePalettePos.x)),
-                          top: Math.max(70, Math.min(pH - 70, squeezePalettePos.y)),
-                          touchAction: 'manipulation',
-                        }}
-                        className="absolute z-50 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-2 px-3 py-2.5 rounded-2xl bg-[#1b2a4a]/95 backdrop-blur-md text-white shadow-2xl border border-sky-400/50 select-none"
-                      >
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setActiveTool('pen');
-                              setSqueezePalettePos(null);
-                            }}
-                            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                              activeTool === 'pen'
-                                ? 'bg-sky-500 text-white shadow'
-                                : 'bg-slate-800/80 text-slate-200 hover:bg-slate-700'
-                            }`}
-                            title="Πένα"
-                          >
-                            <Pen className="w-3.5 h-3.5" />
-                            <span>Πένα</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setActiveTool('eraser');
-                              setSqueezePalettePos(null);
-                            }}
-                            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                              activeTool === 'eraser'
-                                ? 'bg-rose-500 text-white shadow'
-                                : 'bg-slate-800/80 text-slate-200 hover:bg-slate-700'
-                            }`}
-                            title="Σβήστρα"
-                          >
-                            <Eraser className="w-3.5 h-3.5" />
-                            <span>Σβήστρα</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setActiveTool('highlighter');
-                              setSqueezePalettePos(null);
-                            }}
-                            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                              activeTool === 'highlighter'
-                                ? 'bg-amber-500 text-slate-950 shadow'
-                                : 'bg-slate-800/80 text-slate-200 hover:bg-slate-700'
-                            }`}
-                            title="Μαρκαδόρος"
-                          >
-                            <Highlighter className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setActiveTool('lasso');
-                              setSqueezePalettePos(null);
-                            }}
-                            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                              activeTool === 'lasso'
-                                ? 'bg-indigo-500 text-white shadow'
-                                : 'bg-slate-800/80 text-slate-200 hover:bg-slate-700'
-                            }`}
-                            title="Λάσο Επιλογής"
-                          >
-                            <Lasso className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setActiveTool('laser');
-                              setSqueezePalettePos(null);
-                            }}
-                            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                              activeTool === 'laser'
-                                ? 'bg-red-600 text-white shadow'
-                                : 'bg-slate-800/80 text-slate-200 hover:bg-slate-700'
-                            }`}
-                            title="Laser"
-                          >
-                            <Radio className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              handleUndo();
-                              setSqueezePalettePos(null);
-                            }}
-                            className="flex items-center justify-center p-1.5 rounded-xl bg-slate-800/80 text-slate-200 hover:bg-slate-700 transition cursor-pointer"
-                            title="Αναίρεση (Undo)"
-                          >
-                            <Undo2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setSqueezePalettePos(null)}
-                            className="flex items-center justify-center p-1 rounded-lg text-slate-400 hover:text-white transition cursor-pointer"
-                            title="Κλείσιμο"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                        <div className="flex items-center gap-2 pt-1 border-t border-slate-700/80 w-full justify-center">
-                          {(activeTool === 'highlighter' ? HIGHLIGHTER_COLOR_SLOTS : colorSlots).slice(0, 6).map((c: any) => (
-                            <button
-                              key={c}
-                              type="button"
-                              onClick={() => {
-                                applyColorToSelection(c);
-                                if (activeTool === 'eraser') setActiveTool('pen');
-                                setSqueezePalettePos(null);
-                              }}
-                              style={{ backgroundColor: c }}
-                              className={`w-5 h-5 rounded-full border-2 transition transform hover:scale-110 cursor-pointer ${
-                                strokeColor === c ? 'border-white scale-110 shadow' : 'border-slate-500/60'
-                              }`}
-                              title={`Χρώμα ${c}`}
-                            />
-                          ))}
-                        </div>
-                      </div>
+                      <PencilProArcPalette
+                        x={squeezePalettePos.x}
+                        y={squeezePalettePos.y}
+                        pageWidth={pW}
+                        pageHeight={pH}
+                        activeTool={activeTool}
+                        setActiveTool={setActiveTool}
+                        strokeColor={strokeColor}
+                        applyColorToSelection={applyColorToSelection}
+                        colorSlots={colorSlots}
+                        highlighterColorSlots={HIGHLIGHTER_COLOR_SLOTS}
+                        strokeWidth={strokeWidth}
+                        setStrokeWidth={setStrokeWidth}
+                        widthSlots={widthSlots}
+                        onUndo={handleUndo}
+                        onClose={() => setSqueezePalettePos(null)}
+                      />
                     )}
 
                     {/* Movable, Rotatable & Resizable Minimalist A4 Ruler (Memoized standalone component) */}
