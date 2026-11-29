@@ -95,10 +95,13 @@ export function useLiveTvSenderAndProjectorEffects(params: UseLiveTvSenderAndPro
     latestHdmiPayloadRef,
   } = params;
 
-  // BroadcastChannel HDMI sync when local receiver tab is open
+  // BroadcastChannel + Native iPadOS HDMI sync when local receiver is open
   useEffect(() => {
-    if (isCleanProjectorMode || !hasHdmiReceiverRef.current || !hdmiChannelRef.current) return;
-    hdmiChannelRef.current.postMessage(latestHdmiPayloadRef.current);
+    if (isCleanProjectorMode || !hasHdmiReceiverRef.current) return;
+    if (hdmiChannelRef.current) {
+      hdmiChannelRef.current.postMessage(latestHdmiPayloadRef.current);
+    }
+    (window as any).__bnNativeHdmiSend?.(latestHdmiPayloadRef.current);
   }, [
     isCleanProjectorMode,
     activeNotebook,
