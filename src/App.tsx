@@ -627,7 +627,7 @@ export default function App() {
   canUseGoogleDriveSyncRef.current = canUseGoogleDriveSync;
 
   const canUseLiveBroadcast = Boolean(
-    currentUser && activePlan && (activePlan.isUnlimited || activePlan.id !== 'free')
+    isAdminUser || (currentUser && activePlan && (activePlan.isUnlimited || activePlan.id !== 'free'))
   );
 
   const consumeAiQuotaOrOpenModal = useCallback(
@@ -3949,7 +3949,7 @@ export default function App() {
     } catch (err: any) {
       showToast(`❌ Σφάλμα εξαγωγής Live PDF: ${err?.message || 'Άγνωστο σφάλμα'}`);
     }
-  }, [activeNotebook, showToast]);
+  }, [activeNotebook, activePlan?.name, canUseLiveBroadcast, showToast]);
 
   const handleShareNotebookPdf = useCallback(
     (...args: Parameters<ReturnType<typeof createHandleShareNotebookPdf>>) =>
