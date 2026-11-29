@@ -17,10 +17,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import type { Notebook, NotePage } from '../../types/note';
-import {
-  buildLivePdfShareUrl,
-  isNotebookPublishedAsLivePdf,
-} from './livePdfCloudService';
+import { isNotebookPublishedAsLivePdf } from './livePdfCloudService';
 
 export interface StudentLivePdfHeaderProps {
   notebook: Notebook;
@@ -70,7 +67,6 @@ export const StudentLivePdfHeader: React.FC<StudentLivePdfHeaderProps> = ({
   onExitTeacherPreview,
 }) => {
   const isPublished = isNotebookPublishedAsLivePdf(notebook);
-  const liveShareUrl = isPublished ? buildLivePdfShareUrl(notebook) : '';
 
   return (
     <>
@@ -212,77 +208,63 @@ export const StudentLivePdfHeader: React.FC<StudentLivePdfHeaderProps> = ({
         <div
           data-ui-panel="true"
           style={{ zIndex: 100005 }}
-          className="fixed top-[54px] left-3.5 w-fit max-w-[min(370px,calc(100vw-1.75rem))] ipados-liquid-glass bg-[#fdfbf7]/95 backdrop-blur-2xl border border-[#dfd8cb] rounded-xl shadow-[0_14px_34px_-10px_rgba(27,42,74,0.22)] px-3 py-2 flex flex-col gap-1.5 text-[#1b2a4a]"
+          className="fixed top-[54px] left-3.5 max-w-[calc(100vw-1.75rem)] overflow-x-auto ipados-liquid-glass bg-[#fdfbf7]/95 backdrop-blur-2xl border border-[#dfd8cb] rounded-xl shadow-[0_14px_34px_-10px_rgba(27,42,74,0.22)] px-2.5 py-2 flex items-center gap-1.5 whitespace-nowrap text-[#1b2a4a]"
         >
-          {isPublished && liveShareUrl && (
-            <a
-              href={liveShareUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="block px-0.5 text-[11px] font-mono text-[#234978] hover:underline truncate select-all"
-              title="Άνοιγμα του συνδέσμου Live PDF σε νέα καρτέλα (όπως ακριβώς τον ανοίγει ο μαθητής)"
+          <button
+            type="button"
+            disabled={isPublishingLink}
+            onClick={onPublishAndCopyLink}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#234978] hover:bg-[#1b2a4a] disabled:opacity-60 text-white text-xs font-bold shadow-xs transition cursor-pointer shrink-0"
+            title="Δημοσίευση / Ενημέρωση Live PDF στο Cloud και αντιγραφή συνδέσμου μαθητή (?live=...)"
+          >
+            {isPublishingLink ? (
+              <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
+            ) : (
+              <Link2 className="w-3.5 h-3.5 text-sky-200 shrink-0" />
+            )}
+            <span>Αντιγραφή Link</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onDownloadLiveHtml}
+            className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#f3efe6] hover:bg-[#e8e2d5] border border-[#dfd8cb] text-[#1b2a4a] text-xs font-semibold transition cursor-pointer shrink-0"
+            title="Λήψη αυτόνομου διαδραστικού αρχείου .live.html για αποστολή χωρίς internet"
+          >
+            <Download className="w-3.5 h-3.5 text-[#234978]" />
+            <span>.html</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onDownloadClassicPdf}
+            className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#f3efe6] hover:bg-[#e8e2d5] border border-[#dfd8cb] text-[#1b2a4a] text-xs font-semibold transition cursor-pointer shrink-0"
+            title="Λήψη κλασικού στατικού αρχείου .pdf"
+          >
+            <FileText className="w-3.5 h-3.5 text-[#234978]" />
+            <span>.pdf</span>
+          </button>
+
+          {isPublished && onUnpublishLivePdf && !notebook.isShowcase && (
+            <button
+              type="button"
+              onClick={onUnpublishLivePdf}
+              className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#fdf6f6] hover:bg-[#fae8e8] border border-[#f3d4d4] text-[#b91c1c] text-xs font-semibold transition cursor-pointer shrink-0"
+              title="Κατάργηση του δημόσιου συνδέσμου Live PDF για αυτή τη σημείωση"
             >
-              {liveShareUrl}
-            </a>
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
           )}
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              disabled={isPublishingLink}
-              onClick={onPublishAndCopyLink}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#234978] hover:bg-[#1b2a4a] disabled:opacity-60 text-white text-xs font-bold shadow-xs transition cursor-pointer"
-              title="Δημοσίευση / Ενημέρωση Live PDF στο Cloud και αντιγραφή συνδέσμου μαθητή (?live=...)"
-            >
-              {isPublishingLink ? (
-                <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
-              ) : (
-                <Link2 className="w-3.5 h-3.5 text-sky-200 shrink-0" />
-              )}
-              <span>Αντιγραφή Link</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onDownloadLiveHtml}
-              className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#f3efe6] hover:bg-[#e8e2d5] border border-[#dfd8cb] text-[#1b2a4a] text-xs font-semibold transition cursor-pointer"
-              title="Λήψη αυτόνομου διαδραστικού αρχείου .live.html για αποστολή χωρίς internet"
-            >
-              <Download className="w-3.5 h-3.5 text-[#234978]" />
-              <span>.html</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onDownloadClassicPdf}
-              className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#f3efe6] hover:bg-[#e8e2d5] border border-[#dfd8cb] text-[#1b2a4a] text-xs font-semibold transition cursor-pointer"
-              title="Λήψη κλασικού στατικού αρχείου .pdf"
-            >
-              <FileText className="w-3.5 h-3.5 text-[#234978]" />
-              <span>.pdf</span>
-            </button>
-
-            {isPublished && onUnpublishLivePdf && !notebook.isShowcase && (
-              <button
-                type="button"
-                onClick={onUnpublishLivePdf}
-                className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#fdf6f6] hover:bg-[#fae8e8] border border-[#f3d4d4] text-[#b91c1c] text-xs font-semibold transition cursor-pointer"
-                title="Κατάργηση του δημόσιου συνδέσμου Live PDF για αυτή τη σημείωση"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={onExitTeacherPreview}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#efebe3] hover:bg-[#e2dcd0] border border-[#cfc6b4] text-[#1b2a4a] text-xs font-bold transition cursor-pointer"
-              title="Έξοδος από την Προβολή Μαθητή και επιστροφή στα εργαλεία επεξεργασίας"
-            >
-              <Pencil className="w-3.5 h-3.5 text-[#234978]" />
-              <span>Επιστροφή</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onExitTeacherPreview}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#efebe3] hover:bg-[#e2dcd0] border border-[#cfc6b4] text-[#1b2a4a] text-xs font-bold transition cursor-pointer shrink-0"
+            title="Έξοδος από την Προβολή Μαθητή και επιστροφή στα εργαλεία επεξεργασίας"
+          >
+            <Pencil className="w-3.5 h-3.5 text-[#234978]" />
+            <span>Επιστροφή</span>
+          </button>
         </div>
       )}
     </>
