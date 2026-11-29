@@ -71,20 +71,21 @@ export const StudentLivePdfHeader: React.FC<StudentLivePdfHeaderProps> = ({
       <header
         data-sticky-app-nav="true"
         style={{ touchAction: 'manipulation', zIndex: 100003 }}
-        className="bn-safe-top-header sticky top-0 w-full bg-[#1b2a4a] text-white border-b border-white/15 px-3 sm:px-4 py-2 flex items-center justify-between gap-2 shadow-sm shrink-0 overflow-x-auto"
+        className="bn-safe-top-header sticky top-0 w-full bg-[#1b2a4a] text-white border-b border-white/15 px-2.5 sm:px-4 py-1.5 sm:py-2 flex items-center justify-between gap-1.5 sm:gap-2 shadow-sm shrink-0 overflow-x-hidden"
       >
         {/* Left: ExplainBoards Brand + LIVE PDF Tag + Read-Only Title */}
-        <div className="flex items-center gap-2.5 min-w-0 shrink">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
           <img
             src="/explainboards-icon.png?v=1"
             alt="ExplainBoards"
-            className="w-6 h-6 rounded-md object-cover shrink-0 border border-white/20"
+            className="w-5 h-5 sm:w-6 sm:h-6 rounded-md object-cover shrink-0 border border-white/20"
           />
-          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[5px] bg-emerald-600 text-white text-[10px] font-extrabold tracking-wider uppercase shrink-0 shadow-2xs">
+          <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-[5px] bg-emerald-600 text-white text-[9.5px] sm:text-[10px] font-extrabold tracking-wider uppercase shrink-0 shadow-2xs">
             <Globe className="w-3 h-3 shrink-0" />
-            LIVE PDF
+            <span className="hidden xs:inline sm:inline">LIVE PDF</span>
+            <span className="xs:hidden sm:hidden">LIVE</span>
           </span>
-          <h1 className="text-xs sm:text-sm font-bold text-white truncate max-w-[180px] sm:max-w-[340px]">
+          <h1 className="text-xs sm:text-sm font-bold text-white truncate min-w-0">
             {notebook.title || 'Διαδραστικό Φύλλο'}
           </h1>
           <span className="hidden xl:inline text-[11px] text-sky-200/85 font-medium truncate">
@@ -93,13 +94,13 @@ export const StudentLivePdfHeader: React.FC<StudentLivePdfHeaderProps> = ({
         </div>
 
         {/* Right: Pure Student Interactive Controls (Zero Drawing/Destructive Tools!) */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           {/* Interactive Draggable Ruler Toggle (hidden on pure electrical circuit pages) */}
           {showRulerButton && (
             <button
               type="button"
               onClick={onToggleRuler}
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+              className={`flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 rulerVisible
                   ? 'bg-sky-600 text-white shadow-xs'
                   : 'bg-[#263961] hover:bg-[#31487a] text-sky-100 hover:text-white border border-white/15'
@@ -107,7 +108,7 @@ export const StudentLivePdfHeader: React.FC<StudentLivePdfHeaderProps> = ({
               title="Εμφάνιση / Απόκρυψη διαδραστικού Χάρακα μέτρησης (cm / mm)"
             >
               <Ruler className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden md:inline">Χάρακας</span>
+              <span className="hidden sm:inline">Χάρακας</span>
             </button>
           )}
 
@@ -175,7 +176,7 @@ export const StudentLivePdfHeader: React.FC<StudentLivePdfHeaderProps> = ({
         <div
           data-ui-panel="true"
           style={{ zIndex: 100005 }}
-          className="fixed top-[54px] left-3.5 max-w-[calc(100vw-1.75rem)] overflow-x-auto ipados-liquid-glass bg-[#fdfbf7]/95 backdrop-blur-2xl border border-[#dfd8cb] rounded-xl shadow-[0_14px_34px_-10px_rgba(27,42,74,0.22)] px-2.5 py-2 flex items-center gap-1.5 whitespace-nowrap text-[#1b2a4a]"
+          className="fixed top-[50px] sm:top-[54px] left-2 sm:left-3.5 max-w-[calc(100vw-1rem)] sm:max-w-[calc(100vw-1.75rem)] overflow-x-auto ipados-liquid-glass bg-[#fdfbf7]/95 backdrop-blur-2xl border border-[#dfd8cb] rounded-xl shadow-[0_14px_34px_-10px_rgba(27,42,74,0.22)] px-2 sm:px-2.5 py-1.5 sm:py-2 flex items-center gap-1.5 whitespace-nowrap text-[#1b2a4a]"
         >
           <button
             type="button"

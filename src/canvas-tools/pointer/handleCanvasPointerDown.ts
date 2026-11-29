@@ -433,12 +433,15 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
     //       1-Tap on "✓ Αποδοχή" check button, "✕" cancel button, or drag any of the 4 Corner Nodes (tl, tr, br, bl)!
     // 0-livepdf. Interactive Play/Stop & Switch Pills on Simulation Borders in Live PDF Mode
     if (isLivePdfMode && livePdfSimButtonsRef.current.length > 0) {
+      const curZ = Math.max(0.3, zoomRef?.current || 1);
+      const liveBtnPad =
+        e.pointerType === 'touch' && curZ < 0.75 ? Math.min(26, Math.round(11 / curZ)) : 4;
       for (const lBtn of livePdfSimButtonsRef.current) {
         if (
-          pt.x >= lBtn.x1 - 4 &&
-          pt.x <= lBtn.x2 + 4 &&
-          pt.y >= lBtn.y1 - 4 &&
-          pt.y <= lBtn.y2 + 4
+          pt.x >= lBtn.x1 - liveBtnPad &&
+          pt.x <= lBtn.x2 + liveBtnPad &&
+          pt.y >= lBtn.y1 - liveBtnPad &&
+          pt.y <= lBtn.y2 + liveBtnPad
         ) {
           e.preventDefault();
           if (lBtn.kind === 'circuit-play') {
@@ -1816,6 +1819,11 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
       );
       const isHookeLockedLivePdf = isHookeMultiSpringPage(targetPage);
       let hitLiveWeightStroke: StrokeObject | null = null;
+      const curWeightZ = Math.max(0.3, zoomRef?.current || 1);
+      const liveWeightHitTol =
+        e.pointerType === 'touch' && curWeightZ < 0.75
+          ? Math.min(28, Math.round(13 / curWeightZ))
+          : 12;
       for (let i = targetPage.strokes.length - 1; i >= 0; i--) {
         const s = targetPage.strokes[i];
         if (hiddenOrLockedLayerIds.has(s.layerId)) continue;
@@ -1825,7 +1833,7 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
         } else {
           if (s.shapeType !== 'hooked-weight' && s.shapeType !== 'spring-pointer') continue;
         }
-        if (isPointNearStroke(pt, s, 12, s.shapeType === 'hooked-weight')) {
+        if (isPointNearStroke(pt, s, liveWeightHitTol, s.shapeType === 'hooked-weight')) {
           hitLiveWeightStroke = s;
           break;
         }

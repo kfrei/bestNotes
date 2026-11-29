@@ -1027,6 +1027,34 @@ export function createIsClientPointOnSelectableOrLasso(fnCtx: createIsClientPoin
 
       if (springOverlayHitRef.current && ((showSimulationPanel && simActiveCategory === 'springs') || isLivePdfMode)) {
         const spHit = springOverlayHitRef.current;
+        // Mobile-friendly 1-finger tap on Hooke's Law Table rows/dots & "✓ Γραμμή" checkbox
+        if (spHit.hookeTableDotBtns && spHit.hookeTableDotBtns.length > 0) {
+          for (const dBtn of spHit.hookeTableDotBtns) {
+            if (Math.hypot(ptX - dBtn.x, ptY - dBtn.y) <= dBtn.r + 8) {
+              return true;
+            }
+            if (
+              dBtn.rowBox &&
+              ptX >= dBtn.rowBox.x1 - 4 &&
+              ptX <= dBtn.rowBox.x2 + 4 &&
+              ptY >= dBtn.rowBox.y1 - 2 &&
+              ptY <= dBtn.rowBox.y2 + 2
+            ) {
+              return true;
+            }
+          }
+        }
+        if (spHit.hookeDiagramLineCheckbox) {
+          const cb = spHit.hookeDiagramLineCheckbox;
+          if (
+            ptX >= cb.x - 8 &&
+            ptX <= cb.x + cb.width + 8 &&
+            ptY >= cb.y - 8 &&
+            ptY <= cb.y + cb.height + 8
+          ) {
+            return true;
+          }
+        }
         if (
           spHit.pauseBtnBox &&
           ptX >= spHit.pauseBtnBox.x1 - 6 &&
@@ -1163,26 +1191,33 @@ export function createIsClientPointOnSelectableOrLasso(fnCtx: createIsClientPoin
       }
 
       if (isLivePdfMode) {
+        const rect = canvas.getBoundingClientRect();
+        const approxScale =
+          rect.width > 0 ? rect.width / Math.max(1, canvas.width / CANVAS_DPR) : 1;
+        // Zoom-adaptive finger padding so tapping buttons/weights on mobile phones (zoom ~0.38) always hits cleanly!
+        const mobileBtnPad =
+          approxScale < 0.75 ? Math.min(26, Math.round(11 / Math.max(0.3, approxScale))) : 6;
         const liveBtns = fnCtx.livePdfSimButtonsRef?.current || [];
         for (const lBtn of liveBtns) {
           if (
-            ptX >= lBtn.x1 - 6 &&
-            ptX <= lBtn.x2 + 6 &&
-            ptY >= lBtn.y1 - 6 &&
-            ptY <= lBtn.y2 + 6
+            ptX >= lBtn.x1 - mobileBtnPad &&
+            ptX <= lBtn.x2 + mobileBtnPad &&
+            ptY >= lBtn.y1 - mobileBtnPad &&
+            ptY <= lBtn.y2 + mobileBtnPad
           ) {
             return true;
           }
         }
+        const weightPad =
+          approxScale < 0.75 ? Math.min(30, Math.round(14 / Math.max(0.3, approxScale))) : 18;
         for (let i = targetPageObj.strokes.length - 1; i >= 0; i--) {
           const st = targetPageObj.strokes[i];
           if (
             st.shapeType === 'switch-knob' ||
             st.shapeType === 'switch-blade' ||
-            st.shapeType === 'hooked-weight' ||
-            st.shapeType === 'spring-pointer'
+            st.shapeType === 'hooked-weight'
           ) {
-            if (isPointNearStroke({ x: ptX, y: ptY }, st, 18, st.shapeType === 'hooked-weight')) {
+            if (isPointNearStroke({ x: ptX, y: ptY }, st, weightPad, st.shapeType === 'hooked-weight')) {
               return true;
             }
           }

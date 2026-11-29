@@ -18,7 +18,15 @@ export interface UseLivePdfControllerParams {
   activePage: NotePage;
   activePageIndex: number;
   activePlanName: string;
+  applyPaperTransformDirect: (
+    nextZoom: number,
+    nextPanX: number,
+    nextPanY: number,
+    commitReact?: boolean,
+    forceBroadcast?: boolean
+  ) => void;
   canUseLiveBroadcast: boolean;
+  computeFitWidthZoom: (customPageWidth?: number, forceZeroMargin?: boolean) => number;
   currentUser: { uid: string; email?: string | null } | null;
   deviceIdRef: React.MutableRefObject<string>;
   hasLoadedShowcaseMeta: boolean;
@@ -71,7 +79,9 @@ export function useLivePdfController(params: UseLivePdfControllerParams) {
     activeNotebookLiveRef,
     activePage,
     activePlanName,
+    applyPaperTransformDirect,
     canUseLiveBroadcast,
+    computeFitWidthZoom,
     currentUser,
     deviceIdRef,
     hasLoadedShowcaseMeta,
@@ -286,6 +296,50 @@ export function useLivePdfController(params: UseLivePdfControllerParams) {
     setViewMode,
     showToast,
   ]);
+
+  // Responsive Auto Fit-to-Width when entering Live PDF (and on mobile resize / orientationchange)
+  useEffect(() => {
+    if (!isLivePdfMode) return;
+    const applyResponsiveFit = () => {
+      const vw = window.innerWidth || 1024;
+      const isNarrowViewport = vw < 768;
+      const rawFit = computeFitWidthZoom(undefined, isNarrowViewport);
+      // On phones/tablets fit 100% of page width cleanly; on wide desktop cap at comfortable reading zoom (1.25x)
+      const targetZ = isNarrowViewport
+        ? Math.max(0.25, Math.min(1.2, rawFit * 0.985))
+        : Math.max(0.45, Math.min(1.25, rawFit));
+      const topPad = isNarrowViewport ? 10 : 20;
+      applyPaperTransformDirect(targetZ, 0, Math.round(topPad * targetZ), true, true);
+    };
+
+    // Wait 2 frames (+ 220ms fallback for Suspense mount on cold ?live= load)
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(applyResponsiveFit);
+    });
+    const fallbackTimer = window.setTimeout(applyResponsiveFit, 220);
+
+    let resizeTimer = 0;
+    let lastWinW = window.innerWidth;
+    const handleViewportChange = () => {
+      // Ignore mobile browser URL-bar vertical-only height changes so scrolling never jumps zoom!
+      if (Math.abs((window.innerWidth || 0) - lastWinW) < 4) return;
+      lastWinW = window.innerWidth;
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(applyResponsiveFit, 120);
+    };
+    window.addEventListener('resize', handleViewportChange);
+    window.addEventListener('orientationchange', applyResponsiveFit);
+
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+      window.clearTimeout(fallbackTimer);
+      window.clearTimeout(resizeTimer);
+      window.removeEventListener('resize', handleViewportChange);
+      window.removeEventListener('orientationchange', applyResponsiveFit);
+    };
+  }, [isLivePdfMode, activeNotebook.id, computeFitWidthZoom, applyPaperTransformDirect]);
 
   const enterStudentLivePdfView = useCallback(
     (explicitNb?: Notebook) => {
