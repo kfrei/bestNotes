@@ -5288,7 +5288,7 @@ export default function App() {
         applyPaperTransformDirect,
         insertPageAtIndexRef,
         isCleanProjectorMode,
-        isLightweightDocMode,
+        isLightweightDocMode: isLightweightDocMode || isLivePdfMode,
         isMultiPageSpreadEnabledRef,
         isTvReceiverModeRef,
         outsidePanDragRef,
@@ -5304,6 +5304,7 @@ export default function App() {
       applyPaperTransformDirect,
       isCleanProjectorMode,
       isLightweightDocMode,
+      isLivePdfMode,
       getMultiPageSpreadCols,
     ]
   );

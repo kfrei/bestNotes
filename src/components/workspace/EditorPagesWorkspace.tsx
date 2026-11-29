@@ -480,7 +480,7 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                         >
                           Σελίδα {pageIdx + 1} από {activeNotebook.pages.length} — {pageObj.title}
                         </span>
-                        {!isLightweightDocMode && (
+                        {!isLightweightDocMode && !isLivePdfMode && (
                           <div
                             onPointerEnter={triggerPageControlsVisibility}
                             onPointerDown={triggerPageControlsVisibility}
@@ -533,8 +533,8 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                       </div>
                     )}
 
-                    {/* "+ Σελίδα Μετά" Button in the Bottom Space Below the Last Page — Hidden in Lightweight PDF/Image Mode */}
-                    {!isCleanProjectorMode && !isLightweightDocMode && pageIdx === activeNotebook.pages.length - 1 && (
+                    {/* "+ Σελίδα Μετά" Button in the Bottom Space Below the Last Page — Hidden in Lightweight PDF/Image Mode & Live PDF */}
+                    {!isCleanProjectorMode && !isLightweightDocMode && !isLivePdfMode && pageIdx === activeNotebook.pages.length - 1 && (
                       <div
                         onPointerEnter={triggerPageControlsVisibility}
                         onPointerDown={(e) => {
@@ -4187,7 +4187,7 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
               })}
 
               {/* GOODNOTES-STYLE MAGNETIC PULL-TO-ADD-PAGE PEEK BELOW LAST PAGE */}
-              {pullAddPageState?.side === 'bottom' && (() => {
+              {!isLivePdfMode && pullAddPageState?.side === 'bottom' && (() => {
                 const pct = Math.max(0, Math.min(100, pullAddPageState.progress || 0));
                 const isArmed = Boolean(pullAddPageState.armed);
                 const ringR = 15;
