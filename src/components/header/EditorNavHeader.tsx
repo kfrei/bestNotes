@@ -279,7 +279,7 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
               await fetch(window.location.href, { cache: 'reload' }).catch(() => {});
               window.location.reload();
             }}
-            className="flex items-center justify-center p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"
+            className="bn-pwa-refresh-btn flex items-center justify-center p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"
             title="Ανανέωση εφαρμογής & λήψη τελευταίων αλλαγών από το Cloud (ιδανικό για iPad Web App)"
           >
             <RefreshCw className="w-4 h-4 text-sky-300" />
