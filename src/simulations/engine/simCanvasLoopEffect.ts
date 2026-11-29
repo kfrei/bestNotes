@@ -6,6 +6,7 @@ import { markSimLoopStopped, recordSimFrameSample } from "../../utils/perfTeleme
 import { renderAtomSimOverlay } from "../modules/atoms/renderAtomOverlay";
 import { renderForceSimOverlay } from "../modules/forces/renderForceOverlay";
 import { isHookeGraphDotPulseActive, renderSpringSimOverlay } from "../modules/springs/renderSpringOverlay";
+import { isHookeMultiSpringPage } from "../../features/livePdf/hookeLivePdfLock";
 import type { AtomSimConfig, NotePage, Notebook } from "../../types/note";
 
 export interface runSimCanvasLoopEffectCtx {
@@ -1532,7 +1533,8 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
           };
 
           let curRightX = bx + bw - 10;
-          if (playKind !== 'circuit-play') {
+          const isHookeNoPlay = playKind === 'spring-play' && isHookeMultiSpringPage(activePage);
+          if (playKind !== 'circuit-play' && !isHookeNoPlay) {
             const playLabel = playing ? '⏸ Stop' : '▶ Play';
             const playW = ctx.measureText(playLabel).width + 18;
             curRightX -= playW;
@@ -1553,28 +1555,28 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
               simId,
             });
             curRightX -= 6;
-            if (playKind === 'spring-play') {
-              const resetLabel = '↺ Επαναφορά';
-              const resetW = ctx.measureText(resetLabel).width + 16;
-              curRightX -= resetW;
-              drawUniformLiveBtn(
-                curRightX,
-                resetW,
-                resetLabel,
-                '#f3efe6',
-                '#cfc6b4',
-                '#1b2a4a'
-              );
-              nextLiveBtns.push({
-                x1: curRightX,
-                y1: by - 13,
-                x2: curRightX + resetW,
-                y2: by + 11,
-                kind: 'spring-reset',
-                simId,
-              });
-              curRightX -= 6;
-            }
+          }
+          if (playKind === 'spring-play') {
+            const resetLabel = '↺ Επαναφορά';
+            const resetW = ctx.measureText(resetLabel).width + 16;
+            curRightX -= resetW;
+            drawUniformLiveBtn(
+              curRightX,
+              resetW,
+              resetLabel,
+              '#f3efe6',
+              '#cfc6b4',
+              '#1b2a4a'
+            );
+            nextLiveBtns.push({
+              x1: curRightX,
+              y1: by - 13,
+              x2: curRightX + resetW,
+              y2: by + 11,
+              kind: 'spring-reset',
+              simId,
+            });
+            curRightX -= 6;
           }
 
           if (typeof extraSwitchState === 'boolean') {

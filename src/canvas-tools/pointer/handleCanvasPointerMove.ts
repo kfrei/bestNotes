@@ -9,6 +9,7 @@ import {
 } from "../../simulations/modules/springs/springSupportGeometry";
 import { applyAngleArmMoveToStrokes, computeSnappedAngleArmPosition, getAngleGeometry } from "../../utils/interactiveAngleTool";
 import { computeFreehandKeyNodeIndices, computeInclinedPlaneBlockPoints, convertOpenStrokeToBezierSplinePoints, deformStrokeAtKeyNode, distance, isScribbleEraseGesture, recognizeAndSnapShape, recomputeAutoSmoothHandles, reverseBezierPointsExact, snapMagneticLassoPoint, tryMatchShadowCornerOnBox, tryMatchSphereEquatorOnCircle, weldFreehandEndpointsSmoothly } from "../../utils/geometryAndAlgorithms";
+import { getWeightHomeSpringId, isHookeMultiSpringPage } from "../../features/livePdf/hookeLivePdfLock";
 import type { Notebook } from "../../types/note";
 
 export interface createCanvasPointerMoveHandlerCtx {
@@ -4092,6 +4093,10 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
             const draggedDescendants = new Set(getWeightChainIds(activePage, draggedSt.id));
             const wasUnhookedInThisDrag = unhookingDragStrokeIdsRef.current.has(draggedSt.id);
             const hookSnapRadius = wasUnhookedInThisDrag ? 48 : 72;
+            const hookeHomeSpringId =
+              isLivePdfMode && isHookeMultiSpringPage(activePage)
+                ? getWeightHomeSpringId(activePage.id, draggedSt.id)
+                : null;
 
             for (const other of activePage.strokes) {
               if (
@@ -4101,6 +4106,9 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
                 continue;
               }
               if (other.shapeType === 'spring') {
+                if (hookeHomeSpringId && other.id !== hookeHomeSpringId) {
+                  continue;
+                }
                 const validSims = getValidSpringSims(activePage);
                 const existingSimOnSp = validSims.find(
                   (sm: any) => sm.eqSpringStrokeId === other.id
@@ -4208,6 +4216,9 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
                   (sm: any) => sm.massStrokeId === otherRootId
                 );
                 if (!attachedSimOnOther) continue;
+                if (hookeHomeSpringId && attachedSimOnOther.eqSpringStrokeId !== hookeHomeSpringId) {
+                  continue;
+                }
                 const otherChain = getWeightChainIds(activePage, otherRootId);
                 if (otherChain.includes(draggedSt.id)) continue;
                 let ux = 0;

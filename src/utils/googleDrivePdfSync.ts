@@ -5515,51 +5515,66 @@ function tick(now) {
         const bx = sMinX - 24 - Math.max(0, (bw - rawBw) / 2);
         const by = Math.max(20, sMinY - 22);
         const bh = Math.max(180, sMaxY - sMinY + 52);
+        const isHookeMulti = springStrokeCount > 1 || Boolean(st.hooke);
+        const springBtns = isHookeMulti
+          ? [
+              {
+                label: '↺ Επαναφορά',
+                active: false,
+                bg: '#f3efe6',
+                border: '#cfc6b4',
+                textColor: '#1b2a4a',
+                onClick: () => {
+                  st.springs.forEach((sp) => { sp.playing = false; sp.dispPx = 0; sp.velPx = 0; });
+                  if (st.hooke) {
+                    const initSet = new Set(st.hooke.initialPlotted || []);
+                    st.hooke.rows.forEach((r) => { r.plotted = initSet.has(r.weightsCount); });
+                    st.hooke.lineDrawn = Boolean(st.hooke.initialLineDrawn);
+                    st.hooke.pulseTarget = null;
+                  }
+                }
+              }
+            ]
+          : [
+              {
+                label: anySpringPlaying ? '⏸ Stop' : '▶ Play',
+                active: anySpringPlaying,
+                bg: anySpringPlaying ? '#234978' : '#f3efe6',
+                border: anySpringPlaying ? '#1b2a4a' : '#cfc6b4',
+                textColor: anySpringPlaying ? '#ffffff' : '#1b2a4a',
+                onClick: () => {
+                  if (anySpringPlaying) {
+                    st.springs.forEach((sp) => { sp.playing = false; sp.dispPx = 0; sp.velPx = 0; });
+                  } else {
+                    st.springs.forEach((sp) => {
+                      sp.playing = true;
+                      if (Math.abs(sp.dispPx) < 4) sp.dispPx = (sp.amplitudePx || 50) * 0.7;
+                    });
+                  }
+                }
+              },
+              {
+                label: '↺ Επαναφορά',
+                active: false,
+                bg: '#f3efe6',
+                border: '#cfc6b4',
+                textColor: '#1b2a4a',
+                onClick: () => {
+                  st.springs.forEach((sp) => { sp.playing = false; sp.dispPx = 0; sp.velPx = 0; });
+                }
+              }
+            ];
         drawSimBorderAndHeader(
           ctx,
           bx,
           by,
           bw,
           bh,
-          springStrokeCount > 1 ? '🌀 Νόμος Hooke' : '🌀 Ελατήριο',
+          isHookeMulti ? '🌀 Νόμος Hooke' : '🌀 Ελατήριο',
           globalPlaying && anySpringPlaying,
           st.springs[0],
           st.hitButtons,
-          [
-            {
-              label: anySpringPlaying ? '⏸ Stop' : '▶ Play',
-              active: anySpringPlaying,
-              bg: anySpringPlaying ? '#234978' : '#f3efe6',
-              border: anySpringPlaying ? '#1b2a4a' : '#cfc6b4',
-              textColor: anySpringPlaying ? '#ffffff' : '#1b2a4a',
-              onClick: () => {
-                if (anySpringPlaying) {
-                  st.springs.forEach((sp) => { sp.playing = false; sp.dispPx = 0; sp.velPx = 0; });
-                } else {
-                  st.springs.forEach((sp) => {
-                    sp.playing = true;
-                    if (Math.abs(sp.dispPx) < 4) sp.dispPx = (sp.amplitudePx || 50) * 0.7;
-                  });
-                }
-              }
-            },
-            {
-              label: '↺ Επαναφορά',
-              active: false,
-              bg: '#f3efe6',
-              border: '#cfc6b4',
-              textColor: '#1b2a4a',
-              onClick: () => {
-                st.springs.forEach((sp) => { sp.playing = false; sp.dispPx = 0; sp.velPx = 0; });
-                if (st.hooke) {
-                  const initSet = new Set(st.hooke.initialPlotted || []);
-                  st.hooke.rows.forEach((r) => { r.plotted = initSet.has(r.weightsCount); });
-                  st.hooke.lineDrawn = Boolean(st.hooke.initialLineDrawn);
-                  st.hooke.pulseTarget = null;
-                }
-              }
-            }
-          ],
+          springBtns,
           true
         );
       }

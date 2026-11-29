@@ -4,6 +4,7 @@ import { computeFreehandKeyNodeIndices, computeImageSobelEdgeMap, distance } fro
 import { findAngleVertexAtPoint, hitTestAngleArmHandle, isSameAngleEditor } from "../../utils/interactiveAngleTool";
 import { getActiveCircuitSim, toggleSwitchStrokeGroup } from "../../simulations";
 import { triggerHookeGraphDotPulse } from "../../simulations/modules/springs/renderSpringOverlay";
+import { isHookeMultiSpringPage } from "../../features/livePdf/hookeLivePdfLock";
 import { getNaturalOuterOrbitRadiusPx, normalizeCovalentAtomPositions } from "../../utils/periodicTableData";
 import type { NotePage, Notebook } from "../../types/note";
 
@@ -1523,6 +1524,9 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
         }
       }
 
+      // In Live PDF Hooke's Law mode, students CANNOT move/resize/close the table, diagram, or amplitude handles —
+      // only table row clicks (0B), "✓ Γραμμή" toggle (0C), weight hanging/unhooking, ruler, and Reset are allowed!
+      if (!(isLivePdfMode && isHookeMultiSpringPage(targetPage))) {
       // 1) Check Blue Square Amplitude Handles (□)
       for (const hPt of spHit.ampHandles) {
         if (Math.hypot(pt.x - hPt.x, pt.y - hPt.y) <= 24) {
@@ -1722,6 +1726,7 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
         renderStaticSceneRef.current();
         return;
       }
+      } // end if (!(isLivePdfMode && isHookeMultiSpringPage(targetPage)))
     }
 
     // 0a. Instant 1-Tap Circuit Switch Toggle on the Automatic Left Vertical Wire Switch (ONLY when Sim panel is open on Circuits or Live PDF)
@@ -1809,11 +1814,17 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
       const hiddenOrLockedLayerIds = new Set(
         targetPage.layers.filter((l) => !l.visible || l.locked).map((l) => l.id)
       );
+      const isHookeLockedLivePdf = isHookeMultiSpringPage(targetPage);
       let hitLiveWeightStroke: StrokeObject | null = null;
       for (let i = targetPage.strokes.length - 1; i >= 0; i--) {
         const s = targetPage.strokes[i];
         if (hiddenOrLockedLayerIds.has(s.layerId)) continue;
-        if (s.shapeType !== 'hooked-weight' && s.shapeType !== 'spring-pointer') continue;
+        if (isHookeLockedLivePdf) {
+          // Hooke's Law Live PDF: ONLY hanging/unhooking weights (`0,1 kg`) — never move arrows/pointers/lines!
+          if (s.shapeType !== 'hooked-weight') continue;
+        } else {
+          if (s.shapeType !== 'hooked-weight' && s.shapeType !== 'spring-pointer') continue;
+        }
         if (isPointNearStroke(pt, s, 12, s.shapeType === 'hooked-weight')) {
           hitLiveWeightStroke = s;
           break;

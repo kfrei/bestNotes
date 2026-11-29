@@ -10,6 +10,7 @@ import {
   publishNotebookToLivePdfCloud,
   unpublishNotebookFromLivePdfCloud,
 } from './livePdfCloudService';
+import { setLivePdfBaselineNotebookSnapshot } from './hookeLivePdfLock';
 
 export interface UseLivePdfControllerParams {
   activeNotebook: Notebook;
@@ -218,7 +219,9 @@ export function useLivePdfController(params: UseLivePdfControllerParams) {
         if (resolved) {
           hasResolvedInitialLiveLinkRef.current = true;
           const repaired = repairNotebookPagesAndMetrisiMazas(resolved).nb;
-          livePdfBaselineNotebookRef.current = structuredClone(repaired);
+          const baselineClone = structuredClone(repaired);
+          livePdfBaselineNotebookRef.current = baselineClone;
+          setLivePdfBaselineNotebookSnapshot(baselineClone);
           isExternalStudentViewerRef.current = true;
           setIsExternalStudentViewer(true);
           isLivePdfModeRef.current = true;
@@ -299,7 +302,9 @@ export function useLivePdfController(params: UseLivePdfControllerParams) {
         return;
       }
 
-      livePdfBaselineNotebookRef.current = structuredClone(targetNb);
+      const baselineClone = structuredClone(targetNb);
+      livePdfBaselineNotebookRef.current = baselineClone;
+      setLivePdfBaselineNotebookSnapshot(baselineClone);
       isExternalStudentViewerRef.current = false;
       setIsExternalStudentViewer(false);
       isLivePdfModeRef.current = true;
@@ -371,6 +376,7 @@ export function useLivePdfController(params: UseLivePdfControllerParams) {
   const exitTeacherLivePdfPreview = useCallback(() => {
     const baseline = livePdfBaselineNotebookRef.current;
     livePdfBaselineNotebookRef.current = null;
+    setLivePdfBaselineNotebookSnapshot(null);
 
     if (baseline) {
       const freshCopy = structuredClone(baseline);

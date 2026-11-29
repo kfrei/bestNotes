@@ -7,6 +7,7 @@ import { analyzeCircuitForSimulation, getCircuitComponentsWithTerminals, getSimE
 import { computeFreehandKeyNodeIndices, distance } from "../../utils/geometryAndAlgorithms";
 import { drawPaperBackground } from "./drawPaperBackground";
 import { getCachedGravityEngine } from "../../simulations/modules/gravity/lazyGravityEngine";
+import { computeHiddenHookeAnnotationIds, isHookeMultiSpringPage } from "../../features/livePdf/hookeLivePdfLock";
 
 export interface RenderStaticSceneContext {
   activeNotebook: Notebook;
@@ -485,6 +486,9 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
           .filter((sm) => sm.naturalSpringStrokeId && !sm.showNaturalSpring)
           .map((sm) => sm.naturalSpringStrokeId!)
       );
+      const hiddenHookeAnnotationIds = isHookeMultiSpringPage(pageObj)
+        ? computeHiddenHookeAnnotationIds(pageObj)
+        : null;
       const pageForceSims = getValidForceSims(pageObj);
       const activePageForceSim =
         pageForceSims.find((fs) => fs.id === pageObj.activeForceSimId) || pageForceSims[0] || null;
@@ -685,6 +689,10 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
               s.attachedToSpringId === activePageSpringSim.eqSpringStrokeId ||
               activeSpringChainSet.has(s.id))
           ) {
+            continue;
+          }
+          // In Live PDF Hooke's Law mode, hide l₁/l₂/l₃ & elongation lines for any spring whose weights were unhooked
+          if (hiddenHookeAnnotationIds?.has(s.id)) {
             continue;
           }
           // While simulation is running, hide static Fan & Meter Needle strokes for all running circuit simulations on the page!
