@@ -303,6 +303,18 @@ class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilIntera
         wv.customUserAgent = Self.safariIpadUserAgent
         wv.uiDelegate = self
 
+        // iPadOS 26+: remove the frosted white "scroll edge effect" blur under the status bar,
+        // so the status bar sits cleanly on our navy top bar (like GoodNotes).
+        if #available(iOS 26.0, *) {
+            wv.scrollView.topEdgeEffect.isHidden = true
+            wv.scrollView.leftEdgeEffect.isHidden = true
+            wv.scrollView.rightEdgeEffect.isHidden = true
+            wv.scrollView.bottomEdgeEffect.isHidden = true
+        }
+        let navy = UIColor(red: 27/255, green: 42/255, blue: 74/255, alpha: 1.0)
+        view.backgroundColor = navy
+        wv.underPageBackgroundColor = navy
+
         disableScribbleRecursively(in: wv)
 
         if !pencilInteractionInstalled {
