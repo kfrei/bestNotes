@@ -1350,18 +1350,14 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
             );
             return (
               <div className="relative z-30 h-0 w-full overflow-visible shrink-0 pointer-events-none">
-                <div
-                  data-sticky-app-nav="true"
-                  data-contextual-subbar="true"
-                  style={{ touchAction: 'manipulation' }}
-                  className={`absolute top-0 left-0 right-0 flex items-center justify-center flex-nowrap px-4 h-[46px] min-h-[46px] text-xs gap-2 transition-opacity duration-150 ${
-                    hasContextualSubBarContent
-                      ? 'pointer-events-auto opacity-100 bg-[#f1f3f6]/42 backdrop-blur-md backdrop-saturate-150'
-                      : 'pointer-events-none opacity-0'
-                  }`}
-                >
+                <div className="absolute top-0 left-0 right-0 flex items-center justify-center h-[46px] px-3 pointer-events-none">
                   {hasContextualSubBarContent && (
-                    <>
+                    <div
+                      data-sticky-app-nav="true"
+                      data-contextual-subbar="true"
+                      style={{ touchAction: 'manipulation' }}
+                      className="pointer-events-auto inline-flex items-center justify-center flex-nowrap gap-2 max-w-full px-2 h-[42px] rounded-xl bg-[#f1f3f6]/45 backdrop-blur-xl backdrop-saturate-150 border border-white/70 shadow-[0_8px_24px_-8px_rgba(15,23,42,0.14)] text-xs"
+                    >
                 {(activeTool === 'text' ||
                   selectedTextId !== null ||
                   editingTextId !== null ||
@@ -3654,7 +3650,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                     </button>
                   </div>
                 )}
-                  </>
+                    </div>
                   )}
                 </div>
               </div>
