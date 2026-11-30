@@ -140,16 +140,16 @@
 
       // Floating Circuit Simulation Panel geometry (top-right, authentic Liquid Glass)
       const SIMP = {
-        x: 932,
-        y: 96,
-        w: 326,
-        h: 242,
-        joinBtn: { x: 1044, y: 174 },     // "Ένωση"
-        compBtn: { x: 1172, y: 174 },     // "Ολοκλήρωση"
-        swBtn:   { x: 1095, y: 216 },     // "Διακόπτης: Ανοιχτός / Κλειστός"
-        realBtn: { x: 1020, y: 292 },     // "Πραγματική φορά"
-        convBtn: { x: 1170, y: 292 },     // "Συμβατική Φορά"
-        closeBtn:{ x: 1240, y: 116 },
+        x: 942,
+        y: 94,
+        w: 316,
+        h: 356,
+        joinBtn: { x: 1052, y: 280 },     // "Ένωση"
+        compBtn: { x: 1183, y: 280 },     // "Ολοκλήρωση"
+        swBtn:   { x: 1100, y: 316 },     // "Διακόπτης: Ανοιχτός / Κλειστός"
+        realBtn: { x: 1025, y: 422 },     // "Πραγματική φορά"
+        convBtn: { x: 1175, y: 422 },     // "Συμβατική Φορά"
+        closeBtn:{ x: 1242, y: 111 },
       };
 
       // Clean Aligned Circuit Geometry on Paper
@@ -1612,114 +1612,214 @@
         ctx.shadowColor = 'rgba(15, 23, 42, 0.16)';
         ctx.shadowBlur = 24;
         ctx.shadowOffsetY = 8;
-        ctx.fillStyle = 'rgba(253, 251, 247, 0.96)';
+        ctx.fillStyle = 'rgba(253, 251, 247, 0.97)';
         ctx.strokeStyle = '#dfd8cb';
-        ctx.lineWidth = 1.3;
+        ctx.lineWidth = 1.25;
         ctx.beginPath();
-        ctx.roundRect(px, py, pw, ph, 18);
+        ctx.roundRect(px, py, pw, ph, 16);
         ctx.fill();
         ctx.stroke();
         ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.shadowColor = 'transparent';
 
-        // Header
-        ctx.fillStyle = '#1b2a4a';
-        ctx.font = 'bold 12px system-ui, sans-serif';
+        // 1. Authentic SimulationHostPanel Header ("● Προσομοίωση ⠿" + "×")
+        ctx.fillStyle = '#234978';
+        ctx.beginPath();
+        ctx.arc(px + 18, py + 17, 3.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = 'bold 11.5px system-ui, sans-serif';
         ctx.textAlign = 'left';
-        ctx.textBaseline = 'alphabetic';
-        ctx.fillText('⚡ Προσομοίωση · Ηλεκτρικά Κυκλώματα', px + 14, py + 22);
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Προσομοίωση', px + 27, py + 17.5);
+        ctx.fillStyle = '#a8a29e';
+        ctx.font = 'bold 11px system-ui, sans-serif';
+        ctx.fillText('⠿', px + 108, py + 17.5);
+
         ctx.fillStyle = '#64748b';
         ctx.font = 'bold 14px system-ui, sans-serif';
         ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
         ctx.fillText('×', SIMP.closeBtn.x, SIMP.closeBtn.y);
 
-        // Active circuit badge
-        ctx.fillStyle = '#ecfdf5';
-        ctx.strokeStyle = '#6ee7b7';
+        ctx.strokeStyle = '#e8e2d6';
         ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.roundRect(px + 14, py + 32, pw - 28, 24, 8);
+        ctx.moveTo(px + 12, py + 31);
+        ctx.lineTo(px + pw - 12, py + 31);
+        ctx.stroke();
+
+        // 2. Authentic 6-Category Switcher Grid (Κυκλώματα [active] | Ελατήρια | Βαρύτητα / Δυνάμεις | Θερμότητα | Άτομο)
+        const catX = px + 12;
+        const catY = py + 38;
+        const catW = pw - 24;
+        const catH = 54;
+        ctx.fillStyle = 'rgba(239, 235, 227, 0.85)';
+        ctx.strokeStyle = '#e2dcd0';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(catX, catY, catW, catH, 10);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = '#047857';
-        ctx.font = 'bold 10.5px system-ui, sans-serif';
-        ctx.textAlign = 'left';
-        ctx.fillText('● Ενεργό: κύκλωμα1', px + 24, py + 44.5);
 
-        // Play button + "Ένωση" + "Ολοκλήρωση" row (matching CircuitControlPanel.tsx L295-337!)
-        ctx.fillStyle = switchClosed ? '#fdf6f6' : '#234978';
+        const cats = [
+          ['Κυκλώματα', 'Ελατήρια', 'Βαρύτητα'],
+          ['Δυνάμεις', 'Θερμότητα', 'Άτομο'],
+        ];
+        const cellW = (catW - 12) / 3;
+        const cellH = 22;
+        for (let r = 0; r < 2; r++) {
+          for (let c = 0; c < 3; c++) {
+            const bx = catX + 4 + c * (cellW + 2);
+            const by = catY + 4 + r * (cellH + 2);
+            const isAct = r === 0 && c === 0;
+            ctx.fillStyle = isAct ? '#234978' : 'rgba(253, 251, 247, 0.72)';
+            ctx.beginPath();
+            ctx.roundRect(bx, by, cellW, cellH, 7);
+            ctx.fill();
+            ctx.fillStyle = isAct ? '#ffffff' : '#475569';
+            ctx.font = isAct ? 'bold 9.5px system-ui, sans-serif' : '600 9.2px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(cats[r][c], bx + cellW / 2, by + cellH / 2 + 0.5);
+          }
+        }
+
+        // 3. Inner Liquid Card: "+ Νέο Κύκλωμα (κύκλωμα2)" + "ΕΝΕΡΓΟ ΚΥΚΛΩΜΑ: ● κύκλωμα1"
+        const cardX = px + 12;
+        const cardY = py + 100;
+        const cardW = pw - 24;
+        const cardH = 64;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+        ctx.strokeStyle = '#e5dfd4';
+        ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.roundRect(px + 14, py + 64, 30, 28, 8);
+        ctx.roundRect(cardX, cardY, cardW, cardH, 12);
         ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#efebe3';
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.beginPath();
+        ctx.roundRect(cardX + 8, cardY + 7, cardW - 16, 22, 7);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#234978';
+        ctx.font = 'bold 10px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('+ Νέο Κύκλωμα (κύκλωμα2)', cardX + cardW / 2, cardY + 18.5);
+
+        ctx.fillStyle = '#64748b';
+        ctx.font = 'bold 8.5px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('ΕΝΕΡΓΟ ΚΥΚΛΩΜΑ:', cardX + 10, cardY + 40);
+
+        ctx.fillStyle = '#ecfdf5';
+        ctx.strokeStyle = 'rgba(16, 185, 129, 0.55)';
+        ctx.beginPath();
+        ctx.roundRect(cardX + 10, cardY + 46, 92, 18, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = switchClosed ? '#16a34a' : '#dc2626';
+        ctx.beginPath();
+        ctx.arc(cardX + 20, cardY + 55, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#047857';
+        ctx.font = 'bold 10px system-ui, sans-serif';
+        ctx.fillText('κύκλωμα1', cardX + 28, cardY + 55.5);
+
+        // 4. Single-Row Controls: Play/Pause + "Ένωση" + "Ολοκλήρωση"
+        ctx.fillStyle = switchClosed ? '#fdf6f6' : '#234978';
+        ctx.strokeStyle = switchClosed ? '#f3d4d4' : '#234978';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(px + 12, SIMP.joinBtn.y - 14, 30, 28, 7);
+        ctx.fill();
+        ctx.stroke();
         ctx.fillStyle = switchClosed ? '#b91c1c' : '#ffffff';
         ctx.textAlign = 'center';
         ctx.font = 'bold 11px system-ui, sans-serif';
-        ctx.fillText(switchClosed ? '⏸' : '▶', px + 29, py + 78.5);
+        ctx.fillText(switchClosed ? '⏸' : '▶', px + 27, SIMP.joinBtn.y + 0.5);
 
-        // Ένωση button
-        ctx.fillStyle = aligned ? '#eff6ff' : '#ffffff';
+        ctx.fillStyle = aligned ? '#eff6ff' : '#fdfbf7';
         ctx.strokeStyle = aligned ? '#234978' : '#dfd8cb';
-        ctx.lineWidth = aligned ? 1.5 : 1.1;
+        ctx.lineWidth = aligned ? 1.4 : 1.1;
         ctx.beginPath();
-        ctx.roundRect(SIMP.joinBtn.x - 58, SIMP.joinBtn.y - 14, 116, 28, 8);
+        ctx.roundRect(SIMP.joinBtn.x - 62, SIMP.joinBtn.y - 14, 124, 28, 7);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = '#1b2a4a';
-        ctx.font = 'bold 11px system-ui, sans-serif';
+        ctx.fillStyle = '#2c3e50';
+        ctx.font = 'bold 10.5px system-ui, sans-serif';
         ctx.fillText('Ένωση', SIMP.joinBtn.x, SIMP.joinBtn.y + 0.5);
 
-        // Ολοκλήρωση button
-        ctx.fillStyle = completed ? '#eff6ff' : '#ffffff';
+        ctx.fillStyle = completed ? '#eff6ff' : '#fdfbf7';
         ctx.strokeStyle = completed ? '#234978' : '#dfd8cb';
-        ctx.lineWidth = completed ? 1.5 : 1.1;
+        ctx.lineWidth = completed ? 1.4 : 1.1;
         ctx.beginPath();
-        ctx.roundRect(SIMP.compBtn.x - 62, SIMP.compBtn.y - 14, 124, 28, 8);
+        ctx.roundRect(SIMP.compBtn.x - 63, SIMP.compBtn.y - 14, 126, 28, 7);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = '#1b2a4a';
+        ctx.fillStyle = '#2c3e50';
         ctx.fillText('Ολοκλήρωση', SIMP.compBtn.x, SIMP.compBtn.y + 0.5);
 
-        // Switch Toggle Pill ("Διακόπτης: Κλειστός / Ανοιχτός")
+        // 5. Switch Toggle Button ("● Διακόπτης: Ανοιχτός / Κλειστός")
         ctx.fillStyle = switchClosed ? '#f1f6f3' : '#fdf6f6';
-        ctx.strokeStyle = switchClosed ? '#86efac' : '#f3d4d4';
-        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = switchClosed ? '#c8dfd0' : '#f3d4d4';
+        ctx.lineWidth = 1.15;
         ctx.beginPath();
-        ctx.roundRect(px + 14, SIMP.swBtn.y - 14, pw - 28, 28, 8);
+        ctx.roundRect(px + 12, SIMP.swBtn.y - 13, pw - 24, 26, 7);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = switchClosed ? '#15803d' : '#b91c1c';
-        ctx.font = 'bold 10.8px system-ui, sans-serif';
+        ctx.font = 'bold 10.2px system-ui, sans-serif';
         ctx.fillText(
-          switchClosed ? '● Διακόπτης: Κλειστός (Ροή Ενεργή)' : '● Διακόπτης: Ανοιχτός',
+          switchClosed ? '● Διακόπτης: Κλειστός' : '● Διακόπτης: Ανοιχτός',
           SIMP.swBtn.x,
           SIMP.swBtn.y + 0.5
         );
 
-        // Flow Direction Header + 2 Buttons ("Πραγματική φορά" | "Συμβατική Φορά")
-        ctx.fillStyle = '#475569';
+        // 6. Real View Mode Row: "Σχήματα" (active) | "Σύμβολα"
+        const modeY = SIMP.swBtn.y + 34;
+        ctx.fillStyle = '#234978';
+        ctx.beginPath();
+        ctx.roundRect(px + 12, modeY - 13, (pw - 30) / 2, 26, 7);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
         ctx.font = 'bold 10.2px system-ui, sans-serif';
+        ctx.fillText('🔋 Σχήματα', px + 12 + (pw - 30) / 4, modeY + 0.5);
+
+        ctx.fillStyle = '#fdfbf7';
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.roundRect(px + 18 + (pw - 30) / 2, modeY - 13, (pw - 30) / 2, 26, 7);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#2c3e50';
+        ctx.fillText('⚡ Σύμβολα', px + 18 + (3 * (pw - 30)) / 4, modeY + 0.5);
+
+        // 7. Flow Direction Section ("Φορά Κίνησης:" -> "Πραγματική φορά" | "Συμβατική Φορά")
+        ctx.fillStyle = '#64748b';
+        ctx.font = 'bold 9.5px system-ui, sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText('⚡ Ηλεκτρόνια / Φορά Κίνησης:', px + 16, py + 166);
+        ctx.fillText('Φορά Κίνησης:', px + 14, SIMP.realBtn.y - 24);
 
         const isReal = flowDir === 'electrons';
-        // Real Electron Flow Button
         ctx.fillStyle = isReal ? '#234978' : '#fdfbf7';
         ctx.strokeStyle = isReal ? '#234978' : '#dfd8cb';
-        ctx.lineWidth = 1.2;
+        ctx.lineWidth = 1.15;
         ctx.beginPath();
-        ctx.roundRect(SIMP.realBtn.x - 70, SIMP.realBtn.y - 14, 140, 28, 8);
+        ctx.roundRect(SIMP.realBtn.x - 71, SIMP.realBtn.y - 13, 142, 26, 7);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = isReal ? '#ffffff' : '#475569';
-        ctx.font = 'bold 10.5px system-ui, sans-serif';
+        ctx.font = 'bold 10px system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('Πραγματική φορά', SIMP.realBtn.x, SIMP.realBtn.y + 0.5);
 
-        // Conventional Current Flow Button
         ctx.fillStyle = !isReal ? '#234978' : '#fdfbf7';
         ctx.strokeStyle = !isReal ? '#234978' : '#dfd8cb';
         ctx.beginPath();
-        ctx.roundRect(SIMP.convBtn.x - 70, SIMP.convBtn.y - 14, 140, 28, 8);
+        ctx.roundRect(SIMP.convBtn.x - 71, SIMP.convBtn.y - 13, 142, 26, 7);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = !isReal ? '#ffffff' : '#475569';
