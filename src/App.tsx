@@ -7861,7 +7861,7 @@ export default function App() {
             }}
             className={`relative flex-1 overflow-hidden bg-[#f1f3f6] flex justify-center items-start ${
               isClosingDocument ? 'bn-fast-fade-out' : 'bn-fast-fade-in'
-            } ${isCleanProjectorMode ? 'py-0' : 'py-2'} px-0 touch-none`}
+            } ${isCleanProjectorMode ? 'py-0' : isLivePdfMode ? 'py-2' : 'pt-[50px] pb-2'} px-0 touch-none`}
           >
             {isLoadingExternalLivePdf ? (
               <div className="self-center ipados-liquid-glass bg-[#fdfbf7]/95 border border-[#dfd8cb] rounded-xl px-6 py-4 shadow-md flex items-center gap-3 text-[#1b2a4a] text-sm font-bold">

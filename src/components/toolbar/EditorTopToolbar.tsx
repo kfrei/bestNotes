@@ -1349,14 +1349,19 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                 activeTool === 'eraser')
             );
             return (
-              <div
-                data-sticky-app-nav="true"
-                data-contextual-subbar="true"
-                style={{ touchAction: 'manipulation' }}
-                className="sticky top-0 z-30 flex items-center justify-center flex-nowrap px-4 h-[46px] min-h-[46px] bg-[#f1f3f6] text-xs gap-2 shrink-0"
-              >
-                {hasContextualSubBarContent && (
-                  <>
+              <div className="relative z-30 h-0 w-full overflow-visible shrink-0 pointer-events-none">
+                <div
+                  data-sticky-app-nav="true"
+                  data-contextual-subbar="true"
+                  style={{ touchAction: 'manipulation' }}
+                  className={`absolute top-0 left-0 right-0 flex items-center justify-center flex-nowrap px-4 h-[46px] min-h-[46px] text-xs gap-2 transition-opacity duration-150 ${
+                    hasContextualSubBarContent
+                      ? 'pointer-events-auto opacity-100 bg-[#f1f3f6]/42 backdrop-blur-md backdrop-saturate-150'
+                      : 'pointer-events-none opacity-0'
+                  }`}
+                >
+                  {hasContextualSubBarContent && (
+                    <>
                 {(activeTool === 'text' ||
                   selectedTextId !== null ||
                   editingTextId !== null ||
@@ -3650,7 +3655,8 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                   </div>
                 )}
                   </>
-                )}
+                  )}
+                </div>
               </div>
             );
           })()}
