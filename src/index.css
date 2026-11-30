@@ -420,7 +420,7 @@ html.bn-native-ipad[data-standalone-app='true'] body .bn-safe-top-header {
   zoom: 1.1;
 }
 
-/* Uniform 34px height across ALL contextual sub-bar buttons & pill capsules (Web + iPadOS) */
+/* Uniform 34px height + translucent Liquid Glass surface across ALL contextual sub-bar buttons & pill capsules (Web + iPadOS) */
 [data-contextual-subbar='true'] > div > button,
 [data-contextual-subbar='true'] > div > div:not([data-popover-panel]):not(.absolute) {
   height: 34px;
@@ -428,6 +428,14 @@ html.bn-native-ipad[data-standalone-app='true'] body .bn-safe-top-header {
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+}
+[data-contextual-subbar='true'] > div > button:not(.bg-\[\#234978\]):not(.bg-rose-100),
+[data-contextual-subbar='true'] > div > div:not([data-popover-panel]):not(.absolute).bg-\[\#ece7dc\],
+[data-contextual-subbar='true'] > div > div:not([data-popover-panel]):not(.absolute).bg-\[\#efebe3\] {
+  background-color: rgba(253, 251, 247, 0.74);
+  box-shadow: 0 2px 10px -2px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 [data-contextual-subbar='true'] > div > div:not([data-popover-panel]):not(.absolute) > button {
   height: 30px;
