@@ -1424,7 +1424,7 @@ export const geminiGenerateProxy = onCall(
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: bodyJson,
-            signal: AbortSignal.timeout(14_000),
+            signal: AbortSignal.timeout(7_500),
           }
         );
       } catch (err) {

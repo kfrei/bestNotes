@@ -219,6 +219,13 @@ function recordVisionHttpStatus(status: number, modelName?: string): void {
   } else if (status === 429) {
     currentCallSaw429 = true;
     if (modelName) markVisionModelQuotaExhausted(modelName);
+  } else if (status === 500 || status === 502 || status === 503 || status === 504) {
+    // Temporary upstream overload/timeout: skip this model for 3 minutes so OCR hits healthy models immediately
+    if (modelName) {
+      const clean = modelName.replace(/^models\//, '');
+      quotaExhaustedVisionModels.set(clean, Date.now() + 3 * 60 * 1000);
+      if (cachedWorkingVisionModel === clean) cachedWorkingVisionModel = null;
+    }
   } else if (status >= 200 && status < 300) {
     currentCallSaw200 = true;
   }
