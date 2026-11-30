@@ -1353,7 +1353,6 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                 <div className="absolute top-0 left-0 right-0 flex items-center justify-center h-[46px] px-3 pointer-events-none">
                   {hasContextualSubBarContent && (
                     <div
-                      data-sticky-app-nav="true"
                       data-contextual-subbar="true"
                       style={{ touchAction: 'manipulation' }}
                       className="pointer-events-auto inline-flex items-center justify-center flex-nowrap gap-2 max-w-full px-2 h-[42px] rounded-xl bg-[#f1f3f6]/45 backdrop-blur-xl backdrop-saturate-150 border border-white/70 shadow-[0_8px_24px_-8px_rgba(15,23,42,0.14)] text-xs"

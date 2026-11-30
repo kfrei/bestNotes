@@ -1575,7 +1575,7 @@ export function runAppEffect_16(fnCtx: Record<string, any> & {
 
     const handleNavTouchMove = (e: TouchEvent) => {
       const target = e.target as HTMLElement | null;
-      if (e.touches.length > 1 && target?.closest('[data-sticky-app-nav="true"]')) {
+      if (e.touches.length > 1 && target?.closest('[data-sticky-app-nav="true"], [data-contextual-subbar="true"]')) {
         if (e.cancelable) e.preventDefault();
       }
     };
