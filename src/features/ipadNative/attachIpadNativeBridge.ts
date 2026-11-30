@@ -38,7 +38,100 @@ export interface IpadNativeBridgeContext {
   setSimSpeedMultiplier: React.Dispatch<React.SetStateAction<number>>;
   setViewMode: React.Dispatch<React.SetStateAction<'landing' | 'editor' | 'library'>>;
   setIsLiveTvBroadcasting?: React.Dispatch<React.SetStateAction<boolean>>;
+  eraserSize?: 'small' | 'medium' | 'large';
+  eraserSubType?: string;
+  strokeColor?: string;
+  zoomRef?: React.MutableRefObject<number>;
   showToast: (msg: string) => void;
+}
+
+/**
+ * Apple Pencil hover preview (like GoodNotes): while the Pencil hovers just above the screen,
+ * show a tiny dot for pen/pencil/highlighter or a circle matching the eraser size.
+ * Pure DOM + transform updates (no React re-renders) to keep 120Hz drawing untouched.
+ */
+function attachPencilHoverPreview(
+  ctxRef: React.MutableRefObject<IpadNativeBridgeContext>
+): () => void {
+  const el = document.createElement('div');
+  el.setAttribute('aria-hidden', 'true');
+  el.style.cssText =
+    'position:fixed;left:0;top:0;pointer-events:none;z-index:99999;border-radius:9999px;' +
+    'display:none;will-change:transform;box-sizing:border-box;';
+  document.body.appendChild(el);
+
+  let hideTimer = 0;
+  let visible = false;
+
+  const hide = () => {
+    if (visible) {
+      el.style.display = 'none';
+      visible = false;
+    }
+  };
+
+  const eraserRadius = (p: IpadNativeBridgeContext) => {
+    const precision = p.eraserSubType === 'precision';
+    if (p.eraserSize === 'medium') return precision ? 13 : 18;
+    if (p.eraserSize === 'large') return precision ? 46 : 60;
+    return precision ? 6 : 10;
+  };
+
+  const onMove = (ev: PointerEvent) => {
+    if (ev.pointerType !== 'pen') return;
+    const p = ctxRef.current;
+    const target = ev.target as Element | null;
+    const overCanvas = Boolean(target && target.closest && target.closest('canvas'));
+    const tool = p.activeTool;
+    const isInkTool = tool === 'pen' || tool === 'pencil' || tool === 'highlighter';
+    const isEraser = tool === 'eraser';
+    // Only while hovering (Pencil not touching) over the page in the Editor
+    if (ev.buttons !== 0 || !overCanvas || p.viewMode !== 'editor' || (!isInkTool && !isEraser)) {
+      hide();
+      return;
+    }
+
+    const zoom = Math.max(0.2, p.zoomRef?.current || 1);
+    let size: number;
+    if (isEraser) {
+      size = Math.max(8, eraserRadius(p) * 2 * zoom);
+      el.style.background = 'rgba(148, 163, 184, 0.16)';
+      el.style.border = '1.5px solid rgba(71, 85, 105, 0.75)';
+    } else {
+      size = tool === 'highlighter' ? 6 : 3.5;
+      el.style.background = p.strokeColor || '#111827';
+      el.style.border = '0.5px solid rgba(255,255,255,0.85)';
+    }
+    el.style.width = `${size}px`;
+    el.style.height = `${size}px`;
+    el.style.transform = `translate3d(${ev.clientX - size / 2}px, ${ev.clientY - size / 2}px, 0)`;
+    if (!visible) {
+      el.style.display = 'block';
+      visible = true;
+    }
+
+    // Hover events stop when the Pencil moves away from the screen
+    window.clearTimeout(hideTimer);
+    hideTimer = window.setTimeout(hide, 180);
+  };
+
+  const onDownOrLeave = (ev: PointerEvent) => {
+    if (ev.pointerType === 'pen') hide();
+  };
+
+  window.addEventListener('pointermove', onMove, { passive: true, capture: true });
+  window.addEventListener('pointerdown', onDownOrLeave, { passive: true, capture: true });
+  window.addEventListener('pointerleave', onDownOrLeave, { passive: true, capture: true });
+  window.addEventListener('pointercancel', onDownOrLeave, { passive: true, capture: true });
+
+  return () => {
+    window.clearTimeout(hideTimer);
+    window.removeEventListener('pointermove', onMove, true);
+    window.removeEventListener('pointerdown', onDownOrLeave, true);
+    window.removeEventListener('pointerleave', onDownOrLeave, true);
+    window.removeEventListener('pointercancel', onDownOrLeave, true);
+    el.remove();
+  };
 }
 
 export function attachIpadNativeBridge(
@@ -176,6 +269,7 @@ export function attachIpadNativeBridge(
   };
   (window as any).__bnSetHdmiViewMode = setHdmiViewMode;
   setHdmiViewMode(ctxRef.current.viewMode);
+  const detachPencilHover = attachPencilHoverPreview(ctxRef);
   window.addEventListener('explainboards:hdmi-status', onHdmiStatus);
   window.addEventListener('explainboards:hdmi-ready', onHdmiReady);
   queryNativeHdmiStatus();
@@ -183,6 +277,7 @@ export function attachIpadNativeBridge(
   return () => {
     delete (window as any).__bnNativeHdmiSend;
     delete (window as any).__bnSetHdmiViewMode;
+    detachPencilHover();
     window.removeEventListener('explainboards:pencil-double-tap', onDoubleTap);
     window.removeEventListener('explainboards:pencil-squeeze', onSqueeze);
     window.removeEventListener('explainboards:hdmi-status', onHdmiStatus);
