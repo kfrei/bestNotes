@@ -1331,27 +1331,31 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
             </div>
           )}
 
-          {/* Contextual Sub-Bar (Appears for Shape, Text, Lasso Selection, or Eraser) */}
-          {!isCleanProjectorMode &&
-            !isLivePdfMode &&
-            !isMoveOnlyLassoSelection &&
-            (activeTool === 'shape' ||
-              activeTool === 'text' ||
-              (activeTool === 'lasso' && showAlignSubBar) ||
-              selectedTextId !== null ||
-              editingTextId !== null ||
-              (activeTool !== 'direct-node' &&
-                (selectedStrokeIds.length > 0 ||
-                  selectedLassoTextIds.length > 0 ||
-                  Boolean(selectedImgObj) ||
-                  Boolean(heatSim.activeHeatSim?.selectedObjectId || (heatSim.activeHeatSim?.selectedObjectIds && heatSim.activeHeatSim.selectedObjectIds.length > 0)))) ||
-              activeTool === 'eraser') &&
-            showToolSubBar && (
+          {/* Permanent Fixed-Height Contextual Sub-Bar Dock (h-[44px] — 0px vertical notebook jump on Web & iPadOS!) */}
+          {!isCleanProjectorMode && !isLivePdfMode && (() => {
+            const hasContextualSubBarContent = Boolean(
+              !isMoveOnlyLassoSelection &&
+              showToolSubBar &&
+              (activeTool === 'shape' ||
+                activeTool === 'text' ||
+                (activeTool === 'lasso' && showAlignSubBar) ||
+                selectedTextId !== null ||
+                editingTextId !== null ||
+                (activeTool !== 'direct-node' &&
+                  (selectedStrokeIds.length > 0 ||
+                    selectedLassoTextIds.length > 0 ||
+                    Boolean(selectedImgObj) ||
+                    Boolean(heatSim.activeHeatSim?.selectedObjectId || (heatSim.activeHeatSim?.selectedObjectIds && heatSim.activeHeatSim.selectedObjectIds.length > 0)))) ||
+                activeTool === 'eraser')
+            );
+            return (
               <div
                 data-sticky-app-nav="true"
                 style={{ touchAction: 'manipulation' }}
-                className="sticky top-0 z-30 flex items-center justify-center flex-wrap px-4 py-1 bg-[#f7f5f0]/95 border-b border-[#dfd8cb] text-xs gap-2 shrink-0"
+                className="sticky top-0 z-30 flex items-center justify-center flex-nowrap px-4 h-[44px] min-h-[44px] bg-[#f7f5f0]/95 border-b border-[#dfd8cb] text-xs gap-2 shrink-0"
               >
+                {hasContextualSubBarContent && (
+                  <>
                 {(activeTool === 'text' ||
                   selectedTextId !== null ||
                   editingTextId !== null ||
@@ -1626,7 +1630,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                           }
                           applyBold(!currentBold);
                         }}
-                        className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
+                        className={`h-8 px-2.5 rounded-lg font-semibold transition cursor-pointer inline-flex items-center justify-center shrink-0 ${
                           currentBold
                             ? 'bg-[#234978] text-white shadow-xs'
                             : 'bg-[#fdfbf7] text-[#2c3e50] border border-[#dfd8cb] hover:bg-[#ece7dc]'
@@ -1677,7 +1681,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                           }
                           applyShadow(!currentShadow);
                         }}
-                        className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer flex items-center gap-1 ${
+                        className={`h-8 px-2.5 rounded-lg font-semibold transition cursor-pointer inline-flex items-center justify-center gap-1 shrink-0 ${
                           currentShadow
                             ? 'bg-[#234978] text-white shadow-xs'
                             : 'bg-[#fdfbf7] text-[#2c3e50] border border-[#dfd8cb] hover:bg-[#ece7dc]'
@@ -2512,7 +2516,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                               }
                             }}
                             title={sp.title}
-                            className={`shrink-0 flex items-center justify-center px-2.5 py-1.5 rounded-xl border transition cursor-pointer ${
+                            className={`shrink-0 flex items-center justify-center h-8 min-w-[38px] px-2 rounded-lg border transition cursor-pointer ${
                               isSelected
                                 ? 'bg-[#efebe3] border-[#234978] ring-2 ring-[#234978]/25 shadow-xs'
                                 : isSim
@@ -2540,7 +2544,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                         setEraserSubType('stroke');
                         setShowPixelSizeDropdown(false);
                       }}
-                      className={`flex items-center gap-1.5 px-3 py-1 rounded-lg font-semibold transition cursor-pointer ${
+                      className={`h-8 flex items-center gap-1.5 px-3 rounded-lg font-semibold transition cursor-pointer shrink-0 ${
                         eraserSubType === 'stroke'
                           ? 'bg-[#234978] text-white shadow-xs'
                           : 'bg-[#fdfbf7] border border-[#dfd8cb] text-[#2c3e50] hover:bg-[#ece7dc]'
@@ -2558,7 +2562,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                           setEraserSubType('precision');
                           setShowPixelSizeDropdown((prev: any) => !prev);
                         }}
-                        className={`flex items-center gap-1.5 px-3 py-1 rounded-lg font-semibold transition cursor-pointer ${
+                        className={`h-8 flex items-center gap-1.5 px-3 rounded-lg font-semibold transition cursor-pointer shrink-0 ${
                           eraserSubType === 'precision'
                             ? 'bg-[#234978] text-white shadow-xs'
                             : 'bg-[#fdfbf7] border border-[#dfd8cb] text-[#2c3e50] hover:bg-[#ece7dc]'
@@ -3624,7 +3628,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                           ),
                         }));
                       }}
-                      className="p-1.5 rounded-full bg-[#fdfbf7] hover:bg-[#ece7dc] border border-[#dfd8cb] text-[#2c3e50] cursor-pointer transition"
+                      className="h-8 w-8 rounded-lg bg-[#fdfbf7] hover:bg-[#ece7dc] border border-[#dfd8cb] text-[#2c3e50] flex items-center justify-center cursor-pointer transition shrink-0"
                       title="Επαναφορά εικόνας"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
@@ -3637,15 +3641,18 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                         }));
                         setSelectedImageId(null);
                       }}
-                      className="p-1 rounded-full bg-rose-100 text-rose-700 cursor-pointer"
+                      className="h-8 w-8 rounded-lg bg-rose-100 hover:bg-rose-200 border border-rose-200 text-rose-700 flex items-center justify-center cursor-pointer transition shrink-0"
                       title="Διαγραφή εικόνας"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 )}
+                  </>
+                )}
               </div>
-            )}
+            );
+          })()}
     </>
   );
 };
