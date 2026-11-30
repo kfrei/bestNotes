@@ -6928,6 +6928,10 @@ export default function App() {
     pageWidth,
     pageHeight,
     setIsLiveTvBroadcasting,
+    eraserSize,
+    eraserSubType,
+    strokeColor,
+    zoomRef,
     showToast,
   });
 
