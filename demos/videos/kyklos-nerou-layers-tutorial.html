@@ -133,8 +133,8 @@
 
       // Portrait A4-proportioned cream grid worksheet matching user's screenshot
       const PAPER = { x: 196, y: 98, w: 868, h: 806, grid: 20 };
-      const LEFT_PILL = { x: 176, y: 40, w: 540, h: 38 };
-      const RIGHT_PILL = { x: 902, y: 40, w: 368, h: 38 };
+      const LEFT_PILL = { x: 162, y: 40, w: 584, h: 38 };
+      const RIGHT_PILL = { x: 786, y: 40, w: 460, h: 38 };
 
       // Floating Layers Panel geometry (top-right, authentic Liquid Glass)
       const LPANEL = {
@@ -143,8 +143,6 @@
         w: 318,
         plusBtn: { x: 1196, y: 118 },
         closeBtn: { x: 1244, y: 118 },
-        // When only 1 layer exists: Layer 1 row center Y = 172
-        // When 2 layers exist: Layer 2 (top) row center Y = 172, Layer 1 (bottom) row center Y = 228
         rowTopY: 172,
         rowBotY: 228,
         lockX: 1194,
@@ -152,30 +150,30 @@
       };
 
       const TOOLS = [
-        { id: 'pen', x: 196, label: 'Μολύβι' },
-        { id: 'eraser', x: 226, label: 'Σβήστρα' },
-        { id: 'highlighter', x: 256, label: 'Μαρκαδόρος' },
-        { id: 'shape', x: 286, label: 'Σχήματα' },
-        { id: 'text', x: 316, label: 'Κείμενο' },
-        { id: 'crop', x: 346, label: 'Πλαίσιο' },
-        { id: 'lasso', x: 376, label: 'Ελεύθερο Λάσο' },
-        { id: 'tape', x: 406, label: 'Μαγνήτης' },
-        { id: 'math', x: 436, label: 'Εξίσωση' },
-        { id: 'mic', x: 466, label: 'Ήχος' },
-        { id: 'upload', x: 500, label: 'Εισαγωγή' },
-        { id: 'page', x: 528, label: 'Σελίδες' },
-        { id: 'library', x: 556, label: 'Βιβλιοθήκη Σκίτσων' },
-        { id: 'ruler', x: 594, label: 'Χάρακας' },
-        { id: 'calc', x: 624, label: 'Εργαλεία' },
-        { id: 'layers', x: 652, label: 'Επίπεδα (Layers)' },
+        { id: 'pen', x: 184, label: 'Μολύβι' },
+        { id: 'eraser', x: 213, label: 'Σβήστρα' },
+        { id: 'highlighter', x: 242, label: 'Μαρκαδόρος' },
+        { id: 'shape', x: 271, label: 'Σχήματα & Αντικείμενα' },
+        { id: 'text', x: 300, label: 'Κείμενο' },
+        { id: 'rectSelect', x: 329, label: 'Ορθογώνια Επιλογή' },
+        { id: 'lasso', x: 358, label: 'Ελεύθερο Λάσο' },
+        { id: 'nodes', x: 387, label: 'Επεξεργασία Κόμβων' },
+        { id: 'connectors', x: 416, label: 'Συνδέσεις' },
+        { id: 'laser', x: 445, label: 'Λέιζερ' },
+        { id: 'export', x: 484, label: 'Εξαγωγή' },
+        { id: 'paste', x: 513, label: 'Επικόλληση' },
+        { id: 'image', x: 542, label: 'Βιβλιοθήκη Σκίτσων / Εικόνα' },
+        { id: 'ruler', x: 571, label: 'Χάρακας' },
+        { id: 'calc', x: 600, label: 'Υπολογιστής' },
+        { id: 'layers', x: 629, label: 'Επίπεδα (Layers)' },
       ];
 
       const SWATCHES = [
-        { id: 'black', x: 1112, color: '#1e293b' },
-        { id: 'red', x: 1138, color: '#b91c1c' },
-        { id: 'blue', x: 1164, color: '#2563eb' },
-        { id: 'green', x: 1190, color: '#16a34a' },
-        { id: 'purple', x: 1216, color: '#9333ea' },
+        { id: 'black', x: 982, color: '#1e293b' },
+        { id: 'red', x: 1004, color: '#e14141' },
+        { id: 'blue', x: 1026, color: '#3b78f6' },
+        { id: 'green', x: 1048, color: '#22a559' },
+        { id: 'purple', x: 1070, color: '#9b51e0' },
       ];
 
       const clamp01 = (v) => Math.max(0, Math.min(1, v));
@@ -276,10 +274,10 @@
       // =========================================================================
       const INTERACTION_EVENTS = [
         // Scene 1: Open Layers panel from toolbar
-        { t: st(0, 0.24), x: 652, y: 59,  kind: 'click', badge: '📑 Επίπεδα Σελίδας (Layers)', badgePos: 'below' },
+        { t: st(0, 0.24), x: 629, y: 59,  kind: 'click', badge: '📑 Επίπεδα Σελίδας (Layers)', badgePos: 'below' },
 
         // Scene 2: Open Sticker Library -> Place Mountain, Sun, Clouds onto Layer 1
-        { t: st(1, 0.12), x: 556, y: 59,  kind: 'click', badge: '🖼 Βιβλιοθήκη Σκίτσων', badgePos: 'below' },
+        { t: st(1, 0.12), x: 542, y: 59,  kind: 'click', badge: '🖼 Βιβλιοθήκη Σκίτσων', badgePos: 'below' },
         { t: st(1, 0.26), x: 355, y: 205, kind: 'snap',  badge: '🏔 Βουνό, Ποτάμι & Θάλασσα', badgePos: 'below' },
         { t: st(1, 0.52), x: 896, y: 202, kind: 'snap',  badge: '☀️ Ήλιος', badgePos: 'below' },
         { t: st(1, 0.75), x: 660, y: 230, kind: 'snap',  badge: '☁️ Σύννεφα & Υδρατμοί', badgePos: 'below' },
@@ -1189,35 +1187,117 @@
         ctx.restore();
       }
 
-      function drawOcrActionPill(cx, topY, label, isClicked) {
+      function drawOcrActionPill(cx, topY, label, isClicked, mode = 'text', useTopBar = false) {
+        // Real ExplainBoards Lasso Selection Action Bar (LassoOcrButtons.tsx: T textOCR | Σ Math ▾ | Chem ▾)
         ctx.save();
-        const pw = 212;
-        const ph = 32;
-        const px = cx - pw / 2;
-        const py = topY - 40;
-        ctx.shadowColor = 'rgba(15, 23, 42, 0.18)';
-        ctx.shadowBlur = 12;
+        if (useTopBar) {
+          const barY = 86;
+          const barH = 40;
+          ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+          ctx.shadowBlur = 10;
+          ctx.shadowOffsetY = 2;
+          ctx.fillStyle = '#faf8f3';
+          ctx.fillRect(0, barY, W, barH);
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = '#e7e2d8';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(0, barY + barH);
+          ctx.lineTo(W, barY + barH);
+          ctx.stroke();
+
+          let bx = 368;
+          const by = barY + 7;
+          const bh = 26;
+          const drawSubBtn = (txt, w, active = false, accent = false) => {
+            ctx.fillStyle = active ? '#234978' : accent ? '#fdfbf7' : '#ffffff';
+            ctx.strokeStyle = active ? '#234978' : '#dfd8cb';
+            ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.roundRect(bx, by, w, bh, 7);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = active ? '#ffffff' : '#234978';
+            ctx.font = 'bold 10.5px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(txt, bx + w / 2, by + bh / 2 + 0.5);
+            const center = { x: bx + w / 2, y: by + bh / 2 };
+            bx += w + 7;
+            return center;
+          };
+
+          drawSubBtn('✨ Ζωντάνεμα', 88, false);
+          drawSubBtn('3D', 34, false);
+
+          const grpX = bx;
+          const grpW = 216;
+          ctx.fillStyle = '#efebe3';
+          ctx.strokeStyle = '#dfd8cb';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect(grpX, by - 1, grpW, bh + 2, 8);
+          ctx.fill();
+          ctx.stroke();
+
+          bx = grpX + 3;
+          const textBtn = drawSubBtn('T  textOCR', 74, mode === 'text' && isClicked, true);
+          bx -= 3;
+          const mathBtn = drawSubBtn('Σ Math ▾', 66, mode === 'math' && isClicked, true);
+          bx -= 3;
+          drawSubBtn('⚗ Chem ▾', 66, false, true);
+
+          bx = grpX + grpW + 8;
+          drawSubBtn('Αντιγραφή', 68, false);
+          drawSubBtn('Διαγραφή', 64, false);
+          ctx.restore();
+          return mode === 'math' ? mathBtn : textBtn;
+        }
+
+        const grpW = 224;
+        const grpH = 32;
+        const gx = cx - grpW / 2;
+        const gy = topY - 38;
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.16)';
+        ctx.shadowBlur = 16;
         ctx.shadowOffsetY = 4;
-        ctx.fillStyle = isClicked ? '#1b2a4a' : '#fdfbf7';
-        ctx.strokeStyle = '#234978';
-        ctx.lineWidth = 1.5;
+        ctx.fillStyle = '#efebe3';
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.roundRect(px, py, pw, ph, 10);
+        ctx.roundRect(gx, gy, grpW, grpH, 9);
         ctx.fill();
         ctx.stroke();
         ctx.shadowBlur = 0;
-        ctx.fillStyle = isClicked ? '#ffffff' : '#1b2a4a';
-        ctx.font = 'bold 12px system-ui, -apple-system, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(label, cx, py + ph / 2 + 0.5);
+
+        let bx = gx + 4;
+        const by = gy + 3;
+        const bh = 26;
+        const drawCapBtn = (txt, w, active = false) => {
+          ctx.fillStyle = active ? '#234978' : '#fdfbf7';
+          ctx.strokeStyle = active ? '#234978' : '#dfd8cb';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.roundRect(bx, by, w, bh, 6);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = active ? '#ffffff' : '#234978';
+          ctx.font = 'bold 10.5px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(txt, bx + w / 2, by + bh / 2 + 0.5);
+          const center = { x: bx + w / 2, y: by + bh / 2 };
+          bx += w + 4;
+          return center;
+        };
+        const textBtn = drawCapBtn('T  textOCR', 76, mode === 'text' && isClicked);
+        const mathBtn = drawCapBtn('Σ Math ▾', 66, mode === 'math' && isClicked);
+        drawCapBtn('⚗ Chem ▾', 66, false);
         ctx.restore();
-        return { x: cx + 8, y: py + ph / 2 };
+        return mode === 'math' ? mathBtn : textBtn;
       }
 
-      // =========================================================================
-      // AUTHENTIC EXPLAINBOARDS FLOATING LAYERS PANEL (LayersFloatingPanel.tsx)
-      // =========================================================================
+      
       function drawMiniLockIcon(cx, cy, locked) {
         ctx.save();
         if (locked) {
@@ -1557,36 +1637,68 @@
 
       function drawHeaderAndToolbar(activeTool, activeSwatch, layersPanelOpen, libPanelOpen) {
         ctx.save();
+        // Top Navy Header Bar
         ctx.fillStyle = '#172b4d';
         ctx.fillRect(0, 0, W, 32);
 
+        // App icon + Home icon
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect(10, 6, 20, 20, 5);
+        ctx.fill();
+        ctx.fillStyle = '#172b4d';
+        ctx.font = '900 10px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('E?', 20, 16.5);
+
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(41, 15); ctx.lineTo(47, 10); ctx.lineTo(53, 15);
+        ctx.moveTo(43, 14); ctx.lineTo(43, 21); ctx.lineTo(51, 21); ctx.lineTo(51, 14);
+        ctx.stroke();
+
+        // Active Tab Pill
         ctx.fillStyle = '#fdfbf7';
         ctx.beginPath();
-        ctx.roundRect(8, 4, 126, 28, [7, 7, 0, 0]);
+        ctx.roundRect(62, 4, 178, 28, [7, 7, 0, 0]);
         ctx.fill();
         ctx.fillStyle = '#64748b';
-        ctx.font = '600 8px system-ui, sans-serif';
+        ctx.font = '600 7.8px system-ui, sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText('📁 Γενικά', 15, 13);
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText('📁 Δημοτικό · Φυσικά', 70, 13);
         ctx.fillStyle = '#0f172a';
-        ctx.font = 'bold 9.5px system-ui, sans-serif';
-        ctx.fillText('Κύκλος Νερού   ×', 15, 24);
+        ctx.font = 'bold 9.2px system-ui, sans-serif';
+        ctx.fillText('Κύκλος του Νερού  ×', 70, 24);
 
-        const pills = ['106%', '1/1', 'Synced', '⬇ Λήψη', '• Live TV', 'Live PDF'];
-        let px = 835;
+        // '+' new tab pill
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+        ctx.beginPath();
+        ctx.roundRect(246, 7, 18, 18, 5);
+        ctx.fill();
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = 'bold 12px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('+', 255, 20);
+
+        const pills = ['140%', '1/1', 'Synced', '⬇ Λήψη', '• Live TV', 'Live PDF', 'Share'];
+        let px = 766;
         for (const pl of pills) {
-          const pw = pl.length * 6.2 + 18;
+          const pw = pl.length * 6.0 + 18;
           ctx.fillStyle = 'rgba(255,255,255,0.12)';
           ctx.beginPath();
           ctx.roundRect(px, 6, pw, 20, 6);
           ctx.fill();
           ctx.fillStyle = pl === 'Synced' ? '#34d399' : '#e2e8f0';
-          ctx.font = 'bold 9.5px system-ui, sans-serif';
+          ctx.font = 'bold 9.2px system-ui, sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText(pl, px + pw / 2, 19);
           px += pw + 6;
         }
 
+        // Cream Toolbar Background Strip
         ctx.fillStyle = '#faf8f3';
         ctx.fillRect(0, 32, W, 54);
         ctx.strokeStyle = '#e7e2d8';
@@ -1596,45 +1708,58 @@
         ctx.lineTo(W, 86);
         ctx.stroke();
 
-        // Pencil Only badge on left
+        // Far-Left "Pencil Only" Navy Pill (matching real ExplainBoards toolbar)
         ctx.fillStyle = '#1e3a5f';
         ctx.beginPath();
-        ctx.roundRect(14, 46, 74, 24, 12);
+        ctx.roundRect(14, 46, 86, 26, 8);
         ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(23, 62); ctx.lineTo(29, 56); ctx.lineTo(31, 58); ctx.lineTo(25, 64); ctx.closePath();
+        ctx.stroke();
         ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 9px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('✎ Pencil Only', 51, 61);
+        ctx.font = 'bold 9.2px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Pencil Only', 35, 59.5);
 
+        // Main Center & Right Liquid Glass Toolbar Pills
         ctx.shadowColor = 'rgba(15,23,42,0.06)';
         ctx.shadowBlur = 8;
-        ctx.fillStyle = 'rgba(253, 251, 247, 0.96)';
+        ctx.fillStyle = 'rgba(253, 251, 247, 0.97)';
         ctx.strokeStyle = '#dfd8cb';
         ctx.lineWidth = 1.1;
         ctx.beginPath();
-        ctx.roundRect(LEFT_PILL.x, LEFT_PILL.y, LEFT_PILL.w, LEFT_PILL.h, 13);
+        ctx.roundRect(LEFT_PILL.x, LEFT_PILL.y, LEFT_PILL.w, LEFT_PILL.h, 11);
         ctx.fill();
         ctx.stroke();
         ctx.beginPath();
-        ctx.roundRect(RIGHT_PILL.x, RIGHT_PILL.y, RIGHT_PILL.w, RIGHT_PILL.h, 13);
+        ctx.roundRect(RIGHT_PILL.x, RIGHT_PILL.y, RIGHT_PILL.w, RIGHT_PILL.h, 11);
         ctx.fill();
         ctx.stroke();
         ctx.shadowBlur = 0;
 
+        // Vertical Divider inside Left Pill (between Laser and Export)
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(465, 48);
+        ctx.lineTo(465, 70);
+        ctx.stroke();
+
+        // Exact 16 Real ExplainBoards Tool Icons (Zero placeholder circles!)
         for (const tl of TOOLS) {
-          const isAct =
-            tl.id === activeTool ||
-            (tl.id === 'layers' && layersPanelOpen) ||
-            (tl.id === 'library' && libPanelOpen);
+          const isAct = tl.id === activeTool || (tl.id === 'layers' && layersPanelOpen) || (tl.id === 'image' && libPanelOpen);
           if (isAct) {
             ctx.fillStyle = '#1e3a5f';
             ctx.beginPath();
-            ctx.roundRect(tl.x - 12, 45, 24, 28, 7);
+            ctx.roundRect(tl.x - 13, 45, 26, 28, 7);
             ctx.fill();
           }
-          ctx.strokeStyle = isAct ? '#ffffff' : '#475569';
-          ctx.fillStyle = isAct ? '#ffffff' : '#475569';
-          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = isAct ? '#ffffff' : '#334155';
+          ctx.fillStyle = isAct ? '#ffffff' : '#334155';
+          ctx.lineWidth = 1.45;
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
           const cx = tl.x;
@@ -1642,153 +1767,286 @@
 
           if (tl.id === 'pen') {
             ctx.beginPath();
-            ctx.moveTo(cx - 5, cy + 5);
-            ctx.lineTo(cx - 2, cy - 2);
-            ctx.lineTo(cx + 4, cy - 5);
-            ctx.lineTo(cx + 5, cy - 4);
-            ctx.lineTo(cx + 2, cy + 2);
+            ctx.moveTo(cx - 5.5, cy + 5.5);
+            ctx.lineTo(cx - 4.2, cy + 1.5);
+            ctx.lineTo(cx + 3.2, cy - 5.8);
+            ctx.lineTo(cx + 5.8, cy - 3.2);
+            ctx.lineTo(cx - 1.5, cy + 4.2);
             ctx.closePath();
             ctx.stroke();
           } else if (tl.id === 'eraser') {
-            ctx.save();
-            ctx.translate(cx, cy);
-            ctx.rotate(-0.55);
-            ctx.strokeRect(-5.5, -3.5, 11, 7);
             ctx.beginPath();
-            ctx.moveTo(-1, -3.5);
-            ctx.lineTo(-1, 3.5);
+            ctx.moveTo(cx - 1.5, cy + 5);
+            ctx.lineTo(cx - 5.5, cy + 1);
+            ctx.lineTo(cx + 1.2, cy - 5.5);
+            ctx.lineTo(cx + 5.8, cy - 1);
+            ctx.lineTo(cx + 0.5, cy + 5);
+            ctx.closePath();
             ctx.stroke();
-            ctx.restore();
+            ctx.beginPath();
+            ctx.moveTo(cx - 2.5, cy + 5.2);
+            ctx.lineTo(cx + 5.5, cy + 5.2);
+            ctx.stroke();
           } else if (tl.id === 'highlighter') {
             ctx.beginPath();
             ctx.moveTo(cx - 5, cy + 5);
-            ctx.lineTo(cx + 3, cy - 5);
-            ctx.lineTo(cx + 6, cy - 2);
-            ctx.lineTo(cx - 2, cy + 6);
+            ctx.lineTo(cx - 2.5, cy + 1);
+            ctx.lineTo(cx + 3.2, cy - 5.2);
+            ctx.lineTo(cx + 5.8, cy - 2.6);
+            ctx.lineTo(cx, cy + 3.6);
             ctx.closePath();
             ctx.stroke();
-          } else if (tl.id === 'shape') {
-            ctx.strokeRect(cx - 5, cy - 5, 6.5, 6.5);
             ctx.beginPath();
-            ctx.arc(cx + 2.5, cy + 2.5, 3.5, 0, Math.PI * 2);
+            ctx.moveTo(cx - 5.5, cy + 5.5);
+            ctx.lineTo(cx - 1, cy + 5.5);
+            ctx.stroke();
+          } else if (tl.id === 'shape') {
+            // Real ExplainBoards Shapes & Objects Icon: Triangle top, Square bottom-left, Circle bottom-right!
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - 6.2);
+            ctx.lineTo(cx - 3.2, cy - 1.2);
+            ctx.lineTo(cx + 3.2, cy - 1.2);
+            ctx.closePath();
+            ctx.stroke();
+            ctx.strokeRect(cx - 5.8, cy + 1.2, 4.6, 4.6);
+            ctx.beginPath();
+            ctx.arc(cx + 3.4, cy + 3.5, 2.5, 0, Math.PI * 2);
             ctx.stroke();
           } else if (tl.id === 'text') {
-            ctx.font = 'bold 12px Georgia, serif';
+            ctx.font = 'bold 13px Georgia, serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText('T', cx, cy + 0.5);
-          } else if (tl.id === 'lasso') {
+          } else if (tl.id === 'rectSelect') {
             ctx.save();
-            ctx.setLineDash([2.2, 2]);
-            ctx.beginPath();
-            ctx.ellipse(cx, cy, 6.5, 4.8, -0.2, 0, Math.PI * 2);
-            ctx.stroke();
+            ctx.setLineDash([2.5, 2.2]);
+            ctx.strokeRect(cx - 5.2, cy - 5.2, 10.4, 10.4);
             ctx.restore();
-          } else if (tl.id === 'library') {
-            ctx.strokeRect(cx - 5.5, cy - 5.5, 4.5, 4.5);
-            ctx.strokeRect(cx + 1,   cy - 5.5, 4.5, 4.5);
-            ctx.strokeRect(cx - 5.5, cy + 1,   4.5, 4.5);
-            ctx.strokeRect(cx + 1,   cy + 1,   4.5, 4.5);
+            for (const [dx, dy] of [[-5.2,-5.2],[5.2,-5.2],[-5.2,5.2],[5.2,5.2]]) {
+              ctx.beginPath();
+              ctx.arc(cx + dx, cy + dy, 1.3, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          } else if (tl.id === 'lasso') {
+            ctx.beginPath();
+            ctx.ellipse(cx + 0.5, cy - 0.5, 5.8, 4.6, -0.25, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx - 3.2, cy + 3.2, 1.6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(cx - 3.2, cy + 4.8);
+            ctx.quadraticCurveTo(cx - 2.5, cy + 7.2, cx - 0.5, cy + 7.2);
+            ctx.stroke();
+          } else if (tl.id === 'nodes') {
+            ctx.beginPath();
+            ctx.moveTo(cx - 4.8, cy + 4.2);
+            ctx.quadraticCurveTo(cx, cy - 7, cx + 4.8, cy + 4.2);
+            ctx.stroke();
+            ctx.strokeRect(cx - 1.5, cy - 5.8, 3, 3);
+            ctx.strokeRect(cx - 6.2, cy + 2.8, 3, 3);
+            ctx.strokeRect(cx + 3.2, cy + 2.8, 3, 3);
+          } else if (tl.id === 'connectors') {
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - 6); ctx.lineTo(cx, cy + 6);
+            ctx.moveTo(cx - 5, cy - 2.5); ctx.lineTo(cx + 4, cy - 2.5); ctx.lineTo(cx + 5.5, cy - 1); ctx.lineTo(cx + 4, cy + 0.5); ctx.lineTo(cx - 5, cy + 0.5);
+            ctx.moveTo(cx + 5, cy + 2); ctx.lineTo(cx - 4, cy + 2); ctx.lineTo(cx - 5.5, cy + 3.5); ctx.lineTo(cx - 4, cy + 5); ctx.lineTo(cx + 5, cy + 5);
+            ctx.stroke();
+          } else if (tl.id === 'laser') {
+            ctx.beginPath();
+            ctx.arc(cx, cy, 1.4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(cx, cy, 4, -0.7, 0.7);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx, cy, 4, Math.PI - 0.7, Math.PI + 0.7);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx, cy, 6.8, -0.75, 0.75);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx, cy, 6.8, Math.PI - 0.75, Math.PI + 0.75);
+            ctx.stroke();
+          } else if (tl.id === 'export') {
+            ctx.beginPath();
+            ctx.moveTo(cx, cy + 1.5); ctx.lineTo(cx, cy - 5.5);
+            ctx.moveTo(cx - 3, cy - 2.5); ctx.lineTo(cx, cy - 5.5); ctx.lineTo(cx + 3, cy - 2.5);
+            ctx.moveTo(cx - 5.5, cy + 1.5); ctx.lineTo(cx - 5.5, cy + 5.2); ctx.lineTo(cx + 5.5, cy + 5.2); ctx.lineTo(cx + 5.5, cy + 1.5);
+            ctx.stroke();
+          } else if (tl.id === 'paste') {
+            ctx.strokeRect(cx - 4.8, cy - 4.2, 8.6, 10);
+            ctx.strokeRect(cx - 2.5, cy - 6, 4, 2.2);
+            ctx.beginPath();
+            ctx.moveTo(cx, cy + 1.5); ctx.lineTo(cx + 6, cy + 1.5);
+            ctx.moveTo(cx + 3.8, cy - 0.8); ctx.lineTo(cx + 6, cy + 1.5); ctx.lineTo(cx + 3.8, cy + 3.8);
+            ctx.stroke();
+          } else if (tl.id === 'image') {
+            ctx.beginPath();
+            ctx.roundRect(cx - 5.8, cy - 5.2, 11.6, 10.4, 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx - 2.2, cy - 1.8, 1.1, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(cx - 5.2, cy + 3.8); ctx.lineTo(cx - 1.5, cy + 0.5); ctx.lineTo(cx + 1.2, cy + 2.8); ctx.lineTo(cx + 3.5, cy + 0.2); ctx.lineTo(cx + 5.4, cy + 3.8);
+            ctx.stroke();
           } else if (tl.id === 'ruler') {
             ctx.save();
             ctx.translate(cx, cy);
-            ctx.rotate(-0.68);
-            ctx.strokeRect(-6.5, -3.2, 13, 6.4);
+            ctx.rotate(-Math.PI / 4);
+            ctx.strokeRect(-7, -2.8, 14, 5.6);
+            ctx.beginPath();
+            ctx.moveTo(-3.5, -2.8); ctx.lineTo(-3.5, -0.4);
+            ctx.moveTo(0, -2.8); ctx.lineTo(0, 0.2);
+            ctx.moveTo(3.5, -2.8); ctx.lineTo(3.5, -0.4);
+            ctx.stroke();
             ctx.restore();
+          } else if (tl.id === 'calc') {
+            ctx.beginPath();
+            ctx.roundRect(cx - 4.8, cy - 5.8, 9.6, 11.6, 1.8);
+            ctx.stroke();
+            ctx.strokeRect(cx - 3, cy - 4, 6, 2.5);
+            for (const bx of [-2.4, 0, 2.4]) {
+              for (const by of [1, 3.4]) {
+                ctx.beginPath();
+                ctx.arc(cx + bx, cy + by, 0.75, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
           } else if (tl.id === 'layers') {
             ctx.beginPath();
-            ctx.moveTo(cx, cy - 5);
-            ctx.lineTo(cx + 6.5, cy - 1.5);
-            ctx.lineTo(cx, cy + 2);
-            ctx.lineTo(cx - 6.5, cy - 1.5);
-            ctx.closePath();
+            ctx.moveTo(cx, cy - 5.8); ctx.lineTo(cx + 6.2, cy - 2.4); ctx.lineTo(cx, cy + 1); ctx.lineTo(cx - 6.2, cy - 2.4); ctx.closePath();
             ctx.stroke();
             ctx.beginPath();
-            ctx.moveTo(cx - 6.5, cy + 2.2);
-            ctx.lineTo(cx, cy + 5.6);
-            ctx.lineTo(cx + 6.5, cy + 2.2);
-            ctx.stroke();
-          } else {
-            ctx.beginPath();
-            ctx.arc(cx, cy, 3.6, 0, Math.PI * 2);
+            ctx.moveTo(cx - 6.2, cy + 0.8); ctx.lineTo(cx, cy + 4.2); ctx.lineTo(cx + 6.2, cy + 0.8);
+            ctx.moveTo(cx - 6.2, cy + 3.6); ctx.lineTo(cx, cy + 6.8); ctx.lineTo(cx + 6.2, cy + 3.6);
             ctx.stroke();
           }
         }
 
-        // Sim Pill Button
-        ctx.fillStyle = '#f5f1e8';
-        ctx.strokeStyle = '#dfd8cb';
+        // Real "▶ Sim" Pill Button (matching Screenshots 4 & 5!)
+        ctx.fillStyle = false ? '#1e3a5f' : '#f3efe6';
+        ctx.strokeStyle = false ? '#1e3a5f' : '#dfd8cb';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.roundRect(670, 46, 40, 26, 7);
+        ctx.roundRect(654, 46, 80, 26, 8);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = '#334155';
-        ctx.font = 'bold 9.5px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'alphabetic';
-        ctx.fillText('⚙ Sim', 690, 62);
+        ctx.strokeStyle = false ? '#ffffff' : '#334155';
+        ctx.fillStyle = false ? '#ffffff' : '#334155';
+        ctx.lineWidth = 1.35;
+        ctx.beginPath();
+        ctx.arc(673, 59, 6.2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(671.5, 56.2); ctx.lineTo(676.2, 59); ctx.lineTo(671.5, 61.8); ctx.closePath();
+        ctx.fill();
+        ctx.font = 'bold 10.5px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Sim', 686, 59.5);
 
-        // Eraser Sub-Toolbar Pill (when Eraser active, matching user screenshot!)
-        if (activeTool === 'eraser') {
-          ctx.fillStyle = 'rgba(253,251,247,0.96)';
-          ctx.strokeStyle = '#dfd8cb';
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.roundRect(560, 81, 168, 24, 10);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = '#1e3a5f';
-          ctx.beginPath();
-          ctx.roundRect(564, 84, 58, 18, 7);
-          ctx.fill();
-          ctx.fillStyle = '#ffffff';
-          ctx.font = 'bold 9px system-ui, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText('⌫ Stroke', 593, 96);
-          ctx.fillStyle = '#475569';
-          ctx.fillText('Pixel (Μικρή) ▾', 674, 96);
-        }
-
-        // Right Pill: Thickness + Swatches
-        ctx.strokeStyle = '#1e3a5f';
+        // Right Pill: 3 Thickness Dots + 2.5px + Line Style + Swatches + Rainbow + Διάφανο + 90%
+        const activeColor = (SWATCHES.find((s) => s.id === activeSwatch) || SWATCHES[0]).color;
+        ctx.strokeStyle = activeColor;
         ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.arc(924, 59, 9.5, 0, Math.PI * 2);
+        ctx.arc(808, 59, 10, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.fillStyle = '#1e293b';
+        ctx.fillStyle = '#0f172a';
         ctx.beginPath();
-        ctx.arc(924, 59, 2.2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(948, 59, 3.3, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(970, 59, 4.6, 0, Math.PI * 2);
+        ctx.arc(808, 59, 2.0, 0, Math.PI * 2);
+        ctx.arc(832, 59, 2.9, 0, Math.PI * 2);
+        ctx.arc(854, 59, 4.2, 0, Math.PI * 2);
         ctx.fill();
 
+        // "2.5px" pill
         ctx.fillStyle = '#f3efe6';
         ctx.beginPath();
-        ctx.roundRect(988, 49, 36, 20, 6);
+        ctx.roundRect(870, 48, 38, 22, 6);
         ctx.fill();
         ctx.fillStyle = '#334155';
-        ctx.font = 'bold 9.5px system-ui, sans-serif';
-        ctx.fillText('2.5px', 1006, 62);
+        ctx.font = 'bold 9.2px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('2.5px', 889, 59.5);
 
+        // Line style pill
+        ctx.fillStyle = '#f3efe6';
+        ctx.beginPath();
+        ctx.roundRect(914, 48, 40, 22, 6);
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(923, 59); ctx.lineTo(945, 59);
+        ctx.stroke();
+
+        // Divider
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(963, 48); ctx.lineTo(963, 70);
+        ctx.stroke();
+
+        // 5 Color Swatches
         for (const sw of SWATCHES) {
           const sel = sw.id === activeSwatch;
           if (sel) {
             ctx.strokeStyle = sw.color;
             ctx.lineWidth = 1.8;
             ctx.beginPath();
-            ctx.arc(sw.x, 59, 10.5, 0, Math.PI * 2);
+            ctx.arc(sw.x, 59, 10.2, 0, Math.PI * 2);
             ctx.stroke();
           }
           ctx.fillStyle = sw.color;
           ctx.beginPath();
-          ctx.arc(sw.x, 59, 7.5, 0, Math.PI * 2);
+          ctx.arc(sw.x, 59, 7.6, 0, Math.PI * 2);
           ctx.fill();
         }
+
+        // Rainbow Color Picker Swatch
+        const rbGrad = ctx.createLinearGradient(1084, 51, 1100, 67);
+        rbGrad.addColorStop(0, '#06b6d4');
+        rbGrad.addColorStop(0.35, '#a855f7');
+        rbGrad.addColorStop(0.7, '#f97316');
+        rbGrad.addColorStop(1, '#facc15');
+        ctx.fillStyle = rbGrad;
+        ctx.beginPath();
+        ctx.arc(1092, 59, 7.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Divider
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(1108, 48); ctx.lineTo(1108, 70);
+        ctx.stroke();
+
+        // "Διάφανο" button
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.roundRect(1116, 47, 58, 24, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 9.2px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Διάφανο', 1145, 59.5);
+
+        // "90% ▾" pill
+        ctx.fillStyle = '#f3efe6';
+        ctx.beginPath();
+        ctx.roundRect(1180, 47, 46, 24, 6);
+        ctx.fill();
+        ctx.fillStyle = '#334155';
+        ctx.font = 'bold 9.2px system-ui, sans-serif';
+        ctx.fillText('90% ▾', 1203, 59.5);
+
         ctx.restore();
       }
 

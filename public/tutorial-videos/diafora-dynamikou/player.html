@@ -472,12 +472,12 @@
       // DECLARATIVE INTERACTION TIMELINE: CLICKS, SNAPS & MAGIC OCR SFX!
       // =========================================================================
       const INTERACTION_EVENTS = [
-        // Scene 1: Handwritten Title -> OCR -> Shapes Sub-bar -> Title Frame -> Red Gradient!
+        // Scene 1: Handwritten Title -> OCR (top Selection Sub-bar textOCR) -> Shapes Sub-bar -> Title Frame -> Red Gradient!
         { t: st(0, 0.07), x: 184, y: 59,  kind: 'click', badge: '✏️ Μολύβι', badgePos: 'below' },
-        { t: st(0, 0.42), x: 615, y: 118, kind: 'ocr',   badge: '✨ Κείμενο OCR → «Πένα»', badgePos: 'below' },
+        { t: st(0, 0.42), x: 616, y: 162, kind: 'ocr',   badge: null, badgePos: 'below' },
         { t: st(0, 0.57), x: 271, y: 59,  kind: 'click', badge: '△ Σχήματα & Αντικείμενα', badgePos: 'below' },
         { t: st(0, 0.62), x: SUBBAR_TITLEBOX_X, y: SUBBAR_Y, kind: 'click', badge: '▭ Πλαίσιο Τίτλου με Σκιά', badgePos: 'below' },
-        { t: st(0, 0.81), x: 966, y: 162, kind: 'snap',  badge: '🎨 Κόκκινη Διαβάθμιση 45%', badgePos: 'below' },
+        { t: st(0, 0.81), x: 1085, y: 210, kind: 'snap', badge: null, badgePos: 'below' },
 
         // Scene 2: Shapes & Objects Sub-bar -> Battery & Bulb -> Freehand Wires
         { t: st(1, 0.11), x: 271, y: 59,  kind: 'click', badge: '△ Σχήματα & Αντικείμενα', badgePos: 'below' },
@@ -495,12 +495,12 @@
 
         // Scene 5: Paragraph 1 Messy -> OCR ("Πένα") -> Yellow Highlighter
         { t: st(4, 0.08), x: SIMP.closeBtn.x, y: SIMP.closeBtn.y, kind: 'click', badge: null, badgePos: 'below' },
-        { t: st(4, 0.62), x: 610, y: 505, kind: 'ocr',   badge: '✨ Καθαρογραφή σε «Πένα»', badgePos: 'above' },
+        { t: st(4, 0.62), x: 590, y: 580, kind: 'ocr',   badge: null, badgePos: 'above' },
         { t: st(4, 0.74), x: 242, y: 59,  kind: 'click', badge: '🖍 Κίτρινος Μαρκαδόρος', badgePos: 'below' },
 
         // Scene 6: Paragraph 2 Blue Messy -> OCR ("Πένα") -> Click "S Σκιά" for Soft Text Shadow!
-        { t: st(5, 0.58), x: 610, y: 706, kind: 'ocr',   badge: '✨ Κείμενο OCR («Πένα»)', badgePos: 'above' },
-        { t: st(5, 0.78), x: 548, y: 706, kind: 'snap',  badge: '✨ S Σκιά Γραμμάτων: ON', badgePos: 'above' },
+        { t: st(5, 0.58), x: 590, y: 775, kind: 'ocr',   badge: null, badgePos: 'above' },
+        { t: st(5, 0.78), x: 548, y: 706, kind: 'snap',  badge: null, badgePos: 'above' },
       ];
 
       // =========================================================================
@@ -513,7 +513,7 @@
         { t: st(0, 0.18), x: 605, y: 205, scale: 1.40 },
         { t: st(0, 0.50), x: 615, y: 205, scale: 1.40 },
         { t: st(0, 0.62), x: 495, y: 155, scale: 1.50 },
-        { t: st(0, 0.80), x: 735, y: 195, scale: 1.42 },
+        { t: st(0, 0.80), x: 815, y: 195, scale: 1.38 },
         { t: st(0, 0.96), x: 635, y: 215, scale: 1.36 },
 
         // Scene 2: Open 1.32x Circuit Workspace (Library + Battery + Bulb + Freehand Wires)
@@ -1332,72 +1332,160 @@
 
       function drawGradientPopover(alpha, gradPct) {
         if (alpha <= 0.01) return;
-        const px = 846;
-        const py = 96;
-        const pw = 236;
-        const ph = 98;
+        // Full 2-section real ExplainBoards Fill Transparency & Gradient Popover (EditorTopToolbar.tsx L1084-1184)
+        const px = 958;
+        const py = 90;
+        const pw = 262;
+        const ph = 152;
+        const transPct = 85;
         ctx.save();
         ctx.globalAlpha = alpha;
         ctx.shadowColor = 'rgba(15, 23, 42, 0.16)';
-        ctx.shadowBlur = 22;
-        ctx.shadowOffsetY = 6;
-        ctx.fillStyle = 'rgba(253, 251, 247, 0.96)';
+        ctx.shadowBlur = 24;
+        ctx.shadowOffsetY = 8;
+        ctx.fillStyle = 'rgba(253, 251, 247, 0.97)';
         ctx.strokeStyle = '#dfd8cb';
-        ctx.lineWidth = 1.2;
+        ctx.lineWidth = 1.25;
         ctx.beginPath();
         ctx.roundRect(px, py, pw, ph, 16);
         ctx.fill();
         ctx.stroke();
         ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.shadowColor = 'transparent';
 
-        ctx.fillStyle = '#1b2a4a';
-        ctx.font = 'bold 11.5px system-ui, sans-serif';
+        const sx = px + 40;
+        const sw = pw - 80;
+
+        // --- SECTION 1: Διαφάνεια Γεμίσματος (0% - 95%) ---
+        const y1Hdr = py + 24;
+        const y1Sld = py + 52;
+        ctx.fillStyle = 'rgba(220, 38, 38, 0.22)';
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(px + 20, y1Hdr - 4, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#2c3e50';
+        ctx.font = 'bold 11px system-ui, sans-serif';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'alphabetic';
-        ctx.fillText('🎨 Διαβάθμιση Πλαισίου', px + 14, py + 24);
+        ctx.fillText('Διαφάνεια Γεμίσματος', px + 32, y1Hdr);
 
         ctx.fillStyle = '#efebe3';
         ctx.strokeStyle = '#dfd8cb';
         ctx.beginPath();
-        ctx.roundRect(px + pw - 54, py + 10, 40, 20, 6);
+        ctx.roundRect(px + pw - 52, py + 11, 38, 20, 7);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = '#234978';
         ctx.font = 'bold 10.5px system-ui, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(`${Math.round(gradPct)}%`, px + pw - 34, py + 23.5);
+        ctx.fillText(`${transPct}%`, px + pw - 33, py + 24.5);
 
-        // Slider track
-        const sx = px + 38;
-        const sy = py + 62;
-        const sw = pw - 76;
-        const trkGrad = ctx.createLinearGradient(sx, 0, sx + sw, 0);
-        trkGrad.addColorStop(0, '#f1f5f9');
-        trkGrad.addColorStop(1, '#dc2626');
-        ctx.fillStyle = trkGrad;
+        const tGrad = ctx.createLinearGradient(sx, 0, sx + sw, 0);
+        tGrad.addColorStop(0, '#dc2626');
+        tGrad.addColorStop(1, 'rgba(226, 232, 240, 0.55)');
+        ctx.fillStyle = tGrad;
         ctx.beginPath();
-        ctx.roundRect(sx, sy - 4, sw, 8, 4);
+        ctx.roundRect(sx, y1Sld - 4, sw, 8, 4);
         ctx.fill();
 
-        const knobX = sx + sw * clamp01(gradPct / 60);
-        ctx.fillStyle = '#1b2a4a';
+        const k1X = sx + sw * (transPct / 95);
+        ctx.fillStyle = '#234978';
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(knobX, sy, 7.5, 0, Math.PI * 2);
+        ctx.arc(k1X, y1Sld, 7, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        // - / + buttons
         ctx.fillStyle = '#efebe3';
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.arc(px + 20, sy, 10, 0, Math.PI * 2);
-        ctx.arc(px + pw - 20, sy, 10, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#1e293b';
+        ctx.arc(px + 22, y1Sld, 10, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(px + pw - 22, y1Sld, 10, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#2c3e50';
         ctx.font = 'bold 12px system-ui, sans-serif';
-        ctx.fillText('−', px + 20, sy + 4);
-        ctx.fillText('+', px + pw - 20, sy + 4);
+        ctx.fillText('−', px + 22, y1Sld + 4);
+        ctx.fillText('+', px + pw - 22, y1Sld + 4);
+
+        // Horizontal divider between Section 1 & Section 2
+        ctx.strokeStyle = 'rgba(223, 216, 203, 0.85)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(px + 14, py + 76);
+        ctx.lineTo(px + pw - 14, py + 76);
+        ctx.stroke();
+
+        // --- SECTION 2: Διαβάθμιση (0% - 100%) ---
+        const y2Hdr = py + 98;
+        const y2Sld = py + 126;
+        const dotG = ctx.createLinearGradient(0, y2Hdr - 10, 0, y2Hdr + 3);
+        dotG.addColorStop(0, '#0f172a');
+        dotG.addColorStop(0.5, '#dc2626');
+        dotG.addColorStop(1, '#ffffff');
+        ctx.fillStyle = dotG;
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(px + 20, y2Hdr - 4, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#2c3e50';
+        ctx.font = 'bold 11px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('Διαβάθμιση', px + 32, y2Hdr);
+
+        ctx.fillStyle = '#efebe3';
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.beginPath();
+        ctx.roundRect(px + pw - 52, py + 85, 38, 20, 7);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#234978';
+        ctx.font = 'bold 10.5px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${Math.round(gradPct)}%`, px + pw - 33, py + 98.5);
+
+        const trkGrad = ctx.createLinearGradient(sx, 0, sx + sw, 0);
+        trkGrad.addColorStop(0, '#dc2626');
+        trkGrad.addColorStop(0.55, '#1e293b');
+        trkGrad.addColorStop(1, 'rgba(226, 232, 240, 0.75)');
+        ctx.fillStyle = trkGrad;
+        ctx.beginPath();
+        ctx.roundRect(sx, y2Sld - 4, sw, 8, 4);
+        ctx.fill();
+
+        const knobX = sx + sw * clamp01(gradPct / 100);
+        ctx.fillStyle = '#234978';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(knobX, y2Sld, 7.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#efebe3';
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(px + 22, y2Sld, 10, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(px + pw - 22, y2Sld, 10, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#2c3e50';
+        ctx.font = 'bold 12px system-ui, sans-serif';
+        ctx.fillText('−', px + 22, y2Sld + 4);
+        ctx.fillText('+', px + pw - 22, y2Sld + 4);
 
         ctx.restore();
       }
@@ -1835,6 +1923,8 @@
         ctx.fill();
         ctx.stroke();
         ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.shadowColor = 'transparent';
 
         // Header
         ctx.fillStyle = '#1b2a4a';
@@ -2046,6 +2136,8 @@
         ctx.fill();
         ctx.stroke();
         ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.shadowColor = 'transparent';
 
         // "B Έντονα"
         ctx.fillStyle = '#fdfbf7';
@@ -2087,30 +2179,116 @@
         ctx.restore();
       }
 
-      function drawOcrActionPill(cx, topY, label, isClicked) {
+      function drawOcrActionPill(cx, topY, label, isClicked, mode = 'text', useTopBar = false) {
+        // Real ExplainBoards Lasso Selection Action Bar (LassoOcrButtons.tsx: T textOCR | Σ Math ▾ | Chem ▾)
         ctx.save();
-        const pw = 210;
-        const ph = 32;
-        const px = cx - pw / 2;
-        const py = topY - 40;
-        ctx.shadowColor = 'rgba(15, 23, 42, 0.18)';
-        ctx.shadowBlur = 12;
+        if (useTopBar) {
+          const barY = 86;
+          const barH = 40;
+          ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+          ctx.shadowBlur = 10;
+          ctx.shadowOffsetY = 2;
+          ctx.fillStyle = '#faf8f3';
+          ctx.fillRect(0, barY, W, barH);
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = '#e7e2d8';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(0, barY + barH);
+          ctx.lineTo(W, barY + barH);
+          ctx.stroke();
+
+          let bx = 368;
+          const by = barY + 7;
+          const bh = 26;
+          const drawSubBtn = (txt, w, active = false, accent = false) => {
+            ctx.fillStyle = active ? '#234978' : accent ? '#fdfbf7' : '#ffffff';
+            ctx.strokeStyle = active ? '#234978' : '#dfd8cb';
+            ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.roundRect(bx, by, w, bh, 7);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = active ? '#ffffff' : '#234978';
+            ctx.font = 'bold 10.5px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(txt, bx + w / 2, by + bh / 2 + 0.5);
+            const center = { x: bx + w / 2, y: by + bh / 2 };
+            bx += w + 7;
+            return center;
+          };
+
+          drawSubBtn('✨ Ζωντάνεμα', 88, false);
+          drawSubBtn('3D', 34, false);
+
+          const grpX = bx;
+          const grpW = 216;
+          ctx.fillStyle = '#efebe3';
+          ctx.strokeStyle = '#dfd8cb';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect(grpX, by - 1, grpW, bh + 2, 8);
+          ctx.fill();
+          ctx.stroke();
+
+          bx = grpX + 3;
+          const textBtn = drawSubBtn('T  textOCR', 74, mode === 'text' && isClicked, true);
+          bx -= 3;
+          const mathBtn = drawSubBtn('Σ Math ▾', 66, mode === 'math' && isClicked, true);
+          bx -= 3;
+          drawSubBtn('⚗ Chem ▾', 66, false, true);
+
+          bx = grpX + grpW + 8;
+          drawSubBtn('Αντιγραφή', 68, false);
+          drawSubBtn('Διαγραφή', 64, false);
+          ctx.restore();
+          return mode === 'math' ? mathBtn : textBtn;
+        }
+
+        const grpW = 224;
+        const grpH = 32;
+        const gx = cx - grpW / 2;
+        const gy = topY - 38;
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.16)';
+        ctx.shadowBlur = 16;
         ctx.shadowOffsetY = 4;
-        ctx.fillStyle = isClicked ? '#1b2a4a' : '#fdfbf7';
-        ctx.strokeStyle = '#234978';
-        ctx.lineWidth = 1.5;
+        ctx.fillStyle = '#efebe3';
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.roundRect(px, py, pw, ph, 10);
+        ctx.roundRect(gx, gy, grpW, grpH, 9);
         ctx.fill();
         ctx.stroke();
         ctx.shadowBlur = 0;
-        ctx.fillStyle = isClicked ? '#ffffff' : '#1b2a4a';
-        ctx.font = 'bold 12px system-ui, -apple-system, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(label, cx, py + ph / 2 + 0.5);
+        ctx.shadowOffsetY = 0;
+        ctx.shadowColor = 'transparent';
+
+        let bx = gx + 4;
+        const by = gy + 3;
+        const bh = 26;
+        const drawCapBtn = (txt, w, active = false) => {
+          ctx.fillStyle = active ? '#234978' : '#fdfbf7';
+          ctx.strokeStyle = active ? '#234978' : '#dfd8cb';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.roundRect(bx, by, w, bh, 6);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = active ? '#ffffff' : '#234978';
+          ctx.font = 'bold 10.5px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(txt, bx + w / 2, by + bh / 2 + 0.5);
+          const center = { x: bx + w / 2, y: by + bh / 2 };
+          bx += w + 4;
+          return center;
+        };
+        const textBtn = drawCapBtn('T  textOCR', 76, mode === 'text' && isClicked);
+        const mathBtn = drawCapBtn('Σ Math ▾', 66, mode === 'math' && isClicked);
+        drawCapBtn('⚗ Chem ▾', 66, false);
         ctx.restore();
-        return { x: cx + 8, y: py + ph / 2 };
+        return mode === 'math' ? mathBtn : textBtn;
       }
 
       // =========================================================================
@@ -2321,6 +2499,8 @@
         ctx.fill();
         ctx.stroke();
         ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.shadowColor = 'transparent';
 
         // Vertical Divider inside Left Pill (between Laser and Export)
         ctx.strokeStyle = '#dfd8cb';
@@ -2830,6 +3010,8 @@
         ctx.fill();
         ctx.stroke();
         ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.shadowColor = 'transparent';
 
         const tagText = sc.tag;
         ctx.font = 'bold 11.5px system-ui, -apple-system, sans-serif';
@@ -3018,7 +3200,7 @@
             if (lTip && lu < 1) cursor = { x: lTip.x, y: lTip.y, mode: 'pen', click: false };
             if (t >= s0Las1) {
               const clicked = t >= s0OcrClk;
-              const btn = drawOcrActionPill(616, 152, '✨ Κείμενο OCR (Πένα)', clicked);
+              const btn = drawOcrActionPill(616, 152, 'textOCR', clicked, 'text', true);
               const cu = easeInOut(prog(t, s0Las1, s0OcrClk));
               cursor = {
                 x: lerp(lassoTitle[lassoTitle.length - 1][0], btn.x, cu),
@@ -3060,7 +3242,7 @@
             cursor = { x: lerp(362, 870, u), y: lerp(118, 202, u), mode: 'pointer', click: false };
           } else if (t >= s0Box1 && t < st(0, 0.92)) {
             const u = easeInOut(prog(t, s0Box1, st(0, 0.85)));
-            cursor = { x: lerp(870, 966, u), y: lerp(202, 158, u), mode: 'pointer', click: Math.abs(t - st(0, 0.81)) < 0.08 };
+            cursor = { x: lerp(870, 1080, u), y: lerp(202, 216, u), mode: 'pointer', click: Math.abs(t - st(0, 0.81)) < 0.08 };
           }
         }
 
