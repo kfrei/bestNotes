@@ -161,7 +161,8 @@ export async function callGeminiViaCloudProxy(
     }
     const callable = httpsCallable<GeminiProxyRequestPayload, GeminiProxyResponsePayload>(
       cloudFunctions,
-      'geminiGenerateProxy'
+      'geminiGenerateProxy',
+      { timeout: 18_000 }
     );
     const res = await callable({
       model: cleanModel,
