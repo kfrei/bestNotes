@@ -7870,18 +7870,18 @@ export default function App() {
               </div>
             ) : (
               editorEnginesReady && (
-                <>
-                  <React.Suspense fallback={null}>
-                    <LazyEditorFloatingPanelsHost ctx={workspaceScope} simPanelCtx={simPanelCtx} />
-                  </React.Suspense>
-
-                  <React.Suspense fallback={null}>
-                    <LazyEditorPagesWorkspace ctx={pagesWorkspaceCtx} />
-                  </React.Suspense>
-                </>
+                <React.Suspense fallback={null}>
+                  <LazyEditorPagesWorkspace ctx={pagesWorkspaceCtx} />
+                </React.Suspense>
               )
             )}
           </div>
+
+          {!isLoadingExternalLivePdf && editorEnginesReady && (
+            <React.Suspense fallback={null}>
+              <LazyEditorFloatingPanelsHost ctx={workspaceScope} simPanelCtx={simPanelCtx} />
+            </React.Suspense>
+          )}
         </>
       )}
 
