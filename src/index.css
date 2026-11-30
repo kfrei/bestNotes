@@ -405,7 +405,8 @@ html[data-standalone-app='true'] .bn-safe-top-header {
 }
 
 /* Native iPadOS app: status bar is hidden, so drop the empty safe-area strip above the blue nav bar */
-.bn-native-ipad .bn-safe-top-header {
+html.bn-native-ipad body .bn-safe-top-header,
+html.bn-native-ipad[data-standalone-app='true'] body .bn-safe-top-header {
   padding-top: 3px !important;
 }
 
