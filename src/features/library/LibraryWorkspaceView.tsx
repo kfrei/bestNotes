@@ -2733,8 +2733,10 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                             </div>
                           </div>
 
-                          {/* When library data is loading and no notebooks are visible yet, show 7 shimmering skeleton note cards */}
-                          {isLibraryDataLoading && visibleNotebooks.length === 0
+                          {/* At root level, wait for IndexedDB before showing root notes so stale/deleted cache notes never flash next to Drag & Drop */}
+                          {isEffectiveSignedIn && !isIndexedDbLoaded && currentFolderPath === '' && !query && effSubjectFilter === 'all'
+                            ? null
+                            : isLibraryDataLoading && visibleNotebooks.length === 0 && currentFolderPath !== ''
                             ? [0, 1, 2, 3, 4, 5, 6].map((skIdx) => (
                                 <div
                                   key={`sk-note-${skIdx}`}
