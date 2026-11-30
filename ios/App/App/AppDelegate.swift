@@ -232,6 +232,9 @@ class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilIntera
     static let safariIpadUserAgent =
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
 
+    // Status bar (time, date, Wi-Fi, Focus, battery) is shown in white over the navy bar:
+    // Capacitor reads UIStatusBarHidden=false + UIStatusBarStyleLightContent from Info.plist.
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = UIColor(red: 253/255, green: 251/255, blue: 247/255, alpha: 1.0)

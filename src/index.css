@@ -404,10 +404,10 @@ html[data-standalone-app='true'] .bn-safe-top-header {
   animation: bn-pencil-arc-pop 140ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-/* Native iPadOS app: status bar is hidden, so drop the empty safe-area strip above the blue nav bar */
+/* Native iPadOS app: the real system status bar (time, date, Wi-Fi, battery) sits on the slim navy strip above the icons */
 html.bn-native-ipad body .bn-safe-top-header,
 html.bn-native-ipad[data-standalone-app='true'] body .bn-safe-top-header {
-  padding-top: 3px !important;
+  padding-top: max(env(safe-area-inset-top, 0px), 3px) !important;
 }
 
 /* Native iPadOS app: the PWA reload button is not needed (app updates itself from the web) */
