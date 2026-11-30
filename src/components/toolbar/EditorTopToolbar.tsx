@@ -1352,11 +1352,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
               <div
                 data-sticky-app-nav="true"
                 style={{ touchAction: 'manipulation' }}
-                className={`sticky top-0 z-30 flex items-center justify-center flex-nowrap px-4 h-[44px] min-h-[44px] text-xs gap-2 shrink-0 border-b ${
-                  hasContextualSubBarContent
-                    ? 'bg-[#f7f5f0]/95 border-[#dfd8cb]'
-                    : 'bg-[#f1f3f6] border-transparent'
-                }`}
+                className="sticky top-0 z-30 flex items-center justify-center flex-nowrap px-4 h-[44px] min-h-[44px] bg-[#f1f3f6] text-xs gap-2 shrink-0"
               >
                 {hasContextualSubBarContent && (
                   <>
