@@ -35,7 +35,7 @@ export const TUTORIAL_VIDEOS_CATALOG: readonly TutorialVideoEntry[] = [
     sizeLabel: '~0,53 MB',
     description:
       'Τίτλος με διαβάθμιση χρώματος, κύκλωμα με μπαταρία & λαμπτήρα, πραγματική και συμβατική φορά ρεύματος και ανάγλυφη σκιά γραμμάτων.',
-    playerUrl: '/tutorial-videos/diafora-dynamikou/player.html?embed=1',
+    playerUrl: '/tutorial-videos/diafora-dynamikou/player.html?embed=1&v=2',
     thumbUrl: '/tutorial-videos/diafora-dynamikou/thumb.jpg',
     thumbWideUrl: '/tutorial-videos/diafora-dynamikou/thumb-wide.jpg?v=2',
   },

@@ -335,8 +335,12 @@
       const VO_CLIPS = [{"id": "s1", "tag": "1/7 · Χειρόγραφο, OCR & Πλαίσιο Διαβάθμισης", "subA": "Ξεκινάμε γράφοντας χειρόγραφα τον τίτλο «Διαφορά Δυναμικού» και τον μετατρέπουμε σε «Πένα».", "subB": "Έπειτα προσθέτουμε πλαίσιο τίτλου και επιλέγουμε απαλή κόκκινη διαβάθμιση χρώματος.", "voStart": 0.7, "voEnd": 19.26, "duration": 18.56, "sceneStart": 0.0, "sceneEnd": 19.69, "audioUrl": "./s1.m4a"}, {"id": "s2", "tag": "2/7 · Βιβλιοθήκη: Μπαταρία, Λαμπτήρας & Αγωγοί", "subA": "Ανοίγουμε τη βιβλιοθήκη αντικειμένων και τοποθετούμε έτοιμη μπαταρία και λαμπτήρα,", "subB": "ενώ με το μολύβι σχεδιάζουμε ελεύθερα τις γραμμές σύνδεσης.", "voStart": 20.01, "voEnd": 31.69, "duration": 11.68, "sceneStart": 19.69, "sceneEnd": 32.12, "audioUrl": "./s2.m4a"}, {"id": "s3", "tag": "3/7 · Sim: Ένωση & Ολοκλήρωση Κυκλώματος", "subA": "Από το παράθυρο της προσομοίωσης πατάμε «Ένωση» και «Ολοκλήρωση»:", "subB": "οι αγωγοί ευθυγραμμίζονται αυτόματα, το κύκλωμα κλείνει και προστίθεται ο διακόπτης.", "voStart": 32.44, "voEnd": 43.52, "duration": 11.08, "sceneStart": 32.12, "sceneEnd": 43.95, "audioUrl": "./s3.m4a"}, {"id": "s4", "tag": "4/7 · Πραγματική & Συμβατική Φορά Ρεύματος", "subA": "Κλείνοντας τον διακόπτη ο λαμπτήρας φωτοβολεί και βλέπουμε την πραγματική φορά ηλεκτρονίων,", "subB": "ενώ με ένα κλικ εναλλάσσουμε στη συμβατική φορά του ρεύματος.", "voStart": 44.27, "voEnd": 54.67, "duration": 10.4, "sceneStart": 43.95, "sceneEnd": 55.1, "audioUrl": "./s4.m4a"}, {"id": "s5", "tag": "5/7 · Ερμηνεία με Κείμενο OCR & Μαρκαδόρο", "subA": "Σημειώνουμε χειρόγραφα την ερμηνεία του φαινομένου, την καθαρογράφουμε σε «Πένα»", "subB": "και τονίζουμε με κίτρινο μαρκαδόρο τα σημεία-κλειδιά.", "voStart": 55.42, "voEnd": 66.82, "duration": 11.4, "sceneStart": 55.1, "sceneEnd": 67.25, "audioUrl": "./s5.m4a"}, {"id": "s6", "tag": "6/7 · Ρόλος Πηγής & Απαλή Σκιά Γραμμάτων", "subA": "Προσθέτουμε με μπλε χρώμα τον ρόλο της πηγής ενέργειας, τον καθαρογράφουμε σε «Πένα»", "subB": "και ενεργοποιούμε από το μενού την απαλή «Σκιά» γραμμάτων.", "voStart": 67.57, "voEnd": 79.29, "duration": 11.72, "sceneStart": 67.25, "sceneEnd": 79.72, "audioUrl": "./s6.m4a"}, {"id": "s7", "tag": "7/7 · Ολοκληρωμένο Φύλλο Φυσικής", "subA": "Μέσα σε λίγα δευτερόλεπτα, συνδυάσαμε διαδραστικό κύκλωμα", "subB": "και καλαίσθητες σημειώσεις σε ένα ολοκληρωμένο φύλλο Φυσικής.", "voStart": 80.04, "voEnd": 87.811, "duration": 7.771, "sceneStart": 79.72, "sceneEnd": 90.411, "audioUrl": "./s7.m4a"}];
 
       const PAPER = { x: 168, y: 98, w: 944, h: 806, grid: 20 };
-      const LEFT_PILL = { x: 176, y: 40, w: 540, h: 38 };
-      const RIGHT_PILL = { x: 902, y: 40, w: 368, h: 38 };
+      const LEFT_PILL = { x: 162, y: 40, w: 584, h: 38 };
+      const RIGHT_PILL = { x: 786, y: 40, w: 460, h: 38 };
+      const SUBBAR_TITLEBOX_X = 170;
+      const SUBBAR_BULB_X = 746;
+      const SUBBAR_BATTERY_X = 798;
+      const SUBBAR_Y = 109;
 
       // Floating Circuit Simulation Panel geometry (top-right, authentic Liquid Glass)
       const SIMP = {
@@ -368,30 +372,30 @@
       };
 
       const TOOLS = [
-        { id: 'pen', x: 196, label: 'Μολύβι' },
-        { id: 'eraser', x: 226, label: 'Σβήστρα' },
-        { id: 'highlighter', x: 256, label: 'Μαρκαδόρος' },
-        { id: 'shape', x: 286, label: 'Σχήματα' },
-        { id: 'text', x: 316, label: 'Κείμενο' },
-        { id: 'titlebox', x: 346, label: 'Πλαίσιο Τίτλου' },
-        { id: 'lasso', x: 376, label: 'Ελεύθερο Λάσο' },
-        { id: 'tape', x: 406, label: 'Μαγνήτης' },
-        { id: 'math', x: 436, label: 'Εξίσωση' },
-        { id: 'mic', x: 466, label: 'Ήχος' },
-        { id: 'upload', x: 500, label: 'Εισαγωγή' },
-        { id: 'page', x: 528, label: 'Σελίδες' },
-        { id: 'library', x: 556, label: 'Βιβλιοθήκη Αντικειμένων' },
-        { id: 'ruler', x: 594, label: 'Χάρακας' },
-        { id: 'calc', x: 624, label: 'Εργαλεία' },
-        { id: 'layers', x: 652, label: 'Επίπεδα' },
+        { id: 'pen', x: 184, label: 'Μολύβι' },
+        { id: 'eraser', x: 213, label: 'Σβήστρα' },
+        { id: 'highlighter', x: 242, label: 'Μαρκαδόρος' },
+        { id: 'shape', x: 271, label: 'Σχήματα & Αντικείμενα' },
+        { id: 'text', x: 300, label: 'Κείμενο' },
+        { id: 'rectSelect', x: 329, label: 'Ορθογώνια Επιλογή' },
+        { id: 'lasso', x: 358, label: 'Ελεύθερο Λάσο' },
+        { id: 'nodes', x: 387, label: 'Επεξεργασία Κόμβων' },
+        { id: 'connectors', x: 416, label: 'Συνδέσεις' },
+        { id: 'laser', x: 445, label: 'Λέιζερ' },
+        { id: 'export', x: 484, label: 'Εξαγωγή' },
+        { id: 'paste', x: 513, label: 'Επικόλληση' },
+        { id: 'image', x: 542, label: 'Εικόνα' },
+        { id: 'ruler', x: 571, label: 'Χάρακας' },
+        { id: 'calc', x: 600, label: 'Υπολογιστής' },
+        { id: 'layers', x: 629, label: 'Επίπεδα' },
       ];
 
       const SWATCHES = [
-        { id: 'black', x: 1112, color: '#1e293b' },
-        { id: 'red', x: 1138, color: '#c82828' },
-        { id: 'blue', x: 1164, color: '#1d5fd6' },
-        { id: 'green', x: 1190, color: '#16a34a' },
-        { id: 'purple', x: 1216, color: '#9333ea' },
+        { id: 'black', x: 982, color: '#1e293b' },
+        { id: 'red', x: 1004, color: '#e14141' },
+        { id: 'blue', x: 1026, color: '#3b78f6' },
+        { id: 'green', x: 1048, color: '#22a559' },
+        { id: 'purple', x: 1070, color: '#9b51e0' },
       ];
 
       const clamp01 = (v) => Math.max(0, Math.min(1, v));
@@ -468,19 +472,20 @@
       // DECLARATIVE INTERACTION TIMELINE: CLICKS, SNAPS & MAGIC OCR SFX!
       // =========================================================================
       const INTERACTION_EVENTS = [
-        // Scene 1: Handwritten Title -> OCR -> Title Frame -> Red Gradient!
-        { t: st(0, 0.07), x: 196, y: 59,  kind: 'click', badge: '✏️ Μολύβι', badgePos: 'below' },
+        // Scene 1: Handwritten Title -> OCR -> Shapes Sub-bar -> Title Frame -> Red Gradient!
+        { t: st(0, 0.07), x: 184, y: 59,  kind: 'click', badge: '✏️ Μολύβι', badgePos: 'below' },
         { t: st(0, 0.42), x: 615, y: 118, kind: 'ocr',   badge: '✨ Κείμενο OCR → «Πένα»', badgePos: 'below' },
-        { t: st(0, 0.60), x: 346, y: 59,  kind: 'click', badge: '▭ Πλαίσιο Τίτλου με Σκιά', badgePos: 'below' },
+        { t: st(0, 0.57), x: 271, y: 59,  kind: 'click', badge: '△ Σχήματα & Αντικείμενα', badgePos: 'below' },
+        { t: st(0, 0.62), x: SUBBAR_TITLEBOX_X, y: SUBBAR_Y, kind: 'click', badge: '▭ Πλαίσιο Τίτλου με Σκιά', badgePos: 'below' },
         { t: st(0, 0.81), x: 966, y: 162, kind: 'snap',  badge: '🎨 Κόκκινη Διαβάθμιση 45%', badgePos: 'below' },
 
-        // Scene 2: Library -> Battery & Bulb -> Freehand Wires
-        { t: st(1, 0.11), x: 556, y: 59,  kind: 'click', badge: '📦 Βιβλιοθήκη Αντικειμένων', badgePos: 'below' },
+        // Scene 2: Shapes & Objects Sub-bar -> Battery & Bulb -> Freehand Wires
+        { t: st(1, 0.11), x: 271, y: 59,  kind: 'click', badge: '△ Σχήματα & Αντικείμενα', badgePos: 'below' },
         { t: st(1, 0.27), x: 598, y: 404, kind: 'snap',  badge: '🔋 Μπαταρία (Πηγή)', badgePos: 'below' },
         { t: st(1, 0.46), x: 616, y: 260, kind: 'snap',  badge: '💡 Λαμπτήρας', badgePos: 'below' },
 
         // Scene 3: Sim Panel -> "Ένωση" (Align) -> "Ολοκλήρωση" (Complete Circuit + Switch)
-        { t: st(2, 0.12), x: 690, y: 59,  kind: 'click', badge: '⚙ Προσομοίωση (Sim)', badgePos: 'below' },
+        { t: st(2, 0.12), x: 694, y: 59,  kind: 'click', badge: '▶ Προσομοίωση (Sim)', badgePos: 'below' },
         { t: st(2, 0.38), x: SIMP.joinBtn.x, y: SIMP.joinBtn.y, kind: 'snap', badge: '📏 Ένωση & Ευθυγράμμιση Αγωγών', badgePos: 'below' },
         { t: st(2, 0.68), x: SIMP.compBtn.x, y: SIMP.compBtn.y, kind: 'snap', badge: '⚡ Ολοκλήρωση Κυκλώματος', badgePos: 'below' },
 
@@ -491,7 +496,7 @@
         // Scene 5: Paragraph 1 Messy -> OCR ("Πένα") -> Yellow Highlighter
         { t: st(4, 0.08), x: SIMP.closeBtn.x, y: SIMP.closeBtn.y, kind: 'click', badge: null, badgePos: 'below' },
         { t: st(4, 0.62), x: 610, y: 505, kind: 'ocr',   badge: '✨ Καθαρογραφή σε «Πένα»', badgePos: 'above' },
-        { t: st(4, 0.74), x: 256, y: 59,  kind: 'click', badge: '🖍 Κίτρινος Μαρκαδόρος', badgePos: 'below' },
+        { t: st(4, 0.74), x: 242, y: 59,  kind: 'click', badge: '🖍 Κίτρινος Μαρκαδόρος', badgePos: 'below' },
 
         // Scene 6: Paragraph 2 Blue Messy -> OCR ("Πένα") -> Click "S Σκιά" for Soft Text Shadow!
         { t: st(5, 0.58), x: 610, y: 706, kind: 'ocr',   badge: '✨ Κείμενο OCR («Πένα»)', badgePos: 'above' },
@@ -1503,52 +1508,308 @@
         ctx.restore();
       }
 
-      function drawElectricLibraryDrawer(alpha, selIdx) {
+      function drawShapesSubBar(alpha, mode, selectedKey) {
         if (alpha <= 0.01) return;
-        const px = 212;
-        const py = 104;
-        const pw = 236;
-        const ph = 142;
+        const barY = 86;
+        const barH = 46;
         ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
-        ctx.shadowBlur = 20;
-        ctx.shadowOffsetY = 6;
-        ctx.fillStyle = 'rgba(253, 251, 247, 0.96)';
-        ctx.strokeStyle = '#dfd8cb';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.roundRect(px, py, pw, ph, 16);
-        ctx.fill();
-        ctx.stroke();
+
+        // Real ExplainBoards Shapes & Objects Sub-bar Strip (matches real EditorTopToolbar)
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 12;
+        ctx.shadowOffsetY = 3;
+        ctx.fillStyle = '#faf8f3';
+        ctx.fillRect(0, barY, W, barH);
         ctx.shadowBlur = 0;
 
-        ctx.fillStyle = '#1b2a4a';
-        ctx.font = 'bold 11.5px system-ui, sans-serif';
-        ctx.textAlign = 'left';
-        ctx.fillText('⚡ Βιβλιοθήκη Κυκλωμάτων', px + 14, py + 22);
+        ctx.strokeStyle = '#e7e2d8';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, barY + barH);
+        ctx.lineTo(W, barY + barH);
+        ctx.stroke();
 
-        const items = ['Μπαταρία', 'Λαμπτήρας'];
-        items.forEach((lbl, idx) => {
-          const cx = px + 14 + idx * 106;
-          const cy = py + 34;
-          const isSel = idx === selIdx;
+        // Tile layout: 20 crisp rounded-rect tiles across the strip
+        const tileW = 44;
+        const tileH = 32;
+        const tileY = barY + 7;
+        const step = 52;
+
+        // Mode 'titlebox' shows the left side (Title Box first -> 3D shapes -> Curves -> Physics)
+        // Mode 'circuit' shows the scrolled-right side (Curves -> Physics -> | -> Resistor, Bulb, Battery, Voltage Source, Fan)
+        const titleboxItems = [
+          'titlebox', 'cube', 'cylinder', 'sphere', 'pyramid',
+          'cube3d', 'cyl3d', 'sphere3d', 'pyr3d', 'slab',
+          'wedge', 'blockArrow', 'decay', 'sine', 'bell',
+          'parabola', 'hyperbola', 'dblArrow', 'parallelogram', 'trapezoid',
+        ];
+        const circuitItems = [
+          'decay', 'sine', 'bell', 'parabola', 'dblArrow',
+          'parallelogram', 'trapezoid', 'axes', 'vecBox', 'div',
+          'arrow', 'incline', 'spring', 'weight', 'div',
+          'resistor', 'bulb', 'battery', 'voltage', 'fan',
+        ];
+        const items = mode === 'circuit' ? circuitItems : titleboxItems;
+        // Align so:
+        // - in 'titlebox' mode: index 0 ('titlebox') center = SUBBAR_TITLEBOX_X (170) -> startX = 148
+        // - in 'circuit' mode: index 16 ('bulb') center = SUBBAR_BULB_X (746), index 17 ('battery') center = SUBBAR_BATTERY_X (798)
+        // Compute exact x for each item (dividers take 14px instead of 52px)
+        let curX = mode === 'circuit' ? 14 : SUBBAR_TITLEBOX_X - tileW / 2;
+        if (mode === 'circuit') {
+          // 14 normal tiles before 'resistor' + 2 dividers = 14*52 + 2*14 = 756 -> resistor at x=672 -> startX = 672 - 14*52 - 2*14 + ... let's compute directly
+          curX = SUBBAR_BULB_X - tileW / 2 - (14 * step + 2 * 14); // places 'bulb' center EXACTLY at SUBBAR_BULB_X (746) and 'battery' at 798!
+        }
+
+        let selectedTileCx = null;
+        for (const key of items) {
+          if (key === 'div') {
+            ctx.strokeStyle = '#ddd6c9';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(curX + 4, tileY + 5);
+            ctx.lineTo(curX + 4, tileY + tileH - 5);
+            ctx.stroke();
+            curX += 14;
+            continue;
+          }
+          const tx = curX;
+          const cx = tx + tileW / 2;
+          const cy = tileY + tileH / 2;
+          curX += step;
+
+          if (tx + tileW < 4 || tx > W - 4) continue;
+
+          const isSel = key === selectedKey;
+          if (isSel) selectedTileCx = cx;
+
+          if (isSel) {
+            // Real ExplainBoards blue double-ring selection highlight
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.14)';
+            ctx.beginPath();
+            ctx.roundRect(tx - 3, tileY - 3, tileW + 6, tileH + 6, 11);
+            ctx.fill();
+          }
+
           ctx.fillStyle = isSel ? '#eff6ff' : '#ffffff';
-          ctx.strokeStyle = isSel ? '#2563eb' : '#e2dcd0';
-          ctx.lineWidth = isSel ? 1.6 : 1.0;
+          ctx.strokeStyle = isSel ? '#3b82f6' : '#e5dfd4';
+          ctx.lineWidth = isSel ? 1.8 : 1.05;
           ctx.beginPath();
-          ctx.roundRect(cx, cy, 98, 94, 11);
+          ctx.roundRect(tx, tileY, tileW, tileH, 9);
           ctx.fill();
           ctx.stroke();
 
-          if (idx === 0) drawBatteryComponent(cx + 52, cy + 44, 0.56);
-          else drawBulbComponent(cx + 49, cy + 62, 0.68, 0);
+          // Draw crisp vector icon matching EditorTopToolbar.tsx
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.strokeStyle = '#1e293b';
+          ctx.fillStyle = '#1e293b';
+          ctx.lineWidth = 1.5;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
 
-          ctx.fillStyle = '#334155';
-          ctx.font = 'bold 9.8px system-ui, sans-serif';
+          if (key === 'titlebox') {
+            ctx.fillStyle = 'rgba(148,163,184,0.35)';
+            ctx.beginPath();
+            ctx.roundRect(-8.5, -4, 19, 11, 2.5);
+            ctx.fill();
+            ctx.fillStyle = '#e2e8f0';
+            ctx.beginPath();
+            ctx.roundRect(-10, -5.5, 19, 11, 2.5);
+            ctx.fill();
+            ctx.stroke();
+          } else if (key === 'cube' || key === 'cube3d') {
+            if (key === 'cube3d') {
+              ctx.fillStyle = '#cbd5e1';
+              ctx.fillRect(-7, -3, 10, 10);
+              ctx.fillStyle = '#94a3b8';
+              ctx.beginPath();
+              ctx.moveTo(3, -3); ctx.lineTo(7, -7); ctx.lineTo(7, 3); ctx.lineTo(3, 7); ctx.closePath();
+              ctx.fill();
+            }
+            ctx.strokeRect(-7, -3, 10, 10);
+            ctx.beginPath();
+            ctx.moveTo(-7, -3); ctx.lineTo(-3, -7); ctx.lineTo(7, -7); ctx.lineTo(7, 3); ctx.lineTo(3, 7);
+            ctx.moveTo(3, -3); ctx.lineTo(7, -7);
+            ctx.stroke();
+          } else if (key === 'cylinder' || key === 'cyl3d') {
+            if (key === 'cyl3d') {
+              ctx.fillStyle = '#cbd5e1';
+              ctx.fillRect(-6.5, -5, 13, 10);
+            }
+            ctx.beginPath();
+            ctx.ellipse(0, -5, 6.5, 2.6, 0, 0, Math.PI * 2);
+            ctx.moveTo(-6.5, -5); ctx.lineTo(-6.5, 5);
+            ctx.ellipse(0, 5, 6.5, 2.6, 0, 0, Math.PI);
+            ctx.moveTo(6.5, -5); ctx.lineTo(6.5, 5);
+            ctx.stroke();
+          } else if (key === 'sphere' || key === 'sphere3d') {
+            if (key === 'sphere3d') {
+              const sg = ctx.createRadialGradient(-2.5, -2.5, 1, 0, 0, 8);
+              sg.addColorStop(0, '#f8fafc'); sg.addColorStop(1, '#64748b');
+              ctx.fillStyle = sg;
+              ctx.beginPath(); ctx.arc(0, 0, 7.2, 0, Math.PI * 2); ctx.fill();
+            } else {
+              ctx.beginPath(); ctx.arc(0, 0, 7.2, 0, Math.PI * 2); ctx.stroke();
+              ctx.beginPath(); ctx.ellipse(0, 0, 7.2, 2.6, 0, 0, Math.PI * 2); ctx.stroke();
+            }
+          } else if (key === 'pyramid' || key === 'pyr3d') {
+            if (key === 'pyr3d') {
+              ctx.fillStyle = '#cbd5e1';
+              ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(-7.5, 6); ctx.lineTo(1, 7.5); ctx.closePath(); ctx.fill();
+              ctx.fillStyle = '#94a3b8';
+              ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(1, 7.5); ctx.lineTo(7.5, 4.5); ctx.closePath(); ctx.fill();
+            }
+            ctx.beginPath();
+            ctx.moveTo(0, -7); ctx.lineTo(-7.5, 6); ctx.lineTo(1, 7.5); ctx.lineTo(7.5, 4.5); ctx.closePath();
+            ctx.moveTo(0, -7); ctx.lineTo(1, 7.5);
+            ctx.stroke();
+          } else if (key === 'slab') {
+            ctx.fillStyle = '#cbd5e1';
+            ctx.beginPath();
+            ctx.moveTo(-8, -1); ctx.lineTo(-4, -5); ctx.lineTo(8, -5); ctx.lineTo(8, 1); ctx.lineTo(4, 5); ctx.lineTo(-8, 5); ctx.closePath();
+            ctx.fill(); ctx.stroke();
+          } else if (key === 'wedge') {
+            ctx.fillStyle = '#cbd5e1';
+            ctx.beginPath(); ctx.moveTo(-8, 6); ctx.lineTo(-8, -5); ctx.lineTo(8, 6); ctx.closePath();
+            ctx.fill(); ctx.stroke();
+          } else if (key === 'blockArrow') {
+            ctx.fillStyle = '#cbd5e1';
+            ctx.beginPath();
+            ctx.moveTo(-9, -3); ctx.lineTo(1, -3); ctx.lineTo(1, -6.5); ctx.lineTo(9, 0); ctx.lineTo(1, 6.5); ctx.lineTo(1, 3); ctx.lineTo(-9, 3); ctx.closePath();
+            ctx.fill(); ctx.stroke();
+          } else if (key === 'decay') {
+            ctx.beginPath(); ctx.moveTo(-6, -6); ctx.quadraticCurveTo(-4, 4, 7, 6); ctx.stroke();
+          } else if (key === 'sine') {
+            ctx.beginPath(); ctx.moveTo(-10, 0); ctx.bezierCurveTo(-5, -10, -1, -10, 0, 0); ctx.bezierCurveTo(1, 10, 5, 10, 10, 0); ctx.stroke();
+          } else if (key === 'bell') {
+            ctx.beginPath(); ctx.moveTo(-10, 5); ctx.bezierCurveTo(-4, 5, -3, -6, 0, -6); ctx.bezierCurveTo(3, -6, 4, 5, 10, 5); ctx.stroke();
+          } else if (key === 'parabola') {
+            ctx.beginPath(); ctx.moveTo(-7, -5); ctx.quadraticCurveTo(0, 10, 7, -5); ctx.stroke();
+          } else if (key === 'hyperbola') {
+            ctx.beginPath(); ctx.moveTo(-6, -6); ctx.lineTo(-6, 6); ctx.lineTo(7, 6); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(-4, -5); ctx.quadraticCurveTo(-2, 3, 6, 4); ctx.stroke();
+          } else if (key === 'dblArrow') {
+            ctx.beginPath();
+            ctx.moveTo(-8, 0); ctx.lineTo(8, 0);
+            ctx.moveTo(-4.5, -3.5); ctx.lineTo(-8, 0); ctx.lineTo(-4.5, 3.5);
+            ctx.moveTo(4.5, -3.5); ctx.lineTo(8, 0); ctx.lineTo(4.5, 3.5);
+            ctx.stroke();
+          } else if (key === 'parallelogram') {
+            ctx.beginPath(); ctx.moveTo(-5, -5); ctx.lineTo(8, -5); ctx.lineTo(5, 5); ctx.lineTo(-8, 5); ctx.closePath(); ctx.stroke();
+          } else if (key === 'trapezoid') {
+            ctx.beginPath(); ctx.moveTo(-5, -5); ctx.lineTo(5, -5); ctx.lineTo(8, 5); ctx.lineTo(-8, 5); ctx.closePath(); ctx.stroke();
+          } else if (key === 'axes') {
+            ctx.beginPath();
+            ctx.moveTo(-6, -6); ctx.lineTo(-6, 5); ctx.lineTo(7, 5);
+            ctx.moveTo(-8, -3.5); ctx.lineTo(-6, -6); ctx.lineTo(-4, -3.5);
+            ctx.moveTo(4.5, 3); ctx.lineTo(7, 5); ctx.lineTo(4.5, 7);
+            ctx.stroke();
+          } else if (key === 'vecBox') {
+            ctx.strokeStyle = '#3b82f6';
+            ctx.setLineDash([2, 2]);
+            ctx.strokeRect(-7, -5, 14, 10);
+            ctx.setLineDash([]);
+            ctx.strokeStyle = '#1e293b';
+            ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(7, 0); ctx.moveTo(4, -3); ctx.lineTo(7, 0); ctx.lineTo(4, 3); ctx.stroke();
+          } else if (key === 'arrow') {
+            ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(8, 0); ctx.moveTo(3.5, -4); ctx.lineTo(8, 0); ctx.lineTo(3.5, 4); ctx.stroke();
+          } else if (key === 'incline') {
+            ctx.fillStyle = '#e2e8f0';
+            ctx.beginPath(); ctx.moveTo(-9, 6); ctx.lineTo(9, 6); ctx.lineTo(9, -5); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#3b82f6';
+            ctx.save(); ctx.translate(-1, -1); ctx.rotate(-0.52); ctx.fillRect(-3, -2.5, 6, 4.5); ctx.restore();
+          } else if (key === 'spring') {
+            ctx.beginPath();
+            ctx.moveTo(-11, 0); ctx.lineTo(-7, 0);
+            for (let k = 0; k < 4; k++) {
+              const sx = -7 + k * 3.5;
+              ctx.quadraticCurveTo(sx + 1.75, -7, sx + 3.5, 0);
+            }
+            ctx.lineTo(11, 0);
+            ctx.stroke();
+          } else if (key === 'weight') {
+            ctx.fillStyle = 'rgba(148,163,184,0.45)';
+            ctx.fillRect(-4, -4, 8, 8); ctx.strokeRect(-4, -4, 8, 8);
+            ctx.beginPath(); ctx.moveTo(0, -4); ctx.lineTo(0, -7.5); ctx.moveTo(0, 4); ctx.lineTo(0, 7.5); ctx.stroke();
+          } else if (key === 'resistor') {
+            ctx.beginPath();
+            ctx.moveTo(-12, 0); ctx.lineTo(-8, 0);
+            ctx.lineTo(-6, -5.5); ctx.lineTo(-3, 5.5); ctx.lineTo(0, -5.5); ctx.lineTo(3, 5.5); ctx.lineTo(6, -5.5); ctx.lineTo(8, 0);
+            ctx.lineTo(12, 0);
+            ctx.stroke();
+          } else if (key === 'bulb') {
+            // Exact real ExplainBoards bulb icon from EditorTopToolbar.tsx!
+            ctx.lineWidth = 1.45;
+            ctx.beginPath();
+            ctx.arc(0, -3.2, 5.6, Math.PI * 0.78, Math.PI * 0.22, false);
+            ctx.lineTo(3, 4.5); ctx.lineTo(-3, 4.5); ctx.closePath();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(-2.4, -2.5); ctx.lineTo(-1, -4.2); ctx.lineTo(0, -2.0); ctx.lineTo(1, -4.2); ctx.lineTo(2.4, -2.5);
+            ctx.moveTo(-2.5, 6.2); ctx.lineTo(2.5, 6.2);
+            ctx.moveTo(-11, 4.8); ctx.lineTo(-3.5, 4.8);
+            ctx.moveTo(3.5, 7.5); ctx.lineTo(11, 7.5);
+            ctx.stroke();
+          } else if (key === 'battery') {
+            // Exact real ExplainBoards battery (+ / -) icon from EditorTopToolbar.tsx!
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(-5, -5); ctx.lineTo(7, -5); ctx.lineTo(7, 5); ctx.lineTo(-5, 5);
+            ctx.lineTo(-5, 2.2); ctx.lineTo(-8, 2.2); ctx.lineTo(-8, -2.2); ctx.lineTo(-5, -2.2);
+            ctx.closePath();
+            ctx.stroke();
+            // '+' on left, '-' on right
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(-12.5, -3.5); ctx.lineTo(-9.5, -3.5);
+            ctx.moveTo(-11, -5); ctx.lineTo(-11, -2);
+            ctx.moveTo(9.5, -3.5); ctx.lineTo(12.5, -3.5);
+            ctx.stroke();
+          } else if (key === 'voltage') {
+            ctx.beginPath();
+            ctx.moveTo(-11, 0); ctx.lineTo(-2.5, 0);
+            ctx.moveTo(-2.5, -7); ctx.lineTo(-2.5, 7);
+            ctx.moveTo(2.5, -3.8); ctx.lineTo(2.5, 3.8);
+            ctx.moveTo(2.5, 0); ctx.lineTo(11, 0);
+            ctx.stroke();
+          } else if (key === 'fan') {
+            ctx.beginPath(); ctx.moveTo(-11, 0); ctx.lineTo(-6.5, 0); ctx.moveTo(6.5, 0); ctx.lineTo(11, 0); ctx.stroke();
+            ctx.fillStyle = '#cbd5e1';
+            ctx.beginPath(); ctx.arc(0, 0, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#0284c7';
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-2, -5.5); ctx.lineTo(2, -5.5); ctx.closePath(); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(5, 2.5); ctx.lineTo(3, 5); ctx.closePath(); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-5, 2.5); ctx.lineTo(-3, 5); ctx.closePath(); ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // Crisp subtle tooltip pill directly below the selected tile (battery / bulb)
+        const labelMap = {
+          battery: 'Μπαταρία (+ / −)',
+          bulb: 'Λαμπτήρας',
+        };
+        if (selectedTileCx !== null && labelMap[selectedKey]) {
+          const lbl = labelMap[selectedKey];
+          ctx.font = '600 10.5px system-ui, sans-serif';
+          const lw = ctx.measureText(lbl).width + 18;
+          const lh = 22;
+          const lx = Math.max(10, Math.min(W - lw - 10, selectedTileCx - lw / 2));
+          const ly = barY + barH + 5;
+          ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
+          ctx.shadowBlur = 8;
+          ctx.shadowOffsetY = 2;
+          ctx.fillStyle = '#1b2a4a';
+          ctx.beginPath();
+          ctx.roundRect(lx, ly, lw, lh, 6);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = '#ffffff';
           ctx.textAlign = 'center';
-          ctx.fillText(lbl, cx + 49, cy + 84);
-        });
+          ctx.textBaseline = 'middle';
+          ctx.fillText(lbl, lx + lw / 2, ly + lh / 2 + 0.5);
+        }
 
         ctx.restore();
       }
@@ -1956,38 +2217,70 @@
         }
       }
 
-      function drawHeaderAndToolbar(activeTool, activeSwatch, simOpen, libOpen) {
+      function drawHeaderAndToolbar(activeTool, activeSwatch, simOpen, shapesSubOpen) {
         ctx.save();
+        // Top Navy Header Bar
         ctx.fillStyle = '#172b4d';
         ctx.fillRect(0, 0, W, 32);
 
+        // App icon + Home icon
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect(10, 6, 20, 20, 5);
+        ctx.fill();
+        ctx.fillStyle = '#172b4d';
+        ctx.font = '900 10px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('E?', 20, 16.5);
+
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(41, 15); ctx.lineTo(47, 10); ctx.lineTo(53, 15);
+        ctx.moveTo(43, 14); ctx.lineTo(43, 21); ctx.lineTo(51, 21); ctx.lineTo(51, 14);
+        ctx.stroke();
+
+        // Active Tab Pill
         ctx.fillStyle = '#fdfbf7';
         ctx.beginPath();
-        ctx.roundRect(8, 4, 152, 28, [7, 7, 0, 0]);
+        ctx.roundRect(62, 4, 178, 28, [7, 7, 0, 0]);
         ctx.fill();
         ctx.fillStyle = '#64748b';
         ctx.font = '600 7.8px system-ui, sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText('📁 Γυμνάσιο · Φυσική', 15, 13);
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText('📁 Γυμνάσιο · Φυσική', 70, 13);
         ctx.fillStyle = '#0f172a';
         ctx.font = 'bold 9.2px system-ui, sans-serif';
-        ctx.fillText('Φυσική, Τάση   ×', 15, 24);
+        ctx.fillText('Φυσική, Τάση      ×', 70, 24);
 
-        const pills = ['134%', '1/1', 'Synced', '⬇ Λήψη', '• Live TV', 'Live PDF'];
-        let px = 835;
+        // '+' new tab pill
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+        ctx.beginPath();
+        ctx.roundRect(246, 7, 18, 18, 5);
+        ctx.fill();
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = 'bold 12px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('+', 255, 20);
+
+        const pills = ['140%', '1/1', 'Synced', '⬇ Λήψη', '• Live TV', 'Live PDF', 'Share'];
+        let px = 766;
         for (const pl of pills) {
-          const pw = pl.length * 6.2 + 18;
+          const pw = pl.length * 6.0 + 18;
           ctx.fillStyle = 'rgba(255,255,255,0.12)';
           ctx.beginPath();
           ctx.roundRect(px, 6, pw, 20, 6);
           ctx.fill();
           ctx.fillStyle = pl === 'Synced' ? '#34d399' : '#e2e8f0';
-          ctx.font = 'bold 9.5px system-ui, sans-serif';
+          ctx.font = 'bold 9.2px system-ui, sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText(pl, px + pw / 2, 19);
           px += pw + 6;
         }
 
+        // Cream Toolbar Background Strip
         ctx.fillStyle = '#faf8f3';
         ctx.fillRect(0, 32, W, 54);
         ctx.strokeStyle = '#e7e2d8';
@@ -1997,32 +2290,58 @@
         ctx.lineTo(W, 86);
         ctx.stroke();
 
+        // Far-Left "Pencil Only" Navy Pill (matching real ExplainBoards toolbar)
+        ctx.fillStyle = '#1e3a5f';
+        ctx.beginPath();
+        ctx.roundRect(14, 46, 86, 26, 8);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(23, 62); ctx.lineTo(29, 56); ctx.lineTo(31, 58); ctx.lineTo(25, 64); ctx.closePath();
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 9.2px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Pencil Only', 35, 59.5);
+
+        // Main Center & Right Liquid Glass Toolbar Pills
         ctx.shadowColor = 'rgba(15,23,42,0.06)';
         ctx.shadowBlur = 8;
-        ctx.fillStyle = 'rgba(253, 251, 247, 0.96)';
+        ctx.fillStyle = 'rgba(253, 251, 247, 0.97)';
         ctx.strokeStyle = '#dfd8cb';
         ctx.lineWidth = 1.1;
         ctx.beginPath();
-        ctx.roundRect(LEFT_PILL.x, LEFT_PILL.y, LEFT_PILL.w, LEFT_PILL.h, 13);
+        ctx.roundRect(LEFT_PILL.x, LEFT_PILL.y, LEFT_PILL.w, LEFT_PILL.h, 11);
         ctx.fill();
         ctx.stroke();
         ctx.beginPath();
-        ctx.roundRect(RIGHT_PILL.x, RIGHT_PILL.y, RIGHT_PILL.h > 0 ? RIGHT_PILL.w : 368, RIGHT_PILL.h, 13);
+        ctx.roundRect(RIGHT_PILL.x, RIGHT_PILL.y, RIGHT_PILL.w, RIGHT_PILL.h, 11);
         ctx.fill();
         ctx.stroke();
         ctx.shadowBlur = 0;
 
+        // Vertical Divider inside Left Pill (between Laser and Export)
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(465, 48);
+        ctx.lineTo(465, 70);
+        ctx.stroke();
+
+        // Exact 16 Real ExplainBoards Tool Icons (Zero placeholder circles!)
         for (const tl of TOOLS) {
-          const isAct = tl.id === activeTool || (tl.id === 'library' && libOpen);
+          const isAct = tl.id === activeTool || (tl.id === 'shape' && shapesSubOpen);
           if (isAct) {
             ctx.fillStyle = '#1e3a5f';
             ctx.beginPath();
-            ctx.roundRect(tl.x - 12, 45, 24, 28, 7);
+            ctx.roundRect(tl.x - 13, 45, 26, 28, 7);
             ctx.fill();
           }
-          ctx.strokeStyle = isAct ? '#ffffff' : '#475569';
-          ctx.fillStyle = isAct ? '#ffffff' : '#475569';
-          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = isAct ? '#ffffff' : '#334155';
+          ctx.fillStyle = isAct ? '#ffffff' : '#334155';
+          ctx.lineWidth = 1.45;
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
           const cx = tl.x;
@@ -2030,116 +2349,286 @@
 
           if (tl.id === 'pen') {
             ctx.beginPath();
-            ctx.moveTo(cx - 5, cy + 5);
-            ctx.lineTo(cx - 2, cy - 2);
-            ctx.lineTo(cx + 4, cy - 5);
-            ctx.lineTo(cx + 5, cy - 4);
-            ctx.lineTo(cx + 2, cy + 2);
+            ctx.moveTo(cx - 5.5, cy + 5.5);
+            ctx.lineTo(cx - 4.2, cy + 1.5);
+            ctx.lineTo(cx + 3.2, cy - 5.8);
+            ctx.lineTo(cx + 5.8, cy - 3.2);
+            ctx.lineTo(cx - 1.5, cy + 4.2);
             ctx.closePath();
             ctx.stroke();
           } else if (tl.id === 'eraser') {
-            ctx.strokeRect(cx - 5, cy - 3.5, 10, 7);
+            ctx.beginPath();
+            ctx.moveTo(cx - 1.5, cy + 5);
+            ctx.lineTo(cx - 5.5, cy + 1);
+            ctx.lineTo(cx + 1.2, cy - 5.5);
+            ctx.lineTo(cx + 5.8, cy - 1);
+            ctx.lineTo(cx + 0.5, cy + 5);
+            ctx.closePath();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(cx - 2.5, cy + 5.2);
+            ctx.lineTo(cx + 5.5, cy + 5.2);
+            ctx.stroke();
           } else if (tl.id === 'highlighter') {
             ctx.beginPath();
             ctx.moveTo(cx - 5, cy + 5);
-            ctx.lineTo(cx + 3, cy - 5);
-            ctx.lineTo(cx + 6, cy - 2);
-            ctx.lineTo(cx - 2, cy + 6);
+            ctx.lineTo(cx - 2.5, cy + 1);
+            ctx.lineTo(cx + 3.2, cy - 5.2);
+            ctx.lineTo(cx + 5.8, cy - 2.6);
+            ctx.lineTo(cx, cy + 3.6);
             ctx.closePath();
             ctx.stroke();
-          } else if (tl.id === 'shape') {
-            ctx.strokeRect(cx - 5, cy - 5, 6.5, 6.5);
             ctx.beginPath();
-            ctx.arc(cx + 2.5, cy + 2.5, 3.5, 0, Math.PI * 2);
+            ctx.moveTo(cx - 5.5, cy + 5.5);
+            ctx.lineTo(cx - 1, cy + 5.5);
+            ctx.stroke();
+          } else if (tl.id === 'shape') {
+            // Real ExplainBoards Shapes & Objects Icon: Triangle top, Square bottom-left, Circle bottom-right!
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - 6.2);
+            ctx.lineTo(cx - 3.2, cy - 1.2);
+            ctx.lineTo(cx + 3.2, cy - 1.2);
+            ctx.closePath();
+            ctx.stroke();
+            ctx.strokeRect(cx - 5.8, cy + 1.2, 4.6, 4.6);
+            ctx.beginPath();
+            ctx.arc(cx + 3.4, cy + 3.5, 2.5, 0, Math.PI * 2);
             ctx.stroke();
           } else if (tl.id === 'text') {
-            ctx.font = 'bold 12px Georgia, serif';
+            ctx.font = 'bold 13px Georgia, serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText('T', cx, cy + 0.5);
-          } else if (tl.id === 'titlebox') {
-            ctx.strokeRect(cx - 6, cy - 4.5, 11, 8);
-            ctx.beginPath();
-            ctx.moveTo(cx - 3.5, cy + 5.5);
-            ctx.lineTo(cx + 6.5, cy + 5.5);
-            ctx.lineTo(cx + 6.5, cy - 2.5);
-            ctx.stroke();
-          } else if (tl.id === 'lasso') {
+          } else if (tl.id === 'rectSelect') {
             ctx.save();
-            ctx.setLineDash([2.2, 2]);
+            ctx.setLineDash([2.5, 2.2]);
+            ctx.strokeRect(cx - 5.2, cy - 5.2, 10.4, 10.4);
+            ctx.restore();
+            for (const [dx, dy] of [[-5.2,-5.2],[5.2,-5.2],[-5.2,5.2],[5.2,5.2]]) {
+              ctx.beginPath();
+              ctx.arc(cx + dx, cy + dy, 1.3, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          } else if (tl.id === 'lasso') {
             ctx.beginPath();
-            ctx.ellipse(cx, cy, 6.5, 4.8, -0.2, 0, Math.PI * 2);
+            ctx.ellipse(cx + 0.5, cy - 0.5, 5.8, 4.6, -0.25, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx - 3.2, cy + 3.2, 1.6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(cx - 3.2, cy + 4.8);
+            ctx.quadraticCurveTo(cx - 2.5, cy + 7.2, cx - 0.5, cy + 7.2);
+            ctx.stroke();
+          } else if (tl.id === 'nodes') {
+            ctx.beginPath();
+            ctx.moveTo(cx - 4.8, cy + 4.2);
+            ctx.quadraticCurveTo(cx, cy - 7, cx + 4.8, cy + 4.2);
+            ctx.stroke();
+            ctx.strokeRect(cx - 1.5, cy - 5.8, 3, 3);
+            ctx.strokeRect(cx - 6.2, cy + 2.8, 3, 3);
+            ctx.strokeRect(cx + 3.2, cy + 2.8, 3, 3);
+          } else if (tl.id === 'connectors') {
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - 6); ctx.lineTo(cx, cy + 6);
+            ctx.moveTo(cx - 5, cy - 2.5); ctx.lineTo(cx + 4, cy - 2.5); ctx.lineTo(cx + 5.5, cy - 1); ctx.lineTo(cx + 4, cy + 0.5); ctx.lineTo(cx - 5, cy + 0.5);
+            ctx.moveTo(cx + 5, cy + 2); ctx.lineTo(cx - 4, cy + 2); ctx.lineTo(cx - 5.5, cy + 3.5); ctx.lineTo(cx - 4, cy + 5); ctx.lineTo(cx + 5, cy + 5);
+            ctx.stroke();
+          } else if (tl.id === 'laser') {
+            ctx.beginPath();
+            ctx.arc(cx, cy, 1.4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(cx, cy, 4, -0.7, 0.7);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx, cy, 4, Math.PI - 0.7, Math.PI + 0.7);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx, cy, 6.8, -0.75, 0.75);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx, cy, 6.8, Math.PI - 0.75, Math.PI + 0.75);
+            ctx.stroke();
+          } else if (tl.id === 'export') {
+            ctx.beginPath();
+            ctx.moveTo(cx, cy + 1.5); ctx.lineTo(cx, cy - 5.5);
+            ctx.moveTo(cx - 3, cy - 2.5); ctx.lineTo(cx, cy - 5.5); ctx.lineTo(cx + 3, cy - 2.5);
+            ctx.moveTo(cx - 5.5, cy + 1.5); ctx.lineTo(cx - 5.5, cy + 5.2); ctx.lineTo(cx + 5.5, cy + 5.2); ctx.lineTo(cx + 5.5, cy + 1.5);
+            ctx.stroke();
+          } else if (tl.id === 'paste') {
+            ctx.strokeRect(cx - 4.8, cy - 4.2, 8.6, 10);
+            ctx.strokeRect(cx - 2.5, cy - 6, 4, 2.2);
+            ctx.beginPath();
+            ctx.moveTo(cx, cy + 1.5); ctx.lineTo(cx + 6, cy + 1.5);
+            ctx.moveTo(cx + 3.8, cy - 0.8); ctx.lineTo(cx + 6, cy + 1.5); ctx.lineTo(cx + 3.8, cy + 3.8);
+            ctx.stroke();
+          } else if (tl.id === 'image') {
+            ctx.beginPath();
+            ctx.roundRect(cx - 5.8, cy - 5.2, 11.6, 10.4, 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx - 2.2, cy - 1.8, 1.1, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(cx - 5.2, cy + 3.8); ctx.lineTo(cx - 1.5, cy + 0.5); ctx.lineTo(cx + 1.2, cy + 2.8); ctx.lineTo(cx + 3.5, cy + 0.2); ctx.lineTo(cx + 5.4, cy + 3.8);
+            ctx.stroke();
+          } else if (tl.id === 'ruler') {
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(-Math.PI / 4);
+            ctx.strokeRect(-7, -2.8, 14, 5.6);
+            ctx.beginPath();
+            ctx.moveTo(-3.5, -2.8); ctx.lineTo(-3.5, -0.4);
+            ctx.moveTo(0, -2.8); ctx.lineTo(0, 0.2);
+            ctx.moveTo(3.5, -2.8); ctx.lineTo(3.5, -0.4);
             ctx.stroke();
             ctx.restore();
-          } else if (tl.id === 'library') {
-            ctx.strokeRect(cx - 5.5, cy - 5.5, 4.5, 4.5);
-            ctx.strokeRect(cx + 1,   cy - 5.5, 4.5, 4.5);
-            ctx.strokeRect(cx - 5.5, cy + 1,   4.5, 4.5);
-            ctx.strokeRect(cx + 1,   cy + 1,   4.5, 4.5);
+          } else if (tl.id === 'calc') {
+            ctx.beginPath();
+            ctx.roundRect(cx - 4.8, cy - 5.8, 9.6, 11.6, 1.8);
+            ctx.stroke();
+            ctx.strokeRect(cx - 3, cy - 4, 6, 2.5);
+            for (const bx of [-2.4, 0, 2.4]) {
+              for (const by of [1, 3.4]) {
+                ctx.beginPath();
+                ctx.arc(cx + bx, cy + by, 0.75, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
           } else if (tl.id === 'layers') {
             ctx.beginPath();
-            ctx.moveTo(cx, cy - 5);
-            ctx.lineTo(cx + 6, cy - 1.5);
-            ctx.lineTo(cx, cy + 2);
-            ctx.lineTo(cx - 6, cy - 1.5);
-            ctx.closePath();
+            ctx.moveTo(cx, cy - 5.8); ctx.lineTo(cx + 6.2, cy - 2.4); ctx.lineTo(cx, cy + 1); ctx.lineTo(cx - 6.2, cy - 2.4); ctx.closePath();
             ctx.stroke();
-          } else {
             ctx.beginPath();
-            ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
+            ctx.moveTo(cx - 6.2, cy + 0.8); ctx.lineTo(cx, cy + 4.2); ctx.lineTo(cx + 6.2, cy + 0.8);
+            ctx.moveTo(cx - 6.2, cy + 3.6); ctx.lineTo(cx, cy + 6.8); ctx.lineTo(cx + 6.2, cy + 3.6);
             ctx.stroke();
           }
         }
 
-        // Sim Pill Button
-        ctx.fillStyle = simOpen ? '#1e3a5f' : '#f5f1e8';
+        // Real "▶ Sim" Pill Button (matching Screenshots 4 & 5!)
+        ctx.fillStyle = simOpen ? '#1e3a5f' : '#f3efe6';
         ctx.strokeStyle = simOpen ? '#1e3a5f' : '#dfd8cb';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.roundRect(670, 46, 40, 26, 7);
+        ctx.roundRect(654, 46, 80, 26, 8);
         ctx.fill();
         ctx.stroke();
+        ctx.strokeStyle = simOpen ? '#ffffff' : '#334155';
         ctx.fillStyle = simOpen ? '#ffffff' : '#334155';
-        ctx.font = 'bold 9.5px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'alphabetic';
-        ctx.fillText('⚙ Sim', 690, 62);
+        ctx.lineWidth = 1.35;
+        ctx.beginPath();
+        ctx.arc(673, 59, 6.2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(671.5, 56.2); ctx.lineTo(676.2, 59); ctx.lineTo(671.5, 61.8); ctx.closePath();
+        ctx.fill();
+        ctx.font = 'bold 10.5px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Sim', 686, 59.5);
 
-        // Right Pill: Thickness + Swatches
-        ctx.strokeStyle = '#c82828';
+        // Right Pill: 3 Thickness Dots + 2.5px + Line Style + Swatches + Rainbow + Διάφανο + 90%
+        const activeColor = (SWATCHES.find((s) => s.id === activeSwatch) || SWATCHES[0]).color;
+        ctx.strokeStyle = activeColor;
         ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.arc(924, 59, 9.5, 0, Math.PI * 2);
+        ctx.arc(808, 59, 10, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.fillStyle = '#c82828';
+        ctx.fillStyle = '#0f172a';
         ctx.beginPath();
-        ctx.arc(924, 59, 2.2, 0, Math.PI * 2);
-        ctx.arc(948, 59, 3.3, 0, Math.PI * 2);
-        ctx.arc(970, 59, 4.6, 0, Math.PI * 2);
+        ctx.arc(808, 59, 2.0, 0, Math.PI * 2);
+        ctx.arc(832, 59, 2.9, 0, Math.PI * 2);
+        ctx.arc(854, 59, 4.2, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = '#fdf2f2';
+        // "2.5px" pill
+        ctx.fillStyle = '#f3efe6';
         ctx.beginPath();
-        ctx.roundRect(988, 49, 36, 20, 6);
+        ctx.roundRect(870, 48, 38, 22, 6);
         ctx.fill();
-        ctx.fillStyle = '#b91c1c';
-        ctx.font = 'bold 9.5px system-ui, sans-serif';
-        ctx.fillText('2.5px', 1006, 62);
+        ctx.fillStyle = '#334155';
+        ctx.font = 'bold 9.2px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('2.5px', 889, 59.5);
 
+        // Line style pill
+        ctx.fillStyle = '#f3efe6';
+        ctx.beginPath();
+        ctx.roundRect(914, 48, 40, 22, 6);
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(923, 59); ctx.lineTo(945, 59);
+        ctx.stroke();
+
+        // Divider
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(963, 48); ctx.lineTo(963, 70);
+        ctx.stroke();
+
+        // 5 Color Swatches
         for (const sw of SWATCHES) {
           const sel = sw.id === activeSwatch;
           if (sel) {
             ctx.strokeStyle = sw.color;
             ctx.lineWidth = 1.8;
             ctx.beginPath();
-            ctx.arc(sw.x, 59, 10.5, 0, Math.PI * 2);
+            ctx.arc(sw.x, 59, 10.2, 0, Math.PI * 2);
             ctx.stroke();
           }
           ctx.fillStyle = sw.color;
           ctx.beginPath();
-          ctx.arc(sw.x, 59, 7.5, 0, Math.PI * 2);
+          ctx.arc(sw.x, 59, 7.6, 0, Math.PI * 2);
           ctx.fill();
         }
+
+        // Rainbow Color Picker Swatch
+        const rbGrad = ctx.createLinearGradient(1084, 51, 1100, 67);
+        rbGrad.addColorStop(0, '#06b6d4');
+        rbGrad.addColorStop(0.35, '#a855f7');
+        rbGrad.addColorStop(0.7, '#f97316');
+        rbGrad.addColorStop(1, '#facc15');
+        ctx.fillStyle = rbGrad;
+        ctx.beginPath();
+        ctx.arc(1092, 59, 7.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Divider
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(1108, 48); ctx.lineTo(1108, 70);
+        ctx.stroke();
+
+        // "Διάφανο" button
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.roundRect(1116, 47, 58, 24, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 9.2px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Διάφανο', 1145, 59.5);
+
+        // "90% ▾" pill
+        ctx.fillStyle = '#f3efe6';
+        ctx.beginPath();
+        ctx.roundRect(1180, 47, 46, 24, 6);
+        ctx.fill();
+        ctx.fillStyle = '#334155';
+        ctx.font = 'bold 9.2px system-ui, sans-serif';
+        ctx.fillText('90% ▾', 1203, 59.5);
+
         ctx.restore();
       }
 
@@ -2407,25 +2896,34 @@
 
         let activeTool = 'pen';
         let activeSwatch = 'red';
-        let libOpenAlpha = 0;
+        let shapesSubAlpha = 0;
+        let shapesSubMode = 'titlebox';
+        let shapesSubSel = 'titlebox';
         let simPanelAlpha = 0;
         let gradPopAlpha = 0;
         let cursor = { x: -100, y: -100, mode: 'pointer', click: false };
 
         if (sceneIdx === 0) {
-          activeTool = t >= st(0, 0.58) ? 'titlebox' : t >= st(0, 0.34) && t < st(0, 0.48) ? 'lasso' : 'pen';
+          activeTool = t >= st(0, 0.56) ? 'shape' : t >= st(0, 0.34) && t < st(0, 0.48) ? 'lasso' : 'pen';
           activeSwatch = 'red';
+          if (t >= st(0, 0.57) && t < st(0, 0.70)) {
+            shapesSubMode = 'titlebox';
+            shapesSubSel = 'titlebox';
+            shapesSubAlpha = Math.min(prog(t, st(0, 0.57), st(0, 0.60)), 1 - prog(t, st(0, 0.66), st(0, 0.70)));
+          }
           if (t >= st(0, 0.72) && t < st(0, 0.96)) {
             gradPopAlpha = Math.min(prog(t, st(0, 0.72), st(0, 0.77)), 1 - prog(t, st(0, 0.91), st(0, 0.96)));
           }
         } else if (sceneIdx === 1) {
-          activeTool = t < st(1, 0.56) ? 'library' : 'pen';
+          activeTool = t < st(1, 0.56) ? 'shape' : 'pen';
           activeSwatch = 'black';
           if (t >= st(1, 0.11) && t < st(1, 0.55)) {
-            libOpenAlpha = Math.min(prog(t, st(1, 0.11), st(1, 0.17)), 1 - prog(t, st(1, 0.49), st(1, 0.55)));
+            shapesSubMode = 'circuit';
+            shapesSubSel = t < st(1, 0.36) ? 'battery' : 'bulb';
+            shapesSubAlpha = Math.min(prog(t, st(1, 0.11), st(1, 0.16)), 1 - prog(t, st(1, 0.49), st(1, 0.55)));
           }
         } else if (sceneIdx === 2 || sceneIdx === 3) {
-          activeTool = 'lasso';
+          activeTool = 'rectSelect';
           activeSwatch = 'black';
           if (t >= st(2, 0.12)) {
             simPanelAlpha = prog(t, st(2, 0.12), st(2, 0.19));
@@ -2440,7 +2938,7 @@
           activeTool = t >= st(5, 0.48) ? 'lasso' : 'pen';
           activeSwatch = 'blue';
         } else {
-          activeTool = 'titlebox';
+          activeTool = 'rectSelect';
           activeSwatch = 'red';
         }
 
@@ -2546,12 +3044,17 @@
 
         // Cursor actions in Scene 1
         if (sceneIdx === 0) {
+          const s0ShapeBtn = st(0, 0.57);
+          const s0TileBtn  = st(0, 0.62);
           if (t < s0Write0) {
-            const p = arcPoint(520, 220, 196, 59, prog(t, st(0, 0.02), st(0, 0.07)), 32);
+            const p = arcPoint(520, 220, 184, 59, prog(t, st(0, 0.02), st(0, 0.07)), 32);
             cursor = { x: p.x, y: p.y, mode: 'pointer', click: Math.abs(t - st(0, 0.07)) < 0.08 };
-          } else if (t >= st(0, 0.52) && t < s0Box0) {
-            const p = arcPoint(616, 160, 346, 59, prog(t, st(0, 0.52), s0BoxBtn), 36);
-            cursor = { x: p.x, y: p.y, mode: 'pointer', click: Math.abs(t - s0BoxBtn) < 0.08 };
+          } else if (t >= st(0, 0.52) && t < s0ShapeBtn + 0.12) {
+            const p = arcPoint(616, 160, 271, 59, prog(t, st(0, 0.52), s0ShapeBtn), 34);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', click: Math.abs(t - s0ShapeBtn) < 0.08 };
+          } else if (t >= s0ShapeBtn + 0.12 && t < s0Box0) {
+            const p = arcPoint(271, 59, SUBBAR_TITLEBOX_X, SUBBAR_Y, prog(t, s0ShapeBtn + 0.12, s0TileBtn), 12);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', click: Math.abs(t - s0TileBtn) < 0.08 };
           } else if (t >= s0Box0 && t < s0Box1) {
             const u = easeInOut(boxProg);
             cursor = { x: lerp(362, 870, u), y: lerp(118, 202, u), mode: 'pointer', click: false };
@@ -2689,22 +3192,28 @@
 
         // Cursor choreography for Scenes 2, 3, 4
         if (sceneIdx === 1 && t < tWires0) {
-          if (t < st(1, 0.18)) {
-            const p = arcPoint(620, 210, 556, 59, prog(t, st(1, 0.02), st(1, 0.11)), 34);
+          if (t < st(1, 0.16)) {
+            const p = arcPoint(620, 210, 271, 59, prog(t, st(1, 0.02), st(1, 0.11)), 34);
             cursor = { x: p.x, y: p.y, mode: 'pointer', click: Math.abs(t - st(1, 0.11)) < 0.08 };
-          } else if (t < st(1, 0.36)) {
-            const p = arcPoint(270, 175, CIRC.batX, CIRC.batY, prog(t, st(1, 0.19), tBatAppear), 28);
+          } else if (t < st(1, 0.21)) {
+            const p = arcPoint(271, 59, SUBBAR_BATTERY_X, SUBBAR_Y, prog(t, st(1, 0.16), st(1, 0.20)), 14);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', click: Math.abs(t - st(1, 0.20)) < 0.08 };
+          } else if (t < st(1, 0.34)) {
+            const p = arcPoint(SUBBAR_BATTERY_X, SUBBAR_Y, CIRC.batX, CIRC.batY, prog(t, st(1, 0.21), tBatAppear), 28);
             cursor = { x: p.x, y: p.y, mode: 'pointer', click: Math.abs(t - tBatAppear) < 0.08 };
+          } else if (t < st(1, 0.40)) {
+            const p = arcPoint(CIRC.batX, CIRC.batY, SUBBAR_BULB_X, SUBBAR_Y, prog(t, st(1, 0.34), st(1, 0.39)), 24);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', click: Math.abs(t - st(1, 0.39)) < 0.08 };
           } else {
-            const p = arcPoint(380, 175, CIRC.bulbX, CIRC.bulbBaseY - 24, prog(t, st(1, 0.37), tBulbAppear), 28);
+            const p = arcPoint(SUBBAR_BULB_X, SUBBAR_Y, CIRC.bulbX, CIRC.bulbBaseY - 24, prog(t, st(1, 0.40), tBulbAppear), 26);
             cursor = { x: p.x, y: p.y, mode: 'pointer', click: Math.abs(t - tBulbAppear) < 0.08 };
           }
         } else if (sceneIdx === 2) {
           if (t < st(2, 0.22)) {
-            const p = arcPoint(580, 320, 690, 59, prog(t, st(2, 0.03), st(2, 0.12)), 40);
+            const p = arcPoint(580, 320, 694, 59, prog(t, st(2, 0.03), st(2, 0.12)), 40);
             cursor = { x: p.x, y: p.y, mode: 'pointer', click: Math.abs(t - st(2, 0.12)) < 0.08 };
           } else if (t < st(2, 0.50)) {
-            const p = arcPoint(690, 59, SIMP.joinBtn.x, SIMP.joinBtn.y, prog(t, st(2, 0.24), tAlign), -22);
+            const p = arcPoint(694, 59, SIMP.joinBtn.x, SIMP.joinBtn.y, prog(t, st(2, 0.24), tAlign), -22);
             cursor = { x: p.x, y: p.y, mode: 'pointer', click: Math.abs(t - tAlign) < 0.08 };
           } else {
             const p = arcPoint(SIMP.joinBtn.x, SIMP.joinBtn.y, SIMP.compBtn.x, SIMP.compBtn.y, prog(t, st(2, 0.54), tComplete), 14);
@@ -2814,7 +3323,7 @@
         }
 
         if (sceneIdx === 4 && t >= st(4, 0.68) && t < s4Hl0) {
-          const p = arcPoint(610, 505, 256, 59, prog(t, st(4, 0.68), s4HlClk), 44);
+          const p = arcPoint(610, 505, 242, 59, prog(t, st(4, 0.68), s4HlClk), 44);
           cursor = { x: p.x, y: p.y, mode: 'pointer', click: Math.abs(t - s4HlClk) < 0.08 };
         }
 
@@ -2900,9 +3409,9 @@
         }
 
         // Draw Top Header, Floating Menus/Panels, Beacons & Cursor inside camera transform!
-        drawHeaderAndToolbar(activeTool, activeSwatch, simPanelAlpha > 0.2, libOpenAlpha > 0.2);
+        drawHeaderAndToolbar(activeTool, activeSwatch, simPanelAlpha > 0.2, shapesSubAlpha > 0.2);
         drawGradientPopover(gradPopAlpha, gradAmt * 45);
-        drawElectricLibraryDrawer(libOpenAlpha, t < tBulbAppear - 0.12 ? 0 : 1);
+        drawShapesSubBar(shapesSubAlpha, shapesSubMode, shapesSubSel);
         drawCircuitSimPanel(simPanelAlpha, {
           aligned: isAligned,
           completed: isCompleted,
@@ -3113,6 +3622,18 @@
 
       (async () => {
         await loadCustomPenFonts();
+        const previewTParam = new URLSearchParams(window.location.search).get('previewT');
+        if (previewTParam !== null && !Number.isNaN(Number(previewTParam))) {
+          isPlaying = false;
+          currentT = Math.max(0, Math.min(TOTAL_DUR, Number(previewTParam)));
+          if (unlockOverlay) unlockOverlay.classList.add('hidden');
+          const ytCenter = document.getElementById('ytCenterPlay');
+          const ytBar = document.getElementById('ytBottomBar');
+          if (ytCenter) ytCenter.style.display = 'none';
+          if (ytBar) ytBar.style.display = 'none';
+          renderSceneAt(currentT);
+          return;
+        }
         renderSceneAt(0);
         lastWallMs = performance.now();
         requestAnimationFrame(tick);
