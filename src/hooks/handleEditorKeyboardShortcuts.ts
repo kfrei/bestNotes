@@ -6,6 +6,9 @@ import { convertPlainTextToMathLatex } from "../utils/geometryAndAlgorithms";
 import { saveNotebooksToLocalAndIdb } from "../services/storage";
 import { trackFeatureUse } from "../utils/featureUsageTracker";
 
+/** Deferred single-tap B (Battery) / G (Spring) so BB / GG color shortcuts never flash the Objects menu. */
+let pendingShapeKeyTimer: number | null = null;
+
 export interface EditorKeyboardShortcutsContext {
   activePage: NotePage;
   activeLayerId: string;
@@ -918,6 +921,7 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
       }
 
       // B / Β -> Battery (Μπαταρία) | Fast double-tap BB / ΒΒ (<=320ms) -> Black (#111827)
+      // The Battery switch is deferred 280ms (like RR / Ruler) so BB never flashes the Objects menu.
       if (code === 'KeyB' || key === 'b' || key === 'β') {
         e.preventDefault();
         if (e.repeat) return;
@@ -925,12 +929,20 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
         const prev = lastColorKeyTapRef.current;
         if (prev && prev.keyId === 'B' && now - prev.time <= 320) {
           lastColorKeyTapRef.current = null;
-          setActiveTool(prev.prevTool);
-          setShapePreset(prev.prevShapePreset);
-          setSelectedStrokeIds(prev.prevStrokeIds);
-          setSelectedTextId(prev.prevTextId);
-          setSelectedLassoTextIds(prev.prevLassoTextIds);
-          setActiveNodeStrokeId(prev.prevActiveNodeId);
+          const batteryAlreadyShown = pendingShapeKeyTimer === null;
+          if (pendingShapeKeyTimer !== null) {
+            window.clearTimeout(pendingShapeKeyTimer);
+            pendingShapeKeyTimer = null;
+          }
+          if (batteryAlreadyShown) {
+            // Edge case (280..320ms): Battery already shown -> revert to previous tool & selection
+            setActiveTool(prev.prevTool);
+            setShapePreset(prev.prevShapePreset);
+            setSelectedStrokeIds(prev.prevStrokeIds);
+            setSelectedTextId(prev.prevTextId);
+            setSelectedLassoTextIds(prev.prevLassoTextIds);
+            setActiveNodeStrokeId(prev.prevActiveNodeId);
+          }
           applyColorToSelection('#111827', {
             overrideStrokeIds: prev.prevStrokeIds,
             overrideTextId: prev.prevTextId,
@@ -940,6 +952,10 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
           trackFeatureUse('color_shortcut_BB');
           showToast('⚫ Μαύρο — BB / ΒΒ');
           return;
+        }
+        if (pendingShapeKeyTimer !== null) {
+          window.clearTimeout(pendingShapeKeyTimer);
+          pendingShapeKeyTimer = null;
         }
         lastColorKeyTapRef.current = {
           keyId: 'B',
@@ -951,13 +967,17 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
           prevLassoTextIds: selectedLassoTextIds,
           prevActiveNodeId: activeNodeStrokeId,
         };
-        setShapePreset('battery');
-        lastCreatedShapeIdsRef.current = [];
-        switchToTool('shape', '🔋 Battery (Μπαταρία) — B / Β');
+        pendingShapeKeyTimer = window.setTimeout(() => {
+          pendingShapeKeyTimer = null;
+          setShapePreset('battery');
+          lastCreatedShapeIdsRef.current = [];
+          switchToTool('shape', '🔋 Battery (Μπαταρία) — B / Β');
+        }, 280);
         return;
       }
 
       // G / Γ -> Spring (Ελατήριο) | Fast double-tap GG / ΓΓ (<=320ms) -> Green (#16a34a)
+      // Spring switch deferred 280ms so GG never flashes the Objects menu.
       if (code === 'KeyG' || key === 'g' || key === 'γ') {
         e.preventDefault();
         if (e.repeat) return;
@@ -965,12 +985,19 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
         const prev = lastColorKeyTapRef.current;
         if (prev && prev.keyId === 'G' && now - prev.time <= 320) {
           lastColorKeyTapRef.current = null;
-          setActiveTool(prev.prevTool);
-          setShapePreset(prev.prevShapePreset);
-          setSelectedStrokeIds(prev.prevStrokeIds);
-          setSelectedTextId(prev.prevTextId);
-          setSelectedLassoTextIds(prev.prevLassoTextIds);
-          setActiveNodeStrokeId(prev.prevActiveNodeId);
+          const springAlreadyShown = pendingShapeKeyTimer === null;
+          if (pendingShapeKeyTimer !== null) {
+            window.clearTimeout(pendingShapeKeyTimer);
+            pendingShapeKeyTimer = null;
+          }
+          if (springAlreadyShown) {
+            setActiveTool(prev.prevTool);
+            setShapePreset(prev.prevShapePreset);
+            setSelectedStrokeIds(prev.prevStrokeIds);
+            setSelectedTextId(prev.prevTextId);
+            setSelectedLassoTextIds(prev.prevLassoTextIds);
+            setActiveNodeStrokeId(prev.prevActiveNodeId);
+          }
           applyColorToSelection('#16a34a', {
             overrideStrokeIds: prev.prevStrokeIds,
             overrideTextId: prev.prevTextId,
@@ -980,6 +1007,10 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
           trackFeatureUse('color_shortcut_GG');
           showToast('🟢 Πράσινο — GG / ΓΓ');
           return;
+        }
+        if (pendingShapeKeyTimer !== null) {
+          window.clearTimeout(pendingShapeKeyTimer);
+          pendingShapeKeyTimer = null;
         }
         lastColorKeyTapRef.current = {
           keyId: 'G',
@@ -991,9 +1022,12 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
           prevLassoTextIds: selectedLassoTextIds,
           prevActiveNodeId: activeNodeStrokeId,
         };
-        setShapePreset('spring');
-        lastCreatedShapeIdsRef.current = [];
-        switchToTool('shape', '🌀 Spring (Ελατήριο) — G / Γ');
+        pendingShapeKeyTimer = window.setTimeout(() => {
+          pendingShapeKeyTimer = null;
+          setShapePreset('spring');
+          lastCreatedShapeIdsRef.current = [];
+          switchToTool('shape', '🌀 Spring (Ελατήριο) — G / Γ');
+        }, 280);
         return;
       }
 
