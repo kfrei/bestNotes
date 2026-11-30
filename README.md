@@ -1,8 +1,13 @@
-# 📝 BestNotes / ExplainBoards — `videoInstrunctios v1.1.8`
+# 📝 BestNotes / ExplainBoards — `minorVideoFixes v1.1.9`
 
 > **Live Web App:** [**https://explainboards.web.app**](https://explainboards.web.app)  
 > **Πολιτική Απορρήτου & Όροι Χρήσης:** [`/privacy`](https://explainboards.web.app/privacy) • [`/terms`](https://explainboards.web.app/terms)  
-> **Τρέχουσα Έκδοση:** **`videoInstrunctios v1.1.8`** (29 Νοεμβρίου 2026)
+> **Τρέχουσα Έκδοση:** **`minorVideoFixes v1.1.9`** (30 Νοεμβρίου 2026)
+
+### 🎬 Νέες Βελτιώσεις (`minorVideoFixes v1.1.9`): 100% Αυθεντικά Μενού σε όλα τα Βίντεο Οδηγιών, Σκηνή Student Live PDF, OCR Fail-Fast & Native iPadOS App
+* **100% Αυθεντικά Μενού Εφαρμογής στα 3 Βίντεο Οδηγιών (`public/tutorial-videos/*`, `demos/videos/*.html`, `docs/VIDEO_CREATION_GUIDE.md` §9):** Πραγματική κεντρική μπάρα (`Pencil Only`, τα 16 εικονίδια, `▶ Sim`, `Διάφανο`, `90% ▾`), πραγματικό Selection Sub-bar (`T textOCR | Σ Math ▾ | ⚗ Chem ▾`), οριζόντιο υπομενού Σχημάτων/Αντικειμένων (`△□○`), πλήρες 2-ενοτήτων popover `Διαφάνεια Γεμίσματος` + `Διαβάθμιση`, αυθεντικό `Sim` panel 6 κατηγοριών και γενική Βιβλιοθήκη Εικόνων με αναζήτηση `κύκλος νερού`.
+* **Νέα Σκηνή `Live PDF` Μαθητή στο «Διαφορά Δυναμικού» (`1:54`, `s7.m4a` + `s8.m4a`):** Επίδειξη μετάβασης σε αυθεντικό περιβάλλον μαθητή (`⚡ ΚΥΚΛΩΜΑ`, `e⁻ Ηλεκτρόνια`, `Διακόπτης ON`, ζωντανή φωτοβολία δίπλα στη θεωρία + αντιγραφή link & εκτυπώσιμο `.pdf`).
+* **OCR Resilience (`functions/src/index.ts`, `src/utils/geometryAndAlgorithms.ts`, `src/services/ai/geminiClientProxy.ts`):** Fail-fast `7.5s` server timeout + `18s` client timeout + αυτόματο 3-λεπτο skip σε `500/502/503/504` υπερφόρτωση μοντέλων Gemini.
 
 ### 🚀 Νέες Προσθήκες: Live PDF Share Links & Προβολή Μαθητή (`Student View`), «Τα Στοιχεία μου» (Drag & Drop), Code-Splitting `< 280 KB`, Gemini Cloud Proxy & Vitest Suite (`64` Tests)
 * **Διαδραστικό `Live PDF` Μαθητή — Άμεσο Link Διαμοιρασμού (`?live=...`), Ακριβής `Προβολή Μαθητή (Student View)` & Συλλογή `Live PDF` (`src/features/livePdf/livePdfCloudService.ts`, `StudentLivePdfHeader.tsx`, `useLivePdfController.ts`, `firestore.rules`):**

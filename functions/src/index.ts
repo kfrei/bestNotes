@@ -1414,18 +1414,41 @@ export const geminiGenerateProxy = onCall(
 
     for (let i = 0; i < keys.length; i++) {
       const apiKey = keys[i];
-      const upstreamRes = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-          rawModel
-        )}:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: bodyJson,
-        }
-      );
+      let upstreamRes: Response;
+      try {
+        upstreamRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+            rawModel
+          )}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: bodyJson,
+            signal: AbortSignal.timeout(7_500),
+          }
+        );
+      } catch (err) {
+        const isTimeout =
+          err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
+        lastStatus = isTimeout ? 504 : 502;
+        console.warn('[geminiGenerateProxy] upstream fetch error', {
+          model: rawModel,
+          keyIdx: i,
+          status: lastStatus,
+          error: err instanceof Error ? err.message : String(err),
+        });
+        brokeOnNonKeyError = true;
+        break;
+      }
 
       lastStatus = upstreamRes.status;
+      if (!upstreamRes.ok) {
+        console.warn('[geminiGenerateProxy] upstream non-OK', {
+          model: rawModel,
+          keyIdx: i,
+          status: upstreamRes.status,
+        });
+      }
       if (upstreamRes.ok) {
         const data = (await upstreamRes.json()) as {
           candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
