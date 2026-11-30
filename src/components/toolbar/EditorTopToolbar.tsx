@@ -1351,8 +1351,9 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
             return (
               <div
                 data-sticky-app-nav="true"
+                data-contextual-subbar="true"
                 style={{ touchAction: 'manipulation' }}
-                className="sticky top-0 z-30 flex items-center justify-center flex-nowrap px-4 h-[44px] min-h-[44px] bg-[#f1f3f6] text-xs gap-2 shrink-0"
+                className="sticky top-0 z-30 flex items-center justify-center flex-nowrap px-4 h-[46px] min-h-[46px] bg-[#f1f3f6] text-xs gap-2 shrink-0"
               >
                 {hasContextualSubBarContent && (
                   <>
@@ -2516,7 +2517,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                               }
                             }}
                             title={sp.title}
-                            className={`shrink-0 flex items-center justify-center h-8 min-w-[38px] px-2 rounded-lg border transition cursor-pointer ${
+                            className={`shrink-0 flex items-center justify-center h-[34px] min-w-[40px] px-2 rounded-lg border transition cursor-pointer ${
                               isSelected
                                 ? 'bg-[#efebe3] border-[#234978] ring-2 ring-[#234978]/25 shadow-xs'
                                 : isSim

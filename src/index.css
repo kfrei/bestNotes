@@ -419,3 +419,24 @@ html.bn-native-ipad[data-standalone-app='true'] body .bn-safe-top-header {
 .bn-native-ipad .bn-safe-top-header button {
   zoom: 1.1;
 }
+
+/* Uniform 34px height across ALL contextual sub-bar buttons & pill capsules (Web + iPadOS) */
+[data-contextual-subbar='true'] > div > button,
+[data-contextual-subbar='true'] > div > div:not([data-popover-panel]):not(.absolute) {
+  height: 34px;
+  min-height: 34px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+}
+[data-contextual-subbar='true'] > div > div:not([data-popover-panel]):not(.absolute) > button {
+  height: 30px;
+  min-height: 30px;
+  display: inline-flex;
+  align-items: center;
+}
+/* Standalone trigger wrappers (e.g. Pixel dropdown trigger, LassoOcrButtons inner triggers) */
+[data-contextual-subbar='true'] > div > div.relative:not(.border) > button:not([data-popover-panel] button) {
+  height: 34px;
+  min-height: 34px;
+}
