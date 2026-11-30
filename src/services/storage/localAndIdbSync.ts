@@ -176,6 +176,10 @@ export function saveLibraryShelfCache(uid: string, nbs: Notebook[]): void {
     if (serialized.length <= 1_800_000) {
       localStorage.setItem(`${LIBRARY_CACHE_STORAGE_KEY}_${uid}`, serialized);
       localStorage.setItem(`${LIBRARY_CACHE_STORAGE_KEY}_latest`, serialized);
+    } else {
+      // Never leave an ancient stale shelf snapshot in localStorage when library exceeds 1.8 MB
+      localStorage.removeItem(`${LIBRARY_CACHE_STORAGE_KEY}_${uid}`);
+      localStorage.removeItem(`${LIBRARY_CACHE_STORAGE_KEY}_latest`);
     }
   } catch {
     // ignore
