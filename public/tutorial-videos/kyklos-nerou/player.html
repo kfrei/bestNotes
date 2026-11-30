@@ -482,7 +482,7 @@
 
         // Scene 2: Open Sticker Library -> Place Mountain, Sun, Clouds onto Layer 1
         { t: st(1, 0.12), x: 542, y: 59,  kind: 'click', badge: '🖼 Βιβλιοθήκη Σκίτσων', badgePos: 'below' },
-        { t: st(1, 0.26), x: 355, y: 205, kind: 'snap',  badge: '🏔 Βουνό, Ποτάμι & Θάλασσα', badgePos: 'below' },
+        { t: st(1, 0.26), x: 355, y: 205, kind: 'snap',  badge: null, badgePos: 'below' },
         { t: st(1, 0.52), x: 896, y: 202, kind: 'snap',  badge: '☀️ Ήλιος', badgePos: 'below' },
         { t: st(1, 0.75), x: 660, y: 230, kind: 'snap',  badge: '☁️ Σύννεφα & Υδρατμοί', badgePos: 'below' },
 
@@ -1572,6 +1572,8 @@
         ctx.fill();
         ctx.stroke();
         ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.shadowColor = 'transparent';
 
         let bx = gx + 4;
         const by = gy + 3;
@@ -1688,6 +1690,8 @@
         ctx.fill();
         ctx.stroke();
         ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.shadowColor = 'transparent';
 
         // Header
         ctx.fillStyle = '#234978';
@@ -1772,63 +1776,143 @@
         ctx.restore();
       }
 
-      // Compact Sticker Library Drawer (Scene 2)
-      function drawStickerLibraryDrawer(alpha, activeItemIdx) {
+      // Authentic General Image & Sketch Library Drawer with live quick search ("κύκλος νερού")
+      function drawStickerLibraryDrawer(alpha, activeItemIdx, searchProg = 1) {
         if (alpha <= 0.01) return;
-        const px = 216;
-        const py = 104;
-        const pw = 290;
-        const ph = 152;
+        const px = 210;
+        const py = 96;
+        const pw = 336;
+        const ph = 224;
         ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
-        ctx.shadowBlur = 22;
-        ctx.shadowOffsetY = 6;
-        ctx.fillStyle = 'rgba(253, 251, 247, 0.96)';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.16)';
+        ctx.shadowBlur = 24;
+        ctx.shadowOffsetY = 8;
+        ctx.fillStyle = 'rgba(253, 251, 247, 0.97)';
         ctx.strokeStyle = '#dfd8cb';
-        ctx.lineWidth = 1.2;
+        ctx.lineWidth = 1.25;
         ctx.beginPath();
         ctx.roundRect(px, py, pw, ph, 16);
         ctx.fill();
         ctx.stroke();
         ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.shadowColor = 'transparent';
+        ctx.shadowOffsetY = 0;
+        ctx.shadowColor = 'transparent';
 
-        ctx.fillStyle = '#1b2a4a';
-        ctx.font = 'bold 11.8px system-ui, sans-serif';
+        // 1. Header ("Βιβλιοθήκη Εικόνων & Σκίτσων" + "×")
+        ctx.fillStyle = '#234978';
+        ctx.font = 'bold 11.2px system-ui, sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText('🖼 Μονόχρωμα Σκίτσα · Κύκλος Νερού', px + 14, py + 22);
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Βιβλιοθήκη Εικόνων & Σκίτσων', px + 14, py + 17);
+        ctx.fillStyle = '#64748b';
+        ctx.font = 'bold 13.5px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('×', px + pw - 16, py + 17);
 
+        // 2. Real 5 Mode Tabs (Όλα [active] | Επιστήμες | Σκίτσα | Εικονίδια | Δικά μου)
+        const tabY = py + 30;
+        ctx.fillStyle = '#efebe3';
+        ctx.strokeStyle = '#e2dcd0';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(px + 12, tabY, pw - 24, 24, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        const modeTabs = [
+          { lbl: 'Όλα', w: 40, act: true },
+          { lbl: 'Επιστήμες', w: 66, act: false },
+          { lbl: 'Σκίτσα', w: 54, act: false },
+          { lbl: 'Εικονίδια', w: 62, act: false },
+          { lbl: 'Δικά μου', w: 62, act: false },
+        ];
+        let tx = px + 15;
+        for (const mt of modeTabs) {
+          if (mt.act) {
+            ctx.fillStyle = '#234978';
+            ctx.beginPath();
+            ctx.roundRect(tx, tabY + 3, mt.w, 18, 6);
+            ctx.fill();
+          }
+          ctx.fillStyle = mt.act ? '#ffffff' : '#475569';
+          ctx.font = mt.act ? 'bold 9.2px system-ui, sans-serif' : '600 9px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(mt.lbl, tx + mt.w / 2, tabY + 12.5);
+          tx += mt.w + 5;
+        }
+
+        // 3. Real Quick Search Input ("🔍 κύκλος νερού")
+        const sY = py + 62;
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = searchProg < 1 ? '#3b82f6' : '#d6cfc2';
+        ctx.lineWidth = searchProg < 1 ? 1.4 : 1.1;
+        ctx.beginPath();
+        ctx.roundRect(px + 12, sY, pw - 24, 26, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        // Magnifying glass icon
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.arc(px + 25, sY + 12, 4, 0, Math.PI * 2);
+        ctx.moveTo(px + 28, sY + 15);
+        ctx.lineTo(px + 31, sY + 18);
+        ctx.stroke();
+
+        const fullQuery = 'κύκλος νερού';
+        const typedChars = Math.max(1, Math.round(clamp01(searchProg) * fullQuery.length));
+        const shownQuery = fullQuery.slice(0, typedChars);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '600 10.5px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(shownQuery + (searchProg < 0.98 ? '|' : ''), px + 36, sY + 13.5);
+
+        // Result count pill on right of search box
+        ctx.fillStyle = '#efebe3';
+        ctx.beginPath();
+        ctx.roundRect(px + pw - 96, sY + 4, 78, 18, 5);
+        ctx.fill();
+        ctx.fillStyle = '#475569';
+        ctx.font = 'bold 8.5px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('3 αποτελέσματα', px + pw - 57, sY + 13.5);
+
+        // 4. Filtered Monochrome Sketch Cards (Βουνό & Θάλασσα | Ήλιος | Σύννεφα)
         const cards = [
           { key: 'mountain', label: 'Βουνό & Θάλασσα' },
           { key: 'sun', label: 'Ήλιος' },
           { key: 'cloud_cond', label: 'Σύννεφα' },
         ];
         cards.forEach((c, idx) => {
-          const cx = px + 14 + idx * 89;
-          const cy = py + 34;
+          const cx = px + 14 + idx * 105;
+          const cy = py + 98;
           const sel = idx === activeItemIdx;
           ctx.fillStyle = sel ? '#eff6ff' : '#ffffff';
           ctx.strokeStyle = sel ? '#2563eb' : '#e2dcd0';
-          ctx.lineWidth = sel ? 1.6 : 1.0;
+          ctx.lineWidth = sel ? 1.6 : 1.05;
           ctx.beginPath();
-          ctx.roundRect(cx, cy, 82, 104, 11);
+          ctx.roundRect(cx, cy, 98, 112, 11);
           ctx.fill();
           ctx.stroke();
 
           const sc = STICKER_CANVASES[c.key];
           if (sc) {
-            const pad = 8;
-            const maxW = 82 - pad * 2;
-            const maxH = 68;
+            const pad = 10;
+            const maxW = 98 - pad * 2;
+            const maxH = 72;
             const r = Math.min(maxW / sc.width, maxH / sc.height);
             const dw = sc.width * r;
             const dh = sc.height * r;
-            ctx.drawImage(sc, cx + (82 - dw) / 2, cy + 8 + (maxH - dh) / 2, dw, dh);
+            ctx.drawImage(sc, cx + (98 - dw) / 2, cy + 8 + (maxH - dh) / 2, dw, dh);
           }
           ctx.fillStyle = '#334155';
           ctx.font = 'bold 9.2px system-ui, sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText(c.label, cx + 41, cy + 92);
+          ctx.fillText(c.label, cx + 49, cy + 97);
         });
 
         ctx.restore();
@@ -2042,6 +2126,8 @@
         ctx.fill();
         ctx.stroke();
         ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.shadowColor = 'transparent';
 
         // Vertical Divider inside Left Pill (between Laser and Export)
         ctx.strokeStyle = '#dfd8cb';
@@ -2560,6 +2646,8 @@
         ctx.fill();
         ctx.stroke();
         ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.shadowColor = 'transparent';
 
         const tagText = sc.tag;
         ctx.font = 'bold 11.5px system-ui, -apple-system, sans-serif';
@@ -3046,7 +3134,8 @@
 
         // Draw Top Header, Floating Panels, Beacons & Cursor inside camera transform!
         drawHeaderAndToolbar(activeTool, activeSwatch, layersPanelAlpha > 0.2, libDrawerAlpha > 0.2);
-        drawStickerLibraryDrawer(libDrawerAlpha, libActiveIdx);
+        const libSearchProg = prog(t, st(1, 0.14), st(1, 0.24));
+        drawStickerLibraryDrawer(libDrawerAlpha, libActiveIdx, libSearchProg);
         drawLayersFloatingPanel(layersPanelAlpha, {
           hasLayer2,
           activeLayer,
@@ -3259,6 +3348,18 @@
 
       (async () => {
         await Promise.all([loadCustomPenFonts(), loadAndTintStickers()]);
+        const previewTParam = new URLSearchParams(window.location.search).get('previewT');
+        if (previewTParam !== null && !Number.isNaN(Number(previewTParam))) {
+          isPlaying = false;
+          currentT = Math.max(0, Math.min(TOTAL_DUR, Number(previewTParam)));
+          if (unlockOverlay) unlockOverlay.classList.add('hidden');
+          const ytCenter = document.getElementById('ytCenterPlay');
+          const ytBar = document.getElementById('ytBottomBar');
+          if (ytCenter) ytCenter.style.display = 'none';
+          if (ytBar) ytBar.style.display = 'none';
+          renderSceneAt(currentT);
+          return;
+        }
         renderSceneAt(0);
         lastWallMs = performance.now();
         requestAnimationFrame(tick);

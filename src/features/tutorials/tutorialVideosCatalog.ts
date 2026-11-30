@@ -51,7 +51,7 @@ export const TUTORIAL_VIDEOS_CATALOG: readonly TutorialVideoEntry[] = [
     sizeLabel: '~0,51 MB',
     description:
       'Πώς τοποθετούμε εικόνες στο ένα επίπεδο, γράφουμε τίτλο και κείμενο με «Πένα» στο άλλο, και κρύβουμε ή κλειδώνουμε κάθε Layer ανεξάρτητα.',
-    playerUrl: '/tutorial-videos/kyklos-nerou/player.html?embed=1&v=2',
+    playerUrl: '/tutorial-videos/kyklos-nerou/player.html?embed=1&v=3',
     thumbUrl: '/tutorial-videos/kyklos-nerou/thumb.jpg',
     thumbWideUrl: '/tutorial-videos/kyklos-nerou/thumb-wide.jpg?v=2',
   },
