@@ -10,7 +10,6 @@ import {
   isNativeHdmiReceiver,
   notifyNativeHdmiReceiverReady,
   queryNativeHdmiStatus,
-  sendNativeHdmiSync,
 } from './ipadNativeBridge';
 
 export interface IpadNativeBridgeContext {
@@ -233,9 +232,6 @@ export function attachIpadNativeBridge(
     if (connected) {
       (window as any).__bnNativeHdmiOnly = true;
       p.setIsLiveTvBroadcasting?.(true);
-      if (p.latestHdmiPayloadRef.current) {
-        sendNativeHdmiSync(p.latestHdmiPayloadRef.current);
-      }
       p.showToast('HDMI Προβολή 16:9: Ενεργή (Μόνο Σελίδα)');
     } else if ((window as any).__bnNativeHdmiOnly) {
       (window as any).__bnNativeHdmiOnly = false;
@@ -249,12 +245,11 @@ export function attachIpadNativeBridge(
     (window as any).__bnNativeHdmiConnected = true;
     (window as any).__bnNativeHdmiOnly = true;
     p.setIsLiveTvBroadcasting?.(true);
-    if (p.latestHdmiPayloadRef.current) {
-      sendNativeHdmiSync(p.latestHdmiPayloadRef.current);
-    }
   };
 
-  (window as any).__bnNativeHdmiSend = sendNativeHdmiSync;
+  // NOTE: Native HDMI 16:9 receiver (`?tv=1&hdmi=1&nativeHdmi=1`) is driven exclusively by
+  // LiveTvSenderEngine (with incremental stroke-add deltas & cached image blobs) — never
+  // attach legacy `__bnNativeHdmiSend` full-notebook duplicate pushes!
   // Clean 16:9 page-only output only while a notebook is open in the Editor;
   // in Library / folders the external display mirrors the iPad exactly.
   const setHdmiViewMode = (mode: string) => {
