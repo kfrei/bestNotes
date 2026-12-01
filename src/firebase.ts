@@ -3,6 +3,7 @@ import {
   getAuth,
   GoogleAuthProvider,
   OAuthProvider,
+  getAdditionalUserInfo,
   signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
@@ -12,6 +13,7 @@ import {
   signOut,
   onAuthStateChanged,
   type User,
+  type UserCredential,
 } from 'firebase/auth';
 import {
   getFirestore,
@@ -110,6 +112,8 @@ export const appCheck: AppCheck | null = (() => {
 })();
 
 export const googleProvider = new GoogleAuthProvider();
+googleProvider.addScope('profile');
+googleProvider.addScope('email');
 googleProvider.addScope('https://www.googleapis.com/auth/drive');
 googleProvider.addScope('https://www.googleapis.com/auth/drive.file');
 googleProvider.setCustomParameters({ prompt: 'select_account' });
@@ -424,6 +428,7 @@ export async function fetchAdminFirebaseUsageStats(
 export {
   GoogleAuthProvider,
   OAuthProvider,
+  getAdditionalUserInfo,
   httpsCallable,
   signInWithPopup,
   signInWithRedirect,
@@ -448,4 +453,5 @@ export {
   onSnapshot,
   increment,
   type User,
+  type UserCredential,
 };
