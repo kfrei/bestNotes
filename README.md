@@ -1,8 +1,28 @@
-# 📝 BestNotes / ExplainBoards — `minorVideoFixes v1.1.9`
+# 📝 BestNotes / ExplainBoards — `ipadOSIntroScreeen v1.2.1`
 
 > **Live Web App:** [**https://explainboards.web.app**](https://explainboards.web.app)  
 > **Πολιτική Απορρήτου & Όροι Χρήσης:** [`/privacy`](https://explainboards.web.app/privacy) • [`/terms`](https://explainboards.web.app/terms)  
-> **Τρέχουσα Έκδοση:** **`minorVideoFixes v1.1.9`** (30 Νοεμβρίου 2026)
+> **Τρέχουσα Έκδοση:** **`ipadOSIntroScreeen v1.2.1`** (1 Δεκεμβρίου 2026)
+
+### 📱 Νέες Βελτιώσεις (`ipadOSIntroScreeen v1.2.1`): Native iPadOS App, Ομαλή Προβολή HDMI / AirServer Cast (`16:9`), Ζωντανές Προσομοιώσεις & Ακέραιη Διαχείριση Τετραδίου
+* **Ομαλή Προβολή `16:9` σε HDMI & AirServer Cast (Μηδενικό Lag — `src/utils/liveTvSync.ts`, `src/services/liveTv/useLiveTvSenderAndHdmiEffects.ts`, `src/services/liveTv/liveTvReceiverEffect.ts`, `src/features/ipadNative/attachIpadNativeBridge.ts`, `ios/App/App/AppDelegate.swift`):**
+  * **Ενιαίο Καθαρό Κανάλι IPC (χωρίς διπλή αποστολή):** Αφαίρεση του legacy διπλού push `__bnNativeHdmiSend` ώστε κάθε αλλαγή να ταξιδεύει μία μόνο φορά προς την εξωτερική οθόνη (`ExternalDisplayViewController`).
+  * **`O(1)` `stroke-add` Delta & Base64 Deduplication Cache (`__EB_HDMI_CACHED__`):** Κατά τη γραφή αποστέλλεται μόνο η νέα μολυβιά (`stroke-add`) αντί ολόκληρου του τετραδίου, ενώ οι μεγάλες εικόνες/φόντα μεταδίδονται μία φορά ανά session και αντικαθίστανται από lightweight cache token (`__EB_HDMI_CACHED__`) στα επόμενα frames.
+  * **Έξυπνο IPC Coalescing:** Περιορισμός ροής στα **`30fps`** για viewport (`vp`), ζωντανό μελάνι (`ink`) και κίνηση σωμάτων (`gravity`), και στα **`10fps`** για πλήρη updates σελίδων (`pages`), διατηρώντας 100% βελούδινη κίνηση τόσο σε καλώδιο HDMI όσο και σε ασύρματο **AirServer Cast**.
+* **Ομαλή Ζωντανή Προβολή όλων των 6 Κατηγοριών Προσομοιώσεων & Χρονομέτρων σε HDMI / Live TV (`src/simulations/engine/simCanvasLoopEffect.ts`, `src/simulations/ui/StopwatchWidget.tsx`, `src/components/panels/EditorFloatingPanelsHost.tsx`, `src/hooks/appLifecycleEffects.ts`):**
+  * **Live `30fps` Streaming Μηχανικής/Βαρύτητας (`t: 'gravity'`):** Μετάδοση θέσεων/γωνιών σωμάτων σε πραγματικό χρόνο στην εξωτερική οθόνη, μαζί με πλήρη συγχρονισμό για **Δυνάμεις** (`forceSimAnim`), **Άτομα/Αντιδράσεις** (`atomReactionAnim`), **Θερμότητα** (`heatSimRunning`), **Επαναφορά Εκκρεμούς**, **Ελατήρια/Α.Α.Τ.** και **Κυκλώματα**, με ενεργό `isSimInteractionLive` και στο `isTvReceiverMode`.
+  * **Καθρεφτισμός Χρονομέτρων (`readOnly`):** Τα χρονόμετρα **Εκκρεμούς** και **Θερμότητας** προβάλλονται καθαρά σε `readOnly` λειτουργία στην εξωτερική οθόνη HDMI / Live TV.
+  * **Αυτόματη Παύση Cloud Sync κατά την Εκτέλεση Προσομοιώσεων (`pageDirtyTrackingAndIncrementalJson.ts`, `src/App.tsx`):** Το Firestore auto-sync παγώνει όσο τρέχει ενεργή προσομοίωση και το `cleanSinglePageForStorage` κανονικοποιεί `forceSims[].isPaused = true`, αποτρέποντας frame drops και περιττά writes.
+* **Ακέραιη & Ομαλή Διαχείριση Τετραδίου, Apple Pencil & Offline-First iPadOS (`src/utils/notebookRepairAndFolders.tsx`, `src/utils/geometry/coreStrokePrimitives.ts`, `src/services/storage/cloudFirestoreSyncEffect.ts`, `public/sw.js`, `src/services/storage/authBootstrapEffect.ts`):**
+  * **Μηδενικό «Κόψιμο» Γραμμάτων (`Δ`, `Μ`) κατά το Cloud Sync:** Αφαίρεση αναδρομικής αποκοπής σημείων (`repairFreehandStrokeTeleportSpikes` / in-memory compaction από το `repairNotebookPagesAndMetrisiMazas` και `filterFreehandTeleportSpikes` από το `smoothStrokeToBezier`).
+  * **Προστασία Ενεργής Γραφής στο `onSnapshot`:** Self-echo guard (`rem.deviceId === deviceIdRef.current`), `hasNotebookCloudDirtyPages` και `isDrawingRef` guards ώστε οι ζωντανές μολυβιές του Apple Pencil να μην επικαλύπτονται ποτέ από καθυστερημένο Firestore echo.
+  * **Offline-First iPadOS & Web (`public/sw.js`, `WKAppBoundDomains`):** Service Worker (Network-First `2,2s` timeout για navigations, Cache-First για hashed assets/fonts) + αυτόματο IndexedDB hydration fallback όταν το iPad ανοίγει χωρίς internet.
+  * **Καθαρό Liquid Glass UI:** Contextual sub-bar blur περιορισμένο αυστηρά στο πλάτος των κουμπιών και μεταφορά του `<LazyEditorFloatingPanelsHost />` εκτός `workspaceRef`.
+* **Native iPadOS Split-View Welcome Screen (`src/features/ipadNative/IpadNativeWelcomeScreen.tsx`, `welcomeIntroReelAndMusic.ts`, `public/welcome-reel/`):**
+  * Εμφανίζεται αποκλειστικά στο native iPadOS app (`?ipadWelcome=1` για δοκιμή — το Web Landing Page παραμένει 100% ανέγγιχτο).
+  * `68% / 32%` split-view με **30s 2.4× Retina showcase** και των 14 πρωτότυπων σελίδων των `Γενικά` (ανοιχτό `1/2–1/3` κάδρο χωρίς γκρι λωρίδες ή περίγραμμα), συνέχεια στα 3 πλήρη βίντεο (`Κύκλος Νερού` από `10s` → `Νόμος Hooke` → `Διαφορά Δυναμικού`) με `3,8s` Ken Burns τελικό αποτέλεσμα ανάμεσα, **αληθινή studio μουσική παρουσίασης** (`presentation-music.m4a`) με κουμπί ήχου ON/OFF, Google/Apple Sign-In με αυτόματη άντληση `displayName` & `photoURL`, και Email/Κωδικός με ματάκι ON/OFF.
+
+---
 
 ### 🎬 Νέες Βελτιώσεις (`minorVideoFixes v1.1.9`): 100% Αυθεντικά Μενού σε όλα τα Βίντεο Οδηγιών, Σκηνή Student Live PDF, OCR Fail-Fast & Native iPadOS App
 * **100% Αυθεντικά Μενού Εφαρμογής στα 3 Βίντεο Οδηγιών (`public/tutorial-videos/*`, `demos/videos/*.html`, `docs/VIDEO_CREATION_GUIDE.md` §9):** Πραγματική κεντρική μπάρα (`Pencil Only`, τα 16 εικονίδια, `▶ Sim`, `Διάφανο`, `90% ▾`), πραγματικό Selection Sub-bar (`T textOCR | Σ Math ▾ | ⚗ Chem ▾`), οριζόντιο υπομενού Σχημάτων/Αντικειμένων (`△□○`), πλήρες 2-ενοτήτων popover `Διαφάνεια Γεμίσματος` + `Διαβάθμιση`, αυθεντικό `Sim` panel 6 κατηγοριών και γενική Βιβλιοθήκη Εικόνων με αναζήτηση `κύκλος νερού`.
