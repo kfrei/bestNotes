@@ -3,9 +3,9 @@
  * Browser Fullscreen Tracker, HDMI BroadcastChannel & External Projector Window Mirror.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type React from 'react';
-import type { Notebook, NotePage } from '../../types/note';
+import type { Notebook } from '../../types/note';
 import type { LiveTvSenderEngine } from '../../utils/liveTvSync';
 
 export interface UseLiveTvSenderAndProjectorParams {
@@ -200,14 +200,7 @@ export function useLiveTvSenderAndProjectorEffects(params: UseLiveTvSenderAndPro
     };
   }, [isLiveTvBroadcasting, isTvReceiverMode, isCleanProjectorMode, liveTvSenderRef, setLiveTvStatus]);
 
-  const lastSentPagesSnapRef = useRef<{
-    notebookId: string;
-    activePageIndex: number;
-    pages: NotePage[];
-    readyTick: number;
-  } | null>(null);
-
-  // Committed pages & viewport sync from Sender (uses O(1) single-stroke delta when only 1 stroke was appended!)
+  // Committed pages & viewport sync from Sender (uses O(1) single-stroke delta inside LiveTvSenderEngine)
   useEffect(() => {
     const sender = liveTvSenderRef.current;
     if (
@@ -217,100 +210,34 @@ export function useLiveTvSenderAndProjectorEffects(params: UseLiveTvSenderAndPro
       isCleanProjectorMode ||
       viewMode !== 'editor'
     ) {
-      lastSentPagesSnapRef.current = null;
       return;
     }
     if (!activeNotebook || activeNotebook.pages.length === 0) return;
 
     const nbId = activeNotebook.id || 'nb-tv-live';
-    const prevSnap = lastSentPagesSnapRef.current;
     const isActivelyErasing = Boolean(isDrawingRef.current && lastEraserPtRef.current !== null);
-
-    // Fast path: check if ONLY 1 single stroke was appended on 1 page of the same notebook
-    let sentIncrementalStroke = false;
-    if (
-      !isActivelyErasing &&
-      prevSnap &&
-      prevSnap.notebookId === nbId &&
-      prevSnap.activePageIndex === activePageIndex &&
-      prevSnap.readyTick === senderReadyTick &&
-      prevSnap.pages.length === activeNotebook.pages.length
-    ) {
-      let changedIdx = -1;
-      let multipleChanged = false;
-      for (let i = 0; i < activeNotebook.pages.length; i++) {
-        if (activeNotebook.pages[i] !== prevSnap.pages[i]) {
-          if (changedIdx !== -1) {
-            multipleChanged = true;
-            break;
-          }
-          changedIdx = i;
-        }
-      }
-      if (!multipleChanged && changedIdx !== -1) {
-        const prevP = prevSnap.pages[changedIdx];
-        const nextP = activeNotebook.pages[changedIdx];
-        const prevLen = prevP.strokes.length;
-        const nextLen = nextP.strokes.length;
-        if (
-          nextP.id === prevP.id &&
-          nextLen === prevLen + 1 &&
-          nextP.texts === prevP.texts &&
-          nextP.images === prevP.images &&
-          nextP.layers === prevP.layers &&
-          nextP.tapes === prevP.tapes &&
-          nextP.angleMarks === prevP.angleMarks &&
-          nextP.backgroundDataUrl === prevP.backgroundDataUrl &&
-          nextP.heatSims === prevP.heatSims &&
-          nextP.springSims === prevP.springSims &&
-          nextP.circuitSims === prevP.circuitSims &&
-          nextP.forceSims === prevP.forceSims &&
-          nextP.atomSims === prevP.atomSims &&
-          (prevLen === 0 || nextP.strokes[prevLen - 1]?.id === prevP.strokes[prevLen - 1]?.id)
-        ) {
-          const addedStroke = nextP.strokes[nextLen - 1];
-          sender.sendStrokeAdd({
-            notebookId: nbId,
-            pageId: nextP.id,
-            stroke: addedStroke,
-          });
-          sentIncrementalStroke = true;
-        }
-      }
-    }
-
-    if (!sentIncrementalStroke) {
-      if (!isActivelyErasing) {
-        sender.sendPages({
-          notebookId: nbId,
-          notebookTitle: activeNotebook.title || 'Live Σημείωση',
-          activePageIndex,
-          pages: activeNotebook.pages,
-        });
-      }
-      const wsWidth = workspaceRef.current?.clientWidth || window.innerWidth || 980;
-      const wsHeight = workspaceRef.current?.clientHeight || window.innerHeight || 820;
-      const senderBaseZ = isFullBleedWidth ? wsWidth / Math.max(200, pageWidth) : 1;
-      sender.sendViewport({
-        z: zoomRef.current,
-        baseZ: senderBaseZ,
-        px: panRef.current.x,
-        py: panRef.current.y,
-        w: wsWidth,
-        h: wsHeight,
-        pIdx: activePageIndex,
-        pW: pageWidth,
-      });
-    }
-
     if (!isActivelyErasing) {
-      lastSentPagesSnapRef.current = {
+      const sentDelta = sender.sendPages({
         notebookId: nbId,
+        notebookTitle: activeNotebook.title || 'Live Σημείωση',
         activePageIndex,
         pages: activeNotebook.pages,
-        readyTick: senderReadyTick,
-      };
+      });
+      if (sentDelta) return;
     }
+    const wsWidth = workspaceRef.current?.clientWidth || window.innerWidth || 980;
+    const wsHeight = workspaceRef.current?.clientHeight || window.innerHeight || 820;
+    const senderBaseZ = isFullBleedWidth ? wsWidth / Math.max(200, pageWidth) : 1;
+    sender.sendViewport({
+      z: zoomRef.current,
+      baseZ: senderBaseZ,
+      px: panRef.current.x,
+      py: panRef.current.y,
+      w: wsWidth,
+      h: wsHeight,
+      pIdx: activePageIndex,
+      pW: pageWidth,
+    });
   }, [
     isLiveTvBroadcasting,
     isTvReceiverMode,

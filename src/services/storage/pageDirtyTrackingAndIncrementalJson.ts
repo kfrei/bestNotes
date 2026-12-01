@@ -223,11 +223,22 @@ export function cleanSinglePageForStorage(p: NotePage): NotePage {
       })
     : undefined;
 
+  const forceSims = p.forceSims;
+  let anyForceChanged = false;
+  const cleanForceSims = forceSims
+    ? forceSims.map((fs) => {
+        if (fs.isPaused !== false) return fs;
+        anyForceChanged = true;
+        return { ...fs, isPaused: true };
+      })
+    : undefined;
+
   if (
     !anyStrokeChanged &&
     !anyImgChanged &&
     !textsChanged &&
     !anyHeatChanged &&
+    !anyForceChanged &&
     !shouldStripPdfPageBg
   ) {
     cleanedPageWeakCache.set(p, p);
@@ -240,6 +251,7 @@ export function cleanSinglePageForStorage(p: NotePage): NotePage {
     strokes: anyStrokeChanged ? cleanStrokes : p.strokes,
     texts: textsChanged ? cleanTexts : p.texts,
     heatSims: anyHeatChanged ? cleanHeatSims : p.heatSims,
+    forceSims: anyForceChanged ? cleanForceSims : p.forceSims,
     images: anyImgChanged
       ? imgs.map((im) => ({
           ...im,

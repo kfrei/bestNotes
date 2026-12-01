@@ -780,6 +780,7 @@ export function runAppEffect_8(fnCtx: Record<string, any> & {
     hasLoadedIndexedDbRef,
     hasPendingDrivePdfSyncRef,
     isAdminUserRef,
+    isAnySimRunning,
     lastSyncedJsonMapRef,
     notebooks,
     performCloudFirestoreSyncNow,
@@ -821,6 +822,18 @@ export function runAppEffect_8(fnCtx: Record<string, any> & {
         }
       }
       if (anyUnsynced) {
+        // Never waste CPU/network on Cloud Sync or Drive PDF sync while a live physics/circuit simulation is actively running!
+        if (isAnySimRunning) {
+          if (cloudIdleSyncTimerRef.current !== null) {
+            window.clearTimeout(cloudIdleSyncTimerRef.current);
+            cloudIdleSyncTimerRef.current = null;
+          }
+          if (cloudMaxWaitSyncTimerRef.current !== null) {
+            window.clearTimeout(cloudMaxWaitSyncTimerRef.current);
+            cloudMaxWaitSyncTimerRef.current = null;
+          }
+          return;
+        }
         hasPendingDrivePdfSyncRef.current = true;
         setIsDirty(true);
         setSyncStatus('dirty');
