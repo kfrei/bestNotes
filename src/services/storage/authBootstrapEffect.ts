@@ -49,10 +49,71 @@ export function runAuthBootstrapEffect(ctx: runAuthBootstrapEffectCtx): void | (
   } = ctx;
 
     let cancelled = false;
+    let authResolvedOnce = false;
     let unsubAuth: (() => void) | null = null;
-    void loadFirebase().then(({ auth, onAuthStateChanged }) => {
+
+    const triggerOfflineLocalHydration = () => {
+      if (cancelled || authResolvedOnce) return;
+      if (isTvReceiverModeRef.current || ctx.isExternalStudentViewerRef?.current) {
+        setIsAuthResolved(true);
+        return;
+      }
+      setIsAuthResolved(true);
+      hasCompletedInitialCloudLoadRef.current = true;
+      setCloudInitialLoaded(true);
+      let cachedUid = '';
+      try {
+        cachedUid = localStorage.getItem(AUTH_UID_STORAGE_KEY) || '';
+      } catch {
+        // ignore
+      }
+      if (!cachedUid) {
+        hasLoadedIndexedDbRef.current = true;
+        setIsIndexedDbLoaded(true);
+        return;
+      }
+      void loadNotebooksFromIndexedDB(cachedUid)
+        .then((idbNbs) => {
+          if (cancelled || authResolvedOnce || !idbNbs || idbNbs.length === 0) return;
+          const cleanIdb = idbNbs
+            .filter((n) => !(n.id === 'nb-blank-1' && getNotebookContentScore(n) === 0))
+            .map((n) => repairNotebookPagesAndMetrisiMazas(n).nb);
+          if (cleanIdb.length > 0) {
+            setNotebooks((prev) => {
+              const existingShowcase = prev.filter((n) => isShowcaseNotebook(n));
+              const showcaseToKeep =
+                existingShowcase.length > 0 ? existingShowcase : buildFreshShowcaseClones();
+              return [...cleanIdb.filter((n) => !isShowcaseNotebook(n)), ...showcaseToKeep];
+            });
+          }
+        })
+        .finally(() => {
+          if (!cancelled) {
+            hasLoadedIndexedDbRef.current = true;
+            setIsIndexedDbLoaded(true);
+          }
+        });
+      void loadCustomFoldersFromIndexedDB(cachedUid).then((idbFolders) => {
+        if (cancelled || authResolvedOnce || !idbFolders || idbFolders.length === 0) return;
+        const merged = ensureGymnasioArnaiasSubfolders(
+          mergeCustomFoldersNewest(customFoldersRef.current, idbFolders, false)
+        );
+        customFoldersRef.current = merged;
+        setCustomFolders(merged);
+      });
+    };
+
+    const offlineAuthTimer =
+      typeof navigator !== 'undefined' && navigator.onLine === false
+        ? window.setTimeout(triggerOfflineLocalHydration, 1800)
+        : null;
+
+    void loadFirebase()
+      .then(({ auth, onAuthStateChanged }) => {
       if (cancelled) return;
       unsubAuth = onAuthStateChanged(auth, (user) => {
+      authResolvedOnce = true;
+      if (offlineAuthTimer !== null) window.clearTimeout(offlineAuthTimer);
       if (isTvReceiverModeRef.current || ctx.isExternalStudentViewerRef?.current) {
         setIsAuthResolved(true);
         return;
@@ -382,9 +443,13 @@ export function runAuthBootstrapEffect(ctx: runAuthBootstrapEffectCtx): void | (
         // ignore
       }
       });
-    });
+    })
+      .catch(() => {
+        triggerOfflineLocalHydration();
+      });
     return () => {
       cancelled = true;
+      if (offlineAuthTimer !== null) window.clearTimeout(offlineAuthTimer);
       unsubAuth?.();
     };
   

@@ -85,5 +85,13 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>WKAppBoundDomains</key>
+	<array>
+		<string>explainboards.web.app</string>
+		<string>bestnotes-2026.firebaseapp.com</string>
+		<string>accounts.google.com</string>
+		<string>apis.google.com</string>
+		<string>appleid.apple.com</string>
+	</array>
 </dict>
 </plist>

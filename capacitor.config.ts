@@ -23,6 +23,7 @@ const config: CapacitorConfig = {
     scrollEnabled: false,
     preferredContentMode: 'desktop',
     backgroundColor: '#fdfbf7',
+    limitsNavigationsToAppBoundDomains: true,
   },
 };
 
