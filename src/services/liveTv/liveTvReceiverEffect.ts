@@ -138,6 +138,23 @@ export function runLiveTvReceiverEffect(ctx: runLiveTvReceiverEffectCtx): void |
           window.requestAnimationFrame(() => {
             renderStaticSceneRef.current();
           });
+        } else if (packet.t === 'stroke-add' && packet.stroke && packet.pageId) {
+          setNotebooks((prev) =>
+            prev.map((nb) => {
+              if (packet.notebookId && nb.id !== packet.notebookId) return nb;
+              let changed = false;
+              const nextPages = nb.pages.map((p) => {
+                if (p.id !== packet.pageId) return p;
+                if (p.strokes.some((s) => s.id === packet.stroke.id)) return p;
+                changed = true;
+                return { ...p, strokes: [...p.strokes, packet.stroke] };
+              });
+              return changed ? { ...nb, pages: nextPages } : nb;
+            })
+          );
+          window.requestAnimationFrame(() => {
+            renderStaticSceneRef.current();
+          });
         } else if (packet.t === 'sim') {
           setIsSimulating(packet.isSimulating);
           setSimCircuitSwitchClosed(packet.simCircuitSwitchClosed);

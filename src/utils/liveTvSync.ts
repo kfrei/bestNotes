@@ -79,6 +79,14 @@ export interface LiveTvPagesPacket {
   ts: number;
 }
 
+export interface LiveTvStrokeAddPacket {
+  t: 'stroke-add';
+  notebookId: string;
+  pageId: string;
+  stroke: StrokeObject;
+  ts: number;
+}
+
 export interface LiveTvPingPacket {
   t: 'ping' | 'pong';
   ts: number;
@@ -90,6 +98,7 @@ export type LiveTvPacket =
   | LiveTvErasePacket
   | LiveTvSimPacket
   | LiveTvPagesPacket
+  | LiveTvStrokeAddPacket
   | LiveTvPingPacket;
 
 const RTC_CONFIG: RTCConfiguration = {
@@ -102,7 +111,15 @@ const RTC_CONFIG: RTCConfiguration = {
 
 const CHUNK_SIZE = 16000;
 
-function sendNativeHdmiPacket(packet: LiveTvPacket): boolean {
+const NATIVE_HDMI_HIGH_FREQ_MIN_MS = 33; // ~30fps cap for vp/ink IPC so AirServer/HDMI never starves 120Hz Apple Pencil
+let lastNativeHdmiVpMs = 0;
+let pendingNativeHdmiVp: LiveTvViewportPacket | null = null;
+let pendingNativeHdmiVpTimer: number | null = null;
+let lastNativeHdmiInkMs = 0;
+let pendingNativeHdmiInk: LiveTvInkPacket | null = null;
+let pendingNativeHdmiInkTimer: number | null = null;
+
+function postNativeHdmiNow(packet: LiveTvPacket): boolean {
   const w = typeof window !== 'undefined' ? (window as any) : null;
   if (!w?.__bnNativeHdmiConnected) return false;
   const handler = w?.webkit?.messageHandlers?.explainboardsNative;
@@ -117,6 +134,78 @@ function sendNativeHdmiPacket(packet: LiveTvPacket): boolean {
   } catch {
     return false;
   }
+}
+
+function sendNativeHdmiPacket(packet: LiveTvPacket): boolean {
+  const w = typeof window !== 'undefined' ? (window as any) : null;
+  if (!w?.__bnNativeHdmiConnected) return false;
+  if (!w?.webkit?.messageHandlers?.explainboardsNative) return false;
+  const onlyNative = Boolean(w.__bnNativeHdmiOnly);
+
+  if (packet.t === 'vp') {
+    const now = performance.now();
+    if (now - lastNativeHdmiVpMs >= NATIVE_HDMI_HIGH_FREQ_MIN_MS) {
+      lastNativeHdmiVpMs = now;
+      pendingNativeHdmiVp = null;
+      if (pendingNativeHdmiVpTimer !== null) {
+        window.clearTimeout(pendingNativeHdmiVpTimer);
+        pendingNativeHdmiVpTimer = null;
+      }
+      return postNativeHdmiNow(packet);
+    }
+    pendingNativeHdmiVp = packet;
+    if (pendingNativeHdmiVpTimer === null) {
+      const wait = Math.max(8, NATIVE_HDMI_HIGH_FREQ_MIN_MS - (now - lastNativeHdmiVpMs));
+      pendingNativeHdmiVpTimer = window.setTimeout(() => {
+        pendingNativeHdmiVpTimer = null;
+        if (pendingNativeHdmiVp) {
+          lastNativeHdmiVpMs = performance.now();
+          const pkt = pendingNativeHdmiVp;
+          pendingNativeHdmiVp = null;
+          postNativeHdmiNow(pkt);
+        }
+      }, wait);
+    }
+    return onlyNative;
+  }
+
+  if (packet.t === 'ink' && packet.active) {
+    const now = performance.now();
+    if (now - lastNativeHdmiInkMs >= NATIVE_HDMI_HIGH_FREQ_MIN_MS) {
+      lastNativeHdmiInkMs = now;
+      pendingNativeHdmiInk = null;
+      if (pendingNativeHdmiInkTimer !== null) {
+        window.clearTimeout(pendingNativeHdmiInkTimer);
+        pendingNativeHdmiInkTimer = null;
+      }
+      return postNativeHdmiNow(packet);
+    }
+    pendingNativeHdmiInk = packet;
+    if (pendingNativeHdmiInkTimer === null) {
+      const wait = Math.max(8, NATIVE_HDMI_HIGH_FREQ_MIN_MS - (now - lastNativeHdmiInkMs));
+      pendingNativeHdmiInkTimer = window.setTimeout(() => {
+        pendingNativeHdmiInkTimer = null;
+        if (pendingNativeHdmiInk) {
+          lastNativeHdmiInkMs = performance.now();
+          const pkt = pendingNativeHdmiInk;
+          pendingNativeHdmiInk = null;
+          postNativeHdmiNow(pkt);
+        }
+      }, wait);
+    }
+    return onlyNative;
+  }
+
+  // On stroke end (`ink` with `active === false`), cancel any stale queued active ink first
+  if (packet.t === 'ink' && !packet.active) {
+    pendingNativeHdmiInk = null;
+    if (pendingNativeHdmiInkTimer !== null) {
+      window.clearTimeout(pendingNativeHdmiInkTimer);
+      pendingNativeHdmiInkTimer = null;
+    }
+  }
+
+  return postNativeHdmiNow(packet);
 }
 
 function sendChunkedOverChannel(dc: RTCDataChannel, rawJson: string) {
@@ -688,6 +777,37 @@ export class LiveTvSenderEngine {
       },
       { merge: true }
     ).catch(() => {});
+  }
+
+  public sendStrokeAdd(delta: Omit<LiveTvStrokeAddPacket, 't' | 'ts'>) {
+    const packet: LiveTvStrokeAddPacket = {
+      ...delta,
+      t: 'stroke-add',
+      ts: Date.now(),
+    };
+    if (this.latestPagesPacket && this.latestPagesPacket.notebookId === delta.notebookId) {
+      this.latestPagesPacket = {
+        ...this.latestPagesPacket,
+        ts: packet.ts,
+        pages: this.latestPagesPacket.pages.map((p) =>
+          p.id === delta.pageId ? { ...p, strokes: [...p.strokes, delta.stroke] } : p
+        ),
+      };
+    }
+    if (sendNativeHdmiPacket(packet)) return;
+    const sentRtc =
+      this.stateDc?.readyState === 'open' &&
+      sendChunkedOverChannel(this.stateDc, JSON.stringify(packet));
+    if (sentRtc) return;
+    // Fallback to normal throttled full-page Firestore sync if neither Native HDMI nor WebRTC is open
+    if (this.latestPagesPacket) {
+      this.sendPages({
+        notebookId: this.latestPagesPacket.notebookId,
+        notebookTitle: this.latestPagesPacket.notebookTitle,
+        activePageIndex: this.latestPagesPacket.activePageIndex,
+        pages: this.latestPagesPacket.pages,
+      });
+    }
   }
 
   public sendPages(pagesData: Omit<LiveTvPagesPacket, 't' | 'ts'>) {
