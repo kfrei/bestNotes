@@ -431,7 +431,7 @@ export const IpadNativeWelcomeScreen: React.FC<IpadNativeWelcomeScreenProps> = (
     }
   };
 
-  const previewUrl = `/tutorial-videos/${activeClip.slug}/player.html?preview=1&start=${activeClip.startSec}`;
+  const previewUrl = `/tutorial-videos/${activeClip.slug}/player.html?preview=1&start=${activeClip.startSec}&v=2`;
 
   return (
     <div
@@ -463,8 +463,8 @@ export const IpadNativeWelcomeScreen: React.FC<IpadNativeWelcomeScreenProps> = (
           </span>
         </div>
 
-        {/* Full-Size Edge-to-Edge Live Animation Stage (Zero buttons, zero chrome, zero text overlays) */}
-        <div className="flex-1 min-h-[320px] rounded-2xl bg-[#fdfbf7] border border-[#dfd8cb] shadow-[0_20px_48px_-14px_rgba(27,42,74,0.16)] overflow-hidden relative flex items-center justify-center">
+        {/* Full-Size Edge-to-Edge Live Animation Stage (Seamless beige grid, zero border, zero chrome) */}
+        <div className="flex-1 min-h-[320px] bg-transparent overflow-hidden relative flex items-center justify-center">
           <style>{`
             @keyframes ebResultKenBurns {
               0% {
@@ -484,14 +484,15 @@ export const IpadNativeWelcomeScreen: React.FC<IpadNativeWelcomeScreenProps> = (
               key={`${activeClip.id}-video`}
               src={previewUrl}
               title={activeClip.title}
-              className={`w-full h-full border-0 pointer-events-none transition-opacity duration-300 ${
+              style={{ background: 'transparent' }}
+              className={`w-full h-full border-0 bg-transparent pointer-events-none transition-opacity duration-300 ${
                 isFading ? 'opacity-0' : 'opacity-100'
               }`}
             />
           ) : (
             <div
               key={`${activeClip.id}-result`}
-              className={`w-full h-full overflow-hidden bg-[#fdfbf7] flex items-center justify-center transition-opacity duration-300 ${
+              className={`w-full h-full overflow-hidden bg-transparent flex items-center justify-center transition-opacity duration-300 ${
                 isFading ? 'opacity-0' : 'opacity-100'
               }`}
             >
