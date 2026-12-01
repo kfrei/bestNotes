@@ -29,6 +29,11 @@ import {
 import type { TutorialVideoId } from '../features/tutorials/tutorialVideosCatalog';
 
 const LazyTutorialVideoModal = React.lazy(() => import('./modals/TutorialVideoModal'));
+const LazyIpadNativeWelcomeScreen = React.lazy(() =>
+  import('../features/ipadNative/IpadNativeWelcomeScreen').then((m) => ({
+    default: m.IpadNativeWelcomeScreen,
+  }))
+);
 import {
   auth,
   db,
@@ -48,6 +53,7 @@ import {
 interface LandingPageProps {
   currentUser: User | null;
   onEnterApp: () => void;
+  onGoogleLoginSuccess?: (accessToken?: string, email?: string) => void;
   onEnterLiveTvMode?: () => void;
   onOpenAuthModal: (initialMode: 'signin' | 'signup') => void;
   showAuthModal: boolean;
@@ -1380,7 +1386,31 @@ export const AuthModal: React.FC<{
   );
 };
 
-export const LandingPage: React.FC<LandingPageProps> = ({
+export const LandingPage: React.FC<LandingPageProps> = (props) => {
+  const isIpadWelcome =
+    typeof window !== 'undefined' &&
+    (Boolean((window as any)?.webkit?.messageHandlers?.explainboardsNative) ||
+      window.location.search.includes('ipadWelcome=1'));
+  if (isIpadWelcome) {
+    return (
+      <React.Suspense
+        fallback={
+          <div className="w-screen h-[100dvh] flex items-center justify-center bg-[#fdfbf7] text-[#234978] text-sm font-semibold">
+            Φόρτωση ExplainBoards...
+          </div>
+        }
+      >
+        <LazyIpadNativeWelcomeScreen
+          onEnterApp={props.onEnterApp}
+          onGoogleLoginSuccess={props.onGoogleLoginSuccess}
+        />
+      </React.Suspense>
+    );
+  }
+  return <WebLandingPageImpl {...props} />;
+};
+
+const WebLandingPageImpl: React.FC<LandingPageProps> = ({
   currentUser,
   onEnterApp,
   onOpenAuthModal,

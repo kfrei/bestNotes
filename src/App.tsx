@@ -7647,7 +7647,10 @@ export default function App() {
             }
             setViewMode(notebooks.length > 0 && openNotebookIds.length > 0 ? 'editor' : 'library');
           }}
-          onOpenAuthModal={(initialMode) => {
+          onGoogleLoginSuccess={(accessToken?: string, email?: string) => {
+            if (accessToken) saveDriveCredentials(accessToken, email || '');
+          }}
+          onOpenAuthModal={(initialMode: 'signin' | 'signup') => {
             setAuthMode(initialMode);
             setShowAuthModal(true);
           }}
