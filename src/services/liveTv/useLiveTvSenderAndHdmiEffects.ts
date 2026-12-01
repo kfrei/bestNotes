@@ -39,6 +39,19 @@ export interface UseLiveTvSenderAndProjectorParams {
   isSpringPaused: boolean;
   springSimElapsedRef: React.MutableRefObject<number>;
   draggingSpringMassRef: React.MutableRefObject<any>;
+  showPendulumStopwatch: boolean;
+  pendulumStopwatchRunning: boolean;
+  pendulumStopwatchElapsedMs: number;
+  pendulumStopwatchPos: { x: number; y: number };
+  pendulumStopwatchWidth: number;
+  pendulumStopwatchAccumMsRef: React.MutableRefObject<number>;
+  showHeatStopwatch: boolean;
+  heatStopwatchRunning: boolean;
+  heatStopwatchElapsedMs: number;
+  heatStopwatchPos: { x: number; y: number };
+  heatStopwatchWidth: number;
+  heatStopwatchLiveMsRef: React.MutableRefObject<number>;
+  heatSimSpeed: 1 | 2 | 5;
   isDrawingRef: React.MutableRefObject<boolean>;
   lastEraserPtRef: React.MutableRefObject<any>;
   liveTvSenderRef: React.MutableRefObject<LiveTvSenderEngine | null>;
@@ -80,6 +93,19 @@ export function useLiveTvSenderAndProjectorEffects(params: UseLiveTvSenderAndPro
     isSpringPaused,
     springSimElapsedRef,
     draggingSpringMassRef,
+    showPendulumStopwatch,
+    pendulumStopwatchRunning,
+    pendulumStopwatchElapsedMs,
+    pendulumStopwatchPos,
+    pendulumStopwatchWidth,
+    pendulumStopwatchAccumMsRef,
+    showHeatStopwatch,
+    heatStopwatchRunning,
+    heatStopwatchElapsedMs,
+    heatStopwatchPos,
+    heatStopwatchWidth,
+    heatStopwatchLiveMsRef,
+    heatSimSpeed,
     isDrawingRef,
     lastEraserPtRef,
     liveTvSenderRef,
@@ -232,6 +258,10 @@ export function useLiveTvSenderAndProjectorEffects(params: UseLiveTvSenderAndPro
     ) {
       return;
     }
+    const senderViewport = {
+      w: typeof window !== 'undefined' ? window.innerWidth || 1024 : 1024,
+      h: typeof window !== 'undefined' ? window.innerHeight || 768 : 768,
+    };
     sender.sendSimState({
       isSimulating,
       simCircuitSwitchClosed,
@@ -244,6 +274,31 @@ export function useLiveTvSenderAndProjectorEffects(params: UseLiveTvSenderAndPro
       isSpringPaused,
       springElapsedSec: springSimElapsedRef.current,
       draggingSpringDispPx: draggingSpringMassRef.current?.currentDisplacementPx ?? null,
+      pendulumStopwatch: {
+        show: showPendulumStopwatch,
+        running: pendulumStopwatchRunning,
+        elapsedMs: Math.round(
+          pendulumStopwatchRunning
+            ? pendulumStopwatchAccumMsRef.current
+            : pendulumStopwatchElapsedMs
+        ),
+        pos: pendulumStopwatchPos,
+        width: pendulumStopwatchWidth,
+        senderViewport,
+      },
+      heatStopwatch: {
+        show: showHeatStopwatch,
+        running: heatStopwatchRunning,
+        elapsedMs: Math.round(
+          heatStopwatchRunning
+            ? heatStopwatchLiveMsRef.current
+            : heatStopwatchElapsedMs
+        ),
+        pos: heatStopwatchPos,
+        width: heatStopwatchWidth,
+        speedMultiplier: heatSimSpeed,
+        senderViewport,
+      },
     });
   }, [
     isLiveTvBroadcasting,
@@ -259,6 +314,19 @@ export function useLiveTvSenderAndProjectorEffects(params: UseLiveTvSenderAndPro
     simSpeedMultiplier,
     isSpringSimulating,
     isSpringPaused,
+    showPendulumStopwatch,
+    pendulumStopwatchRunning,
+    pendulumStopwatchElapsedMs,
+    pendulumStopwatchPos,
+    pendulumStopwatchWidth,
+    pendulumStopwatchAccumMsRef,
+    showHeatStopwatch,
+    heatStopwatchRunning,
+    heatStopwatchElapsedMs,
+    heatStopwatchPos,
+    heatStopwatchWidth,
+    heatStopwatchLiveMsRef,
+    heatSimSpeed,
     draggingSpringMassRef,
     liveTvSenderRef,
     senderReadyTick,

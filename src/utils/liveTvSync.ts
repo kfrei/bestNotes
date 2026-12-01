@@ -42,6 +42,16 @@ export interface LiveTvErasePacket {
   ts: number;
 }
 
+export interface LiveTvStopwatchState {
+  show: boolean;
+  running: boolean;
+  elapsedMs: number;
+  pos: { x: number; y: number };
+  width: number;
+  speedMultiplier?: 1 | 2 | 5;
+  senderViewport: { w: number; h: number };
+}
+
 export interface LiveTvSimPacket {
   t: 'sim';
   isSimulating: boolean;
@@ -55,6 +65,8 @@ export interface LiveTvSimPacket {
   isSpringPaused: boolean;
   springElapsedSec: number;
   draggingSpringDispPx: number | null;
+  pendulumStopwatch?: LiveTvStopwatchState;
+  heatStopwatch?: LiveTvStopwatchState;
   ts: number;
 }
 

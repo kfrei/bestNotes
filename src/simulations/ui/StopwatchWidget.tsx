@@ -16,6 +16,7 @@ export interface StopwatchWidgetProps {
   storagePrefix?: string;
   speedMultiplier?: 1 | 2 | 5;
   onCycleSpeed?: () => void;
+  readOnly?: boolean;
   className?: string;
 }
 
@@ -46,6 +47,7 @@ export const StopwatchWidget: React.FC<StopwatchWidgetProps> = ({
   storagePrefix,
   speedMultiplier,
   onCycleSpeed,
+  readOnly = false,
 }) => {
   const widthKey = storagePrefix ? `bestnotes_stopwatch_${storagePrefix}_width_v1` : 'bestnotes_stopwatch_width_v1';
   const posKey = storagePrefix ? `bestnotes_stopwatch_${storagePrefix}_pos_v1` : 'bestnotes_stopwatch_pos_v1';
@@ -161,11 +163,14 @@ export const StopwatchWidget: React.FC<StopwatchWidgetProps> = ({
         borderRadius: `${radiusPx}px`,
       }}
       onPointerDown={(e) => e.stopPropagation()}
-      className="ipados-liquid-glass bg-[#fdfbf7]/98 backdrop-blur-2xl border border-[#dfd8cb] shadow-[0_20px_45px_-8px_rgba(0,0,0,0.22),0_4px_16px_-2px_rgba(0,0,0,0.08)] select-none text-[#1e293b] space-y-2"
+      className={`ipados-liquid-glass bg-[#fdfbf7]/98 backdrop-blur-2xl border border-[#dfd8cb] shadow-[0_20px_45px_-8px_rgba(0,0,0,0.22),0_4px_16px_-2px_rgba(0,0,0,0.08)] select-none text-[#1e293b] space-y-2 ${
+        readOnly ? 'pointer-events-none' : ''
+      }`}
     >
       {/* Drag Header */}
       <div
         onPointerDown={(e) => {
+          if (readOnly) return;
           if (
             (e.target as HTMLElement).closest('button') ||
             (e.target as HTMLElement).closest('[data-sw-resize="true"]')
@@ -246,19 +251,21 @@ export const StopwatchWidget: React.FC<StopwatchWidgetProps> = ({
               {speedMultiplier}x
             </button>
           )}
-          <button
-            type="button"
-            onClick={onClose}
-            style={{
-              width: `${Math.round(20 * swScale)}px`,
-              height: `${Math.round(20 * swScale)}px`,
-              fontSize: `${Math.max(9, Math.round(11 * swScale))}px`,
-            }}
-            className="flex items-center justify-center rounded-full hover:bg-[#efebe3] text-[#64748b] hover:text-[#0f172a] font-bold transition cursor-pointer"
-            title="Κλείσιμο χρονομέτρου"
-          >
-            ✕
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={onClose}
+              style={{
+                width: `${Math.round(20 * swScale)}px`,
+                height: `${Math.round(20 * swScale)}px`,
+                fontSize: `${Math.max(9, Math.round(11 * swScale))}px`,
+              }}
+              className="flex items-center justify-center rounded-full hover:bg-[#efebe3] text-[#64748b] hover:text-[#0f172a] font-bold transition cursor-pointer"
+              title="Κλείσιμο χρονομέτρου"
+            >
+              ✕
+            </button>
+          )}
         </div>
       </div>
 
@@ -287,81 +294,85 @@ export const StopwatchWidget: React.FC<StopwatchWidgetProps> = ({
         </div>
       </div>
 
-      {/* Buttons: Play/Pause and Reset */}
-      <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-        <button
-          type="button"
-          onClick={onTogglePlayPause}
-          style={{
-            padding: `${Math.round(6 * swScale)}px ${Math.round(6 * swScale)}px`,
-            borderRadius: `${Math.round(10 * swScale)}px`,
-            fontSize: `${Math.max(9.5, Math.round(11.5 * swScale))}px`,
-          }}
-          className={`font-bold flex items-center justify-center gap-1 transition shadow-xs cursor-pointer truncate ${
-            running
-              ? 'bg-[#dc2626] hover:bg-[#b91c1c] text-white'
-              : 'bg-[#234978] hover:bg-[#1c3c63] text-white'
-          }`}
-        >
-          {running
-            ? '❚❚ Παύση'
-            : elapsedMs > 0
-            ? '▶ Συνέχεια'
-            : '▶ Έναρξη'}
-        </button>
-        <button
-          type="button"
-          onClick={onReset}
-          style={{
-            padding: `${Math.round(6 * swScale)}px ${Math.round(6 * swScale)}px`,
-            borderRadius: `${Math.round(10 * swScale)}px`,
-            fontSize: `${Math.max(9.5, Math.round(11.5 * swScale))}px`,
-          }}
-          className="bg-[#efebe3] hover:bg-[#e4ded2] text-[#2c3e50] border border-[#dfd8cb] font-bold flex items-center justify-center gap-1 transition cursor-pointer truncate"
-        >
-          ↺ Μηδεν.
-        </button>
-      </div>
+      {/* Buttons: Play/Pause and Reset (hidden in readOnly HDMI/TV presentation mode) */}
+      {!readOnly && (
+        <>
+          <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+            <button
+              type="button"
+              onClick={onTogglePlayPause}
+              style={{
+                padding: `${Math.round(6 * swScale)}px ${Math.round(6 * swScale)}px`,
+                borderRadius: `${Math.round(10 * swScale)}px`,
+                fontSize: `${Math.max(9.5, Math.round(11.5 * swScale))}px`,
+              }}
+              className={`font-bold flex items-center justify-center gap-1 transition shadow-xs cursor-pointer truncate ${
+                running
+                  ? 'bg-[#dc2626] hover:bg-[#b91c1c] text-white'
+                  : 'bg-[#234978] hover:bg-[#1c3c63] text-white'
+              }`}
+            >
+              {running
+                ? '❚❚ Παύση'
+                : elapsedMs > 0
+                ? '▶ Συνέχεια'
+                : '▶ Έναρξη'}
+            </button>
+            <button
+              type="button"
+              onClick={onReset}
+              style={{
+                padding: `${Math.round(6 * swScale)}px ${Math.round(6 * swScale)}px`,
+                borderRadius: `${Math.round(10 * swScale)}px`,
+                fontSize: `${Math.max(9.5, Math.round(11.5 * swScale))}px`,
+              }}
+              className="bg-[#efebe3] hover:bg-[#e4ded2] text-[#2c3e50] border border-[#dfd8cb] font-bold flex items-center justify-center gap-1 transition cursor-pointer truncate"
+            >
+              ↺ Μηδεν.
+            </button>
+          </div>
 
-      {/* Bottom-Left Uniform Resize Handle */}
-      <div
-        data-sw-resize="true"
-        onPointerDown={(e) => startResize(e, 'bl')}
-        onPointerMove={moveResize}
-        onPointerUp={endResize}
-        onPointerCancel={endResize}
-        className="absolute -bottom-1 -left-1 w-5 h-5 cursor-sw-resize flex items-end justify-start p-1 text-[#94a3b8] hover:text-[#234978] transition"
-        title="Σύρετε για ομοιόμορφη αλλαγή μεγέθους"
-      >
-        <svg width="9" height="9" viewBox="0 0 9 9" className="opacity-70 hover:opacity-100">
-          <path
-            d="M1 2 L7 8 M1 5 L4 8 M1 8 L1 8"
-            stroke="currentColor"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-          />
-        </svg>
-      </div>
+          {/* Bottom-Left Uniform Resize Handle */}
+          <div
+            data-sw-resize="true"
+            onPointerDown={(e) => startResize(e, 'bl')}
+            onPointerMove={moveResize}
+            onPointerUp={endResize}
+            onPointerCancel={endResize}
+            className="absolute -bottom-1 -left-1 w-5 h-5 cursor-sw-resize flex items-end justify-start p-1 text-[#94a3b8] hover:text-[#234978] transition"
+            title="Σύρετε για ομοιόμορφη αλλαγή μεγέθους"
+          >
+            <svg width="9" height="9" viewBox="0 0 9 9" className="opacity-70 hover:opacity-100">
+              <path
+                d="M1 2 L7 8 M1 5 L4 8 M1 8 L1 8"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+              />
+            </svg>
+          </div>
 
-      {/* Bottom-Right Uniform Resize Handle */}
-      <div
-        data-sw-resize="true"
-        onPointerDown={(e) => startResize(e, 'br')}
-        onPointerMove={moveResize}
-        onPointerUp={endResize}
-        onPointerCancel={endResize}
-        className="absolute -bottom-1 -right-1 w-5 h-5 cursor-se-resize flex items-end justify-end p-1 text-[#94a3b8] hover:text-[#234978] transition"
-        title="Σύρετε για ομοιόμορφη αλλαγή μεγέθους"
-      >
-        <svg width="9" height="9" viewBox="0 0 9 9" className="opacity-70 hover:opacity-100">
-          <path
-            d="M8 2 L2 8 M8 5 L5 8 M8 8 L8 8"
-            stroke="currentColor"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-          />
-        </svg>
-      </div>
+          {/* Bottom-Right Uniform Resize Handle */}
+          <div
+            data-sw-resize="true"
+            onPointerDown={(e) => startResize(e, 'br')}
+            onPointerMove={moveResize}
+            onPointerUp={endResize}
+            onPointerCancel={endResize}
+            className="absolute -bottom-1 -right-1 w-5 h-5 cursor-se-resize flex items-end justify-end p-1 text-[#94a3b8] hover:text-[#234978] transition"
+            title="Σύρετε για ομοιόμορφη αλλαγή μεγέθους"
+          >
+            <svg width="9" height="9" viewBox="0 0 9 9" className="opacity-70 hover:opacity-100">
+              <path
+                d="M8 2 L2 8 M8 5 L5 8 M8 8 L8 8"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+              />
+            </svg>
+          </div>
+        </>
+      )}
     </div>
   );
 };
