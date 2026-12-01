@@ -146,10 +146,10 @@ export function repairFreehandStrokeTeleportSpikes(points: BezierPoint[]): {
 }
 
 /**
- * Converts raw Apple Pencil points into smooth Quadratic Bezier curves with StreamLine filtering.
+ * Converts raw Apple Pencil points into smooth Quadratic Bezier curves without dropping or altering any points.
  */
 export function smoothStrokeToBezier(rawPoints: BezierPoint[], _streamline = 0.54): BezierPoint[] {
-  const cleanedPoints = filterFreehandTeleportSpikes(rawPoints);
+  const cleanedPoints = rawPoints;
   if (cleanedPoints.length === 0) return [];
   if (cleanedPoints.length === 1) return [{ ...cleanedPoints[0] }];
   if (cleanedPoints.length === 2) {
