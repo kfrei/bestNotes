@@ -90,6 +90,13 @@ export interface LiveTvStrokeAddPacket {
   ts: number;
 }
 
+export interface LiveTvGravityPacket {
+  t: 'gravity';
+  offsets: Array<[string, { dx: number; dy: number; dAngle?: number; pivotX?: number; pivotY?: number }]>;
+  hiddenIds?: string[];
+  ts: number;
+}
+
 export interface LiveTvPingPacket {
   t: 'ping' | 'pong';
   ts: number;
@@ -102,6 +109,7 @@ export type LiveTvPacket =
   | LiveTvSimPacket
   | LiveTvPagesPacket
   | LiveTvStrokeAddPacket
+  | LiveTvGravityPacket
   | LiveTvPingPacket;
 
 const RTC_CONFIG: RTCConfiguration = {
@@ -127,6 +135,9 @@ let pendingNativeHdmiInkTimer: number | null = null;
 let lastNativeHdmiPagesMs = 0;
 let pendingNativeHdmiPages: LiveTvPagesPacket | null = null;
 let pendingNativeHdmiPagesTimer: number | null = null;
+let lastNativeHdmiGravityMs = 0;
+let pendingNativeHdmiGravity: LiveTvGravityPacket | null = null;
+let pendingNativeHdmiGravityTimer: number | null = null;
 
 export function resetNativeHdmiBlobCache(): void {
   sentNativeHdmiBlobs.clear();
@@ -258,6 +269,42 @@ function sendNativeHdmiPacket(packet: LiveTvPacket): boolean {
           lastNativeHdmiInkMs = performance.now();
           const pkt = pendingNativeHdmiInk;
           pendingNativeHdmiInk = null;
+          postNativeHdmiNow(pkt);
+        }
+      }, wait);
+    }
+    return onlyNative;
+  }
+
+  // Coalesce live Gravity / Mechanics physics frames to ~30fps (0ms flush on reset `offsets.length === 0`)
+  if (packet.t === 'gravity') {
+    if (packet.offsets.length === 0) {
+      pendingNativeHdmiGravity = null;
+      if (pendingNativeHdmiGravityTimer !== null) {
+        window.clearTimeout(pendingNativeHdmiGravityTimer);
+        pendingNativeHdmiGravityTimer = null;
+      }
+      return postNativeHdmiNow(packet);
+    }
+    const now = performance.now();
+    if (now - lastNativeHdmiGravityMs >= NATIVE_HDMI_HIGH_FREQ_MIN_MS) {
+      lastNativeHdmiGravityMs = now;
+      pendingNativeHdmiGravity = null;
+      if (pendingNativeHdmiGravityTimer !== null) {
+        window.clearTimeout(pendingNativeHdmiGravityTimer);
+        pendingNativeHdmiGravityTimer = null;
+      }
+      return postNativeHdmiNow(packet);
+    }
+    pendingNativeHdmiGravity = packet;
+    if (pendingNativeHdmiGravityTimer === null) {
+      const wait = Math.max(8, NATIVE_HDMI_HIGH_FREQ_MIN_MS - (now - lastNativeHdmiGravityMs));
+      pendingNativeHdmiGravityTimer = window.setTimeout(() => {
+        pendingNativeHdmiGravityTimer = null;
+        if (pendingNativeHdmiGravity) {
+          lastNativeHdmiGravityMs = performance.now();
+          const pkt = pendingNativeHdmiGravity;
+          pendingNativeHdmiGravity = null;
           postNativeHdmiNow(pkt);
         }
       }, wait);
@@ -874,6 +921,24 @@ export class LiveTvSenderEngine {
       },
       { merge: true }
     ).catch(() => {});
+  }
+
+  public sendGravityOffsets(
+    offsets: LiveTvGravityPacket['offsets'],
+    hiddenIds?: string[]
+  ) {
+    const packet: LiveTvGravityPacket = {
+      t: 'gravity',
+      offsets,
+      hiddenIds,
+      ts: Date.now(),
+    };
+    if (sendNativeHdmiPacket(packet)) return;
+    if (this.fastDc?.readyState === 'open') {
+      sendChunkedOverChannel(this.fastDc, JSON.stringify(packet));
+    } else if (offsets.length === 0 && this.stateDc?.readyState === 'open') {
+      sendChunkedOverChannel(this.stateDc, JSON.stringify(packet));
+    }
   }
 
   public sendStrokeAdd(delta: Omit<LiveTvStrokeAddPacket, 't' | 'ts'>) {
