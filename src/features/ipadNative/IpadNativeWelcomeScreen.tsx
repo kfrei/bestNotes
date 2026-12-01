@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Volume2, VolumeX, ArrowRight, Loader2, Check } from 'lucide-react';
+import { ArrowRight, Loader2 } from 'lucide-react';
 import {
   auth,
   googleProvider,
@@ -27,64 +27,64 @@ const SHOWCASE_CLIPS: ShowcaseClip[] = [
     id: 'dd-1',
     slug: 'diafora-dynamikou',
     startSec: 2,
-    durationMs: 12000,
+    durationMs: 20000,
     badge: 'AI / OCR',
     title: 'Διαφορά Δυναμικού',
-    subtitle: 'Χειρόγραφο σε καθαρή γραμματοσειρά Πένα',
+    subtitle: '',
   },
   {
     id: 'kn-1',
     slug: 'kyklos-nerou',
     startSec: 30,
-    durationMs: 10500,
+    durationMs: 15000,
     badge: 'Εργαλεία',
     title: 'Κύκλος Νερού',
-    subtitle: 'Βιβλιοθήκη Εικόνων & Επίπεδα (Layers)',
+    subtitle: '',
   },
   {
     id: 'nh-1',
     slug: 'nomos-hooke',
     startSec: 18,
-    durationMs: 10500,
+    durationMs: 15000,
     badge: 'Προσομοίωση',
     title: 'Νόμος Hooke',
-    subtitle: 'Ελατήριο, βάρη & αυτόματη επιμήκυνση',
+    subtitle: '',
   },
   {
     id: 'dd-2',
     slug: 'diafora-dynamikou',
     startSec: 42,
-    durationMs: 12000,
+    durationMs: 20000,
     badge: 'Προσομοίωση',
     title: 'Διαφορά Δυναμικού',
-    subtitle: 'Ζωντανό ηλεκτρικό κύκλωμα & λάμπα',
+    subtitle: '',
   },
   {
     id: 'kn-2',
     slug: 'kyklos-nerou',
     startSec: 54,
-    durationMs: 10500,
+    durationMs: 15000,
     badge: 'Εργαλεία',
     title: 'Κύκλος Νερού',
-    subtitle: 'Απόκρυψη & αποκάλυψη επιπέδων στο μάθημα',
+    subtitle: '',
   },
   {
     id: 'nh-2',
     slug: 'nomos-hooke',
     startSec: 56,
-    durationMs: 10500,
+    durationMs: 15000,
     badge: 'Προσομοίωση',
     title: 'Νόμος Hooke',
-    subtitle: 'Ζωντανή ταλάντωση & γράφημα F(x)',
+    subtitle: '',
   },
   {
     id: 'dd-3',
     slug: 'diafora-dynamikou',
-    startSec: 92,
-    durationMs: 13000,
+    startSec: 90,
+    durationMs: 20000,
     badge: 'Live PDF',
     title: 'Διαφορά Δυναμικού',
-    subtitle: 'Διαδραστικό Live PDF μαθητή για το σπίτι',
+    subtitle: '',
   },
 ];
 
@@ -208,7 +208,6 @@ export const IpadNativeWelcomeScreen: React.FC<IpadNativeWelcomeScreenProps> = (
   const [clipIdx, setClipIdx] = useState(0);
   const [isFading, setIsFading] = useState(false);
   const [musicOn, setMusicOn] = useState(false);
-  const [userMutedMusic, setUserMutedMusic] = useState(false);
 
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
@@ -248,37 +247,11 @@ export const IpadNativeWelcomeScreen: React.FC<IpadNativeWelcomeScreenProps> = (
   }, []);
 
   const ensureAmbientOnFirstGesture = useCallback(() => {
-    if (userMutedMusic || musicOn) return;
+    if (musicOn) return;
     void musicCtrlRef.current?.start().then((ok) => {
       if (ok) setMusicOn(true);
     });
-  }, [musicOn, userMutedMusic]);
-
-  const toggleMusic = useCallback(
-    (e: React.MouseEvent) => {
-      e.stopPropagation();
-      if (musicOn) {
-        musicCtrlRef.current?.stop();
-        setMusicOn(false);
-        setUserMutedMusic(true);
-      } else {
-        setUserMutedMusic(false);
-        void musicCtrlRef.current?.start().then((ok) => {
-          setMusicOn(ok);
-        });
-      }
-    },
-    [musicOn]
-  );
-
-  const handleSelectClip = (idx: number) => {
-    if (idx === clipIdx) return;
-    setIsFading(true);
-    window.setTimeout(() => {
-      setClipIdx(idx);
-      setIsFading(false);
-    }, 180);
-  };
+  }, [musicOn]);
 
   const handleGoogleSignIn = async () => {
     setAuthError(null);
@@ -380,139 +353,41 @@ export const IpadNativeWelcomeScreen: React.FC<IpadNativeWelcomeScreenProps> = (
         backgroundSize: '24px 24px',
       }}
     >
-      {/* LEFT PANEL (58% on landscape iPad): Authentic Brand + Rotating Live Tutorial Clips */}
-      <div className="lg:w-[58%] flex flex-col justify-between p-6 sm:p-8 lg:p-10 lg:border-r border-[#dfd8cb]/90">
-        {/* Official ExplainBoards Logo */}
-        <div className="flex items-center justify-between gap-3">
+      {/* LEFT PANEL (62% on landscape iPad): Pure Full-Size Rotating Silent Animation */}
+      <div className="lg:w-[62%] lg:h-[100dvh] flex flex-col p-5 sm:p-6 lg:p-7 gap-4 lg:border-r border-[#dfd8cb]/90">
+        {/* Clean Official ExplainBoards Brand Header */}
+        <div className="flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5">
             <img
               src="/explainboards-icon.png"
               alt="ExplainBoards"
-              className="w-10 h-10 rounded-xl shadow-xs border border-[#dfd8cb]/80 bg-white object-contain"
+              className="w-9 h-9 rounded-xl shadow-xs border border-[#dfd8cb]/80 bg-white object-contain"
             />
             <span className="text-2xl font-black tracking-tight leading-none">
               <span className="text-[#111827]">Explain</span>
               <span className="text-[#e11d48]">Boards</span>
             </span>
           </div>
-
-          <button
-            type="button"
-            onClick={toggleMusic}
-            className="h-9 px-3 rounded-lg bg-[#fdfbf7]/90 hover:bg-white border border-[#dfd8cb] text-[#1b2a4a] text-xs font-bold flex items-center gap-1.5 shadow-2xs transition cursor-pointer"
-            title={musicOn ? 'Σίγαση απαλής μουσικής' : 'Ενεργοποίηση απαλής μουσικής'}
-          >
-            {musicOn ? <Volume2 className="w-4 h-4 text-[#234978]" /> : <VolumeX className="w-4 h-4 text-[#64748b]" />}
-            <span>{musicOn ? 'Μουσική ON' : 'Μουσική OFF'}</span>
-          </button>
+          <span className="hidden sm:inline text-sm font-bold text-[#475569] tracking-tight">
+            Δώστε ζωή &amp; κίνηση στο μολύβι σας
+          </span>
         </div>
 
-        {/* Hero Headline + Rotating Silent Live Video Stage */}
-        <div className="my-5 lg:my-auto space-y-4">
-          <div className="space-y-1.5">
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[#111827] leading-tight">
-              Δώστε ζωή &amp; κίνηση στο μολύβι σας{' '}
-              <span className="text-[#111827]">με το Explain</span>
-              <span className="text-[#e11d48]">Boards</span>
-            </h1>
-            <p className="text-sm text-[#475569] leading-relaxed max-w-xl">
-              Εξηγήστε πάνω στα boards σας φαινόμενα, έννοιες, χημικές αντιδράσεις &amp; διαγράμματα με διαδραστικές
-              προσομοιώσεις που <strong className="text-[#1b2a4a]">«ζωντανεύουν» κατευθείαν από το μολύβι σας!</strong>
-            </p>
-          </div>
-
-          {/* 16:9 Live Rotating Tutorial Showcase Card */}
-          <div className="rounded-2xl bg-[#fdfbf7]/95 backdrop-blur-xl border border-[#dfd8cb] shadow-[0_20px_48px_-14px_rgba(27,42,74,0.16)] overflow-hidden">
-            {/* Stage Header Strip */}
-            <div className="px-3.5 py-2 bg-[#f7f5f0] border-b border-[#dfd8cb]/80 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="px-2 py-0.5 rounded-[5px] bg-[#e0f2fe] text-[#0369a1] text-[11px] font-bold shrink-0">
-                  {activeClip.badge}
-                </span>
-                <span className="text-xs font-extrabold text-[#1b2a4a] truncate">{activeClip.title}</span>
-                <span className="hidden sm:inline text-xs text-[#64748b] truncate">· {activeClip.subtitle}</span>
-              </div>
-              <span className="text-[11px] font-mono font-semibold text-[#64748b] shrink-0">
-                {clipIdx + 1} / {SHOWCASE_CLIPS.length}
-              </span>
-            </div>
-
-            {/* 16:9 Silent Interactive Animation Stage */}
-            <div className="relative w-full aspect-video bg-[#fdfbf7] overflow-hidden">
-              <iframe
-                key={activeClip.id}
-                src={previewUrl}
-                title={activeClip.title}
-                className={`w-full h-full border-0 pointer-events-none transition-opacity duration-300 ${
-                  isFading ? 'opacity-0' : 'opacity-100'
-                }`}
-              />
-            </div>
-
-            {/* Interactive Clip Switcher Bar */}
-            <div className="px-3 py-2 bg-[#f7f5f0]/90 border-t border-[#dfd8cb]/80 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {(['diafora-dynamikou', 'kyklos-nerou', 'nomos-hooke'] as const).map((slug) => {
-                  const isCurrent = activeClip.slug === slug;
-                  const label =
-                    slug === 'diafora-dynamikou'
-                      ? 'Διαφορά Δυναμικού'
-                      : slug === 'kyklos-nerou'
-                      ? 'Κύκλος Νερού'
-                      : 'Νόμος Hooke';
-                  const firstIdx = SHOWCASE_CLIPS.findIndex((c) => c.slug === slug);
-                  return (
-                    <button
-                      key={slug}
-                      type="button"
-                      onClick={() => handleSelectClip(firstIdx)}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer border ${
-                        isCurrent
-                          ? 'bg-[#234978] text-white border-[#234978]'
-                          : 'bg-[#fdfbf7] text-[#475569] border-[#dfd8cb] hover:bg-white'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="flex items-center gap-1">
-                {SHOWCASE_CLIPS.map((c, idx) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    aria-label={c.title}
-                    onClick={() => handleSelectClip(idx)}
-                    className={`h-1.5 rounded-sm transition-all cursor-pointer ${
-                      idx === clipIdx ? 'w-5 bg-[#234978]' : 'w-1.5 bg-[#cbd5e1] hover:bg-[#94a3b8]'
-                    }`}
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom Feature Highlights */}
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-semibold text-[#475569] pt-2">
-          <span className="flex items-center gap-1.5">
-            <Check className="w-3.5 h-3.5 text-[#234978]" /> 120Hz Apple Pencil
-          </span>
-          <span className="flex items-center gap-1.5">
-            <Check className="w-3.5 h-3.5 text-[#234978]" /> Δουλεύει και Offline
-          </span>
-          <span className="flex items-center gap-1.5">
-            <Check className="w-3.5 h-3.5 text-[#234978]" /> Έξοδος HDMI 16:9
-          </span>
-          <span className="flex items-center gap-1.5">
-            <Check className="w-3.5 h-3.5 text-[#234978]" /> Live PDF Μαθητή
-          </span>
+        {/* Full-Size Edge-to-Edge Live Animation Stage (Zero buttons, zero chrome, zero text overlays) */}
+        <div className="flex-1 min-h-[280px] rounded-2xl bg-[#fdfbf7] border border-[#dfd8cb] shadow-[0_20px_48px_-14px_rgba(27,42,74,0.16)] overflow-hidden relative flex items-center justify-center">
+          <iframe
+            key={activeClip.id}
+            src={previewUrl}
+            title={activeClip.title}
+            className={`w-full h-full border-0 pointer-events-none transition-opacity duration-300 ${
+              isFading ? 'opacity-0' : 'opacity-100'
+            }`}
+          />
         </div>
       </div>
 
-      {/* RIGHT PANEL (42% on landscape iPad): Clean Native Sign-In & Guest Access */}
-      <div className="lg:w-[42%] bg-[#f7f5f0]/95 backdrop-blur-xl flex flex-col justify-center p-6 sm:p-8 lg:p-10">
+      {/* RIGHT PANEL (38% on landscape iPad): Clean Native Sign-In & Guest Access */}
+      <div className="lg:w-[38%] bg-[#f7f5f0]/95 backdrop-blur-xl flex flex-col justify-center p-6 sm:p-8 lg:p-10">
         <div className="w-full max-w-[380px] mx-auto space-y-5">
           <div>
             <h2 className="text-xl font-black text-[#1b2a4a] tracking-tight">
