@@ -1,6 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Eye, EyeOff, Loader2 } from 'lucide-react';
 import {
+  INTRO_HYPE_SLIDES,
+  createWelcomeMusicController,
+} from './welcomeIntroReelAndMusic';
+import {
   auth,
   db,
   doc,
@@ -144,154 +148,13 @@ export interface IpadNativeWelcomeScreenProps {
   onGoogleLoginSuccess?: (accessToken?: string, email?: string) => void;
 }
 
-/**
- * Bright, cheerful, uplifting WebAudio acoustic-kalimba & soft-marimba loop (112 BPM, G Major).
- * Plays a lively 32-step melodic pattern with bouncy bass and warm pluck chords — never monotonous.
- */
-function createAmbientMusicController() {
-  let ctx: AudioContext | null = null;
-  let masterGain: GainNode | null = null;
-  let filter: BiquadFilterNode | null = null;
-  let stepTimer: number | null = null;
-  let running = false;
-  let step = 0;
-
-  // 4-bar upbeat progression in G Major: G -> D -> Em7 -> Cadd9 (8 eighth-note steps per bar = 32 steps)
-  const bassNotes = [196.0, 146.83, 164.81, 130.81]; // G3, D3, E3, C3
-  const chordVoicings: number[][] = [
-    [293.66, 392.0, 493.88], // G: D4, G4, B4
-    [293.66, 369.99, 440.0], // D: D4, F#4, A4
-    [329.63, 392.0, 493.88], // Em: E4, G4, B4
-    [261.63, 329.63, 392.0], // C: C4, E4, G4
-  ];
-  // Cheerful, bouncy kalimba/marimba melody (0 = rest) across 32 eighth-note steps
-  const melody: number[] = [
-    // Bar 1 (G)
-    587.33, 0, 659.25, 783.99, 0, 659.25, 587.33, 493.88,
-    // Bar 2 (D)
-    587.33, 0, 739.99, 880.0, 0, 739.99, 587.33, 0,
-    // Bar 3 (Em7)
-    659.25, 0, 783.99, 987.77, 0, 783.99, 659.25, 587.33,
-    // Bar 4 (Cadd9 -> turnaround)
-    523.25, 587.33, 659.25, 783.99, 0, 659.25, 587.33, 0,
-  ];
-
-  const playPluck = (freq: number, t0: number, peak: number, dur: number, type: OscillatorType) => {
-    if (!ctx || !filter) return;
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, t0);
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.linearRampToValueAtTime(peak, t0 + 0.015);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    osc.connect(g);
-    g.connect(filter);
-    osc.start(t0);
-    osc.stop(t0 + dur + 0.03);
-  };
-
-  const tickStep = () => {
-    if (!running || !ctx || !filter) return;
-    const now = ctx.currentTime + 0.01;
-    const s = step % 32;
-    const bar = Math.floor(s / 8);
-    const beatInBar = s % 8;
-    step += 1;
-
-    // Warm bouncy bass on beats 1 & 3 (steps 0 and 4)
-    if (beatInBar === 0 || beatInBar === 4) {
-      playPluck(bassNotes[bar], now, beatInBar === 0 ? 0.13 : 0.085, 0.52, 'sine');
-    }
-
-    // Light rhythmic chord strum on off-beats (steps 2 and 6) + downbeat 0
-    if (beatInBar === 0 || beatInBar === 2 || beatInBar === 6) {
-      const chord = chordVoicings[bar];
-      chord.forEach((f, idx) => {
-        playPluck(f, now + idx * 0.018, beatInBar === 0 ? 0.045 : 0.032, 0.36, 'triangle');
-      });
-    }
-
-    // Cheerful kalimba/marimba melody note
-    const melFreq = melody[s];
-    if (melFreq > 0) {
-      playPluck(melFreq, now, 0.085, 0.38, 'sine');
-      // Soft octave harmonic shimmer for bright marimba warmth
-      playPluck(melFreq * 2, now, 0.018, 0.14, 'triangle');
-    }
-  };
-
-  const start = async (): Promise<boolean> => {
-    try {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-      if (!AudioCtx) return false;
-      if (!ctx) {
-        ctx = new AudioCtx();
-        masterGain = ctx.createGain();
-        masterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
-        filter = ctx.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(2400, ctx.currentTime);
-        filter.Q.setValueAtTime(0.5, ctx.currentTime);
-        filter.connect(masterGain);
-        masterGain.connect(ctx.destination);
-      }
-      if (ctx.state === 'suspended') {
-        await ctx.resume();
-      }
-      if (ctx.state !== 'running') return false;
-      if (!running) {
-        running = true;
-        if (masterGain) {
-          masterGain.gain.cancelScheduledValues(ctx.currentTime);
-          masterGain.gain.setValueAtTime(Math.max(0.0001, masterGain.gain.value), ctx.currentTime);
-          masterGain.gain.exponentialRampToValueAtTime(0.28, ctx.currentTime + 0.5);
-        }
-        tickStep();
-        // 112 BPM eighth-note grid (~268ms per step)
-        stepTimer = window.setInterval(tickStep, 268);
-      }
-      return true;
-    } catch {
-      return false;
-    }
-  };
-
-  const stop = () => {
-    running = false;
-    if (stepTimer !== null) {
-      window.clearInterval(stepTimer);
-      stepTimer = null;
-    }
-    if (ctx && masterGain) {
-      try {
-        masterGain.gain.cancelScheduledValues(ctx.currentTime);
-        masterGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.12);
-      } catch {
-        // ignore
-      }
-    }
-  };
-
-  const destroy = () => {
-    stop();
-    if (ctx) {
-      void ctx.close().catch(() => {});
-      ctx = null;
-      masterGain = null;
-      filter = null;
-    }
-  };
-
-  return { start, stop, destroy };
-}
-
 export const IpadNativeWelcomeScreen: React.FC<IpadNativeWelcomeScreenProps> = ({
   onEnterApp,
   onGoogleLoginSuccess,
 }) => {
+  const [stagePhase, setStagePhase] = useState<'intro' | 'video' | 'result'>('intro');
+  const [introIdx, setIntroIdx] = useState(0);
   const [clipIdx, setClipIdx] = useState(0);
-  const [stagePhase, setStagePhase] = useState<'video' | 'result'>('video');
   const [isFading, setIsFading] = useState(false);
   const [musicOn, setMusicOn] = useState(false);
 
@@ -302,11 +165,46 @@ export const IpadNativeWelcomeScreen: React.FC<IpadNativeWelcomeScreenProps> = (
   const [busyProvider, setBusyProvider] = useState<'google' | 'apple' | 'email' | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
 
-  const musicCtrlRef = useRef<ReturnType<typeof createAmbientMusicController> | null>(null);
+  const musicCtrlRef = useRef<ReturnType<typeof createWelcomeMusicController> | null>(null);
+  const activeIntroSlide = INTRO_HYPE_SLIDES[introIdx];
   const activeClip = SHOWCASE_CLIPS[clipIdx];
 
-  // Full video -> 3.8s final result with smooth zoom-in & pan -> next video
+  // Preload all 30s hype intro close-up images immediately so rapid beat cuts are 100% instant
   useEffect(() => {
+    const seen = new Set<string>();
+    INTRO_HYPE_SLIDES.forEach((s) => {
+      if (seen.has(s.src)) return;
+      seen.add(s.src);
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = s.src;
+    });
+  }, []);
+
+  // 1) 30s rapid-fire close-up hype montage -> 2) Full videos -> 3) 3.8s result zoom-in -> next video
+  useEffect(() => {
+    if (stagePhase === 'intro') {
+      const dur = activeIntroSlide.durationMs;
+      const isLastIntro = introIdx >= INTRO_HYPE_SLIDES.length - 1;
+      const fadeTimer = isLastIntro
+        ? window.setTimeout(() => setIsFading(true), Math.max(250, dur - 280))
+        : null;
+      const nextTimer = window.setTimeout(() => {
+        if (isLastIntro) {
+          setStagePhase('video');
+          setClipIdx(0);
+          setIsFading(false);
+          musicCtrlRef.current?.setMode('cheerful');
+        } else {
+          setIntroIdx((prev) => prev + 1);
+        }
+      }, dur);
+      return () => {
+        if (fadeTimer !== null) window.clearTimeout(fadeTimer);
+        window.clearTimeout(nextTimer);
+      };
+    }
+
     const dur = stagePhase === 'video' ? activeClip.durationMs : 3800;
     const fadeTimer = window.setTimeout(() => setIsFading(true), Math.max(800, dur - 320));
     const nextTimer = window.setTimeout(() => {
@@ -322,13 +220,13 @@ export const IpadNativeWelcomeScreen: React.FC<IpadNativeWelcomeScreenProps> = (
       window.clearTimeout(fadeTimer);
       window.clearTimeout(nextTimer);
     };
-  }, [clipIdx, stagePhase, activeClip.durationMs]);
+  }, [stagePhase, introIdx, clipIdx, activeIntroSlide.durationMs, activeClip.durationMs]);
 
-  // Ambient WebAudio music lifecycle (starts softly if allowed, or on first tap unless user muted)
+  // Dual-mode WebAudio soundtrack: 128 BPM hype beat during 30s intro -> 112 BPM cheerful kalimba for tutorials
   useEffect(() => {
-    const ctrl = createAmbientMusicController();
+    const ctrl = createWelcomeMusicController();
     musicCtrlRef.current = ctrl;
-    void ctrl.start().then((ok) => {
+    void ctrl.start('hype').then((ok) => {
       if (ok) setMusicOn(true);
     });
     return () => {
@@ -339,10 +237,11 @@ export const IpadNativeWelcomeScreen: React.FC<IpadNativeWelcomeScreenProps> = (
 
   const ensureAmbientOnFirstGesture = useCallback(() => {
     if (musicOn) return;
-    void musicCtrlRef.current?.start().then((ok) => {
+    const desiredMode = stagePhase === 'intro' ? 'hype' : 'cheerful';
+    void musicCtrlRef.current?.start(desiredMode).then((ok) => {
       if (ok) setMusicOn(true);
     });
-  }, [musicOn]);
+  }, [musicOn, stagePhase]);
 
   const handleGoogleSignIn = async () => {
     setAuthError(null);
@@ -478,8 +377,57 @@ export const IpadNativeWelcomeScreen: React.FC<IpadNativeWelcomeScreenProps> = (
               animation: ebResultKenBurns 3.85s ease-in-out forwards;
               will-change: transform;
             }
+            @keyframes ebHypeCrashCenter {
+              0% { transform: scale(1.08) translate3d(0, 0, 0); opacity: 0.72; }
+              14% { opacity: 1; }
+              100% { transform: scale(1.36) translate3d(0, -1.5%, 0); opacity: 1; }
+            }
+            @keyframes ebHypePunchLeft {
+              0% { transform: scale(1.16) translate3d(3.2%, 0.8%, 0); opacity: 0.72; }
+              14% { opacity: 1; }
+              100% { transform: scale(1.38) translate3d(-3.4%, -1.2%, 0); opacity: 1; }
+            }
+            @keyframes ebHypePunchRight {
+              0% { transform: scale(1.16) translate3d(-3.2%, -0.8%, 0); opacity: 0.72; }
+              14% { opacity: 1; }
+              100% { transform: scale(1.38) translate3d(3.4%, 1.2%, 0); opacity: 1; }
+            }
+            @keyframes ebHypeSweepUp {
+              0% { transform: scale(1.14) translate3d(0.6%, 3.6%, 0); opacity: 0.72; }
+              14% { opacity: 1; }
+              100% { transform: scale(1.36) translate3d(-0.8%, -3.4%, 0); opacity: 1; }
+            }
+            @keyframes ebHypeSweepDown {
+              0% { transform: scale(1.14) translate3d(-0.6%, -3.4%, 0); opacity: 0.72; }
+              14% { opacity: 1; }
+              100% { transform: scale(1.36) translate3d(0.8%, 3.2%, 0); opacity: 1; }
+            }
+            .eb-hype-zoom-crash-center { animation: ebHypeCrashCenter var(--eb-hype-dur, 900ms) cubic-bezier(0.16, 1, 0.3, 1) forwards; will-change: transform, opacity; }
+            .eb-hype-zoom-punch-left   { animation: ebHypePunchLeft   var(--eb-hype-dur, 900ms) cubic-bezier(0.16, 1, 0.3, 1) forwards; will-change: transform, opacity; }
+            .eb-hype-zoom-punch-right  { animation: ebHypePunchRight  var(--eb-hype-dur, 900ms) cubic-bezier(0.16, 1, 0.3, 1) forwards; will-change: transform, opacity; }
+            .eb-hype-zoom-sweep-up     { animation: ebHypeSweepUp     var(--eb-hype-dur, 900ms) cubic-bezier(0.16, 1, 0.3, 1) forwards; will-change: transform, opacity; }
+            .eb-hype-zoom-sweep-down   { animation: ebHypeSweepDown   var(--eb-hype-dur, 900ms) cubic-bezier(0.16, 1, 0.3, 1) forwards; will-change: transform, opacity; }
           `}</style>
-          {stagePhase === 'video' ? (
+          {stagePhase === 'intro' ? (
+            <div
+              key={activeIntroSlide.id}
+              className={`w-full h-full overflow-hidden bg-transparent flex items-center justify-center transition-opacity duration-300 ${
+                isFading ? 'opacity-0' : 'opacity-100'
+              }`}
+            >
+              <img
+                src={activeIntroSlide.src}
+                alt={activeIntroSlide.alt}
+                style={
+                  {
+                    objectPosition: activeIntroSlide.focusPos || '50% 50%',
+                    '--eb-hype-dur': `${activeIntroSlide.durationMs + 120}ms`,
+                  } as React.CSSProperties
+                }
+                className={`w-full h-full object-contain select-none pointer-events-none eb-hype-${activeIntroSlide.motion}`}
+              />
+            </div>
+          ) : stagePhase === 'video' ? (
             <iframe
               key={`${activeClip.id}-video`}
               src={previewUrl}
