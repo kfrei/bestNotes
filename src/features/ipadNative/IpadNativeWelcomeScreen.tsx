@@ -389,15 +389,6 @@ export const IpadNativeWelcomeScreen: React.FC<IpadNativeWelcomeScreenProps> = (
       {/* RIGHT PANEL (38% on landscape iPad): Clean Native Sign-In & Guest Access */}
       <div className="lg:w-[38%] bg-[#f7f5f0]/95 backdrop-blur-xl flex flex-col justify-center p-6 sm:p-8 lg:p-10">
         <div className="w-full max-w-[380px] mx-auto space-y-5">
-          <div>
-            <h2 className="text-xl font-black text-[#1b2a4a] tracking-tight">
-              Ξεκίνα σε 5 δευτερόλεπτα
-            </h2>
-            <p className="text-xs text-[#5b697c] mt-1 leading-relaxed">
-              Συνδέσου για αυτόματο backup και άμεσο συγχρονισμό σημειώσεων μεταξύ iPad &amp; Mac.
-            </p>
-          </div>
-
           {/* Primary OAuth Buttons: Apple + Google */}
           <div className="space-y-2.5">
             <button
