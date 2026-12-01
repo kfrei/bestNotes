@@ -3612,7 +3612,14 @@ export default function App() {
     }
   }, [activeNotebookId, viewMode, currentUser, performCloudFirestoreSyncNow]);
 
-  useEffect(() => runAppEffect_8({ cloudIdleSyncTimerRef, cloudMaxWaitSyncTimerRef, currentUser, hasCompletedInitialCloudLoadRef, hasLoadedIndexedDbRef, hasPendingDrivePdfSyncRef, isAdminUserRef, isLivePdfModeRef, lastSyncedJsonMapRef, notebooks, performCloudFirestoreSyncNow, setIsDirty, setSyncStatus, userEditedInSessionRef }), [currentUser, notebooks, performCloudFirestoreSyncNow]);
+  const isAnySimRunningForSync = Boolean(
+    isSimulating ||
+      (isSpringSimulating && !isSpringPaused) ||
+      isGravityRunning ||
+      pendulumStopwatchRunning ||
+      heatStopwatchRunning
+  );
+  useEffect(() => runAppEffect_8({ cloudIdleSyncTimerRef, cloudMaxWaitSyncTimerRef, currentUser, hasCompletedInitialCloudLoadRef, hasLoadedIndexedDbRef, hasPendingDrivePdfSyncRef, isAdminUserRef, isAnySimRunning: isAnySimRunningForSync, isLivePdfModeRef, lastSyncedJsonMapRef, notebooks, performCloudFirestoreSyncNow, setIsDirty, setSyncStatus, userEditedInSessionRef }), [currentUser, notebooks, performCloudFirestoreSyncNow, isAnySimRunningForSync]);
 
   useEffect(() => runAppEffect_9({ commitUserFoldersChange, currentUser, customFoldersRef, driveSyncMetaPushTimerRef, inFlightSavesMapRef, isLivePdfModeRef, lastSyncedMetaRef, notebooksRef, performCloudFirestoreSyncNow, pushDriveSyncMetaToCloud, userEditedFoldersInSessionRef, userEditedInSessionRef }), [currentUser, performCloudFirestoreSyncNow, commitUserFoldersChange, pushDriveSyncMetaToCloud]);
 
@@ -6774,7 +6781,7 @@ export default function App() {
     springSettleAnim?.springStrokeId,
   ]);
 
-  useEffect(() => runLazySimCanvasLoopEffect(hasAnySimOverlayOnActivePage, { activeChemCorrectionRef, activeNotebook, activePageIndexLiveRef, activePageLiveForSimRef, atomOverlayHitRef, atomReactionAnim, atomReactionAnimRef, autoSwitchHitRef, autoSwitchHitsRef, buildSpringQuadCorners, circuitAlignFlashStart, circuitProposal, computeEquilibriumLengthPx, draggingAtomHandleRef, draggingForceHandleRef, draggingProposalCornerRef, draggingSpringAmpHandleRef, draggingSpringGraphRef, draggingSpringGraphResizeRef, draggingSpringMassRef, drawStrokeOnContext, evalCircuitProposalSpan, forceOverlayHitRef, forceSimAnim, forceSimAnimRef, getActiveForceSim, getActiveSpringSim, getCircuitGlowSprites, getCombinedHookeRowsForPage, getPageTopOffset, getSpringTerminalsAndWidthVec, getStrokeBounds, getValidAtomSims, getWeightChainIds, heatSimLastFrameRef, heatSimLiveRef, heatSimSpeed, heatStopwatchLiveMsRef, heatStopwatchRunning, hookeLineAnim, isForceSimAtIntegerValues, isHeatSelectTool, isLassoTool, isLivePdfMode, isNearExactInt, isSimulating, isSpringPaused, isSpringSimulating, isTvReceiverMode, lastHeatIdlePageIdRef, lastHeatIdleSigRef, lastSpringRenderedDispRef, livePdfSimButtonsRef, mathGraphHandImgObjRef, mol3DAutoYawRef, pageHeight, pageWidth, panRef, pendulumPhysRef, prevSimDirtyRectRef, proposalOverlayHitRef, recent3DMoleculesRef, selectedHookeSpringId, selectedReactionSimIdRef, selectedSpringGraphKey, setAtomReactionAnim, setCircuitAlignFlashStart, setForceSimAnim, setHookeLineAnim, setSpringPhaseShiftAnim, setSpringSettleAnim, showHeatStopwatch, showSimulationPanel, simActiveCategory, simAnimOriginMsRef, simCanvasDirtyRef, simCanvasLastElRef, simCanvasRef, simCircuitSwitchClosed, simFlowDirection, simShowDarkWireTrack, simShowElectrons, simSpeedMultiplier, springOverlayHitRef, springPhaseShiftAnim, springSettleAnim, springSettleAnimRef, springSimElapsedRef, springSimLastFrameTimeRef, syncRulerPointerDomReadout, triggerForceSimStep, viewMode, wakeSimCanvasImplRef, workspaceRef, zoomRef, CANVAS_DPR }), [
+  useEffect(() => runLazySimCanvasLoopEffect(hasAnySimOverlayOnActivePage, { activeChemCorrectionRef, activeNotebook, activePageIndexLiveRef, activePageLiveForSimRef, atomOverlayHitRef, atomReactionAnim, atomReactionAnimRef, autoSwitchHitRef, autoSwitchHitsRef, buildSpringQuadCorners, circuitAlignFlashStart, circuitProposal, computeEquilibriumLengthPx, draggingAtomHandleRef, draggingForceHandleRef, draggingProposalCornerRef, draggingSpringAmpHandleRef, draggingSpringGraphRef, draggingSpringGraphResizeRef, draggingSpringMassRef, drawStrokeOnContext, evalCircuitProposalSpan, forceOverlayHitRef, forceSimAnim, forceSimAnimRef, getActiveForceSim, getActiveSpringSim, getCircuitGlowSprites, getCombinedHookeRowsForPage, getPageTopOffset, getSpringTerminalsAndWidthVec, getStrokeBounds, getValidAtomSims, getWeightChainIds, heatSimLastFrameRef, heatSimLiveRef, heatSimSpeed, heatStopwatchLiveMsRef, heatStopwatchRunning, hookeLineAnim, isForceSimAtIntegerValues, isHeatSelectTool, isLassoTool, isLivePdfMode, isNearExactInt, isSimulating, isSpringPaused, isSpringSimulating, isTvReceiverMode, lastHeatIdlePageIdRef, lastHeatIdleSigRef, lastSpringRenderedDispRef, livePdfSimButtonsRef, mathGraphHandImgObjRef, mol3DAutoYawRef, pageHeight, pageWidth, panRef, pendulumPhysRef, prevSimDirtyRectRef, proposalOverlayHitRef, recent3DMoleculesRef, selectedHookeSpringId, selectedReactionSimIdRef, selectedSpringGraphKey, setAtomReactionAnim, setCircuitAlignFlashStart, setForceSimAnim, setHookeLineAnim, setSpringPhaseShiftAnim, setSpringSettleAnim, showHeatStopwatch, showPendulumStopwatch, showSimulationPanel, simActiveCategory, simAnimOriginMsRef, simCanvasDirtyRef, simCanvasLastElRef, simCanvasRef, simCircuitSwitchClosed, simFlowDirection, simShowDarkWireTrack, simShowElectrons, simSpeedMultiplier, springOverlayHitRef, springPhaseShiftAnim, springSettleAnim, springSettleAnimRef, springSimElapsedRef, springSimLastFrameTimeRef, syncRulerPointerDomReadout, triggerForceSimStep, viewMode, wakeSimCanvasImplRef, workspaceRef, zoomRef, CANVAS_DPR }), [
     viewMode,
     hasAnySimOverlayOnActivePage,
     simRelevantStrokesSig,
@@ -6808,6 +6815,7 @@ export default function App() {
     activePage.heatSims,
     activePage.activeHeatSimId,
     showHeatStopwatch,
+    showPendulumStopwatch,
     heatStopwatchRunning,
     heatSimSpeed,
     activePage.layers,

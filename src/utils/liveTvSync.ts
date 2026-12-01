@@ -790,6 +790,7 @@ export class LiveTvSenderEngine {
         }
       }, minInterval - elapsed);
     }
+    return false;
   }
 
   public sendLiveInk(ink: Omit<LiveTvInkPacket, 't' | 'ts'>) {
@@ -854,6 +855,7 @@ export class LiveTvSenderEngine {
         }
       }, minInterval - elapsed);
     }
+    return false;
   }
 
   public sendLiveErase(eraseData: Omit<LiveTvErasePacket, 't' | 'ts'>) {
@@ -972,14 +974,61 @@ export class LiveTvSenderEngine {
     }
   }
 
-  public sendPages(pagesData: Omit<LiveTvPagesPacket, 't' | 'ts'>) {
+  public sendPages(pagesData: Omit<LiveTvPagesPacket, 't' | 'ts'>): boolean {
+    const prev = this.latestPagesPacket;
+    if (
+      prev &&
+      prev.notebookId === pagesData.notebookId &&
+      prev.activePageIndex === pagesData.activePageIndex &&
+      prev.pages.length === pagesData.pages.length
+    ) {
+      let changedIdx = -1;
+      let multi = false;
+      for (let i = 0; i < pagesData.pages.length; i++) {
+        if (pagesData.pages[i] !== prev.pages[i]) {
+          if (changedIdx !== -1) {
+            multi = true;
+            break;
+          }
+          changedIdx = i;
+        }
+      }
+      if (!multi && changedIdx !== -1) {
+        const p0 = prev.pages[changedIdx];
+        const p1 = pagesData.pages[changedIdx];
+        const n0 = p0.strokes.length;
+        if (
+          p1.id === p0.id &&
+          p1.strokes.length === n0 + 1 &&
+          p1.texts === p0.texts &&
+          p1.images === p0.images &&
+          p1.layers === p0.layers &&
+          p1.tapes === p0.tapes &&
+          p1.angleMarks === p0.angleMarks &&
+          p1.backgroundDataUrl === p0.backgroundDataUrl &&
+          p1.heatSims === p0.heatSims &&
+          p1.springSims === p0.springSims &&
+          p1.circuitSims === p0.circuitSims &&
+          p1.forceSims === p0.forceSims &&
+          p1.atomSims === p0.atomSims &&
+          (n0 === 0 || p1.strokes[n0 - 1]?.id === p0.strokes[n0 - 1]?.id)
+        ) {
+          this.sendStrokeAdd({
+            notebookId: pagesData.notebookId,
+            pageId: p1.id,
+            stroke: p1.strokes[n0],
+          });
+          return true;
+        }
+      }
+    }
     const packet: LiveTvPagesPacket = {
       ...pagesData,
       t: 'pages',
       ts: Date.now(),
     };
     this.latestPagesPacket = packet;
-    if (sendNativeHdmiPacket(packet)) return;
+    if (sendNativeHdmiPacket(packet)) return false;
     const sentRtc =
       this.stateDc?.readyState === 'open' &&
       sendChunkedOverChannel(this.stateDc, JSON.stringify(packet));
@@ -988,7 +1037,7 @@ export class LiveTvSenderEngine {
         window.clearTimeout(this.pendingPagesFirestoreTimer);
         this.pendingPagesFirestoreTimer = null;
       }
-      return;
+      return false;
     }
 
     // Throttled Firestore fallback (1500ms) ONLY when WebRTC P2P is NOT connected
@@ -1026,6 +1075,7 @@ export class LiveTvSenderEngine {
         }
       }, minInterval - elapsed);
     }
+    return false;
   }
 
   public forceHandshake() {

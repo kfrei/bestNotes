@@ -91,6 +91,7 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
     setSpringPhaseShiftAnim,
     setSpringSettleAnim,
     showHeatStopwatch,
+    showPendulumStopwatch,
     showSimulationPanel,
     simActiveCategory,
     simAnimOriginMsRef,
@@ -1843,7 +1844,12 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
 
       ctx.restore();
       const isSimInteractionLive =
-        viewMode === 'editor' && (showSimulationPanel || isLivePdfMode || Boolean(isTvReceiverMode));
+        viewMode === 'editor' &&
+        (showSimulationPanel ||
+          Boolean(showPendulumStopwatch) ||
+          Boolean(showHeatStopwatch) ||
+          isLivePdfMode ||
+          Boolean(isTvReceiverMode));
       const willContinueSimRaf = Boolean(
         (isSimInteractionLive &&
           (anyCircuitActivelyFlowing ||
