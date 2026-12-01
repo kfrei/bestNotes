@@ -291,6 +291,7 @@ export const IpadNativeWelcomeScreen: React.FC<IpadNativeWelcomeScreenProps> = (
   onGoogleLoginSuccess,
 }) => {
   const [clipIdx, setClipIdx] = useState(0);
+  const [stagePhase, setStagePhase] = useState<'video' | 'result'>('video');
   const [isFading, setIsFading] = useState(false);
   const [musicOn, setMusicOn] = useState(false);
 
@@ -304,19 +305,24 @@ export const IpadNativeWelcomeScreen: React.FC<IpadNativeWelcomeScreenProps> = (
   const musicCtrlRef = useRef<ReturnType<typeof createAmbientMusicController> | null>(null);
   const activeClip = SHOWCASE_CLIPS[clipIdx];
 
-  // Auto-rotate showcase clips every 10-13 seconds with smooth fade
+  // Full video -> 3.8s final result with smooth zoom-in & pan -> next video
   useEffect(() => {
-    const dur = activeClip.durationMs;
-    const fadeTimer = window.setTimeout(() => setIsFading(true), Math.max(1000, dur - 320));
+    const dur = stagePhase === 'video' ? activeClip.durationMs : 3800;
+    const fadeTimer = window.setTimeout(() => setIsFading(true), Math.max(800, dur - 320));
     const nextTimer = window.setTimeout(() => {
-      setClipIdx((prev) => (prev + 1) % SHOWCASE_CLIPS.length);
+      if (stagePhase === 'video') {
+        setStagePhase('result');
+      } else {
+        setClipIdx((prev) => (prev + 1) % SHOWCASE_CLIPS.length);
+        setStagePhase('video');
+      }
       setIsFading(false);
     }, dur);
     return () => {
       window.clearTimeout(fadeTimer);
       window.clearTimeout(nextTimer);
     };
-  }, [clipIdx, activeClip.durationMs]);
+  }, [clipIdx, stagePhase, activeClip.durationMs]);
 
   // Ambient WebAudio music lifecycle (starts softly if allowed, or on first tap unless user muted)
   useEffect(() => {
@@ -459,14 +465,43 @@ export const IpadNativeWelcomeScreen: React.FC<IpadNativeWelcomeScreenProps> = (
 
         {/* Full-Size Edge-to-Edge Live Animation Stage (Zero buttons, zero chrome, zero text overlays) */}
         <div className="flex-1 min-h-[320px] rounded-2xl bg-[#fdfbf7] border border-[#dfd8cb] shadow-[0_20px_48px_-14px_rgba(27,42,74,0.16)] overflow-hidden relative flex items-center justify-center">
-          <iframe
-            key={activeClip.id}
-            src={previewUrl}
-            title={activeClip.title}
-            className={`w-full h-full border-0 pointer-events-none transition-opacity duration-300 ${
-              isFading ? 'opacity-0' : 'opacity-100'
-            }`}
-          />
+          <style>{`
+            @keyframes ebResultKenBurns {
+              0% {
+                transform: scale(1.01) translate3d(1.2%, 0.6%, 0);
+              }
+              100% {
+                transform: scale(1.09) translate3d(-1.5%, -1.0%, 0);
+              }
+            }
+            .eb-result-ken-burns {
+              animation: ebResultKenBurns 3.85s ease-in-out forwards;
+              will-change: transform;
+            }
+          `}</style>
+          {stagePhase === 'video' ? (
+            <iframe
+              key={`${activeClip.id}-video`}
+              src={previewUrl}
+              title={activeClip.title}
+              className={`w-full h-full border-0 pointer-events-none transition-opacity duration-300 ${
+                isFading ? 'opacity-0' : 'opacity-100'
+              }`}
+            />
+          ) : (
+            <div
+              key={`${activeClip.id}-result`}
+              className={`w-full h-full overflow-hidden bg-[#fdfbf7] flex items-center justify-center transition-opacity duration-300 ${
+                isFading ? 'opacity-0' : 'opacity-100'
+              }`}
+            >
+              <img
+                src={`/tutorial-videos/${activeClip.slug}/thumb-wide.jpg?v=2`}
+                alt={activeClip.title}
+                className="w-full h-full object-contain eb-result-ken-burns select-none pointer-events-none"
+              />
+            </div>
+          )}
         </div>
       </div>
 
