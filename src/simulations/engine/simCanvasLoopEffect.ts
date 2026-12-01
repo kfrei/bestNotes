@@ -654,7 +654,7 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
       // 1. Advance physics & stopwatch ONLY when running/sloshing/settling.
       // 2. When paused & resting (`!isHeatActive`), draw 1 crisp static frame and STOP scheduling RAF (0 FPS / 0% CPU)!
       if (hasHeatSims && !isOtherSimPresent) {
-        if ((!showHeatStopwatch || !heatStopwatchRunning) && heatApi.activeHeatSim?.isRunning) {
+        if (!isTvReceiverMode && (!showHeatStopwatch || !heatStopwatchRunning) && heatApi.activeHeatSim?.isRunning) {
           heatApi.pauseHeatingAndSim();
         }
         const preLive =
@@ -1448,7 +1448,7 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
           }
         }
 
-        if ((!showHeatStopwatch || !heatStopwatchRunning) && heatApi.activeHeatSim?.isRunning) {
+        if (!isTvReceiverMode && (!showHeatStopwatch || !heatStopwatchRunning) && heatApi.activeHeatSim?.isRunning) {
           heatApi.pauseHeatingAndSim();
         }
         if (
