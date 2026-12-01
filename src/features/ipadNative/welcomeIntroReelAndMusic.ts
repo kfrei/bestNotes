@@ -16,10 +16,10 @@ export interface IntroHypeSlide {
  * Total duration: ~30,000 ms.
  */
 export const INTRO_HYPE_SLIDES: readonly IntroHypeSlide[] = [
-  // Phase 1: Wide 1/2-page editorial sweeps (0s -> 11.4s, ~1.14s each)
+  // Phase 1: Wide 1/2-page Retina editorial sweeps (0s -> 11.4s, ~1.14s each)
   {
     id: 'hype-1',
-    src: '/welcome-reel/volcano.webp',
+    src: '/welcome-reel/volcano.webp?v=2',
     alt: 'Η Δημιουργία Ηφαιστείου',
     durationMs: 1180,
     motion: 'zoom-sweep-up',
@@ -27,47 +27,47 @@ export const INTRO_HYPE_SLIDES: readonly IntroHypeSlide[] = [
   },
   {
     id: 'hype-2',
-    src: '/welcome-reel/einstein.webp',
+    src: '/welcome-reel/einstein.webp?v=2',
     alt: 'Άλμπερτ Αϊνστάιν',
     durationMs: 1150,
     motion: 'zoom-crash-center',
-    focusPos: '50% 24%',
+    focusPos: '50% 20%',
   },
   {
     id: 'hype-3',
-    src: '/welcome-reel/conductors.webp',
+    src: '/welcome-reel/conductors.webp?v=2',
     alt: 'Αγωγοί, Μονωτές & Ηλεκτρικό Ρεύμα',
     durationMs: 1150,
-    motion: 'zoom-punch-left',
-    focusPos: '50% 30%',
+    motion: 'zoom-sweep-down',
+    focusPos: '50% 24%',
   },
   {
     id: 'hype-4',
-    src: '/welcome-reel/cell.webp',
+    src: '/welcome-reel/cell.webp?v=2',
     alt: 'Το Κύτταρο',
     durationMs: 1150,
-    motion: 'zoom-sweep-down',
+    motion: 'zoom-sweep-up',
     focusPos: '50% 62%',
   },
   {
     id: 'hype-5',
-    src: '/welcome-reel/davinci.webp',
+    src: '/welcome-reel/davinci.webp?v=2',
     alt: 'Λεονάρντο ντα Βίντσι',
     durationMs: 1150,
     motion: 'zoom-crash-center',
-    focusPos: '50% 25%',
+    focusPos: '50% 22%',
   },
   {
     id: 'hype-6',
-    src: '/welcome-reel/resistance.webp',
+    src: '/welcome-reel/resistance.webp?v=2',
     alt: 'Ηλεκτρική Αντίσταση',
     durationMs: 1120,
-    motion: 'zoom-punch-right',
-    focusPos: '50% 28%',
+    motion: 'zoom-sweep-down',
+    focusPos: '50% 24%',
   },
   {
     id: 'hype-7',
-    src: '/welcome-reel/photosynthesis.webp',
+    src: '/welcome-reel/photosynthesis.webp?v=2',
     alt: 'Η Φωτοσύνθεση',
     durationMs: 1120,
     motion: 'zoom-crash-center',
@@ -75,61 +75,61 @@ export const INTRO_HYPE_SLIDES: readonly IntroHypeSlide[] = [
   },
   {
     id: 'hype-8',
-    src: '/welcome-reel/acids.webp',
+    src: '/welcome-reel/acids.webp?v=2',
     alt: 'Τα Οξέα',
     durationMs: 1120,
-    motion: 'zoom-punch-left',
-    focusPos: '50% 22%',
+    motion: 'zoom-sweep-down',
+    focusPos: '50% 20%',
   },
   {
     id: 'hype-9',
-    src: '/welcome-reel/bases.webp',
+    src: '/welcome-reel/bases.webp?v=2',
     alt: 'Οι Βάσεις',
     durationMs: 1120,
-    motion: 'zoom-punch-right',
-    focusPos: '50% 24%',
+    motion: 'zoom-sweep-up',
+    focusPos: '50% 22%',
   },
   {
     id: 'hype-10',
-    src: '/welcome-reel/water-phases.webp',
+    src: '/welcome-reel/water-phases.webp?v=2',
     alt: 'Οι Φάσεις του Νερού',
     durationMs: 1120,
     motion: 'zoom-sweep-up',
-    focusPos: '50% 32%',
+    focusPos: '50% 30%',
   },
 
   // Phase 2: Fast beat-synced 1/3-page cuts across all Γενικά notes (11.4s -> 23.6s, ~0.81s each)
   {
     id: 'hype-11',
-    src: '/welcome-reel/circuit.webp',
+    src: '/welcome-reel/circuit.webp?v=2',
     alt: 'Το Ηλεκτρικό Κύκλωμα',
     durationMs: 850,
     motion: 'zoom-crash-center',
-    focusPos: '50% 28%',
+    focusPos: '50% 24%',
   },
   {
     id: 'hype-12',
-    src: '/welcome-reel/weight.webp',
+    src: '/welcome-reel/weight.webp?v=2',
     alt: 'Τι είναι Βάρος και Πώς το Μετράμε',
     durationMs: 840,
-    motion: 'zoom-punch-left',
-    focusPos: '50% 34%',
+    motion: 'zoom-sweep-down',
+    focusPos: '50% 30%',
   },
   {
     id: 'hype-13',
-    src: '/welcome-reel/water-chem.webp',
+    src: '/welcome-reel/water-chem.webp?v=2',
     alt: 'Το Νερό',
     durationMs: 820,
-    motion: 'zoom-punch-right',
-    focusPos: '50% 26%',
+    motion: 'zoom-sweep-up',
+    focusPos: '50% 24%',
   },
   {
     id: 'hype-14',
-    src: '/welcome-reel/water-changes.webp',
+    src: '/welcome-reel/water-changes.webp?v=2',
     alt: 'Φάσεις & Μεταβολές του Νερού',
     durationMs: 820,
     motion: 'zoom-sweep-down',
-    focusPos: '50% 30%',
+    focusPos: '50% 28%',
   },
   {
     id: 'hype-15',
@@ -141,19 +141,19 @@ export const INTRO_HYPE_SLIDES: readonly IntroHypeSlide[] = [
   },
   {
     id: 'hype-16',
-    src: '/welcome-reel/volcano.webp',
+    src: '/welcome-reel/volcano.webp?v=2',
     alt: 'Η Δημιουργία Ηφαιστείου — Μάγμα',
     durationMs: 800,
-    motion: 'zoom-punch-left',
+    motion: 'zoom-sweep-up',
     focusPos: '50% 68%',
   },
   {
     id: 'hype-17',
-    src: '/welcome-reel/einstein.webp',
+    src: '/welcome-reel/einstein.webp?v=2',
     alt: 'Άλμπερτ Αϊνστάιν — E = mc²',
     durationMs: 800,
-    motion: 'zoom-punch-right',
-    focusPos: '32% 58%',
+    motion: 'zoom-crash-center',
+    focusPos: '50% 56%',
   },
   {
     id: 'hype-18',
@@ -165,34 +165,34 @@ export const INTRO_HYPE_SLIDES: readonly IntroHypeSlide[] = [
   },
   {
     id: 'hype-19',
-    src: '/welcome-reel/cell.webp',
+    src: '/welcome-reel/cell.webp?v=2',
     alt: 'Το Κύτταρο — Πάνω Μέρος',
     durationMs: 800,
     motion: 'zoom-crash-center',
-    focusPos: '50% 22%',
+    focusPos: '50% 20%',
   },
   {
     id: 'hype-20',
-    src: '/welcome-reel/davinci.webp',
+    src: '/welcome-reel/davinci.webp?v=2',
     alt: 'Λεονάρντο ντα Βίντσι — Εφευρέσεις',
     durationMs: 800,
     motion: 'zoom-sweep-down',
-    focusPos: '50% 72%',
+    focusPos: '50% 70%',
   },
   {
     id: 'hype-21',
-    src: '/welcome-reel/conductors.webp',
+    src: '/welcome-reel/conductors.webp?v=2',
     alt: 'Αγωγοί & Μονωτές — Κάτω Μέρος',
     durationMs: 800,
-    motion: 'zoom-punch-right',
+    motion: 'zoom-sweep-up',
     focusPos: '50% 72%',
   },
   {
     id: 'hype-22',
-    src: '/welcome-reel/resistance.webp',
+    src: '/welcome-reel/resistance.webp?v=2',
     alt: 'Ηλεκτρική Αντίσταση — Νόμος του Ohm',
     durationMs: 790,
-    motion: 'zoom-punch-left',
+    motion: 'zoom-sweep-down',
     focusPos: '50% 72%',
   },
   {
@@ -205,7 +205,7 @@ export const INTRO_HYPE_SLIDES: readonly IntroHypeSlide[] = [
   },
   {
     id: 'hype-24',
-    src: '/welcome-reel/acids.webp',
+    src: '/welcome-reel/acids.webp?v=2',
     alt: 'Τα Οξέα — Κλίμακα pH',
     durationMs: 790,
     motion: 'zoom-sweep-up',
@@ -213,17 +213,17 @@ export const INTRO_HYPE_SLIDES: readonly IntroHypeSlide[] = [
   },
   {
     id: 'hype-25',
-    src: '/welcome-reel/bases.webp',
+    src: '/welcome-reel/bases.webp?v=2',
     alt: 'Οι Βάσεις — Ιδιότητες',
     durationMs: 790,
-    motion: 'zoom-punch-left',
+    motion: 'zoom-sweep-down',
     focusPos: '50% 70%',
   },
 
-  // Phase 3: Ultra-fast rhythmic 1/4–1/3-page climax (23.6s -> 30.0s, ~0.64s each)
+  // Phase 3: Ultra-fast rhythmic 1/3-page climax (23.6s -> 30.0s, ~0.64s each)
   {
     id: 'hype-26',
-    src: '/welcome-reel/water-phases.webp',
+    src: '/welcome-reel/water-phases.webp?v=2',
     alt: 'Οι Φάσεις του Νερού — Μόρια',
     durationMs: 650,
     motion: 'zoom-crash-center',
@@ -231,23 +231,23 @@ export const INTRO_HYPE_SLIDES: readonly IntroHypeSlide[] = [
   },
   {
     id: 'hype-27',
-    src: '/welcome-reel/circuit.webp',
+    src: '/welcome-reel/circuit.webp?v=2',
     alt: 'Το Ηλεκτρικό Κύκλωμα — Σύμβολα',
     durationMs: 630,
-    motion: 'zoom-punch-right',
+    motion: 'zoom-sweep-up',
     focusPos: '50% 70%',
   },
   {
     id: 'hype-28',
-    src: '/welcome-reel/weight.webp',
+    src: '/welcome-reel/weight.webp?v=2',
     alt: 'Τι είναι Βάρος — Δυναμόμετρο',
     durationMs: 630,
-    motion: 'zoom-punch-left',
+    motion: 'zoom-sweep-down',
     focusPos: '50% 68%',
   },
   {
     id: 'hype-29',
-    src: '/welcome-reel/water-chem.webp',
+    src: '/welcome-reel/water-chem.webp?v=2',
     alt: 'Το Νερό — Ηλεκτρόλυση',
     durationMs: 630,
     motion: 'zoom-sweep-up',
@@ -255,7 +255,7 @@ export const INTRO_HYPE_SLIDES: readonly IntroHypeSlide[] = [
   },
   {
     id: 'hype-30',
-    src: '/welcome-reel/water-changes.webp',
+    src: '/welcome-reel/water-changes.webp?v=2',
     alt: 'Φάσεις & Μεταβολές — Γράφημα',
     durationMs: 630,
     motion: 'zoom-crash-center',
@@ -263,31 +263,31 @@ export const INTRO_HYPE_SLIDES: readonly IntroHypeSlide[] = [
   },
   {
     id: 'hype-31',
-    src: '/welcome-reel/einstein.webp',
+    src: '/welcome-reel/einstein.webp?v=2',
     alt: 'Άλμπερτ Αϊνστάιν — Χρονολόγιο',
     durationMs: 630,
-    motion: 'zoom-punch-right',
-    focusPos: '50% 80%',
+    motion: 'zoom-sweep-up',
+    focusPos: '50% 82%',
   },
   {
     id: 'hype-32',
-    src: '/welcome-reel/davinci.webp',
+    src: '/welcome-reel/davinci.webp?v=2',
     alt: 'Λεονάρντο ντα Βίντσι — Πορτρέτο',
     durationMs: 630,
-    motion: 'zoom-punch-left',
-    focusPos: '50% 35%',
+    motion: 'zoom-sweep-down',
+    focusPos: '50% 32%',
   },
   {
     id: 'hype-33',
-    src: '/welcome-reel/volcano.webp',
+    src: '/welcome-reel/volcano.webp?v=2',
     alt: 'Η Δημιουργία Ηφαιστείου',
     durationMs: 650,
     motion: 'zoom-sweep-down',
-    focusPos: '50% 30%',
+    focusPos: '50% 26%',
   },
   {
     id: 'hype-34',
-    src: '/welcome-reel/photosynthesis.webp',
+    src: '/welcome-reel/photosynthesis.webp?v=2',
     alt: 'Η Φωτοσύνθεση',
     durationMs: 650,
     motion: 'zoom-crash-center',
@@ -306,271 +306,71 @@ export const INTRO_HYPE_SLIDES: readonly IntroHypeSlide[] = [
 export type WelcomeMusicMode = 'hype' | 'cheerful';
 
 /**
- * Dual-mode WebAudio soundtrack engine:
- * - `hype`: Punchy, driving 128 BPM cinematic electronic-pop beat (kick, snare, hi-hat,
- *   energetic bass & bright staccato synth arp in A minor / C major) for the 30s intro reel.
- * - `cheerful`: Uplifting 112 BPM G-Major kalimba/marimba melody for the tutorial videos.
+ * Real studio-recorded upbeat presentation music player (`/welcome-reel/presentation-music.m4a`).
+ * Plays crisp, fast, non-robotic modern presentation music with smooth volume transitions
+ * (`0.52` during the 30s intro reel, gently ducked to `0.34` during the tutorial videos).
  */
 export function createWelcomeMusicController() {
-  let ctx: AudioContext | null = null;
-  let masterGain: GainNode | null = null;
-  let noiseBuffer: AudioBuffer | null = null;
-  let stepTimer: number | null = null;
-  let running = false;
+  let audio: HTMLAudioElement | null = null;
+  let fadeTimer: number | null = null;
   let mode: WelcomeMusicMode = 'hype';
-  let step = 0;
 
-  // --- HYPE MODE (128 BPM, 16th-note grid = 117.1875 ms per step, 4 bars = 64 steps) ---
-  // Epic progression: Am -> F -> C -> G
-  const hypeBassRoots = [110.0, 87.31, 130.81, 98.0]; // A2, F2, C3, G2
-  const hypeArpChords: number[][] = [
-    [440.0, 523.25, 659.25, 880.0], // Am: A4 C5 E5 A5
-    [349.23, 440.0, 523.25, 698.46], // F: F4 A4 C5 F5
-    [523.25, 659.25, 783.99, 1046.5], // C: C5 E5 G5 C6
-    [392.0, 493.88, 587.33, 783.99], // G: G4 B4 D5 G5
-  ];
-  const hypeLeadSteps: number[] = [
-    // Bar 1 (Am)
-    659.25, 0, 880.0, 0, 783.99, 0, 659.25, 587.33, 659.25, 0, 0, 880.0, 0, 783.99, 659.25, 0,
-    // Bar 2 (F)
-    698.46, 0, 880.0, 0, 783.99, 0, 698.46, 659.25, 523.25, 0, 659.25, 0, 698.46, 0, 880.0, 0,
-    // Bar 3 (C)
-    1046.5, 0, 987.77, 0, 880.0, 0, 783.99, 659.25, 783.99, 0, 880.0, 0, 1046.5, 0, 783.99, 0,
-    // Bar 4 (G)
-    783.99, 0, 880.0, 0, 987.77, 0, 783.99, 587.33, 659.25, 0, 783.99, 0, 880.0, 987.77, 783.99, 0,
-  ];
+  const getTargetVolume = (m: WelcomeMusicMode) => (m === 'hype' ? 0.52 : 0.34);
 
-  // --- CHEERFUL MODE (112 BPM, 8th-note grid = 267.86 ms per step, 4 bars = 32 steps) ---
-  const cheerfulBass = [196.0, 146.83, 164.81, 130.81];
-  const cheerfulChords: number[][] = [
-    [293.66, 392.0, 493.88],
-    [293.66, 369.99, 440.0],
-    [329.63, 392.0, 493.88],
-    [261.63, 329.63, 392.0],
-  ];
-  const cheerfulMelody: number[] = [
-    587.33, 0, 659.25, 783.99, 0, 659.25, 587.33, 493.88,
-    587.33, 0, 739.99, 880.0, 0, 739.99, 587.33, 0,
-    659.25, 0, 783.99, 987.77, 0, 880.0, 783.99, 659.25,
-    523.25, 659.25, 783.99, 659.25, 587.33, 0, 493.88, 0,
-  ];
-
-  const ensureNoiseBuffer = (c: AudioContext) => {
-    if (noiseBuffer) return noiseBuffer;
-    const len = Math.floor(c.sampleRate * 0.25);
-    const buf = c.createBuffer(1, len, c.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i += 1) {
-      data[i] = Math.random() * 2 - 1;
+  const ensureAudio = () => {
+    if (!audio) {
+      audio = new Audio('/welcome-reel/presentation-music.m4a');
+      audio.loop = true;
+      audio.preload = 'auto';
+      audio.volume = 0;
     }
-    noiseBuffer = buf;
-    return buf;
+    return audio;
   };
 
-  const triggerKick = (c: AudioContext, dest: AudioNode, time: number, vol: number) => {
-    const osc = c.createOscillator();
-    const g = c.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(155, time);
-    osc.frequency.exponentialRampToValueAtTime(46, time + 0.11);
-    g.gain.setValueAtTime(vol, time);
-    g.gain.exponentialRampToValueAtTime(0.0001, time + 0.18);
-    osc.connect(g);
-    g.connect(dest);
-    osc.start(time);
-    osc.stop(time + 0.2);
-  };
-
-  const triggerSnare = (c: AudioContext, dest: AudioNode, time: number, vol: number) => {
-    const src = c.createBufferSource();
-    src.buffer = ensureNoiseBuffer(c);
-    const hp = c.createBiquadFilter();
-    hp.type = 'bandpass';
-    hp.frequency.setValueAtTime(1950, time);
-    hp.Q.setValueAtTime(0.9, time);
-    const g = c.createGain();
-    g.gain.setValueAtTime(vol, time);
-    g.gain.exponentialRampToValueAtTime(0.0001, time + 0.11);
-    src.connect(hp);
-    hp.connect(g);
-    g.connect(dest);
-    src.start(time);
-    src.stop(time + 0.12);
-  };
-
-  const triggerHat = (c: AudioContext, dest: AudioNode, time: number, vol: number, open = false) => {
-    const src = c.createBufferSource();
-    src.buffer = ensureNoiseBuffer(c);
-    const hp = c.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.setValueAtTime(7500, time);
-    const g = c.createGain();
-    g.gain.setValueAtTime(vol, time);
-    g.gain.exponentialRampToValueAtTime(0.0001, time + (open ? 0.12 : 0.04));
-    src.connect(hp);
-    hp.connect(g);
-    g.connect(dest);
-    src.start(time);
-    src.stop(time + (open ? 0.13 : 0.045));
-  };
-
-  const triggerSynth = (
-    c: AudioContext,
-    dest: AudioNode,
-    freq: number,
-    time: number,
-    dur: number,
-    vol: number,
-    type: OscillatorType,
-    cutoff = 2800
-  ) => {
-    const osc = c.createOscillator();
-    const flt = c.createBiquadFilter();
-    const g = c.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, time);
-    flt.type = 'lowpass';
-    flt.frequency.setValueAtTime(cutoff, time);
-    flt.frequency.exponentialRampToValueAtTime(Math.max(420, cutoff * 0.35), time + dur);
-    g.gain.setValueAtTime(0.0001, time);
-    g.gain.linearRampToValueAtTime(vol, time + 0.009);
-    g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
-    osc.connect(flt);
-    flt.connect(g);
-    g.connect(dest);
-    osc.start(time);
-    osc.stop(time + dur + 0.02);
-  };
-
-  const playHypeStep = () => {
-    if (!ctx || !masterGain || !running) return;
-    const now = ctx.currentTime + 0.015;
-    const s = step % 64;
-    const bar = Math.floor(s / 16);
-    const beatInBar = s % 16;
-
-    // 1. Four-on-the-floor + syncopated EDM kick
-    if (beatInBar === 0 || beatInBar === 4 || beatInBar === 8 || beatInBar === 12 || beatInBar === 14) {
-      triggerKick(ctx, masterGain, now, beatInBar === 14 ? 0.24 : 0.38);
+  const rampVolume = (target: number, durationMs: number, onDone?: () => void) => {
+    if (fadeTimer !== null) {
+      window.clearInterval(fadeTimer);
+      fadeTimer = null;
     }
-    // 2. Crisp clap/snare on beats 2 & 4
-    if (beatInBar === 4 || beatInBar === 12) {
-      triggerSnare(ctx, masterGain, now, 0.16);
+    if (!audio) {
+      onDone?.();
+      return;
     }
-    // 3. Driving 16th-note hi-hats
-    if (beatInBar % 2 === 0) {
-      triggerHat(ctx, masterGain, now, beatInBar % 4 === 2 ? 0.085 : 0.045, beatInBar === 10);
-    } else if (beatInBar === 15) {
-      triggerHat(ctx, masterGain, now, 0.055, false);
-    }
-
-    // 4. Driving off-beat saw bass
-    const bassFreq = hypeBassRoots[bar];
-    if (beatInBar % 2 === 0) {
-      const accent = beatInBar % 4 === 2 ? 0.17 : 0.11;
-      triggerSynth(ctx, masterGain, bassFreq, now, 0.14, accent, 'sawtooth', 950);
-    }
-
-    // 5. Energetic synth arpeggio pulse on 16ths
-    const chord = hypeArpChords[bar];
-    const arpFreq = chord[beatInBar % chord.length];
-    triggerSynth(ctx, masterGain, arpFreq, now, 0.11, 0.062, 'triangle', 3200);
-
-    // 6. Bright hook lead melody
-    const leadFreq = hypeLeadSteps[s];
-    if (leadFreq > 0) {
-      triggerSynth(ctx, masterGain, leadFreq, now, 0.22, 0.095, 'sawtooth', 2600);
-      triggerSynth(ctx, masterGain, leadFreq * 2, now, 0.14, 0.028, 'sine', 4200);
-    }
-
-    step += 1;
-  };
-
-  const playCheerfulStep = () => {
-    if (!ctx || !masterGain || !running) return;
-    const now = ctx.currentTime + 0.02;
-    const s = step % 32;
-    const bar = Math.floor(s / 8);
-    const beatInBar = s % 8;
-
-    if (beatInBar === 0 || beatInBar === 4 || beatInBar === 6) {
-      triggerSynth(
-        ctx,
-        masterGain,
-        cheerfulBass[bar],
-        now,
-        0.38,
-        beatInBar === 0 ? 0.17 : 0.11,
-        'triangle',
-        1200
-      );
-    }
-    if (beatInBar === 2 || beatInBar === 6) {
-      const chord = cheerfulChords[bar];
-      chord.forEach((f, idx) => {
-        triggerSynth(ctx!, masterGain!, f, now + idx * 0.015, 0.28, 0.058, 'sine', 2200);
-      });
-    }
-    const mel = cheerfulMelody[s];
-    if (mel > 0) {
-      triggerSynth(ctx, masterGain, mel, now, 0.34, 0.13, 'triangle', 2600);
-      triggerSynth(ctx, masterGain, mel * 2, now, 0.16, 0.035, 'sine', 3400);
-    }
-    step += 1;
-  };
-
-  const restartLoopTimer = () => {
-    if (stepTimer !== null) {
-      window.clearInterval(stepTimer);
-      stepTimer = null;
-    }
-    if (!running) return;
-    const stepMs = mode === 'hype' ? Math.round((60 / 128 / 4) * 1000) : Math.round((60 / 112 / 2) * 1000);
-    if (mode === 'hype') {
-      playHypeStep();
-      stepTimer = window.setInterval(playHypeStep, stepMs);
-    } else {
-      playCheerfulStep();
-      stepTimer = window.setInterval(playCheerfulStep, stepMs);
-    }
+    const startVol = audio.volume;
+    const steps = Math.max(1, Math.round(durationMs / 25));
+    let cur = 0;
+    fadeTimer = window.setInterval(() => {
+      cur += 1;
+      const t = Math.min(1, cur / steps);
+      if (audio) {
+        audio.volume = Math.max(0, Math.min(1, startVol + (target - startVol) * t));
+      }
+      if (t >= 1) {
+        if (fadeTimer !== null) {
+          window.clearInterval(fadeTimer);
+          fadeTimer = null;
+        }
+        onDone?.();
+      }
+    }, 25);
   };
 
   const setMode = (nextMode: WelcomeMusicMode) => {
-    if (mode === nextMode) return;
     mode = nextMode;
-    step = 0;
-    if (ctx && masterGain && running) {
-      const targetVol = nextMode === 'hype' ? 0.24 : 0.20;
-      masterGain.gain.cancelScheduledValues(ctx.currentTime);
-      masterGain.gain.setTargetAtTime(targetVol, ctx.currentTime, 0.25);
+    if (audio && !audio.paused) {
+      rampVolume(getTargetVolume(nextMode), 450);
     }
-    restartLoopTimer();
   };
 
   const start = async (initialMode?: WelcomeMusicMode): Promise<boolean> => {
     if (initialMode) mode = initialMode;
     try {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-      if (!AudioCtx) return false;
-      if (!ctx) {
-        ctx = new AudioCtx();
-        masterGain = ctx.createGain();
-        masterGain.gain.value = 0.0001;
-        masterGain.connect(ctx.destination);
+      const el = ensureAudio();
+      if (el.paused) {
+        el.volume = 0.02;
+        await el.play();
       }
-      if (ctx.state === 'suspended') {
-        await ctx.resume();
-      }
-      if (ctx.state !== 'running') return false;
-      if (!running) {
-        running = true;
-        step = 0;
-        const targetVol = mode === 'hype' ? 0.24 : 0.20;
-        masterGain!.gain.cancelScheduledValues(ctx.currentTime);
-        masterGain!.gain.setValueAtTime(Math.max(0.0001, masterGain!.gain.value), ctx.currentTime);
-        masterGain!.gain.linearRampToValueAtTime(targetVol, ctx.currentTime + 0.55);
-        restartLoopTimer();
-      }
+      rampVolume(getTargetVolume(mode), 500);
       return true;
     } catch {
       return false;
@@ -578,33 +378,24 @@ export function createWelcomeMusicController() {
   };
 
   const stop = () => {
-    running = false;
-    if (stepTimer !== null) {
-      window.clearInterval(stepTimer);
-      stepTimer = null;
-    }
-    if (ctx && masterGain) {
-      try {
-        masterGain.gain.cancelScheduledValues(ctx.currentTime);
-        masterGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.14);
-      } catch {
-        // ignore
+    if (!audio) return;
+    rampVolume(0, 220, () => {
+      if (audio) {
+        audio.pause();
       }
-    }
+    });
   };
 
   const destroy = () => {
-    stop();
-    if (ctx) {
-      try {
-        void ctx.close();
-      } catch {
-        // ignore
-      }
-      ctx = null;
+    if (fadeTimer !== null) {
+      window.clearInterval(fadeTimer);
+      fadeTimer = null;
     }
-    masterGain = null;
-    noiseBuffer = null;
+    if (audio) {
+      audio.pause();
+      audio.src = '';
+      audio = null;
+    }
   };
 
   return { start, stop, destroy, setMode };

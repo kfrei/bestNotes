@@ -425,29 +425,29 @@ export const IpadNativeWelcomeScreen: React.FC<IpadNativeWelcomeScreenProps> = (
               will-change: transform;
             }
             @keyframes ebHypeCrashCenter {
-              0% { transform: scale(1.0) translate3d(0, 0, 0); opacity: 0.82; }
-              15% { opacity: 1; }
-              100% { transform: scale(1.12) translate3d(0, -1.2%, 0); opacity: 1; }
+              0% { transform: scale(1.0) translate3d(0, 0, 0); opacity: 0.86; }
+              14% { opacity: 1; }
+              100% { transform: scale(1.05) translate3d(0, -1.0%, 0); opacity: 1; }
             }
             @keyframes ebHypePunchLeft {
-              0% { transform: scale(1.04) translate3d(2.0%, 0.4%, 0); opacity: 0.82; }
-              15% { opacity: 1; }
-              100% { transform: scale(1.16) translate3d(-2.2%, -0.6%, 0); opacity: 1; }
+              0% { transform: scale(1.01) translate3d(0.6%, 0.4%, 0); opacity: 0.86; }
+              14% { opacity: 1; }
+              100% { transform: scale(1.055) translate3d(-0.6%, -0.4%, 0); opacity: 1; }
             }
             @keyframes ebHypePunchRight {
-              0% { transform: scale(1.04) translate3d(-2.0%, -0.4%, 0); opacity: 0.82; }
-              15% { opacity: 1; }
-              100% { transform: scale(1.16) translate3d(2.2%, 0.6%, 0); opacity: 1; }
+              0% { transform: scale(1.01) translate3d(-0.6%, -0.4%, 0); opacity: 0.86; }
+              14% { opacity: 1; }
+              100% { transform: scale(1.055) translate3d(0.6%, 0.4%, 0); opacity: 1; }
             }
             @keyframes ebHypeSweepUp {
-              0% { transform: scale(1.03) translate3d(0.4%, 2.4%, 0); opacity: 0.82; }
-              15% { opacity: 1; }
-              100% { transform: scale(1.14) translate3d(-0.4%, -2.2%, 0); opacity: 1; }
+              0% { transform: scale(1.0) translate3d(0, 1.8%, 0); opacity: 0.86; }
+              14% { opacity: 1; }
+              100% { transform: scale(1.05) translate3d(0, -1.6%, 0); opacity: 1; }
             }
             @keyframes ebHypeSweepDown {
-              0% { transform: scale(1.03) translate3d(-0.4%, -2.2%, 0); opacity: 0.82; }
-              15% { opacity: 1; }
-              100% { transform: scale(1.14) translate3d(0.4%, 2.2%, 0); opacity: 1; }
+              0% { transform: scale(1.0) translate3d(0, -1.6%, 0); opacity: 0.86; }
+              14% { opacity: 1; }
+              100% { transform: scale(1.05) translate3d(0, 1.8%, 0); opacity: 1; }
             }
             .eb-hype-zoom-crash-center { animation: ebHypeCrashCenter var(--eb-hype-dur, 900ms) cubic-bezier(0.2, 0.85, 0.35, 1) forwards; will-change: transform, opacity; }
             .eb-hype-zoom-punch-left   { animation: ebHypePunchLeft   var(--eb-hype-dur, 900ms) cubic-bezier(0.2, 0.85, 0.35, 1) forwards; will-change: transform, opacity; }
