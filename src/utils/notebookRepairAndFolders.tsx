@@ -35,8 +35,6 @@ import {
 } from 'lucide-react';
 import type { CustomFolderMeta, Notebook } from '../types/note';
 import { getCachedEditorEngines } from '../canvas-tools/lazyEditorEngines';
-import { compactStrokeForStorage } from '../services/storage';
-import { repairFreehandStrokeTeleportSpikes } from './geometry/coreStrokePrimitives';
 
 // Safe internal fallback object when notebooks array is empty (0 notes)
 export const FALLBACK_EMPTY_NOTEBOOK: Notebook = {
@@ -441,46 +439,19 @@ export function repairNotebookPagesAndMetrisiMazas(nb: Notebook): { nb: Notebook
         return { ...s, points: eng.ensureWaveBezierPoints(s) };
       }
       if (!s.isShape && s.points && s.points.length >= 5 && s.points[0]?.twist !== 999) {
-        let nextPts = s.points;
-        let nextFillStyle = s.fillStyle;
-        let nextFillColor = s.fillColor;
-        let strokeChanged = false;
+        // Only strip legacy accidental exact-duplicate closing vertex (P_last === P_0) on freehand strokes;
+        // NEVER run retroactive spike-filtering or point-dropping on already-committed handwriting during Sync!
         if (
-          Math.abs(nextPts[nextPts.length - 1].x - nextPts[0].x) < 1e-3 &&
-          Math.abs(nextPts[nextPts.length - 1].y - nextPts[0].y) < 1e-3
+          Math.abs(s.points[s.points.length - 1].x - s.points[0].x) < 1e-3 &&
+          Math.abs(s.points[s.points.length - 1].y - s.points[0].y) < 1e-3
         ) {
-          nextPts = nextPts.slice(0, -1);
-          nextFillStyle = 'none';
-          nextFillColor = undefined;
-          strokeChanged = true;
-        }
-        const spikeRepair = repairFreehandStrokeTeleportSpikes(nextPts);
-        if (spikeRepair.repaired) {
-          nextPts = spikeRepair.points;
-          strokeChanged = true;
-        }
-        const compacted = compactStrokeForStorage(
-          strokeChanged
-            ? {
-                ...s,
-                points: nextPts,
-                fillStyle: nextFillStyle,
-                fillColor: nextFillColor,
-              }
-            : s
-        );
-        if (compacted.points !== s.points) {
-          nextPts = compacted.points;
-          strokeChanged = true;
-        }
-        if (strokeChanged) {
           pageModified = true;
           repaired = true;
           return {
             ...s,
-            points: nextPts,
-            fillStyle: nextFillStyle,
-            fillColor: nextFillColor,
+            points: s.points.slice(0, -1),
+            fillStyle: 'none' as const,
+            fillColor: undefined,
           };
         }
       }

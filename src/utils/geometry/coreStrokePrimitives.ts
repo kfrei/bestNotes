@@ -24,16 +24,17 @@ export function filterFreehandTeleportSpikes(rawPoints: BezierPoint[]): BezierPo
     const prevDistP0 = distance(prev, p0);
     const curDistP0 = distance(cur, p0);
 
-    // Check if `cur` is the start of a 1-to-4 sample spike that jumps back toward P_0 (or a sharp needle spike)
-    // and then returns to the stroke trajectory at `rawPoints[i + m]`.
-    if (i < rawPoints.length - 1 && dOut >= 5.0) {
+    // Check if `cur` is the start of a genuine digitizer teleport spike (e.g. stale P_0 replay
+    // jumping >= 16px straight back to origin, or an extreme 1-sample >= 26px needle glitch).
+    // Thresholds are intentionally strict so sharp handwriting corners (Δ, Μ, Ν, Λ, Α) are NEVER touched!
+    if (i < rawPoints.length - 1 && dOut >= 16.0) {
       const jumpsTowardP0 =
-        prevDistP0 >= 6.5 &&
-        curDistP0 <= Math.max(4.5, prevDistP0 * 0.58) &&
-        prevDistP0 - curDistP0 >= 4.5;
+        prevDistP0 >= 18.0 &&
+        curDistP0 <= 3.5 &&
+        prevDistP0 - curDistP0 >= 14.0;
 
       let matchedSkipCount = 0;
-      const maxWindow = Math.min(4, rawPoints.length - 1 - i);
+      const maxWindow = Math.min(3, rawPoints.length - 1 - i);
       for (let m = maxWindow; m >= 1; m--) {
         const resumePt = rawPoints[i + m];
         const dBridge = distance(prev, resumePt);
@@ -41,22 +42,22 @@ export function filterFreehandTeleportSpikes(rawPoints: BezierPoint[]): BezierPo
         const lastSpikePt = rawPoints[i + m - 1];
         const dBack = distance(lastSpikePt, resumePt);
 
-        // Case A: Stale-P_0 origin replay spike + EMA recovery tail (1 to 4 samples)
+        // Case A: Stale-P_0 origin replay spike + brief EMA recovery (1 to 3 samples)
         if (
           jumpsTowardP0 &&
-          resumeDistP0 >= Math.max(curDistP0 + 3.5, prevDistP0 * 0.64) &&
-          dBridge <= Math.max(10.5, dOut * 0.65)
+          resumeDistP0 >= Math.max(curDistP0 + 10.0, prevDistP0 * 0.72) &&
+          dBridge <= Math.max(8.0, dOut * 0.45)
         ) {
           matchedSkipCount = m;
           break;
         }
 
-        // Case B: General 1-to-2 sample needle spike away from the trajectory and immediately back
+        // Case B: Extreme 1-sample digitizer teleport needle (>= 26px out and immediately back)
         if (
-          m <= 2 &&
-          dOut >= 7.5 &&
-          dBack >= 6.5 &&
-          dBridge <= Math.min(dOut, dBack) * 0.44
+          m === 1 &&
+          dOut >= 26.0 &&
+          dBack >= 26.0 &&
+          dBridge <= Math.min(dOut, dBack) * 0.22
         ) {
           matchedSkipCount = m;
           break;
@@ -69,17 +70,17 @@ export function filterFreehandTeleportSpikes(rawPoints: BezierPoint[]): BezierPo
       }
     }
 
-    // Also guard against a single trailing stale-P_0 jump on the very last sample of the stroke
+    // Also guard against a single trailing stale-P_0 teleport on the very last sample of a long stroke
     if (
       i === rawPoints.length - 1 &&
-      out.length >= 4 &&
-      dOut >= 7.5 &&
-      prevDistP0 >= 9.0 &&
-      curDistP0 <= Math.max(4.5, prevDistP0 * 0.45)
+      out.length >= 6 &&
+      dOut >= 18.0 &&
+      prevDistP0 >= 20.0 &&
+      curDistP0 <= 3.5
     ) {
       const prev2 = out[out.length - 2];
       const prevStep = distance(prev2, prev);
-      if (dOut >= Math.max(7.5, prevStep * 2.8)) {
+      if (dOut >= Math.max(18.0, prevStep * 4.0)) {
         i++;
         continue;
       }
