@@ -67,6 +67,7 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
     isSimulating,
     isSpringPaused,
     isSpringSimulating,
+    isTvReceiverMode,
     lastHeatIdlePageIdRef,
     lastHeatIdleSigRef,
     lastSpringRenderedDispRef,
@@ -1842,7 +1843,7 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
 
       ctx.restore();
       const isSimInteractionLive =
-        viewMode === 'editor' && (showSimulationPanel || isLivePdfMode);
+        viewMode === 'editor' && (showSimulationPanel || isLivePdfMode || Boolean(isTvReceiverMode));
       const willContinueSimRaf = Boolean(
         (isSimInteractionLive &&
           (anyCircuitActivelyFlowing ||
