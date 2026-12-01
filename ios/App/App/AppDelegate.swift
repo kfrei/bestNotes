@@ -350,6 +350,22 @@ class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilIntera
         for navigationAction: WKNavigationAction,
         windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
+        // Route non-OAuth external links to Safari cleanly while keeping Google Sign-In / Drive OAuth in-app
+        if let targetUrl = navigationAction.request.url,
+           let host = targetUrl.host?.lowercased(),
+           !host.isEmpty {
+            let isAllowedInAppPopup =
+                host == "explainboards.web.app" ||
+                host.hasSuffix(".firebaseapp.com") ||
+                host.hasSuffix(".google.com") ||
+                host == "google.com" ||
+                host.hasSuffix(".apple.com")
+            if !isAllowedInAppPopup {
+                UIApplication.shared.open(targetUrl, options: [:], completionHandler: nil)
+                return nil
+            }
+        }
+
         let popupWebView = WKWebView(frame: .zero, configuration: configuration)
         popupWebView.customUserAgent = Self.safariIpadUserAgent
         popupWebView.uiDelegate = self
@@ -484,6 +500,9 @@ class HdmiProjectorViewController: UIViewController, WKScriptMessageHandler {
         config.websiteDataStore = .default()
         config.allowsInlineMediaPlayback = true
         config.defaultWebpagePreferences.preferredContentMode = .desktop
+        if #available(iOS 14.0, *) {
+            config.limitsNavigationsToAppBoundDomains = true
+        }
         config.userContentController.add(self, name: "explainboardsHdmiReceiver")
         readyHandlerRegistered = true
 
