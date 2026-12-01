@@ -2,6 +2,7 @@ import { initializeApp } from 'firebase/app';
 import {
   getAuth,
   GoogleAuthProvider,
+  OAuthProvider,
   signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
@@ -116,6 +117,11 @@ googleProvider.setCustomParameters({ prompt: 'select_account' });
 export const googleDriveProvider = new GoogleAuthProvider();
 googleDriveProvider.addScope('https://www.googleapis.com/auth/drive');
 googleDriveProvider.addScope('https://www.googleapis.com/auth/drive.file');
+
+export const appleProvider = new OAuthProvider('apple.com');
+appleProvider.addScope('email');
+appleProvider.addScope('name');
+appleProvider.setCustomParameters({ locale: 'el' });
 
 let inflightSilentRefreshPromise: Promise<{
   accessToken: string;
@@ -417,6 +423,7 @@ export async function fetchAdminFirebaseUsageStats(
 
 export {
   GoogleAuthProvider,
+  OAuthProvider,
   httpsCallable,
   signInWithPopup,
   signInWithRedirect,
