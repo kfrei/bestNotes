@@ -1691,9 +1691,11 @@ export function runAppEffect_18(fnCtx: Record<string, any> & {
     activePageIndexLiveRef,
     gravityBodiesRef,
     gravityConfigRef,
+    gravityHiddenStrokeIdsRef,
     gravityOffsetsRef,
     gravitySegmentsRef,
     isGravityRunning,
+    liveTvSenderRef,
     renderStaticSceneRef,
     setGravityEnergyStats,
     setIsGravityRunning,
@@ -1768,6 +1770,14 @@ export function runAppEffect_18(fnCtx: Record<string, any> & {
         }
 
         renderStaticSceneRef.current();
+        if (liveTvSenderRef?.current) {
+          liveTvSenderRef.current.sendGravityOffsets(
+            Array.from(offsets.entries()),
+            gravityHiddenStrokeIdsRef?.current
+              ? Array.from(gravityHiddenStrokeIdsRef.current)
+              : undefined
+          );
+        }
 
         // Auto-pause 1 second after all dynamic bodies have exited the page bounds
         if (hasDynamicBody && allDynamicOutOfPage) {

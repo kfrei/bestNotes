@@ -56,6 +56,8 @@ export function runLiveTvReceiverEffect(ctx: runLiveTvReceiverEffectCtx): void |
     setForceSimAnim,
     setAtomReactionAnim,
     heatSimLiveRef,
+    gravityOffsetsRef,
+    gravityHiddenStrokeIdsRef,
     wakeSimCanvas,
     tvHasReceivedViewportRef,
     tvLastVpPacketRef,
@@ -182,6 +184,24 @@ export function runLiveTvReceiverEffect(ctx: runLiveTvReceiverEffectCtx): void |
           window.requestAnimationFrame(() => {
             renderStaticSceneRef.current();
           });
+        } else if (packet.t === 'gravity' && gravityOffsetsRef) {
+          const map = gravityOffsetsRef.current;
+          map.clear();
+          if (Array.isArray(packet.offsets)) {
+            for (const entry of packet.offsets) {
+              if (Array.isArray(entry) && entry.length === 2 && typeof entry[0] === 'string') {
+                map.set(entry[0], entry[1]);
+              }
+            }
+          }
+          if (gravityHiddenStrokeIdsRef && Array.isArray(packet.hiddenIds)) {
+            const hSet = gravityHiddenStrokeIdsRef.current;
+            hSet.clear();
+            for (const hid of packet.hiddenIds) {
+              if (typeof hid === 'string') hSet.add(hid);
+            }
+          }
+          renderStaticSceneRef.current();
         } else if (packet.t === 'sim') {
           setIsSimulating(packet.isSimulating);
           setSimCircuitSwitchClosed(packet.simCircuitSwitchClosed);

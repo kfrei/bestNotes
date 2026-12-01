@@ -4814,6 +4814,7 @@ export default function App() {
       refFloorY: 800,
     });
     renderStaticSceneRef.current();
+    liveTvSenderRef.current?.sendGravityOffsets([], []);
   }, []);
 
   const setGravityInitialSpeed = useCallback(
@@ -4853,6 +4854,7 @@ export default function App() {
       );
     }
     renderStaticSceneRef.current();
+    liveTvSenderRef.current?.sendGravityOffsets([], []);
   }, []);
 
   const toggleGravityBodyPin = useCallback(
@@ -4926,13 +4928,14 @@ export default function App() {
       if (gravityOffsetsRef.current.size > 0 || gravityHiddenStrokeIdsRef.current.size > 0) {
         gravityOffsetsRef.current.clear();
         gravityHiddenStrokeIdsRef.current.clear();
+        liveTvSenderRef.current?.sendGravityOffsets([], []);
         renderStaticSceneRef.current();
       }
     }
   }, [showSimulationPanel, simActiveCategory, activePage.id]);
 
   // Strictly-gated 60/120fps Gravity Physics RAF Loop (0 RAF when paused or panel closed!)
-  useEffect(() => runAppEffect_18({ activeNotebookLiveRef, activePageIndexLiveRef, gravityBodiesRef, gravityConfigRef, gravityOffsetsRef, gravitySegmentsRef, isGravityRunning, renderStaticSceneRef, setGravityEnergyStats, setIsGravityRunning, showSimulationPanel, simActiveCategory }), [isGravityRunning, showSimulationPanel, simActiveCategory]);
+  useEffect(() => runAppEffect_18({ activeNotebookLiveRef, activePageIndexLiveRef, gravityBodiesRef, gravityConfigRef, gravityHiddenStrokeIdsRef, gravityOffsetsRef, gravitySegmentsRef, isGravityRunning, liveTvSenderRef, renderStaticSceneRef, setGravityEnergyStats, setIsGravityRunning, showSimulationPanel, simActiveCategory }), [isGravityRunning, showSimulationPanel, simActiveCategory]);
   const eraserUndoRecordedRef = useRef<boolean>(false);
   const commitLiveEraserStateIfNeeded = useCallback(() => {
     if (eraserRenderRafRef.current !== null) {
@@ -6952,7 +6955,7 @@ export default function App() {
   });
 
   // Receiver Engine on the 16:9 Interactive Board (No Login Required!)
-  useEffect(() => runLiveTvReceiverEffect({ activeCanvasRef, activeCtxRef, activeDrawingPageIndexRef, clearGlobalLaserCanvas, currentStrokePtsRef, drawStrokeOnContext, heatSimLiveRef, heatStopwatchLiveMsRef, isTvReceiverMode, laserStrokesRef, liveTvReceiverRef, pageWidth, panRef, paperTransformElRef, pendulumStopwatchAccumMsRef, renderLaserOverlay, renderStaticSceneRef, setActiveNotebookId, setActivePageIndex, setAtomReactionAnim, setForceSimAnim, setHeatSimSpeed, setHeatStopwatchElapsedMs, setHeatStopwatchPos, setHeatStopwatchRunning, setHeatStopwatchWidth, setIsSimulating, setIsSpringPaused, setIsSpringSimulating, setLiveTvRxMode, setNotebooks, setOpenNotebookIds, setPendulumStopwatchElapsedMs, setPendulumStopwatchPos, setPendulumStopwatchRunning, setPendulumStopwatchWidth, setShowHeatStopwatch, setShowPendulumStopwatch, setSimCircuitSwitchClosed, setSimFlowDirection, setSimParticleStyle, setSimShowDarkWireTrack, setSimShowElectrons, setSimSpeedMultiplier, setViewMode, springSimElapsedRef, tvHasReceivedViewportRef, tvLastVpPacketRef, tvTargetTransformRef, tvTransformRafRef, wakeSimCanvas, workspaceRef, zoomRef, CANVAS_DPR }), [isTvReceiverMode, pageWidth]);
+  useEffect(() => runLiveTvReceiverEffect({ activeCanvasRef, activeCtxRef, activeDrawingPageIndexRef, clearGlobalLaserCanvas, currentStrokePtsRef, drawStrokeOnContext, gravityHiddenStrokeIdsRef, gravityOffsetsRef, heatSimLiveRef, heatStopwatchLiveMsRef, isTvReceiverMode, laserStrokesRef, liveTvReceiverRef, pageWidth, panRef, paperTransformElRef, pendulumStopwatchAccumMsRef, renderLaserOverlay, renderStaticSceneRef, setActiveNotebookId, setActivePageIndex, setAtomReactionAnim, setForceSimAnim, setHeatSimSpeed, setHeatStopwatchElapsedMs, setHeatStopwatchPos, setHeatStopwatchRunning, setHeatStopwatchWidth, setIsSimulating, setIsSpringPaused, setIsSpringSimulating, setLiveTvRxMode, setNotebooks, setOpenNotebookIds, setPendulumStopwatchElapsedMs, setPendulumStopwatchPos, setPendulumStopwatchRunning, setPendulumStopwatchWidth, setShowHeatStopwatch, setShowPendulumStopwatch, setSimCircuitSwitchClosed, setSimFlowDirection, setSimParticleStyle, setSimShowDarkWireTrack, setSimShowElectrons, setSimSpeedMultiplier, setViewMode, springSimElapsedRef, tvHasReceivedViewportRef, tvLastVpPacketRef, tvTargetTransformRef, tvTransformRafRef, wakeSimCanvas, workspaceRef, zoomRef, CANVAS_DPR }), [isTvReceiverMode, pageWidth]);
 
   // Smooth local 60fps ticker for mirrored Heat stopwatch on HDMI / Live TV 16:9 receiver
   useEffect(() => {
