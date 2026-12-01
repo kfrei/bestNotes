@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowRight, Loader2 } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Loader2 } from 'lucide-react';
 import {
   auth,
   googleProvider,
@@ -9,7 +9,6 @@ import {
   signInWithRedirect,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
-  updateProfile,
 } from '../../firebase';
 
 interface ShowcaseClip {
@@ -94,8 +93,8 @@ export interface IpadNativeWelcomeScreenProps {
 }
 
 /**
- * Gentle, warm low-pass (< 950 Hz) WebAudio ambient music generator (no voice-over).
- * Plays soft electric-piano chords on a calm 4-chord cycle, cleanly fading in/out.
+ * Bright, cheerful, uplifting WebAudio acoustic-kalimba & soft-marimba loop (112 BPM, G Major).
+ * Plays a lively 32-step melodic pattern with bouncy bass and warm pluck chords — never monotonous.
  */
 function createAmbientMusicController() {
   let ctx: AudioContext | null = null;
@@ -103,38 +102,71 @@ function createAmbientMusicController() {
   let filter: BiquadFilterNode | null = null;
   let stepTimer: number | null = null;
   let running = false;
-  let stepIdx = 0;
+  let step = 0;
 
-  // Warm, neutral educational progression: Cmaj9 -> Am9 -> Fmaj9 -> G6
-  const chords: number[][] = [
-    [261.63, 329.63, 392.0, 493.88, 587.33],
-    [220.0, 261.63, 329.63, 392.0, 493.88],
-    [174.61, 220.0, 261.63, 329.63, 392.0],
-    [196.0, 246.94, 293.66, 329.63, 440.0],
+  // 4-bar upbeat progression in G Major: G -> D -> Em7 -> Cadd9 (8 eighth-note steps per bar = 32 steps)
+  const bassNotes = [196.0, 146.83, 164.81, 130.81]; // G3, D3, E3, C3
+  const chordVoicings: number[][] = [
+    [293.66, 392.0, 493.88], // G: D4, G4, B4
+    [293.66, 369.99, 440.0], // D: D4, F#4, A4
+    [329.63, 392.0, 493.88], // Em: E4, G4, B4
+    [261.63, 329.63, 392.0], // C: C4, E4, G4
+  ];
+  // Cheerful, bouncy kalimba/marimba melody (0 = rest) across 32 eighth-note steps
+  const melody: number[] = [
+    // Bar 1 (G)
+    587.33, 0, 659.25, 783.99, 0, 659.25, 587.33, 493.88,
+    // Bar 2 (D)
+    587.33, 0, 739.99, 880.0, 0, 739.99, 587.33, 0,
+    // Bar 3 (Em7)
+    659.25, 0, 783.99, 987.77, 0, 783.99, 659.25, 587.33,
+    // Bar 4 (Cadd9 -> turnaround)
+    523.25, 587.33, 659.25, 783.99, 0, 659.25, 587.33, 0,
   ];
 
-  const scheduleChord = () => {
-    if (!running || !ctx || !filter) return;
-    const now = ctx.currentTime;
-    const chord = chords[stepIdx % chords.length];
-    stepIdx += 1;
+  const playPluck = (freq: number, t0: number, peak: number, dur: number, type: OscillatorType) => {
+    if (!ctx || !filter) return;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(peak, t0 + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g);
+    g.connect(filter);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.03);
+  };
 
-    chord.forEach((freq, idx) => {
-      if (!ctx || !filter) return;
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = idx === 0 ? 'sine' : 'triangle';
-      osc.frequency.setValueAtTime(freq, now);
-      const t0 = now + idx * 0.14;
-      const peak = idx === 0 ? 0.11 : 0.045;
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.exponentialRampToValueAtTime(peak, t0 + 0.65);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 3.9);
-      osc.connect(g);
-      g.connect(filter);
-      osc.start(t0);
-      osc.stop(t0 + 4.05);
-    });
+  const tickStep = () => {
+    if (!running || !ctx || !filter) return;
+    const now = ctx.currentTime + 0.01;
+    const s = step % 32;
+    const bar = Math.floor(s / 8);
+    const beatInBar = s % 8;
+    step += 1;
+
+    // Warm bouncy bass on beats 1 & 3 (steps 0 and 4)
+    if (beatInBar === 0 || beatInBar === 4) {
+      playPluck(bassNotes[bar], now, beatInBar === 0 ? 0.13 : 0.085, 0.52, 'sine');
+    }
+
+    // Light rhythmic chord strum on off-beats (steps 2 and 6) + downbeat 0
+    if (beatInBar === 0 || beatInBar === 2 || beatInBar === 6) {
+      const chord = chordVoicings[bar];
+      chord.forEach((f, idx) => {
+        playPluck(f, now + idx * 0.018, beatInBar === 0 ? 0.045 : 0.032, 0.36, 'triangle');
+      });
+    }
+
+    // Cheerful kalimba/marimba melody note
+    const melFreq = melody[s];
+    if (melFreq > 0) {
+      playPluck(melFreq, now, 0.085, 0.38, 'sine');
+      // Soft octave harmonic shimmer for bright marimba warmth
+      playPluck(melFreq * 2, now, 0.018, 0.14, 'triangle');
+    }
   };
 
   const start = async (): Promise<boolean> => {
@@ -147,8 +179,8 @@ function createAmbientMusicController() {
         masterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
         filter = ctx.createBiquadFilter();
         filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(860, ctx.currentTime);
-        filter.Q.setValueAtTime(0.6, ctx.currentTime);
+        filter.frequency.setValueAtTime(2400, ctx.currentTime);
+        filter.Q.setValueAtTime(0.5, ctx.currentTime);
         filter.connect(masterGain);
         masterGain.connect(ctx.destination);
       }
@@ -161,10 +193,11 @@ function createAmbientMusicController() {
         if (masterGain) {
           masterGain.gain.cancelScheduledValues(ctx.currentTime);
           masterGain.gain.setValueAtTime(Math.max(0.0001, masterGain.gain.value), ctx.currentTime);
-          masterGain.gain.exponentialRampToValueAtTime(0.32, ctx.currentTime + 0.9);
+          masterGain.gain.exponentialRampToValueAtTime(0.28, ctx.currentTime + 0.5);
         }
-        scheduleChord();
-        stepTimer = window.setInterval(scheduleChord, 3800);
+        tickStep();
+        // 112 BPM eighth-note grid (~268ms per step)
+        stepTimer = window.setInterval(tickStep, 268);
       }
       return true;
     } catch {
@@ -212,7 +245,7 @@ export const IpadNativeWelcomeScreen: React.FC<IpadNativeWelcomeScreenProps> = (
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [displayName, setDisplayName] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [busyProvider, setBusyProvider] = useState<'google' | 'apple' | 'email' | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -318,10 +351,7 @@ export const IpadNativeWelcomeScreen: React.FC<IpadNativeWelcomeScreenProps> = (
     setBusyProvider('email');
     try {
       if (authMode === 'register') {
-        const res = await createUserWithEmailAndPassword(auth, trimmedEmail, password);
-        if (displayName.trim()) {
-          await updateProfile(res.user, { displayName: displayName.trim() });
-        }
+        await createUserWithEmailAndPassword(auth, trimmedEmail, password);
       } else {
         await signInWithEmailAndPassword(auth, trimmedEmail, password);
       }
@@ -353,10 +383,10 @@ export const IpadNativeWelcomeScreen: React.FC<IpadNativeWelcomeScreenProps> = (
         backgroundSize: '24px 24px',
       }}
     >
-      {/* LEFT PANEL (62% on landscape iPad): Pure Full-Size Rotating Silent Animation */}
-      <div className="lg:w-[62%] lg:h-[100dvh] flex flex-col p-5 sm:p-6 lg:p-7 gap-4 lg:border-r border-[#dfd8cb]/90">
+      {/* LEFT PANEL (68% on landscape iPad): Extra-Large Pure Rotating Silent Animation */}
+      <div className="lg:w-[68%] lg:h-[100dvh] flex flex-col p-3.5 sm:p-5 gap-3 lg:border-r border-[#dfd8cb]/90">
         {/* Clean Official ExplainBoards Brand Header */}
-        <div className="flex items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center justify-between gap-3 shrink-0 px-1">
           <div className="flex items-center gap-2.5">
             <img
               src="/explainboards-icon.png"
@@ -374,7 +404,7 @@ export const IpadNativeWelcomeScreen: React.FC<IpadNativeWelcomeScreenProps> = (
         </div>
 
         {/* Full-Size Edge-to-Edge Live Animation Stage (Zero buttons, zero chrome, zero text overlays) */}
-        <div className="flex-1 min-h-[280px] rounded-2xl bg-[#fdfbf7] border border-[#dfd8cb] shadow-[0_20px_48px_-14px_rgba(27,42,74,0.16)] overflow-hidden relative flex items-center justify-center">
+        <div className="flex-1 min-h-[320px] rounded-2xl bg-[#fdfbf7] border border-[#dfd8cb] shadow-[0_20px_48px_-14px_rgba(27,42,74,0.16)] overflow-hidden relative flex items-center justify-center">
           <iframe
             key={activeClip.id}
             src={previewUrl}
@@ -386,8 +416,8 @@ export const IpadNativeWelcomeScreen: React.FC<IpadNativeWelcomeScreenProps> = (
         </div>
       </div>
 
-      {/* RIGHT PANEL (38% on landscape iPad): Clean Native Sign-In & Guest Access */}
-      <div className="lg:w-[38%] bg-[#f7f5f0]/95 backdrop-blur-xl flex flex-col justify-center p-6 sm:p-8 lg:p-10">
+      {/* RIGHT PANEL (32% on landscape iPad): Clean Native Sign-In & Guest Access */}
+      <div className="lg:w-[32%] bg-[#f7f5f0]/95 backdrop-blur-xl flex flex-col justify-center p-6 sm:p-7">
         <div className="w-full max-w-[380px] mx-auto space-y-5">
           {/* Primary OAuth Buttons: Apple + Google */}
           <div className="space-y-2.5">
@@ -462,17 +492,6 @@ export const IpadNativeWelcomeScreen: React.FC<IpadNativeWelcomeScreenProps> = (
               </button>
             </div>
 
-            {authMode === 'register' && (
-              <input
-                type="text"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="Ονοματεπώνυμο"
-                autoComplete="name"
-                className="w-full h-10 rounded-lg bg-white border border-[#dfd8cb] px-3 text-sm text-[#1b2a4a] placeholder:text-[#94a3b8] focus:outline-none focus:border-[#234978]"
-              />
-            )}
-
             <input
               type="email"
               value={email}
@@ -483,15 +502,25 @@ export const IpadNativeWelcomeScreen: React.FC<IpadNativeWelcomeScreenProps> = (
               className="w-full h-10 rounded-lg bg-white border border-[#dfd8cb] px-3 text-sm text-[#1b2a4a] placeholder:text-[#94a3b8] focus:outline-none focus:border-[#234978]"
             />
 
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Κωδικός πρόσβασης"
-              autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
-              required
-              className="w-full h-10 rounded-lg bg-white border border-[#dfd8cb] px-3 text-sm text-[#1b2a4a] placeholder:text-[#94a3b8] focus:outline-none focus:border-[#234978]"
-            />
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Κωδικός πρόσβασης"
+                autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
+                required
+                className="w-full h-10 rounded-lg bg-white border border-[#dfd8cb] pl-3 pr-10 text-sm text-[#1b2a4a] placeholder:text-[#94a3b8] focus:outline-none focus:border-[#234978]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Απόκρυψη κωδικού' : 'Εμφάνιση κωδικού'}
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-md flex items-center justify-center text-[#64748b] hover:text-[#1b2a4a] hover:bg-[#f7f5f0] transition cursor-pointer"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
 
             {authError && (
               <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700">
