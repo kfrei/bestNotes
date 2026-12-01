@@ -105,10 +105,24 @@ export function buildUserProfileFromUser(
     ? new Date(user.metadata.creationTime).toISOString()
     : nowIso;
 
+  const providerDisplayName =
+    user.providerData?.find((p) => typeof p?.displayName === 'string' && p.displayName.trim())
+      ?.displayName?.trim() || '';
+  const providerPhotoURL =
+    user.providerData?.find((p) => typeof p?.photoURL === 'string' && p.photoURL.trim())
+      ?.photoURL?.trim() || '';
+  const resolvedDisplayName =
+    (typeof user.displayName === 'string' && user.displayName.trim()) ||
+    providerDisplayName ||
+    user.email?.split('@')[0] ||
+    'Χρήστης BestNotes';
+  const resolvedPhotoURL =
+    (typeof user.photoURL === 'string' && user.photoURL.trim()) || providerPhotoURL;
+
   const profile: UserProfileStats = {
     uid,
     email: user.email || '',
-    displayName: user.displayName || user.email?.split('@')[0] || 'Χρήστης BestNotes',
+    displayName: resolvedDisplayName,
     createdAt,
     lastSeenAt: nowIso,
     notebooksCount: Number(notebooks.length) || 0,
@@ -119,8 +133,8 @@ export function buildUserProfileFromUser(
     updatedAt: nowIso,
   };
 
-  if (user.photoURL && typeof user.photoURL === 'string') {
-    profile.photoURL = user.photoURL;
+  if (resolvedPhotoURL) {
+    profile.photoURL = resolvedPhotoURL;
   }
 
   return profile;

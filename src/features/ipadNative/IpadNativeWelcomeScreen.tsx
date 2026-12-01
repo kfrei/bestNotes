@@ -2,14 +2,102 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Eye, EyeOff, Loader2 } from 'lucide-react';
 import {
   auth,
+  db,
+  doc,
+  setDoc,
   googleProvider,
   appleProvider,
   GoogleAuthProvider,
+  getAdditionalUserInfo,
+  updateProfile,
   signInWithPopup,
   signInWithRedirect,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  type UserCredential,
 } from '../../firebase';
+
+/**
+ * Automatically pulls full name (`displayName`) and avatar photo (`photoURL`)
+ * from Google / Apple OAuth sign-in results, updates the Firebase Auth user
+ * profile if missing, and merges them into `user_profiles/{uid}`.
+ */
+async function syncOAuthProfileFromResult(result: UserCredential): Promise<void> {
+  const user = result?.user;
+  if (!user) return;
+  try {
+    const info = getAdditionalUserInfo(result);
+    const rawProfile = (info?.profile || {}) as Record<string, any>;
+
+    const profileFullName = (() => {
+      if (typeof rawProfile.name === 'string' && rawProfile.name.trim()) {
+        return rawProfile.name.trim();
+      }
+      if (rawProfile.name && typeof rawProfile.name === 'object') {
+        const composed = [rawProfile.name.firstName, rawProfile.name.lastName]
+          .filter((v) => typeof v === 'string' && v.trim())
+          .join(' ')
+          .trim();
+        if (composed) return composed;
+      }
+      const givenFamily = [
+        rawProfile.given_name || rawProfile.firstName,
+        rawProfile.family_name || rawProfile.lastName,
+      ]
+        .filter((v) => typeof v === 'string' && v.trim())
+        .join(' ')
+        .trim();
+      return givenFamily;
+    })();
+
+    const providerName =
+      user.providerData?.find((p) => typeof p?.displayName === 'string' && p.displayName.trim())
+        ?.displayName?.trim() || '';
+    const resolvedName =
+      (typeof user.displayName === 'string' && user.displayName.trim()) ||
+      profileFullName ||
+      providerName ||
+      '';
+
+    const profilePic =
+      (typeof rawProfile.picture === 'string' && rawProfile.picture.trim()) ||
+      (typeof rawProfile.photoURL === 'string' && rawProfile.photoURL.trim()) ||
+      '';
+    const providerPhoto =
+      user.providerData?.find((p) => typeof p?.photoURL === 'string' && p.photoURL.trim())
+        ?.photoURL?.trim() || '';
+    const resolvedPhoto =
+      (typeof user.photoURL === 'string' && user.photoURL.trim()) ||
+      profilePic ||
+      providerPhoto ||
+      '';
+
+    const needsAuthUpdate =
+      (Boolean(resolvedName) && user.displayName !== resolvedName) ||
+      (Boolean(resolvedPhoto) && user.photoURL !== resolvedPhoto);
+
+    if (needsAuthUpdate) {
+      await updateProfile(user, {
+        ...(resolvedName ? { displayName: resolvedName } : {}),
+        ...(resolvedPhoto ? { photoURL: resolvedPhoto } : {}),
+      });
+    }
+
+    const nowIso = new Date().toISOString();
+    const payload: Record<string, string> = {
+      uid: user.uid,
+      email: user.email || '',
+      updatedAt: nowIso,
+      lastSeenAt: nowIso,
+    };
+    if (resolvedName) payload.displayName = resolvedName;
+    if (resolvedPhoto) payload.photoURL = resolvedPhoto;
+
+    await setDoc(doc(db, 'user_profiles', user.uid), payload, { merge: true });
+  } catch {
+    // Non-blocking best-effort profile sync
+  }
+}
 
 interface ShowcaseClip {
   id: string;
@@ -255,6 +343,7 @@ export const IpadNativeWelcomeScreen: React.FC<IpadNativeWelcomeScreenProps> = (
     setBusyProvider('google');
     try {
       const result = await signInWithPopup(auth, googleProvider);
+      await syncOAuthProfileFromResult(result);
       const cred = GoogleAuthProvider.credentialFromResult(result);
       musicCtrlRef.current?.stop();
       onGoogleLoginSuccess?.(cred?.accessToken, result.user?.email || undefined);
@@ -280,7 +369,8 @@ export const IpadNativeWelcomeScreen: React.FC<IpadNativeWelcomeScreenProps> = (
     setAuthError(null);
     setBusyProvider('apple');
     try {
-      await signInWithPopup(auth, appleProvider);
+      const result = await signInWithPopup(auth, appleProvider);
+      await syncOAuthProfileFromResult(result);
       musicCtrlRef.current?.stop();
       onEnterApp();
     } catch (err: any) {
