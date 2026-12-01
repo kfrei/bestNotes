@@ -1,6 +1,6 @@
 type DriveSyncedRecordEntry = { driveFileId?: string; syncedAt?: string; [key: string]: any };
 import type React from "react";
-import { CUSTOM_FOLDERS_STORAGE_KEY, clearAllNotebookSyncCaches, clearNotebookWrittenChunksCache, getNotebookContentScore, isShowcaseNotebook, recordRemoteNotebookChunkCount, saveCustomFoldersToLocalAndIdb, saveNotebooksToIndexedDB, saveNotebooksToLocalAndIdb, saveUserEditedSessionIds, serializeNotebookForFirestore, sessionDeletedNotebookIds } from "./";
+import { CUSTOM_FOLDERS_STORAGE_KEY, clearAllNotebookSyncCaches, clearNotebookWrittenChunksCache, getNotebookContentScore, hasNotebookCloudDirtyPages, isShowcaseNotebook, recordRemoteNotebookChunkCount, saveCustomFoldersToLocalAndIdb, saveNotebooksToIndexedDB, saveNotebooksToLocalAndIdb, saveUserEditedSessionIds, serializeNotebookForFirestore, sessionDeletedNotebookIds } from "./";
 import { CustomFolderMeta, Notebook } from "../../types/note";
 import { loadFirebase } from "../firebaseLazy";
 
@@ -29,6 +29,7 @@ export function runCloudFirestoreSyncEffect(ctx: runCloudFirestoreSyncEffectCtx)
     hasReceivedCloudFoldersRef,
     inFlightSavesMapRef,
     isActivelyErasingRef,
+    isDrawingRef,
     lastPushedDriveSyncJsonRef,
     lastSeenRemoteJsonMapRef,
     lastSyncedJsonMapRef,
@@ -787,13 +788,20 @@ export function runCloudFirestoreSyncEffect(ctx: runCloudFirestoreSyncEffectCtx)
 
             if (!rem.nb || !rem.dataJson) continue;
 
-            // If this device is actively uploading a newer version OR actively erasing strokes on this notebook right now, never overwrite with an intermediate snapshot!
+            // Never overwrite the local notebook while:
+            // 1) this device has an in-flight save or unsynced local dirty pages for it,
+            // 2) the stylus/mouse is actively drawing or erasing on the active notebook, or
+            // 3) the snapshot is a self-echo from THIS SAME device and we already hold localNb in memory!
             if (
               (inFlightSavesMapRef.current.get(id) || 0) > 0 ||
-              (isActivelyErasingRef.current &&
-                eraserDidModifyRef.current &&
+              (localNb && hasNotebookCloudDirtyPages(id)) ||
+              (localNb && rem.deviceId && rem.deviceId === deviceIdRef.current) ||
+              ((isDrawingRef?.current || (isActivelyErasingRef.current && eraserDidModifyRef.current)) &&
                 id === activeNotebookLiveRef.current.id)
             ) {
+              if (localNb && rem.deviceId && rem.deviceId === deviceIdRef.current && !hasNotebookCloudDirtyPages(id)) {
+                lastSeenRemoteJsonMapRef.current.set(id, rem.dataJson);
+              }
               continue;
             }
 
