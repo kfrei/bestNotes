@@ -52,6 +52,9 @@ export interface UseLiveTvSenderAndProjectorParams {
   heatStopwatchWidth: number;
   heatStopwatchLiveMsRef: React.MutableRefObject<number>;
   heatSimSpeed: 1 | 2 | 5;
+  forceSimAnim: any;
+  atomReactionAnim: any;
+  heatSimRunning: boolean;
   isDrawingRef: React.MutableRefObject<boolean>;
   lastEraserPtRef: React.MutableRefObject<any>;
   liveTvSenderRef: React.MutableRefObject<LiveTvSenderEngine | null>;
@@ -106,6 +109,9 @@ export function useLiveTvSenderAndProjectorEffects(params: UseLiveTvSenderAndPro
     heatStopwatchWidth,
     heatStopwatchLiveMsRef,
     heatSimSpeed,
+    forceSimAnim,
+    atomReactionAnim,
+    heatSimRunning,
     isDrawingRef,
     lastEraserPtRef,
     liveTvSenderRef,
@@ -121,13 +127,12 @@ export function useLiveTvSenderAndProjectorEffects(params: UseLiveTvSenderAndPro
     latestHdmiPayloadRef,
   } = params;
 
-  // BroadcastChannel + Native iPadOS HDMI sync when local receiver is open
+  // BroadcastChannel sync when local clean-projector tab is open (Native iPadOS HDMI uses LiveTvSenderEngine below)
   useEffect(() => {
     if (isCleanProjectorMode || !hasHdmiReceiverRef.current) return;
-    if (hdmiChannelRef.current) {
+    if (hdmiChannelRef.current && !(window as any).__bnNativeHdmiConnected) {
       hdmiChannelRef.current.postMessage(latestHdmiPayloadRef.current);
     }
-    (window as any).__bnNativeHdmiSend?.(latestHdmiPayloadRef.current);
   }, [
     isCleanProjectorMode,
     activeNotebook,
@@ -180,7 +185,10 @@ export function useLiveTvSenderAndProjectorEffects(params: UseLiveTvSenderAndPro
       liveTvSenderRef.current = sender;
       setSenderReadyTick((t) => t + 1);
     });
-    const onHdmiReady = () => setSenderReadyTick((t) => t + 1);
+    const onHdmiReady = () => {
+      void import('../../utils/liveTvSync').then((m) => m.resetNativeHdmiBlobCache());
+      setSenderReadyTick((t) => t + 1);
+    };
     window.addEventListener('explainboards:hdmi-ready', onHdmiReady);
     return () => {
       cancelled = true;
@@ -374,6 +382,9 @@ export function useLiveTvSenderAndProjectorEffects(params: UseLiveTvSenderAndPro
         speedMultiplier: heatSimSpeed,
         senderViewport,
       },
+      forceSimAnim,
+      atomReactionAnim,
+      heatSimRunning,
     });
   }, [
     isLiveTvBroadcasting,
@@ -402,6 +413,9 @@ export function useLiveTvSenderAndProjectorEffects(params: UseLiveTvSenderAndPro
     heatStopwatchWidth,
     heatStopwatchLiveMsRef,
     heatSimSpeed,
+    forceSimAnim,
+    atomReactionAnim,
+    heatSimRunning,
     draggingSpringMassRef,
     liveTvSenderRef,
     senderReadyTick,

@@ -67,6 +67,9 @@ export interface LiveTvSimPacket {
   draggingSpringDispPx: number | null;
   pendulumStopwatch?: LiveTvStopwatchState;
   heatStopwatch?: LiveTvStopwatchState;
+  forceSimAnim?: any;
+  atomReactionAnim?: any;
+  heatSimRunning?: boolean;
   ts: number;
 }
 
@@ -112,12 +115,78 @@ const RTC_CONFIG: RTCConfiguration = {
 const CHUNK_SIZE = 16000;
 
 const NATIVE_HDMI_HIGH_FREQ_MIN_MS = 33; // ~30fps cap for vp/ink IPC so AirServer/HDMI never starves 120Hz Apple Pencil
+const NATIVE_HDMI_PAGES_MIN_MS = 95; // ~10fps cap for full pages during rapid box/text dragging (instant trailing flush)
+const HDMI_CACHED_BLOB_SENTINEL = '__EB_HDMI_CACHED__';
+const sentNativeHdmiBlobs = new Map<string, string>();
 let lastNativeHdmiVpMs = 0;
 let pendingNativeHdmiVp: LiveTvViewportPacket | null = null;
 let pendingNativeHdmiVpTimer: number | null = null;
 let lastNativeHdmiInkMs = 0;
 let pendingNativeHdmiInk: LiveTvInkPacket | null = null;
 let pendingNativeHdmiInkTimer: number | null = null;
+let lastNativeHdmiPagesMs = 0;
+let pendingNativeHdmiPages: LiveTvPagesPacket | null = null;
+let pendingNativeHdmiPagesTimer: number | null = null;
+
+export function resetNativeHdmiBlobCache(): void {
+  sentNativeHdmiBlobs.clear();
+}
+
+function dedupePagesBlobsForNativeHdmi(packet: LiveTvPagesPacket): LiveTvPagesPacket {
+  let anyReplaced = false;
+  const nextPages = packet.pages.map((p) => {
+    let pageChanged = false;
+    let nextBg = p.backgroundDataUrl;
+    if (nextBg && nextBg.length > 2000) {
+      const key = `bg:${p.id}`;
+      const sig = `${nextBg.length}:${nextBg.slice(0, 32)}:${nextBg.slice(-16)}`;
+      if (sentNativeHdmiBlobs.get(key) === sig) {
+        nextBg = HDMI_CACHED_BLOB_SENTINEL;
+        pageChanged = true;
+      } else {
+        sentNativeHdmiBlobs.set(key, sig);
+      }
+    }
+    let nextImgs = p.images;
+    if (p.images && p.images.length > 0) {
+      let imgsChanged = false;
+      const mappedImgs = p.images.map((im) => {
+        let imChanged = false;
+        let nextDataUrl = im.dataUrl;
+        let nextOrigUrl = im.originalDataUrl;
+        if (nextDataUrl && nextDataUrl.length > 2000) {
+          const key = `img:${im.id}`;
+          const sig = `${nextDataUrl.length}:${nextDataUrl.slice(0, 32)}:${nextDataUrl.slice(-16)}`;
+          if (sentNativeHdmiBlobs.get(key) === sig) {
+            nextDataUrl = HDMI_CACHED_BLOB_SENTINEL;
+            imChanged = true;
+          } else {
+            sentNativeHdmiBlobs.set(key, sig);
+          }
+        }
+        if (nextOrigUrl && nextOrigUrl.length > 2000) {
+          nextOrigUrl = undefined;
+          imChanged = true;
+        }
+        if (imChanged) {
+          imgsChanged = true;
+          return { ...im, dataUrl: nextDataUrl, originalDataUrl: nextOrigUrl };
+        }
+        return im;
+      });
+      if (imgsChanged) {
+        nextImgs = mappedImgs;
+        pageChanged = true;
+      }
+    }
+    if (pageChanged) {
+      anyReplaced = true;
+      return { ...p, backgroundDataUrl: nextBg, images: nextImgs };
+    }
+    return p;
+  });
+  return anyReplaced ? { ...packet, pages: nextPages } : packet;
+}
 
 function postNativeHdmiNow(packet: LiveTvPacket): boolean {
   const w = typeof window !== 'undefined' ? (window as any) : null;
@@ -190,6 +259,34 @@ function sendNativeHdmiPacket(packet: LiveTvPacket): boolean {
           const pkt = pendingNativeHdmiInk;
           pendingNativeHdmiInk = null;
           postNativeHdmiNow(pkt);
+        }
+      }, wait);
+    }
+    return onlyNative;
+  }
+
+  // Coalesce rapid `pages` pushes (e.g. 60fps box/text dragging) to ~10fps + deduplicate heavy base64 images
+  if (packet.t === 'pages') {
+    const now = performance.now();
+    if (now - lastNativeHdmiPagesMs >= NATIVE_HDMI_PAGES_MIN_MS) {
+      lastNativeHdmiPagesMs = now;
+      pendingNativeHdmiPages = null;
+      if (pendingNativeHdmiPagesTimer !== null) {
+        window.clearTimeout(pendingNativeHdmiPagesTimer);
+        pendingNativeHdmiPagesTimer = null;
+      }
+      return postNativeHdmiNow(dedupePagesBlobsForNativeHdmi(packet));
+    }
+    pendingNativeHdmiPages = packet;
+    if (pendingNativeHdmiPagesTimer === null) {
+      const wait = Math.max(16, NATIVE_HDMI_PAGES_MIN_MS - (now - lastNativeHdmiPagesMs));
+      pendingNativeHdmiPagesTimer = window.setTimeout(() => {
+        pendingNativeHdmiPagesTimer = null;
+        if (pendingNativeHdmiPages) {
+          lastNativeHdmiPagesMs = performance.now();
+          const pkt = pendingNativeHdmiPages;
+          pendingNativeHdmiPages = null;
+          postNativeHdmiNow(dedupePagesBlobsForNativeHdmi(pkt));
         }
       }, wait);
     }

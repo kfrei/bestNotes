@@ -53,6 +53,10 @@ export function runLiveTvReceiverEffect(ctx: runLiveTvReceiverEffectCtx): void |
     setHeatStopwatchPos,
     setHeatStopwatchWidth,
     setHeatSimSpeed,
+    setForceSimAnim,
+    setAtomReactionAnim,
+    heatSimLiveRef,
+    wakeSimCanvas,
     tvHasReceivedViewportRef,
     tvLastVpPacketRef,
     tvTargetTransformRef,
@@ -112,6 +116,8 @@ export function runLiveTvReceiverEffect(ctx: runLiveTvReceiverEffectCtx): void |
 
     let cancelledRx = false;
     let receiver: LiveTvReceiverEngine | null = null;
+    const rxBlobCache = new Map<string, string>();
+    const HDMI_CACHED_BLOB_SENTINEL = '__EB_HDMI_CACHED__';
     void import('../../utils/liveTvSync').then(({ LiveTvReceiverEngine: ReceiverCtor }) => {
       if (cancelledRx) return;
       receiver = new ReceiverCtor(
@@ -119,13 +125,33 @@ export function runLiveTvReceiverEffect(ctx: runLiveTvReceiverEffectCtx): void |
         (packet: any, via: any) => {
         if (packet.t === 'pages') {
           const nbId = packet.notebookId || 'nb-tv-live';
+          const hydratedPages = (packet.pages || []).map((p: any) => {
+            let nextBg = p.backgroundDataUrl;
+            const bgKey = `bg:${p.id}`;
+            if (nextBg === HDMI_CACHED_BLOB_SENTINEL) {
+              nextBg = rxBlobCache.get(bgKey);
+            } else if (typeof nextBg === 'string' && nextBg.length > 2000) {
+              rxBlobCache.set(bgKey, nextBg);
+            }
+            const nextImgs = (p.images || []).map((im: any) => {
+              const imgKey = `img:${im.id}`;
+              if (im.dataUrl === HDMI_CACHED_BLOB_SENTINEL) {
+                return { ...im, dataUrl: rxBlobCache.get(imgKey) || '' };
+              }
+              if (typeof im.dataUrl === 'string' && im.dataUrl.length > 2000) {
+                rxBlobCache.set(imgKey, im.dataUrl);
+              }
+              return im;
+            });
+            return { ...p, backgroundDataUrl: nextBg, images: nextImgs };
+          });
           const tvNb: Notebook = {
             id: nbId,
             title: packet.notebookTitle || 'Live 16:9',
             folder: '',
             coverColor: '#1b2a4a',
             updatedAt: new Date().toISOString(),
-            pages: packet.pages,
+            pages: hydratedPages,
           };
           setNotebooks([tvNb]);
           setOpenNotebookIds([nbId]);
@@ -137,6 +163,7 @@ export function runLiveTvReceiverEffect(ctx: runLiveTvReceiverEffectCtx): void |
           setViewMode('editor');
           window.requestAnimationFrame(() => {
             renderStaticSceneRef.current();
+            wakeSimCanvas?.();
           });
         } else if (packet.t === 'stroke-add' && packet.stroke && packet.pageId) {
           setNotebooks((prev) =>
@@ -221,6 +248,23 @@ export function runLiveTvReceiverEffect(ctx: runLiveTvReceiverEffectCtx): void |
               setHeatStopwatchPos?.({ x: mapped.x, y: mapped.y });
             }
           }
+
+          if ('forceSimAnim' in packet && setForceSimAnim) {
+            setForceSimAnim(packet.forceSimAnim ?? null);
+          }
+          if ('atomReactionAnim' in packet && setAtomReactionAnim) {
+            setAtomReactionAnim(packet.atomReactionAnim ?? null);
+          }
+          if (typeof packet.heatSimRunning === 'boolean' && heatSimLiveRef?.current) {
+            if (packet.heatSimRunning && !heatSimLiveRef.current.activeHeatSim?.isRunning) {
+              heatSimLiveRef.current.startHeatingAndSim?.();
+            } else if (!packet.heatSimRunning && heatSimLiveRef.current.activeHeatSim?.isRunning) {
+              heatSimLiveRef.current.pauseHeatingAndSim?.();
+            }
+          }
+          window.requestAnimationFrame(() => {
+            wakeSimCanvas?.();
+          });
         } else if (packet.t === 'erase') {
           const c = activeCanvasRef.current;
           const ctx = activeCtxRef.current;
