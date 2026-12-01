@@ -40,6 +40,19 @@ export function runLiveTvReceiverEffect(ctx: runLiveTvReceiverEffectCtx): void |
     setSimSpeedMultiplier,
     setViewMode,
     springSimElapsedRef,
+    pendulumStopwatchAccumMsRef,
+    heatStopwatchLiveMsRef,
+    setShowPendulumStopwatch,
+    setPendulumStopwatchRunning,
+    setPendulumStopwatchElapsedMs,
+    setPendulumStopwatchPos,
+    setPendulumStopwatchWidth,
+    setShowHeatStopwatch,
+    setHeatStopwatchRunning,
+    setHeatStopwatchElapsedMs,
+    setHeatStopwatchPos,
+    setHeatStopwatchWidth,
+    setHeatSimSpeed,
     tvHasReceivedViewportRef,
     tvLastVpPacketRef,
     tvTargetTransformRef,
@@ -136,6 +149,61 @@ export function runLiveTvReceiverEffect(ctx: runLiveTvReceiverEffectCtx): void |
           setIsSpringSimulating(packet.isSpringSimulating);
           setIsSpringPaused(packet.isSpringPaused);
           springSimElapsedRef.current = packet.springElapsedSec;
+
+          const mapStopwatchRect = (sw: {
+            pos: { x: number; y: number };
+            width: number;
+            senderViewport?: { w: number; h: number };
+          }) => {
+            const rxW = window.innerWidth || 1920;
+            const rxH = window.innerHeight || 1080;
+            const srcW = Math.max(320, sw.senderViewport?.w || rxW);
+            const srcH = Math.max(240, sw.senderViewport?.h || rxH);
+            const uniformScale = Math.min(rxW / srcW, rxH / srcH);
+            const mappedW = Math.max(220, Math.min(600, Math.round(sw.width * uniformScale)));
+            const mappedX = Math.max(
+              12,
+              Math.min(rxW - mappedW - 12, Math.round((sw.pos.x / srcW) * rxW))
+            );
+            const mappedY = Math.max(
+              12,
+              Math.min(rxH - 140, Math.round((sw.pos.y / srcH) * rxH))
+            );
+            return { x: mappedX, y: mappedY, width: mappedW };
+          };
+
+          if (packet.pendulumStopwatch && setShowPendulumStopwatch) {
+            const sw = packet.pendulumStopwatch;
+            setShowPendulumStopwatch(Boolean(sw.show));
+            setPendulumStopwatchRunning?.(Boolean(sw.running));
+            if (pendulumStopwatchAccumMsRef) {
+              pendulumStopwatchAccumMsRef.current = sw.elapsedMs || 0;
+            }
+            setPendulumStopwatchElapsedMs?.(sw.elapsedMs || 0);
+            if (sw.pos && typeof sw.width === 'number') {
+              const mapped = mapStopwatchRect(sw);
+              setPendulumStopwatchWidth?.(mapped.width);
+              setPendulumStopwatchPos?.({ x: mapped.x, y: mapped.y });
+            }
+          }
+
+          if (packet.heatStopwatch && setShowHeatStopwatch) {
+            const sw = packet.heatStopwatch;
+            setShowHeatStopwatch(Boolean(sw.show));
+            setHeatStopwatchRunning?.(Boolean(sw.running));
+            if (heatStopwatchLiveMsRef) {
+              heatStopwatchLiveMsRef.current = sw.elapsedMs || 0;
+            }
+            setHeatStopwatchElapsedMs?.(sw.elapsedMs || 0);
+            if (sw.speedMultiplier) {
+              setHeatSimSpeed?.(sw.speedMultiplier);
+            }
+            if (sw.pos && typeof sw.width === 'number') {
+              const mapped = mapStopwatchRect(sw);
+              setHeatStopwatchWidth?.(mapped.width);
+              setHeatStopwatchPos?.({ x: mapped.x, y: mapped.y });
+            }
+          }
         } else if (packet.t === 'erase') {
           const c = activeCanvasRef.current;
           const ctx = activeCtxRef.current;

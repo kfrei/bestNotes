@@ -6901,6 +6901,19 @@ export default function App() {
     isSpringPaused,
     springSimElapsedRef,
     draggingSpringMassRef,
+    showPendulumStopwatch,
+    pendulumStopwatchRunning,
+    pendulumStopwatchElapsedMs,
+    pendulumStopwatchPos,
+    pendulumStopwatchWidth,
+    pendulumStopwatchAccumMsRef,
+    showHeatStopwatch,
+    heatStopwatchRunning,
+    heatStopwatchElapsedMs,
+    heatStopwatchPos,
+    heatStopwatchWidth,
+    heatStopwatchLiveMsRef,
+    heatSimSpeed,
     isDrawingRef,
     lastEraserPtRef,
     liveTvSenderRef,
@@ -6936,7 +6949,25 @@ export default function App() {
   });
 
   // Receiver Engine on the 16:9 Interactive Board (No Login Required!)
-  useEffect(() => runLiveTvReceiverEffect({ activeCanvasRef, activeCtxRef, activeDrawingPageIndexRef, clearGlobalLaserCanvas, currentStrokePtsRef, drawStrokeOnContext, isTvReceiverMode, laserStrokesRef, liveTvReceiverRef, pageWidth, panRef, paperTransformElRef, renderLaserOverlay, renderStaticSceneRef, setActiveNotebookId, setActivePageIndex, setIsSimulating, setIsSpringPaused, setIsSpringSimulating, setLiveTvRxMode, setNotebooks, setOpenNotebookIds, setSimCircuitSwitchClosed, setSimFlowDirection, setSimParticleStyle, setSimShowDarkWireTrack, setSimShowElectrons, setSimSpeedMultiplier, setViewMode, springSimElapsedRef, tvHasReceivedViewportRef, tvLastVpPacketRef, tvTargetTransformRef, tvTransformRafRef, workspaceRef, zoomRef, CANVAS_DPR }), [isTvReceiverMode, pageWidth]);
+  useEffect(() => runLiveTvReceiverEffect({ activeCanvasRef, activeCtxRef, activeDrawingPageIndexRef, clearGlobalLaserCanvas, currentStrokePtsRef, drawStrokeOnContext, heatStopwatchLiveMsRef, isTvReceiverMode, laserStrokesRef, liveTvReceiverRef, pageWidth, panRef, paperTransformElRef, pendulumStopwatchAccumMsRef, renderLaserOverlay, renderStaticSceneRef, setActiveNotebookId, setActivePageIndex, setHeatSimSpeed, setHeatStopwatchElapsedMs, setHeatStopwatchPos, setHeatStopwatchRunning, setHeatStopwatchWidth, setIsSimulating, setIsSpringPaused, setIsSpringSimulating, setLiveTvRxMode, setNotebooks, setOpenNotebookIds, setPendulumStopwatchElapsedMs, setPendulumStopwatchPos, setPendulumStopwatchRunning, setPendulumStopwatchWidth, setShowHeatStopwatch, setShowPendulumStopwatch, setSimCircuitSwitchClosed, setSimFlowDirection, setSimParticleStyle, setSimShowDarkWireTrack, setSimShowElectrons, setSimSpeedMultiplier, setViewMode, springSimElapsedRef, tvHasReceivedViewportRef, tvLastVpPacketRef, tvTargetTransformRef, tvTransformRafRef, workspaceRef, zoomRef, CANVAS_DPR }), [isTvReceiverMode, pageWidth]);
+
+  // Smooth local 60fps ticker for mirrored Heat stopwatch on HDMI / Live TV 16:9 receiver
+  useEffect(() => {
+    if (!isTvReceiverMode || !heatStopwatchRunning || viewMode !== 'editor') return;
+    let animId: number;
+    let lastTime = performance.now();
+    const loop = (now: number) => {
+      const delta = Math.min(100, Math.max(0, now - lastTime));
+      lastTime = now;
+      heatStopwatchLiveMsRef.current += delta * heatSimSpeed;
+      animId = requestAnimationFrame(loop);
+    };
+    animId = requestAnimationFrame(loop);
+    return () => {
+      setHeatStopwatchElapsedMs(heatStopwatchLiveMsRef.current);
+      cancelAnimationFrame(animId);
+    };
+  }, [isTvReceiverMode, heatStopwatchRunning, heatSimSpeed, viewMode]);
 
   const {
     computeHoverAddNodePoint,

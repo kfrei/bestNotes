@@ -263,6 +263,7 @@ export const EditorFloatingPanelsHost: React.FC<EditorFloatingPanelsHostProps> =
       {showPendulumStopwatch && (
         <StopwatchWidget
           key="stopwatch-pendulum"
+          readOnly={isTvReceiverMode}
           pos={pendulumStopwatchPos}
           width={pendulumStopwatchWidth}
           running={pendulumStopwatchRunning}
@@ -300,6 +301,7 @@ export const EditorFloatingPanelsHost: React.FC<EditorFloatingPanelsHostProps> =
       {showHeatStopwatch && (
         <StopwatchWidget
           key="stopwatch-heat"
+          readOnly={isTvReceiverMode}
           pos={heatStopwatchPos}
           width={heatStopwatchWidth}
           running={heatStopwatchRunning}
