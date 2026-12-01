@@ -40,6 +40,7 @@ export function runLiveTvReceiverEffect(ctx: runLiveTvReceiverEffectCtx): void |
     setSimSpeedMultiplier,
     setViewMode,
     springSimElapsedRef,
+    pendulumPhysRef,
     pendulumStopwatchAccumMsRef,
     heatStopwatchLiveMsRef,
     setShowPendulumStopwatch,
@@ -244,6 +245,10 @@ export function runLiveTvReceiverEffect(ctx: runLiveTvReceiverEffectCtx): void |
               pendulumStopwatchAccumMsRef.current = sw.elapsedMs || 0;
             }
             setPendulumStopwatchElapsedMs?.(sw.elapsedMs || 0);
+            if (!sw.running && (sw.elapsedMs || 0) === 0 && pendulumPhysRef?.current) {
+              // Reset pendulum physics state on receiver when teacher presses Reset on iPad
+              pendulumPhysRef.current = {};
+            }
             if (sw.pos && typeof sw.width === 'number') {
               const mapped = mapStopwatchRect(sw);
               setPendulumStopwatchWidth?.(mapped.width);
