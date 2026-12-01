@@ -113,8 +113,8 @@ const SHOWCASE_CLIPS: ShowcaseClip[] = [
   {
     id: 'kn-full',
     slug: 'kyklos-nerou',
-    startSec: 0,
-    durationMs: 86500,
+    startSec: 10,
+    durationMs: 76500,
     badge: 'Εργαλεία',
     title: 'Κύκλος Νερού',
     subtitle: '',
