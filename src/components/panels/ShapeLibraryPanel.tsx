@@ -1279,7 +1279,7 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                     );
                   }
                 }}
-                className="overflow-y-auto pr-1 grid grid-cols-2 gap-2 flex-1 min-h-0"
+                className="overflow-y-auto pr-1 grid grid-cols-2 gap-2 content-start auto-rows-max flex-1 min-h-0"
               >
                 {visibleEduCatalog.map((item) => (
                   <div
@@ -1755,7 +1755,7 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                     );
                   }
                 }}
-                className="overflow-y-auto pr-1 grid grid-cols-3 gap-2 flex-1 min-h-0"
+                className="overflow-y-auto pr-1 grid grid-cols-3 gap-2 content-start auto-rows-max flex-1 min-h-0"
               >
                 {visibleStickers.map((stItem) => {
                   const svgUrl = getIconifySvgUrl(
@@ -2066,7 +2066,7 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
 
             <div
               style={{ WebkitOverflowScrolling: 'touch' }}
-              className="flex-1 min-h-0 overflow-y-auto pr-1 grid grid-cols-2 gap-2.5"
+              className="flex-1 min-h-0 overflow-y-auto pr-1 grid grid-cols-2 gap-2.5 content-start auto-rows-max"
             >
               {filteredCustom.map((item) => {
                 const isBeingEdited = editingLibItemId === item.id;
