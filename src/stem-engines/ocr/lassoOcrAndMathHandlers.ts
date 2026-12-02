@@ -2338,7 +2338,7 @@ export function createHandleAddSelectedToShapeLibrary(fnCtx: createHandleAddSele
       setEditingLibItemId(newItem.id);
       setEditingLibTitle(newItem.title);
       setEditingLibTagsInput('');
-      showToast('⭐ Αποθηκεύτηκε στα «Στοιχεία μου» — σύρε το παντού με Drag & Drop!');
+      showToast('⭐ Αποθηκεύτηκε στα «Αγαπημένα» — σύρε το παντού με Drag & Drop!');
       return;
     }
 
@@ -2448,7 +2448,7 @@ export function createHandleAddSelectedToShapeLibrary(fnCtx: createHandleAddSele
     setEditingLibItemId(newItem.id);
     setEditingLibTitle(newItem.title);
     setEditingLibTagsInput('');
-    showToast('⭐ Αποθηκεύτηκε στα «Στοιχεία μου» — σύρε το παντού με Drag & Drop!');
+    showToast('⭐ Αποθηκεύτηκε στα «Αγαπημένα» — σύρε το παντού με Drag & Drop!');
   };
 
   return handleAddSelectedToShapeLibrary;

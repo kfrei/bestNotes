@@ -50,7 +50,7 @@ interface TipDef {
 const TIP_DEFS: Record<RichTipId, TipDef> = {
   'mirror-h': { title: 'Οριζόντιο Mirror', subtitle: 'Κατοπτρισμός Αριστερά ↔ Δεξιά' },
   'mirror-v': { title: 'Κατακόρυφο Mirror', subtitle: 'Κατοπτρισμός Πάνω ↕ Κάτω' },
-  'add-library': { title: '+Βιβλιοθήκη', subtitle: 'Αποθήκευση στα «Δικά μου» σχήματα' },
+  'add-library': { title: '+Αγαπημένα', subtitle: 'Αποθήκευση στα «Αγαπημένα» σχήματα' },
   'extrude-3d': { title: '2D → 3D Μετατροπή', subtitle: 'Εξώθηση επιπέδου σχήματος σε 3D (π.χ. Κύλινδρος, Κύβος)' },
   'z-back': { title: 'Τέρμα Πίσω', subtitle: 'Μεταφορά πίσω από όλα τα αντικείμενα' },
   'z-down': { title: 'Πίσω (-1)', subtitle: 'Κατέβασμα κατά ένα επίπεδο' },

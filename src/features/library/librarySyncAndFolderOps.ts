@@ -1565,8 +1565,8 @@ export function createHandleInsertFromShapeLibrary(fnCtx: createHandleInsertFrom
     }
     showToast(
       opts?.dropPoint
-        ? `📥 Τοποθετήθηκε το «${item.title}» από τα Στοιχεία μου!`
-        : `📥 Εισήχθη το «${item.title}» από τα Στοιχεία μου!`
+        ? `📥 Τοποθετήθηκε το «${item.title}» από τα Αγαπημένα!`
+        : `📥 Εισήχθη το «${item.title}» από τα Αγαπημένα!`
     );
   };
 

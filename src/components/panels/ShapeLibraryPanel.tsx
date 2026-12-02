@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Image as ImageIcon, Lasso, Search, Shapes, Tag, Trash2, X } from "lucide-react";
+import { Image as ImageIcon, Lasso, Search, Shapes, Star, Tag, Trash2, X } from "lucide-react";
 import type {
   FillStyleType,
   ImageObject,
@@ -14,6 +14,7 @@ export interface SavedLibraryItem {
   title: string;
   createdAt: string;
   thumbnailDataUrl: string;
+  sourceCatalogKey?: string;
   tags?: string[];
   strokes?: StrokeObject[];
   image?: ImageObject;
@@ -143,6 +144,81 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
   const [libVisibleCount, setLibVisibleCount] = useState<number>(36);
   const [stickerCustomColor, setStickerCustomColor] = useState<string | null>(null);
   const panelRootRef = useRef<HTMLDivElement | null>(null);
+  const pendingFavoriteKeysRef = useRef<Set<string>>(new Set());
+
+  const getStickerFavoriteKey = (stItem: StickerCatalogItem): string =>
+    `sticker:${stItem.id || stItem.iconifyId}`;
+
+  const isStickerSavedInFavorites = (
+    item: SavedLibraryItem,
+    stItem: StickerCatalogItem
+  ): boolean => {
+    const favKey = getStickerFavoriteKey(stItem);
+    if (item.sourceCatalogKey) {
+      return item.sourceCatalogKey === favKey;
+    }
+    const isPureStickerSnapshot =
+      (!item.strokes || item.strokes.length === 0) &&
+      !item.image &&
+      (!item.images || item.images.length === 0) &&
+      (!item.texts || item.texts.length === 0);
+    if (!isPureStickerSnapshot) return false;
+    return normalizeGreekText(item.title) === normalizeGreekText(stItem.title);
+  };
+
+  const toggleStickerFavorite = async (
+    e: React.MouseEvent,
+    stItem: StickerCatalogItem,
+    getIconifySvgUrl: LoadedLibraryCatalogs['stickersMod']['getIconifySvgUrl'],
+    rasterizeStickerUrlToPngDataUrl: LoadedLibraryCatalogs['stickersMod']['rasterizeStickerUrlToPngDataUrl']
+  ) => {
+    e.stopPropagation();
+    const favKey = getStickerFavoriteKey(stItem);
+    const alreadySaved = shapeLibrary.some((it) => isStickerSavedInFavorites(it, stItem));
+    if (alreadySaved) {
+      setShapeLibrary((prev) => prev.filter((it) => !isStickerSavedInFavorites(it, stItem)));
+      showToast(`☆ Αφαιρέθηκε το «${stItem.title}» από τα Αγαπημένα.`);
+      return;
+    }
+    if (pendingFavoriteKeysRef.current.has(favKey)) return;
+    pendingFavoriteKeysRef.current.add(favKey);
+    const svgUrl = getIconifySvgUrl(
+      stItem.iconifyId,
+      stItem.colorStyle,
+      strokeColor || '#1e293b',
+      stickerCustomColor,
+      stickerCustomWidth
+    );
+    try {
+      const pngDataUrl = await rasterizeStickerUrlToPngDataUrl(
+        svgUrl,
+        stItem.iconifyId,
+        stItem.colorStyle,
+        strokeColor || '#1e293b',
+        stickerCustomColor,
+        stickerCustomWidth
+      );
+      const newLibItem: SavedLibraryItem = {
+        id: `lib-stk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        sourceCatalogKey: favKey,
+        title: stItem.title,
+        createdAt: new Date().toLocaleTimeString('el-GR', {
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+        strokes: [],
+        thumbnailDataUrl: pngDataUrl,
+      };
+      setShapeLibrary((prev) =>
+        prev.some((it) => isStickerSavedInFavorites(it, stItem)) ? prev : [newLibItem, ...prev]
+      );
+      showToast(`⭐ Προστέθηκε το «${stItem.title}» στα Αγαπημένα!`);
+    } catch {
+      showToast('⚠️ Δεν ήταν δυνατή η αποθήκευση του εικονιδίου.');
+    } finally {
+      pendingFavoriteKeysRef.current.delete(favKey);
+    }
+  };
 
   /**
    * Universal 120Hz Pointer Drag-and-Drop (Mouse + Trackpad + iPad Touch + Apple Pencil)
@@ -329,11 +405,11 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
     style={
       shapeLibPos
         ? { left: `${shapeLibPos.x}px`, top: `${shapeLibPos.y}px` }
-        : { top: '146px' }
+        : { top: '116px' }
     }
     className={`fixed ${
       shapeLibPos ? '' : 'right-4 sm:right-12'
-    } z-50 w-[360px] sm:w-[465px] rounded-2xl ipados-liquid-glass bg-[#fdfbf7]/38 backdrop-blur-2xl backdrop-saturate-200 border border-white/85 shadow-[0_16px_40px_-8px_rgba(0,0,0,0.14),0_4px_16px_-2px_rgba(0,0,0,0.05),inset_0_1px_1px_rgba(255,255,255,0.95)] ring-1 ring-black/5 p-4 text-[#2c3e50] flex flex-col max-h-[78vh]`}
+    } z-50 w-[360px] sm:w-[465px] rounded-2xl ipados-liquid-glass bg-[#fdfbf7]/38 backdrop-blur-2xl backdrop-saturate-200 border border-white/85 shadow-[0_16px_40px_-8px_rgba(0,0,0,0.14),0_4px_16px_-2px_rgba(0,0,0,0.05),inset_0_1px_1px_rgba(255,255,255,0.95)] ring-1 ring-black/5 p-4 text-[#2c3e50] flex flex-col max-h-[calc(100vh-132px)]`}
   >
     {(() => {
       const skHex = (stickerCustomColor || '#1d4ed8').replace('#', '');
@@ -495,7 +571,7 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                 : 'text-[#475569] hover:text-[#234978]'
             }`}
           >
-            Στοιχεία μου ({shapeLibrary.length})
+            Αγαπημένα ({shapeLibrary.length})
           </button>
         </div>
       );
@@ -646,38 +722,12 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
           e: React.MouseEvent,
           stItem: StickerCatalogItem
         ) => {
-          e.stopPropagation();
-          const svgUrl = getIconifySvgUrl(
-            stItem.iconifyId,
-            stItem.colorStyle,
-            strokeColor || '#1e293b',
-            stickerCustomColor,
-            stickerCustomWidth
+          await toggleStickerFavorite(
+            e,
+            stItem,
+            getIconifySvgUrl,
+            rasterizeStickerUrlToPngDataUrl
           );
-          try {
-            const pngDataUrl = await rasterizeStickerUrlToPngDataUrl(
-              svgUrl,
-              stItem.iconifyId,
-              stItem.colorStyle,
-              strokeColor || '#1e293b',
-              stickerCustomColor,
-              stickerCustomWidth
-            );
-            const newLibItem: SavedLibraryItem = {
-              id: `lib-stk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-              title: stItem.title,
-              createdAt: new Date().toLocaleTimeString('el-GR', {
-                hour: '2-digit',
-                minute: '2-digit',
-              }),
-              strokes: [],
-              thumbnailDataUrl: pngDataUrl,
-            };
-            setShapeLibrary((prev) => [newLibItem, ...prev]);
-            showToast(`⭐ Αποθηκεύτηκε το «${stItem.title}» στα Δικά μου!`);
-          } catch {
-            showToast('⚠️ Δεν ήταν δυνατή η αποθήκευση του εικονιδίου.');
-          }
         };
 
         const displayedLessons = qNorm
@@ -744,7 +794,7 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                     onClick={() => setLibraryTab('custom')}
                     className="px-2 py-0.5 rounded-full bg-[#efebe3] text-[#234978] border border-[#dfd8cb] font-bold hover:bg-[#e4ded2] cursor-pointer"
                   >
-                    {matchedCustom.length} δικά μου
+                    {matchedCustom.length} αγαπημένα
                   </button>
                 )}
               </div>
@@ -772,14 +822,14 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
             ) : (
               <div
                 style={{ WebkitOverflowScrolling: 'touch' }}
-                className="overflow-y-auto pr-1 space-y-3 max-h-[52vh]"
+                className="overflow-y-auto pr-1 space-y-3 flex-1 min-h-0"
               >
                 {/* 1. Matching Custom Shapes (if any) */}
                 {matchedCustom.length > 0 && (
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <span className="text-[10.5px] font-bold text-[#234978]">
-                        Στοιχεία μου ({matchedCustom.length})
+                        Αγαπημένα ({matchedCustom.length})
                       </span>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
@@ -952,6 +1002,9 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                           stickerCustomWidth
                         );
                         const badge = styleBadgeMap[stItem.colorStyle];
+                        const isFav = shapeLibrary.some((it) =>
+                          isStickerSavedInFavorites(it, stItem)
+                        );
                         return (
                           <div
                             key={stItem.id}
@@ -962,10 +1015,23 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                             <button
                               type="button"
                               onClick={(e) => void handleSaveStickerFromAll(e, stItem)}
-                              className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-white/90 hover:bg-amber-400 text-amber-600 hover:text-white border border-amber-200 text-[9px] font-bold shadow-2xs transition cursor-pointer z-10"
-                              title="Αποθήκευση στα «⭐ Δικά μου»"
+                              aria-pressed={isFav}
+                              className={`absolute top-1.5 right-1.5 p-1 rounded-md border shadow-2xs transition cursor-pointer z-10 flex items-center justify-center ${
+                                isFav
+                                  ? 'bg-amber-50 hover:bg-amber-100 text-amber-500 border-amber-300'
+                                  : 'bg-white/90 hover:bg-amber-50 text-slate-400 hover:text-amber-500 border-slate-200/90 hover:border-amber-300'
+                              }`}
+                              title={
+                                isFav
+                                  ? 'Αφαίρεση από τα Αγαπημένα'
+                                  : 'Προσθήκη στα Αγαπημένα'
+                              }
                             >
-                              ⭐
+                              <Star
+                                className={`w-3.5 h-3.5 ${
+                                  isFav ? 'fill-amber-400 text-amber-500' : ''
+                                }`}
+                              />
                             </button>
 
                             <div
@@ -1157,7 +1223,7 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                     );
                   }
                 }}
-                className="overflow-y-auto pr-1 grid grid-cols-2 gap-2 max-h-[46vh]"
+                className="overflow-y-auto pr-1 grid grid-cols-2 gap-2 flex-1 min-h-0"
               >
                 {visibleEduCatalog.map((item) => (
                   <div
@@ -1450,38 +1516,12 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
           e: React.MouseEvent,
           stItem: StickerCatalogItem
         ) => {
-          e.stopPropagation();
-          const svgUrl = getIconifySvgUrl(
-            stItem.iconifyId,
-            stItem.colorStyle,
-            strokeColor || '#1e293b',
-            stickerCustomColor,
-            stickerCustomWidth
+          await toggleStickerFavorite(
+            e,
+            stItem,
+            getIconifySvgUrl,
+            rasterizeStickerUrlToPngDataUrl
           );
-          try {
-            const pngDataUrl = await rasterizeStickerUrlToPngDataUrl(
-              svgUrl,
-              stItem.iconifyId,
-              stItem.colorStyle,
-              strokeColor || '#1e293b',
-              stickerCustomColor,
-              stickerCustomWidth
-            );
-            const newLibItem: SavedLibraryItem = {
-              id: `lib-stk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-              title: stItem.title,
-              createdAt: new Date().toLocaleTimeString('el-GR', {
-                hour: '2-digit',
-                minute: '2-digit',
-              }),
-              strokes: [],
-              thumbnailDataUrl: pngDataUrl,
-            };
-            setShapeLibrary((prev) => [newLibItem, ...prev]);
-            showToast(`⭐ Αποθηκεύτηκε το «${stItem.title}» στα Δικά μου!`);
-          } catch {
-            showToast('⚠️ Δεν ήταν δυνατή η αποθήκευση του εικονιδίου.');
-          }
         };
 
         const compactIconCategories: { id: StickerCategory; label: string }[] = [
@@ -1659,7 +1699,7 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                     );
                   }
                 }}
-                className="overflow-y-auto pr-1 grid grid-cols-3 gap-2 max-h-[46vh]"
+                className="overflow-y-auto pr-1 grid grid-cols-3 gap-2 flex-1 min-h-0"
               >
                 {visibleStickers.map((stItem) => {
                   const svgUrl = getIconifySvgUrl(
@@ -1670,6 +1710,9 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                     stickerCustomWidth
                   );
                   const badge = styleBadgeMap[stItem.colorStyle];
+                  const isFav = shapeLibrary.some((it) =>
+                    isStickerSavedInFavorites(it, stItem)
+                  );
                   return (
                     <div
                       key={stItem.id}
@@ -1680,10 +1723,23 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                       <button
                         type="button"
                         onClick={(e) => void handleSaveStickerToMyLibrary(e, stItem)}
-                        className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-white/90 hover:bg-amber-400 text-amber-600 hover:text-white border border-amber-200 text-[9px] font-bold shadow-2xs transition cursor-pointer z-10"
-                        title="Αποθήκευση στα «⭐ Δικά μου»"
+                        aria-pressed={isFav}
+                        className={`absolute top-1.5 right-1.5 p-1 rounded-md border shadow-2xs transition cursor-pointer z-10 flex items-center justify-center ${
+                          isFav
+                            ? 'bg-amber-50 hover:bg-amber-100 text-amber-500 border-amber-300'
+                            : 'bg-white/90 hover:bg-amber-50 text-slate-400 hover:text-amber-500 border-slate-200/90 hover:border-amber-300'
+                        }`}
+                        title={
+                          isFav
+                            ? 'Αφαίρεση από τα Αγαπημένα'
+                            : 'Προσθήκη στα Αγαπημένα'
+                        }
                       >
-                        ⭐
+                        <Star
+                          className={`w-3.5 h-3.5 ${
+                            isFav ? 'fill-amber-400 text-amber-500' : ''
+                          }`}
+                        />
                       </button>
 
                       <div
@@ -1752,10 +1808,10 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
     ) : shapeLibrary.length === 0 ? (
       <div className="py-8 px-3 text-center flex flex-col items-center gap-2 bg-slate-50 rounded-xl border border-dashed border-slate-200">
         <ImageIcon className="w-7 h-7 text-[#234978]" />
-        <p className="text-xs font-semibold text-slate-600">Τα Στοιχεία μου είναι κενά</p>
+        <p className="text-xs font-semibold text-slate-600">Τα Αγαπημένα είναι κενά</p>
         <p className="text-[11px] text-slate-400 leading-relaxed">
-          Επίλεξε οποιοδήποτε σύνολο από σχήματα, μολυβιές, κείμενα ή εικόνες με το <b>Λάσο</b> και πάτα{' '}
-          <span className="text-[#234978] font-bold">«+ Στοιχεία μου»</span> για να είναι διαθέσιμο παντού με Drag &amp; Drop!
+          Πάτα το αστεράκι σε οποιοδήποτε εικονίδιο ή επίλεξε σχήματα με το <b>Λάσο</b> και πάτα{' '}
+          <span className="text-[#234978] font-bold">«+ Αγαπημένα»</span> για να είναι διαθέσιμα παντού με Drag &amp; Drop!
         </p>
       </div>
     ) : (
@@ -1937,7 +1993,7 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                 type="text"
                 value={shapeLibSearchQuery}
                 onChange={(e) => setShapeLibSearchQuery(e.target.value)}
-                placeholder="Αναζήτηση στα δικά μου (όνομα ή #tag)..."
+                placeholder="Αναζήτηση στα αγαπημένα (όνομα ή #tag)..."
                 className="w-full pl-8 pr-7 py-1.5 rounded-xl bg-[#fdfbf7] border border-[#dfd8cb] text-xs text-[#2c3e50] placeholder:text-[#a8a29e] focus:outline-none focus:border-[#234978] focus:ring-1 focus:ring-[#234978]/30"
               />
               {shapeLibSearchQuery && (
@@ -1954,7 +2010,7 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
 
             <div
               style={{ WebkitOverflowScrolling: 'touch' }}
-              className="max-h-80 overflow-y-auto pr-1 grid grid-cols-2 gap-2.5"
+              className="flex-1 min-h-0 overflow-y-auto pr-1 grid grid-cols-2 gap-2.5"
             >
               {filteredCustom.map((item) => {
                 const isBeingEdited = editingLibItemId === item.id;
