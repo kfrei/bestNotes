@@ -229,6 +229,13 @@ export function stepGravityScene(
         let nx = bestNx;
         let ny = bestNy;
 
+        // Snap imperceptible hand-drawing jitter (< ~1.8° from flat horizontal) to exact (0, -1)
+        // so vertical drops onto a flat floor bounce dead-straight on the exact same vertical line!
+        if (Math.abs(nx) < 0.032 && ny < -0.999) {
+          nx = 0;
+          ny = -1;
+        }
+
         // If hitting an open free track tip (no connected neighbor segment) while moving nearly
         // parallel to the track OR near the upper open tip of a steep wall/bowl (e.g. turning point
         // where speed -> 0), use the true flat surface normal of the segment instead of the rounded
