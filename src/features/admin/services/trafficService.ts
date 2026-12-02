@@ -19,11 +19,99 @@ export function getTodayDateString(): string {
   return `${year}-${month}-${day}`;
 }
 
+const ADMIN_DEVICE_FLAG_KEY = 'bestnotes_is_admin_device_v1';
+const ADMIN_IP_REG_TS_KEY = 'bestnotes_admin_ip_reg_ts_v1';
+const VISITOR_DEVICE_ID_KEY = 'bestnotes_anon_visitor_id_v1';
+
+export function isBotOrNonVisitorSession(): boolean {
+  if (typeof window === 'undefined') return true;
+  if (navigator.webdriver === true) return true;
+  const ua = navigator.userAgent || '';
+  if (
+    /bot|crawler|spider|headless|lighthouse|pagespeed|facebookexternalhit|whatsapp|viber|telegram|slackbot|discordbot|preview|curl|wget|python-urllib|node-fetch/i.test(
+      ua
+    )
+  ) {
+    return true;
+  }
+  const search = window.location.search || '';
+  const hash = window.location.hash || '';
+  if (/[?&]tv=/i.test(search) || /tv=/i.test(hash)) {
+    return true;
+  }
+  return false;
+}
+
+export function isAdminDeviceMarked(): boolean {
+  try {
+    return localStorage.getItem(ADMIN_DEVICE_FLAG_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function getOrCreateVisitorDeviceId(): string {
+  try {
+    const existing = localStorage.getItem(VISITOR_DEVICE_ID_KEY);
+    if (existing && existing.length >= 8) return existing;
+    const generated = `v_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
+    localStorage.setItem(VISITOR_DEVICE_ID_KEY, generated);
+    return generated;
+  } catch {
+    return `v_tmp_${Math.random().toString(36).slice(2, 12)}`;
+  }
+}
+
+/**
+ * Marks the current browser as an Admin device (2 Mac minis, 2 iPads, 1 MacBook, etc.)
+ * and refreshes its anonymized IP hash on the server so it is excluded even in Incognito!
+ */
+export async function registerAdminDeviceAndIp(): Promise<void> {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(ADMIN_DEVICE_FLAG_KEY, '1');
+    const lastTs = Number(localStorage.getItem(ADMIN_IP_REG_TS_KEY) || '0');
+    // Refresh server-side Admin IP hash at most once every 6 hours per device
+    if (Date.now() - lastTs < 6 * 60 * 60 * 1000) return;
+    const { recordUniqueVisitorCall } = await loadFirebase();
+    await recordUniqueVisitorCall({ mode: 'register_admin_ip' });
+    localStorage.setItem(ADMIN_IP_REG_TS_KEY, String(Date.now()));
+  } catch (err) {
+    console.debug('[Traffic] registerAdminDeviceAndIp skipped:', err);
+  }
+}
+
+/**
+ * Records a real unique visitor (deduplicated per day by device & anonymized IP hash on server).
+ * Automatically skips bots, Live TV receivers, Admin devices, and Admin IPs.
+ */
+export async function recordRealUniqueVisit(isGuest: boolean): Promise<void> {
+  if (typeof window === 'undefined') return;
+  if (isBotOrNonVisitorSession() || isAdminDeviceMarked()) return;
+
+  const today = getTodayDateString();
+  const dailyKey = `bestnotes_real_unique_visit_v1_${today}`;
+  try {
+    if (localStorage.getItem(dailyKey)) return;
+    const deviceId = getOrCreateVisitorDeviceId();
+    const { recordUniqueVisitorCall } = await loadFirebase();
+    await recordUniqueVisitorCall({
+      mode: 'visit',
+      deviceId,
+      isGuest,
+    });
+    localStorage.setItem(dailyKey, '1');
+  } catch (err) {
+    console.debug('[Traffic] recordRealUniqueVisit skipped:', err);
+  }
+}
+
 /**
  * Records a visitor session for today (once per browser session)
  */
 export async function recordDailyVisit(isGuest: boolean): Promise<void> {
   if (typeof window === 'undefined') return;
+  if (isBotOrNonVisitorSession() || isAdminDeviceMarked()) return;
   const today = getTodayDateString();
   const sessionKey = `bestnotes_visit_logged_${today}`;
 
@@ -174,6 +262,10 @@ export async function fetchDailyTrafficHistory(): Promise<DailyTrafficStats[]> {
         registeredFilesCreated: regFiles,
         totalFilesCreated: totalFiles,
         totalActiveSeconds: Number(data.totalActiveSeconds) || 0,
+        uniqueVisitors: Number(data.uniqueVisitors) || 0,
+        uniqueIps: Number(data.uniqueIps) || 0,
+        uniqueGuestVisitors: Number(data.uniqueGuestVisitors) || 0,
+        uniqueRegisteredVisitors: Number(data.uniqueRegisteredVisitors) || 0,
         uniqueVisitorsEstimate: Number(data.uniqueVisitorsEstimate) || 0,
         ocrTextCount: Number(data.ocrTextCount) || 0,
         ocrMathCount: Number(data.ocrMathCount) || 0,
@@ -203,6 +295,8 @@ export async function fetchDailyTrafficHistory(): Promise<DailyTrafficStats[]> {
 export function exportTrafficToCsv(traffic: DailyTrafficStats[]): void {
   const headers = [
     'Ημερομηνία',
+    'Πραγματικοί Επισκέπτες (Συσκευές)',
+    'Μοναδικές IPs (Χωρίς Admin)',
     'Συνολικές Επισκέψεις',
     'Επισκέψεις Guests',
     'Επισκέψεις Χρηστών',
@@ -214,6 +308,8 @@ export function exportTrafficToCsv(traffic: DailyTrafficStats[]): void {
 
   const rows = traffic.map((t) => [
     t.date,
+    t.uniqueVisitors || 0,
+    t.uniqueIps || 0,
     t.totalVisits,
     t.guestVisits,
     t.registeredVisits,

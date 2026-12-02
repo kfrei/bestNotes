@@ -426,6 +426,19 @@ export async function fetchAdminFirebaseUsageStats(
   return res.data;
 }
 
+export async function recordUniqueVisitorCall(payload: {
+  mode?: 'visit' | 'register_admin_ip';
+  deviceId?: string;
+  isGuest?: boolean;
+}): Promise<{ status: string; isNewDevice?: boolean; isNewIp?: boolean }> {
+  const fn = httpsCallable<
+    { mode?: 'visit' | 'register_admin_ip'; deviceId?: string; isGuest?: boolean },
+    { status: string; isNewDevice?: boolean; isNewIp?: boolean }
+  >(cloudFunctions, 'recordUniqueVisitor');
+  const res = await fn(payload);
+  return res.data;
+}
+
 export {
   GoogleAuthProvider,
   OAuthProvider,
