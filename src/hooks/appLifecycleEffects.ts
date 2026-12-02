@@ -570,7 +570,17 @@ export function runAppEffect_6(fnCtx: Record<string, any> & {
     viewMode
   } = fnCtx;
 
+    const TOUCH_DRAG_CANCEL_MOVE_PX = 10;
+
+    const clearPendingHoldTimer = (drag: any) => {
+      if (drag && drag.holdTimerId != null) {
+        window.clearTimeout(drag.holdTimerId);
+        drag.holdTimerId = null;
+      }
+    };
+
     if (viewMode !== 'library') {
+      clearPendingHoldTimer(libraryPointerDragRef.current);
       libraryPointerDragRef.current = null;
       draggingLibraryNbIdRef.current = null;
       dragOverFolderNameRef.current = null;
@@ -589,6 +599,16 @@ export function runAppEffect_6(fnCtx: Record<string, any> & {
       const dist = Math.hypot(dx, dy);
 
       if (!drag.active) {
+        if (drag.requiresHold) {
+          if (dist >= TOUCH_DRAG_CANCEL_MOVE_PX) {
+            clearPendingHoldTimer(drag);
+            libraryPointerDragRef.current = null;
+          } else {
+            drag.currX = ev.clientX;
+            drag.currY = ev.clientY;
+          }
+          return;
+        }
         if (dist < 8) return;
         drag.active = true;
         draggingLibraryNbIdRef.current = drag.nbId;
@@ -631,6 +651,43 @@ export function runAppEffect_6(fnCtx: Record<string, any> & {
       }
     };
 
+    const handleGlobalTouchMove = (ev: TouchEvent) => {
+      const drag = libraryPointerDragRef.current;
+      if (!drag) return;
+      if (drag.active) {
+        if (ev.cancelable) ev.preventDefault();
+        return;
+      }
+      if (drag.requiresHold) {
+        if (ev.touches.length !== 1) {
+          clearPendingHoldTimer(drag);
+          libraryPointerDragRef.current = null;
+          return;
+        }
+        const t = ev.touches[0];
+        const dist = Math.hypot(t.clientX - drag.startX, t.clientY - drag.startY);
+        if (dist >= TOUCH_DRAG_CANCEL_MOVE_PX) {
+          clearPendingHoldTimer(drag);
+          libraryPointerDragRef.current = null;
+        }
+      }
+    };
+
+    const handleGlobalScroll = () => {
+      const drag = libraryPointerDragRef.current;
+      if (drag && !drag.active && drag.requiresHold) {
+        clearPendingHoldTimer(drag);
+        libraryPointerDragRef.current = null;
+      }
+    };
+
+    const handleGlobalContextMenu = (ev: MouseEvent) => {
+      const drag = libraryPointerDragRef.current;
+      if (drag && (drag.active || drag.requiresHold)) {
+        ev.preventDefault();
+      }
+    };
+
     const handleGlobalShiftToggle = (ev: KeyboardEvent) => {
       if (ev.key !== 'Shift') return;
       const drag = libraryPointerDragRef.current;
@@ -645,6 +702,7 @@ export function runAppEffect_6(fnCtx: Record<string, any> & {
     const finishGlobalPointerDrag = (ev: PointerEvent, cancelled: boolean) => {
       const drag = libraryPointerDragRef.current;
       if (!drag || ev.pointerId !== drag.pointerId) return;
+      clearPendingHoldTimer(drag);
       libraryPointerDragRef.current = null;
 
       if (drag.active) {
@@ -688,12 +746,19 @@ export function runAppEffect_6(fnCtx: Record<string, any> & {
     const handleGlobalPointerCancel = (ev: PointerEvent) => finishGlobalPointerDrag(ev, true);
 
     window.addEventListener('pointermove', handleGlobalPointerMove, { passive: false });
+    window.addEventListener('touchmove', handleGlobalTouchMove, { passive: false });
+    window.addEventListener('scroll', handleGlobalScroll, { capture: true, passive: true });
+    window.addEventListener('contextmenu', handleGlobalContextMenu);
     window.addEventListener('pointerup', handleGlobalPointerUp);
     window.addEventListener('pointercancel', handleGlobalPointerCancel);
     window.addEventListener('keydown', handleGlobalShiftToggle);
     window.addEventListener('keyup', handleGlobalShiftToggle);
     return () => {
+      clearPendingHoldTimer(libraryPointerDragRef.current);
       window.removeEventListener('pointermove', handleGlobalPointerMove);
+      window.removeEventListener('touchmove', handleGlobalTouchMove);
+      window.removeEventListener('scroll', handleGlobalScroll, true);
+      window.removeEventListener('contextmenu', handleGlobalContextMenu);
       window.removeEventListener('pointerup', handleGlobalPointerUp);
       window.removeEventListener('pointercancel', handleGlobalPointerCancel);
       window.removeEventListener('keydown', handleGlobalShiftToggle);

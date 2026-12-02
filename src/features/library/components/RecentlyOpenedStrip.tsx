@@ -288,7 +288,7 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
                   onNotebookPointerDrag(e, rNb);
                 }}
                 onClick={() => onOpenNotebook(rNb)}
-                className="group bg-white/95 hover:bg-white rounded-2xl border border-slate-200/90 hover:border-slate-300 p-3.5 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition flex items-center gap-4 cursor-pointer select-none"
+                className="group bg-white/95 hover:bg-white rounded-2xl border border-slate-200/90 hover:border-slate-300 p-3.5 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition flex items-center gap-4 cursor-pointer select-none [-webkit-touch-callout:none]"
               >
                 <div
                   onPointerEnter={(e) => onThumbPointerEnter(e, rNb.id)}
@@ -379,7 +379,7 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
               onPointerLeave={() => onClearThumbHover(rNb.id)}
               onClick={() => onOpenNotebook(rNb)}
               title={`Άνοιγμα «${rNb.title}» (${fullFolderPath})`}
-              className="group relative aspect-[3/4] rounded-r-2xl rounded-l-md overflow-hidden shadow-xs hover:shadow-lg hover:-translate-y-1 transition-all duration-200 cursor-pointer select-none ring-1 ring-slate-200/90 hover:ring-[#234978]/35 bg-white"
+              className="group relative aspect-[3/4] rounded-r-2xl rounded-l-md overflow-hidden shadow-xs hover:shadow-lg hover:-translate-y-1 transition-all duration-200 cursor-pointer select-none [-webkit-touch-callout:none] ring-1 ring-slate-200/90 hover:ring-[#234978]/35 bg-white"
             >
               {/* Pure crisp white squared paper with live page content & colored left spine */}
               <LibraryNoteMiniThumb
