@@ -215,7 +215,7 @@ export function createPerformDrivePdfSync(ctx: createPerformDrivePdfSyncCtx) {
         setSyncStatus('synced');
         setIsDirty(false);
         setSecondsToNextSync(20);
-        secondsToNextDrivePdfSyncRef.current = 120;
+        secondsToNextDrivePdfSyncRef.current = 1800;
         hasPendingDrivePdfSyncRef.current = false;
         if (showFeedback) {
           showToast(
@@ -255,7 +255,7 @@ export function createPerformDrivePdfSync(ctx: createPerformDrivePdfSyncCtx) {
         setSyncStatus('synced');
         setIsDirty(false);
         setSecondsToNextSync(20);
-        secondsToNextDrivePdfSyncRef.current = 120;
+        secondsToNextDrivePdfSyncRef.current = 1800;
         hasPendingDrivePdfSyncRef.current = false;
         const nowMs = Date.now();
         setLastDriveAutoSyncAt(nowMs);
@@ -318,7 +318,7 @@ export function createPerformDrivePdfSync(ctx: createPerformDrivePdfSyncCtx) {
                 setSyncStatus('synced');
                 setIsDirty(false);
                 setSecondsToNextSync(20);
-                secondsToNextDrivePdfSyncRef.current = 120;
+                secondsToNextDrivePdfSyncRef.current = 1800;
                 hasPendingDrivePdfSyncRef.current = false;
                 if (retryRes?.folderWebViewLink) setLastDrivePdfLink(retryRes.folderWebViewLink);
                 if (showFeedback) {
@@ -361,7 +361,7 @@ export function createPerformDrivePdfSync(ctx: createPerformDrivePdfSyncCtx) {
               setSyncStatus('synced');
               setIsDirty(false);
               setSecondsToNextSync(20);
-              secondsToNextDrivePdfSyncRef.current = 120;
+              secondsToNextDrivePdfSyncRef.current = 1800;
               hasPendingDrivePdfSyncRef.current = false;
               if (retryRes?.folderWebViewLink) setLastDrivePdfLink(retryRes.folderWebViewLink);
               showToast(

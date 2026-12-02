@@ -1440,49 +1440,66 @@ export function runAppEffect_14(fnCtx: Record<string, any> & {
     secondsToNextDrivePdfSyncRef
   } = fnCtx;
 
+    const INCREMENTAL_DRIVE_SYNC_INTERVAL_MS = 30 * 60 * 1000; // 30 minutes
+    let lastIncrementalDriveSyncAt = lastDriveAutoSyncAt || Date.now();
+    let scheduleCheckCooldownSec = 60;
+
     const interval = window.setInterval(() => {
       // Google Drive PDF Sync (/BestNotes):
-      //    a) Incremental sync 2 minutes after editing the active note
+      //    a) Incremental sync every 30 minutes after editing the active note
       //    b) Scheduled automatic full sync:
       //       - Smart Schedule (-1): 08:00, 09:00, 10:00, 11:00, 12:00, 13:00, 14:00 (1h), then 16:00, 18:00, 20:00 (2h)
       //       - Fixed Interval (30/60/120/240 min)
-      if (canUseGoogleDriveSyncRef.current && secondsToNextDrivePdfSyncRef.current <= 1) {
-        secondsToNextDrivePdfSyncRef.current = 60;
-        let isScheduledDue = false;
-        let pendingSlotKey: string | null = null;
+      if (!canUseGoogleDriveSyncRef.current) return;
 
-        if (driveAutoSyncIntervalMin === -1 && notebooks.length > 0) {
-          const curSlot = getCurrentSmartDriveSyncSlotKey(new Date());
-          if (curSlot && curSlot !== lastDriveScheduledSlotRef.current) {
-            isScheduledDue = true;
-            pendingSlotKey = curSlot;
-          }
-        } else if (driveAutoSyncIntervalMin > 0 && notebooks.length > 0) {
-          const intervalMs = Math.max(15, driveAutoSyncIntervalMin) * 60 * 1000;
-          isScheduledDue = Date.now() - lastDriveAutoSyncAt >= intervalMs;
-        }
-
-        if (
-          (driveAccessToken || driveOfflineLinked) &&
-          (hasPendingDrivePdfSyncRef.current || isScheduledDue)
-        ) {
-          hasPendingDrivePdfSyncRef.current = false;
-          if (isScheduledDue) {
-            if (pendingSlotKey) {
-              lastDriveScheduledSlotRef.current = pendingSlotKey;
-              try {
-                localStorage.setItem('bestnotes_drive_last_slot_v1', pendingSlotKey);
-              } catch {
-                // ignore
-              }
-            }
-            void performAllNotebooksDrivePdfSync(undefined, true);
-          } else {
-            void performDrivePdfSync(false);
-          }
-        }
-      } else {
+      if (secondsToNextDrivePdfSyncRef.current > 0) {
         secondsToNextDrivePdfSyncRef.current -= 1;
+      }
+      scheduleCheckCooldownSec -= 1;
+
+      if (scheduleCheckCooldownSec > 0 && secondsToNextDrivePdfSyncRef.current > 0) {
+        return;
+      }
+      if (scheduleCheckCooldownSec <= 0) {
+        scheduleCheckCooldownSec = 60;
+      }
+
+      let isScheduledDue = false;
+      let pendingSlotKey: string | null = null;
+
+      if (driveAutoSyncIntervalMin === -1 && notebooks.length > 0) {
+        const curSlot = getCurrentSmartDriveSyncSlotKey(new Date());
+        if (curSlot && curSlot !== lastDriveScheduledSlotRef.current) {
+          isScheduledDue = true;
+          pendingSlotKey = curSlot;
+        }
+      } else if (driveAutoSyncIntervalMin > 0 && notebooks.length > 0) {
+        const intervalMs = Math.max(15, driveAutoSyncIntervalMin) * 60 * 1000;
+        isScheduledDue = Date.now() - lastDriveAutoSyncAt >= intervalMs;
+      }
+
+      const isIncrementalDue =
+        hasPendingDrivePdfSyncRef.current &&
+        secondsToNextDrivePdfSyncRef.current <= 0 &&
+        Date.now() - lastIncrementalDriveSyncAt >= INCREMENTAL_DRIVE_SYNC_INTERVAL_MS;
+
+      if ((driveAccessToken || driveOfflineLinked) && (isScheduledDue || isIncrementalDue)) {
+        hasPendingDrivePdfSyncRef.current = false;
+        lastIncrementalDriveSyncAt = Date.now();
+        secondsToNextDrivePdfSyncRef.current = 1800;
+        if (isScheduledDue) {
+          if (pendingSlotKey) {
+            lastDriveScheduledSlotRef.current = pendingSlotKey;
+            try {
+              localStorage.setItem('bestnotes_drive_last_slot_v1', pendingSlotKey);
+            } catch {
+              // ignore
+            }
+          }
+          void performAllNotebooksDrivePdfSync(undefined, true);
+        } else {
+          void performDrivePdfSync(false);
+        }
       }
     }, 1000);
     return () => clearInterval(interval);
