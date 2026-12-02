@@ -2794,6 +2794,8 @@ export default function App() {
     currX: number;
     currY: number;
     active: boolean;
+    requiresHold: boolean;
+    holdTimerId: number | null;
   } | null>(null);
 
   // Modals
@@ -3500,7 +3502,12 @@ export default function App() {
         .map((s) => s.trim())
         .filter(Boolean)
         .join('/');
-      libraryPointerDragRef.current = {
+      const prevDrag = libraryPointerDragRef.current;
+      if (prevDrag?.holdTimerId != null) {
+        window.clearTimeout(prevDrag.holdTimerId);
+      }
+      const requiresHold = e.pointerType !== 'mouse';
+      const nextDrag = {
         nbId: nb.id,
         title: nb.title,
         coverColor: nb.coverColor,
@@ -3513,7 +3520,36 @@ export default function App() {
         currX: e.clientX,
         currY: e.clientY,
         active: false,
+        requiresHold,
+        holdTimerId: null as number | null,
       };
+      if (requiresHold) {
+        nextDrag.holdTimerId = window.setTimeout(() => {
+          const current = libraryPointerDragRef.current;
+          if (!current || current !== nextDrag || current.active) return;
+          current.holdTimerId = null;
+          current.active = true;
+          draggingLibraryNbIdRef.current = current.nbId;
+          setDraggingLibraryNbId(current.nbId);
+          setFolderPickerNbId(null);
+          setLibraryTagEditorNbId(null);
+          setLibraryTouchDrag({
+            nbId: current.nbId,
+            title: current.title,
+            coverColor: current.coverColor,
+            sourceFolder: current.sourceFolder,
+            isCopyMode: current.isCopyMode,
+            currX: current.currX,
+            currY: current.currY,
+          });
+          try {
+            navigator.vibrate?.(10);
+          } catch {
+            // ignore on platforms without Vibration API (e.g. iPadOS Safari)
+          }
+        }, 320);
+      }
+      libraryPointerDragRef.current = nextDrag;
     },
     [renamingNotebookId]
   );

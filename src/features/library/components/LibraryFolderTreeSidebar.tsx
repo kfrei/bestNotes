@@ -203,7 +203,7 @@ export const LibraryFolderTreeSidebar: React.FC<LibraryFolderTreeSidebarProps> =
           onOpenNotebook(nb);
         }}
         style={{ paddingLeft: `${depth * 14 + 24}px` }}
-        className={`group flex items-center gap-2 pr-2 py-1.5 rounded-xl text-[12px] transition-all select-none ${
+        className={`group flex items-center gap-2 pr-2 py-1.5 rounded-xl text-[12px] transition-all select-none [-webkit-touch-callout:none] ${
           isLockedShowcase
             ? 'cursor-pointer text-slate-600 hover:bg-[#efebe3]/80'
             : 'cursor-grab active:cursor-grabbing text-[#1e293b] hover:bg-[#efebe3]/85 hover:text-[#1b2a4a]'

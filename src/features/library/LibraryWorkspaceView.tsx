@@ -2866,7 +2866,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                 onPointerDown={(e) => startLibraryNotebookPointerDrag(e, nb)}
                                 onClick={() => openNotebookDirectly(nb)}
                                 title="Πάτα για άνοιγμα ή σύρε (Drag & Drop) μέσα σε φάκελο"
-                                className={`group relative cursor-grab active:cursor-grabbing flex flex-col items-stretch w-full select-none transition ${
+                                className={`group relative cursor-grab active:cursor-grabbing flex flex-col items-stretch w-full select-none [-webkit-touch-callout:none] transition ${
                                   isDraggingThisNb ? 'opacity-45 scale-95' : ''
                                 }`}
                               >
@@ -2902,7 +2902,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                     isLandscapeNb
                                       ? 'rounded-2xl bg-transparent border-transparent shadow-none'
                                       : 'rounded-r-2xl rounded-l-md shadow-md border border-slate-300/90 group-hover:shadow-xl'
-                                  } group-hover:-translate-y-1 transition relative overflow-hidden flex flex-col justify-between touch-none select-none ${
+                                  } group-hover:-translate-y-1 transition relative overflow-hidden flex flex-col justify-between select-none ${
                                     isDraggingThisNb
                                       ? 'border-[#234978] ring-2 ring-[#234978] ring-dashed'
                                       : ''
@@ -3766,7 +3766,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                               contentVisibility: 'auto',
                               containIntrinsicSize: 'auto 98px',
                             }}
-                            className={`flex items-center justify-between px-4 py-3.5 rounded-2xl border transition cursor-grab active:cursor-grabbing select-none gap-3.5 shadow-2xs ${
+                            className={`flex items-center justify-between px-4 py-3.5 rounded-2xl border transition cursor-grab active:cursor-grabbing select-none [-webkit-touch-callout:none] gap-3.5 shadow-2xs ${
                               isDraggingThisNb
                                 ? 'opacity-45 bg-sky-50 border-[#234978]'
                                 : 'bg-white/95 hover:bg-white border-slate-200/90 hover:border-slate-300 hover:shadow-sm'
