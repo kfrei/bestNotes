@@ -926,14 +926,16 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                 style={{ WebkitOverflowScrolling: 'touch' }}
                 className="overflow-y-auto pr-1 space-y-3 flex-1 min-h-0"
               >
-                {/* 1. Matching Favorites (shown only if > 0, capped to 3 rows with inner scroll) */}
-                {matchedCustom.length > 0 && (
+                {/* 1. Matching Favorites (shown only if > 0; shows up to 3 rows when not searching, with Δες όλα → link) */}
+                {matchedCustom.length > 0 && (() => {
+                  const displayedCustom = qNorm ? matchedCustom : matchedCustom.slice(0, 6);
+                  return (
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <span className="text-[10.5px] font-bold text-[#234978]">
                         Αγαπημένα ({matchedCustom.length})
                       </span>
-                      {matchedCustom.length > 6 && (
+                      {!qNorm && matchedCustom.length > displayedCustom.length && (
                         <button
                           type="button"
                           onClick={() => setLibraryTab('custom')}
@@ -943,11 +945,8 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                         </button>
                       )}
                     </div>
-                    <div
-                      style={{ WebkitOverflowScrolling: 'touch' }}
-                      className="grid grid-cols-2 gap-2 content-start auto-rows-max max-h-[372px] overflow-y-auto pr-1"
-                    >
-                      {matchedCustom.map((item) => (
+                    <div className="grid grid-cols-2 gap-2">
+                      {displayedCustom.map((item) => (
                         <div
                           key={item.id}
                           onPointerDown={(e) => startSnippetPointerDrag(e, item)}
@@ -1013,7 +1012,8 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                       ))}
                     </div>
                   </div>
-                )}
+                  );
+                })()}
 
                 {/* 2. Matching Educational Mind Maps */}
                 {matchedLessons.length > 0 && (
