@@ -264,6 +264,52 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
     }
   };
 
+  const getLessonFavoriteKey = (lessonItem: { id: string }): string =>
+    `lesson:${lessonItem.id}`;
+
+  const isLessonSavedInFavorites = (
+    saved: SavedLibraryItem,
+    lessonItem: { id: string; title: string; url: string }
+  ): boolean => {
+    const favKey = getLessonFavoriteKey(lessonItem);
+    if (saved.sourceCatalogKey) {
+      return saved.sourceCatalogKey === favKey;
+    }
+    return saved.thumbnailDataUrl === lessonItem.url;
+  };
+
+  const toggleLessonFavorite = (
+    e: React.MouseEvent,
+    lessonItem: { id: string; title: string; url: string; tags?: string[]; subject?: string }
+  ) => {
+    e.stopPropagation();
+    const favKey = getLessonFavoriteKey(lessonItem);
+    const alreadySaved = shapeLibrary.some((it) => isLessonSavedInFavorites(it, lessonItem));
+    if (alreadySaved) {
+      setShapeLibrary((prev) => prev.filter((it) => !isLessonSavedInFavorites(it, lessonItem)));
+      showToast(`☆ Αφαιρέθηκε το «${lessonItem.title}» από τα Αγαπημένα.`);
+      return;
+    }
+    const newLibItem: SavedLibraryItem = {
+      id: `lib-edu-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      sourceCatalogKey: favKey,
+      title: lessonItem.title,
+      createdAt: new Date().toLocaleTimeString('el-GR', {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+      tags: lessonItem.subject
+        ? Array.from(new Set([lessonItem.subject, ...(lessonItem.tags || []).slice(0, 3)]))
+        : undefined,
+      strokes: [],
+      thumbnailDataUrl: lessonItem.url,
+    };
+    setShapeLibrary((prev) =>
+      prev.some((it) => isLessonSavedInFavorites(it, lessonItem)) ? prev : [newLibItem, ...prev]
+    );
+    showToast(`⭐ Προστέθηκε το «${lessonItem.title}» στα Αγαπημένα!`);
+  };
+
   /**
    * Universal 120Hz Pointer Drag-and-Drop (Mouse + Trackpad + iPad Touch + Apple Pencil)
    * Uses a pure-DOM `translate3d` ghost preview (`0` React state re-renders during drag) and drops
@@ -909,19 +955,38 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                           className="group relative flex flex-col items-center justify-between p-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-emerald-50/60 hover:border-emerald-400 transition cursor-grab active:cursor-grabbing shadow-2xs select-none"
                           title={`Σύρε στη σελίδα (Drag & Drop) ή πάτα για εισαγωγή: «${item.title}»`}
                         >
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setLibraryTab('custom');
-                              setEditingLibItemId(item.id);
-                              setEditingLibTitle(item.title);
-                              setEditingLibTagsInput((item.tags || []).join(', '));
-                            }}
-                            className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-white/90 hover:bg-emerald-50 text-emerald-700 border border-slate-200 text-[9px] font-bold transition cursor-pointer z-10"
-                            title="Επεξεργασία ονόματος & tags"
-                          >
-                            ✏️
-                          </button>
+                          <div className="absolute top-1.5 right-1.5 flex items-center gap-1 z-10">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setLibraryTab('custom');
+                                setEditingLibItemId(item.id);
+                                setEditingLibTitle(item.title);
+                                setEditingLibTagsInput((item.tags || []).join(', '));
+                              }}
+                              className="px-1.5 py-0.5 rounded-md bg-white/90 hover:bg-emerald-50 text-emerald-700 border border-slate-200 text-[9px] font-bold transition cursor-pointer"
+                              title="Επεξεργασία ονόματος & tags"
+                            >
+                              ✏️
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (editingLibItemId === item.id) {
+                                  setEditingLibItemId(null);
+                                }
+                                setShapeLibrary((prev) => prev.filter((x) => x.id !== item.id));
+                                showToast(`☆ Αφαιρέθηκε το «${item.title}» από τα Αγαπημένα.`);
+                              }}
+                              aria-pressed={true}
+                              className="p-1 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-500 border border-amber-300 shadow-2xs transition cursor-pointer flex items-center justify-center"
+                              title="Αφαίρεση από τα Αγαπημένα"
+                            >
+                              <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
+                            </button>
+                          </div>
                           <div className="w-full h-20 rounded-lg bg-[#fffdf7] border border-slate-200/80 flex items-center justify-center overflow-hidden p-1.5">
                             <img
                               src={item.thumbnailDataUrl}
@@ -968,7 +1033,11 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                       )}
                     </div>
                     <div className="grid grid-cols-2 gap-2">
-                      {displayedLessons.map((item) => (
+                      {displayedLessons.map((item) => {
+                        const isLessonFav = shapeLibrary.some((it) =>
+                          isLessonSavedInFavorites(it, item)
+                        );
+                        return (
                         <div
                           key={item.id}
                           onClick={() => {
@@ -977,7 +1046,7 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                               `📚 Προστέθηκε: «${item.title}» (${item.subject} ${item.grade})`
                             );
                           }}
-                          className="group flex flex-col justify-between p-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-emerald-50/60 hover:border-emerald-400 transition cursor-pointer shadow-2xs"
+                          className="group relative flex flex-col justify-between p-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-emerald-50/60 hover:border-emerald-400 transition cursor-pointer shadow-2xs"
                           title={`${item.title} — ${item.description}\nΚλικ για εισαγωγή στη σελίδα`}
                         >
                           <div>
@@ -993,12 +1062,33 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                             </div>
 
                             <div
-                              className="w-full h-24 rounded-lg bg-slate-100/60 border border-slate-200/80 flex items-center justify-center overflow-hidden p-1.5"
+                              className="relative w-full h-24 rounded-lg bg-slate-100/60 border border-slate-200/80 flex items-center justify-center overflow-hidden p-1.5"
                               style={{
                                 backgroundImage: 'radial-gradient(#cbd5e1 1px, transparent 1px)',
                                 backgroundSize: '10px 10px',
                               }}
                             >
+                              <button
+                                type="button"
+                                onClick={(e) => toggleLessonFavorite(e, item)}
+                                aria-pressed={isLessonFav}
+                                className={`absolute top-1 right-1 p-1 rounded-md border shadow-2xs transition cursor-pointer z-10 flex items-center justify-center ${
+                                  isLessonFav
+                                    ? 'bg-amber-50 hover:bg-amber-100 text-amber-500 border-amber-300'
+                                    : 'bg-white/90 hover:bg-amber-50 text-slate-400 hover:text-amber-500 border-slate-200/90 hover:border-amber-300'
+                                }`}
+                                title={
+                                  isLessonFav
+                                    ? 'Αφαίρεση από τα Αγαπημένα'
+                                    : 'Προσθήκη στα Αγαπημένα'
+                                }
+                              >
+                                <Star
+                                  className={`w-3.5 h-3.5 ${
+                                    isLessonFav ? 'fill-amber-400 text-amber-500' : ''
+                                  }`}
+                                />
+                              </button>
                               <img
                                 src={item.url}
                                 alt={item.title}
@@ -1037,7 +1127,8 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                             ))}
                           </div>
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -1293,7 +1384,11 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                 }}
                 className="overflow-y-auto pr-1 grid grid-cols-2 gap-2 content-start auto-rows-max flex-1 min-h-0"
               >
-                {visibleEduCatalog.map((item) => (
+                {visibleEduCatalog.map((item) => {
+                  const isLessonFav = shapeLibrary.some((it) =>
+                    isLessonSavedInFavorites(it, item)
+                  );
+                  return (
                   <div
                     key={item.id}
                     onClick={() => {
@@ -1302,7 +1397,7 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                         `📚 Προστέθηκε: «${item.title}» (${item.subject} ${item.grade})`
                       );
                     }}
-                    className="group flex flex-col justify-between p-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-emerald-50/60 hover:border-emerald-400 transition cursor-pointer shadow-2xs"
+                    className="group relative flex flex-col justify-between p-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-emerald-50/60 hover:border-emerald-400 transition cursor-pointer shadow-2xs"
                     title={`${item.title} — ${item.description}\nΚλικ για εισαγωγή στη σελίδα`}
                   >
                     <div>
@@ -1318,12 +1413,33 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                       </div>
 
                       <div
-                        className="w-full h-24 rounded-lg bg-slate-100/60 border border-slate-200/80 flex items-center justify-center overflow-hidden p-1.5"
+                        className="relative w-full h-24 rounded-lg bg-slate-100/60 border border-slate-200/80 flex items-center justify-center overflow-hidden p-1.5"
                         style={{
                           backgroundImage: 'radial-gradient(#cbd5e1 1px, transparent 1px)',
                           backgroundSize: '10px 10px',
                         }}
                       >
+                        <button
+                          type="button"
+                          onClick={(e) => toggleLessonFavorite(e, item)}
+                          aria-pressed={isLessonFav}
+                          className={`absolute top-1 right-1 p-1 rounded-md border shadow-2xs transition cursor-pointer z-10 flex items-center justify-center ${
+                            isLessonFav
+                              ? 'bg-amber-50 hover:bg-amber-100 text-amber-500 border-amber-300'
+                              : 'bg-white/90 hover:bg-amber-50 text-slate-400 hover:text-amber-500 border-slate-200/90 hover:border-amber-300'
+                          }`}
+                          title={
+                            isLessonFav
+                              ? 'Αφαίρεση από τα Αγαπημένα'
+                              : 'Προσθήκη στα Αγαπημένα'
+                          }
+                        >
+                          <Star
+                            className={`w-3.5 h-3.5 ${
+                              isLessonFav ? 'fill-amber-400 text-amber-500' : ''
+                            }`}
+                          />
+                        </button>
                         <img
                           src={item.url}
                           alt={item.title}
@@ -1363,7 +1479,8 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                       ))}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
                 {libVisibleCount < filteredCatalog.length && (
                   <button
                     type="button"
