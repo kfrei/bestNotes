@@ -271,12 +271,10 @@ export function stepGravityScene(
 
         b.cx += nx * bestOverlap;
         b.cy += ny * bestOverlap;
-        if (ny < -0.15) {
-          b.onGround = true;
-          if (b.normalForceN === 0) {
-            b.normalX = nx;
-            b.normalY = ny;
-          }
+        const wasOnGroundBeforeImpact = Boolean(wasOnGroundMap.get(b.strokeId));
+        if (ny < -0.15 && b.normalForceN === 0) {
+          b.normalX = nx;
+          b.normalY = ny;
         }
 
         // Detect V-trough pinch (ball wider than a tight sine/U trough touching BOTH opposing walls in 1 substep):
@@ -319,13 +317,14 @@ export function stepGravityScene(
           const ty = nx;
           const vtBefore = b.vx * tx + b.vy * ty;
           const wasRollingOnTrack =
-            (wasOnGroundMap.get(b.strokeId) || b.onGround) &&
+            wasOnGroundBeforeImpact &&
             (ny < -0.04 || Math.abs(vn) < Math.max(85, Math.abs(vtBefore) * 0.72));
           const speedNowBefore = Math.hypot(b.vx, b.vy);
           const isParallelTrackReentry =
             speedNowBefore > 1e-3 &&
-            Math.abs(b.vx * bestSegTx + b.vy * bestSegTy) >= 0.72 * speedNowBefore;
-          // Smooth grazing/rolling contact on curved U-bowls, steep ramp->floor transitions, & tangential track re-entry!
+            Math.abs(b.vx * bestSegTx + b.vy * bestSegTy) >= 0.78 * speedNowBefore;
+          // Smooth grazing/rolling contact on curved U-bowls, steep ramp->floor transitions, & tangential track re-entry;
+          // genuine airborne drops (wasOnGroundBeforeImpact === false) bounce cleanly according to config.restitution!
           const isGrazingSlide =
             wasRollingOnTrack ||
             isParallelTrackReentry ||
@@ -336,6 +335,26 @@ export function stepGravityScene(
           b.vx += jn * nx;
           b.vy += jn * ny;
 
+          // For pure elastic airborne bounce (e = 1, no friction/air drag, single body), preserve exact mechanical energy E₀
+          // so vertical & oblique bounces return to the exact initial height (αμείωτη αναπήδηση) with zero numerical drift!
+          if (
+            !isGrazingSlide &&
+            eEff >= 0.99 &&
+            !config.frictionEnabled &&
+            !config.airDragEnabled &&
+            !hasExternalPushMap.get(b.strokeId) &&
+            dynamicBodyCount === 1
+          ) {
+            const initSpeedSq = b.initVx * b.initVx + b.initVy * b.initVy;
+            const targetSpeedSq = initSpeedSq + 2 * gPx * (b.cy - b.initCy);
+            const postSpeed = Math.hypot(b.vx, b.vy);
+            if (targetSpeedSq > 1e-2 && postSpeed > 1e-3) {
+              const scale = Math.sqrt(targetSpeedSq) / postSpeed;
+              b.vx *= scale;
+              b.vy *= scale;
+            }
+          }
+
           // Track live normal force for vector visualization
           const nForce = (jn / Math.max(1e-4, subDt)) * (b.mass / GRAVITY_PX_PER_M);
           if (nForce > b.normalForceN) {
@@ -343,7 +362,9 @@ export function stepGravityScene(
             b.normalX = nx;
             b.normalY = ny;
           }
-          b.onGround = true;
+          const vnAfter = b.vx * nx + b.vy * ny;
+          const bouncedAirborne = !isGrazingSlide && eEff > 0.05 && vnAfter > 22;
+          b.onGround = !bouncedAirborne;
 
           if (config.frictionEnabled && config.frictionMu > 0) {
             // Coulomb Friction along tangent (ONLY when frictionEnabled === true!)
@@ -361,7 +382,12 @@ export function stepGravityScene(
               const appliedFricN = (maxFricDeltaV / Math.max(1e-4, subDt)) * (b.mass / GRAVITY_PX_PER_M);
               b.frictionForceN = Math.max(b.frictionForceN, appliedFricN);
             }
-          } else if (!config.airDragEnabled && isGrazingSlide && !hasExternalPushMap.get(b.strokeId)) {
+          } else if (
+            !config.airDragEnabled &&
+            isGrazingSlide &&
+            !hasExternalPushMap.get(b.strokeId) &&
+            (wasRollingOnTrack || Math.abs(vtBefore) > Math.abs(vn) * 0.5)
+          ) {
             // Ideal conservative mode (Friction OFF, Air Drag OFF, no external pusher):
             // When single dynamic body + elastic (ideal), lock directly to exact initial mechanical energy
             // E₀ = ½ u₀² - g y₀ so ZERO numerical drift ever accumulates across steep 85° walls or troughs!
