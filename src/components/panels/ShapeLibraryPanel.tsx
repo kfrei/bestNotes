@@ -130,13 +130,57 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
     if (!v) onClose();
   };
 
+  const getShapeLibHeightStorageKey = (): string => {
+    if (typeof window === 'undefined') {
+      return 'bestnotes_shape_lib_height_v1:desktop_landscape';
+    }
+    const isTouch =
+      navigator.maxTouchPoints > 0 ||
+      /iPad|iPhone|iPod|Android/i.test(navigator.userAgent || '');
+    const orientation =
+      window.innerHeight >= window.innerWidth ? 'portrait' : 'landscape';
+    return `bestnotes_shape_lib_height_v1:${isTouch ? 'touch' : 'desktop'}_${orientation}`;
+  };
+
+  const readSavedShapeLibHeight = (): number | null => {
+    try {
+      const raw = localStorage.getItem(getShapeLibHeightStorageKey());
+      if (!raw) return null;
+      const parsed = Number(raw);
+      return Number.isFinite(parsed) && parsed >= 320 ? Math.round(parsed) : null;
+    } catch {
+      return null;
+    }
+  };
+
   const [shapeLibPos, setShapeLibPos] = useState<{ x: number; y: number } | null>(null);
+  const [shapeLibHeight, setShapeLibHeight] = useState<number | null>(() =>
+    readSavedShapeLibHeight()
+  );
   const shapeLibDragRef = useRef<{
     startX: number;
     startY: number;
     origX: number;
     origY: number;
   } | null>(null);
+  const shapeLibResizeRef = useRef<{
+    startY: number;
+    startHeight: number;
+    panelTop: number;
+    lastHeight: number;
+  } | null>(null);
+
+  useEffect(() => {
+    const syncSavedHeightForViewport = () => {
+      setShapeLibHeight(readSavedShapeLibHeight());
+    };
+    window.addEventListener('orientationchange', syncSavedHeightForViewport);
+    window.addEventListener('resize', syncSavedHeightForViewport);
+    return () => {
+      window.removeEventListener('orientationchange', syncSavedHeightForViewport);
+      window.removeEventListener('resize', syncSavedHeightForViewport);
+    };
+  }, []);
   const [shapeLibSearchQuery, setShapeLibSearchQuery] = useState<string>("");
   const [sketchSubFilter, setSketchSubFilter] = useState<
     "all" | "scientists" | "physics" | "springs" | "nature"
@@ -395,6 +439,16 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
     };
   }, [libraryTab, shapeLibSearchQuery, stickerSearchQuery, stickerColorStyleFilter]);
 
+  const panelTopPx = shapeLibPos ? shapeLibPos.y : 116;
+  const maxAvailHeight =
+    typeof window !== 'undefined'
+      ? Math.max(320, window.innerHeight - panelTopPx - 12)
+      : 720;
+  const effectiveHeight =
+    shapeLibHeight !== null
+      ? Math.max(320, Math.min(maxAvailHeight, shapeLibHeight))
+      : null;
+
   return (
   <div
     ref={panelRootRef}
@@ -402,14 +456,16 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
     data-popover-panel="library"
     onPointerDown={(e) => e.stopPropagation()}
     onWheel={(e) => e.stopPropagation()}
-    style={
-      shapeLibPos
+    style={{
+      ...(shapeLibPos
         ? { left: `${shapeLibPos.x}px`, top: `${shapeLibPos.y}px` }
-        : { top: '116px' }
-    }
+        : { top: '116px' }),
+      maxHeight: `${maxAvailHeight}px`,
+      ...(effectiveHeight !== null ? { height: `${effectiveHeight}px` } : {}),
+    }}
     className={`fixed ${
       shapeLibPos ? '' : 'right-4 sm:right-12'
-    } z-50 w-[360px] sm:w-[465px] rounded-2xl ipados-liquid-glass bg-[#fdfbf7]/38 backdrop-blur-2xl backdrop-saturate-200 border border-white/85 shadow-[0_16px_40px_-8px_rgba(0,0,0,0.14),0_4px_16px_-2px_rgba(0,0,0,0.05),inset_0_1px_1px_rgba(255,255,255,0.95)] ring-1 ring-black/5 p-4 text-[#2c3e50] flex flex-col max-h-[calc(100vh-132px)]`}
+    } z-50 w-[360px] sm:w-[465px] rounded-2xl ipados-liquid-glass bg-[#fdfbf7]/38 backdrop-blur-2xl backdrop-saturate-200 border border-white/85 shadow-[0_16px_40px_-8px_rgba(0,0,0,0.14),0_4px_16px_-2px_rgba(0,0,0,0.05),inset_0_1px_1px_rgba(255,255,255,0.95)] ring-1 ring-black/5 p-4 text-[#2c3e50] flex flex-col`}
   >
     {(() => {
       const skHex = (stickerCustomColor || '#1d4ed8').replace('#', '');
@@ -2102,6 +2158,66 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
         </>
       );
     })()}
+
+    {/* Bottom Vertical Resize Handle (persisted per device & orientation) */}
+    <div
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        const panelEl = panelRootRef.current;
+        if (!panelEl) return;
+        const rect = panelEl.getBoundingClientRect();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        shapeLibResizeRef.current = {
+          startY: e.clientY,
+          startHeight: rect.height,
+          panelTop: rect.top,
+          lastHeight: Math.round(rect.height),
+        };
+      }}
+      onPointerMove={(e) => {
+        const rz = shapeLibResizeRef.current;
+        const panelEl = panelRootRef.current;
+        if (!rz || !panelEl) return;
+        const maxH = Math.max(320, window.innerHeight - rz.panelTop - 12);
+        const nextH = Math.max(
+          320,
+          Math.min(maxH, Math.round(rz.startHeight + (e.clientY - rz.startY)))
+        );
+        rz.lastHeight = nextH;
+        panelEl.style.height = `${nextH}px`;
+        panelEl.style.maxHeight = `${maxH}px`;
+      }}
+      onPointerUp={() => {
+        const rz = shapeLibResizeRef.current;
+        if (!rz) return;
+        shapeLibResizeRef.current = null;
+        setShapeLibHeight(rz.lastHeight);
+        try {
+          localStorage.setItem(getShapeLibHeightStorageKey(), String(rz.lastHeight));
+        } catch {
+          // ignore storage errors
+        }
+      }}
+      onPointerCancel={() => {
+        shapeLibResizeRef.current = null;
+      }}
+      onDoubleClick={() => {
+        setShapeLibHeight(null);
+        if (panelRootRef.current) {
+          panelRootRef.current.style.height = '';
+        }
+        try {
+          localStorage.removeItem(getShapeLibHeightStorageKey());
+        } catch {
+          // ignore
+        }
+      }}
+      style={{ touchAction: 'none' }}
+      title="Σύρε πάνω/κάτω για αλλαγή ύψους (αποθηκεύεται ανά συσκευή) • Διπλό κλικ για επαναφορά"
+      className="group shrink-0 pt-2.5 -mb-2 pb-1 flex items-center justify-center cursor-ns-resize select-none"
+    >
+      <div className="w-12 h-1.5 rounded-[3px] bg-[#234978]/20 group-hover:bg-[#234978]/55 group-active:bg-[#234978] transition-colors" />
+    </div>
   </div>
   );
 };
