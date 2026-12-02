@@ -22,7 +22,6 @@ import { signInToGoogleDrive, refreshGoogleDriveTokenSilently } from '../../../f
 import { GEMINI_FREE_TIER_DAILY_CAPACITY } from '../types';
 import {
   FirebaseBuildComparisonSection,
-  GoogleAiStudioUsageSection,
 } from './AdminUsageCharts';
 
 export interface AdminFirebaseBillingViewProps {
@@ -653,13 +652,6 @@ export const AdminFirebaseBillingView: React.FC<AdminFirebaseBillingViewProps> =
 
       {/* Firebase Build-style 7-Day Comparison Charts (This Week vs Last Week) */}
       <FirebaseBuildComparisonSection usage={usage} />
-
-      {/* Google AI Studio-style Gemini API Usage Charts + Cross-Project FreiderikosK Monitoring Setup */}
-      <GoogleAiStudioUsageSection
-        usage={usage}
-        onRefresh={onRefresh}
-        onUsageUpdated={onUsageUpdated}
-      />
 
       {/* 6 Quota Progress Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">

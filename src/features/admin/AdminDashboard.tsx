@@ -467,6 +467,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <AdminOcrAnalyticsView
               traffic={trafficHistory}
               isLoading={isTrafficLoading}
+              firebaseUsage={firebaseUsage}
+              onRefreshFirebaseUsage={loadFirebaseUsage}
+              onFirebaseUsageUpdated={setFirebaseUsage}
             />
             <div className="space-y-4 pt-4 border-t border-[#dfd8cb]/80">
               <div className="flex items-center justify-between">
@@ -524,6 +527,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <AdminOcrAnalyticsView
             traffic={trafficHistory}
             isLoading={isTrafficLoading}
+            firebaseUsage={firebaseUsage}
+            onRefreshFirebaseUsage={loadFirebaseUsage}
+            onFirebaseUsageUpdated={setFirebaseUsage}
           />
         )}
 
