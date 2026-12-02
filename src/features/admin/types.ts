@@ -37,6 +37,10 @@ export interface DailyTrafficStats {
   registeredFilesCreated: number; // Files created/saved by logged-in users
   totalFilesCreated: number;    // guestFilesCreated + registeredFilesCreated
   totalActiveSeconds?: number;  // Cumulative active user seconds
+  uniqueVisitors?: number;      // Real unique devices (excluding Admin IPs, Admin devices, bots & Live TV)
+  uniqueIps?: number;           // Real unique non-Admin IP hashes per day (GDPR-safe SHA-256)
+  uniqueGuestVisitors?: number; // Real unique guest devices per day
+  uniqueRegisteredVisitors?: number; // Real unique signed-in non-Admin devices per day
   uniqueVisitorsEstimate?: number;
   ocrTextCount?: number;        // Handwriting Greek text OCR calls
   ocrMathCount?: number;        // Math & Equation / LaTeX OCR calls

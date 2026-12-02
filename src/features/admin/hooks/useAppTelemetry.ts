@@ -2,10 +2,15 @@ import { useEffect } from 'react';
 import type { User } from 'firebase/auth';
 import type { Notebook } from '../../../types/note';
 import {
+  ADMIN_EMAIL,
   recordActiveSecondsLocally,
   syncCurrentUserProfileStats,
 } from '../services/userStatsService';
-import { recordDailyVisit } from '../services/trafficService';
+import {
+  recordDailyVisit,
+  recordRealUniqueVisit,
+  registerAdminDeviceAndIp,
+} from '../services/trafficService';
 
 /**
  * Isolated lifecycle hook managing all background telemetry
@@ -33,10 +38,36 @@ export function useAppTelemetry(
     void syncCurrentUserProfileStats(currentUser, notebooks);
   }, [isAuthResolved, currentUser, notebooks.length]);
 
-  // 3. Visitor Telemetry: Record daily session visit ONLY once auth has resolved
-  // This guarantees registered users / admin are never falsely counted as guests on initial mount
+  // 3. Visitor Telemetry:
+  // - If Admin is signed in, automatically mark this device & register its anonymized IP hash
+  //   so all Admin devices (2 Mac minis, 2 iPads, 1 MacBook) are excluded even in Incognito.
+  // - For real non-Admin visitors, wait for 4s of visible engagement (ignoring instant bounces/bots)
+  //   before recording unique device + unique IP once per day.
   useEffect(() => {
     if (!isAuthResolved) return;
-    void recordDailyVisit(!currentUser);
+    const email = (currentUser?.email || '').trim().toLowerCase();
+    if (email === ADMIN_EMAIL.toLowerCase()) {
+      void registerAdminDeviceAndIp();
+      return;
+    }
+
+    let fired = false;
+    const triggerRealVisit = () => {
+      if (fired) return;
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      fired = true;
+      void recordDailyVisit(!currentUser);
+      void recordRealUniqueVisit(!currentUser);
+    };
+
+    const timer = window.setTimeout(triggerRealVisit, 4000);
+    const onEngage = () => triggerRealVisit();
+    window.addEventListener('pointerdown', onEngage, { once: true, passive: true });
+    window.addEventListener('keydown', onEngage, { once: true, passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('pointerdown', onEngage);
+      window.removeEventListener('keydown', onEngage);
+    };
   }, [isAuthResolved, currentUser]);
 }
