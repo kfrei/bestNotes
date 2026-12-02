@@ -179,6 +179,51 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
   const [pendingDeleteNotebook, setPendingDeleteNotebook] = useState<Notebook | null>(null);
   const [libraryTagInputDraft, setLibraryTagInputDraft] = useState<string>("");
   const [showRecycleBinBar, setShowRecycleBinBar] = useState<boolean>(false);
+
+  // Keyboard shortcut: pressing `x` / `χ` inside any open folder navigates up one level until root Βιβλιοθήκη
+  useEffect(() => {
+    if (!activeLibraryFolder) return;
+    const handleLibraryParentFolderShortcut = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (editingFolderModal || isCreatingFolder || pendingDeleteNotebook || renamingNotebookId) {
+        return;
+      }
+      const keyLower = (e.key || '').toLowerCase();
+      if (keyLower !== 'x' && keyLower !== 'χ' && e.code !== 'KeyX') return;
+      e.preventDefault();
+      if (activeLibraryFolder === LIVE_PDF_LIBRARY_FOLDER_KEY) {
+        navigateToLibraryFolder(null, true);
+        return;
+      }
+      const parts = String(activeLibraryFolder)
+        .split('/')
+        .map((s: string) => s.trim())
+        .filter(Boolean);
+      const parentFolder = parts.length > 1 ? parts.slice(0, -1).join('/') : null;
+      navigateToLibraryFolder(parentFolder, true);
+    };
+    window.addEventListener('keydown', handleLibraryParentFolderShortcut);
+    return () => {
+      window.removeEventListener('keydown', handleLibraryParentFolderShortcut);
+    };
+  }, [
+    activeLibraryFolder,
+    editingFolderModal,
+    isCreatingFolder,
+    pendingDeleteNotebook,
+    renamingNotebookId,
+    navigateToLibraryFolder,
+  ]);
   const [libraryThumbHoverPreview, setLibraryThumbHoverPreview] = useState<{
     nbId: string;
     anchorRight: number;
