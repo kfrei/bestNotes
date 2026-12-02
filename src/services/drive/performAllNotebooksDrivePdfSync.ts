@@ -280,7 +280,7 @@ export function createPerformAllNotebooksDrivePdfSync(ctx: createPerformAllNoteb
         setSyncStatus('synced');
         setIsDirty(false);
         setSecondsToNextSync(20);
-        secondsToNextDrivePdfSyncRef.current = 120;
+        secondsToNextDrivePdfSyncRef.current = 1800;
         hasPendingDrivePdfSyncRef.current = false;
         if (!silentBackground) {
           showToast(

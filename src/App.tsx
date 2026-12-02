@@ -3620,7 +3620,7 @@ export default function App() {
   }, [currentUser, pushNotebookToCloudTracked, clearPendingCloudSyncTimers]);
 
   // 2. Fast Local Save (IndexedDB + LocalStorage) on change + Safe Idle Debounce (10s idle / 45s max-wait) Cloud Firestore Sync
-  const secondsToNextDrivePdfSyncRef = useRef<number>(120);
+  const secondsToNextDrivePdfSyncRef = useRef<number>(1800);
   const hasPendingDrivePdfSyncRef = useRef<boolean>(false);
 
   useEffect(() => {
