@@ -25,15 +25,23 @@ import {
 } from '../types';
 import { computeOcrMetrics, exportOcrToCsv } from '../services/trafficService';
 import { getActiveGeminiApiKeySlot } from '../../../utils/geometryAndAlgorithms';
+import type { AdminFirebaseUsageResponse } from '../../../firebase';
+import { GoogleAiStudioUsageSection } from './AdminUsageCharts';
 
 export interface AdminOcrAnalyticsViewProps {
   traffic: DailyTrafficStats[];
   isLoading: boolean;
+  firebaseUsage?: AdminFirebaseUsageResponse | null;
+  onRefreshFirebaseUsage?: () => void;
+  onFirebaseUsageUpdated?: (next: AdminFirebaseUsageResponse) => void;
 }
 
 export const AdminOcrAnalyticsView: React.FC<AdminOcrAnalyticsViewProps> = ({
   traffic,
   isLoading,
+  firebaseUsage = null,
+  onRefreshFirebaseUsage,
+  onFirebaseUsageUpdated,
 }) => {
   const [searchDate, setSearchDate] = useState<string>('');
   const [chartMode, setChartMode] = useState<'quota' | 'type' | 'attribution'>('quota');
@@ -693,6 +701,13 @@ export const AdminOcrAnalyticsView: React.FC<AdminOcrAnalyticsViewProps> = ({
           })}
         </div>
       </div>
+
+      {/* 5B. Google AI Studio — Gemini API Usage (Live Cloud Monitoring + Cross-Project Setup) */}
+      <GoogleAiStudioUsageSection
+        usage={firebaseUsage}
+        onRefresh={onRefreshFirebaseUsage || (() => {})}
+        onUsageUpdated={onFirebaseUsageUpdated}
+      />
 
       {/* 6. Detailed Daily AI & OCR Table */}
       <div className="bg-white/70 backdrop-blur-md rounded-2xl border border-white/80 shadow-xs overflow-hidden">
