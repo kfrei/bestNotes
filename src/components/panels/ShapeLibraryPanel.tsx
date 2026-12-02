@@ -880,15 +880,27 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                 style={{ WebkitOverflowScrolling: 'touch' }}
                 className="overflow-y-auto pr-1 space-y-3 flex-1 min-h-0"
               >
-                {/* 1. Matching Custom Shapes (if any) */}
+                {/* 1. Matching Favorites (shown only if > 0, capped to 3 rows with inner scroll) */}
                 {matchedCustom.length > 0 && (
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <span className="text-[10.5px] font-bold text-[#234978]">
                         Αγαπημένα ({matchedCustom.length})
                       </span>
+                      {matchedCustom.length > 6 && (
+                        <button
+                          type="button"
+                          onClick={() => setLibraryTab('custom')}
+                          className="text-[10px] font-bold text-[#234978] hover:underline cursor-pointer"
+                        >
+                          Δες όλα ({matchedCustom.length}) →
+                        </button>
+                      )}
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div
+                      style={{ WebkitOverflowScrolling: 'touch' }}
+                      className="grid grid-cols-2 gap-2 content-start auto-rows-max max-h-[372px] overflow-y-auto pr-1"
+                    >
                       {matchedCustom.map((item) => (
                         <div
                           key={item.id}
