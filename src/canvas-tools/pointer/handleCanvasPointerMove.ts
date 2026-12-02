@@ -5845,20 +5845,43 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
 
       if (snappedCurrentStrokeRef.current && snappedCurrentStrokeRef.current.shapeType === 'line') {
         const start = currentStrokePtsRef.current[0];
+        let x1 = start.x;
+        let y1 = start.y;
         let x2 = endSnapHit ? endSnapHit.x : latestPt.x;
         let y2 = endSnapHit ? endSnapHit.y : latestPt.y;
+        const lineLen = Math.hypot(x2 - x1, y2 - y1);
+        const angleDeg = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
+        const absAngle = Math.abs(angleDeg);
         if (!endSnapHit) {
-          const angleDeg = (Math.atan2(y2 - start.y, x2 - start.x) * 180) / Math.PI;
-          const absAngle = Math.abs(angleDeg);
-          if (absAngle < 5 || absAngle > 175) y2 = start.y;
-          else if (Math.abs(absAngle - 90) < 5) x2 = start.x;
+          if (absAngle < 5 || absAngle > 175) y2 = y1;
+          else if (Math.abs(absAngle - 90) < 5) x2 = x1;
+        } else if (lineLen >= 18 && (absAngle < 4 || absAngle > 176 || Math.abs(absAngle - 90) < 4)) {
+          // End snapped to an existing node: keep (x2, y2) locked to the node and level the free start end
+          // to exact 0° horizontal or 90° vertical (if start isn't already anchored on another vertex)
+          let startAnchoredOnVertex = false;
+          for (const st of activePage.strokes) {
+            if (!st.points || st.points.length === 0) continue;
+            const firstPt = st.points[0];
+            const lastPt = st.points[st.points.length - 1];
+            if (
+              Math.hypot(firstPt.x - x1, firstPt.y - y1) <= 4.5 ||
+              Math.hypot(lastPt.x - x1, lastPt.y - y1) <= 4.5
+            ) {
+              startAnchoredOnVertex = true;
+              break;
+            }
+          }
+          if (!startAnchoredOnVertex) {
+            if (absAngle < 4 || absAngle > 176) y1 = y2;
+            else if (Math.abs(absAngle - 90) < 4) x1 = x2;
+          }
         }
 
         snappedCurrentStrokeRef.current = {
           shapeType: 'line',
           points: [
-            { x: start.x, y: start.y, pressure: 0.7 },
-            { x: x2, y: y2, cx: (start.x + x2) / 2, cy: (start.y + y2) / 2, pressure: 0.7 },
+            { x: x1, y: y1, pressure: 0.7 },
+            { x: x2, y: y2, cx: (x1 + x2) / 2, cy: (y1 + y2) / 2, pressure: 0.7 },
           ],
         };
       }
