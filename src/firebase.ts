@@ -391,6 +391,7 @@ export interface AdminFirebaseUsageResponse {
     freeWritesPerDay: number;
     freeDeletesPerDay: number;
     freeHostingBytesPerDay: number;
+    freeHostingBytesPerMonth?: number;
     freeFunctionsPerMonth: number;
     freeGeminiPerDay: number;
     budgetAlertEur: number;
