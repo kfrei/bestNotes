@@ -1,8 +1,29 @@
-# 📝 BestNotes / ExplainBoards — `ipadOSIntroScreeen v1.2.1`
+# 📝 BestNotes / ExplainBoards — `v1.2.2`
 
 > **Live Web App:** [**https://explainboards.web.app**](https://explainboards.web.app)  
 > **Πολιτική Απορρήτου & Όροι Χρήσης:** [`/privacy`](https://explainboards.web.app/privacy) • [`/terms`](https://explainboards.web.app/terms)  
-> **Τρέχουσα Έκδοση:** **`ipadOSIntroScreeen v1.2.1`** (1 Δεκεμβρίου 2026)
+> **Τρέχουσα Έκδοση:** **`v1.2.2`** (2 Δεκεμβρίου 2026)
+
+### ✨ Νέες Βελτιώσεις (`v1.2.2` — 2 Δεκεμβρίου 2026): Ομαλό iPad Scroll/Drag, «Αγαπημένα» Αντικειμένων, Γραμματοσειρά «Πένα» v16, Πραγματικοί Επισκέπτες & Ακριβής Αναπήδηση Μηχανικής
+* **Ομαλό iPad Touch Scroll, Long-Press Drag & Drop & Συντόμευση `X / Χ` στη Βιβλιοθήκη (`src/App.tsx`, `src/hooks/appLifecycleEffects.ts`, `src/features/library/LibraryWorkspaceView.tsx`, `RecentlyOpenedStrip.tsx`, `LibraryFolderTreeSidebar.tsx`):**
+  * **Ξεχωριστό Scroll vs Drag-and-Drop σε iPad/Touch:** Η μεταφορά σημειώσεων με αφή (`pointerType !== 'mouse'`) απαιτεί πλέον σταθερό κράτημα **`320 ms`** (ενώ με ποντίκι παραμένει άμεση στα `8 px`). Κίνηση `≥ 10 px`, multi-touch ή scroll ακυρώνει το drag, επιτρέποντας 100% φυσικό native touch scrolling πάνω από τις μικρογραφίες (`[-webkit-touch-callout:none]`, χωρίς `touch-none`).
+  * **Συντόμευση `X / Χ` (Επιστροφή σε Γονικό Φάκελο):** Μέσα στη Βιβλιοθήκη, πατώντας **`X`** ή **`Χ`** (`KeyX`) ενώ είστε σε οποιονδήποτε φάκελο ή υποφάκελο, ανεβαίνετε ένα επίπεδο πίσω βήμα-βήμα μέχρι την κεντρική `Βιβλιοθήκη` (απενεργοποιείται αυτόματα σε πεδία κειμένου/modals).
+* **Συλλογή Εικόνων & Σχημάτων — «Αγαπημένα», Αστεράκια & Ρυθμιζόμενο Ύψος (`src/components/panels/ShapeLibraryPanel.tsx`, `EditorTopToolbar.tsx`, `RichHoverTooltip.tsx`, `librarySyncAndFolderOps.ts`, `lassoOcrAndMathHandlers.ts`):**
+  * **Μετονομασία `Στοιχεία μου` → `Αγαπημένα`** σε όλα τα tabs, κουμπιά, tooltips & ειδοποιήσεις, με αποθηκευμένο `sourceCatalogKey` για αποφυγή διπλοτύπων.
+  * **Αστεράκι Αγαπημένων (`<Star />`) σε Όλες τις Κατηγορίες (`Επιστήμες`, `Σκίτσα`, `Εικονίδια`, `Αγαπημένα`):** Κενό/γεμάτο κεχριμπαρένιο αστεράκι για 1-κλικ προσθήκη ή αφαίρεση από τα `Αγαπημένα`, με το `✏️` τακτοποιημένο ακριβώς από κάτω (`w-6 h-6`).
+  * **Ψηλότερο & 120Hz Resizable Παράθυρο:** Επέκταση ύψους (`top: 116px`, `max-h-[calc(100vh-132px)]`), `content-start auto-rows-max` σε όλα τα grids (χωρίς τέντωμα καρτών), κάτω λαβή αλλαγής ύψους (`cursor-ns-resize`, διπλό κλικ για επαναφορά) με αποθήκευση ανά συσκευή & προσανατολισμό (`bestnotes_shape_lib_height_v1:<touch|desktop>_<portrait|landscape>`), και συμπαγής προεπισκόπηση έως 6 `Αγαπημένων` στο tab `Όλα` (με `Δες όλα →` και χωρίς διπλό scrollbar).
+* **Γραμματοσειρά «Πένα» (`ExplainBoardsPen.otf` & `ExplainBoardsPenBold.otf` — `v16`, `index.html`):**
+  * Επανασχεδιασμός των ψηφίων **`1`**, **`2`**, **`8`** πιο κοντά στις αναλογίες της «Χειρόγραφο» (`Playpen Sans`), προσθήκη κλασικής ελληνικής οριζόντιας γραμμής στο **`7`**, και πιο γλυκιά εσωτερική καμπύλη στο πάνω αριστερό τόξο του **`2`** (`?v=16`).
+* **Admin Dashboard — Πραγματικοί Μοναδικοί Επισκέπτες, Ακριβής Χρέωση Blaze Hosting CDN, AI/OCR Layout & Drive Backup `30 λεπτών` (`functions/src/index.ts`, `src/firebase.ts`, `src/services/trafficService.ts`, `src/hooks/useAppTelemetry.ts`, `src/features/admin/AdminTrafficView.tsx`, `AdminOcrAnalyticsView.tsx`, `AdminFirebaseBillingView.tsx`, `AdminDashboard.tsx`):**
+  * **Πραγματικοί Μοναδικοί Επισκέπτες (`recordUniqueVisitor`, 2nd Gen `europe-west1`, `€0` / GDPR-safe):** Καταγράφει μοναδικές συσκευές (`uniqueVisitors`) και ανωνυμοποιημένα ημερήσια SHA-256 IP hashes (`uniqueIps`) στο `daily_traffic_unique/{YYYY-MM-DD}` → `daily_traffic/{YYYY-MM-DD}`. Φιλτράρει bots/crawlers, link previews & Live TV (`?tv=`), απαιτεί πραγματική παρουσία (`≥ 4s` ορατή καρτέλα ή αλληλεπίδραση), και **εξαιρεί αυτόματα όλες τις συσκευές και IP του Admin** (`bestnotes_is_admin_device_v1` + `app_config/admin_excluded_ips`, ακόμα και σε Incognito). Προστέθηκε πράσινη κάρτα KPI **`Πραγματικοί (Μοναδικοί)`** και στήλες `Πραγματικοί` / `Μοναδικές IPs` στον πίνακα & στο CSV export.
+  * **Ακριβής Υπολογισμός Firebase Hosting CDN (`Blaze 10 GB/μήνα`):** Διόρθωση της δωρεάν βαθμίδας από `360 MB/ημέρα` (Spark) σε σωρευτικά **`10 GB/μήνα`** (`monthHostingBytesAccum`) στο `getAdminFirebaseUsageStats` & στον πίνακα χρεώσεων.
+  * **Ενοποίηση AI/OCR Αναλυτικών:** Μεταφορά της ενότητας `Google AI Studio — Gemini API Usage` απευθείας κάτω από την `Ημερήσια Χρήση AI` στο `AdminOcrAnalyticsView.tsx`.
+  * **Αυξημένο Διάστημα Google Drive PDF Backup (`2 λεπτά → 30 λεπτά`):** Αλλαγή του περιοδικού backup προς Google Drive σε `30 λεπτά` (`1800s`) σε `App.tsx`, `appLifecycleEffects.ts` και `perform*DrivePdfSync.ts`, διατηρώντας τον ζωντανό συγχρονισμό Firestore (Mac ↔ iPad) ταχύτατο (`10s` idle + άμεσο flush).
+* **Προσομοίωση Βαρύτητας — Ακριβής Αναπήδηση & Οριζοντίωση Γραμμών σε Κόμβο (`src/simulations/modules/gravity/gravityPhysicsStep.ts`, `src/canvas-tools/pointer/handleCanvasPointerMove.ts`):**
+  * **Καθαρή Αναπήδηση Ελεύθερης Πτώσης (`gravityPhysicsStep.ts`):** Διορθώθηκε bug όπου το `b.onGround = true` μηδένιζε τον συντελεστή αναπήδησης (`eEff = 0`) σε σώματα που έπεφταν από τον αέρα. Πλέον τα σώματα αναπηδούν πιστά βάσει `config.restitution` (αμείωτη ελαστική στο `e = 1.0`, φθίνουσα στο `e < 1`, πλαστική στο `e = 0`) και κάθε σχεδόν οριζόντιο δάπεδο (`< 1,8°`) κανονικοποιείται σε ακριβές κάθετο `(0, -1)` για απόλυτα κατακόρυφη αναπήδηση.
+  * **Αυτόματο Αλφάδιασμα Hold-to-Snap σε Κόμβο (`handleCanvasPointerMove.ts`):** Όταν το τελικό άκρο μιας ευθείας κουμπώνει σε υπάρχοντα κόμβο (`endSnapHit`) με απόκλιση `< 4°` από οριζόντια/κατακόρυφη θέση, κρατά το άκρο κλειδωμένο στον κόμβο και ευθυγραμμίζει το ελεύθερο αρχικό άκρο σε ακριβές `0°` / `90°`.
+
+---
 
 ### 📱 Νέες Βελτιώσεις (`ipadOSIntroScreeen v1.2.1`): Native iPadOS App, Ομαλή Προβολή HDMI / AirServer Cast (`16:9`), Ζωντανές Προσομοιώσεις & Ακέραιη Διαχείριση Τετραδίου
 * **Ομαλή Προβολή `16:9` σε HDMI & AirServer Cast (Μηδενικό Lag — `src/utils/liveTvSync.ts`, `src/services/liveTv/useLiveTvSenderAndHdmiEffects.ts`, `src/services/liveTv/liveTvReceiverEffect.ts`, `src/features/ipadNative/attachIpadNativeBridge.ts`, `ios/App/App/AppDelegate.swift`):**
