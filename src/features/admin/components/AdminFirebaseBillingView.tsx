@@ -134,6 +134,7 @@ export const AdminFirebaseBillingView: React.FC<AdminFirebaseBillingViewProps> =
     freeWritesPerDay: 20_000,
     freeDeletesPerDay: 20_000,
     freeHostingBytesPerDay: 360 * 1024 * 1024,
+    freeHostingBytesPerMonth: 10 * 1024 * 1024 * 1024,
     freeFunctionsPerMonth: 2_000_000,
     freeGeminiPerDay: GEMINI_FREE_TIER_DAILY_CAPACITY,
     budgetAlertEur: 5,
@@ -409,11 +410,11 @@ export const AdminFirebaseBillingView: React.FC<AdminFirebaseBillingViewProps> =
     {
       title: 'Firebase Hosting Κίνηση (CDN)',
       icon: <Server className="w-4 h-4 text-sky-700" />,
-      used: todayRow?.hostingBytes || 0,
-      limit: quotas.freeHostingBytesPerDay,
+      used: currentMonthRow?.hostingBytes || 0,
+      limit: quotas.freeHostingBytesPerMonth || 10 * 1024 * 1024 * 1024,
       isBytes: true,
-      periodLabel: 'Σήμερα / 360 MB δωρεάν ανά ημέρα (~10,8 GB/μήνα)',
-      subLabel: `Σύνολο μήνα: ${formatCompactBytes(currentMonthRow?.hostingBytes || 0)}`,
+      periodLabel: 'Τρέχων μήνας / 10 GB δωρεάν ανά μήνα (Blaze)',
+      subLabel: `Σήμερα: ${formatCompactBytes(todayRow?.hostingBytes || 0)}`,
       rateLabel: 'Χρέωση υπέρβασης: ~0,14 € / GB',
     },
     {

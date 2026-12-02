@@ -776,7 +776,8 @@ export const getAdminFirebaseUsageStats = onCall(
     const FREE_READS_PER_DAY = 50_000;
     const FREE_WRITES_PER_DAY = 20_000;
     const FREE_DELETES_PER_DAY = 20_000;
-    const FREE_HOSTING_BYTES_PER_DAY = 360 * 1024 * 1024; // 360 MB/day (~10.8 GB/month)
+    const FREE_HOSTING_BYTES_PER_DAY = 360 * 1024 * 1024; // legacy Spark reference
+    const FREE_HOSTING_BYTES_PER_MONTH = 10 * 1024 * 1024 * 1024; // 10 GB/month cumulative on Blaze plan
     const FREE_FUNCTIONS_PER_MONTH = 2_000_000;
     const FREE_GEMINI_PER_DAY = 1_500;
 
@@ -799,8 +800,9 @@ export const getAdminFirebaseUsageStats = onCall(
       .filter((dt) => /^\d{4}-\d{2}-\d{2}$/.test(dt) && dt >= startIso.slice(0, 10))
       .sort((a, b) => a.localeCompare(b));
 
-    // Track cumulative monthly function invocations so the 2,000,000/month free tier is exact!
+    // Track cumulative monthly function invocations (2M/month) & Hosting CDN transfer (10 GB/month on Blaze)!
     const monthFnAccum: Record<string, number> = {};
+    const monthHostingBytesAccum: Record<string, number> = {};
 
     const dailyRowsAsc = sortedDatesAsc.map((date) => {
       const monthKey = date.slice(0, 7); // YYYY-MM
@@ -825,10 +827,17 @@ export const getAdminFirebaseUsageStats = onCall(
       const nextMonthFn = prevMonthFn + fnCalls;
       monthFnAccum[monthKey] = nextMonthFn;
 
+      const prevMonthHostingBytes = monthHostingBytesAccum[monthKey] || 0;
+      const nextMonthHostingBytes = prevMonthHostingBytes + hostingBytes;
+      monthHostingBytesAccum[monthKey] = nextMonthHostingBytes;
+
       const billableReads = Math.max(0, fsReads - FREE_READS_PER_DAY);
       const billableWrites = Math.max(0, fsWrites - FREE_WRITES_PER_DAY);
       const billableDeletes = Math.max(0, fsDeletes - FREE_DELETES_PER_DAY);
-      const billableHostingBytes = Math.max(0, hostingBytes - FREE_HOSTING_BYTES_PER_DAY);
+      const billableHostingBytes = Math.max(
+        0,
+        nextMonthHostingBytes - Math.max(FREE_HOSTING_BYTES_PER_MONTH, prevMonthHostingBytes)
+      );
       const billableFnToday = Math.max(
         0,
         nextMonthFn - Math.max(FREE_FUNCTIONS_PER_MONTH, prevMonthFn)
@@ -994,6 +1003,7 @@ export const getAdminFirebaseUsageStats = onCall(
         freeWritesPerDay: FREE_WRITES_PER_DAY,
         freeDeletesPerDay: FREE_DELETES_PER_DAY,
         freeHostingBytesPerDay: FREE_HOSTING_BYTES_PER_DAY,
+        freeHostingBytesPerMonth: FREE_HOSTING_BYTES_PER_MONTH,
         freeFunctionsPerMonth: FREE_FUNCTIONS_PER_MONTH,
         freeGeminiPerDay: FREE_GEMINI_PER_DAY,
         budgetAlertEur: 5,
