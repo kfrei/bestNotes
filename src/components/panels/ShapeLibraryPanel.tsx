@@ -954,21 +954,7 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                           className="group relative flex flex-col items-center justify-between p-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-emerald-50/60 hover:border-emerald-400 transition cursor-grab active:cursor-grabbing shadow-2xs select-none"
                           title={`Σύρε στη σελίδα (Drag & Drop) ή πάτα για εισαγωγή: «${item.title}»`}
                         >
-                          <div className="absolute top-1.5 right-1.5 flex items-center gap-1 z-10">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setLibraryTab('custom');
-                                setEditingLibItemId(item.id);
-                                setEditingLibTitle(item.title);
-                                setEditingLibTagsInput((item.tags || []).join(', '));
-                              }}
-                              className="px-1.5 py-0.5 rounded-md bg-white/90 hover:bg-emerald-50 text-emerald-700 border border-slate-200 text-[9px] font-bold transition cursor-pointer"
-                              title="Επεξεργασία ονόματος & tags"
-                            >
-                              ✏️
-                            </button>
+                          <div className="absolute top-1.5 right-1.5 flex flex-col items-center gap-1 z-10">
                             <button
                               type="button"
                               onClick={(e) => {
@@ -980,10 +966,24 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                                 showToast(`☆ Αφαιρέθηκε το «${item.title}» από τα Αγαπημένα.`);
                               }}
                               aria-pressed={true}
-                              className="p-1 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-500 border border-amber-300 shadow-2xs transition cursor-pointer flex items-center justify-center"
+                              className="w-6 h-6 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-500 border border-amber-300 shadow-2xs transition cursor-pointer flex items-center justify-center"
                               title="Αφαίρεση από τα Αγαπημένα"
                             >
                               <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setLibraryTab('custom');
+                                setEditingLibItemId(item.id);
+                                setEditingLibTitle(item.title);
+                                setEditingLibTagsInput((item.tags || []).join(', '));
+                              }}
+                              className="w-6 h-6 rounded-md bg-white/90 hover:bg-emerald-50 text-emerald-700 border border-slate-200 text-[11px] leading-none shadow-2xs transition cursor-pointer flex items-center justify-center"
+                              title="Επεξεργασία ονόματος & tags"
+                            >
+                              ✏️
                             </button>
                           </div>
                           <div className="w-full h-20 rounded-lg bg-[#fffdf7] border border-slate-200/80 flex items-center justify-center overflow-hidden p-1.5">
