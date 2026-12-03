@@ -1716,13 +1716,13 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                       </p>
                     </div>
 
-                    <div className="flex gap-2 flex-wrap items-center">
+                    <div className="flex gap-1.5 sm:gap-2 flex-wrap items-center w-full sm:w-auto">
                       {(deletedCloudNotebooks.length > 0 || Boolean(draggingLibraryNbId)) && (
                         <button
                           type="button"
                           data-library-folder-drop="__TRASH__"
                           onClick={() => setShowRecycleBinBar((v: any) => !v)}
-                          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border text-[14px] font-semibold transition-all cursor-pointer ${
+                          className={`flex items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 sm:py-2.5 rounded-xl border text-[11.5px] sm:text-[14px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
                             dragOverFolderName === '__TRASH__'
                               ? 'bg-rose-100 border-rose-500 text-rose-800 ring-2 ring-rose-500/80 scale-105 shadow-md'
                               : draggingLibraryNbId
@@ -1732,7 +1732,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                           title="Κάδος Ανακύκλωσης (προσωρινός φάκελος — σύρε εδώ οποιοδήποτε αρχείο ή πάτησε για άνοιγμα)"
                         >
                           <Trash2
-                            className={`w-[17px] h-[17px] shrink-0 transition-transform ${
+                            className={`w-3.5 h-3.5 sm:w-[17px] sm:h-[17px] shrink-0 transition-transform ${
                               dragOverFolderName === '__TRASH__' ? 'scale-110 text-rose-700' : ''
                             }`}
                           />
@@ -1752,7 +1752,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                             featureLabel: activePlan?.name || 'Επισκέπτης',
                           })
                         }
-                        className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-purple-50/70 border border-purple-500/80 text-purple-700 text-[14px] font-semibold shadow-2xs transition cursor-pointer"
+                        className="flex-1 sm:flex-initial flex items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-white hover:bg-purple-50/70 border border-purple-500/80 text-purple-700 text-[11.5px] sm:text-[14px] font-semibold whitespace-nowrap shadow-2xs transition cursor-pointer"
                         title="Προβολή πλάνου & ορίων"
                       >
                         <svg
@@ -1762,7 +1762,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                           strokeWidth="2"
                           strokeLinecap="round"
                           strokeLinejoin="round"
-                          className="w-[17px] h-[17px] text-purple-700 shrink-0"
+                          className="w-3.5 h-3.5 sm:w-[17px] sm:h-[17px] text-purple-700 shrink-0"
                           aria-hidden="true"
                         >
                           <path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z" />
@@ -1831,9 +1831,9 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                           setPan({ x: 0, y: 0 });
                           setViewMode('editor');
                         }}
-                        className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#234978] hover:bg-[#1c3c63] border border-[#234978] text-white text-[14px] font-bold shadow-xs transition cursor-pointer"
+                        className="flex-1 sm:flex-initial flex items-center justify-center gap-1 sm:gap-2 px-2 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-[#234978] hover:bg-[#1c3c63] border border-[#234978] text-white text-[11.5px] sm:text-[14px] font-bold whitespace-nowrap shadow-xs transition cursor-pointer"
                       >
-                        <Plus className="w-[17px] h-[17px] text-white stroke-[2.5]" />
+                        <Plus className="w-3.5 h-3.5 sm:w-[17px] sm:h-[17px] text-white stroke-[2.5] shrink-0" />
                         <span>Νέα Σημείωση</span>
                       </button>
 
@@ -1856,9 +1856,9 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                             showMoveTree: false,
                           });
                         }}
-                        className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300/90 text-slate-700 text-[14px] font-semibold shadow-2xs transition cursor-pointer"
+                        className="flex-1 sm:flex-initial flex items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300/90 text-slate-700 text-[11.5px] sm:text-[14px] font-semibold whitespace-nowrap shadow-2xs transition cursor-pointer"
                       >
-                        <FolderPlus className="w-[17px] h-[17px] text-slate-600 stroke-[2]" />
+                        <FolderPlus className="w-3.5 h-3.5 sm:w-[17px] sm:h-[17px] text-slate-600 stroke-[2] shrink-0" />
                         <span>Νέος Φάκελος</span>
                       </button>
                     </div>
@@ -2218,7 +2218,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                             <button
                               onClick={() => handleSelectLibrarySort('size')}
                               title="Ταξινόμηση κατά Μέγεθος (2ο κλικ: Φθίνουσα ↔ Αύξουσα)"
-                              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
+                              className={`hidden sm:flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
                                 librarySortBy === 'size'
                                   ? 'bg-white text-[#234978] shadow-2xs'
                                   : 'text-slate-600 hover:text-slate-900'
