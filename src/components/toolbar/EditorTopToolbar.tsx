@@ -299,8 +299,8 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
             data-sticky-app-nav="true"
             style={{ touchAction: 'manipulation', zIndex: 100002 }}
             className={`${
-              isCleanProjectorMode || isLivePdfMode ? 'hidden' : 'sticky top-0 z-30 flex'
-            } items-center justify-center sm:justify-start min-[900px]:justify-center lg:justify-between px-1.5 lg:px-2.5 xl:px-4 py-1.5 bg-[#f7f5f0] border-b border-[#dfd8cb] shadow-xs shrink-0 gap-1.5 xl:gap-2 overflow-x-auto overscroll-contain`}
+              isCleanProjectorMode || isLivePdfMode ? 'hidden' : 'relative z-30 flex pointer-events-auto'
+            } items-center justify-center sm:justify-start min-[900px]:justify-center lg:justify-between px-1.5 lg:px-2.5 xl:px-4 py-1.5 bg-[#f7f5f0]/38 backdrop-blur-xl backdrop-saturate-180 border-b border-white/60 shadow-[0_6px_22px_-8px_rgba(27,42,74,0.10)] shrink-0 gap-1.5 xl:gap-2 overflow-x-auto overscroll-contain`}
           >
             {/* Left Quick Status: Pencil Only Mode + Tidy Handwriting + Paste */}
             <div className="flex items-center gap-1.5 shrink-0">
@@ -332,7 +332,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
             </div>
 
       {/* Center: Goodnotes 6 Iconic Pill Toolbar (Lightweight Reader & Highlighter Mode when isLightweightDocMode is true) */}
-            <div className="flex items-center gap-0.5 xl:gap-1 bg-[#fdfbf7] px-1 sm:px-1.5 xl:px-2 py-1 rounded-lg shadow-xs border border-[#dfd8cb] shrink-0">
+            <div className="flex items-center gap-0.5 xl:gap-1 bg-[#fdfbf7]/68 backdrop-blur-md px-1 sm:px-1.5 xl:px-2 py-1 rounded-lg shadow-[0_2px_10px_-3px_rgba(27,42,74,0.08),inset_0_1px_0_rgba(255,255,255,0.92)] border border-white/85 shrink-0">
               {[
                 { id: 'pen', title: 'Pen (Μολύβι / Στυλό + Αυτόματο Πλαίσιο/Κύκλος με κράτημα) — P / Π', tip: 'tool-pen', icon: Pen },
                 { id: 'eraser', title: 'Erase (Σβήστρα) — E / Ε', tip: 'tool-eraser', icon: Eraser },
@@ -704,7 +704,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
             </div>
 
             {/* Right: Authentic Goodnotes 6 Contextual 3 Stroke Slots (with 12-Step Popover!) + 3 Color Slots */}
-            <div className="flex items-center gap-1.5 sm:gap-2 bg-[#fdfbf7] px-1.5 sm:px-3 py-1 rounded-lg shadow-xs border border-[#dfd8cb] relative shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 bg-[#fdfbf7]/68 backdrop-blur-md px-1.5 sm:px-3 py-1 rounded-lg shadow-[0_2px_10px_-3px_rgba(27,42,74,0.08),inset_0_1px_0_rgba(255,255,255,0.92)] border border-white/85 relative shrink-0">
               {(() => {
                 const selIds =
                   selectedStrokeIds.length > 0
