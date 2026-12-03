@@ -544,7 +544,7 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                     applyPaperTransformDirect(targetZ, 0, targetY, true, true);
                   }
                 }}
-                className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                className={`hidden sm:flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
                   multiPageSpreadCols > 1
                     ? 'bg-[#31487a] text-white ring-1 ring-sky-400/60'
                     : 'bg-[#263961] hover:bg-[#31487a] text-sky-200 hover:text-white'
@@ -571,7 +571,7 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                   All underlying state & logic (isFullBleedWidth, computeFitWidthZoom, applyPaperTransformDirect) remain intact for 1-step restore. */}
 
               {/* Page Indicator (Click to open Thumbnail Grid!) */}
-              <div className="flex items-center bg-[#263961] rounded-lg px-1.5 py-0.5 text-xs">
+              <div className="hidden sm:flex items-center bg-[#263961] rounded-lg px-1.5 py-0.5 text-xs">
                 <button
                   onClick={() => scrollToPageIndex(activePageIndex - 1)}
                   disabled={activePageIndex === 0}
@@ -607,7 +607,7 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                   }
                   void performDrivePdfSync(true);
                 }}
-                className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] transition cursor-pointer ${
+                className={`hidden sm:flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] transition cursor-pointer ${
                   isDirty || syncStatus === 'dirty'
                     ? 'bg-amber-500/25 hover:bg-amber-500/35 text-amber-200 border border-amber-400/40'
                     : 'bg-[#263961] hover:bg-[#31487a] text-sky-200'
@@ -641,7 +641,7 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                 type="button"
                 data-popover-trigger="share-menu"
                 onClick={(e) => toggleDownloadMenuForButton(e, activeNotebook.id)}
-                className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#263961] hover:bg-[#31487a] text-[11px] font-semibold text-sky-200 hover:text-white transition cursor-pointer"
+                className="hidden sm:flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#263961] hover:bg-[#31487a] text-[11px] font-semibold text-sky-200 hover:text-white transition cursor-pointer"
                 title={`Λήψη PDF (.pdf) ή Πρωτοτύπου (.bestnotes) «${activeNotebook.title}»`}
               >
                 <Download className="w-3.5 h-3.5 text-emerald-300" />
@@ -649,7 +649,7 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
               </button>
 
               {/* Live TV Interactive Board Sender Control (iPad) / Receiver Mode Button */}
-              <div className="relative flex items-center">
+              <div className="hidden sm:flex relative items-center">
                 <button
                   type="button"
                   onClick={() => {
@@ -846,7 +846,7 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
               <button
                 type="button"
                 onClick={() => enterStudentLivePdfView(activeNotebook)}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
                   !canUseLiveBroadcast && !isShowcaseNotebook(activeNotebook)
                     ? 'bg-[#263961]/55 text-sky-200/60 hover:bg-[#31487a]/75'
                     : isNotebookPublishedAsLivePdf(activeNotebook)
