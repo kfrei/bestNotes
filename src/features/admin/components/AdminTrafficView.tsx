@@ -213,7 +213,7 @@ export const AdminTrafficView: React.FC<AdminTrafficViewProps> = ({
           </div>
         </div>
 
-        <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
+        <div className="overflow-x-auto max-h-[322px] overflow-y-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead className="sticky top-0 z-10 bg-[#f7f5f0]">
               <tr className="text-[#1b2a4a] font-bold border-b border-[#dfd8cb]">
