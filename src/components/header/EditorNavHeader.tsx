@@ -1281,26 +1281,28 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                         </button>
                       )}
 
-                      <button
-                        onClick={() => {
-                          if (viewMode === 'library' && activeLibraryFolder) {
-                            void handleSyncFolderTreeToGoogleDrive(activeLibraryFolder);
-                          } else {
-                            void performDrivePdfSync(true);
-                          }
-                        }}
-                        disabled={syncStatus === 'syncing' || driveSyncingAll || Boolean(syncingDriveFolderPath)}
-                        className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#234978] hover:bg-[#1c3c63] disabled:opacity-50 text-white text-xs font-bold shadow-2xs transition cursor-pointer"
-                      >
-                        <RefreshCw className={`w-3.5 h-3.5 ${syncStatus === 'syncing' && !driveSyncingAll ? 'animate-spin' : ''}`} />
-                        <span className="truncate">
-                          {syncStatus === 'syncing' && !driveSyncingAll
-                            ? driveSyncProgressText || 'Συγχρονισμός PDF...'
-                            : viewMode === 'library' && activeLibraryFolder
-                            ? `Συγχρονισμός Φακέλου «${activeLibraryFolder.split('/').pop()}»`
-                            : 'Συγχρονισμός Τρέχουσας Σημείωσης'}
-                        </span>
-                      </button>
+                      {(viewMode === 'editor' || Boolean(activeLibraryFolder)) && (
+                        <button
+                          onClick={() => {
+                            if (viewMode === 'library' && activeLibraryFolder) {
+                              void handleSyncFolderTreeToGoogleDrive(activeLibraryFolder);
+                            } else {
+                              void performDrivePdfSync(true);
+                            }
+                          }}
+                          disabled={syncStatus === 'syncing' || driveSyncingAll || Boolean(syncingDriveFolderPath)}
+                          className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#234978] hover:bg-[#1c3c63] disabled:opacity-50 text-white text-xs font-bold shadow-2xs transition cursor-pointer"
+                        >
+                          <RefreshCw className={`w-3.5 h-3.5 ${syncStatus === 'syncing' && !driveSyncingAll ? 'animate-spin' : ''}`} />
+                          <span className="truncate">
+                            {syncStatus === 'syncing' && !driveSyncingAll
+                              ? driveSyncProgressText || 'Συγχρονισμός PDF...'
+                              : viewMode === 'library' && activeLibraryFolder
+                              ? `Συγχρονισμός Φακέλου «${activeLibraryFolder.split('/').pop()}»`
+                              : 'Συγχρονισμός Τρέχουσας Σημείωσης'}
+                          </span>
+                        </button>
+                      )}
 
                       <button
                         onClick={() => void performAllNotebooksDrivePdfSync()}
