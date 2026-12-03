@@ -20,6 +20,7 @@ export interface PageThumbnailsModalProps {
   isLightweightDocMode: boolean;
   scrollToPageIndex: (idx: number) => void;
   deletePageAtIndex: (idx: number) => void;
+  reorderPageAtIndex?: (fromIdx: number, toIdx: number) => void;
   resolvePageBackgroundUrl: (
     notebookId: string,
     page: NotePage,
@@ -41,11 +42,138 @@ const PageThumbnailsModalInner: React.FC<PageThumbnailsModalProps> = ({
   isLightweightDocMode,
   scrollToPageIndex,
   deletePageAtIndex,
+  reorderPageAtIndex,
   resolvePageBackgroundUrl,
   renderSvgPageTextsPreview,
 }) => {
   const [thumbModalScrollTop, setThumbModalScrollTop] = useState<number>(0);
   const thumbModalGridScrollRef = useRef<HTMLDivElement | null>(null);
+  const [dragState, setDragState] = useState<{
+    fromIdx: number;
+    overIdx: number;
+    dx: number;
+    dy: number;
+  } | null>(null);
+  const longPressTimerRef = useRef<number | null>(null);
+  const pressOriginRef = useRef<{
+    idx: number;
+    startX: number;
+    startY: number;
+    pointerId: number;
+  } | null>(null);
+  const dragStateRef = useRef<{
+    fromIdx: number;
+    overIdx: number;
+    dx: number;
+    dy: number;
+  } | null>(null);
+  const suppressNextClickRef = useRef<boolean>(false);
+
+  const clearLongPressTimer = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+
+  React.useEffect(() => {
+    if (!open) {
+      clearLongPressTimer();
+      dragStateRef.current = null;
+      setDragState(null);
+      return;
+    }
+
+    const findCardIndexAtPoint = (clientX: number, clientY: number): number | null => {
+      const container = thumbModalGridScrollRef.current;
+      if (!container) return null;
+      const cards = container.querySelectorAll<HTMLElement>('[data-thumb-page-idx]');
+      for (let i = 0; i < cards.length; i++) {
+        const rect = cards[i].getBoundingClientRect();
+        if (
+          clientX >= rect.left &&
+          clientX <= rect.right &&
+          clientY >= rect.top &&
+          clientY <= rect.bottom
+        ) {
+          const idx = Number(cards[i].dataset.thumbPageIdx);
+          if (Number.isFinite(idx)) return idx;
+        }
+      }
+      return null;
+    };
+
+    const onWinPointerMove = (ev: PointerEvent) => {
+      const press = pressOriginRef.current;
+      if (press && ev.pointerId === press.pointerId && !dragStateRef.current) {
+        if (Math.hypot(ev.clientX - press.startX, ev.clientY - press.startY) > 10) {
+          clearLongPressTimer();
+          pressOriginRef.current = null;
+        }
+        return;
+      }
+
+      const activeDrag = dragStateRef.current;
+      if (!activeDrag || !press || ev.pointerId !== press.pointerId) return;
+      ev.preventDefault();
+
+      const dx = ev.clientX - press.startX;
+      const dy = ev.clientY - press.startY;
+      const hitIdx = findCardIndexAtPoint(ev.clientX, ev.clientY);
+      const nextOver = hitIdx !== null ? hitIdx : activeDrag.overIdx;
+      const nextState = {
+        fromIdx: activeDrag.fromIdx,
+        overIdx: nextOver,
+        dx,
+        dy,
+      };
+      dragStateRef.current = nextState;
+      setDragState(nextState);
+
+      // Auto-scroll near top/bottom edge of thumbnail grid
+      const container = thumbModalGridScrollRef.current;
+      if (container) {
+        const cRect = container.getBoundingClientRect();
+        if (ev.clientY < cRect.top + 54) {
+          container.scrollTop = Math.max(0, container.scrollTop - 14);
+        } else if (ev.clientY > cRect.bottom - 54) {
+          container.scrollTop += 14;
+        }
+      }
+    };
+
+    const finishDrag = (ev: PointerEvent) => {
+      const press = pressOriginRef.current;
+      if (press && ev.pointerId !== press.pointerId) return;
+      clearLongPressTimer();
+      const activeDrag = dragStateRef.current;
+      pressOriginRef.current = null;
+      if (activeDrag) {
+        suppressNextClickRef.current = true;
+        window.setTimeout(() => {
+          suppressNextClickRef.current = false;
+        }, 120);
+        if (
+          reorderPageAtIndex &&
+          activeDrag.overIdx !== activeDrag.fromIdx
+        ) {
+          reorderPageAtIndex(activeDrag.fromIdx, activeDrag.overIdx);
+        }
+        dragStateRef.current = null;
+        setDragState(null);
+      }
+    };
+
+    window.addEventListener('pointermove', onWinPointerMove, { passive: false });
+    window.addEventListener('pointerup', finishDrag);
+    window.addEventListener('pointercancel', finishDrag);
+    return () => {
+      clearLongPressTimer();
+      window.removeEventListener('pointermove', onWinPointerMove);
+      window.removeEventListener('pointerup', finishDrag);
+      window.removeEventListener('pointercancel', finishDrag);
+    };
+  }, [open, reorderPageAtIndex]);
 
   if (!open) return null;
 
@@ -87,8 +215,10 @@ const PageThumbnailsModalInner: React.FC<PageThumbnailsModalProps> = ({
                 Μικρογραφίες Σελίδων — {activeNotebook.title}
               </h2>
               <p className="text-[11px] text-[#dfd8cb]/80">
-                Σύνολο: {activeNotebook.pages.length} σελίδες • Πάτησε σε οποιαδήποτε σελίδα για
-                άμεση μετάβαση
+                Σύνολο: {activeNotebook.pages.length} σελίδες • Πάτησε για μετάβαση
+                {!isLightweightDocMode && reorderPageAtIndex && activeNotebook.pages.length > 1
+                  ? ' • Παρατεταμένο πάτημα για αλλαγή σειράς'
+                  : ''}
               </p>
             </div>
           </div>
@@ -189,18 +319,60 @@ const PageThumbnailsModalInner: React.FC<PageThumbnailsModalProps> = ({
                 (pObj.texts?.length || 0) > 0 ||
                 (pObj.heatSims?.length || 0) > 0;
 
+              const isDraggingThis = dragState?.fromIdx === pIdx;
+              const isDropTarget =
+                dragState !== null && dragState.overIdx === pIdx && dragState.fromIdx !== pIdx;
+
               return (
                 <div
                   key={pObj.id}
                   data-thumb-page-idx={pIdx}
-                  className={`group flex flex-col rounded-xl bg-white border-2 shadow-xs hover:shadow-md transition overflow-hidden ${
-                    isSelectedPage
-                      ? 'border-[#234978] ring-2 ring-[#234978]/25 bg-[#efebe3]/30'
-                      : 'border-[#dfd8cb] hover:border-[#234978]'
+                  onPointerDown={(e) => {
+                    if (isLightweightDocMode || !reorderPageAtIndex || activeNotebook.pages.length <= 1) return;
+                    if ((e.target as HTMLElement | null)?.closest('button')) return;
+                    if (e.button !== 0 && e.pointerType === 'mouse') return;
+                    clearLongPressTimer();
+                    const startX = e.clientX;
+                    const startY = e.clientY;
+                    const pointerId = e.pointerId;
+                    pressOriginRef.current = { idx: pIdx, startX, startY, pointerId };
+                    longPressTimerRef.current = window.setTimeout(() => {
+                      const nextDrag = { fromIdx: pIdx, overIdx: pIdx, dx: 0, dy: 0 };
+                      dragStateRef.current = nextDrag;
+                      setDragState(nextDrag);
+                      try {
+                        (window as any)?.webkit?.messageHandlers?.explainboardsNative?.postMessage?.({
+                          type: 'haptic',
+                          style: 'medium',
+                        });
+                      } catch {
+                        // ignore
+                      }
+                    }, 300);
+                  }}
+                  style={
+                    isDraggingThis && dragState
+                      ? {
+                          transform: `translate3d(${dragState.dx}px, ${dragState.dy}px, 0) scale(1.04)`,
+                          zIndex: 40,
+                          pointerEvents: 'none',
+                          touchAction: 'none',
+                        }
+                      : undefined
+                  }
+                  className={`group flex flex-col rounded-xl bg-white border-2 transition overflow-hidden select-none ${
+                    isDraggingThis
+                      ? 'border-[#234978] shadow-2xl ring-4 ring-[#234978]/30 opacity-95'
+                      : isDropTarget
+                      ? 'border-[#234978] border-dashed ring-4 ring-[#234978]/25 bg-[#234978]/5 scale-[0.97]'
+                      : isSelectedPage
+                      ? 'border-[#234978] ring-2 ring-[#234978]/25 bg-[#efebe3]/30 shadow-xs hover:shadow-md'
+                      : 'border-[#dfd8cb] hover:border-[#234978] shadow-xs hover:shadow-md'
                   }`}
                 >
                   <div
                     onClick={() => {
+                      if (suppressNextClickRef.current || dragStateRef.current) return;
                       scrollToPageIndex(pIdx);
                       onClose();
                     }}
