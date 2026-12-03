@@ -1262,9 +1262,10 @@ export function createApplyPaperTransformDirect(fnCtx: createApplyPaperTransform
       const clampedPanX = maxPanX > 0 ? Math.max(-maxPanX, Math.min(maxPanX, nextPanX)) : 0;
 
       // Clamp vertical pan leaving a small strip at the top (~32px) for the page header buttons (+ Πριν, Αντίγραφο, Διαγραφή)
-      // and at the bottom (~42px) for "+ Σελίδα Μετά", without allowing empty scrolling beyond them
+      // and at the bottom (~42px + workspaceRef pt-[98px] clearance) for "+ Σελίδα Μετά", without allowing empty scrolling beyond them
       const topHeaderAllowance = isCleanProjectorMode ? 0 : Math.round(32 * clampedZoom);
-      const bottomFooterAllowance = isCleanProjectorMode ? 0 : Math.round(42 * clampedZoom);
+      const workspaceTopPad = isCleanProjectorMode ? 0 : 98;
+      const bottomFooterAllowance = isCleanProjectorMode ? 0 : workspaceTopPad + Math.round(42 * clampedZoom);
       const effectiveDocH = computeTotalDocumentHeight(clampedZoom);
       totalDocumentHeightRef.current = effectiveDocH;
       const scaledDocH = clampedZoom * effectiveDocH;

@@ -4023,75 +4023,73 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                 );
               })}
 
-              {/* GOODNOTES-STYLE MAGNETIC PULL-TO-ADD-PAGE PEEK BELOW LAST PAGE */}
-              {!isLivePdfMode && pullAddPageState?.side === 'bottom' && (() => {
-                const pct = Math.max(0, Math.min(100, pullAddPageState.progress || 0));
-                const isArmed = Boolean(pullAddPageState.armed);
-                const ringR = 15;
-                const ringC = 2 * Math.PI * ringR;
-                const ringOffset = ringC * (1 - pct / 100);
-                return (
+            </div>
+
+            {/* GOODNOTES-STYLE MAGNETIC PULL-TO-ADD-PAGE PILL (Viewport-anchored, always visible at any zoom!) */}
+            {!isLivePdfMode && pullAddPageState?.side === 'bottom' && (() => {
+              const pct = Math.max(0, Math.min(100, pullAddPageState.progress || 0));
+              const isArmed = Boolean(pullAddPageState.armed);
+              const ringR = 15;
+              const ringC = 2 * Math.PI * ringR;
+              const ringOffset = ringC * (1 - pct / 100);
+              return (
+                <div className="absolute bottom-5 left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none z-40">
                   <div
-                    style={{ width: pageWidth, height: 112, bottom: -124 }}
-                    className="absolute left-0 flex flex-col items-center justify-start pt-3 pointer-events-none z-30"
+                    className={`ipados-liquid-glass flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-[#fdfbf7]/85 backdrop-blur-2xl backdrop-saturate-180 border shadow-[0_12px_32px_-6px_rgba(27,42,74,0.22),inset_0_1px_0_rgba(255,255,255,0.92)] transition-colors duration-150 ${
+                      isArmed
+                        ? 'border-[#234978]/50 ring-2 ring-[#234978]/15'
+                        : 'border-white/85'
+                    }`}
                   >
-                    <div
-                      className={`ipados-liquid-glass flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-[#fdfbf7]/92 backdrop-blur-2xl border shadow-xl transition-colors duration-150 ${
-                        isArmed
-                          ? 'border-[#234978]/50 ring-2 ring-[#234978]/15'
-                          : 'border-[#dfd8cb]'
-                      }`}
-                    >
-                      <div className="relative w-9 h-9 flex items-center justify-center shrink-0">
-                        <svg className="w-9 h-9 -rotate-90" viewBox="0 0 36 36">
-                          <circle
-                            cx="18"
-                            cy="18"
-                            r={ringR}
-                            fill="none"
-                            stroke="#e5dfd3"
-                            strokeWidth="3"
-                          />
-                          <circle
-                            cx="18"
-                            cy="18"
-                            r={ringR}
-                            fill="none"
-                            stroke={pct >= 92 ? '#059669' : '#234978'}
-                            strokeWidth="3"
-                            strokeLinecap="round"
-                            strokeDasharray={ringC}
-                            strokeDashoffset={ringOffset}
-                          />
-                        </svg>
-                        <Magnet
-                          className={`w-4 h-4 absolute transition-transform duration-150 ${
-                            isArmed ? 'text-[#234978] scale-110' : 'text-[#5c5346]'
-                          }`}
+                    <div className="relative w-9 h-9 flex items-center justify-center shrink-0">
+                      <svg className="w-9 h-9 -rotate-90" viewBox="0 0 36 36">
+                        <circle
+                          cx="18"
+                          cy="18"
+                          r={ringR}
+                          fill="none"
+                          stroke="#e5dfd3"
+                          strokeWidth="3"
                         />
-                      </div>
-                      <div className="flex flex-col min-w-[185px]">
-                        <span className="text-[12px] font-bold text-[#1b2a4a] leading-tight">
-                          {isArmed
-                            ? `Νέα Σελίδα · ${pct}%`
-                            : 'Τράβηξε & κράτα για Νέα Σελίδα'}
-                        </span>
-                        <div className="w-full h-1.5 bg-[#e8e2d6] rounded-full mt-1.5 overflow-hidden">
-                          <div
-                            className={`h-full rounded-full ${
-                              pct >= 92
-                                ? 'bg-emerald-500'
-                                : 'bg-gradient-to-r from-[#234978] to-[#3b6ea5]'
-                            }`}
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
+                        <circle
+                          cx="18"
+                          cy="18"
+                          r={ringR}
+                          fill="none"
+                          stroke={pct >= 92 ? '#059669' : '#234978'}
+                          strokeWidth="3"
+                          strokeLinecap="round"
+                          strokeDasharray={ringC}
+                          strokeDashoffset={ringOffset}
+                        />
+                      </svg>
+                      <Magnet
+                        className={`w-4 h-4 absolute transition-transform duration-150 ${
+                          isArmed ? 'text-[#234978] scale-110' : 'text-[#5c5346]'
+                        }`}
+                      />
+                    </div>
+                    <div className="flex flex-col min-w-[185px]">
+                      <span className="text-[12px] font-bold text-[#1b2a4a] leading-tight">
+                        {isArmed
+                          ? `Νέα Σελίδα · ${pct}%`
+                          : 'Τράβηξε & κράτα για Νέα Σελίδα'}
+                      </span>
+                      <div className="w-full h-1.5 bg-[#e8e2d6] rounded-full mt-1.5 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${
+                            pct >= 92
+                              ? 'bg-emerald-500'
+                              : 'bg-gradient-to-r from-[#234978] to-[#3b6ea5]'
+                          }`}
+                          style={{ width: `${pct}%` }}
+                        />
                       </div>
                     </div>
                   </div>
-                );
-              })()}
-            </div>
+                </div>
+              );
+            })()}
 
             {/* Goodnotes Fast Right-Edge Page Scrubber for Multi-Page PDFs (5+ pages) */}
             {!isCleanProjectorMode && activeNotebook.pages.length > 4 && (
