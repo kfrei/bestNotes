@@ -38,7 +38,9 @@ export function computeBottomMinPanY(
   isCleanProjectorMode: boolean
 ): number {
   const topHeaderAllowance = isCleanProjectorMode ? 0 : Math.round(32 * zoom);
-  const bottomFooterAllowance = isCleanProjectorMode ? 0 : Math.round(42 * zoom);
+  // Account for workspaceRef pt-[98px] (floating Liquid Glass toolbar + sub-bar clearance)
+  const workspaceTopPad = isCleanProjectorMode ? 0 : 98;
+  const bottomFooterAllowance = isCleanProjectorMode ? 0 : workspaceTopPad + Math.round(42 * zoom);
   const scaledDocH = zoom * totalDocH;
   const maxPanY = topHeaderAllowance;
   return Math.min(maxPanY, wsHeight - scaledDocH - bottomFooterAllowance);
