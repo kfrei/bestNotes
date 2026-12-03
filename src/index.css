@@ -410,11 +410,6 @@ html.bn-native-ipad[data-standalone-app='true'] body .bn-safe-top-header {
   padding-top: max(env(safe-area-inset-top, 0px), 3px) !important;
 }
 
-/* Native iPadOS app: the PWA reload button is not needed (app updates itself from the web) */
-.bn-native-ipad .bn-pwa-refresh-btn {
-  display: none !important;
-}
-
 /* Native iPadOS app: slightly larger touch-friendly blue nav bar buttons */
 .bn-native-ipad .bn-safe-top-header button {
   zoom: 1.1;
