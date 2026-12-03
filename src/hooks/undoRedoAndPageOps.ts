@@ -1262,10 +1262,12 @@ export function createApplyPaperTransformDirect(fnCtx: createApplyPaperTransform
       const clampedPanX = maxPanX > 0 ? Math.max(-maxPanX, Math.min(maxPanX, nextPanX)) : 0;
 
       // Clamp vertical pan leaving a small strip at the top (~32px) for the page header buttons (+ Πριν, Αντίγραφο, Διαγραφή)
-      // and at the bottom (~42px + workspaceRef pt-[98px] clearance) for "+ Σελίδα Μετά", without allowing empty scrolling beyond them
+      // and at the bottom (workspaceRef pt-[98px] + ~56px scaled gap) for "+ Σελίδα Μετά" & clean margin
       const topHeaderAllowance = isCleanProjectorMode ? 0 : Math.round(32 * clampedZoom);
       const workspaceTopPad = isCleanProjectorMode ? 0 : 98;
-      const bottomFooterAllowance = isCleanProjectorMode ? 0 : workspaceTopPad + Math.round(42 * clampedZoom);
+      const bottomFooterAllowance = isCleanProjectorMode
+        ? 0
+        : workspaceTopPad + Math.max(48, Math.round(56 * clampedZoom));
       const effectiveDocH = computeTotalDocumentHeight(clampedZoom);
       totalDocumentHeightRef.current = effectiveDocH;
       const scaledDocH = clampedZoom * effectiveDocH;
@@ -1533,7 +1535,10 @@ export function createStartScrollMomentum(fnCtx: createStartScrollMomentumCtx) {
         const wsHeight = workspaceRef.current?.clientHeight || 820;
         const scaledDocHeight = totalDocumentHeightRef.current * zoomRef.current;
         const maxPanY = isCleanProjectorMode ? 0 : Math.round(32 * zoomRef.current);
-        const bottomFooterAllowance = isCleanProjectorMode ? 0 : Math.round(42 * zoomRef.current);
+        const workspaceTopPad = isCleanProjectorMode ? 0 : 98;
+        const bottomFooterAllowance = isCleanProjectorMode
+          ? 0
+          : workspaceTopPad + Math.max(48, Math.round(56 * zoomRef.current));
         const minPanY = Math.min(maxPanY, wsHeight - scaledDocHeight - bottomFooterAllowance);
 
         let nextPanY = panRef.current.y + vy * dt;
