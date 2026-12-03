@@ -507,8 +507,8 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                         : tool.id === 'shape' || tool.id === 'rect-lasso'
                         ? 'hidden sm:inline-flex'
                         : tool.id === 'direct-node'
-                        ? 'hidden min-[780px]:inline-flex'
-                        : 'hidden min-[850px]:inline-flex'
+                        ? 'hidden min-[750px]:inline-flex'
+                        : 'hidden min-[820px]:inline-flex'
                     } p-1.5 xl:p-2 rounded-lg transition cursor-pointer ${
                       isActive
                         ? 'bg-[#234978] text-white shadow-xs scale-105'
@@ -537,7 +537,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                   {/* Upload Photo / PDF / .goodnotes from Device + Direct 1-Click Paste + Sample Physics Image + Ruler + Math/LaTeX + Layers */}
                   <button
                     onClick={() => fileInputImageRef.current?.click()}
-                    className="hidden min-[780px]:inline-flex p-1.5 xl:p-2 rounded-lg text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978] transition cursor-pointer"
+                    className="hidden min-[750px]:inline-flex p-1.5 xl:p-2 rounded-lg text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978] transition cursor-pointer"
                     data-rich-tip="tool-import"
                     aria-label="Εισαγωγή Εικόνας, PDF ή .goodnotes"
                   >
@@ -574,7 +574,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
 
                   <button
                     onClick={toggleRuler}
-                    className={`hidden min-[780px]:inline-flex p-1.5 xl:p-2 rounded-lg transition cursor-pointer ${
+                    className={`hidden min-[750px]:inline-flex p-1.5 xl:p-2 rounded-lg transition cursor-pointer ${
                       rulerState.visible ? 'bg-[#234978] text-white shadow-xs' : 'text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978]'
                     }`}
                     data-rich-tip="tool-ruler"
@@ -801,7 +801,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                             data-popover-trigger="width"
                             onClick={() => {
                               setActiveWidthSlotIdx(idx);
-                              if (window.innerWidth < 768 || Math.abs(strokeWidth - w) < 0.25) {
+                              if (window.innerWidth < 860 || Math.abs(strokeWidth - w) < 0.25) {
                                 setShowWidthPopover((prev: any) => !prev);
                                 setShowColorPopover(false);
                                 setShowShapeLibraryPanel(false);
@@ -813,7 +813,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                               idx === 0
                                 ? 'flex'
                                 : idx === 1
-                                ? 'hidden min-[780px]:flex'
+                                ? 'hidden min-[860px]:flex'
                                 : 'hidden min-[1140px]:flex'
                             } w-7 h-7 rounded-full items-center justify-center transition cursor-pointer ${
                               isLightInkPreview
