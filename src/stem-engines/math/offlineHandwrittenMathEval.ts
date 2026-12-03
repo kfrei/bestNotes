@@ -332,9 +332,10 @@ function classifyGlyph(glyph: Glyph, lineHeight: number, lineTopY: number, lineB
     const topCap = b0.cy < b1.cy ? b0 : b1;
     const body = b0.cy < b1.cy ? b1 : b0;
     if (
-      topCap.w / Math.max(1, topCap.h) > 1.8 &&
-      topCap.cy < box.minY + box.h * 0.28 &&
-      body.h > box.h * 0.6
+      topCap.w / Math.max(1, topCap.h) > 1.2 &&
+      topCap.h < box.h * 0.42 &&
+      topCap.cy < box.minY + box.h * 0.32 &&
+      body.h > box.h * 0.55
     ) {
       return '5';
     }
@@ -504,6 +505,8 @@ function groupStrokesIntoGlyphs(rawStrokes: Pt[][], medianH: number): Glyph[] {
       const minW = Math.max(1, Math.min(curBox.w, nb.w));
       const yOverlap = Math.max(0, Math.min(curBox.maxY, nb.maxY) - Math.max(curBox.minY, nb.minY));
       const minH = Math.max(1, Math.min(curBox.h, nb.h));
+      const vGap = Math.max(0, Math.max(curBox.minY, nb.minY) - Math.min(curBox.maxY, nb.maxY));
+      if (vGap > medianH * 0.35) continue;
 
       const aCur = curBox.w / Math.max(1, curBox.h);
       const aNb = nb.w / Math.max(1, nb.h);
@@ -523,8 +526,8 @@ function groupStrokesIntoGlyphs(rawStrokes: Pt[][], medianH: number): Glyph[] {
 
       // Top horizontal cap of `5` or crossbar of `7`/`4`
       const isCapOrCrossbar =
-        (aNb > 1.8 && nb.cy < curBox.minY + curBox.h * 0.35 && xOverlap > nb.w * 0.35) ||
-        (aCur > 1.8 && curBox.cy < nb.minY + nb.h * 0.35 && xOverlap > curBox.w * 0.35) ||
+        (aNb > 1.2 && nb.h < medianH * 0.42 && nb.cy < curBox.minY + curBox.h * 0.38 && xOverlap > nb.w * 0.2) ||
+        (aCur > 1.2 && curBox.h < medianH * 0.42 && curBox.cy < nb.minY + nb.h * 0.38 && xOverlap > curBox.w * 0.2) ||
         // Vertical stem of `4`
         (nb.w / Math.max(1, nb.h) < 0.45 && nb.h > medianH * 0.55 && xOverlap > nb.w * 0.3 && yOverlap > minH * 0.4);
 
