@@ -944,9 +944,28 @@ export function runAppEffect_9(fnCtx: Record<string, any> & {
   } = fnCtx;
 
     if (!currentUser) return;
+    let wakeSyncTimer: number | null = null;
+    const scheduleWakeSyncAfterSnapshot = () => {
+      if (userEditedInSessionRef.current.size === 0 || inFlightSavesMapRef.current.size > 0) {
+        return;
+      }
+      if (wakeSyncTimer !== null) window.clearTimeout(wakeSyncTimer);
+      // Give live Firestore onSnapshot 1.8s on wake-up to deliver newer Cloud edits from another device
+      // before flushing any genuine pending local edits (which also run a strict server pre-read guard).
+      wakeSyncTimer = window.setTimeout(() => {
+        wakeSyncTimer = null;
+        if (userEditedInSessionRef.current.size > 0 && inFlightSavesMapRef.current.size === 0) {
+          performCloudFirestoreSyncNow();
+        }
+      }, 1800);
+    };
     const flushOnVisibilityChange = () => {
       if (fnCtx.isLivePdfModeRef?.current) return;
       if (document.visibilityState === 'hidden') {
+        if (wakeSyncTimer !== null) {
+          window.clearTimeout(wakeSyncTimer);
+          wakeSyncTimer = null;
+        }
         saveNotebooksToLocalAndIdb(currentUser.uid, notebooksRef.current);
         performCloudFirestoreSyncNow();
         if (driveSyncMetaPushTimerRef.current !== null) {
@@ -959,16 +978,12 @@ export function runAppEffect_9(fnCtx: Record<string, any> & {
           commitUserFoldersChange(customFoldersRef.current);
         }
       } else if (document.visibilityState === 'visible') {
-        // iPadOS / Safari wake-from-sleep guard: flush any edits that failed while locked/offline!
-        if (userEditedInSessionRef.current.size > 0) {
-          performCloudFirestoreSyncNow();
-        }
+        // iPadOS / Safari wake-from-sleep guard: let onSnapshot pull newer Cloud changes first!
+        scheduleWakeSyncAfterSnapshot();
       }
     };
     const flushOnWakeFocus = () => {
-      if (userEditedInSessionRef.current.size > 0 && inFlightSavesMapRef.current.size === 0) {
-        performCloudFirestoreSyncNow();
-      }
+      scheduleWakeSyncAfterSnapshot();
     };
     const flushOnPageHide = () => {
       if (fnCtx.isLivePdfModeRef?.current) return;
@@ -985,7 +1000,7 @@ export function runAppEffect_9(fnCtx: Record<string, any> & {
       }
     };
     const flushOnOnline = () => {
-      performCloudFirestoreSyncNow();
+      scheduleWakeSyncAfterSnapshot();
     };
     document.addEventListener('visibilitychange', flushOnVisibilityChange);
     window.addEventListener('focus', flushOnWakeFocus);
@@ -994,6 +1009,10 @@ export function runAppEffect_9(fnCtx: Record<string, any> & {
     window.addEventListener('beforeunload', flushOnPageHide);
     window.addEventListener('online', flushOnOnline);
     return () => {
+      if (wakeSyncTimer !== null) {
+        window.clearTimeout(wakeSyncTimer);
+        wakeSyncTimer = null;
+      }
       document.removeEventListener('visibilitychange', flushOnVisibilityChange);
       window.removeEventListener('focus', flushOnWakeFocus);
       window.removeEventListener('pageshow', flushOnWakeFocus);

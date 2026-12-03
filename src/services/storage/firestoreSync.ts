@@ -138,9 +138,9 @@ export async function saveNotebookToFirestoreChunked(
       : knownRemoteChunkCountMap.get(cacheKey) ?? 0;
 
   // STRICT SERVER-SIDE TIMESTAMP & TOMBSTONE GUARD:
-  // Only query live Firestore server before writing when the caller does NOT already have
-  // live onSnapshot state (skipServerPreRead !== true and chunk count unknown).
-  if (!options?.skipServerPreRead && !hasCachedChunkCount) {
+  // Always check live Firestore server timestamp before writing (unless explicitly skipped)
+  // so a waking device (e.g. iPad native app) can NEVER overwrite newer Cloud edits from another device!
+  if (!options?.skipServerPreRead) {
     try {
       const existingSnap = await getDocFromServer(primaryRef).catch(() => getDoc(primaryRef));
       if (sessionDeletedNotebookIds.has(nb.id)) {
