@@ -300,7 +300,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
             style={{ touchAction: 'manipulation', zIndex: 100002 }}
             className={`${
               isCleanProjectorMode || isLivePdfMode ? 'hidden' : 'sticky top-0 z-30 flex'
-            } items-center justify-center lg:justify-between px-1.5 lg:px-2.5 xl:px-4 py-1.5 bg-[#f7f5f0] border-b border-[#dfd8cb] shadow-xs shrink-0 gap-1.5 xl:gap-2 overflow-x-auto overscroll-contain`}
+            } items-center justify-center sm:justify-start min-[900px]:justify-center lg:justify-between px-1.5 lg:px-2.5 xl:px-4 py-1.5 bg-[#f7f5f0] border-b border-[#dfd8cb] shadow-xs shrink-0 gap-1.5 xl:gap-2 overflow-x-auto overscroll-contain`}
           >
             {/* Left Quick Status: Pencil Only Mode + Tidy Handwriting + Paste */}
             <div className="flex items-center gap-1.5 shrink-0">
@@ -504,11 +504,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                       tool.id === 'text' ||
                       tool.id === 'lasso'
                         ? 'inline-flex'
-                        : tool.id === 'shape' || tool.id === 'rect-lasso'
-                        ? 'hidden sm:inline-flex'
-                        : tool.id === 'direct-node'
-                        ? 'hidden min-[750px]:inline-flex'
-                        : 'hidden min-[820px]:inline-flex'
+                        : 'hidden sm:inline-flex'
                     } p-1.5 xl:p-2 rounded-lg transition cursor-pointer ${
                       isActive
                         ? 'bg-[#234978] text-white shadow-xs scale-105'
@@ -537,7 +533,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                   {/* Upload Photo / PDF / .goodnotes from Device + Direct 1-Click Paste + Sample Physics Image + Ruler + Math/LaTeX + Layers */}
                   <button
                     onClick={() => fileInputImageRef.current?.click()}
-                    className="hidden min-[750px]:inline-flex p-1.5 xl:p-2 rounded-lg text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978] transition cursor-pointer"
+                    className="p-1.5 xl:p-2 rounded-lg text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978] transition cursor-pointer"
                     data-rich-tip="tool-import"
                     aria-label="Εισαγωγή Εικόνας, PDF ή .goodnotes"
                   >
@@ -546,7 +542,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
 
                   <button
                     onClick={handlePaste}
-                    className="hidden min-[940px]:inline-flex p-1.5 xl:p-2 rounded-lg text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978] transition cursor-pointer"
+                    className="p-1.5 xl:p-2 rounded-lg text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978] transition cursor-pointer"
                     data-rich-tip="tool-paste"
                     aria-label="Άμεση Επικόλληση"
                   >
@@ -574,7 +570,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
 
                   <button
                     onClick={toggleRuler}
-                    className={`hidden min-[750px]:inline-flex p-1.5 xl:p-2 rounded-lg transition cursor-pointer ${
+                    className={`p-1.5 xl:p-2 rounded-lg transition cursor-pointer ${
                       rulerState.visible ? 'bg-[#234978] text-white shadow-xs' : 'text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978]'
                     }`}
                     data-rich-tip="tool-ruler"
@@ -599,7 +595,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                         return next;
                       });
                     }}
-                    className={`hidden min-[940px]:inline-flex p-1.5 xl:p-2 rounded-lg transition cursor-pointer ${
+                    className={`p-1.5 xl:p-2 rounded-lg transition cursor-pointer ${
                       showMathModal
                         ? 'bg-[#234978] text-white shadow-xs'
                         : 'text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978]'
@@ -801,7 +797,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                             data-popover-trigger="width"
                             onClick={() => {
                               setActiveWidthSlotIdx(idx);
-                              if (window.innerWidth < 860 || Math.abs(strokeWidth - w) < 0.25) {
+                              if (window.innerWidth < 910 || Math.abs(strokeWidth - w) < 0.25) {
                                 setShowWidthPopover((prev: any) => !prev);
                                 setShowColorPopover(false);
                                 setShowShapeLibraryPanel(false);
@@ -813,8 +809,8 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                               idx === 0
                                 ? 'flex'
                                 : idx === 1
-                                ? 'hidden min-[860px]:flex'
-                                : 'hidden min-[1140px]:flex'
+                                ? 'hidden min-[910px]:flex'
+                                : 'hidden xl:flex'
                             } w-7 h-7 rounded-full items-center justify-center transition cursor-pointer ${
                               isLightInkPreview
                                 ? isMatched
@@ -925,15 +921,15 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                           touchAction: 'pan-x',
                           WebkitOverflowScrolling: 'touch',
                         }}
-                        className="hidden sm:flex w-[32px] min-[940px]:w-[62px] min-[1020px]:w-[92px] min-[1080px]:w-[122px] min-[1140px]:w-[152px] overflow-x-auto snap-x snap-mandatory items-center scroll-smooth [&::-webkit-scrollbar]:hidden"
+                        className="hidden min-[950px]:flex w-[32px] min-[990px]:w-[62px] min-[1030px]:w-[92px] min-[1080px]:w-[122px] min-[1140px]:w-[152px] overflow-x-auto snap-x snap-mandatory items-center scroll-smooth [&::-webkit-scrollbar]:hidden"
                         title={
                           colorStripPage === 0
                             ? '5 Βασικά Χρώματα — Σύρετε για τα 5 Πρόσφατα'
                             : '5 Πρόσφατα Χρώματα — Σύρετε για τα 5 Βασικά'
                         }
                       >
-                        {/* Page 1: 5 Primary Color Memories (progressively 5 -> 4 -> 3 -> 2 -> 1 as viewport narrows) */}
-                        <div className="snap-start shrink-0 w-[32px] min-[940px]:w-[62px] min-[1020px]:w-[92px] min-[1080px]:w-[122px] min-[1140px]:w-[152px] flex items-center justify-between px-1 py-1">
+                        {/* Page 1: 5 Primary Color Memories (progressively 5 -> 4 -> 3 -> 2 -> 1 -> 0 as viewport narrows) */}
+                        <div className="snap-start shrink-0 w-[32px] min-[990px]:w-[62px] min-[1030px]:w-[92px] min-[1080px]:w-[122px] min-[1140px]:w-[152px] flex items-center justify-between px-1 py-1">
                           {(activeTool === 'highlighter' ? HIGHLIGHTER_COLOR_SLOTS : colorSlots).slice(0, 5).map((c: any, idx: any) => (
                             <button
                               key={`mem-${activeTool === 'highlighter' ? 'hl' : 'pen'}-${idx}`}
@@ -943,9 +939,9 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                                 idx === 0
                                   ? 'block'
                                   : idx === 1
-                                  ? 'hidden min-[940px]:block'
+                                  ? 'hidden min-[990px]:block'
                                   : idx === 2
-                                  ? 'hidden min-[1020px]:block'
+                                  ? 'hidden min-[1030px]:block'
                                   : idx === 3
                                   ? 'hidden min-[1080px]:block'
                                   : 'hidden min-[1140px]:block'
@@ -966,7 +962,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                           ))}
                         </div>
                         {/* Page 2: 5 Most Recent Colors (or 5 Extra Pastel Highlighter Colors) */}
-                        <div className="snap-start shrink-0 w-[32px] min-[940px]:w-[62px] min-[1020px]:w-[92px] min-[1080px]:w-[122px] min-[1140px]:w-[152px] flex items-center justify-between px-1 py-1">
+                        <div className="snap-start shrink-0 w-[32px] min-[990px]:w-[62px] min-[1030px]:w-[92px] min-[1080px]:w-[122px] min-[1140px]:w-[152px] flex items-center justify-between px-1 py-1">
                           {(activeTool === 'highlighter' ? HIGHLIGHTER_COLOR_SLOTS : colorSlots).slice(5, 10).map((c: any, idx: any) => (
                             <button
                               key={`rec-${activeTool === 'highlighter' ? 'hl' : 'pen'}-${idx}`}
@@ -976,9 +972,9 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                                 idx === 0
                                   ? 'block'
                                   : idx === 1
-                                  ? 'hidden min-[940px]:block'
+                                  ? 'hidden min-[990px]:block'
                                   : idx === 2
-                                  ? 'hidden min-[1020px]:block'
+                                  ? 'hidden min-[1030px]:block'
                                   : idx === 3
                                   ? 'hidden min-[1080px]:block'
                                   : 'hidden min-[1140px]:block'
