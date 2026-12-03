@@ -223,6 +223,34 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
     reorderPageAtIndex,
   });
 
+  const renderSpreadInsertionBar = (pageIdx: number) => {
+    if (!spreadDrag || spreadDrag.anchorIdx !== pageIdx || spreadDrag.toIdx === spreadDrag.fromIdx) {
+      return null;
+    }
+    const invZoom = Math.min(2.8, Math.max(1, 1 / Math.max(0.3, zoom)));
+    const barW = Math.round(6 * invZoom);
+    const offsetPx = Math.round(-PAGE_GAP / 2 - barW / 2);
+    const posStyle: React.CSSProperties =
+      spreadDrag.side === 'before' ? { left: offsetPx } : { right: offsetPx };
+    return (
+      <div
+        style={{
+          ...posStyle,
+          width: barW,
+          boxShadow: '0 0 24px 4px rgba(37, 99, 235, 0.8)',
+        }}
+        className="absolute -top-3 -bottom-3 z-50 rounded-full bg-blue-600 pointer-events-none flex items-center justify-center animate-pulse"
+      >
+        <div
+          style={{ transform: `scale(${invZoom})` }}
+          className="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-bold shadow-lg whitespace-nowrap border border-white/80"
+        >
+          → Θέση #{spreadDrag.toIdx + 1}
+        </div>
+      </div>
+    );
+  };
+
   const [, setKatexReadyTick] = React.useState(0);
   const hasAnyMathTextInNotebook = React.useMemo(
     () => (activeNotebook.pages || []).some((p) => (p.texts || []).some((t) => Boolean(t.isMath && t.latex))),
@@ -354,7 +382,9 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                 // Never allocate 2x Retina GPU canvases or decoded <img> textures for pages outside the visible range!
                 if (!isCanvasMounted && !isPreviewImgMounted) {
                   const isDropTarget =
-                    spreadDrag !== null && spreadDrag.overIdx === pageIdx && spreadDrag.fromIdx !== pageIdx;
+                    spreadDrag !== null &&
+                    spreadDrag.anchorIdx === pageIdx &&
+                    spreadDrag.toIdx !== spreadDrag.fromIdx;
                   return (
                     <div
                       key={pageObj.id}
@@ -373,7 +403,7 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                       }}
                       className={`relative border shrink-0 select-none ${
                         isDropTarget
-                          ? 'border-[#234978] border-dashed ring-4 ring-[#234978]/40 bg-[#234978]/5'
+                          ? 'border-blue-500 ring-2 ring-blue-500/35'
                           : 'border-slate-200/70'
                       }`}
                     />
@@ -388,7 +418,9 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                       (pageObj.texts?.length || 0) > 0 ||
                       (pageObj.heatSims?.length || 0) > 0);
                   const isDropTarget =
-                    spreadDrag !== null && spreadDrag.overIdx === pageIdx && spreadDrag.fromIdx !== pageIdx;
+                    spreadDrag !== null &&
+                    spreadDrag.anchorIdx === pageIdx &&
+                    spreadDrag.toIdx !== spreadDrag.fromIdx;
                   return (
                     <div
                       key={pageObj.id}
@@ -406,10 +438,11 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                       }}
                       className={`relative shadow-md border shrink-0 select-none ${
                         isDropTarget
-                          ? 'border-[#234978] border-dashed ring-4 ring-[#234978]/40'
+                          ? 'border-blue-500 ring-2 ring-blue-500/35'
                           : 'border-slate-200/80'
                       }`}
                     >
+                      {renderSpreadInsertionBar(pageIdx)}
                       {!isCleanProjectorMode && isPreviewImgMounted && (
                         <div className="absolute -top-7 left-0 right-0 flex items-center justify-between px-1 select-none z-20 pointer-events-none">
                           {multiPageSpreadCols > 1 && !isLightweightDocMode && !isLivePdfMode && reorderPageAtIndex && activeNotebook.pages.length > 1 ? (
@@ -506,7 +539,9 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                   isLastPage && lastBottomScreenY <= wsHeight + 36 && lastBottomScreenY >= 60;
 
                 const isDropTarget =
-                  spreadDrag !== null && spreadDrag.overIdx === pageIdx && spreadDrag.fromIdx !== pageIdx;
+                  spreadDrag !== null &&
+                  spreadDrag.anchorIdx === pageIdx &&
+                  spreadDrag.toIdx !== spreadDrag.fromIdx;
 
                 return (
                   <div
@@ -521,12 +556,13 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                     }}
                     className={`relative shadow-md border transition-shadow shrink-0 ${
                       isDropTarget
-                        ? 'border-[#234978] border-dashed ring-4 ring-[#234978]/40'
+                        ? 'border-blue-500 ring-2 ring-blue-500/35'
                         : multiPageSpreadCols > 1 && isCurrentActive
                         ? 'border-[#234978] ring-4 ring-[#234978]/60'
                         : 'border-slate-200/80'
                     }`}
                   >
+                    {renderSpreadInsertionBar(pageIdx)}
                     {/* Instant base image layer for PDF / Image pages so scrolling into a new page has 0ms blank flash */}
                     {resolvedBgUrl && (
                       <img
