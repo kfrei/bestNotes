@@ -6,8 +6,9 @@ import { convertPlainTextToMathLatex } from "../utils/geometryAndAlgorithms";
 import { saveNotebooksToLocalAndIdb } from "../services/storage";
 import { trackFeatureUse } from "../utils/featureUsageTracker";
 
-/** Deferred single-tap B (Battery) / G (Spring) so BB / GG color shortcuts never flash the Objects menu. */
+/** Deferred single-tap B (Battery) / G (Spring or Group/Ungroup) so BB / GG color shortcuts never trigger or flash the single-tap action. */
 let pendingShapeKeyTimer: number | null = null;
+let pendingGWasGroupToggle = false;
 
 export interface EditorKeyboardShortcutsContext {
   activePage: NotePage;
@@ -694,29 +695,6 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
         }
       }
 
-      // G / Γ -> Group / Ungroup selected strokes/images/texts when 2+ objects are selected!
-      if (
-        (code === 'KeyG' || key === 'g' || key === 'γ') &&
-        selectedStrokeIds.length + selectedImageIds.length + selectedLassoTextIds.length >= 2
-      ) {
-        e.preventDefault();
-        const selStrokes = activePage.strokes.filter((s) => selectedStrokeIds.includes(s.id));
-        const selImgs = (activePage.images || []).filter((im) => selectedImageIds.includes(im.id));
-        const selTxts = (activePage.texts || []).filter((t) => selectedLassoTextIds.includes(t.id));
-        const firstGrp = selStrokes[0]?.groupId || selImgs[0]?.groupId || selTxts[0]?.groupId;
-        const allInSameGroup =
-          Boolean(firstGrp) &&
-          selStrokes.every((s) => s.groupId === firstGrp) &&
-          selImgs.every((im) => im.groupId === firstGrp) &&
-          selTxts.every((t) => t.groupId === firstGrp);
-        if (allInSameGroup) {
-          handleUngroupSelected();
-        } else {
-          handleGroupSelected();
-        }
-        return;
-      }
-
       const switchToTool = (nextTool: ToolType, labelToast: string) => {
         e.preventDefault();
         setShowAlignSubBar(false);
@@ -976,28 +954,49 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
         return;
       }
 
-      // G / Γ -> Spring (Ελατήριο) | Fast double-tap GG / ΓΓ (<=320ms) -> Green (#16a34a)
-      // Spring switch deferred 280ms so GG never flashes the Objects menu.
+      // G / Γ -> Group/Ungroup (2+ selected) or Spring (Ελατήριο) | Fast double-tap GG / ΓΓ (<=320ms) -> Green (#16a34a)
+      // Single-tap G action is always deferred 280ms so GG bypasses BOTH Group/Ungroup and Spring without flashing.
       if (code === 'KeyG' || key === 'g' || key === 'γ') {
         e.preventDefault();
         if (e.repeat) return;
         const now = performance.now();
         const prev = lastColorKeyTapRef.current;
+        const hasMultiSelection =
+          selectedStrokeIds.length + selectedImageIds.length + selectedLassoTextIds.length >= 2;
         if (prev && prev.keyId === 'G' && now - prev.time <= 320) {
           lastColorKeyTapRef.current = null;
-          const springAlreadyShown = pendingShapeKeyTimer === null;
+          const singleActionAlreadyFired = pendingShapeKeyTimer === null;
           if (pendingShapeKeyTimer !== null) {
             window.clearTimeout(pendingShapeKeyTimer);
             pendingShapeKeyTimer = null;
           }
-          if (springAlreadyShown) {
-            setActiveTool(prev.prevTool);
-            setShapePreset(prev.prevShapePreset);
-            setSelectedStrokeIds(prev.prevStrokeIds);
-            setSelectedTextId(prev.prevTextId);
-            setSelectedLassoTextIds(prev.prevLassoTextIds);
-            setActiveNodeStrokeId(prev.prevActiveNodeId);
+          if (singleActionAlreadyFired) {
+            if (pendingGWasGroupToggle) {
+              // Edge case (280..320ms): Group/Ungroup just fired -> toggle back before coloring
+              const selStrokes = activePage.strokes.filter((s) => prev.prevStrokeIds.includes(s.id));
+              const selImgs = (activePage.images || []).filter((im) => selectedImageIds.includes(im.id));
+              const selTxts = (activePage.texts || []).filter((t) => prev.prevLassoTextIds.includes(t.id));
+              const firstGrp = selStrokes[0]?.groupId || selImgs[0]?.groupId || selTxts[0]?.groupId;
+              const allInSameGroup =
+                Boolean(firstGrp) &&
+                selStrokes.every((s) => s.groupId === firstGrp) &&
+                selImgs.every((im) => im.groupId === firstGrp) &&
+                selTxts.every((t) => t.groupId === firstGrp);
+              if (allInSameGroup) {
+                handleUngroupSelected();
+              } else {
+                handleGroupSelected();
+              }
+            } else {
+              setActiveTool(prev.prevTool);
+              setShapePreset(prev.prevShapePreset);
+              setSelectedStrokeIds(prev.prevStrokeIds);
+              setSelectedTextId(prev.prevTextId);
+              setSelectedLassoTextIds(prev.prevLassoTextIds);
+              setActiveNodeStrokeId(prev.prevActiveNodeId);
+            }
           }
+          pendingGWasGroupToggle = false;
           applyColorToSelection('#16a34a', {
             overrideStrokeIds: prev.prevStrokeIds,
             overrideTextId: prev.prevTextId,
@@ -1012,6 +1011,7 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
           window.clearTimeout(pendingShapeKeyTimer);
           pendingShapeKeyTimer = null;
         }
+        pendingGWasGroupToggle = hasMultiSelection;
         lastColorKeyTapRef.current = {
           keyId: 'G',
           time: now,
@@ -1024,9 +1024,26 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
         };
         pendingShapeKeyTimer = window.setTimeout(() => {
           pendingShapeKeyTimer = null;
-          setShapePreset('spring');
-          lastCreatedShapeIdsRef.current = [];
-          switchToTool('shape', '🌀 Spring (Ελατήριο) — G / Γ');
+          if (hasMultiSelection) {
+            const selStrokes = activePage.strokes.filter((s) => selectedStrokeIds.includes(s.id));
+            const selImgs = (activePage.images || []).filter((im) => selectedImageIds.includes(im.id));
+            const selTxts = (activePage.texts || []).filter((t) => selectedLassoTextIds.includes(t.id));
+            const firstGrp = selStrokes[0]?.groupId || selImgs[0]?.groupId || selTxts[0]?.groupId;
+            const allInSameGroup =
+              Boolean(firstGrp) &&
+              selStrokes.every((s) => s.groupId === firstGrp) &&
+              selImgs.every((im) => im.groupId === firstGrp) &&
+              selTxts.every((t) => t.groupId === firstGrp);
+            if (allInSameGroup) {
+              handleUngroupSelected();
+            } else {
+              handleGroupSelected();
+            }
+          } else {
+            setShapePreset('spring');
+            lastCreatedShapeIdsRef.current = [];
+            switchToTool('shape', '🌀 Spring (Ελατήριο) — G / Γ');
+          }
         }, 280);
         return;
       }
@@ -1081,7 +1098,12 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
             // Edge case (280..320ms): timer already fired, revert it
             toggleRuler();
           }
-          applyColorToSelection('#dc2626');
+          applyColorToSelection('#dc2626', {
+            overrideStrokeIds: prev.prevStrokeIds,
+            overrideTextId: prev.prevTextId,
+            overrideLassoTextIds: prev.prevLassoTextIds,
+            overrideActiveNodeId: prev.prevActiveNodeId,
+          });
           trackFeatureUse('color_shortcut_RR');
           showToast('🔴 Κόκκινο — RR / ΡΡ');
           return;
