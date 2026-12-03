@@ -300,13 +300,13 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
             style={{ touchAction: 'manipulation', zIndex: 100002 }}
             className={`${
               isCleanProjectorMode || isLivePdfMode ? 'hidden' : 'sticky top-0 z-30 flex'
-            } items-center justify-center sm:justify-between px-2 sm:px-4 py-1.5 bg-[#f7f5f0] border-b border-[#dfd8cb] shadow-xs shrink-0 gap-2 overflow-x-auto overscroll-contain`}
+            } items-center justify-center sm:justify-between px-1.5 sm:px-4 py-1.5 bg-[#f7f5f0] border-b border-[#dfd8cb] shadow-xs shrink-0 gap-1.5 sm:gap-2 overflow-x-auto overscroll-contain`}
           >
             {/* Left Quick Status: Pencil Only Mode + Tidy Handwriting + Paste */}
-            <div className="hidden sm:flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 onClick={() => setPencilOnlyMode(!pencilOnlyMode)}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                className={`flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-semibold whitespace-nowrap transition cursor-pointer ${
                   pencilOnlyMode
                     ? 'bg-[#234978] text-white shadow-xs'
                     : 'bg-[#fdfbf7] text-[#2c3e50] border border-[#dfd8cb] hover:bg-[#ece7dc]'
@@ -314,7 +314,8 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                 title="Palm Rejection: Όταν είναι ON, μόνο το Apple Pencil γράφει"
               >
                 <Pen className="w-3 h-3 shrink-0" />
-                <span>{pencilOnlyMode ? 'Pencil Only' : 'All Touch'}</span>
+                <span className="sm:hidden">{pencilOnlyMode ? 'Pencil' : 'Touch'}</span>
+                <span className="hidden sm:inline">{pencilOnlyMode ? 'Pencil Only' : 'All Touch'}</span>
               </button>
 
               {/*
@@ -331,7 +332,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
             </div>
 
       {/* Center: Goodnotes 6 Iconic Pill Toolbar (Lightweight Reader & Highlighter Mode when isLightweightDocMode is true) */}
-            <div className="flex items-center gap-1 bg-[#fdfbf7] px-2 py-1 rounded-lg shadow-xs border border-[#dfd8cb]">
+            <div className="flex items-center gap-0.5 sm:gap-1 bg-[#fdfbf7] px-1 sm:px-2 py-1 rounded-lg shadow-xs border border-[#dfd8cb] shrink-0">
               {[
                 { id: 'pen', title: 'Pen (Μολύβι / Στυλό + Αυτόματο Πλαίσιο/Κύκλος με κράτημα) — P / Π', tip: 'tool-pen', icon: Pen },
                 { id: 'eraser', title: 'Erase (Σβήστρα) — E / Ε', tip: 'tool-eraser', icon: Eraser },
@@ -504,7 +505,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                       tool.id === 'lasso'
                         ? 'inline-flex'
                         : 'hidden sm:inline-flex'
-                    } p-2 rounded-lg transition cursor-pointer ${
+                    } p-1.5 sm:p-2 rounded-lg transition cursor-pointer ${
                       isActive
                         ? 'bg-[#234978] text-white shadow-xs scale-105'
                         : 'text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978]'
@@ -703,7 +704,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
             </div>
 
             {/* Right: Authentic Goodnotes 6 Contextual 3 Stroke Slots (with 12-Step Popover!) + 3 Color Slots */}
-            <div className="flex items-center gap-2 bg-[#fdfbf7] px-2 sm:px-3 py-1 rounded-lg shadow-xs border border-[#dfd8cb] relative">
+            <div className="flex items-center gap-1.5 sm:gap-2 bg-[#fdfbf7] px-1.5 sm:px-3 py-1 rounded-lg shadow-xs border border-[#dfd8cb] relative shrink-0">
               {(() => {
                 const selIds =
                   selectedStrokeIds.length > 0
