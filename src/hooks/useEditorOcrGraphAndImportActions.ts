@@ -258,6 +258,56 @@ export function useEditorOcrGraphAndImportActions(deps: Record<string, any>) {
     ]
   );
 
+  const handleEvaluateLassoMathOCR = useCallback(
+    (...args: Parameters<ReturnType<LassoOcrHandlersMod['createHandleEvaluateLassoMathOCR']>>) => {
+      void loadLassoOcrHandlers().then((m) =>
+        m.createHandleEvaluateLassoMathOCR({
+          activeLayerId,
+          activeNodeStrokeId,
+          activeNotebook,
+          activePage,
+          consumeAiQuotaOrOpenModal,
+          currentUser,
+          drawStrokeOnContext,
+          getStrokeBounds,
+          isAiUnavailable,
+          isConvertingHandwriting,
+          loadImageElementForOcr,
+          selectedImageId,
+          selectedImageIds,
+          selectedStrokeIds,
+          setActiveNodeStrokeId,
+          setIsConvertingHandwriting,
+          setSelectedImageId,
+          setSelectedImageIds,
+          setSelectedStrokeIds,
+          setSelectedTextId,
+          setShowToolSubBar,
+          setTextFontSize,
+          setWaveDiagramPrompt,
+          showToast,
+          updateActivePage,
+        })(...args)
+      );
+    },
+    [
+      isConvertingHandwriting,
+      selectedStrokeIds,
+      selectedImageIds,
+      selectedImageId,
+      activeNodeStrokeId,
+      activePage,
+      activeNotebook?.title,
+      activeLayerId,
+      loadImageElementForOcr,
+      updateActivePage,
+      showToast,
+      isAiUnavailable,
+      consumeAiQuotaOrOpenModal,
+      currentUser,
+    ]
+  );
+
   const [waveDiagramPrompt, setWaveDiagramPrompt] = useState<{
     candEq: string;
     displayEq: string;
@@ -890,6 +940,7 @@ export function useEditorOcrGraphAndImportActions(deps: Record<string, any>) {
     handleConvertLassoToCodeOCR,
     handleConvertLassoToMathGraph,
     handleConvertLassoToMathOCR,
+    handleEvaluateLassoMathOCR,
     handleConvertSelectedStrokesToPolygon,
     handleConvertTextToMath,
     handleCreate3DMoleculeFromTextBox,

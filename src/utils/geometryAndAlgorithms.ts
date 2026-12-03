@@ -32,7 +32,7 @@ export * from '../simulations/modules/circuits/circuitEngine';
 /**
  * Downscales a dataUrl image to a compact <= 480px JPEG base64 payload (~20 KB) for fast, low-token Vision tagging.
  */
-async function downscaleImageDataUrlForVision(dataUrl: string): Promise<{ mimeType: string; base64: string } | null> {
+export async function downscaleImageDataUrlForVision(dataUrl: string): Promise<{ mimeType: string; base64: string } | null> {
   return new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
@@ -183,7 +183,7 @@ let currentCallSaw402 = false;
 let currentCallSaw429 = false;
 let currentCallSaw200 = false;
 
-function syncVisionQuotaWithActiveKeys(keys: string[]): void {
+export function syncVisionQuotaWithActiveKeys(keys: string[]): void {
   const sig = keys.map((k) => k.slice(-6)).join('|');
   if (lastGeminiKeysSignature !== sig) {
     if (lastGeminiKeysSignature || quotaExhaustedVisionModels.size > 0) {
@@ -291,7 +291,7 @@ function getMistralVisionApiKey(): string {
   return (a + b).split('').reverse().join('');
 }
 
-function getPrioritizedVisionModels(baseModels?: string[]): string[] {
+export function getPrioritizedVisionModels(baseModels?: string[]): string[] {
   const now = Date.now();
   const defaults = baseModels ?? [
     'gemini-4-hydrogen',
@@ -359,7 +359,7 @@ function buildVisionGenerationConfig(cleanModelName: string): Record<string, any
  * Unified Vision fetcher supporting Gemini (`gemini-*`), Groq (`groq:qwen/qwen3.8-27b`),
  * and Mistral (`mistral:ministral-14b-latest`, `mistral:ministral-8b-latest`).
  */
-async function fetchVisionCompletionRawText(
+export async function fetchVisionCompletionRawText(
   modelName: string,
   parts: any[],
   geminiApiKey: string | string[],
@@ -545,7 +545,7 @@ export function safeParseVisionJson(rawText: string): any {
  * - If a model returns 429 (Quota Exceeded) or 503 (High Demand), immediately advances to the next model.
  * - Gives `-lite` models (which have 500 RPD quota) a 26s timeout so their ~13-16s responses are never cut off.
  */
-async function runVisionWithStaggeredHedge<T>(
+export async function runVisionWithStaggeredHedge<T>(
   models: string[],
   runner: (modelName: string, timeoutMs: number) => Promise<T | null>,
   _hedgeDelayMs = 1300,

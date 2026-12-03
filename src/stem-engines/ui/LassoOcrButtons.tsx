@@ -10,7 +10,7 @@ export interface LassoOcrButtonsProps {
   setOpenMenu: (menu: 'math' | 'chem' | null | ((prev: 'math' | 'chem' | null) => 'math' | 'chem' | null)) => void;
   onConvertTextOcr: () => void;
   onConvertMathOcr: () => void;
-  onEvaluateOfflineMath?: () => void;
+  onEvaluateMathOcr?: () => void;
   onConvertCodeOcr: () => void;
   onConvertMathGraph: () => void;
   onConvertToPolygon: () => void;
@@ -27,7 +27,7 @@ export const LassoOcrButtons: React.FC<LassoOcrButtonsProps> = ({
   setOpenMenu,
   onConvertTextOcr,
   onConvertMathOcr,
-  onEvaluateOfflineMath,
+  onEvaluateMathOcr,
   onConvertCodeOcr,
   onConvertMathGraph,
   onConvertToPolygon,
@@ -132,24 +132,27 @@ export const LassoOcrButtons: React.FC<LassoOcrButtonsProps> = ({
                 <span>MathOCR / LaTeX</span>
               </span>
             </button>
-            {onEvaluateOfflineMath && (
+            {onEvaluateMathOcr && (
               <button
                 type="button"
                 onClick={() => {
                   setOpenMenu(null);
-                  onEvaluateOfflineMath();
+                  onEvaluateMathOcr();
                 }}
-                className="flex items-center justify-between w-full px-2.5 py-2 rounded-xl text-left transition cursor-pointer hover:bg-[#efebe3] text-[#234978]"
-                aria-label="Τοπικός Υπολογισμός Πράξης (Offline — χωρίς AI)"
+                disabled={isConvertingHandwriting}
+                className={`flex items-center justify-between w-full px-2.5 py-2 rounded-xl text-left transition cursor-pointer hover:bg-[#efebe3] text-[#234978] ${isAiUnavailable ? 'opacity-55 hover:opacity-85' : ''}`}
+                title={isAiUnavailable ? aiUnavailableHint : undefined}
+                aria-label="Υπολογισμός Πράξης με MathOCR"
               >
                 <span className="flex items-center gap-2 font-semibold text-xs">
-                  <span className="w-5 h-5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center font-bold text-[12px]">
+                  <span className="w-5 h-5 rounded-md bg-[#efebe3] border border-[#dfd8cb] text-[#234978] flex items-center justify-center font-bold text-[12px]">
                     =
                   </span>
                   <span>Υπολογισμός</span>
                 </span>
-                <span className="text-[10px] text-emerald-700 font-semibold">
-                  Offline · 0 AI
+                <span className="text-[10px] text-[#64748b] font-medium flex items-center gap-1">
+                  {isAiUnavailable && <Lock className="w-2.5 h-2.5" />}
+                  <span>AI OCR</span>
                 </span>
               </button>
             )}
