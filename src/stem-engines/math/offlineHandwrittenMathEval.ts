@@ -316,14 +316,14 @@ function classifyGlyph(glyph: Glyph, lineHeight: number, lineTopY: number, lineB
       return '=';
     }
     // `+` one horizontal + one vertical bar intersecting near center
-    const isH0 = a0 > 2.0 && a1 < 0.55;
-    const isH1 = a1 > 2.0 && a0 < 0.55;
+    const isH0 = a0 > 1.45 && a1 < 0.85;
+    const isH1 = a1 > 1.45 && a0 < 0.85;
     if (isH0 || isH1) {
       const hBox = isH0 ? b0 : b1;
       const vBox = isH0 ? b1 : b0;
       if (
-        Math.abs(hBox.cx - vBox.cx) < Math.max(hBox.w, vBox.h) * 0.4 &&
-        Math.abs(hBox.cy - vBox.cy) < Math.max(hBox.w, vBox.h) * 0.4
+        Math.abs(hBox.cx - vBox.cx) < Math.max(hBox.w, vBox.h) * 0.45 &&
+        Math.abs(hBox.cy - vBox.cy) < Math.max(hBox.w, vBox.h) * 0.45
       ) {
         return '+';
       }
@@ -509,9 +509,11 @@ function groupStrokesIntoGlyphs(rawStrokes: Pt[][], medianH: number): Glyph[] {
       const aNb = nb.w / Math.max(1, nb.h);
 
       const isPlusPair =
-        ((aCur > 2.0 && aNb < 0.55) || (aNb > 2.0 && aCur < 0.55)) &&
-        xOverlap > minW * 0.15 &&
-        yOverlap > minH * 0.15;
+        ((aCur > 1.45 && aNb < 0.85) || (aNb > 1.45 && aCur < 0.85)) &&
+        xOverlap > 0 &&
+        yOverlap > 0 &&
+        Math.abs(curBox.cx - nb.cx) < Math.max(curBox.w, nb.w) * 0.45 &&
+        Math.abs(curBox.cy - nb.cy) < Math.max(curBox.h, nb.h) * 0.45;
 
       const isEqualsPair =
         aCur > 2.0 &&
