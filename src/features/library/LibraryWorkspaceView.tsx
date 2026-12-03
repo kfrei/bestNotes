@@ -2125,7 +2125,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                 setShowLibraryFavoritesOnly(false);
                               }
                             }}
-                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer focus:outline-none ${
+                            className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer focus:outline-none ${
                               isLivePdfCollectionActive
                                 ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs'
                                 : 'bg-emerald-50/85 hover:bg-emerald-100 text-emerald-900 border-emerald-200/95'
@@ -2150,7 +2150,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                           <button
                             type="button"
                             onClick={() => setShowLibraryFavoritesOnly((v: any) => !v)}
-                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer focus:outline-none ${
+                            className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer focus:outline-none ${
                               showLibraryFavoritesOnly
                                 ? 'bg-amber-400 text-slate-900 border-amber-500 shadow-xs'
                                 : 'bg-amber-50/80 hover:bg-amber-100 text-amber-800 border-amber-200/90'
@@ -2278,9 +2278,9 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                       </div>
                     </div>
 
-                    {/* Subject & #Tag Quick Filter Chips Bar */}
+                    {/* Subject & #Tag Quick Filter Chips Bar (hidden on narrow mobile screens) */}
                     {libraryFilterChips.length > 0 && (
-                      <div className="flex items-center gap-2 flex-wrap px-0.5 bn-library-cascade-3">
+                      <div className="hidden sm:flex items-center gap-2 flex-wrap px-0.5 bn-library-cascade-3">
                         <button
                           type="button"
                           onClick={() => setActiveLibrarySubjectFilter('all')}
