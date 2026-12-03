@@ -16,6 +16,7 @@ import { saveNotebooksToLocalAndIdb } from "../../services/storage";
 import { validateAndCorrectChemicalEquation } from "../../utils/periodicTableData";
 import { LivePdfPageBadgeOverlay } from "../../features/livePdf/LivePdfPageBadgeOverlay";
 import { buildLivePdfShareUrl, isNotebookPublishedAsLivePdf } from "../../features/livePdf/livePdfCloudService";
+import { useSpreadPageDragReorder } from "../../canvas-tools/gestures/useSpreadPageDragReorder";
 import type { Notebook, NotePage } from "../../types/note";
 
 export interface EditorPagesWorkspaceCtx {
@@ -202,8 +203,25 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
     zoomRef,
     CANVAS_DPR,
     LazyAiAnimatedImageOverlay,
-    PAGE_GAP
+    PAGE_GAP,
+    pencilOnlyMode = false,
+    reorderPageAtIndex,
   } = ctx;
+
+  const {
+    spreadDrag,
+    handlePageCardPointerDown,
+    getSpreadDragCardStyle,
+  } = useSpreadPageDragReorder({
+    enabled: multiPageSpreadCols > 1,
+    isLightweightDocMode: Boolean(isLightweightDocMode),
+    pageCount: activeNotebook.pages.length,
+    tool: activeTool,
+    pencilOnlyMode: Boolean(pencilOnlyMode),
+    zoomRef,
+    workspaceRef,
+    reorderPageAtIndex,
+  });
 
   const [, setKatexReadyTick] = React.useState(0);
   const hasAnyMathTextInNotebook = React.useMemo(
@@ -335,20 +353,29 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                 // Goodnotes-style Viewport Virtualization:
                 // Never allocate 2x Retina GPU canvases or decoded <img> textures for pages outside the visible range!
                 if (!isCanvasMounted && !isPreviewImgMounted) {
+                  const isDropTarget =
+                    spreadDrag !== null && spreadDrag.overIdx === pageIdx && spreadDrag.fromIdx !== pageIdx;
                   return (
                     <div
                       key={pageObj.id}
+                      data-spread-page-idx={pageIdx}
                       style={{
                         width: pW,
                         height: pH,
                         contain: 'strict',
                         backgroundColor: getEffectivePaperColor(pageObj),
+                        ...getSpreadDragCardStyle(pageIdx),
                       }}
-                      onPointerDown={() => {
+                      onPointerDown={(e) => {
+                        handlePageCardPointerDown(pageIdx, e);
                         activeDrawingPageIndexRef.current = pageIdx;
                         setActivePageIndex(pageIdx);
                       }}
-                      className="relative border border-slate-200/70 shrink-0 select-none"
+                      className={`relative border shrink-0 select-none ${
+                        isDropTarget
+                          ? 'border-[#234978] border-dashed ring-4 ring-[#234978]/40 bg-[#234978]/5'
+                          : 'border-slate-200/70'
+                      }`}
                     />
                   );
                 }
@@ -360,19 +387,28 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                       (pageObj.images?.length || 0) > 0 ||
                       (pageObj.texts?.length || 0) > 0 ||
                       (pageObj.heatSims?.length || 0) > 0);
+                  const isDropTarget =
+                    spreadDrag !== null && spreadDrag.overIdx === pageIdx && spreadDrag.fromIdx !== pageIdx;
                   return (
                     <div
                       key={pageObj.id}
+                      data-spread-page-idx={pageIdx}
                       style={{
                         width: pW,
                         height: pH,
                         backgroundColor: resolvedBgUrl ? '#ffffff' : getEffectivePaperColor(pageObj),
+                        ...getSpreadDragCardStyle(pageIdx),
                       }}
-                      onPointerDown={() => {
+                      onPointerDown={(e) => {
+                        handlePageCardPointerDown(pageIdx, e);
                         activeDrawingPageIndexRef.current = pageIdx;
                         setActivePageIndex(pageIdx);
                       }}
-                      className="relative shadow-md border border-slate-200/80 shrink-0 select-none"
+                      className={`relative shadow-md border shrink-0 select-none ${
+                        isDropTarget
+                          ? 'border-[#234978] border-dashed ring-4 ring-[#234978]/40'
+                          : 'border-slate-200/80'
+                      }`}
                     >
                       {!isCleanProjectorMode && isPreviewImgMounted && (
                         <div className="absolute -top-7 left-0 right-0 flex items-center justify-between px-1 select-none z-20 pointer-events-none">
@@ -454,16 +490,24 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                 const isBottomOfPageVisible =
                   isLastPage && lastBottomScreenY <= wsHeight + 36 && lastBottomScreenY >= 60;
 
+                const isDropTarget =
+                  spreadDrag !== null && spreadDrag.overIdx === pageIdx && spreadDrag.fromIdx !== pageIdx;
+
                 return (
                   <div
                     key={pageObj.id}
+                    data-spread-page-idx={pageIdx}
+                    onPointerDown={(e) => handlePageCardPointerDown(pageIdx, e)}
                     style={{
                       width: pW,
                       height: pH,
                       backgroundColor: resolvedBgUrl ? '#ffffff' : getEffectivePaperColor(pageObj),
+                      ...getSpreadDragCardStyle(pageIdx),
                     }}
                     className={`relative shadow-md border transition-shadow shrink-0 ${
-                      multiPageSpreadCols > 1 && isCurrentActive
+                      isDropTarget
+                        ? 'border-[#234978] border-dashed ring-4 ring-[#234978]/40'
+                        : multiPageSpreadCols > 1 && isCurrentActive
                         ? 'border-[#234978] ring-4 ring-[#234978]/60'
                         : 'border-slate-200/80'
                     }`}
