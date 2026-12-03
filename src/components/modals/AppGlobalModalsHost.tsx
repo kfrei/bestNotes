@@ -80,6 +80,7 @@ export const AppGlobalModalsHost: React.FC<AppGlobalModalsHostProps> = ({ ctx })
     currentUser,
     customGeminiKey,
     deletePageAtIndex,
+    reorderPageAtIndex,
     doubleTapEmptyEraserEnabled,
     getNextPageZOrder,
     globalLaserCanvasRef,
@@ -151,6 +152,7 @@ export const AppGlobalModalsHost: React.FC<AppGlobalModalsHostProps> = ({ ctx })
             isLightweightDocMode={isLightweightDocMode}
             scrollToPageIndex={scrollToPageIndex}
             deletePageAtIndex={deletePageAtIndex}
+            reorderPageAtIndex={reorderPageAtIndex}
             resolvePageBackgroundUrl={resolvePageBackgroundUrl}
             renderSvgPageTextsPreview={renderSvgPageTextsPreview}
           />

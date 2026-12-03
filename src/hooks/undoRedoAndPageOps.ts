@@ -1125,6 +1125,95 @@ export function createConfirmDeletePageAtIndex(fnCtx: createConfirmDeletePageAtI
   return confirmDeletePageAtIndex;
 }
 
+export function createReorderPageAtIndex(fnCtx: Record<string, any>) {
+  const {
+    activeDrawingPageIndexRef,
+    activeNotebook,
+    activeNotebookLiveRef,
+    activePageIndex,
+    activePageIndexLiveRef,
+    applyPaperTransformDirect,
+    isCleanProjectorMode,
+    notebooksRef,
+    remoteUpdatedAtMapRef,
+    setActivePageIndex,
+    setIsDirty,
+    setNotebooks,
+    setSyncStatus,
+    showToast,
+    totalDocumentHeightRef,
+    userEditedInSessionRef,
+    zoomRef,
+    PAGE_GAP,
+  } = fnCtx;
+
+  return (fromIdx: number, toIdx: number) => {
+    const liveNbId = activeNotebookLiveRef.current?.id || activeNotebook.id;
+    const curNb = notebooksRef.current.find((n: Notebook) => n.id === liveNbId) || activeNotebook;
+    if (
+      !curNb ||
+      fromIdx === toIdx ||
+      fromIdx < 0 ||
+      toIdx < 0 ||
+      fromIdx >= curNb.pages.length ||
+      toIdx >= curNb.pages.length
+    ) {
+      return;
+    }
+
+    const reorderedPages = [...curNb.pages];
+    const [moved] = reorderedPages.splice(fromIdx, 1);
+    reorderedPages.splice(toIdx, 0, moved);
+
+    const curActive = activePageIndexLiveRef.current ?? activePageIndex;
+    let nextActive = curActive;
+    if (curActive === fromIdx) {
+      nextActive = toIdx;
+    } else if (fromIdx < curActive && toIdx >= curActive) {
+      nextActive = curActive - 1;
+    } else if (fromIdx > curActive && toIdx <= curActive) {
+      nextActive = curActive + 1;
+    }
+
+    totalDocumentHeightRef.current = reorderedPages.reduce(
+      (acc: number, p: NotePage, idx: number) => acc + getPageLogicalHeight(p) + (idx > 0 ? PAGE_GAP : 0),
+      0
+    );
+
+    let newTopY = 0;
+    for (let i = 0; i < nextActive && i < reorderedPages.length; i++) {
+      newTopY += getPageLogicalHeight(reorderedPages[i]) + PAGE_GAP;
+    }
+
+    userEditedInSessionRef.current.add(liveNbId);
+    saveUserEditedSessionIds(userEditedInSessionRef.current);
+    const nextNotebooks = notebooksRef.current.map((nb: Notebook) => {
+      if (nb.id !== liveNbId) return nb;
+      return {
+        ...nb,
+        updatedAt: getMonotonicIsoTimestamp(nb.updatedAt, remoteUpdatedAtMapRef.current.get(nb.id)),
+        pages: reorderedPages,
+      };
+    });
+    notebooksRef.current = nextNotebooks;
+    const updatedNb = nextNotebooks.find((n: Notebook) => n.id === liveNbId);
+    if (updatedNb) activeNotebookLiveRef.current = updatedNb;
+    setNotebooks(nextNotebooks);
+    setIsDirty(true);
+    setSyncStatus('dirty');
+
+    setActivePageIndex(nextActive);
+    activeDrawingPageIndexRef.current = nextActive;
+    activePageIndexLiveRef.current = nextActive;
+    const targetPanY =
+      nextActive === 0 && !isCleanProjectorMode
+        ? Math.round(32 * zoomRef.current)
+        : -newTopY * zoomRef.current;
+    applyPaperTransformDirect(zoomRef.current, 0, targetPanY, true);
+    showToast(`📄 Η Σελίδα #${fromIdx + 1} μετακινήθηκε στη θέση #${toIdx + 1}`);
+  };
+}
+
 export interface createHandleRotatePageCtx {
   activeNotebook: Notebook;
   activePage: NotePage;

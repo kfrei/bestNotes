@@ -260,6 +260,7 @@ import {
   createInsertPageAtIndex,
   createDuplicatePageAtIndex,
   createConfirmDeletePageAtIndex,
+  createReorderPageAtIndex,
   createHandleRotatePage,
   createApplyPaperTransformDirect,
   createSyncActivePageFromPanY,
@@ -5291,6 +5292,31 @@ export default function App() {
     [activeNotebook, clonePageFast, isCleanProjectorMode, updateActivePage, applyPaperTransformDirect, showToast]
   );
 
+  const reorderPageAtIndex = useCallback(
+    (...args: Parameters<ReturnType<typeof createReorderPageAtIndex>>) =>
+      createReorderPageAtIndex({
+        activeDrawingPageIndexRef,
+        activeNotebook,
+        activeNotebookLiveRef,
+        activePageIndex,
+        activePageIndexLiveRef,
+        applyPaperTransformDirect,
+        isCleanProjectorMode,
+        notebooksRef,
+        remoteUpdatedAtMapRef,
+        setActivePageIndex,
+        setIsDirty,
+        setNotebooks,
+        setSyncStatus,
+        showToast,
+        totalDocumentHeightRef,
+        userEditedInSessionRef,
+        zoomRef,
+        PAGE_GAP,
+      })(...args),
+    [activeNotebook, activePageIndex, isCleanProjectorMode]
+  );
+
   const deletePageAtIndex = useCallback(
     (targetIdx: number) => {
       const liveNbId = activeNotebookLiveRef.current.id || activeNotebook.id;
@@ -7725,7 +7751,7 @@ export default function App() {
     computeFitWidthZoom, computeRulerPointerReadout, confirmDeleteNotebookInLibraryRef,
     confirmDeletePageAtIndex, consumeAiQuotaOrOpenModal, copiedLayerClip, createOrActivateForceSim,
     currentUser, currentUserPhotoUrl, customFolders, customFoldersRef, customGeminiKey,
-    deletePageAtIndex, deletedCloudNotebooks, deviceIdRef, dismissFloatingPillForNotebook,
+    deletePageAtIndex, reorderPageAtIndex, deletedCloudNotebooks, deviceIdRef, dismissFloatingPillForNotebook,
     dismissedFloatingNoteIds, doubleTapEmptyEraserEnabled, dragOverFolderName,
     dragOverFolderNameRef, draggingLibraryNbId, draggingLibraryNbIdRef, draggingNodeIdx,
     draggingTextRef, driveAccessToken, driveBasePath, driveEmail, driveOfflineLinked,
