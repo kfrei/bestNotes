@@ -965,40 +965,53 @@ export function createHandleEvaluateLassoMathOCR(fnCtx: createHandleConvertLasso
         return;
       }
 
-      const outputTxt =
-        res.isVerticalColumn || res.hasTrailingEquals
-          ? res.formattedResult
-          : `= ${res.formattedResult}`;
-      const fontSize = res.isVerticalColumn
-        ? 24
-        : Math.max(20, Math.min(34, Math.round((maxY - minY) * 0.36)));
-      const insertX = res.isVerticalColumn
-        ? Math.max(12, Math.round(maxX - fontSize * res.formattedResult.length * 0.58))
-        : Math.round(maxX + 16);
-      const insertY = res.isVerticalColumn
-        ? Math.round(maxY + 10)
-        : Math.max(12, Math.round((minY + maxY) / 2 - fontSize * 0.65));
-
       const dominantColor = selStrokes[0]?.color || '#1b2a4a';
       const targetLayerId = selStrokes[0]?.layerId || selImages[0]?.layerId || activeLayerId;
       const newTxtId = `txt-math-eval-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
-      const newTxt: TextObject = {
-        id: newTxtId,
-        x: insertX,
-        y: insertY,
-        text: outputTxt,
-        color: dominantColor,
-        fontSize,
-        bold: true,
-        fontFamily: 'calligraphic',
-        layerId: targetLayerId,
-      };
-
-      updateActivePage((page) => ({
-        ...page,
-        texts: [...(page.texts || []), newTxt],
-      }), true);
+      if (res.isVerticalColumn) {
+        const fontSize = 24;
+        const insertX = Math.max(12, Math.round(maxX - fontSize * res.formattedResult.length * 0.58));
+        const insertY = Math.round(maxY + 10);
+        const newTxt: TextObject = {
+          id: newTxtId,
+          x: insertX,
+          y: insertY,
+          text: res.formattedResult,
+          color: dominantColor,
+          fontSize,
+          bold: true,
+          fontFamily: 'calligraphic',
+          layerId: targetLayerId,
+        };
+        updateActivePage((page) => ({
+          ...page,
+          texts: [...(page.texts || []), newTxt],
+        }), true);
+      } else {
+        const fontSize = Math.max(20, Math.min(34, Math.round((maxY - minY) * 0.42)));
+        const fullLatex = `${res.latex} = ${res.formattedResult}`;
+        const fullPlain = `${res.expression} = ${res.formattedResult}`;
+        const strokeIdSet = new Set(selStrokes.map((s) => s.id));
+        const imgIdSet = new Set(selImages.map((im) => im.id));
+        const newTxt: TextObject = {
+          id: newTxtId,
+          x: Math.max(12, Math.round(minX)),
+          y: Math.max(12, Math.round(minY)),
+          text: fullPlain,
+          latex: fullLatex,
+          isMath: true,
+          color: dominantColor,
+          fontSize,
+          layerId: targetLayerId,
+        };
+        updateActivePage((page) => ({
+          ...page,
+          strokes: page.strokes.filter((s) => !strokeIdSet.has(s.id)),
+          images: (page.images || []).filter((im) => !imgIdSet.has(im.id)),
+          texts: [...(page.texts || []), newTxt],
+        }), true);
+      }
 
       setSelectedStrokeIds([]);
       setSelectedTextId(newTxtId);

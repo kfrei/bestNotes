@@ -10,6 +10,7 @@ import {
 
 export interface AiMathEvalResult {
   expression: string;
+  latex: string;
   formattedResult: string;
   isVerticalColumn: boolean;
   hasTrailingEquals: boolean;
@@ -131,12 +132,13 @@ export async function evaluateHandwrittenMathWithGemini(
 Κανόνες:
 1. Στην ελληνική γραφή, το κόμμα «,» μέσα σε αριθμό είναι δεκαδική υποδιαστολή (π.χ. 19,1 σημαίνει 19.1).
 2. Στο πεδίο "expression", γράψε την παράσταση σε καθαρό ASCII με "." για δεκαδικά και τελεστές +, -, *, /, ^, sqrt(...), ( ), ώστε να υπολογίζεται αλγεβρικά (π.χ. "(sqrt(36) + 4) / (2 + 3)" ή "19.1 + 15.2 + 16.3 + 15.1").
-3. Στο πεδίο "result", δώσε το ακριβές αριθμητικό αποτέλεσμα με ελληνικό δεκαδικό κόμμα "," (π.χ. "2", "65,7", "-0,909091"), χωρίς περιττά μηδενικά στο τέλος.
-4. Βάλε "isVerticalColumn": true ΜΟΝΟ αν πρόκειται για κάθετη πράξη (αριθμοί ο ένας κάτω από τον άλλο, συνήθως με οριζόντια γραμμή από κάτω), αλλιώς false.
-5. Βάλε "hasTrailingEquals": true αν ο χρήστης έχει ήδη γράψει "=" στο τέλος, αλλιώς false.
+3. Στο πεδίο "latex", γράψε την ίδια παράσταση σε έγκυρο KaTeX LaTeX ΧΩΡΙΣ εξωτερικά $$ και ΧΩΡΙΣ "=" στο τέλος (π.χ. "\\frac{\\sqrt{36} + 4}{2 + 3}"), χρησιμοποιώντας ελληνικό κόμμα "," για δεκαδικούς.
+4. Στο πεδίο "result", δώσε το ακριβές αριθμητικό αποτέλεσμα με ελληνικό δεκαδικό κόμμα "," (π.χ. "2", "65,7", "-0,909091"), χωρίς περιττά μηδενικά στο τέλος.
+5. Βάλε "isVerticalColumn": true ΜΟΝΟ αν πρόκειται για κάθετη πράξη (αριθμοί ο ένας κάτω από τον άλλο, συνήθως με οριζόντια γραμμή από κάτω), αλλιώς false.
+6. Βάλε "hasTrailingEquals": true αν ο χρήστης έχει ήδη γράψει "=" στο τέλος, αλλιώς false.
 
 Επέστρεψε ΑΥΣΤΗΡΑ έγκυρο JSON της μορφής:
-{"expression": "...", "result": "...", "isVerticalColumn": false, "hasTrailingEquals": false}
+{"expression": "...", "latex": "...", "result": "...", "isVerticalColumn": false, "hasTrailingEquals": false}
 χωρίς κανένα άλλο κείμενο.`,
     },
     {
@@ -158,6 +160,7 @@ export async function evaluateHandwrittenMathWithGemini(
       if (!ok || !rawText) return null;
       const parsed = safeParseVisionJson(rawText);
       const expr = typeof parsed?.expression === 'string' ? parsed.expression.trim() : '';
+      const rawLatex = typeof parsed?.latex === 'string' ? parsed.latex.trim() : '';
       const rawRes = typeof parsed?.result === 'string' ? parsed.result.trim() : '';
       if (!expr && !rawRes) return null;
 
@@ -170,8 +173,14 @@ export async function evaluateHandwrittenMathWithGemini(
 
       if (!formattedResult) return null;
 
+      const cleanLatex = rawLatex
+        .replace(/^\$\$?|\$\$?$/g, '')
+        .replace(/\s*=\s*$/, '')
+        .trim();
+
       return {
         expression: (expr || rawRes).replace(/\./g, ','),
+        latex: cleanLatex || (expr || rawRes).replace(/\./g, ','),
         formattedResult,
         isVerticalColumn: Boolean(parsed?.isVerticalColumn),
         hasTrailingEquals: Boolean(parsed?.hasTrailingEquals),
