@@ -39,8 +39,12 @@ export function computeBottomMinPanY(
 ): number {
   const topHeaderAllowance = isCleanProjectorMode ? 0 : Math.round(32 * zoom);
   // Account for workspaceRef pt-[98px] (floating Liquid Glass toolbar + sub-bar clearance)
+  // plus comfortable bottom breathing room (~56px scaled, min 48px) so the bottom edge of the
+  // last page and "+ Σελίδα Μετά" are ALWAYS cleanly visible at any zoom (100%, 123%, 150%+).
   const workspaceTopPad = isCleanProjectorMode ? 0 : 98;
-  const bottomFooterAllowance = isCleanProjectorMode ? 0 : workspaceTopPad + Math.round(42 * zoom);
+  const bottomFooterAllowance = isCleanProjectorMode
+    ? 0
+    : workspaceTopPad + Math.max(48, Math.round(56 * zoom));
   const scaledDocH = zoom * totalDocH;
   const maxPanY = topHeaderAllowance;
   return Math.min(maxPanY, wsHeight - scaledDocH - bottomFooterAllowance);
