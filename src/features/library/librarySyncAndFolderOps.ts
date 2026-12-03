@@ -559,12 +559,18 @@ export function createPushNotebookToCloudTracked(fnCtx: createPushNotebookToClou
       let nbToSave = nb;
       let effectiveExplicitJson = explicitJson;
       if (remoteTime && (nb.updatedAt || '') < remoteTime) {
-        if (sessionRestoredNotebookIds.has(nb.id) || userEditedInSessionRef.current.has(nb.id)) {
-          // Cross-device clock skew guard: bump updatedAt strictly above remoteTime so Firestore rules never reject a newer local edit!
+        if (sessionRestoredNotebookIds.has(nb.id)) {
+          // Explicit Recycle Bin restore: bump updatedAt strictly above remote tombstone
           const bumpedIso = getMonotonicIsoTimestamp(nb.updatedAt, remoteTime);
           nbToSave = { ...nb, updatedAt: bumpedIso };
           effectiveExplicitJson = undefined;
         } else {
+          // NEVER allow a stale local version (older updatedAt than Cloud) to overwrite a newer Cloud version!
+          console.warn(
+            `[CloudSync] Blocked stale push of ${nb.id} (local ${nb.updatedAt} < remote ${remoteTime})`
+          );
+          userEditedInSessionRef.current.delete(nb.id);
+          saveUserEditedSessionIds(userEditedInSessionRef.current);
           return;
         }
       }
@@ -578,7 +584,9 @@ export function createPushNotebookToCloudTracked(fnCtx: createPushNotebookToClou
       lastSyncedJsonMapRef.current.set(nbToSave.id, dataJson);
       inFlightSavesMapRef.current.set(nbToSave.id, (inFlightSavesMapRef.current.get(nbToSave.id) || 0) + 1);
       setSyncStatus('syncing');
-      const saveOpts = { skipServerPreRead: hasCompletedInitialCloudLoadRef.current };
+      // Always verify against live Firestore server unless we just received a live snapshot in this session
+      // AND this is not a wake-up/recovery push. Even then, if server has a newer updatedAt, server wins!
+      const saveOpts = { skipServerPreRead: false };
       const savePromise = isShowcase
         ? saveShowcaseNotebookToFirestoreChunked(nbToSave, dataJson, deviceIdRef.current, saveOpts)
         : saveNotebookToFirestoreChunked(uid, nbToSave, dataJson, deviceIdRef.current, saveOpts);

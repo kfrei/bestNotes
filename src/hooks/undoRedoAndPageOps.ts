@@ -249,11 +249,6 @@ export function createUpdateActivePage(fnCtx: createUpdateActivePageCtx) {
       const targetIdx = isDrawingRef.current
         ? (activeDrawingPageIndexRef.current ?? activePageIndexLiveRef.current)
         : activePageIndexLiveRef.current;
-      if (!isSandbox && !userEditedInSessionRef.current.has(liveNbId)) {
-        userEditedInSessionRef.current.add(liveNbId);
-        markNotebookMetaDirty(liveNbId);
-        saveUserEditedSessionIds(userEditedInSessionRef.current);
-      }
       const shouldRecordUndo = !isSandbox && recordUndo && !suppressNextUndoRecordRef.current;
       suppressNextUndoRecordRef.current = false;
 
@@ -289,6 +284,11 @@ export function createUpdateActivePage(fnCtx: createUpdateActivePageCtx) {
       });
 
       if (!didChangeAny) return;
+      if (!isSandbox && !userEditedInSessionRef.current.has(liveNbId)) {
+        userEditedInSessionRef.current.add(liveNbId);
+        markNotebookMetaDirty(liveNbId);
+        saveUserEditedSessionIds(userEditedInSessionRef.current);
+      }
       notebooksRef.current = nextNotebooks;
       const liveNb = nextNotebooks.find((n) => n.id === liveNbId);
       if (liveNb) activeNotebookLiveRef.current = liveNb;
