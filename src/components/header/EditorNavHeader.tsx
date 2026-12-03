@@ -1219,18 +1219,22 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                           {driveEmail || currentUser?.email || 'Google Drive Account'}
                         </div>
                         <div className="text-[10px] text-[#234978] font-medium mt-0.5 break-words leading-tight">
-                          {viewMode === 'library' && activeLibraryFolder ? (
-                            <>
-                              📁 {driveBasePath}
-                              {!driveBasePath.endsWith(activeLibraryFolder.split('/')[0])
-                                ? ` / ${activeLibraryFolder}`
-                                : activeLibraryFolder.includes('/')
-                                ? ` / ${activeLibraryFolder.split('/').slice(1).join(' / ')}`
-                                : ''}{' '}
-                              <span className="text-[#234978] font-semibold">
-                                (Φάκελος «{activeLibraryFolder.split('/').pop()}»)
-                              </span>
-                            </>
+                          {viewMode === 'library' ? (
+                            activeLibraryFolder ? (
+                              <>
+                                📁 {driveBasePath}
+                                {!driveBasePath.endsWith(activeLibraryFolder.split('/')[0])
+                                  ? ` / ${activeLibraryFolder}`
+                                  : activeLibraryFolder.includes('/')
+                                  ? ` / ${activeLibraryFolder.split('/').slice(1).join(' / ')}`
+                                  : ''}{' '}
+                                <span className="text-[#234978] font-semibold">
+                                  (Φάκελος «{activeLibraryFolder.split('/').pop()}»)
+                                </span>
+                              </>
+                            ) : (
+                              <>📁 {driveBasePath}</>
+                            )
                           ) : (
                             <>
                               📁 {driveBasePath}
@@ -1239,8 +1243,7 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                                 ? ` / ${activeNotebook.folder}`
                                 : activeNotebook.folder && activeNotebook.folder.includes('/')
                                 ? ` / ${activeNotebook.folder.split('/').slice(1).join(' / ')}`
-                                : ''}{' '}
-                              / {activeNotebook.title}.pdf
+                                : ''}
                             </>
                           )}
                         </div>
