@@ -1028,7 +1028,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                                 ? '0 0.5px 1.5px rgba(0,0,0,0.28)'
                                 : undefined,
                           }}
-                          className={`relative overflow-hidden px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap border-[1.5px] transition cursor-pointer ${
+                          className={`relative overflow-hidden px-2 xl:px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap border-[1.5px] transition cursor-pointer ${
                             isLightInkPreview && !(effectiveFilled && fillAlpha >= 0.55)
                               ? 'bg-[#b0a48f] hover:bg-[#a39782]'
                               : 'bg-[#fdfbf7]'
@@ -1064,7 +1064,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                             setShowColorPopover(false);
                             setShowShapeLibraryPanel(false);
                           }}
-                          className={`hidden min-[1020px]:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition cursor-pointer ${
+                          className={`inline-flex items-center gap-0.5 xl:gap-1 px-1.5 xl:px-2.5 py-1 rounded-lg border text-[11px] font-bold transition cursor-pointer ${
                             showFillTransPopover
                               ? 'bg-[#efebe3] border-[#234978] text-[#234978] ring-2 ring-[#234978]/25'
                               : 'bg-[#efebe3] hover:bg-[#e4ded2] border-[#dfd8cb] text-[#2c3e50]'
