@@ -493,10 +493,83 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
     updateActivePage
   } = fnCtx;
 
+  const insertPastedTextOrImageUrl = (rawTxt: string): boolean => {
+    const txt = rawTxt.trim();
+    if (!txt) return false;
+    if (txt === '__EXPLAINBOARDS_INTERNAL__') {
+      return pasteFromInternalClipboard();
+    }
+    if (/^data:image\//i.test(txt) || /^https?:\/\/\S+\.(?:png|jpe?g|webp|gif|svg)(?:\?\S*)?$/i.test(txt)) {
+      insertImageDataUrlOnPage(txt);
+      return true;
+    }
+    const tapPt = lastLassoEmptyTapPtRef.current;
+    const newTxt: TextObject = {
+      id: `txt-${Date.now()}`,
+      x: tapPt ? Math.max(12, Math.round(tapPt.x - 40)) : 160,
+      y: tapPt ? Math.max(12, Math.round(tapPt.y - 16)) : 200,
+      text: txt,
+      color: strokeColor,
+      fontSize: 18,
+      layerId: activeLayerId,
+    };
+    updateActivePage((page) => ({ ...page, texts: [...(page.texts || []), newTxt] }));
+    setSelectedTextId(newTxt.id);
+    showToast('📥 Επικόλληση κειμένου από το πρόχειρο!');
+    return true;
+  };
+
+  const readNativeIpadPasteboard = (): Promise<{ kind: 'image' | 'text' | 'empty'; dataUrl?: string; text?: string } | null> => {
+    const handler = (window as any)?.webkit?.messageHandlers?.explainboardsNative;
+    if (!handler || typeof handler.postMessage !== 'function') return Promise.resolve(null);
+    return new Promise((resolve) => {
+      let settled = false;
+      const cleanup = () => {
+        window.removeEventListener('explainboards:native-paste', onNativePaste as EventListener);
+      };
+      const timer = window.setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(null);
+      }, 650);
+      const onNativePaste = (ev: CustomEvent<{ kind: 'image' | 'text' | 'empty'; dataUrl?: string; text?: string }>) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        cleanup();
+        resolve(ev.detail || null);
+      };
+      window.addEventListener('explainboards:native-paste', onNativePaste as EventListener);
+      try {
+        handler.postMessage({ type: 'read-pasteboard' });
+      } catch {
+        if (!settled) {
+          settled = true;
+          window.clearTimeout(timer);
+          cleanup();
+          resolve(null);
+        }
+      }
+    });
+  };
+
   const handlePaste = async () => {
     lastPasteHandledAtRef.current = performance.now();
 
-    // 0. If the user cut/copied an object inside BestNotes (or has an active Cut pending, or has NOT switched to another window/tab since then),
+    // 0a. Native iPadOS Capacitor bridge: read UIPasteboard.general directly (zero WKWebView prompt, supports external images & text reliably)
+    const nativePb = await readNativeIpadPasteboard();
+    if (nativePb) {
+      if (nativePb.kind === 'image' && nativePb.dataUrl) {
+        insertImageDataUrlOnPage(nativePb.dataUrl);
+        return;
+      }
+      if (nativePb.kind === 'text' && nativePb.text && insertPastedTextOrImageUrl(nativePb.text)) {
+        return;
+      }
+    }
+
+    // 0b. If the user cut/copied an object inside BestNotes (or has an active Cut pending, or has NOT switched to another window/tab since then),
     //    paste directly from the internal clipboard in 0ms without calling navigator.clipboard.read() (zero browser popup!).
     if (
       internalClipboardRef.current &&

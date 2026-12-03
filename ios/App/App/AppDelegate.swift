@@ -469,6 +469,8 @@ class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilIntera
         case "hdmi-accessory":
             let enabled = body["enabled"] as? Bool ?? true
             setExternalDisplayAccessoryEnabled(enabled)
+        case "read-pasteboard":
+            handleReadNativePasteboard()
         case "haptic":
             let style = body["style"] as? String ?? "light"
             switch style {
@@ -481,6 +483,73 @@ class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilIntera
             }
         default:
             break
+        }
+    }
+
+    // MARK: - Native UIPasteboard & Hardware Keyboard Cmd+Z / Cmd+Shift+Z
+
+    override var keyCommands: [UIKeyCommand]? {
+        let undoCmd = UIKeyCommand(
+            input: "z",
+            modifierFlags: .command,
+            action: #selector(handleNativeUndoShortcut)
+        )
+        let redoCmd = UIKeyCommand(
+            input: "z",
+            modifierFlags: [.command, .shift],
+            action: #selector(handleNativeRedoShortcut)
+        )
+        if #available(iOS 15.0, *) {
+            undoCmd.wantsPriorityOverSystemBehavior = true
+            redoCmd.wantsPriorityOverSystemBehavior = true
+        }
+        return [undoCmd, redoCmd]
+    }
+
+    @objc private func handleNativeUndoShortcut() {
+        let js = "window.dispatchEvent(new CustomEvent('explainboards:native-undo'));"
+        DispatchQueue.main.async { [weak self] in
+            self?.webView?.evaluateJavaScript(js, completionHandler: nil)
+        }
+    }
+
+    @objc private func handleNativeRedoShortcut() {
+        let js = "window.dispatchEvent(new CustomEvent('explainboards:native-redo'));"
+        DispatchQueue.main.async { [weak self] in
+            self?.webView?.evaluateJavaScript(js, completionHandler: nil)
+        }
+    }
+
+    private func handleReadNativePasteboard() {
+        DispatchQueue.main.async { [weak self] in
+            let pb = UIPasteboard.general
+            var payload: [String: Any] = ["kind": "empty"]
+
+            if pb.hasImages, let image = pb.image {
+                if let png = image.pngData() {
+                    payload = [
+                        "kind": "image",
+                        "dataUrl": "data:image/png;base64,\(png.base64EncodedString())"
+                    ]
+                } else if let jpg = image.jpegData(compressionQuality: 0.92) {
+                    payload = [
+                        "kind": "image",
+                        "dataUrl": "data:image/jpeg;base64,\(jpg.base64EncodedString())"
+                    ]
+                }
+            } else if pb.hasStrings, let str = pb.string {
+                payload = [
+                    "kind": "text",
+                    "text": str
+                ]
+            }
+
+            guard let jsonData = try? JSONSerialization.data(withJSONObject: payload, options: []),
+                  let jsonStr = String(data: jsonData, encoding: .utf8) else {
+                return
+            }
+            let js = "window.dispatchEvent(new CustomEvent('explainboards:native-paste', { detail: \(jsonStr) }));"
+            self?.webView?.evaluateJavaScript(js, completionHandler: nil)
         }
     }
 }

@@ -1765,6 +1765,19 @@ export function runAppEffect_17(fnCtx: Record<string, any> & {
       return false;
     };
 
+    let lastUndoRedoAt = 0;
+
+    const triggerUndoOrRedo = (isRedo: boolean) => {
+      const now = performance.now();
+      if (now - lastUndoRedoAt < 80) return;
+      lastUndoRedoAt = now;
+      if (isRedo) {
+        handleRedoRef.current();
+      } else {
+        handleUndoRef.current();
+      }
+    };
+
     const onCaptureUndoRedoKeyDown = (e: KeyboardEvent) => {
       if (fnCtx.isLivePdfModeRef?.current) return;
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
@@ -1783,16 +1796,55 @@ export function runAppEffect_17(fnCtx: Record<string, any> & {
 
       e.preventDefault();
       e.stopPropagation();
-      if (isRedoYKey || e.shiftKey) {
-        handleRedoRef.current();
-      } else {
-        handleUndoRef.current();
+      triggerUndoOrRedo(Boolean(isRedoYKey || e.shiftKey));
+    };
+
+    const onNativeUndo = () => {
+      if (fnCtx.isLivePdfModeRef?.current || showMathModal) return;
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (isDedicatedTextEntryInput(activeEl)) {
+        try {
+          document.execCommand('undo');
+        } catch {
+          // ignore
+        }
+        return;
       }
+      triggerUndoOrRedo(false);
+    };
+
+    const onNativeRedo = () => {
+      if (fnCtx.isLivePdfModeRef?.current || showMathModal) return;
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (isDedicatedTextEntryInput(activeEl)) {
+        try {
+          document.execCommand('redo');
+        } catch {
+          // ignore
+        }
+        return;
+      }
+      triggerUndoOrRedo(true);
+    };
+
+    const onBeforeInputUndoRedo = (e: InputEvent) => {
+      if (fnCtx.isLivePdfModeRef?.current || showMathModal) return;
+      if (e.inputType !== 'historyUndo' && e.inputType !== 'historyRedo') return;
+      const activeEl = (document.activeElement as HTMLElement | null) || (e.target as HTMLElement | null);
+      if (isDedicatedTextEntryInput(activeEl)) return;
+      e.preventDefault();
+      triggerUndoOrRedo(e.inputType === 'historyRedo');
     };
 
     window.addEventListener('keydown', onCaptureUndoRedoKeyDown, { capture: true });
+    window.addEventListener('explainboards:native-undo', onNativeUndo);
+    window.addEventListener('explainboards:native-redo', onNativeRedo);
+    window.addEventListener('beforeinput', onBeforeInputUndoRedo as EventListener, { capture: true });
     return () => {
       window.removeEventListener('keydown', onCaptureUndoRedoKeyDown, { capture: true });
+      window.removeEventListener('explainboards:native-undo', onNativeUndo);
+      window.removeEventListener('explainboards:native-redo', onNativeRedo);
+      window.removeEventListener('beforeinput', onBeforeInputUndoRedo as EventListener, { capture: true });
     };
   
 }
