@@ -1,5 +1,5 @@
 import React from "react";
-import { AUTH_FLAG_STORAGE_KEY, AUTH_UID_STORAGE_KEY, SHOWCASE_ID_PREFIX, UI_SESSION_STORAGE_KEY, USER_EDITED_SESSION_STORAGE_KEY, isShowcaseNotebook, saveLibraryShelfCache, saveNotebooksToLocalAndIdb } from "../../services/storage";
+import { AUTH_FLAG_STORAGE_KEY, AUTH_UID_STORAGE_KEY, SHOWCASE_ID_PREFIX, UI_SESSION_STORAGE_KEY, USER_EDITED_SESSION_STORAGE_KEY, isShowcaseNotebook } from "../../services/storage";
 import { ChevronLeft, ChevronRight, Cloud, Download, ExternalLink, Globe, Home, LogIn, LogOut, Play, Plus, Redo2, RefreshCw, Share2, ShieldCheck, SlidersHorizontal, Square, Undo2, User as UserIcon, X, ZoomIn, ZoomOut } from "lucide-react";
 import { isNotebookPublishedAsLivePdf } from "../../features/livePdf/livePdfCloudService";
 import { loadFirebase } from "../../services/firebaseLazy";
@@ -34,7 +34,6 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
     activePageIndex,
     activePlan,
     applyPaperTransformDirect,
-    buildCurrentSessionSnapshot,
     canUseGoogleDriveSync,
     canUseLiveBroadcast,
     clearGuestEphemeralWorkspace,
@@ -59,7 +58,6 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
     handleSyncFolderTreeToGoogleDrive,
     handleUndo,
     heatSimLiveRef,
-    initialAuthUid,
     isAdminUser,
     isAdminUserRef,
     isAuthResolved,
@@ -244,45 +242,6 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
             title="Βιβλιοθήκη — Επιστροφή στην Αρχική Βιβλιοθήκη"
           >
             <Home className="w-4 h-4 text-sky-300" />
-          </button>
-
-          {/* 1-Tap Safe Refresh Button for iPad Home-Screen Web App (PWA) & Desktop */}
-          <button
-            onClick={async () => {
-              showToast('🔄 Ανανέωση εφαρμογής & συγχρονισμός Cloud...');
-              try {
-                const uid = currentUser?.uid || initialAuthUid;
-                if (uid) {
-                  const serialized = JSON.stringify(buildCurrentSessionSnapshot());
-                  localStorage.setItem(`${UI_SESSION_STORAGE_KEY}_latest`, serialized);
-                  localStorage.setItem(`${UI_SESSION_STORAGE_KEY}_${uid}`, serialized);
-                  if (notebooksRef.current.length > 0) {
-                    saveLibraryShelfCache(uid, notebooksRef.current);
-                  }
-                }
-              } catch {
-                // ignore
-              }
-              if (currentUser && userEditedInSessionRef.current.size > 0) {
-                try {
-                  saveNotebooksToLocalAndIdb(currentUser.uid, notebooksRef.current);
-                  if (performCloudFirestoreSyncNow()) {
-                    await new Promise((r) => window.setTimeout(r, 650));
-                  }
-                } catch {
-                  // ignore
-                }
-              }
-              await fetch(`${window.location.origin}/?_cb=${Date.now()}`, { cache: 'reload' }).catch(
-                () => {}
-              );
-              await fetch(window.location.href, { cache: 'reload' }).catch(() => {});
-              window.location.reload();
-            }}
-            className="bn-pwa-refresh-btn flex items-center justify-center p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"
-            title="Ανανέωση εφαρμογής & λήψη τελευταίων αλλαγών από το Cloud (ιδανικό για iPad Web App)"
-          >
-            <RefreshCw className="w-4 h-4 text-sky-300" />
           </button>
         </div>
 
