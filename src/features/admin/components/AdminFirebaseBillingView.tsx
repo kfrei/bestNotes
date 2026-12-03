@@ -807,7 +807,7 @@ export const AdminFirebaseBillingView: React.FC<AdminFirebaseBillingViewProps> =
           )}
         </div>
 
-        <div className="overflow-x-auto rounded-2xl border border-[#dfd8cb] bg-white max-h-[520px] overflow-y-auto">
+        <div className="overflow-x-auto rounded-2xl border border-[#dfd8cb] bg-white max-h-[604px] overflow-y-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead className="sticky top-0 z-10 bg-[#f7f5f0] border-b border-[#dfd8cb] text-[#1b2a4a] font-extrabold">
               <tr>

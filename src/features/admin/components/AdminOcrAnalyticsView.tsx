@@ -728,10 +728,10 @@ export const AdminOcrAnalyticsView: React.FC<AdminOcrAnalyticsViewProps> = ({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
           <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-[#efebe3]/60 text-[#1b2a4a] font-bold border-b border-[#dfd8cb]">
+            <thead className="sticky top-0 z-10 bg-[#f7f5f0]">
+              <tr className="text-[#1b2a4a] font-bold border-b border-[#dfd8cb]">
                 <th className="py-2.5 px-3.5">Ημερομηνία</th>
                 <th className="py-2.5 px-3">Σύνολο AI</th>
                 <th className="py-2.5 px-3">% Ημ. Ορίου</th>
