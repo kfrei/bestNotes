@@ -300,10 +300,10 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
             style={{ touchAction: 'manipulation', zIndex: 100002 }}
             className={`${
               isCleanProjectorMode || isLivePdfMode ? 'hidden' : 'sticky top-0 z-30 flex'
-            } items-center justify-between px-4 py-1.5 bg-[#f7f5f0] border-b border-[#dfd8cb] shadow-xs shrink-0 gap-2 overflow-x-auto overscroll-contain`}
+            } items-center justify-center sm:justify-between px-2 sm:px-4 py-1.5 bg-[#f7f5f0] border-b border-[#dfd8cb] shadow-xs shrink-0 gap-2 overflow-x-auto overscroll-contain`}
           >
             {/* Left Quick Status: Pencil Only Mode + Tidy Handwriting + Paste */}
-            <div className="flex items-center gap-1.5">
+            <div className="hidden sm:flex items-center gap-1.5">
               <button
                 onClick={() => setPencilOnlyMode(!pencilOnlyMode)}
                 className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
@@ -496,7 +496,11 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                       }
                       setImageCropMode('none');
                     }}
-                    className={`p-2 rounded-lg transition cursor-pointer ${
+                    className={`${
+                      tool.id === 'pen' || tool.id === 'eraser' || tool.id === 'lasso'
+                        ? 'inline-flex'
+                        : 'hidden sm:inline-flex'
+                    } p-2 rounded-lg transition cursor-pointer ${
                       isActive
                         ? 'bg-[#234978] text-white shadow-xs scale-105'
                         : 'text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978]'
@@ -509,8 +513,9 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                 );
               })}
 
-              <div className="h-5 w-px bg-[#dfd8cb] mx-0.5" />
+              <div className="hidden sm:block h-5 w-px bg-[#dfd8cb] mx-0.5" />
 
+              <div className="hidden sm:flex items-center gap-1">
               {isLightweightDocMode ? (
                 <span
                   className="px-2.5 py-1 rounded-lg bg-[#efebe3] border border-[#dfd8cb] text-[#234978] text-[11px] font-bold whitespace-nowrap select-none"
@@ -690,10 +695,11 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                   </button>
                 </>
               )}
+              </div>
             </div>
 
             {/* Right: Authentic Goodnotes 6 Contextual 3 Stroke Slots (with 12-Step Popover!) + 3 Color Slots */}
-            <div className="flex items-center gap-2 bg-[#fdfbf7] px-3 py-1 rounded-lg shadow-xs border border-[#dfd8cb] relative">
+            <div className="flex items-center gap-2 bg-[#fdfbf7] px-2 sm:px-3 py-1 rounded-lg shadow-xs border border-[#dfd8cb] relative">
               {(() => {
                 const selIds =
                   selectedStrokeIds.length > 0
@@ -786,7 +792,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                             data-popover-trigger="width"
                             onClick={() => {
                               setActiveWidthSlotIdx(idx);
-                              if (Math.abs(strokeWidth - w) < 0.25) {
+                              if (window.innerWidth < 640 || Math.abs(strokeWidth - w) < 0.25) {
                                 setShowWidthPopover((prev: any) => !prev);
                                 setShowColorPopover(false);
                                 setShowShapeLibraryPanel(false);
@@ -794,7 +800,9 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                                 applyWidthToSelection(w);
                               }
                             }}
-                            className={`w-7 h-7 rounded-full flex items-center justify-center transition cursor-pointer ${
+                            className={`${
+                              idx === 0 ? 'flex' : 'hidden sm:flex'
+                            } w-7 h-7 rounded-full items-center justify-center transition cursor-pointer ${
                               isLightInkPreview
                                 ? isMatched
                                   ? 'bg-[#b0a48f]'
@@ -832,7 +840,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                           setShowColorPopover(false);
                           setShowShapeLibraryPanel(false);
                         }}
-                        className={`px-1.5 py-0.5 rounded-lg text-[10px] font-bold transition cursor-pointer ${
+                        className={`hidden sm:inline-flex px-1.5 py-0.5 rounded-lg text-[10px] font-bold transition cursor-pointer ${
                           isLightInkPreview
                             ? 'bg-[#b0a48f] hover:bg-[#a39782] shadow-2xs'
                             : 'bg-[#efebe3] hover:bg-[#e4ded2]'
@@ -850,7 +858,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                           const nextLineStyle: LineStyleType = effectiveDashed ? 'solid' : 'dashed';
                           applyLineStyleToSelection(nextLineStyle);
                         }}
-                        className={`w-[58px] h-[24px] ml-0.5 inline-flex items-center justify-center rounded-lg border transition cursor-pointer ${
+                        className={`hidden sm:inline-flex w-[58px] h-[24px] ml-0.5 items-center justify-center rounded-lg border transition cursor-pointer ${
                           isLightInkPreview
                             ? effectiveDashed
                               ? 'bg-[#9e927d] border-[#8c806c] shadow-xs'
@@ -904,7 +912,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                           touchAction: 'pan-x',
                           WebkitOverflowScrolling: 'touch',
                         }}
-                        className="w-[152px] overflow-x-auto snap-x snap-mandatory flex items-center scroll-smooth [&::-webkit-scrollbar]:hidden"
+                        className="hidden sm:flex w-[152px] overflow-x-auto snap-x snap-mandatory items-center scroll-smooth [&::-webkit-scrollbar]:hidden"
                         title={
                           colorStripPage === 0
                             ? '5 Βασικά Χρώματα — Σύρετε για τα 5 Πρόσφατα'
@@ -968,8 +976,8 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                         className="w-6 h-6 shrink-0 rounded-full bg-gradient-to-tr from-rose-500 via-amber-400 to-sky-500 ring-1 ring-slate-300 cursor-pointer"
                         title="Όλα τα Χρώματα & Στυλ Γραμμής"
                       />
-                      <div className="h-4 w-px bg-[#dfd8cb] mx-0.5" />
-                      <div className="inline-flex items-center gap-1.5">
+                      <div className="hidden sm:block h-4 w-px bg-[#dfd8cb] mx-0.5" />
+                      <div className="hidden sm:inline-flex items-center gap-1.5">
                         <button
                           onClick={() => toggleFillStyleToSelection(false)}
                           style={{
@@ -1193,7 +1201,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
               data-popover-panel="width"
               onPointerDown={(e) => e.stopPropagation()}
               style={{ top: 'calc(env(safe-area-inset-top, 0px) + 114px)' }}
-              className="fixed right-20 z-[100010] ipados-liquid-glass bg-[#fdfbf7]/38 backdrop-blur-2xl backdrop-saturate-200 rounded-2xl shadow-[0_16px_40px_-8px_rgba(0,0,0,0.14),0_4px_16px_-2px_rgba(0,0,0,0.05),inset_0_1px_1px_rgba(255,255,255,0.95)] border border-white/85 ring-1 ring-black/5 p-4 flex flex-col gap-3 w-72"
+              className="fixed right-3 sm:right-20 z-[100010] ipados-liquid-glass bg-[#fdfbf7]/38 backdrop-blur-2xl backdrop-saturate-200 rounded-2xl shadow-[0_16px_40px_-8px_rgba(0,0,0,0.14),0_4px_16px_-2px_rgba(0,0,0,0.05),inset_0_1px_1px_rgba(255,255,255,0.95)] border border-white/85 ring-1 ring-black/5 p-4 flex flex-col gap-3 w-72 max-w-[calc(100vw-24px)]"
             >
               <div className="flex items-center justify-between text-xs font-bold text-[#234978]">
                 <span>Πάχος Γραμμής (12 Επιλογές)</span>
@@ -1270,7 +1278,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
               data-popover-panel="color"
               onPointerDown={(e) => e.stopPropagation()}
               style={{ top: 'calc(env(safe-area-inset-top, 0px) + 114px)' }}
-              className="fixed right-6 z-[100010] ipados-liquid-glass bg-[#fdfbf7]/38 backdrop-blur-2xl backdrop-saturate-200 rounded-2xl shadow-[0_16px_40px_-8px_rgba(0,0,0,0.14),0_4px_16px_-2px_rgba(0,0,0,0.05),inset_0_1px_1px_rgba(255,255,255,0.95)] border border-white/85 ring-1 ring-black/5 p-3.5 flex flex-col gap-2.5 w-64"
+              className="fixed right-3 sm:right-6 z-[100010] ipados-liquid-glass bg-[#fdfbf7]/38 backdrop-blur-2xl backdrop-saturate-200 rounded-2xl shadow-[0_16px_40px_-8px_rgba(0,0,0,0.14),0_4px_16px_-2px_rgba(0,0,0,0.05),inset_0_1px_1px_rgba(255,255,255,0.95)] border border-white/85 ring-1 ring-black/5 p-3.5 flex flex-col gap-2.5 w-64 max-w-[calc(100vw-24px)]"
             >
               <div className="flex items-center justify-between text-xs font-bold text-[#234978]">
                 <span>{activeTool === 'highlighter' ? 'Παλέτα Υπογραμμιστή' : 'Παλέτα Χρωμάτων'}</span>
