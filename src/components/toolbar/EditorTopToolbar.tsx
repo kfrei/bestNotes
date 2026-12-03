@@ -497,7 +497,11 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                       setImageCropMode('none');
                     }}
                     className={`${
-                      tool.id === 'pen' || tool.id === 'eraser' || tool.id === 'lasso'
+                      tool.id === 'pen' ||
+                      tool.id === 'eraser' ||
+                      tool.id === 'highlighter' ||
+                      tool.id === 'text' ||
+                      tool.id === 'lasso'
                         ? 'inline-flex'
                         : 'hidden sm:inline-flex'
                     } p-2 rounded-lg transition cursor-pointer ${
@@ -840,7 +844,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                           setShowColorPopover(false);
                           setShowShapeLibraryPanel(false);
                         }}
-                        className={`hidden sm:inline-flex px-1.5 py-0.5 rounded-lg text-[10px] font-bold transition cursor-pointer ${
+                        className={`inline-flex px-1.5 py-0.5 rounded-lg text-[10px] font-bold transition cursor-pointer ${
                           isLightInkPreview
                             ? 'bg-[#b0a48f] hover:bg-[#a39782] shadow-2xs'
                             : 'bg-[#efebe3] hover:bg-[#e4ded2]'
