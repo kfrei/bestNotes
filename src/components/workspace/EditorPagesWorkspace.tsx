@@ -1,6 +1,6 @@
 import React from "react";
 import { BezierPoint, StrokeObject, TextFontStyle, getEffectivePaperColor, getPageLogicalHeight, getPageLogicalWidth } from "../../types/note";
-import { Eraser, Highlighter, Lasso, Magnet, Pen, Plus, Radio, RotateCcw, RotateCw, Trash2, Undo2, X } from "lucide-react";
+import { Eraser, GripVertical, Highlighter, Lasso, Magnet, Pen, Plus, Radio, RotateCcw, RotateCw, Trash2, Undo2, X } from "lucide-react";
 import { HIGHLIGHTER_COLOR_SLOTS } from "../../canvas-tools";
 import { PageHeatSimsThumbCanvas } from "../PageHeatSimsThumbCanvas";
 import { syncVisiblePdfWindow, type PdfQualityMode } from "../../utils/lazyPdfAndDrive";
@@ -412,13 +412,28 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                     >
                       {!isCleanProjectorMode && isPreviewImgMounted && (
                         <div className="absolute -top-7 left-0 right-0 flex items-center justify-between px-1 select-none z-20 pointer-events-none">
-                          <span
-                            className={`text-xs font-bold transition-opacity duration-500 text-slate-600 ${
-                              pageControlsVisible ? 'opacity-100' : 'opacity-0'
-                            }`}
-                          >
-                            Σελίδα {pageIdx + 1} από {activeNotebook.pages.length} — {pageObj.title}
-                          </span>
+                          {multiPageSpreadCols > 1 && !isLightweightDocMode && !isLivePdfMode && reorderPageAtIndex && activeNotebook.pages.length > 1 ? (
+                            <div
+                              onPointerDown={(e) => handlePageCardPointerDown(pageIdx, e, true)}
+                              style={{
+                                transform: `scale(${Math.min(2.4, Math.max(1, 1 / Math.max(0.35, zoom)))})`,
+                                transformOrigin: 'bottom left',
+                              }}
+                              className="pointer-events-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#fdfbf7]/90 border border-[#dfd8cb] text-[11px] font-bold text-[#234978] shadow-xs cursor-grab active:cursor-grabbing hover:bg-[#efebe3]"
+                              title="Σύρε (ή 3-finger drag) για αλλαγή σειράς σελίδας"
+                            >
+                              <GripVertical className="w-3 h-3 text-[#64748b]" />
+                              <span>Σελ. {pageIdx + 1}</span>
+                            </div>
+                          ) : (
+                            <span
+                              className={`text-xs font-bold transition-opacity duration-500 text-slate-600 ${
+                                pageControlsVisible ? 'opacity-100' : 'opacity-0'
+                              }`}
+                            >
+                              Σελίδα {pageIdx + 1} από {activeNotebook.pages.length} — {pageObj.title}
+                            </span>
+                          )}
                         </div>
                       )}
                       {isPreviewImgMounted && resolvedBgUrl && (
@@ -524,13 +539,28 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                     {/* Word/Goodnotes Page Separator Header Badge + Quick Insert/Delete Page Actions (hidden in Lightweight PDF/Image Mode & Live PDF) */}
                     {!isCleanProjectorMode && !isLivePdfMode && (
                       <div className="absolute -top-7 left-0 right-0 flex items-center justify-between px-1 select-none z-20">
-                        <span
-                          className={`text-xs font-bold transition-opacity duration-500 ${
-                            isCurrentActive ? 'text-[#234978]' : 'text-slate-600'
-                          } ${pageControlsVisible ? 'opacity-100' : 'opacity-0'}`}
-                        >
-                          Σελίδα {pageIdx + 1} από {activeNotebook.pages.length} — {pageObj.title}
-                        </span>
+                        {multiPageSpreadCols > 1 && !isLightweightDocMode && reorderPageAtIndex && activeNotebook.pages.length > 1 ? (
+                          <div
+                            onPointerDown={(e) => handlePageCardPointerDown(pageIdx, e, true)}
+                            style={{
+                              transform: `scale(${Math.min(2.4, Math.max(1, 1 / Math.max(0.35, zoom)))})`,
+                              transformOrigin: 'bottom left',
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#fdfbf7]/90 border border-[#dfd8cb] text-[11px] font-bold text-[#234978] shadow-xs cursor-grab active:cursor-grabbing hover:bg-[#efebe3]"
+                            title="Σύρε (ή 3-finger drag) για αλλαγή σειράς σελίδας"
+                          >
+                            <GripVertical className="w-3 h-3 text-[#64748b]" />
+                            <span>Σελ. {pageIdx + 1}</span>
+                          </div>
+                        ) : (
+                          <span
+                            className={`text-xs font-bold transition-opacity duration-500 ${
+                              isCurrentActive ? 'text-[#234978]' : 'text-slate-600'
+                            } ${pageControlsVisible ? 'opacity-100' : 'opacity-0'}`}
+                          >
+                            Σελίδα {pageIdx + 1} από {activeNotebook.pages.length} — {pageObj.title}
+                          </span>
+                        )}
                         {!isLightweightDocMode && !isLivePdfMode && (
                           <div
                             onPointerEnter={triggerPageControlsVisibility}
