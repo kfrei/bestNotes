@@ -300,13 +300,13 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
             style={{ touchAction: 'manipulation', zIndex: 100002 }}
             className={`${
               isCleanProjectorMode || isLivePdfMode ? 'hidden' : 'sticky top-0 z-30 flex'
-            } items-center justify-center sm:justify-between px-1.5 sm:px-4 py-1.5 bg-[#f7f5f0] border-b border-[#dfd8cb] shadow-xs shrink-0 gap-1.5 sm:gap-2 overflow-x-auto overscroll-contain`}
+            } items-center justify-center lg:justify-between px-1.5 lg:px-2.5 xl:px-4 py-1.5 bg-[#f7f5f0] border-b border-[#dfd8cb] shadow-xs shrink-0 gap-1.5 xl:gap-2 overflow-x-auto overscroll-contain`}
           >
             {/* Left Quick Status: Pencil Only Mode + Tidy Handwriting + Paste */}
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 onClick={() => setPencilOnlyMode(!pencilOnlyMode)}
-                className={`flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-semibold whitespace-nowrap transition cursor-pointer ${
+                className={`flex items-center gap-1 xl:gap-1.5 px-1.5 sm:px-2 xl:px-2.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-semibold whitespace-nowrap transition cursor-pointer ${
                   pencilOnlyMode
                     ? 'bg-[#234978] text-white shadow-xs'
                     : 'bg-[#fdfbf7] text-[#2c3e50] border border-[#dfd8cb] hover:bg-[#ece7dc]'
@@ -314,8 +314,8 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                 title="Palm Rejection: Όταν είναι ON, μόνο το Apple Pencil γράφει"
               >
                 <Pen className="w-3 h-3 shrink-0" />
-                <span className="sm:hidden">{pencilOnlyMode ? 'Pencil' : 'Touch'}</span>
-                <span className="hidden sm:inline">{pencilOnlyMode ? 'Pencil Only' : 'All Touch'}</span>
+                <span className="xl:hidden">{pencilOnlyMode ? 'Pencil' : 'All'}</span>
+                <span className="hidden xl:inline">{pencilOnlyMode ? 'Pencil Only' : 'All Touch'}</span>
               </button>
 
               {/*
@@ -332,7 +332,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
             </div>
 
       {/* Center: Goodnotes 6 Iconic Pill Toolbar (Lightweight Reader & Highlighter Mode when isLightweightDocMode is true) */}
-            <div className="flex items-center gap-0.5 sm:gap-1 bg-[#fdfbf7] px-1 sm:px-2 py-1 rounded-lg shadow-xs border border-[#dfd8cb] shrink-0">
+            <div className="flex items-center gap-0.5 xl:gap-1 bg-[#fdfbf7] px-1 sm:px-1.5 xl:px-2 py-1 rounded-lg shadow-xs border border-[#dfd8cb] shrink-0">
               {[
                 { id: 'pen', title: 'Pen (Μολύβι / Στυλό + Αυτόματο Πλαίσιο/Κύκλος με κράτημα) — P / Π', tip: 'tool-pen', icon: Pen },
                 { id: 'eraser', title: 'Erase (Σβήστρα) — E / Ε', tip: 'tool-eraser', icon: Eraser },
@@ -504,8 +504,12 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                       tool.id === 'text' ||
                       tool.id === 'lasso'
                         ? 'inline-flex'
-                        : 'hidden sm:inline-flex'
-                    } p-1.5 sm:p-2 rounded-lg transition cursor-pointer ${
+                        : tool.id === 'shape'
+                        ? 'hidden sm:inline-flex'
+                        : tool.id === 'rect-lasso'
+                        ? 'hidden md:inline-flex'
+                        : 'hidden lg:inline-flex'
+                    } p-1.5 xl:p-2 rounded-lg transition cursor-pointer ${
                       isActive
                         ? 'bg-[#234978] text-white shadow-xs scale-105'
                         : 'text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978]'
@@ -518,9 +522,9 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                 );
               })}
 
-              <div className="hidden sm:block h-5 w-px bg-[#dfd8cb] mx-0.5" />
+              <div className="hidden md:block h-5 w-px bg-[#dfd8cb] mx-0.5" />
 
-              <div className="hidden sm:flex items-center gap-1">
+              <div className="hidden md:flex items-center gap-0.5 xl:gap-1">
               {isLightweightDocMode ? (
                 <span
                   className="px-2.5 py-1 rounded-lg bg-[#efebe3] border border-[#dfd8cb] text-[#234978] text-[11px] font-bold whitespace-nowrap select-none"
@@ -533,7 +537,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                   {/* Upload Photo / PDF / .goodnotes from Device + Direct 1-Click Paste + Sample Physics Image + Ruler + Math/LaTeX + Layers */}
                   <button
                     onClick={() => fileInputImageRef.current?.click()}
-                    className="p-2 rounded-lg text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978] transition cursor-pointer"
+                    className="p-1.5 xl:p-2 rounded-lg text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978] transition cursor-pointer"
                     data-rich-tip="tool-import"
                     aria-label="Εισαγωγή Εικόνας, PDF ή .goodnotes"
                   >
@@ -542,7 +546,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
 
                   <button
                     onClick={handlePaste}
-                    className="p-2 rounded-lg text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978] transition cursor-pointer"
+                    className="hidden lg:inline-flex p-1.5 xl:p-2 rounded-lg text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978] transition cursor-pointer"
                     data-rich-tip="tool-paste"
                     aria-label="Άμεση Επικόλληση"
                   >
@@ -552,7 +556,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                   <button
                     data-popover-trigger="library"
                     onClick={toggleImagesLibrary}
-                    className={`relative p-2 rounded-lg transition cursor-pointer ${
+                    className={`relative p-1.5 xl:p-2 rounded-lg transition cursor-pointer ${
                       showShapeLibraryPanel
                         ? 'bg-[#234978] text-white shadow-xs'
                         : 'text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978]'
@@ -570,7 +574,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
 
                   <button
                     onClick={toggleRuler}
-                    className={`p-2 rounded-lg transition cursor-pointer ${
+                    className={`p-1.5 xl:p-2 rounded-lg transition cursor-pointer ${
                       rulerState.visible ? 'bg-[#234978] text-white shadow-xs' : 'text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978]'
                     }`}
                     data-rich-tip="tool-ruler"
@@ -595,7 +599,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                         return next;
                       });
                     }}
-                    className={`p-2 rounded-lg transition cursor-pointer ${
+                    className={`hidden lg:inline-flex p-1.5 xl:p-2 rounded-lg transition cursor-pointer ${
                       showMathModal
                         ? 'bg-[#234978] text-white shadow-xs'
                         : 'text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978]'
@@ -614,7 +618,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                       setShowWidthPopover(false);
                       setShowColorPopover(false);
                     }}
-                    className={`p-2 rounded-lg transition cursor-pointer ${
+                    className={`p-1.5 xl:p-2 rounded-lg transition cursor-pointer ${
                       showLayersPanel ? 'bg-[#234978] text-white shadow-xs' : 'text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978]'
                     }`}
                     data-rich-tip="tool-layers"
@@ -665,13 +669,13 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                         return next;
                       });
                     }}
-                    className={`relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl font-bold text-[11px] transition cursor-pointer ${
+                    className={`relative flex items-center justify-center p-1.5 xl:gap-1.5 xl:px-2.5 xl:py-1.5 rounded-lg xl:rounded-xl font-bold text-[11px] transition cursor-pointer ${
                       (showSimulationPanel && simActiveCategory !== null) ||
                       (isSimulating && getValidCircuitSims(activePage).length > 0) ||
                       (isSpringSimulating && getValidSpringSims(activePage).length > 0) ||
                       showSimulationPanel
                         ? 'bg-[#234978] text-white shadow-xs'
-                        : 'bg-[#efebe3] text-[#2c3e50] hover:bg-[#e4ded2] border border-[#dfd8cb]'
+                        : 'text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978] xl:bg-[#efebe3] xl:text-[#2c3e50] xl:hover:bg-[#e4ded2] xl:border xl:border-[#dfd8cb]'
                     }`}
                     data-rich-tip="tool-sim"
                     aria-label="Προσομοίωση Φυσικής"
@@ -692,7 +696,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                         stroke="none"
                       />
                     </svg>
-                    <span className="hidden sm:inline">Sim</span>
+                    <span className="hidden xl:inline">Sim</span>
                     {((isSimulating && getValidCircuitSims(activePage).length > 0) ||
                       (isSpringSimulating && getValidSpringSims(activePage).length > 0)) && (
                       <span className="w-2 h-2 rounded-full bg-[#34d399]" />
@@ -797,7 +801,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                             data-popover-trigger="width"
                             onClick={() => {
                               setActiveWidthSlotIdx(idx);
-                              if (window.innerWidth < 640 || Math.abs(strokeWidth - w) < 0.25) {
+                              if (window.innerWidth < 768 || Math.abs(strokeWidth - w) < 0.25) {
                                 setShowWidthPopover((prev: any) => !prev);
                                 setShowColorPopover(false);
                                 setShowShapeLibraryPanel(false);
@@ -806,7 +810,11 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                               }
                             }}
                             className={`${
-                              idx === 0 ? 'flex' : 'hidden sm:flex'
+                              idx === 0
+                                ? 'flex'
+                                : idx === 1
+                                ? 'hidden md:flex'
+                                : 'hidden xl:flex'
                             } w-7 h-7 rounded-full items-center justify-center transition cursor-pointer ${
                               isLightInkPreview
                                 ? isMatched
@@ -863,7 +871,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                           const nextLineStyle: LineStyleType = effectiveDashed ? 'solid' : 'dashed';
                           applyLineStyleToSelection(nextLineStyle);
                         }}
-                        className={`hidden sm:inline-flex w-[58px] h-[24px] ml-0.5 items-center justify-center rounded-lg border transition cursor-pointer ${
+                        className={`hidden lg:inline-flex w-[58px] h-[24px] ml-0.5 items-center justify-center rounded-lg border transition cursor-pointer ${
                           isLightInkPreview
                             ? effectiveDashed
                               ? 'bg-[#9e927d] border-[#8c806c] shadow-xs'
@@ -917,7 +925,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                           touchAction: 'pan-x',
                           WebkitOverflowScrolling: 'touch',
                         }}
-                        className="hidden sm:flex w-[152px] overflow-x-auto snap-x snap-mandatory items-center scroll-smooth [&::-webkit-scrollbar]:hidden"
+                        className="hidden md:flex w-[152px] overflow-x-auto snap-x snap-mandatory items-center scroll-smooth [&::-webkit-scrollbar]:hidden"
                         title={
                           colorStripPage === 0
                             ? '5 Βασικά Χρώματα — Σύρετε για τα 5 Πρόσφατα'
@@ -981,8 +989,8 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                         className="w-6 h-6 shrink-0 rounded-full bg-gradient-to-tr from-rose-500 via-amber-400 to-sky-500 ring-1 ring-slate-300 cursor-pointer"
                         title="Όλα τα Χρώματα & Στυλ Γραμμής"
                       />
-                      <div className="hidden sm:block h-4 w-px bg-[#dfd8cb] mx-0.5" />
-                      <div className="hidden sm:inline-flex items-center gap-1.5">
+                      <div className="hidden lg:block h-4 w-px bg-[#dfd8cb] mx-0.5" />
+                      <div className="hidden lg:inline-flex items-center gap-1.5">
                         <button
                           onClick={() => toggleFillStyleToSelection(false)}
                           style={{
