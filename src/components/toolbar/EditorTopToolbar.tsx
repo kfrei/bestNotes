@@ -72,6 +72,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
     handleConvertLassoToCodeOCR,
     handleConvertLassoToMathGraph,
     handleConvertLassoToMathOCR,
+    handleEvaluateLassoMathOCR,
     handleConvertSelectedStrokesToPolygon,
     handleCopySelected,
     handleCutSelected,
@@ -3087,48 +3088,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                         setOpenMenu={setOpenLassoOcrMenu}
                         onConvertTextOcr={() => void handleConvertLassoToCalligraphic()}
                         onConvertMathOcr={() => void handleConvertLassoToMathOCR()}
-                        onEvaluateOfflineMath={() => {
-                          const selStrokes = activePage.strokes.filter((s: any) =>
-                            selectedStrokeIds.includes(s.id)
-                          );
-                          if (selStrokes.length === 0) {
-                            showToast('ℹ️ Επίλεξε πρώτα χειρόγραφους αριθμούς με το Λάσο.');
-                            return;
-                          }
-                          void import('../../stem-engines/math/offlineHandwrittenMathEval').then(
-                            ({ evaluateHandwrittenMathOffline }) => {
-                              const res = evaluateHandwrittenMathOffline(selStrokes);
-                              if (!res.ok) {
-                                showToast(`⚠️ ${res.reason || 'Δεν βρέθηκε έγκυρη αριθμητική παράσταση.'}`);
-                                return;
-                              }
-                              const outputTxt = res.isVerticalColumn || res.hasTrailingEquals
-                                ? res.formattedResult
-                                : `= ${res.formattedResult}`;
-                              const newTxtId = `txt-offmath-${Date.now()}`;
-                              updateActivePage((page: any) => ({
-                                ...page,
-                                texts: [
-                                  ...(page.texts || []),
-                                  {
-                                    id: newTxtId,
-                                    x: res.insertX,
-                                    y: res.insertY,
-                                    text: outputTxt,
-                                    color: res.color,
-                                    fontSize: res.fontSize,
-                                    bold: true,
-                                    fontFamily: 'pen',
-                                    layerId: activeLayerId,
-                                  },
-                                ],
-                              }), true);
-                              setSelectedStrokeIds([]);
-                              setSelectedTextId(newTxtId);
-                              showToast(`🧮 Offline: ${res.expressionText} = ${res.formattedResult}`);
-                            }
-                          );
-                        }}
+                        onEvaluateMathOcr={() => void handleEvaluateLassoMathOCR()}
                         onConvertCodeOcr={() => void handleConvertLassoToCodeOCR()}
                         onConvertMathGraph={() => void handleConvertLassoToMathGraph()}
                         onConvertToPolygon={handleConvertSelectedStrokesToPolygon}

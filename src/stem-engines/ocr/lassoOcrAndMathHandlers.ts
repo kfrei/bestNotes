@@ -849,6 +849,168 @@ export function createHandleConvertLassoToMathOCR(fnCtx: createHandleConvertLass
   return handleConvertLassoToMathOCR;
 }
 
+export function createHandleEvaluateLassoMathOCR(fnCtx: createHandleConvertLassoToMathOCRCtx) {
+  const {
+    activeLayerId,
+    activeNodeStrokeId,
+    activeNotebook,
+    activePage,
+    consumeAiQuotaOrOpenModal,
+    currentUser,
+    drawStrokeOnContext,
+    getStrokeBounds,
+    isAiUnavailable,
+    isConvertingHandwriting,
+    loadImageElementForOcr,
+    selectedImageId,
+    selectedImageIds,
+    selectedStrokeIds,
+    setIsConvertingHandwriting,
+    setSelectedStrokeIds,
+    setSelectedTextId,
+    showToast,
+    updateActivePage,
+  } = fnCtx;
+
+  const handleEvaluateLassoMathOCR = async () => {
+    if (isConvertingHandwriting) return;
+    const baseIds =
+      selectedStrokeIds.length > 0
+        ? selectedStrokeIds
+        : activeNodeStrokeId
+        ? [activeNodeStrokeId]
+        : [];
+    const effImgIds =
+      selectedImageIds.length > 0
+        ? selectedImageIds
+        : selectedImageId
+        ? [selectedImageId]
+        : [];
+    const selStrokes = activePage.strokes.filter((s) => baseIds.includes(s.id));
+    const selImages = (activePage.images || []).filter((im) => effImgIds.includes(im.id));
+
+    if (selStrokes.length === 0 && selImages.length === 0) {
+      if (isAiUnavailable) {
+        consumeAiQuotaOrOpenModal('Υπολογισμός MathOCR');
+        return;
+      }
+      showToast('ℹ️ Επίλεξε πρώτα με το Λάσο την πράξη ή την κάθετη πρόσθεση που θέλεις να υπολογιστεί!');
+      return;
+    }
+    if (!consumeAiQuotaOrOpenModal('Υπολογισμός MathOCR')) return;
+    trackAiAction('math', currentUser);
+
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const st of selStrokes) {
+      const b = getStrokeBounds(st);
+      if (b.minX < minX) minX = b.minX;
+      if (b.minY < minY) minY = b.minY;
+      if (b.maxX > maxX) maxX = b.maxX;
+      if (b.maxY > maxY) maxY = b.maxY;
+    }
+    for (const im of selImages) {
+      if (im.x < minX) minX = im.x;
+      if (im.y < minY) minY = im.y;
+      if (im.x + im.width > maxX) maxX = im.x + im.width;
+      if (im.y + im.height > maxY) maxY = im.y + im.height;
+    }
+    if (!Number.isFinite(minX) || !Number.isFinite(minY)) return;
+
+    setIsConvertingHandwriting(true);
+    showToast('🧮 Υπολογισμός MathOCR: Ανάγνωση & υπολογισμός πράξης...');
+
+    try {
+      const loadedImgs = await Promise.all(
+        selImages.map(async (im) => ({
+          im,
+          el: await loadImageElementForOcr(im.dataUrl),
+        }))
+      );
+
+      const pad = 28;
+      const rawW = Math.max(48, Math.ceil(maxX - minX));
+      const rawH = Math.max(32, Math.ceil(maxY - minY));
+      const scale = 2;
+      const cropCanvas = document.createElement('canvas');
+      cropCanvas.width = (rawW + pad * 2) * scale;
+      cropCanvas.height = (rawH + pad * 2) * scale;
+      const cropCtx = cropCanvas.getContext('2d');
+      if (!cropCtx) return;
+
+      cropCtx.fillStyle = '#ffffff';
+      cropCtx.fillRect(0, 0, cropCanvas.width, cropCanvas.height);
+      cropCtx.save();
+      cropCtx.scale(scale, scale);
+      cropCtx.translate(-minX + pad, -minY + pad);
+      for (const { im, el } of loadedImgs) {
+        if (!el) continue;
+        cropCtx.drawImage(el, im.x, im.y, im.width, im.height);
+      }
+      for (const st of selStrokes) {
+        drawStrokeOnContext(cropCtx, st);
+      }
+      cropCtx.restore();
+
+      const cropDataUrl = cropCanvas.toDataURL('image/png');
+      const { evaluateHandwrittenMathWithGemini } = await import('../math/aiHandwrittenMathEval');
+      const res = await Promise.race([
+        evaluateHandwrittenMathWithGemini(cropDataUrl, activeNotebook?.title || ''),
+        new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 24000)),
+      ]);
+      if (!res || !res.formattedResult) {
+        showToast(getUnifiedOcrErrorMessage());
+        return;
+      }
+
+      const outputTxt =
+        res.isVerticalColumn || res.hasTrailingEquals
+          ? res.formattedResult
+          : `= ${res.formattedResult}`;
+      const fontSize = res.isVerticalColumn
+        ? 24
+        : Math.max(20, Math.min(34, Math.round((maxY - minY) * 0.36)));
+      const insertX = res.isVerticalColumn
+        ? Math.max(12, Math.round(maxX - fontSize * res.formattedResult.length * 0.58))
+        : Math.round(maxX + 16);
+      const insertY = res.isVerticalColumn
+        ? Math.round(maxY + 10)
+        : Math.max(12, Math.round((minY + maxY) / 2 - fontSize * 0.65));
+
+      const dominantColor = selStrokes[0]?.color || '#1b2a4a';
+      const targetLayerId = selStrokes[0]?.layerId || selImages[0]?.layerId || activeLayerId;
+      const newTxtId = `txt-math-eval-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
+      const newTxt: TextObject = {
+        id: newTxtId,
+        x: insertX,
+        y: insertY,
+        text: outputTxt,
+        color: dominantColor,
+        fontSize,
+        bold: true,
+        fontFamily: 'calligraphic',
+        layerId: targetLayerId,
+      };
+
+      updateActivePage((page) => ({
+        ...page,
+        texts: [...(page.texts || []), newTxt],
+      }), true);
+
+      setSelectedStrokeIds([]);
+      setSelectedTextId(newTxtId);
+      showToast(`🧮 ${res.expression} = ${res.formattedResult}`);
+    } finally {
+      setIsConvertingHandwriting(false);
+    }
+  };
+
+  return handleEvaluateLassoMathOCR;
+}
+
 export interface createHandleConvertLassoToChemOCRCtx {
   activeNotebook: Notebook;
   activePage: NotePage;
