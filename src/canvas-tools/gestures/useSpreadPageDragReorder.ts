@@ -130,21 +130,38 @@ export function useSpreadPageDragReorder({
     };
   }, [enabled, reorderPageAtIndex, workspaceRef]);
 
-  const handlePageCardPointerDown = (pageIdx: number, e: React.PointerEvent) => {
+  const handlePageCardPointerDown = (
+    pageIdx: number,
+    e: React.PointerEvent,
+    immediate = false
+  ) => {
     if (!enabled || isLightweightDocMode || !reorderPageAtIndex || pageCount <= 1) return;
-    if ((e.target as HTMLElement | null)?.closest('button')) return;
+    if (!immediate && (e.target as HTMLElement | null)?.closest('button')) return;
     if (e.button !== 0 && e.pointerType === 'mouse') return;
 
-    // Never interfere with Apple Pencil / active Pen drawing
-    const isTouchAllowed = e.pointerType === 'touch' && (pencilOnlyMode || tool === 'pan' || tool === 'lasso');
-    const isMouseAllowed = e.pointerType === 'mouse' && (tool === 'pan' || tool === 'lasso');
-    if (!isTouchAllowed && !isMouseAllowed) return;
+    if (!immediate) {
+      // Never interfere with Apple Pencil / active Pen drawing
+      const isTouchAllowed =
+        e.pointerType === 'touch' && (pencilOnlyMode || tool === 'pan' || tool === 'lasso');
+      const isMouseAllowed = e.pointerType === 'mouse' && (tool === 'pan' || tool === 'lasso');
+      if (!isTouchAllowed && !isMouseAllowed) return;
+    } else {
+      e.preventDefault();
+      e.stopPropagation();
+    }
 
     clearTimer();
     const startX = e.clientX;
     const startY = e.clientY;
     const pointerId = e.pointerId;
     pressOriginRef.current = { idx: pageIdx, startX, startY, pointerId };
+
+    if (immediate) {
+      const nextDrag: SpreadDragState = { fromIdx: pageIdx, overIdx: pageIdx, dx: 0, dy: 0 };
+      spreadDragRef.current = nextDrag;
+      setSpreadDrag(nextDrag);
+      return;
+    }
 
     longPressTimerRef.current = window.setTimeout(() => {
       const nextDrag: SpreadDragState = { fromIdx: pageIdx, overIdx: pageIdx, dx: 0, dy: 0 };
