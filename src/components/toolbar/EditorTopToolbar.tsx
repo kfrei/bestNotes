@@ -300,7 +300,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
             style={{ touchAction: 'manipulation', zIndex: 100002 }}
             className={`${
               isCleanProjectorMode || isLivePdfMode ? 'hidden' : 'relative z-30 flex pointer-events-auto'
-            } items-center justify-center sm:justify-start min-[900px]:justify-center lg:justify-between px-1.5 lg:px-2.5 xl:px-4 py-1.5 bg-[#f7f5f0]/38 backdrop-blur-xl backdrop-saturate-180 border-b border-white/60 shadow-[0_6px_22px_-8px_rgba(27,42,74,0.10)] shrink-0 gap-1.5 xl:gap-2 overflow-x-auto overscroll-contain`}
+            } items-center justify-center sm:justify-start min-[900px]:justify-center lg:justify-between px-1 sm:px-1.5 lg:px-2.5 xl:px-4 py-1.5 bg-[#f7f5f0]/38 backdrop-blur-xl backdrop-saturate-180 border-b border-white/60 shadow-[0_6px_22px_-8px_rgba(27,42,74,0.10)] shrink-0 gap-1 sm:gap-1.5 xl:gap-2 overflow-x-auto overscroll-contain`}
           >
             {/* Left Quick Status: Pencil Only Mode + Tidy Handwriting + Paste */}
             <div className="flex items-center gap-1.5 shrink-0">
@@ -502,7 +502,8 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                       tool.id === 'eraser' ||
                       tool.id === 'highlighter' ||
                       tool.id === 'text' ||
-                      tool.id === 'lasso'
+                      tool.id === 'lasso' ||
+                      tool.id === 'laser'
                         ? 'inline-flex'
                         : 'hidden sm:inline-flex'
                     } p-1.5 xl:p-2 rounded-lg transition cursor-pointer ${
@@ -849,7 +850,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                           setShowColorPopover(false);
                           setShowShapeLibraryPanel(false);
                         }}
-                        className={`inline-flex px-1.5 py-0.5 rounded-lg text-[10px] font-bold transition cursor-pointer ${
+                        className={`inline-flex px-1 sm:px-1.5 py-0.5 rounded-lg text-[10px] font-bold transition cursor-pointer ${
                           isLightInkPreview
                             ? 'bg-[#b0a48f] hover:bg-[#a39782] shadow-2xs'
                             : 'bg-[#efebe3] hover:bg-[#e4ded2]'
@@ -867,7 +868,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                           const nextLineStyle: LineStyleType = effectiveDashed ? 'solid' : 'dashed';
                           applyLineStyleToSelection(nextLineStyle);
                         }}
-                        className={`hidden sm:inline-flex w-[42px] xl:w-[58px] h-[24px] ml-0.5 items-center justify-center rounded-lg border transition cursor-pointer ${
+                        className={`inline-flex w-[32px] sm:w-[42px] xl:w-[58px] h-[24px] ml-0.5 items-center justify-center rounded-lg border transition cursor-pointer ${
                           isLightInkPreview
                             ? effectiveDashed
                               ? 'bg-[#9e927d] border-[#8c806c] shadow-xs'
@@ -883,7 +884,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                             : 'Συνεχής Γραμμή (Κλικ για Διακεκομμένη Γραμμή)'
                         }
                       >
-                        <svg width="40" height="8" viewBox="0 0 40 8" fill="none" className="w-[28px] xl:w-[40px] overflow-visible">
+                        <svg width="40" height="8" viewBox="0 0 40 8" fill="none" className="w-[22px] sm:w-[28px] xl:w-[40px] overflow-visible">
                           <line
                             x1="2"
                             y1="4"
