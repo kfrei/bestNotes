@@ -432,6 +432,78 @@ export function createHandleUndo(fnCtx: createHandleUndoCtx) {
 
     // 1-Click Undo for a deleted page (restores the entire page at its exact original index!)
     const topEntry = stack[stack.length - 1];
+    // 1-Click Undo for page reordering (`__reorder_page__fromIdx__toIdx__ts`)
+    if (topEntry && topEntry.id.startsWith('__reorder_page__')) {
+      const parts = topEntry.id.split('__');
+      const origFrom = Number(parts[2]);
+      const origTo = Number(parts[3]);
+      stack.pop();
+      undoStackRef.current = stack;
+      setUndoStack(stack);
+      const liveNbId = activeNotebookLiveRef.current.id || activeNotebook.id;
+      const curNb = notebooksRef.current.find((n) => n.id === liveNbId) || activeNotebook;
+      if (
+        Number.isFinite(origFrom) &&
+        Number.isFinite(origTo) &&
+        origFrom !== origTo &&
+        origFrom >= 0 &&
+        origTo >= 0 &&
+        origFrom < curNb.pages.length &&
+        origTo < curNb.pages.length
+      ) {
+        flushPendingSimDragCommit();
+        const restoredPages = [...curNb.pages];
+        const [moved] = restoredPages.splice(origTo, 1);
+        restoredPages.splice(origFrom, 0, moved);
+
+        const redoKey = `__redo_reorder_page__${origFrom}__${origTo}__${Date.now()}`;
+        const nextR = [
+          ...redoStackRef.current.slice(-(MAX_UNDO_STACK_SIZE - 1)),
+          { ...clonePageFast(moved), id: redoKey },
+        ];
+        redoStackRef.current = nextR;
+        setRedoStack(nextR);
+
+        totalDocumentHeightRef.current = restoredPages.reduce(
+          (acc, p, idx) => acc + getPageLogicalHeight(p) + (idx > 0 ? PAGE_GAP : 0),
+          0
+        );
+        const nextActive = origFrom;
+        let newTopY = 0;
+        for (let i = 0; i < nextActive && i < restoredPages.length; i++) {
+          newTopY += getPageLogicalHeight(restoredPages[i]) + PAGE_GAP;
+        }
+        const nextNotebooks = notebooksRef.current.map((nb) => {
+          if (nb.id !== liveNbId) return nb;
+          return {
+            ...nb,
+            updatedAt: getMonotonicIsoTimestamp(nb.updatedAt, remoteUpdatedAtMapRef.current.get(nb.id)),
+            pages: restoredPages,
+          };
+        });
+        notebooksRef.current = nextNotebooks;
+        const liveNb = nextNotebooks.find((n) => n.id === liveNbId);
+        if (liveNb) activeNotebookLiveRef.current = liveNb;
+        userEditedInSessionRef.current.add(liveNbId);
+        markNotebookMetaDirty(liveNbId);
+        saveUserEditedSessionIds(userEditedInSessionRef.current);
+        setNotebooks(nextNotebooks);
+        setActivePageIndex(nextActive);
+        activeDrawingPageIndexRef.current = nextActive;
+        activePageIndexLiveRef.current = nextActive;
+        setIsDirty(true);
+        setSyncStatus('dirty');
+        const targetPanY =
+          nextActive === 0 && !isCleanProjectorMode
+            ? Math.round(32 * zoomRef.current)
+            : -newTopY * zoomRef.current;
+        applyPaperTransformDirect(zoomRef.current, 0, targetPanY, true);
+        showToast(`↩️ Αναιρέθηκε η μετακίνηση σελίδας (#${origTo + 1} → #${origFrom + 1})`);
+        return;
+      }
+    }
+
+    // 1-Click Undo for a deleted page (restores the entire page at its exact original index!)
     if (topEntry && topEntry.id.startsWith('__deleted_page_restore__')) {
       const restoreEntry = deletedPageRestoreMapRef.current.get(topEntry.id);
       stack.pop();
@@ -667,8 +739,65 @@ export function createHandleRedo(fnCtx: createHandleRedoCtx) {
       return;
     }
 
-    // 1-Click Redo for re-deleting a previously undone page deletion
+    // 1-Click Redo for page reordering (`__redo_reorder_page__fromIdx__toIdx__ts`)
     const topRedoEntry = stack[stack.length - 1];
+    if (topRedoEntry && topRedoEntry.id.startsWith('__redo_reorder_page__')) {
+      const parts = topRedoEntry.id.split('__');
+      const origFrom = Number(parts[2]);
+      const origTo = Number(parts[3]);
+      stack.pop();
+      redoStackRef.current = stack;
+      setRedoStack(stack);
+      const liveNbId = activeNotebookLiveRef.current.id || activeNotebook.id;
+      const curNb = notebooksRef.current.find((n) => n.id === liveNbId) || activeNotebook;
+      if (
+        Number.isFinite(origFrom) &&
+        Number.isFinite(origTo) &&
+        origFrom !== origTo &&
+        origFrom >= 0 &&
+        origTo >= 0 &&
+        origFrom < curNb.pages.length &&
+        origTo < curNb.pages.length
+      ) {
+        flushPendingSimDragCommit();
+        const reorderedPages = [...curNb.pages];
+        const [moved] = reorderedPages.splice(origFrom, 1);
+        reorderedPages.splice(origTo, 0, moved);
+
+        const undoKey = `__reorder_page__${origFrom}__${origTo}__${Date.now()}`;
+        const nextU = [
+          ...undoStackRef.current.slice(-(MAX_UNDO_STACK_SIZE - 1)),
+          { ...clonePageFast(moved), id: undoKey },
+        ];
+        undoStackRef.current = nextU;
+        setUndoStack(nextU);
+
+        const nextNotebooks = notebooksRef.current.map((nb) => {
+          if (nb.id !== liveNbId) return nb;
+          return {
+            ...nb,
+            updatedAt: getMonotonicIsoTimestamp(nb.updatedAt, remoteUpdatedAtMapRef.current.get(nb.id)),
+            pages: reorderedPages,
+          };
+        });
+        notebooksRef.current = nextNotebooks;
+        const liveNb = nextNotebooks.find((n) => n.id === liveNbId);
+        if (liveNb) activeNotebookLiveRef.current = liveNb;
+        userEditedInSessionRef.current.add(liveNbId);
+        markNotebookMetaDirty(liveNbId);
+        saveUserEditedSessionIds(userEditedInSessionRef.current);
+        setNotebooks(nextNotebooks);
+        setActivePageIndex(origTo);
+        activeDrawingPageIndexRef.current = origTo;
+        activePageIndexLiveRef.current = origTo;
+        setIsDirty(true);
+        setSyncStatus('dirty');
+        showToast(`↪️ Επαναλήφθηκε η μετακίνηση σελίδας (#${origFrom + 1} → #${origTo + 1})`);
+        return;
+      }
+    }
+
+    // 1-Click Redo for re-deleting a previously undone page deletion
     if (topRedoEntry && topRedoEntry.id.startsWith('__redo_delete_page__')) {
       const redoDel = deletedPageRestoreMapRef.current.get(topRedoEntry.id);
       stack.pop();
@@ -1127,21 +1256,27 @@ export function createConfirmDeletePageAtIndex(fnCtx: createConfirmDeletePageAtI
 
 export function createReorderPageAtIndex(fnCtx: Record<string, any>) {
   const {
+    MAX_UNDO_STACK_SIZE = 40,
     activeDrawingPageIndexRef,
     activeNotebook,
     activeNotebookLiveRef,
     activePageIndex,
     activePageIndexLiveRef,
     applyPaperTransformDirect,
+    clonePageFast,
     isCleanProjectorMode,
     notebooksRef,
+    redoStackRef,
     remoteUpdatedAtMapRef,
     setActivePageIndex,
     setIsDirty,
     setNotebooks,
+    setRedoStack,
     setSyncStatus,
+    setUndoStack,
     showToast,
     totalDocumentHeightRef,
+    undoStackRef,
     userEditedInSessionRef,
     zoomRef,
     PAGE_GAP,
@@ -1165,6 +1300,20 @@ export function createReorderPageAtIndex(fnCtx: Record<string, any>) {
     const [moved] = reorderedPages.splice(fromIdx, 1);
     reorderedPages.splice(toIdx, 0, moved);
 
+    if (undoStackRef && setUndoStack && clonePageFast) {
+      const undoKey = `__reorder_page__${fromIdx}__${toIdx}__${Date.now()}`;
+      const nextU = [
+        ...undoStackRef.current.slice(-(MAX_UNDO_STACK_SIZE - 1)),
+        { ...clonePageFast(moved), id: undoKey },
+      ];
+      undoStackRef.current = nextU;
+      setUndoStack(nextU);
+      if (redoStackRef && setRedoStack) {
+        redoStackRef.current = [];
+        setRedoStack([]);
+      }
+    }
+
     const curActive = activePageIndexLiveRef.current ?? activePageIndex;
     let nextActive = curActive;
     if (curActive === fromIdx) {
@@ -1186,6 +1335,7 @@ export function createReorderPageAtIndex(fnCtx: Record<string, any>) {
     }
 
     userEditedInSessionRef.current.add(liveNbId);
+    markNotebookMetaDirty(liveNbId);
     saveUserEditedSessionIds(userEditedInSessionRef.current);
     const nextNotebooks = notebooksRef.current.map((nb: Notebook) => {
       if (nb.id !== liveNbId) return nb;

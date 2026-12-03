@@ -5295,26 +5295,32 @@ export default function App() {
   const reorderPageAtIndex = useCallback(
     (...args: Parameters<ReturnType<typeof createReorderPageAtIndex>>) =>
       createReorderPageAtIndex({
+        MAX_UNDO_STACK_SIZE,
         activeDrawingPageIndexRef,
         activeNotebook,
         activeNotebookLiveRef,
         activePageIndex,
         activePageIndexLiveRef,
         applyPaperTransformDirect,
+        clonePageFast,
         isCleanProjectorMode,
         notebooksRef,
+        redoStackRef,
         remoteUpdatedAtMapRef,
         setActivePageIndex,
         setIsDirty,
         setNotebooks,
+        setRedoStack,
         setSyncStatus,
+        setUndoStack,
         showToast,
         totalDocumentHeightRef,
+        undoStackRef,
         userEditedInSessionRef,
         zoomRef,
         PAGE_GAP,
       })(...args),
-    [activeNotebook, activePageIndex, isCleanProjectorMode]
+    [activeNotebook, activePageIndex, clonePageFast, isCleanProjectorMode]
   );
 
   const deletePageAtIndex = useCallback(
