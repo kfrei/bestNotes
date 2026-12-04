@@ -906,23 +906,26 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
         isDrawingRef.current = true;
       };
 
-      // 0-term) Priority 2: Clicking directly on the letters of ANY Reactant or Product Compound (`click-reaction-term:...`) in ANY tool (including Lasso & Apple Pencil on iPad!)
-      // Tight glyph bounding box (no border/whitespace expansion) so clicking on the card border, white space, '+', or '→' selects/moves/drags the reaction card!
-      const matchingTermBtns = [...aHit.buttons]
-        .reverse()
-        .filter(
-          (b) =>
-            b.action.startsWith('click-reaction-term:') &&
-            pt.x >= b.x1 &&
-            pt.x <= b.x2 &&
-            pt.y >= b.y1 &&
-            pt.y <= b.y2
-        )
-        .sort((a, b) => {
-          const cxA = (a.x1 + a.x2) * 0.5;
-          const cxB = (b.x1 + b.x2) * 0.5;
-          return Math.abs(pt.x - cxA) - Math.abs(pt.x - cxB);
-        });
+      // 0-term) Priority 2: Clicking directly on the letters of ANY Reactant or Product Compound (`click-reaction-term:...`)
+      // ONLY opens 2D/3D atom models when the Sim panel is open (or Live PDF); when Sim is closed, clicking selects/drags the reaction cleanly!
+      const matchingTermBtns =
+        showSimulationPanel || isLivePdfMode
+          ? [...aHit.buttons]
+              .reverse()
+              .filter(
+                (b) =>
+                  b.action.startsWith('click-reaction-term:') &&
+                  pt.x >= b.x1 &&
+                  pt.x <= b.x2 &&
+                  pt.y >= b.y1 &&
+                  pt.y <= b.y2
+              )
+              .sort((a, b) => {
+                const cxA = (a.x1 + a.x2) * 0.5;
+                const cxB = (b.x1 + b.x2) * 0.5;
+                return Math.abs(pt.x - cxA) - Math.abs(pt.x - cxB);
+              })
+          : [];
       for (const btn of matchingTermBtns.slice(0, 1)) {
         if (btn) {
           // Αν η κάρτα αντίδρασης είναι ΗΔΗ επιλεγμένη (μπλε περίγραμμα), επέτρεψε το drag της κάρτας από οπουδήποτε, και αν απλώς γίνει κλικ χωρίς μετακίνηση εκτέλεσε το click-reaction-term!

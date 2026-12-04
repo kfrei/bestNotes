@@ -1425,6 +1425,8 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
         activeChemCorrectionRef, draggingAtomHandleRef, mol3DAutoYawRef,
         recent3DMoleculesRef, selectedReactionSimIdRef, setAtomReactionAnim,
         isPageYRangeVisible,
+        showSimulationPanel,
+        isLivePdfMode,
       });
 
       // 5. Heat & Thermodynamics Simulation Overlay (Active in ALL simulation modes!)
