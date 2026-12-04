@@ -1482,11 +1482,38 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
       const pW = getPageLogicalWidth(activePage);
       const pH = getPageLogicalHeight(activePage);
       const dx = latestPt.x - dragG.startX;
-      const dy = latestPt.y - dragG.startY;
+      let dy = latestPt.y - dragG.startY;
       const itemsToMove =
         dragG.multiItems && dragG.multiItems.length > 0
           ? dragG.multiItems
-          : [{ graphKey: dragG.graphKey, origBoxX: dragG.origBoxX, origBoxY: dragG.origBoxY }];
+          : [
+              {
+                graphKey: dragG.graphKey,
+                origBoxX: dragG.origBoxX,
+                origBoxY: dragG.origBoxY,
+                halfAxisH: dragG.halfAxisH,
+              },
+            ];
+
+      // Magnetic snap to Equilibrium (Θ.Ι.): lock the diagram's horizontal t-axis exactly to eqCenterY when within ±14px!
+      dragG.snappedToEqY = null;
+      if (typeof dragG.eqCenterY === 'number') {
+        const SNAP_TOL_PX = 14;
+        // Prefer x-t diagram as primary snap anchor when multi-dragging, otherwise the dragged diagram itself
+        const anchorItem =
+          itemsToMove.find((it: any) => it.graphKey === 'xt' && typeof it.halfAxisH === 'number') ||
+          itemsToMove.find((it: any) => it.graphKey === dragG.graphKey && typeof it.halfAxisH === 'number') ||
+          itemsToMove.find((it: any) => typeof it.halfAxisH === 'number');
+        if (anchorItem && typeof anchorItem.halfAxisH === 'number') {
+          const snapTargetY = Math.round(dragG.eqCenterY - anchorItem.halfAxisH);
+          const candidateY = anchorItem.origBoxY + dy;
+          if (Math.abs(candidateY - snapTargetY) <= SNAP_TOL_PX) {
+            dy = snapTargetY - anchorItem.origBoxY;
+            dragG.snappedToEqY = dragG.eqCenterY;
+          }
+        }
+      }
+
       updateActiveSpringSimConfig(
         (sim: any) => {
           if (sim.id !== dragG.simId) return sim;
