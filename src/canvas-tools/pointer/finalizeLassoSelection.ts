@@ -48,6 +48,8 @@ export function createFinalizeLassoSelection(ctx: createFinalizeLassoSelectionCt
     selectedImageIds,
     selectedLassoTextIds,
     selectedReactionSimIdRef,
+    selectedReactionSimIds = [],
+    selectedReactionSimIdsRef,
     selectedStrokeIds,
     setActiveNodeStrokeId,
     setEditingTextId,
@@ -55,6 +57,7 @@ export function createFinalizeLassoSelection(ctx: createFinalizeLassoSelectionCt
     setSelectedImageIds,
     setSelectedLassoTextIds,
     setSelectedReactionSimId,
+    setSelectedReactionSimIds,
     setSelectedSpringGraphKey,
     setSelectedStrokeIds,
     setSelectedTextId,
@@ -696,6 +699,61 @@ export function createFinalizeLassoSelection(ctx: createFinalizeLassoSelectionCt
         ? Array.from(new Set([...selectedLassoTextIds, ...finalTextIds]))
         : finalTextIds;
 
+    // Detect ALL Chemical Reaction Equation Cards enclosed or crossed by the Lasso loop
+    const matchedReactionIdsRaw: string[] = (atomOverlayHitRef.current?.reactionCards || [])
+      .filter((rc: any) => {
+        const checkPts = [
+          { x: rc.cx, y: (rc.y1 + rc.y2) / 2 },
+          { x: rc.x1 + 8, y: rc.y1 + 8 },
+          { x: rc.x2 - 8, y: rc.y1 + 8 },
+          { x: rc.x2 - 8, y: rc.y2 - 8 },
+          { x: rc.x1 + 8, y: rc.y2 - 8 },
+        ];
+        if (checkPts.some((p) => isPointInPolygon(p, poly))) return true;
+        return densePoly.some(
+          (lp) => lp.x >= rc.x1 && lp.x <= rc.x2 && lp.y >= rc.y1 && lp.y <= rc.y2
+        );
+      })
+      .map((rc: any) => rc.simId);
+    const nextReactionIds =
+      isAdditive && selectedReactionSimIds.length > 0
+        ? Array.from(new Set([...selectedReactionSimIds, ...matchedReactionIdsRaw]))
+        : matchedReactionIdsRaw;
+
+    // 0. Unified Selection including 1+ Chemical Reactions together with other reactions OR texts/strokes/images
+    if (
+      nextReactionIds.length > 0 &&
+      (nextReactionIds.length >= 2 ||
+        nextStrokeIds.length > 0 ||
+        nextImgIds.length > 0 ||
+        nextLassoTextIds.length > 0)
+    ) {
+      if (selectedReactionSimIdsRef) selectedReactionSimIdsRef.current = nextReactionIds;
+      setSelectedReactionSimIds?.(nextReactionIds);
+      selectedReactionSimIdRef.current = null;
+      setSelectedReactionSimId(null);
+      setSelectedLassoTextIds(nextLassoTextIds);
+      setSelectedTextId(null);
+      setEditingTextId(null);
+      setSelectedStrokeIds(nextStrokeIds);
+      setSelectedImageIds(nextImgIds);
+      setSelectedImageId(nextImgIds[0] || null);
+      setActiveNodeStrokeId(null);
+      setShowToolSubBar(true);
+      const totalSelected =
+        nextStrokeIds.length + nextImgIds.length + nextLassoTextIds.length + nextReactionIds.length;
+      showToast(
+        `✅ Επιλέχθηκαν ${totalSelected} αντικείμενα (μαζί με χημικές αντιδράσεις)! Σύρε για μετακίνηση, άλλαξε μέγεθος ή χρώμα.`
+      );
+      return;
+    }
+
+    // Clear multi-reaction selection for non-mixed cases below
+    if (selectedReactionSimIdsRef && selectedReactionSimIdsRef.current.length > 0) {
+      selectedReactionSimIdsRef.current = [];
+      setSelectedReactionSimIds?.([]);
+    }
+
     // 1. Mixed selection (Text/Math box + Strokes/Diagram/Images) OR 2+ Text/Math boxes -> Unified Selection with Group, Center, Resize & Color!
     if (
       nextLassoTextIds.length > 0 &&
@@ -749,29 +807,16 @@ export function createFinalizeLassoSelection(ctx: createFinalizeLassoSelectionCt
       return;
     }
 
-    // 4. Chemical Reaction Equation Card enclosed or crossed by the Lasso loop
-    const matchedReactionCard = (atomOverlayHitRef.current?.reactionCards || []).find((rc: any) => {
-      const checkPts = [
-        { x: rc.cx, y: (rc.y1 + rc.y2) / 2 },
-        { x: rc.x1 + 8, y: rc.y1 + 8 },
-        { x: rc.x2 - 8, y: rc.y1 + 8 },
-        { x: rc.x2 - 8, y: rc.y2 - 8 },
-        { x: rc.x1 + 8, y: rc.y2 - 8 },
-      ];
-      if (checkPts.some((p) => isPointInPolygon(p, poly))) return true;
-      return densePoly.some(
-        (lp) => lp.x >= rc.x1 && lp.x <= rc.x2 && lp.y >= rc.y1 && lp.y <= rc.y2
-      );
-    });
-    if (matchedReactionCard) {
+    // 4. Single Chemical Reaction Equation Card only
+    if (nextReactionIds.length === 1) {
       setSelectedLassoTextIds([]);
       setSelectedImageIds([]);
       setSelectedImageId(null);
       setSelectedStrokeIds([]);
       setActiveNodeStrokeId(null);
       setSelectedTextId(null);
-      selectedReactionSimIdRef.current = matchedReactionCard.simId;
-      setSelectedReactionSimId(matchedReactionCard.simId);
+      selectedReactionSimIdRef.current = nextReactionIds[0];
+      setSelectedReactionSimId(nextReactionIds[0]);
       return;
     }
 

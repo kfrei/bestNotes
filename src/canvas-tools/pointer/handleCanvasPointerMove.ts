@@ -49,6 +49,7 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
     attachPointerToSpring,
     attachVectorsForSynthesis,
     attachWeightToWeightChain,
+    atomOverlayHitRef,
     buildForceArrowStroke,
     buildSpringQuadCorners,
     canDeleteStrokeNode,
@@ -141,6 +142,7 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
     selectedImageId,
     selectedImageIds,
     selectedLassoTextIds,
+    selectedReactionSimIdsRef,
     selectedStrokeIds,
     selectionTransformRef,
     setActiveAngleEditor,
@@ -3246,8 +3248,35 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
                   selUserGroupIds.add(im.groupId);
                 }
               }
+              const selRxIds: string[] = selectedReactionSimIdsRef?.current || [];
               return {
                 ...page,
+                atomSims:
+                  selRxIds.length > 0
+                    ? (page.atomSims || []).map((s) => {
+                        if (!selRxIds.includes(s.id)) return s;
+                        const hitRc = atomOverlayHitRef?.current?.reactionCards?.find(
+                          (rc: any) => rc.simId === s.id
+                        );
+                        const baseX = s.reactionBarX ?? hitRc?.cx ?? 400;
+                        const baseY = s.reactionBarY ?? hitRc?.topY ?? 90;
+                        const baseScale = s.reactionScale ?? hitRc?.scale ?? 1;
+                        const nextX = tf.anchorX + (baseX - tf.anchorX) * scaleFactor;
+                        const nextY = tf.anchorY + (baseY - tf.anchorY) * scaleFactor;
+                        const nextScale = Math.max(0.55, Math.min(2.4, baseScale * scaleFactor));
+                        const dRx = nextX - baseX;
+                        const dRy = nextY - baseY;
+                        return {
+                          ...s,
+                          reactionBarX: nextX,
+                          reactionBarY: nextY,
+                          reactionScale: nextScale,
+                          mol3DBoxX: s.mol3DBoxX !== undefined ? s.mol3DBoxX + dRx : undefined,
+                          mol3DBoxY: s.mol3DBoxY !== undefined ? s.mol3DBoxY + dRy : undefined,
+                          atoms: s.atoms.map((a) => ({ ...a, x: a.x + dRx, y: a.y + dRy })),
+                        };
+                      })
+                    : page.atomSims,
                 texts:
                   selMathGroupIds.size > 0 ||
                   selUserGroupIds.size > 0 ||
@@ -3916,8 +3945,35 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
                     )
                   : stretchedStrokes;
               const adaptedStrokes = repairCircuitMeterStrokes(rawAdaptedStrokes).strokes;
+              const selRxIds: string[] = selectedReactionSimIdsRef?.current || [];
               return {
                 ...page,
+                atomSims:
+                  selRxIds.length > 0
+                    ? (page.atomSims || []).map((s) => {
+                        if (!selRxIds.includes(s.id)) return s;
+                        const hitRc = atomOverlayHitRef?.current?.reactionCards?.find(
+                          (rc: any) => rc.simId === s.id
+                        );
+                        const baseX = s.reactionBarX ?? hitRc?.cx ?? 400;
+                        const baseY = s.reactionBarY ?? hitRc?.topY ?? 90;
+                        const baseScale = s.reactionScale ?? hitRc?.scale ?? 1;
+                        const nextX = tf.anchorX + (baseX - tf.anchorX) * scaleFactor;
+                        const nextY = tf.anchorY + (baseY - tf.anchorY) * scaleFactor;
+                        const nextScale = Math.max(0.55, Math.min(2.4, baseScale * scaleFactor));
+                        const dRx = nextX - baseX;
+                        const dRy = nextY - baseY;
+                        return {
+                          ...s,
+                          reactionBarX: nextX,
+                          reactionBarY: nextY,
+                          reactionScale: nextScale,
+                          mol3DBoxX: s.mol3DBoxX !== undefined ? s.mol3DBoxX + dRx : undefined,
+                          mol3DBoxY: s.mol3DBoxY !== undefined ? s.mol3DBoxY + dRy : undefined,
+                          atoms: s.atoms.map((a) => ({ ...a, x: a.x + dRx, y: a.y + dRy })),
+                        };
+                      })
+                    : page.atomSims,
                 texts:
                   selMathGroupIds.size > 0
                     ? (page.texts || []).map((t) => {
@@ -5449,8 +5505,28 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
               }
             }
 
+            const selRxIdsForMove: string[] = selectedReactionSimIdsRef?.current || [];
             let nextPage: NotePage = {
               ...page,
+              atomSims:
+                selRxIdsForMove.length > 0
+                  ? (page.atomSims || []).map((s) => {
+                      if (!selRxIdsForMove.includes(s.id)) return s;
+                      const hitRc = atomOverlayHitRef?.current?.reactionCards?.find(
+                        (rc: any) => rc.simId === s.id
+                      );
+                      const baseX = s.reactionBarX ?? hitRc?.cx ?? 400;
+                      const baseY = s.reactionBarY ?? hitRc?.topY ?? 90;
+                      return {
+                        ...s,
+                        reactionBarX: baseX + dx,
+                        reactionBarY: baseY + dy,
+                        mol3DBoxX: s.mol3DBoxX !== undefined ? s.mol3DBoxX + dx : undefined,
+                        mol3DBoxY: s.mol3DBoxY !== undefined ? s.mol3DBoxY + dy : undefined,
+                        atoms: s.atoms.map((a) => ({ ...a, x: a.x + dx, y: a.y + dy })),
+                      };
+                    })
+                  : page.atomSims,
               texts:
                 selMathGroupIds.size > 0 ||
                 selUserGroupIds.size > 0 ||

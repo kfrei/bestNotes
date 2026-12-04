@@ -33,6 +33,7 @@ export function createApplyColorToSelection(ctx: createApplyColorToSelectionCtx)
     selectedImageIds,
     selectedLassoTextIds,
     selectedReactionSimIdRef,
+    selectedReactionSimIdsRef,
     selectedStrokeIds,
     selectedTextId,
     setActiveTextRange,
@@ -68,21 +69,26 @@ export function createApplyColorToSelection(ctx: createApplyColorToSelectionCtx)
         recordRecentColor(c);
       }
 
-      // Αν υπάρχει επιλεγμένη χημική αντίδραση (selectedReactionSimId), άλλαξε το χρώμα κειμένου της όπως στα text boxes!
+      // Αν υπάρχουν επιλεγμένες χημικές αντιδράσεις (είτε μεμονωμένη είτε σε ενιαία επιλογή Λάσο), άλλαξε το χρώμα κειμένου τους!
       const selRxSimId = selectedReactionSimIdRef?.current || null;
-      if (selRxSimId) {
+      const selRxSimIds: string[] = selectedReactionSimIdsRef?.current || [];
+      if (selRxSimId || selRxSimIds.length > 0) {
+        const rxIdSet = new Set<string>(selRxSimId ? [selRxSimId, ...selRxSimIds] : selRxSimIds);
         updateActivePage((page) => {
-          if (!page.atomSims || !page.atomSims.some((s) => s.id === selRxSimId)) {
+          if (!page.atomSims || !page.atomSims.some((s) => rxIdSet.has(s.id))) {
             return page;
           }
           return {
             ...page,
             atomSims: page.atomSims.map((s) =>
-              s.id === selRxSimId ? { ...s, reactionTextColor: c } : s
+              rxIdSet.has(s.id) ? { ...s, reactionTextColor: c } : s
             ),
           };
         }, true);
-        return;
+        // Αν είναι ΜΟΝΟ μία αντίδραση (όχι μικτή επιλογή με κείμενα/strokes), ολοκληρώσαμε εδώ
+        if (selRxSimId && selRxSimIds.length === 0) {
+          return;
+        }
       }
 
       // Αν υπάρχει επιλεγμένος πυρήνας ατόμου (selectedAtomId), άλλαξε όλες τις αποχρώσεις του ατόμου (και των ίδιων ατόμων Z στην ένωση) στο επιλεγμένο χρώμα!

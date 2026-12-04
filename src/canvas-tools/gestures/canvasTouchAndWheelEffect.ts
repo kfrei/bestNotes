@@ -64,6 +64,7 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
     selectedImageIds,
     selectedLassoTextIds,
     selectedReactionSimIdRef,
+    selectedReactionSimIdsRef,
     selectedSpringGraphKey,
     selectedStrokeIds,
     selectedTextId,
@@ -76,6 +77,7 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
     setSelectedImageIds,
     setSelectedLassoTextIds,
     setSelectedReactionSimId,
+    setSelectedReactionSimIds,
     setSelectedSpringGraphKey,
     setSelectedStrokeIds,
     setSqueezePalettePos,
@@ -507,6 +509,7 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
               Boolean(editingTextId) ||
               Boolean(selectedSpringGraphKey) ||
               Boolean(selectedReactionSimIdRef.current) ||
+              (selectedReactionSimIdsRef?.current?.length || 0) > 0 ||
               (activePage.atomSims || []).some((s) => Boolean(s.selectedAtomId));
             if (hasAnySelectedObj) {
               if (selectedTextId || editingTextId) {
@@ -521,6 +524,10 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
               if (selectedReactionSimIdRef.current) {
                 selectedReactionSimIdRef.current = null;
                 setSelectedReactionSimId(null);
+              }
+              if (selectedReactionSimIdsRef?.current?.length) {
+                selectedReactionSimIdsRef.current = [];
+                setSelectedReactionSimIds?.([]);
               }
               setImageCropMode('none');
               if ((activePage.atomSims || []).some((s) => Boolean(s.selectedAtomId))) {

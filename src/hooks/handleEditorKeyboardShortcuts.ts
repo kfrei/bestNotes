@@ -69,6 +69,9 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
     selectedLassoTextIds,
     selectedReactionSimId,
     selectedReactionSimIdRef,
+    selectedReactionSimIds = [],
+    selectedReactionSimIdsRef,
+    setSelectedReactionSimIds,
     selectedSpringGraphKey,
     selectedStrokeIds,
     selectedTextId,
@@ -563,15 +566,22 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
             ? [activeNodeStrokeId]
             : [];
 
+        const effMultiRxIds: string[] =
+          selectedReactionSimIdsRef?.current?.length > 0
+            ? selectedReactionSimIdsRef.current
+            : selectedReactionSimIds;
+
         if (
           effectiveImgIds.length > 0 ||
           baseIds.length > 0 ||
-          selectedLassoTextIds.length > 0
+          selectedLassoTextIds.length > 0 ||
+          effMultiRxIds.length > 0
         ) {
           e.preventDefault();
           const imgSet = new Set(effectiveImgIds);
           const baseSet = new Set(baseIds);
           const lassoTxtSet = new Set(selectedLassoTextIds);
+          const multiRxSet = new Set(effMultiRxIds);
           const groupIds = new Set<string>();
           for (const s of activePage.strokes) {
             if (baseSet.has(s.id) && s.groupId) groupIds.add(s.groupId);
@@ -586,6 +596,10 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
           }
           updateActivePage((page) => ({
             ...page,
+            atomSims:
+              multiRxSet.size > 0
+                ? (page.atomSims || []).filter((s) => !multiRxSet.has(s.id))
+                : page.atomSims,
             texts: (page.texts || []).filter(
               (t) => !lassoTxtSet.has(t.id) && !(t.groupId && groupIds.has(t.groupId))
             ),
@@ -596,6 +610,8 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
               (s) => !baseSet.has(s.id) && !(s.groupId && groupIds.has(s.groupId))
             ),
           }));
+          if (selectedReactionSimIdsRef) selectedReactionSimIdsRef.current = [];
+          setSelectedReactionSimIds?.([]);
           setSelectedLassoTextIds([]);
           setSelectedImageIds([]);
           setSelectedImageId(null);
