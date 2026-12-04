@@ -763,9 +763,17 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
     }
 
     // 0a-atoms. Interactive Atom Simulation Canvas Buttons, Reaction Card Selection/Resize/Drag, Valence Electrons & Nuclei:
+    const hasReactionOverlayCard = (atomOverlayHitRef.current?.reactionCards?.length || 0) > 0;
+    const allowReactionInteraction =
+      (showSimulationPanel && simActiveCategory === 'atoms') ||
+      isLivePdfMode ||
+      (hasReactionOverlayCard &&
+        (effectiveTool === 'lasso' ||
+          effectiveTool === 'text' ||
+          Boolean(selectedReactionSimIdRef.current)));
     if (
       atomOverlayHitRef.current &&
-      ((showSimulationPanel && simActiveCategory === 'atoms') || isLivePdfMode) &&
+      allowReactionInteraction &&
       effectiveTool !== 'eraser' &&
       effectiveTool !== 'laser'
     ) {
@@ -816,7 +824,7 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
             { x: selRc.x1, y: selRc.y2 },
             { x: selRc.x2, y: selRc.y2 },
           ];
-          const hitCorner = corners.find((c) => Math.hypot(pt.x - c.x, pt.y - c.y) <= 10);
+          const hitCorner = corners.find((c) => Math.hypot(pt.x - c.x, pt.y - c.y) <= 16);
           if (hitCorner) {
             e.preventDefault();
             pushUndoSnapshot(targetPage);
