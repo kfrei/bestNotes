@@ -223,10 +223,10 @@ export const InlineReactionTextEditor: React.FC<InlineReactionTextEditorProps> =
   useEffect(() => {
     applyColorToEditingReactionRef.current = (colorHex: string) => {
       const inp = inputRef.current;
-      const start =
-        inp && inp.selectionStart !== null ? inp.selectionStart : selectionRef.current.start;
-      const end =
-        inp && inp.selectionEnd !== null ? inp.selectionEnd : selectionRef.current.end;
+      const domStart = inp && inp.selectionStart !== null ? inp.selectionStart : 0;
+      const domEnd = inp && inp.selectionEnd !== null ? inp.selectionEnd : 0;
+      const start = domEnd > domStart ? domStart : selectionRef.current.start;
+      const end = domEnd > domStart ? domEnd : selectionRef.current.end;
       const text = draftTextRef.current;
       const chars = Array.from(text);
 
@@ -286,7 +286,7 @@ export const InlineReactionTextEditor: React.FC<InlineReactionTextEditorProps> =
       if (rootRef.current?.contains(target)) return;
       if (
         target.closest(
-          '[data-ui-panel="true"], [data-contextual-subbar="true"], header, [data-popover-panel], [data-popover-trigger]'
+          '[data-sticky-app-nav="true"], [data-ui-panel="true"], [data-contextual-subbar="true"], header, [data-popover-panel], [data-popover-trigger]'
         )
       ) {
         return;
