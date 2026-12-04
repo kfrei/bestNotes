@@ -286,6 +286,7 @@ export function useEditorOcrGraphAndImportActions(deps: Record<string, any>) {
           setTextFontSize,
           setWaveDiagramPrompt,
           showToast,
+          suppressNextUndoRecordRef,
           updateActivePage,
         })(...args)
       );
@@ -350,6 +351,7 @@ export function useEditorOcrGraphAndImportActions(deps: Record<string, any>) {
           setTextFontSize,
           setWaveDiagramPrompt,
           showToast,
+          suppressNextUndoRecordRef,
           updateActivePage,
         })(...args)
       );
@@ -395,6 +397,7 @@ export function useEditorOcrGraphAndImportActions(deps: Record<string, any>) {
           setShowSimulationPanel,
           setSimActiveCategory,
           showToast,
+          suppressNextUndoRecordRef,
           updateActivePage,
         })(...args)
       );
@@ -433,6 +436,7 @@ export function useEditorOcrGraphAndImportActions(deps: Record<string, any>) {
           setSimActiveCategory,
           setUserAiUsage,
           showToast,
+          suppressNextUndoRecordRef,
           updateActivePage,
           userAiUsageRef,
         })(...args)
@@ -469,6 +473,7 @@ export function useEditorOcrGraphAndImportActions(deps: Record<string, any>) {
           setIsConvertingHandwriting,
           setSelectedStrokeIds,
           showToast,
+          suppressNextUndoRecordRef,
           updateActivePage,
         })(...args)
       );
@@ -498,6 +503,7 @@ export function useEditorOcrGraphAndImportActions(deps: Record<string, any>) {
           setEditingTextId,
           setSelectedTextId,
           showToast,
+          suppressNextUndoRecordRef,
           updateActivePage,
         })(...args);
       const cached = getCachedEditorEngines();
@@ -684,6 +690,7 @@ export function useEditorOcrGraphAndImportActions(deps: Record<string, any>) {
           setEditingTextId,
           setSelectedTextId,
           showToast,
+          suppressNextUndoRecordRef,
           updateActivePage,
         })(...args);
       const cached = getCachedEditorEngines();

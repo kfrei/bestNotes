@@ -13,7 +13,26 @@ export function runLazySimCanvasLoopEffect(
   enabled: boolean,
   ctx: runSimCanvasLoopEffectCtx
 ): void | (() => void) {
-  if (!enabled) return;
+  if (!enabled) {
+    const simCanvas = ctx.simCanvasRef?.current;
+    if (simCanvas) {
+      const sCtx = simCanvas.getContext('2d');
+      if (sCtx) {
+        sCtx.save();
+        sCtx.setTransform(1, 0, 0, 1, 0, 0);
+        sCtx.clearRect(0, 0, simCanvas.width, simCanvas.height);
+        sCtx.restore();
+      }
+    }
+    if (ctx.atomOverlayHitRef?.current) {
+      ctx.atomOverlayHitRef.current.nuclei = [];
+      ctx.atomOverlayHitRef.current.electrons = [];
+      ctx.atomOverlayHitRef.current.buttons = [];
+      ctx.atomOverlayHitRef.current.resizeHandles = [];
+      ctx.atomOverlayHitRef.current.reactionCards = [];
+    }
+    return;
+  }
   if (cachedSimLoopMod) {
     return cachedSimLoopMod.runSimCanvasLoopEffect(ctx);
   }
