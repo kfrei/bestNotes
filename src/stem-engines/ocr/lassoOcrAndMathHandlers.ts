@@ -970,7 +970,30 @@ export function createHandleEvaluateLassoMathOCR(fnCtx: createHandleConvertLasso
       const targetLayerId = selStrokes[0]?.layerId || selImages[0]?.layerId || activeLayerId;
       const newTxtId = `txt-math-eval-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
-      if (res.isVerticalColumn) {
+      if (res.isVerticalColumn && res.verticalLatex) {
+        const rowCount = Math.max(3, (res.verticalLatex.match(/\\\\/g)?.length || 2) + 1);
+        const fontSize = Math.max(20, Math.min(30, Math.round((maxY - minY) / (rowCount * 1.18))));
+        const fullPlain = `${res.expression} = ${res.formattedResult}`;
+        const strokeIdSet = new Set(selStrokes.map((s) => s.id));
+        const imgIdSet = new Set(selImages.map((im) => im.id));
+        const newTxt: TextObject = {
+          id: newTxtId,
+          x: Math.max(12, Math.round(minX)),
+          y: Math.max(12, Math.round(minY)),
+          text: fullPlain,
+          latex: res.verticalLatex,
+          isMath: true,
+          color: dominantColor,
+          fontSize,
+          layerId: targetLayerId,
+        };
+        updateActivePage((page) => ({
+          ...page,
+          strokes: page.strokes.filter((s) => !strokeIdSet.has(s.id)),
+          images: (page.images || []).filter((im) => !imgIdSet.has(im.id)),
+          texts: [...(page.texts || []), newTxt],
+        }), true);
+      } else if (res.isVerticalColumn) {
         const fontSize = 24;
         const insertX = Math.max(12, Math.round(maxX - fontSize * res.formattedResult.length * 0.58));
         const insertY = Math.round(maxY + 10);
@@ -979,10 +1002,10 @@ export function createHandleEvaluateLassoMathOCR(fnCtx: createHandleConvertLasso
           x: insertX,
           y: insertY,
           text: res.formattedResult,
+          latex: res.formattedResult.replace(/,/g, '{,}'),
+          isMath: true,
           color: dominantColor,
           fontSize,
-          bold: true,
-          fontFamily: 'calligraphic',
           layerId: targetLayerId,
         };
         updateActivePage((page) => ({
