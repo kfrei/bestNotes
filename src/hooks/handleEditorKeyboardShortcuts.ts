@@ -71,7 +71,9 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
     selectedReactionSimIdRef,
     selectedReactionSimIds = [],
     selectedReactionSimIdsRef,
+    setSelectedReactionSimId,
     setSelectedReactionSimIds,
+    suppressNextUndoRecordRef,
     selectedSpringGraphKey,
     selectedStrokeIds,
     selectedTextId,
@@ -566,10 +568,14 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
             ? [activeNodeStrokeId]
             : [];
 
-        const effMultiRxIds: string[] =
+        const singleRxId = selectedReactionSimId || selectedReactionSimIdRef?.current || null;
+        const baseMultiRxIds: string[] =
           selectedReactionSimIdsRef?.current?.length > 0
             ? selectedReactionSimIdsRef.current
             : selectedReactionSimIds;
+        const effMultiRxIds: string[] = singleRxId
+          ? Array.from(new Set([singleRxId, ...baseMultiRxIds]))
+          : baseMultiRxIds;
 
         if (
           effectiveImgIds.length > 0 ||
@@ -594,6 +600,9 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
               groupIds.add(t.groupId);
             }
           }
+          if (suppressNextUndoRecordRef) {
+            suppressNextUndoRecordRef.current = false;
+          }
           updateActivePage((page) => ({
             ...page,
             atomSims:
@@ -609,7 +618,9 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
             strokes: page.strokes.filter(
               (s) => !baseSet.has(s.id) && !(s.groupId && groupIds.has(s.groupId))
             ),
-          }));
+          }), true);
+          if (selectedReactionSimIdRef) selectedReactionSimIdRef.current = null;
+          setSelectedReactionSimId?.(null);
           if (selectedReactionSimIdsRef) selectedReactionSimIdsRef.current = [];
           setSelectedReactionSimIds?.([]);
           setSelectedLassoTextIds([]);
