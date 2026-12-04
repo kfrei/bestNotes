@@ -527,12 +527,13 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
       const cleanup = () => {
         window.removeEventListener('explainboards:native-paste', onNativePaste as EventListener);
       };
+      // Allow up to 12s for iOS 16+ "Allow Paste" confirmation dialog or Apple Universal Clipboard (Mac -> iPad) image transfer
       const timer = window.setTimeout(() => {
         if (settled) return;
         settled = true;
         cleanup();
         resolve(null);
-      }, 650);
+      }, 12000);
       const onNativePaste = (ev: CustomEvent<{ kind: 'image' | 'text' | 'empty'; dataUrl?: string; text?: string }>) => {
         if (settled) return;
         settled = true;
@@ -557,15 +558,21 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
   const handlePaste = async () => {
     lastPasteHandledAtRef.current = performance.now();
 
-    // 0a. Native iPadOS Capacitor bridge: read UIPasteboard.general directly (zero WKWebView prompt, supports external images & text reliably)
-    const nativePb = await readNativeIpadPasteboard();
-    if (nativePb) {
-      if (nativePb.kind === 'image' && nativePb.dataUrl) {
-        insertImageDataUrlOnPage(nativePb.dataUrl);
-        return;
-      }
-      if (nativePb.kind === 'text' && nativePb.text && insertPastedTextOrImageUrl(nativePb.text)) {
-        return;
+    // 0a. Native iPadOS Capacitor bridge ONLY: check synchronously so Web/iPad Chrome/Safari NEVER lose WebKit user activation via an unnecessary await!
+    const hasNativeBridge = Boolean(
+      (window as any)?.webkit?.messageHandlers?.explainboardsNative &&
+        typeof (window as any).webkit.messageHandlers.explainboardsNative.postMessage === 'function'
+    );
+    if (hasNativeBridge) {
+      const nativePb = await readNativeIpadPasteboard();
+      if (nativePb) {
+        if (nativePb.kind === 'image' && nativePb.dataUrl) {
+          insertImageDataUrlOnPage(nativePb.dataUrl);
+          return;
+        }
+        if (nativePb.kind === 'text' && nativePb.text && insertPastedTextOrImageUrl(nativePb.text)) {
+          return;
+        }
       }
     }
 
