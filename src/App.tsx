@@ -1023,6 +1023,7 @@ export default function App() {
   const gravityBodiesRef = useRef<GravityBodyState[]>([]);
   const gravitySegmentsRef = useRef<GravitySegment[]>([]);
   const gravityBoundStrokeIdsRef = useRef<string[]>([]);
+  const gravityBoundImageIdsRef = useRef<string[]>([]);
   const [gravityBoundCount, setGravityBoundCount] = useState<number>(0);
   const gravityOffsetsRef = useRef<
     Map<string, { dx: number; dy: number; dAngle?: number; pivotX?: number; pivotY?: number }>
@@ -4759,6 +4760,7 @@ export default function App() {
       getValidFreehandKeyNodeIndices,
       gravityBodiesRef,
       gravityConfigRef,
+      gravityOffsetsRef,
       gravityV0FlashIntensityRef,
       heatSim,
       imageElementsCacheRef,
@@ -4821,10 +4823,10 @@ export default function App() {
   }, [showSimulationPanel, simActiveCategory]);
 
   const buildGravityFromIds = useCallback(
-    (strokeIds: string[], overridesArg?: Record<string, boolean>) => {
+    (strokeIds: string[], overridesArg?: Record<string, boolean>, imageIdsArg?: string[]) => {
       const gravityEng = getCachedGravityEngine();
       if (!gravityEng) {
-        void loadGravityEngine().then(() => buildGravityFromIds(strokeIds, overridesArg));
+        void loadGravityEngine().then(() => buildGravityFromIds(strokeIds, overridesArg, imageIdsArg));
         return false;
       }
       const ov = overridesArg ?? gravityPinnedOverrides;
@@ -4834,9 +4836,17 @@ export default function App() {
       if (!curPage) return false;
       const idSet = new Set(strokeIds);
       const targetStrokes = curPage.strokes.filter((s) => idSet.has(s.id));
-      const { bodies, segments } = gravityEng.buildGravitySceneFromStrokes(targetStrokes, ov);
+      const effImageIds = imageIdsArg ?? gravityBoundImageIdsRef.current;
+      const imgIdSet = new Set(effImageIds);
+      const targetImages = (curPage.images || []).filter((im) => imgIdSet.has(im.id));
+      const { bodies, segments } = gravityEng.buildGravitySceneFromStrokes(
+        targetStrokes,
+        ov,
+        targetImages
+      );
       gravityBoundStrokeIdsRef.current = targetStrokes.map((s) => s.id);
-      setGravityBoundCount(targetStrokes.length);
+      gravityBoundImageIdsRef.current = targetImages.map((im) => im.id);
+      setGravityBoundCount(targetStrokes.length + targetImages.length);
       gravityBodiesRef.current = bodies;
       gravitySegmentsRef.current = segments;
       gravityOffsetsRef.current.clear();
@@ -4860,11 +4870,14 @@ export default function App() {
 
   const loadGravityFromLasso = useCallback(() => {
     setIsGravityRunning(false);
-    if (selectedStrokeIds.length === 0) {
-      showToast('ℹ️ Επίλεξε πρώτα με το Λάσο το σώμα και το δάπεδο/καμπύλη που θέλεις!');
+    const effImgIds =
+      selectedImageIds.length > 0 ? selectedImageIds : selectedImageId ? [selectedImageId] : [];
+    const totalSelected = selectedStrokeIds.length + effImgIds.length;
+    if (totalSelected === 0) {
+      showToast('ℹ️ Επίλεξε πρώτα με το Λάσο το σώμα (σχήμα ή εικόνα) και το δάπεδο/καμπύλη που θέλεις!');
       return false;
     }
-    const ok = buildGravityFromIds(selectedStrokeIds);
+    const ok = buildGravityFromIds(selectedStrokeIds, undefined, effImgIds);
     // Align initial signed force F direction for every detected Stickman from torso lean (user can freely slide -40..+40 N each!)
     const detectedPushers = gravityBodiesRef.current.flatMap((b) =>
       !b.pinned && b.pushers ? b.pushers : []
@@ -4888,17 +4901,20 @@ export default function App() {
     }
     // Deselect lasso box so the scene looks clean & ready to play!
     setSelectedStrokeIds([]);
+    setSelectedImageIds([]);
+    setSelectedImageId(null);
     if (ok) {
-      showToast(`✅ Φορτώθηκαν ${selectedStrokeIds.length} σχήματα στη Μηχανική!`);
+      showToast(`✅ Φορτώθηκαν ${totalSelected} αντικείμενα στη Μηχανική!`);
     } else {
-      showToast('ℹ️ Δεν βρέθηκε κινούμενο σώμα (σφαίρα ή κύβος) στην επιλογή Λάσου.');
+      showToast('ℹ️ Δεν βρέθηκε κινούμενο σώμα (σφαίρα, κύβος ή εικόνα) στην επιλογή Λάσου.');
     }
     return ok;
-  }, [selectedStrokeIds, buildGravityFromIds, showToast]);
+  }, [selectedStrokeIds, selectedImageIds, selectedImageId, buildGravityFromIds, showToast]);
 
   const clearGravityScene = useCallback(() => {
     setIsGravityRunning(false);
     gravityBoundStrokeIdsRef.current = [];
+    gravityBoundImageIdsRef.current = [];
     setGravityBoundCount(0);
     gravityBodiesRef.current = [];
     gravitySegmentsRef.current = [];
@@ -4990,25 +5006,31 @@ export default function App() {
     showToast('📌 Ορίστηκε ως ακίνητο δάπεδο / τροχιά!');
   }, [selectedStrokeIds, buildGravityFromIds, showToast]);
 
-  // Live-sync bound Gravity Lab strokes ONLY when the user actually edits/rotates/stretches strokes while paused
+  // Live-sync bound Gravity Lab strokes & images ONLY when the user actually edits/rotates/stretches while paused
   // (NEVER reset body positions on Pause — only explicit Reset button returns bodies to start!)
   const lastGravitySyncedStrokesRef = useRef(activePage.strokes);
+  const lastGravitySyncedImagesRef = useRef(activePage.images);
   useEffect(() => {
     if (
       !showSimulationPanel ||
       simActiveCategory !== 'gravity' ||
       isGravityRunning ||
-      gravityBoundStrokeIdsRef.current.length === 0
+      (gravityBoundStrokeIdsRef.current.length === 0 && gravityBoundImageIdsRef.current.length === 0)
     ) {
       lastGravitySyncedStrokesRef.current = activePage.strokes;
+      lastGravitySyncedImagesRef.current = activePage.images;
       return;
     }
-    if (lastGravitySyncedStrokesRef.current === activePage.strokes) {
+    if (
+      lastGravitySyncedStrokesRef.current === activePage.strokes &&
+      lastGravitySyncedImagesRef.current === activePage.images
+    ) {
       return;
     }
     lastGravitySyncedStrokesRef.current = activePage.strokes;
-    buildGravityFromIds(gravityBoundStrokeIdsRef.current);
-  }, [activePage.strokes, showSimulationPanel, simActiveCategory, isGravityRunning, buildGravityFromIds]);
+    lastGravitySyncedImagesRef.current = activePage.images;
+    buildGravityFromIds(gravityBoundStrokeIdsRef.current, undefined, gravityBoundImageIdsRef.current);
+  }, [activePage.strokes, activePage.images, showSimulationPanel, simActiveCategory, isGravityRunning, buildGravityFromIds]);
 
   // Repaint paused Gravity overlay immediately when toggling vector checkboxes (Ταχύτητα / Δυνάμεις / ΣF / Ίχνος)
   useEffect(() => {
@@ -5016,7 +5038,7 @@ export default function App() {
       showSimulationPanel &&
       simActiveCategory === 'gravity' &&
       !isGravityRunning &&
-      gravityBoundStrokeIdsRef.current.length > 0
+      (gravityBoundStrokeIdsRef.current.length > 0 || gravityBoundImageIdsRef.current.length > 0)
     ) {
       renderStaticSceneRef.current();
     }

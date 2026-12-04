@@ -44,6 +44,7 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
     getValidFreehandKeyNodeIndices,
     gravityBodiesRef,
     gravityConfigRef,
+    gravityOffsetsRef,
     gravityV0FlashIntensityRef,
     heatSim,
     imageElementsCacheRef,
@@ -638,6 +639,16 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
 
             targetCtx.save();
             targetCtx.globalAlpha = layer?.opacity ?? 1;
+            const gOff = isCurrentActivePage ? gravityOffsetsRef?.current?.get(imgObj.id) : undefined;
+            if (gOff) {
+              const px = gOff.pivotX ?? (imgObj.x + drawW / 2);
+              const py = gOff.pivotY ?? (imgObj.y + drawH / 2);
+              targetCtx.translate(px + gOff.dx, py + gOff.dy);
+              if (gOff.dAngle) {
+                targetCtx.rotate(gOff.dAngle);
+              }
+              targetCtx.translate(-px, -py);
+            }
             if (imgObj.rotation) {
               const icx = imgObj.x + drawW / 2;
               const icy = imgObj.y + drawH / 2;

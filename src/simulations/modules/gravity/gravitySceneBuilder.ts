@@ -1,4 +1,4 @@
-import type { StrokeObject } from '../../../types/note';
+import type { ImageObject, StrokeObject } from '../../../types/note';
 import type { GravityBodyState, GravityLabConfig, GravitySegment } from './types';
 import {
   GRAVITY_PX_PER_M,
@@ -9,7 +9,8 @@ import {
 
 export function buildGravitySceneFromStrokes(
   strokes: StrokeObject[],
-  pinnedOverrides: Record<string, boolean>
+  pinnedOverrides: Record<string, boolean>,
+  images: ImageObject[] = []
 ): {
   bodies: GravityBodyState[];
   segments: GravitySegment[];
@@ -165,6 +166,82 @@ export function buildGravitySceneFromStrokes(
       segments.push(...sampleStrokeToSegments(s));
     } else {
       consumedStrokeIds.add(s.id);
+    }
+  }
+
+  // 1b. Pasted images & collection stickers (e.g. cars, balls, boxes, rockets) -> dynamic rigid bodies!
+  for (const img of images) {
+    if (!img || img.width < 10 || img.height < 10) continue;
+    // Skip full-page background images
+    if (img.width > 720 && img.height > 900) continue;
+
+    const halfW = img.width * 0.5;
+    const halfH = img.height * 0.5;
+    const cx = img.x + halfW;
+    const cy = img.y + halfH;
+    const isPinned = pinnedOverrides[img.id] !== undefined ? pinnedOverrides[img.id] : false;
+    const initAngleRad = ((img.rotation || 0) * Math.PI) / 180;
+    const radius = Math.max(8, Math.min(halfW, halfH));
+    const rawMass = Math.max(0.5, Math.round(((radius * radius) / 400) * 10) / 10);
+    const mass = Math.max(1.5, Math.min(5.0, rawMass));
+
+    const imgBody: GravityBodyState = {
+      strokeId: img.id,
+      label: `Εικόνα ${bodyCounter++}`,
+      color: '#2563eb',
+      shapeKind: 'box',
+      pinned: isPinned,
+      initCx: cx,
+      initCy: cy,
+      cx,
+      cy,
+      initVx: 0,
+      initVy: 0,
+      vx: 0,
+      vy: 0,
+      radius,
+      halfW,
+      halfH,
+      initAngle: initAngleRad,
+      angle: initAngleRad,
+      mass,
+      normalX: 0,
+      normalY: 0,
+      normalForceN: 0,
+      frictionForceN: 0,
+      onGround: false,
+      trail: [{ x: cx, y: cy }],
+    };
+
+    bodies.push(imgBody);
+    if (isPinned) {
+      const cosA = Math.cos(initAngleRad);
+      const sinA = Math.sin(initAngleRad);
+      const corners = [
+        { x: -halfW, y: -halfH },
+        { x: halfW, y: -halfH },
+        { x: halfW, y: halfH },
+        { x: -halfW, y: halfH },
+      ].map((c) => ({
+        x: cx + c.x * cosA - c.y * sinA,
+        y: cy + c.x * sinA + c.y * cosA,
+      }));
+      for (let i = 0; i < 4; i++) {
+        const p1 = corners[i];
+        const p2 = corners[(i + 1) % 4];
+        const dx = p2.x - p1.x;
+        const dy = p2.y - p1.y;
+        const len = Math.hypot(dx, dy);
+        if (len > 0.5) {
+          segments.push({
+            ax: p1.x,
+            ay: p1.y,
+            bx: p2.x,
+            by: p2.y,
+            strokeId: img.id,
+          });
+        }
+      }
     }
   }
 

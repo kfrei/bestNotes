@@ -95,6 +95,8 @@ export const SimulationHostPanel: React.FC<{ ctx: SimulationHostPanelCtx }> = ({
     resetGravityScene,
     scrollToCircuitSim,
     scrollToSpringSim,
+    selectedImageId,
+    selectedImageIds = [],
     selectedStrokeIds,
     setActiveTool,
     setCircuitAlignFlashStart,
@@ -357,8 +359,14 @@ export const SimulationHostPanel: React.FC<{ ctx: SimulationHostPanelCtx }> = ({
                     isRunning={isGravityRunning}
                     onToggleRun={() => {
                       if (!isGravityRunning) {
-                        // If user currently has a Lasso selection, load it automatically on Play!
-                        if (selectedStrokeIds.length > 0) {
+                        const effImgCount =
+                          selectedImageIds.length > 0
+                            ? selectedImageIds.length
+                            : selectedImageId
+                            ? 1
+                            : 0;
+                        // If user currently has a Lasso selection (strokes and/or images), load it automatically on Play!
+                        if (selectedStrokeIds.length > 0 || effImgCount > 0) {
                           const ok = loadGravityFromLasso();
                           if (!ok) return;
                         } else if (gravityBodiesRef.current.length === 0) {
@@ -372,7 +380,14 @@ export const SimulationHostPanel: React.FC<{ ctx: SimulationHostPanelCtx }> = ({
                     onLoadFromLasso={loadGravityFromLasso}
                     onPinSelectedAsFloor={pinSelectedAsGravityFloor}
                     onClearScene={clearGravityScene}
-                    lassoSelectedCount={selectedStrokeIds.length}
+                    lassoSelectedCount={
+                      selectedStrokeIds.length +
+                      (selectedImageIds.length > 0
+                        ? selectedImageIds.length
+                        : selectedImageId
+                        ? 1
+                        : 0)
+                    }
                     hasBoundScene={gravityBoundCount > 0}
                     bodies={gravityBodiesUi}
                     segmentCount={gravitySegmentCount}
