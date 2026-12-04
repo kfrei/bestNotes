@@ -5,6 +5,7 @@ import { LassoOcrButtons } from "../../stem-engines";
 import { LineStyleType, ShapePresetType, TextFontStyle, TextObject, ToolType, getPageLogicalHeight, getPageLogicalWidth } from "../../types/note";
 import { ShapeBooleanDropdown } from "../ShapeBooleanDropdown";
 import { ShapeSliceDropdown } from "../ShapeSliceDropdown";
+import { SelectionAlignDropdown } from "./SelectionAlignDropdown";
 import { convertCircuitComponents, getValidCircuitSims, toggleSwitchStrokeGroup } from "../../simulations";
 import { hasExtrude3D, is3DStudioShape, isExtrudable2DShape } from "../../utils/extrude3DRenderer";
 import { isClosedBooleanShape } from "../../utils/shapeBooleanOps";
@@ -121,6 +122,9 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
     selectedImageIds,
     selectedImgObj,
     selectedLassoTextIds,
+    selectedReactionSimIdRef,
+    selectedReactionSimIds = [],
+    selectedReactionSimIdsRef,
     selectedStrokeIds,
     selectedTextId,
     setActiveNodeStrokeId,
@@ -147,6 +151,8 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
     setSelectedImageId,
     setSelectedImageIds,
     setSelectedLassoTextIds,
+    setSelectedReactionSimId,
+    setSelectedReactionSimIds,
     setSelectedStrokeIds,
     setSelectedTextId,
     setShapePreset,
@@ -1383,6 +1389,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                 (activeTool !== 'direct-node' &&
                   (selectedStrokeIds.length > 0 ||
                     selectedLassoTextIds.length > 0 ||
+                    selectedReactionSimIds.length > 0 ||
                     Boolean(selectedImgObj) ||
                     Boolean(heatSim.activeHeatSim?.selectedObjectId || (heatSim.activeHeatSim?.selectedObjectIds && heatSim.activeHeatSim.selectedObjectIds.length > 0)))) ||
                 activeTool === 'eraser')
@@ -1399,7 +1406,11 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                 {(activeTool === 'text' ||
                   selectedTextId !== null ||
                   editingTextId !== null ||
-                  selectedLassoTextIds.length > 0) && (() => {
+                  (selectedLassoTextIds.length > 0 &&
+                    selectedStrokeIds.length === 0 &&
+                    selectedImageIds.length === 0 &&
+                    !selectedImgObj &&
+                    selectedReactionSimIds.length === 0)) && (() => {
                   const selTxt =
                     (activePage.texts || []).find((t) => t.id === (selectedTextId || editingTextId)) ||
                     (selectedLassoTextIds.length > 0
@@ -2787,7 +2798,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                     </button>
 
                     {/* Quick Group / Ungroup right inside the Align bar */}
-                    {(() => {
+                    {selectedReactionSimIds.length === 0 && (() => {
                       const effectiveImgIds =
                         selectedImageIds.length > 0
                           ? selectedImageIds
@@ -2864,10 +2875,31 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                   !showAlignSubBar &&
                   (selectedStrokeIds.length > 0 ||
                     selectedLassoTextIds.length > 0 ||
+                    selectedReactionSimIds.length > 0 ||
                     Boolean(selectedImgObj) ||
                     Boolean(selectedTextId) ||
                     Boolean(heatSim.activeHeatSim?.selectedObjectId || heatSim.activeHeatSim?.selectedObjectIds?.length)) && (
                   <div className="flex items-center gap-1.5">
+                    {(() => {
+                      const effImgCount =
+                        selectedImageIds.length > 0
+                          ? selectedImageIds.length
+                          : selectedImageId
+                          ? 1
+                          : 0;
+                      const alignableCount =
+                        selectedStrokeIds.length +
+                        effImgCount +
+                        selectedLassoTextIds.length +
+                        selectedReactionSimIds.length;
+                      if (alignableCount < 2) return null;
+                      return (
+                        <SelectionAlignDropdown
+                          onAlign={handleAlignSelected}
+                          canDistribute={alignableCount >= 3}
+                        />
+                      );
+                    })()}
                     {(() => {
                       if (selectedStrokeIds.length === 1) {
                         const singleSt = activePage.strokes.find((s) => s.id === selectedStrokeIds[0]);
@@ -2966,20 +2998,25 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                         <span>+ Αγαπημένα</span>
                       </button>
 
-                      <button
-                        onClick={() => void handleOpenAiAnimateForSelection()}
-                        className={`flex items-center gap-1 px-2.5 py-0.5 rounded-lg hover:bg-[#fdfbf7] text-[#234978] font-semibold cursor-pointer whitespace-nowrap transition ${
-                          isAiUnavailable ? 'opacity-55 hover:opacity-85' : ''
-                        }`}
-                        title={
-                          isAiUnavailable
-                            ? 'Όριο AI — Κλικ για λεπτομέρειες πλάνων'
-                            : 'Ζωντάνεμα: Άμεσο Ζωντανό Σκίτσο με Ήχο στην τεχνοτροπία σας!'
-                        }
-                      >
-                        <Sparkles className="w-3.5 h-3.5 text-[#475569]" />
-                        <span>Ζωντάνεμα</span>
-                      </button>
+                      {selectedReactionSimIds.length === 0 &&
+                        (selectedStrokeIds.length > 0 ||
+                          Boolean(selectedImgObj) ||
+                          selectedImageIds.length > 0) && (
+                        <button
+                          onClick={() => void handleOpenAiAnimateForSelection()}
+                          className={`flex items-center gap-1 px-2.5 py-0.5 rounded-lg hover:bg-[#fdfbf7] text-[#234978] font-semibold cursor-pointer whitespace-nowrap transition ${
+                            isAiUnavailable ? 'opacity-55 hover:opacity-85' : ''
+                          }`}
+                          title={
+                            isAiUnavailable
+                              ? 'Όριο AI — Κλικ για λεπτομέρειες πλάνων'
+                              : 'Ζωντάνεμα: Άμεσο Ζωντανό Σκίτσο με Ήχο στην τεχνοτροπία σας!'
+                          }
+                        >
+                          <Sparkles className="w-3.5 h-3.5 text-[#475569]" />
+                          <span>Ζωντάνεμα</span>
+                        </button>
+                      )}
                     </div>
 
                     {/* Standalone Monochrome "3D" Extrude Toggle right between Ζωντάνεμα and textOCR */}
@@ -3075,7 +3112,8 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                         );
                       })()}
 
-                    {(selectedStrokeIds.length > 0 || Boolean(selectedImgObj) || selectedImageIds.length > 0) && (
+                    {selectedReactionSimIds.length === 0 &&
+                      (selectedStrokeIds.length > 0 || Boolean(selectedImgObj) || selectedImageIds.length > 0) && (
                       <LassoOcrButtons
                         isConvertingHandwriting={isConvertingHandwriting}
                         isAiUnavailable={isAiUnavailable}
@@ -3257,7 +3295,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                       </button>
                     </div>
 
-                    {(() => {
+                    {selectedReactionSimIds.length === 0 && (() => {
                       const effectiveImgIds =
                         selectedImageIds.length > 0
                           ? selectedImageIds
@@ -3360,15 +3398,6 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                               <span>Κείμενο μόνο</span>
                             </button>
                           )}
-                          {totalSelCount >= 2 && !isSimComponent && (
-                            <button
-                              onClick={() => handleAlignSelected('center-both')}
-                              className="flex items-center px-2.5 py-1 rounded-lg bg-[#fdfbf7] hover:bg-[#ece7dc] border border-[#dfd8cb] text-[#234978] font-medium cursor-pointer whitespace-nowrap transition"
-                              title="Απόλυτο Κεντράρισμα Κειμένου & Σχήματος (Dead Center X + Y — J / Ξ)"
-                            >
-                              <span>Κέντραρε</span>
-                            </button>
-                          )}
                         </>
                       );
                     })()}
@@ -3466,6 +3495,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                       })()}
                     {(selectedStrokeIds.length > 0 ||
                       selectedImageIds.length > 1 ||
+                      selectedReactionSimIds.length > 0 ||
                       Boolean(
                         heatSim.activeHeatSim?.selectedObjectId ||
                           (heatSim.activeHeatSim?.selectedObjectIds &&
@@ -3510,9 +3540,12 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                               }
                             }
                           }
+                          const delRxSet = new Set(selectedReactionSimIds);
+                          const delTxtSet = new Set(selectedLassoTextIds);
                           updateActivePage((page) => ({
                             ...page,
                             texts: (page.texts || []).filter((t) => {
+                              if (delTxtSet.has(t.id)) return false;
                               if (t.groupId && delFullMathGroups.has(t.groupId)) return false;
                               if (t.groupId && delSingleCurveTags.size > 0) {
                                 for (const tag of delSingleCurveTags) {
@@ -3526,12 +3559,24 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                             }),
                             strokes: page.strokes.filter((s) => !selectedStrokeIds.includes(s.id)),
                             images: (page.images || []).filter((im) => !effectiveImgIds.includes(im.id)),
+                            ...(delRxSet.size > 0
+                              ? {
+                                  atomSims: (page.atomSims || []).filter((a) => !delRxSet.has(a.id)),
+                                }
+                              : {}),
                           }));
                           setSelectedStrokeIds([]);
                           setSelectedImageIds([]);
                           setSelectedImageId(null);
+                          setSelectedLassoTextIds([]);
+                          if (delRxSet.size > 0) {
+                            if (selectedReactionSimIdRef) selectedReactionSimIdRef.current = null;
+                            if (selectedReactionSimIdsRef) selectedReactionSimIdsRef.current = [];
+                            setSelectedReactionSimId?.(null);
+                            setSelectedReactionSimIds?.([]);
+                          }
                         }}
-                        className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#fdf6f6] hover:bg-[#fae8e8] border border-[#f3d4d4] text-[#b91c1c] font-medium cursor-pointer transition"
+                        className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#fdf6f6] hover:bg-[#fae8e8] border border-[#f3d4d4] text-[#b91c1c] font-medium cursor-pointer whitespace-nowrap transition"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>Διαγραφή</span>

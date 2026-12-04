@@ -459,14 +459,17 @@ export interface createHandleAlignSelectedCtx {
 export function createHandleAlignSelected(fnCtx: createHandleAlignSelectedCtx) {
   const {
     activePage,
+    atomOverlayHitRef,
     getStrokeSamplePoints,
     getTextVisualBounds,
     selectedImageId,
     selectedImageIds,
     selectedLassoTextIds,
+    selectedReactionSimIds = [],
     selectedStrokeIds,
     selectedTextId,
     showToast,
+    suppressNextUndoRecordRef,
     updateActivePage
   } = fnCtx;
 
@@ -539,6 +542,7 @@ export function createHandleAlignSelected(fnCtx: createHandleAlignSelectedCtx) {
         strokeIds: string[];
         imageIds: string[];
         textIds: string[];
+        reactionSimIds: string[];
         minX: number;
         minY: number;
         maxX: number;
@@ -556,6 +560,7 @@ export function createHandleAlignSelected(fnCtx: createHandleAlignSelectedCtx) {
             strokeIds: [],
             imageIds: [],
             textIds: [],
+            reactionSimIds: [],
             minX: Infinity,
             minY: Infinity,
             maxX: -Infinity,
@@ -600,6 +605,33 @@ export function createHandleAlignSelected(fnCtx: createHandleAlignSelectedCtx) {
         if (tb.minY < u.minY) u.minY = tb.minY;
         if (tb.maxX > u.maxX) u.maxX = tb.maxX;
         if (tb.maxY > u.maxY) u.maxY = tb.maxY;
+      }
+
+      const selReactionSet = new Set<string>(selectedReactionSimIds || []);
+      if (selReactionSet.size > 0) {
+        for (const aSim of activePage.atomSims || []) {
+          if (!selReactionSet.has(aSim.id) || !aSim.showReactionEquation) continue;
+          const u = ensureUnit(`rx:${aSim.id}`);
+          u.reactionSimIds.push(aSim.id);
+          const hitRc = atomOverlayHitRef?.current?.reactionCards?.find(
+            (rc: any) => rc.simId === aSim.id
+          );
+          if (hitRc) {
+            u.minX = Math.min(u.minX, hitRc.x);
+            u.minY = Math.min(u.minY, hitRc.y);
+            u.maxX = Math.max(u.maxX, hitRc.x + hitRc.w);
+            u.maxY = Math.max(u.maxY, hitRc.y + hitRc.h);
+          } else {
+            const rScale = Math.max(0.55, Math.min(3.0, aSim.reactionScale || 1));
+            const cx = aSim.reactionBarX ?? 360;
+            const topY = aSim.reactionBarY ?? 120;
+            const halfW = 70 * rScale;
+            u.minX = Math.min(u.minX, cx - halfW);
+            u.minY = Math.min(u.minY, topY);
+            u.maxX = Math.max(u.maxX, cx + halfW);
+            u.maxY = Math.max(u.maxY, topY + 34 * rScale);
+          }
+        }
       }
 
       const units = Array.from(unitMap.values()).filter(
@@ -647,11 +679,13 @@ export function createHandleAlignSelected(fnCtx: createHandleAlignSelectedCtx) {
       const deltaByStrokeId = new Map<string, { dx: number; dy: number }>();
       const deltaByImageId = new Map<string, { dx: number; dy: number }>();
       const deltaByTextId = new Map<string, { dx: number; dy: number }>();
+      const deltaByReactionSimId = new Map<string, { dx: number; dy: number }>();
 
       const assignDelta = (u: AlignUnit, dx: number, dy: number) => {
         for (const sid of u.strokeIds) deltaByStrokeId.set(sid, { dx, dy });
         for (const iid of u.imageIds) deltaByImageId.set(iid, { dx, dy });
         for (const tid of u.textIds) deltaByTextId.set(tid, { dx, dy });
+        for (const rid of u.reactionSimIds) deltaByReactionSimId.set(rid, { dx, dy });
       };
 
       if (mode === 'distribute-x') {
@@ -690,6 +724,9 @@ export function createHandleAlignSelected(fnCtx: createHandleAlignSelectedCtx) {
         }
       }
 
+      if (suppressNextUndoRecordRef) {
+        suppressNextUndoRecordRef.current = false;
+      }
       updateActivePage((page) => ({
         ...page,
         strokes: page.strokes.map((s) => {
@@ -724,7 +761,25 @@ export function createHandleAlignSelected(fnCtx: createHandleAlignSelectedCtx) {
             y: t.y + d.dy,
           };
         }),
-      }));
+        ...(deltaByReactionSimId.size > 0
+          ? {
+              atomSims: (page.atomSims || []).map((aSim) => {
+                const d = deltaByReactionSimId.get(aSim.id);
+                if (!d || (Math.abs(d.dx) < 0.01 && Math.abs(d.dy) < 0.01)) return aSim;
+                const hitRc = atomOverlayHitRef?.current?.reactionCards?.find(
+                  (rc: any) => rc.simId === aSim.id
+                );
+                const baseX = aSim.reactionBarX ?? (hitRc ? hitRc.x + hitRc.w / 2 : 360);
+                const baseY = aSim.reactionBarY ?? (hitRc ? hitRc.y : 120);
+                return {
+                  ...aSim,
+                  reactionBarX: baseX + d.dx,
+                  reactionBarY: baseY + d.dy,
+                };
+              }),
+            }
+          : {}),
+      }), true);
 
       const labelMap: Record<typeof mode, string> = {
         left: '┣ Στοίχιση Αριστερά',
