@@ -24,6 +24,7 @@ export interface AtomOverlayRenderParams {
   mol3DAutoYawRef: any;
   recent3DMoleculesRef: any;
   selectedReactionSimIdRef: any;
+  editingReactionSimIdRef?: any;
   setAtomReactionAnim: any;
   isPageYRangeVisible: (topY: number, bottomY: number) => boolean;
   showSimulationPanel?: boolean;
@@ -46,6 +47,7 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
     mol3DAutoYawRef,
     recent3DMoleculesRef,
     selectedReactionSimIdRef,
+    editingReactionSimIdRef,
     setAtomReactionAnim,
     isPageYRangeVisible,
     showSimulationPanel = false,
@@ -216,7 +218,7 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
       }
 
       // 1. Reaction Header Bar (Κλικ σε κάθε Αντιδρών/Προϊόν + Επιλογή με Λάσο για Resize & Drag)
-      if (aSim.showReactionEquation) {
+      if (aSim.showReactionEquation && editingReactionSimIdRef?.current !== aSim.id) {
         const inferred = inferReactionFromCanvasAtoms(aSim.atoms.map((a) => a.z));
         const rawForCheck =
           aSim.userRawReactionText || aSim.reactionEquationText || inferred.equationDisplay;

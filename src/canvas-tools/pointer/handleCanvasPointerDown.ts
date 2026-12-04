@@ -134,6 +134,7 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
     lastRawCanvasPtRef,
     lastTextCreatedTimeRef,
     lastTextTapRef,
+    lastReactionTapRef,
     livePdfSimButtonsRef,
     mathGraphDragRef,
     outsidePanDragRef,
@@ -164,6 +165,7 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
     setActiveTool,
     setDraggingNodeIdx,
     setEditingCaretRange,
+    setEditingReactionSimId,
     setEditingTextId,
     setFocusedNodeUiSynced,
     setForceSimAnim,
@@ -864,6 +866,25 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
         pendingAction?: string
       ) => {
         e.preventDefault();
+        // Διπλό κλικ πάνω σε αντίδραση (με κλειστό Sim) -> άμεσο inline text edit πάνω στο χαρτί!
+        if (!showSimulationPanel && !isLivePdfMode && setEditingReactionSimId) {
+          const nowTap = performance.now();
+          const prevTap = lastReactionTapRef?.current;
+          const isDoubleTap =
+            e.detail >= 2 ||
+            (prevTap && prevTap.simId === rc.simId && nowTap - prevTap.ts < 380);
+          if (isDoubleTap) {
+            if (lastReactionTapRef) lastReactionTapRef.current = null;
+            selectedReactionSimIdRef.current = rc.simId;
+            setSelectedReactionSimId(rc.simId);
+            setEditingReactionSimId(rc.simId);
+            wakeSimCanvas?.();
+            return;
+          }
+          if (lastReactionTapRef) {
+            lastReactionTapRef.current = { simId: rc.simId, ts: nowTap };
+          }
+        }
         if (selectedStrokeIds.length > 0) setSelectedStrokeIds([]);
         if (selectedImageIds.length > 0) setSelectedImageIds([]);
         if (selectedImageId) setSelectedImageId(null);

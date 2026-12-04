@@ -19,6 +19,7 @@ export function createApplyColorToSelection(ctx: createApplyColorToSelectionCtx)
     activePage,
     activeTextRangeRef,
     activeTool,
+    applyColorToEditingReactionRef,
     applyStyleToTextRange,
     colorSlots,
     colorStripRef,
@@ -68,6 +69,13 @@ export function createApplyColorToSelection(ctx: createApplyColorToSelectionCtx)
       setFillColor(c);
       if (!options?.skipRecentRecord) {
         recordRecentColor(c);
+      }
+
+      // Αν γίνεται inline επεξεργασία κειμένου χημικής αντίδρασης, χρωμάτισε ΜΟΝΟ τα επιλεγμένα γράμματα (ή όλη την αντίδραση αν δεν υπάρχει επιλογή)!
+      if (applyColorToEditingReactionRef?.current) {
+        if (applyColorToEditingReactionRef.current(c)) {
+          return;
+        }
       }
 
       // Αν υπάρχουν επιλεγμένες χημικές αντιδράσεις (είτε μεμονωμένη είτε σε ενιαία επιλογή Λάσο), άλλαξε το χρώμα κειμένου τους!
