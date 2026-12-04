@@ -265,9 +265,9 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
         const lhsW = measureTermGroupsWidth(lhsTermGroups);
         const rhsW = measureTermGroupsWidth(rhsTermGroups);
         const arrowPlainW = ctx.measureText(' → ').width + 8;
-        const eqTotalW = lhsW + arrowPlainW + rhsW + 24;
-        const cardW = Math.max(195, eqTotalW + 52);
-        const cardH = 38;
+        const eqTotalW = lhsW + arrowPlainW + rhsW + 18;
+        const cardW = Math.max(116, eqTotalW + 8);
+        const cardH = 34;
         ctx.restore();
 
         const scaledCardW = cardW * rScale;
@@ -423,23 +423,11 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
           ctx.restore();
         }
 
-        // Σχεδίαση κάρτας αντίδρασης υπό κλίμακα rScale
+        // Σχεδίαση αντίδρασης απευθείας πάνω στο χαρτί (χωρίς λευκό φόντο/περίγραμμα, σαν καθαρό κείμενο)
+        const eqBaseColor = aSim.reactionTextColor || '#0f172a';
         ctx.save();
         ctx.translate(scaledCardX, scaledCardY);
         ctx.scale(rScale, rScale);
-
-        ctx.save();
-        ctx.shadowColor = 'rgba(15, 23, 42, 0.12)';
-        ctx.shadowBlur = 10;
-        ctx.shadowOffsetY = 3;
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
-        ctx.strokeStyle = chemVal.hasCorrections ? '#fca5a5' : '#cbd5e1';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.roundRect(0, 0, cardW, cardH, 12);
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
 
         const drawInteractiveTermGroups = (
           groups: (typeof chemVal.segments)[],
@@ -454,7 +442,7 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
 
           groups.forEach((grp, gIdx) => {
             if (gIdx > 0) {
-              ctx.fillStyle = '#475569';
+              ctx.fillStyle = eqBaseColor;
               const plusStr = ' + ';
               ctx.fillText(plusStr, xCursor, centerY);
               xCursor += ctx.measureText(plusStr).width + 2;
@@ -550,7 +538,7 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
                 });
                 innerX += tw + 1;
               } else {
-                ctx.fillStyle = isTermActive ? '#2563eb' : '#0f172a';
+                ctx.fillStyle = isTermActive ? '#2563eb' : eqBaseColor;
                 ctx.fillText(sg.text, innerX, centerY);
                 innerX += tw;
               }
@@ -563,12 +551,12 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
           return xCursor;
         };
 
-        let curX = drawInteractiveTermGroups(lhsTermGroups, 14, cardH / 2) + 4;
+        let curX = drawInteractiveTermGroups(lhsTermGroups, 10, cardH / 2) + 4;
 
         // Καθαρό βέλος εξίσωσης (→) χωρίς κουμπί και χωρίς να είναι clickable
         ctx.save();
         ctx.font = 'bold 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-        ctx.fillStyle = '#475569';
+        ctx.fillStyle = eqBaseColor;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         const arrowStr = ' → ';
@@ -577,22 +565,22 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
         ctx.restore();
 
         if (rhsTermGroups.length > 0) {
-          curX = drawInteractiveTermGroups(rhsTermGroups, curX, cardH / 2) + 8;
+          curX = drawInteractiveTermGroups(rhsTermGroups, curX, cardH / 2) + 4;
         }
 
-        // Δίπλα στην αντίδραση: Κουμπί εναλλαγής [ 2D ] <-> [ 3D ]
-        const modeBtnW = 34;
-        const modeBtnX = cardW - modeBtnW - 10;
-        const modeBtnY = 7;
-        const modeBtnH = 24;
+        // Πάνω δεξιά κοντά στην αντίδραση: διακριτικό κουμπάκι εναλλαγής [ 2D ] <-> [ 3D ]
+        const modeBtnW = 28;
+        const modeBtnH = 18;
+        const modeBtnX = Math.max(curX - modeBtnW + 10, cardW - modeBtnW - 2);
+        const modeBtnY = -12;
         const is3DMode = aSim.reactionViewMode === '3d';
         ctx.save();
-        ctx.font = 'bold 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-        ctx.fillStyle = 'rgba(239, 246, 255, 0.55)';
+        ctx.font = 'bold 10px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillStyle = 'rgba(239, 246, 255, 0.78)';
         ctx.strokeStyle = '#93c5fd';
-        ctx.lineWidth = 1.4;
+        ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.roundRect(modeBtnX, modeBtnY, modeBtnW, modeBtnH, modeBtnH / 2);
+        ctx.roundRect(modeBtnX, modeBtnY, modeBtnW, modeBtnH, 5);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = '#1d4ed8';

@@ -134,13 +134,45 @@ export function toSubscriptDigits(s: string): string {
     .join('');
 }
 
+const SUPERSCRIPT_DIGITS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+function toSuperscriptDigit(d: string): string {
+  const code = d.charCodeAt(0) - 48;
+  return code >= 0 && code <= 9 ? SUPERSCRIPT_DIGITS[code] : d;
+}
+
+/** Converts ASCII ion charge suffixes (e.g. Ca+2, Ca2+, H+, OH-, (OH)-, SO4 2-) into Unicode superscripts while preserving reaction `+` separators. */
+function normalizeIonicChargesToUnicode(input: string): string {
+  let s = input;
+  // Normalize superscript signs/digits already written as +2 / -2 -> ²⁺ / ²⁻
+  s = s
+    // e.g. Ca+2, Fe+3, Ca^+2
+    .replace(/([A-Za-z\])₀₁₂₃₄₅₆₇₈₉])\^?([+-])([2-9])(?=\s|$|→|->|\+)/g, (_, pre: string, sign: string, num: string) => {
+      return `${pre}${toSuperscriptDigit(num)}${sign === '+' ? '⁺' : '⁻'}`;
+    })
+    // e.g. Ca2+, SO4 2-, Fe3+, Ca^2+
+    .replace(/([A-Za-z\])₀₁₂₃₄₅₆₇₈₉])\^?\s?([2-9])([+-])(?=\s|$|→|->|\+)/g, (_, pre: string, num: string, sign: string) => {
+      return `${pre}${toSuperscriptDigit(num)}${sign === '+' ? '⁺' : '⁻'}`;
+    })
+    // e.g. H+, Na+, OH-, (OH)-, Cl-, NO3- (attached directly to symbol/paren/subscript, followed by space, arrow, +, or end)
+    .replace(/([A-Za-z\])₀₁₂₃₄₅₆₇₈₉])\^?([+-])(?=\s|$|→|->|\+)/g, (_, pre: string, sign: string) => {
+      return `${pre}${sign === '+' ? '⁺' : '⁻'}`;
+    })
+    // Also convert Unicode ⁺2 / ⁻2 -> ²⁺ / ²⁻
+    .replace(/⁺([2-9])/g, (_, d: string) => `${toSuperscriptDigit(d)}⁺`)
+    .replace(/⁻([2-9])/g, (_, d: string) => `${toSuperscriptDigit(d)}⁻`);
+  return s;
+}
+
 export function formatChemEquationText(raw: string): string {
   let s = normalizeAsciiChem(raw)
     .trim()
-    .replace(/-->|->|→|⇒|=/g, ' → ')
+    .replace(/⇌|⇄|↔|-->|->|→|⇒|=/g, ' → ');
+  // Convert ASCII ion charges (Ca+2, Ca2+, H+, OH-, (OH)-) BEFORE normalizing reaction `+` separators
+  s = normalizeIonicChargesToUnicode(s);
+  s = s
     .replace(/\s*\+\s*/g, ' + ')
     .replace(/\s+/g, ' ');
-  // Convert trailing digits after element symbols (e.g. O2, H2O, CO2, Cl2, NH3) to Unicode subscripts
+  // Convert trailing digits after element symbols/parens (e.g. O2, H2O, Ca(OH)2, SO4²⁻) to Unicode subscripts
   s = s.replace(/([A-Za-z\])])(\d+)/g, (_, prefix: string, digits: string) => {
     return `${prefix}${toSubscriptNumber(parseInt(digits, 10))}`;
   });
@@ -1872,6 +1904,38 @@ export function validateAndCorrectChemicalEquation(
           { text: ' + ', isCorrection: false },
           { text: 'OH⁻', isCorrection: false },
         ],
+        explanationNotes: [],
+      };
+    }
+  }
+
+  // 0b. General ionic dissociation / ionic equation handler (e.g. Ca(OH)₂ → Ca²⁺ + 2OH⁻, NaOH → Na⁺ + OH⁻, H₂SO₄ → 2H⁺ + SO₄²⁻):
+  // Never split ionic equations on ion `+` charges or strip superscript charges!
+  const candidateIonicSource = (savedOrAiCorrectedEq || userRawInput || '').trim();
+  const hasIonicCharges =
+    /[⁺⁻⁰¹²³⁴⁵⁶⁷⁸⁹][⁺⁻]?|[⁺⁻]/.test(candidateIonicSource) ||
+    /[A-Za-z\])₀₁₂₃₄₅₆₇₈₉](?:[+-]\d|\d[+-]|[+-](?=\s|$|→|->|\+))/.test(candidateIonicSource);
+  if (hasIonicCharges) {
+    const formattedIonic = formatChemEquationText(candidateIonicSource);
+    const ionicSides = formattedIonic.split(' → ');
+    if (ionicSides.length === 2 && ionicSides[0].trim() && ionicSides[1].trim()) {
+      const lhsTerms = ionicSides[0].split(' + ').map((t) => t.trim()).filter(Boolean);
+      const rhsTerms = ionicSides[1].split(' + ').map((t) => t.trim()).filter(Boolean);
+      const segments: ChemValidationResult['segments'] = [];
+      lhsTerms.forEach((t, idx) => {
+        if (idx > 0) segments.push({ text: ' + ', isCorrection: false });
+        segments.push({ text: t, isCorrection: false });
+      });
+      segments.push({ text: ' → ', isCorrection: false });
+      rhsTerms.forEach((t, idx) => {
+        if (idx > 0) segments.push({ text: ' + ', isCorrection: false });
+        segments.push({ text: t, isCorrection: false });
+      });
+      return {
+        hasCorrections: false,
+        userRawFormatted: formatChemEquationText(userRawInput),
+        correctedEquation: formattedIonic,
+        segments,
         explanationNotes: [],
       };
     }

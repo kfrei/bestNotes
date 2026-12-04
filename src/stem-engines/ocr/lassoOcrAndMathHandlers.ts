@@ -1166,6 +1166,7 @@ export function createHandleConvertLassoToChemOCR(fnCtx: createHandleConvertLass
         isRotating: false,
         showReactionEquation: true,
         reactionEquationText: finalEq,
+        reactionTextColor: selStrokes[0]?.color || '#0f172a',
         userRawReactionText: rawReaction,
         reactionBarX: centerX,
         reactionBarY: barY,

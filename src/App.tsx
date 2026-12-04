@@ -7146,7 +7146,7 @@ export default function App() {
   // Apply Color, Thickness, or Line Style to any selected line, shape, group of lines, recently drawn shape, or selected Text Box!
   const applyColorToSelection = useCallback(
     (...args: Parameters<ReturnType<typeof createApplyColorToSelection>>) =>
-      createApplyColorToSelection({ activeNodeStrokeId, activePage, activeTextRangeRef, activeTool, applyStyleToTextRange, colorSlots, colorStripRef, editingTextId, getActiveRangeForText, heatSim, imageElementsCacheRef, lastCreatedShapeIdsRef, recordRecentColor, renderStaticSceneRef, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedStrokeIds, selectedTextId, setActiveTextRange, setColorStripPage, setEditingTextId, setFillColor, setSelectedTextId, setStrokeColor, setWaveGuideColor, updateActivePage })(...args),
+      createApplyColorToSelection({ activeNodeStrokeId, activePage, activeTextRangeRef, activeTool, applyStyleToTextRange, colorSlots, colorStripRef, editingTextId, getActiveRangeForText, heatSim, imageElementsCacheRef, lastCreatedShapeIdsRef, recordRecentColor, renderStaticSceneRef, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedReactionSimIdRef, selectedStrokeIds, selectedTextId, setActiveTextRange, setColorStripPage, setEditingTextId, setFillColor, setSelectedTextId, setStrokeColor, setWaveGuideColor, updateActivePage })(...args),
     [
       activeTool,
       selectedStrokeIds,

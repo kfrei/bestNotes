@@ -32,6 +32,7 @@ export function createApplyColorToSelection(ctx: createApplyColorToSelectionCtx)
     selectedImageId,
     selectedImageIds,
     selectedLassoTextIds,
+    selectedReactionSimIdRef,
     selectedStrokeIds,
     selectedTextId,
     setActiveTextRange,
@@ -65,6 +66,23 @@ export function createApplyColorToSelection(ctx: createApplyColorToSelectionCtx)
       setFillColor(c);
       if (!options?.skipRecentRecord) {
         recordRecentColor(c);
+      }
+
+      // Αν υπάρχει επιλεγμένη χημική αντίδραση (selectedReactionSimId), άλλαξε το χρώμα κειμένου της όπως στα text boxes!
+      const selRxSimId = selectedReactionSimIdRef?.current || null;
+      if (selRxSimId) {
+        updateActivePage((page) => {
+          if (!page.atomSims || !page.atomSims.some((s) => s.id === selRxSimId)) {
+            return page;
+          }
+          return {
+            ...page,
+            atomSims: page.atomSims.map((s) =>
+              s.id === selRxSimId ? { ...s, reactionTextColor: c } : s
+            ),
+          };
+        }, true);
+        return;
       }
 
       // Αν υπάρχει επιλεγμένος πυρήνας ατόμου (selectedAtomId), άλλαξε όλες τις αποχρώσεις του ατόμου (και των ίδιων ατόμων Z στην ένωση) στο επιλεγμένο χρώμα!
