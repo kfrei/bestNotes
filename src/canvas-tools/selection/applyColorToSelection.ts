@@ -43,6 +43,7 @@ export function createApplyColorToSelection(ctx: createApplyColorToSelectionCtx)
     setSelectedTextId,
     setStrokeColor,
     setWaveGuideColor,
+    suppressNextUndoRecordRef,
     updateActivePage
   } = ctx;
 
@@ -74,6 +75,9 @@ export function createApplyColorToSelection(ctx: createApplyColorToSelectionCtx)
       const selRxSimIds: string[] = selectedReactionSimIdsRef?.current || [];
       if (selRxSimId || selRxSimIds.length > 0) {
         const rxIdSet = new Set<string>(selRxSimId ? [selRxSimId, ...selRxSimIds] : selRxSimIds);
+        if (suppressNextUndoRecordRef) {
+          suppressNextUndoRecordRef.current = false;
+        }
         updateActivePage((page) => {
           if (!page.atomSims || !page.atomSims.some((s) => rxIdSet.has(s.id))) {
             return page;

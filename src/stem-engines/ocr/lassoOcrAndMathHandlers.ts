@@ -1056,6 +1056,7 @@ export function createHandleConvertLassoToChemOCR(fnCtx: createHandleConvertLass
     setShowSimulationPanel,
     setSimActiveCategory,
     showToast,
+    suppressNextUndoRecordRef,
     updateActivePage
   } = fnCtx;
 
@@ -1181,6 +1182,9 @@ export function createHandleConvertLassoToChemOCR(fnCtx: createHandleConvertLass
       };
 
       const removeIdSet = new Set(selStrokes.map((s) => s.id));
+      if (suppressNextUndoRecordRef) {
+        suppressNextUndoRecordRef.current = false;
+      }
       updateActivePage((page) => {
         const curValid = getValidAtomSims(page);
         return {
@@ -1189,7 +1193,7 @@ export function createHandleConvertLassoToChemOCR(fnCtx: createHandleConvertLass
           atomSims: [...curValid, newAtomSim],
           activeAtomSimId: newSimId,
         };
-      });
+      }, true);
 
       setSelectedStrokeIds([]);
       setActiveNodeStrokeId(null);
@@ -1234,6 +1238,7 @@ export function createHandleCheckChemistryInTextBox(fnCtx: createHandleCheckChem
     setSimActiveCategory,
     setUserAiUsage,
     showToast,
+    suppressNextUndoRecordRef,
     updateActivePage,
     userAiUsageRef
   } = fnCtx;
@@ -1283,6 +1288,9 @@ export function createHandleCheckChemistryInTextBox(fnCtx: createHandleCheckChem
         showChargeCloud: true,
       };
 
+      if (suppressNextUndoRecordRef) {
+        suppressNextUndoRecordRef.current = false;
+      }
       updateActivePage((page) => {
         const curValid = getValidAtomSims(page);
         return {
@@ -1291,7 +1299,7 @@ export function createHandleCheckChemistryInTextBox(fnCtx: createHandleCheckChem
           atomSims: [...curValid, newAtomSim],
           activeAtomSimId: newSimId,
         };
-      });
+      }, true);
 
       setEditingTextId(null);
       setSelectedTextId(null);

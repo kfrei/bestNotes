@@ -4057,6 +4057,13 @@ export default function App() {
     [clonePageFast, isSamePageStateForUndo]
   );
 
+  const lastHeatIdleSigRef = useRef<string>('');
+  const wakeSimCanvasImplRef = useRef<(() => void) | null>(null);
+  const wakeSimCanvas = useCallback(() => {
+    lastHeatIdleSigRef.current = '';
+    wakeSimCanvasImplRef.current?.();
+  }, []);
+
   const syncRuntimeSimStateToRestoredPage = useCallback((restoredPage: NotePage) => {
     const validCircuits = (restoredPage.circuitSims || []).filter(
       (cs) => cs && Array.isArray(cs.strokeIds) && cs.strokeIds.length > 0
@@ -4090,9 +4097,57 @@ export default function App() {
       }
     }
     pendulumPhysRef.current = nextPendMap;
+    activePageLiveForSimRef.current = restoredPage;
+
+    const validAtomSimIds = new Set((restoredPage.atomSims || []).map((a) => a.id));
+    if (selectedReactionSimIdRef.current && !validAtomSimIds.has(selectedReactionSimIdRef.current)) {
+      selectedReactionSimIdRef.current = null;
+      setSelectedReactionSimId(null);
+    }
+    if (selectedReactionSimIdsRef.current.length > 0) {
+      const nextRxIds = selectedReactionSimIdsRef.current.filter((id) => validAtomSimIds.has(id));
+      selectedReactionSimIdsRef.current = nextRxIds;
+      setSelectedReactionSimIds(nextRxIds);
+    }
+
+    const hasAnyRestoredSim =
+      validCircuits.length > 0 ||
+      validSprings.length > 0 ||
+      validForces.length > 0 ||
+      validAtomSimIds.size > 0 ||
+      (restoredPage.heatSims?.length || 0) > 0;
+    if (!hasAnyRestoredSim) {
+      const simCanvas = simCanvasRef.current;
+      if (simCanvas) {
+        const sCtx = simCanvas.getContext('2d');
+        if (sCtx) {
+          sCtx.save();
+          sCtx.setTransform(1, 0, 0, 1, 0, 0);
+          sCtx.clearRect(0, 0, simCanvas.width, simCanvas.height);
+          sCtx.restore();
+        }
+      }
+      if (atomOverlayHitRef.current) {
+        atomOverlayHitRef.current.nuclei = [];
+        atomOverlayHitRef.current.electrons = [];
+        atomOverlayHitRef.current.buttons = [];
+        atomOverlayHitRef.current.resizeHandles = [];
+        atomOverlayHitRef.current.reactionCards = [];
+      }
+    } else {
+      simCanvasDirtyRef.current = true;
+      wakeSimCanvas();
+    }
+
     staticPageRenderCacheRef.current.delete(restoredPage.id);
-    queueMicrotask(() => renderStaticSceneRef.current?.());
-  }, []);
+    queueMicrotask(() => {
+      renderStaticSceneRef.current?.();
+      if (hasAnyRestoredSim) {
+        simCanvasDirtyRef.current = true;
+        wakeSimCanvas();
+      }
+    });
+  }, [wakeSimCanvas]);
 
   const simDragCommitRafRef = useRef<number | null>(null);
   const flushPendingSimDragCommit = useCallback(() => {
@@ -4114,12 +4169,6 @@ export default function App() {
   const heatSimLiveRef = useRef(heatSim);
   heatSimLiveRef.current = heatSim;
   const heatSimLastFrameRef = useRef<number | null>(null);
-  const lastHeatIdleSigRef = useRef<string>('');
-  const wakeSimCanvasImplRef = useRef<(() => void) | null>(null);
-  const wakeSimCanvas = useCallback(() => {
-    lastHeatIdleSigRef.current = '';
-    wakeSimCanvasImplRef.current?.();
-  }, []);
 
   /**
    * Centralized Tab & Simulation Resource Manager:
@@ -7154,7 +7203,7 @@ export default function App() {
   // Apply Color, Thickness, or Line Style to any selected line, shape, group of lines, recently drawn shape, or selected Text Box!
   const applyColorToSelection = useCallback(
     (...args: Parameters<ReturnType<typeof createApplyColorToSelection>>) =>
-      createApplyColorToSelection({ activeNodeStrokeId, activePage, activeTextRangeRef, activeTool, applyStyleToTextRange, colorSlots, colorStripRef, editingTextId, getActiveRangeForText, heatSim, imageElementsCacheRef, lastCreatedShapeIdsRef, recordRecentColor, renderStaticSceneRef, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedReactionSimIdRef, selectedReactionSimIdsRef, selectedStrokeIds, selectedTextId, setActiveTextRange, setColorStripPage, setEditingTextId, setFillColor, setSelectedTextId, setStrokeColor, setWaveGuideColor, updateActivePage })(...args),
+      createApplyColorToSelection({ activeNodeStrokeId, activePage, activeTextRangeRef, activeTool, applyStyleToTextRange, colorSlots, colorStripRef, editingTextId, getActiveRangeForText, heatSim, imageElementsCacheRef, lastCreatedShapeIdsRef, recordRecentColor, renderStaticSceneRef, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedReactionSimIdRef, selectedReactionSimIdsRef, selectedStrokeIds, selectedTextId, setActiveTextRange, setColorStripPage, setEditingTextId, setFillColor, setSelectedTextId, setStrokeColor, setWaveGuideColor, suppressNextUndoRecordRef, updateActivePage })(...args),
     [
       activeTool,
       selectedStrokeIds,

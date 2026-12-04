@@ -84,6 +84,7 @@ export function createClonePageFast(fnCtx: createClonePageFastCtx) {
           ...as,
           atoms: (as.atoms || []).map((at) => ({ ...at })),
           bonds: as.bonds ? as.bonds.map((b) => ({ ...b })) : [],
+          reactionCharColors: as.reactionCharColors ? [...as.reactionCharColors] : undefined,
         }))
       : undefined,
     heatSims: p.heatSims
