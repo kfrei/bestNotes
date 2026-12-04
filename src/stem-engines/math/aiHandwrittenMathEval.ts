@@ -11,9 +11,62 @@ import {
 export interface AiMathEvalResult {
   expression: string;
   latex: string;
+  verticalLatex?: string;
   formattedResult: string;
   isVerticalColumn: boolean;
   hasTrailingEquals: boolean;
+}
+
+/**
+ * Formats a vertical column arithmetic expression (e.g. `19.1 + 15.2 + 16.3 + 15.1`)
+ * into a clean right-aligned KaTeX LaTeX array with Greek decimal commas (`{,}`) and horizontal sum bar (`\hline`).
+ */
+function buildVerticalColumnLatex(expression: string, formattedResult: string): string | undefined {
+  const clean = expression
+    .replace(/,/g, '.')
+    .replace(/[×·]/g, '*')
+    .replace(/[÷:]/g, '/')
+    .trim();
+  const tokenRe = /([+-]?\d+(?:\.\d+)?)|([+\-*/])/g;
+  const nums: string[] = [];
+  const ops: string[] = [];
+  let m: RegExpExecArray | null;
+  let expectNum = true;
+  while ((m = tokenRe.exec(clean)) !== null) {
+    if (expectNum && m[1]) {
+      nums.push(m[1]);
+      expectNum = false;
+    } else if (!expectNum && m[2]) {
+      ops.push(m[2]);
+      expectNum = true;
+    } else {
+      return undefined;
+    }
+  }
+  if (nums.length < 2 || ops.length !== nums.length - 1) return undefined;
+
+  const fmtNum = (s: string) => s.replace('.', '{,}');
+  const opLatex = (op: string) => (op === '*' ? '\\times' : op === '/' ? '\\div' : op);
+  const allSameOp = ops.every((o) => o === ops[0]);
+
+  const rows: string[] = [];
+  if (allSameOp) {
+    for (let i = 0; i < nums.length; i++) {
+      if (i === nums.length - 1) {
+        rows.push(`${opLatex(ops[0])}\\; ${fmtNum(nums[i])}`);
+      } else {
+        rows.push(fmtNum(nums[i]));
+      }
+    }
+  } else {
+    rows.push(fmtNum(nums[0]));
+    for (let i = 1; i < nums.length; i++) {
+      rows.push(`${opLatex(ops[i - 1])}\\; ${fmtNum(nums[i])}`);
+    }
+  }
+
+  const resLatex = formattedResult.replace(/,/g, '{,}').replace(/\./g, '{,}');
+  return `\\begin{array}{r} ${rows.join(' \\\\ ')} \\\\ \\hline ${resLatex} \\end{array}`;
 }
 
 /** Safe recursive-descent arithmetic evaluator (supports +, -, *, /, ^, sqrt(), parentheses). */
@@ -178,11 +231,16 @@ export async function evaluateHandwrittenMathWithGemini(
         .replace(/\s*=\s*$/, '')
         .trim();
 
+      const isVerticalColumn = Boolean(parsed?.isVerticalColumn);
+      const verticalLatex =
+        isVerticalColumn && expr ? buildVerticalColumnLatex(expr, formattedResult) : undefined;
+
       return {
         expression: (expr || rawRes).replace(/\./g, ','),
         latex: cleanLatex || (expr || rawRes).replace(/\./g, ','),
+        verticalLatex,
         formattedResult,
-        isVerticalColumn: Boolean(parsed?.isVerticalColumn),
+        isVerticalColumn,
         hasTrailingEquals: Boolean(parsed?.hasTrailingEquals),
       };
     } catch {
