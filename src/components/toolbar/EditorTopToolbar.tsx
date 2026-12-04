@@ -6,6 +6,7 @@ import { LineStyleType, ShapePresetType, TextFontStyle, TextObject, ToolType, ge
 import { ShapeBooleanDropdown } from "../ShapeBooleanDropdown";
 import { ShapeSliceDropdown } from "../ShapeSliceDropdown";
 import { SelectionAlignDropdown } from "./SelectionAlignDropdown";
+import { ReactionCharColorEditorPopover } from "./ReactionCharColorEditorPopover";
 import { convertCircuitComponents, getValidCircuitSims, toggleSwitchStrokeGroup } from "../../simulations";
 import { hasExtrude3D, is3DStudioShape, isExtrudable2DShape } from "../../utils/extrude3DRenderer";
 import { isClosedBooleanShape } from "../../utils/shapeBooleanOps";
@@ -122,6 +123,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
     selectedImageIds,
     selectedImgObj,
     selectedLassoTextIds,
+    selectedReactionSimId,
     selectedReactionSimIdRef,
     selectedReactionSimIds = [],
     selectedReactionSimIdsRef,
@@ -194,6 +196,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
     snappedCurrentStrokeRef,
     strokeColor,
     strokeWidth,
+    suppressNextUndoRecordRef,
     suppressTrustedTextBarClickUntilRef,
     syncSimCategoryToPage,
     textBarDirectPointerActiveRef,
@@ -203,6 +206,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
     textShadow,
     toggleFillStyleToSelection,
     toggleImagesLibrary,
+    wakeSimCanvas,
     toggleRuler,
     updateActivePage,
     widthSlots,
@@ -1389,6 +1393,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                 (activeTool !== 'direct-node' &&
                   (selectedStrokeIds.length > 0 ||
                     selectedLassoTextIds.length > 0 ||
+                    Boolean(selectedReactionSimId) ||
                     selectedReactionSimIds.length > 0 ||
                     Boolean(selectedImgObj) ||
                     Boolean(heatSim.activeHeatSim?.selectedObjectId || (heatSim.activeHeatSim?.selectedObjectIds && heatSim.activeHeatSim.selectedObjectIds.length > 0)))) ||
@@ -2875,11 +2880,40 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                   !showAlignSubBar &&
                   (selectedStrokeIds.length > 0 ||
                     selectedLassoTextIds.length > 0 ||
+                    Boolean(selectedReactionSimId) ||
                     selectedReactionSimIds.length > 0 ||
                     Boolean(selectedImgObj) ||
                     Boolean(selectedTextId) ||
                     Boolean(heatSim.activeHeatSim?.selectedObjectId || heatSim.activeHeatSim?.selectedObjectIds?.length)) && (
                   <div className="flex items-center gap-1.5">
+                    {(() => {
+                      const singleRxId =
+                        selectedReactionSimId ||
+                        (selectedReactionSimIds.length === 1 ? selectedReactionSimIds[0] : null);
+                      if (!singleRxId) return null;
+                      const rxSim = (activePage.atomSims || []).find((a) => a.id === singleRxId);
+                      if (!rxSim || !rxSim.showReactionEquation) return null;
+                      return (
+                        <ReactionCharColorEditorPopover
+                          atomSim={rxSim}
+                          onWakeSimCanvas={wakeSimCanvas}
+                          onUpdateAtomSim={(updater) => {
+                            if (suppressNextUndoRecordRef) {
+                              suppressNextUndoRecordRef.current = false;
+                            }
+                            updateActivePage(
+                              (page) => ({
+                                ...page,
+                                atomSims: (page.atomSims || []).map((a) =>
+                                  a.id === singleRxId ? updater(a) : a
+                                ),
+                              }),
+                              true
+                            );
+                          }}
+                        />
+                      );
+                    })()}
                     {(() => {
                       const effImgCount =
                         selectedImageIds.length > 0
@@ -3495,6 +3529,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                       })()}
                     {(selectedStrokeIds.length > 0 ||
                       selectedImageIds.length > 1 ||
+                      Boolean(selectedReactionSimId) ||
                       selectedReactionSimIds.length > 0 ||
                       Boolean(
                         heatSim.activeHeatSim?.selectedObjectId ||
@@ -3540,8 +3575,15 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                               }
                             }
                           }
-                          const delRxSet = new Set(selectedReactionSimIds);
+                          const delRxSet = new Set(
+                            selectedReactionSimId
+                              ? [selectedReactionSimId, ...selectedReactionSimIds]
+                              : selectedReactionSimIds
+                          );
                           const delTxtSet = new Set(selectedLassoTextIds);
+                          if (suppressNextUndoRecordRef) {
+                            suppressNextUndoRecordRef.current = false;
+                          }
                           updateActivePage((page) => ({
                             ...page,
                             texts: (page.texts || []).filter((t) => {
