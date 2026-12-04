@@ -2889,7 +2889,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                                         />
                                       );
                                     })}
-                                    {renderSvgPageTextsPreview(p0.texts, pW, pH)}
+                                    {renderSvgPageTextsPreview(p0.texts, pW, pH, p0.atomSims)}
                                   </svg>
                                 )}
                                 {p0?.heatSims && p0.heatSims.length > 0 && (

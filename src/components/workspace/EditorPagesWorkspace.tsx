@@ -416,7 +416,8 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                     ((pageObj.strokes?.length || 0) > 0 ||
                       (pageObj.images?.length || 0) > 0 ||
                       (pageObj.texts?.length || 0) > 0 ||
-                      (pageObj.heatSims?.length || 0) > 0);
+                      (pageObj.heatSims?.length || 0) > 0 ||
+                      Boolean(pageObj.atomSims?.some((s) => s.showReactionEquation)));
                   const isDropTarget =
                     spreadDrag !== null &&
                     spreadDrag.anchorIdx === pageIdx &&
@@ -515,7 +516,7 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                               />
                             );
                           })}
-                          {renderSvgPageTextsPreview(pageObj.texts, pW, pH)}
+                          {renderSvgPageTextsPreview(pageObj.texts, pW, pH, pageObj.atomSims)}
                         </svg>
                       )}
                       {hasPreviewOverlay && pageObj.heatSims && pageObj.heatSims.length > 0 && (

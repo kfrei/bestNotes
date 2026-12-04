@@ -1,6 +1,7 @@
 import React from "react";
 import { TextObject } from "../../types/note";
-import type { NotePage, Notebook } from "../../types/note";
+import type { AtomSimConfig, NotePage, Notebook } from "../../types/note";
+import { renderSvgAtomReactionsPreview } from "./renderSvgAtomReactionsPreview";
 
 export interface createRenderSvgPageTextsPreviewCtx {
 
@@ -14,8 +15,16 @@ export function createRenderSvgPageTextsPreview(fnCtx: createRenderSvgPageTextsP
     textMeasureCtxRef
   } = fnCtx;
 
-  const renderSvgPageTextsPreview = (texts: TextObject[] | undefined, pW: number, pH: number) => {
-    if (!texts || texts.length === 0) return null;
+  const renderSvgPageTextsPreview = (
+    texts: TextObject[] | undefined,
+    pW: number,
+    pH: number,
+    atomSims?: AtomSimConfig[]
+  ) => {
+    const hasTexts = Boolean(texts && texts.length > 0);
+    const reactionNodes = renderSvgAtomReactionsPreview(atomSims);
+    if (!hasTexts && !reactionNodes) return null;
+    if (!hasTexts) return <>{reactionNodes}</>;
     if (!textMeasureCtxRef.current && typeof document !== 'undefined') {
       const c = document.createElement('canvas');
       textMeasureCtxRef.current = c.getContext('2d');
@@ -36,7 +45,7 @@ export function createRenderSvgPageTextsPreview(fnCtx: createRenderSvgPageTextsP
         return inner;
       });
 
-    return texts.map((tx) => {
+    const textNodes = texts!.map((tx) => {
       const fontCss = getTextFontCss(tx.fontFamily, tx.bold);
       const fSize = tx.fontSize || 20;
       const lineStep = fSize * (tx.lineHeight || getDefaultTextLineHeight(tx.fontFamily));
@@ -236,6 +245,14 @@ export function createRenderSvgPageTextsPreview(fnCtx: createRenderSvgPageTextsP
         </text>
       );
     });
+
+    if (!reactionNodes) return textNodes;
+    return (
+      <>
+        {textNodes}
+        {reactionNodes}
+      </>
+    );
   };
 
   return renderSvgPageTextsPreview;

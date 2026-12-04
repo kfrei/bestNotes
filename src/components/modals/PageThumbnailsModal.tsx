@@ -29,7 +29,8 @@ export interface PageThumbnailsModalProps {
   renderSvgPageTextsPreview: (
     texts: TextObject[] | undefined,
     pW: number,
-    pH: number
+    pH: number,
+    atomSims?: NotePage['atomSims']
   ) => React.ReactNode;
 }
 
@@ -317,7 +318,8 @@ const PageThumbnailsModalInner: React.FC<PageThumbnailsModalProps> = ({
                 (pObj.strokes?.length || 0) > 0 ||
                 (pObj.images?.length || 0) > 0 ||
                 (pObj.texts?.length || 0) > 0 ||
-                (pObj.heatSims?.length || 0) > 0;
+                (pObj.heatSims?.length || 0) > 0 ||
+                Boolean(pObj.atomSims?.some((s) => s.showReactionEquation));
 
               const isDraggingThis = dragState?.fromIdx === pIdx;
               const isDropTarget =
@@ -489,7 +491,7 @@ const PageThumbnailsModalInner: React.FC<PageThumbnailsModalProps> = ({
                             />
                           );
                         })}
-                        {renderSvgPageTextsPreview(pObj.texts, pW, pH)}
+                        {renderSvgPageTextsPreview(pObj.texts, pW, pH, pObj.atomSims)}
                       </svg>
                     )}
 
