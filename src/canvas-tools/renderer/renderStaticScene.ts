@@ -68,6 +68,7 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
     selectedImageId,
     selectedImageIds,
     selectedLassoTextIds,
+    selectedReactionSimIds = [],
     selectedStrokeIds,
     selectionTransformRef,
     setNotebooks,
@@ -105,6 +106,7 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
           Boolean(selectedImageId) ||
           selectedImageIds.length > 0 ||
           selectedLassoTextIds.length > 0 ||
+          selectedReactionSimIds.length > 0 ||
           Boolean(activeNodeStrokeId) ||
           Boolean(activeAngleEditor && activeAngleEditor.pageId === pageObj.id) ||
           Boolean(pageObj.angleMarks?.length) ||
@@ -119,7 +121,8 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
             selectedStrokeIds.length > 0 ||
             Boolean(selectedImageId) ||
             selectedImageIds.length > 0 ||
-            selectedLassoTextIds.length > 0
+            selectedLassoTextIds.length > 0 ||
+            selectedReactionSimIds.length > 0
               ? getSelectionBounds()
               : null;
           const sbSig = sb
@@ -131,7 +134,7 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
             isShapeTool ? 1 : 0
           }|${activeNodeStrokeId || ''}|${selectedStrokeIds.join(',')}|${
             selectedImageId || ''
-          }|${selectedImageIds.join(',')}|${selectedLassoTextIds.join(',')}|${
+          }|${selectedImageIds.join(',')}|${selectedLassoTextIds.join(',')}|${selectedReactionSimIds.join(',')}|${
             isMoveOnlyLassoSelection ? 1 : 0
           }|${sbSig}|${isSimulating ? 1 : 0}|${isSpringSimulating ? 1 : 0}|${
             springSettleAnim ? springSettleAnim.simId : ''

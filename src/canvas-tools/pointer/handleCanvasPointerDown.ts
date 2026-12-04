@@ -153,6 +153,7 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
     selectedImageIds,
     selectedLassoTextIds,
     selectedReactionSimIdRef,
+    selectedReactionSimIdsRef,
     selectedStrokeIds,
     selectedTextId,
     selectionTransformRef,
@@ -176,6 +177,7 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
     setSelectedImageIds,
     setSelectedLassoTextIds,
     setSelectedReactionSimId,
+    setSelectedReactionSimIds,
     setSelectedSpringGraphKey,
     setSelectedStrokeIds,
     setSelectedTextId,
@@ -763,14 +765,16 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
     }
 
     // 0a-atoms. Interactive Atom Simulation Canvas Buttons, Reaction Card Selection/Resize/Drag, Valence Electrons & Nuclei:
+    const hasUnifiedMultiReactionSel = (selectedReactionSimIdsRef?.current?.length || 0) > 0;
     const hasReactionOverlayCard = (atomOverlayHitRef.current?.reactionCards?.length || 0) > 0;
     const allowReactionInteraction =
-      (showSimulationPanel && simActiveCategory === 'atoms') ||
-      isLivePdfMode ||
-      (hasReactionOverlayCard &&
-        (effectiveTool === 'lasso' ||
-          effectiveTool === 'text' ||
-          Boolean(selectedReactionSimIdRef.current)));
+      !hasUnifiedMultiReactionSel &&
+      ((showSimulationPanel && simActiveCategory === 'atoms') ||
+        isLivePdfMode ||
+        (hasReactionOverlayCard &&
+          (effectiveTool === 'lasso' ||
+            effectiveTool === 'text' ||
+            Boolean(selectedReactionSimIdRef.current))));
     if (
       atomOverlayHitRef.current &&
       allowReactionInteraction &&
@@ -3478,6 +3482,10 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
       // Start Lasso trajectory so the Lasso ALWAYS follows the Apple Pencil 1:1 at 0ms (even over an unselected image or shape!).
       // If the user simply taps (< 16px path length), finalizeLassoSelection will select the tapped shape or image on pointerUp!
       e.preventDefault();
+      if (!isAdditiveSelect && selectedReactionSimIdsRef?.current?.length) {
+        selectedReactionSimIdsRef.current = [];
+        setSelectedReactionSimIds?.([]);
+      }
       lassoAdditiveRef.current = isAdditiveSelect;
       selectionTransformRef.current = null;
       isDraggingSelectionRef.current = null;

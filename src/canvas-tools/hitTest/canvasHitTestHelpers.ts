@@ -321,15 +321,22 @@ export interface createGetSelectionBoundsCtx {
 export function createGetSelectionBounds(fnCtx: createGetSelectionBoundsCtx) {
   const {
     activePage,
+    atomOverlayHitRef,
     getStrokeSamplePoints,
     getTextVisualBounds,
     selectedImageId,
     selectedImageIds,
     selectedLassoTextIds,
+    selectedReactionSimIds = [],
+    selectedReactionSimIdsRef,
     selectedStrokeIds
   } = fnCtx;
 
   const getSelectionBounds = () => {
+    const effReactionIds: string[] =
+      selectedReactionSimIdsRef?.current?.length > 0
+        ? selectedReactionSimIdsRef.current
+        : selectedReactionSimIds;
     const effectiveImgIds =
       selectedImageIds.length > 0 ? selectedImageIds : selectedImageId ? [selectedImageId] : [];
     const selStrokesForGrp = activePage.strokes.filter((s) => selectedStrokeIds.includes(s.id));
@@ -345,8 +352,12 @@ export function createGetSelectionBounds(fnCtx: createGetSelectionBoundsCtx) {
       (t) => selectedLassoTextIds.includes(t.id) || (t.groupId && selAllGrpIds.has(t.groupId))
     );
 
-    // 0. Unified Selection containing standalone or grouped Text/Math boxes + Strokes/Diagrams/Images (or multiple Text/Math boxes)
-    if (selectedLassoTextIds.length > 0 || selTexts.some((t) => !t.groupId?.startsWith('math-graph-grp-'))) {
+    // 0. Unified Selection containing standalone or grouped Text/Math boxes + Strokes/Diagrams/Images + Chemical Reaction Cards
+    if (
+      effReactionIds.length > 0 ||
+      selectedLassoTextIds.length > 0 ||
+      selTexts.some((t) => !t.groupId?.startsWith('math-graph-grp-'))
+    ) {
       const selImgs = selImgsForGrp;
       const selStrokes = selStrokesForGrp;
       let minX = Infinity,
@@ -374,6 +385,16 @@ export function createGetSelectionBounds(fnCtx: createGetSelectionBoundsCtx) {
         if (tb.minY < minY) minY = tb.minY;
         if (tb.maxX > maxX) maxX = tb.maxX;
         if (tb.maxY > maxY) maxY = tb.maxY;
+      }
+      if (effReactionIds.length > 0) {
+        const cards = atomOverlayHitRef?.current?.reactionCards || [];
+        for (const rc of cards) {
+          if (!effReactionIds.includes(rc.simId)) continue;
+          if (rc.x1 < minX) minX = rc.x1;
+          if (rc.y1 < minY) minY = rc.y1;
+          if (rc.x2 > maxX) maxX = rc.x2;
+          if (rc.y2 > maxY) maxY = rc.y2;
+        }
       }
       if (minX < Infinity) {
         const cx = (minX + maxX) / 2;
