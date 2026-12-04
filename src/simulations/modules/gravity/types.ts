@@ -55,6 +55,57 @@ export interface GravityBodyState {
   v0ArrowStrokeId?: string;
 }
 
+export type GravityGraphKey = 'xt' | 'ut' | 'ku';
+
+export interface GravityGraphItemConfig {
+  visible: boolean;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  customMoved?: boolean;
+}
+
+export interface GravityGraphsConfig {
+  xt: GravityGraphItemConfig;
+  ut: GravityGraphItemConfig;
+  ku: GravityGraphItemConfig;
+}
+
+export interface GravityGraphSample {
+  t: number;
+  x: number;    // displacement in meters (m)
+  u: number;    // signed velocity in m/s
+  k: number;    // kinetic energy K in Joules (J)
+  uPot: number; // potential energy U in Joules (J)
+}
+
+export interface GravityGraphHitBox {
+  key: GravityGraphKey;
+  x: number;
+  y: number;
+  origX: number;
+  origY: number;
+  width: number;
+  height: number;
+}
+
+export interface GravityGraphResizeHandle {
+  key: GravityGraphKey;
+  mode: 'width' | 'height';
+  x: number;
+  y: number;
+  axisLeftX: number;
+  axisRefY: number; // axisMidY for x-t / u-t, axisBaseY for K,U-t
+  gx: number;
+  customMoved: boolean;
+}
+
+export interface GravityOverlayHitData {
+  graphBoxes: GravityGraphHitBox[];
+  graphResizeHandles: GravityGraphResizeHandle[];
+}
+
 export interface GravityLabConfig {
   gravity: number; // m/s^2 (0 = space, 1.6 = Moon, 9.8 = Earth, 24.8 = Jupiter)
   restitution: number; // 0 = plastic stop, 0.78 = damped bounce, 1.0 = elastic
@@ -72,6 +123,7 @@ export interface GravityLabConfig {
   showVectors: boolean; // Legacy alias kept for compatibility
   showTrail: boolean;
   showEnergy: boolean;
+  graphs: GravityGraphsConfig;
 }
 
 export const DEFAULT_GRAVITY_CONFIG: GravityLabConfig = {
@@ -91,6 +143,11 @@ export const DEFAULT_GRAVITY_CONFIG: GravityLabConfig = {
   showVectors: false,
   showTrail: true,
   showEnergy: true,
+  graphs: {
+    xt: { visible: false },
+    ut: { visible: false },
+    ku: { visible: false },
+  },
 };
 
 export interface GravityEnergyStats {

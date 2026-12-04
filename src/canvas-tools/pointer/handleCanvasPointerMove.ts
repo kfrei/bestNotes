@@ -65,6 +65,8 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
     draggingAngleArmRef,
     draggingAtomHandleRef,
     draggingForceHandleRef,
+    draggingGravityGraphRef,
+    draggingGravityGraphResizeRef,
     draggingNodeIdx,
     draggingProposalCornerRef,
     draggingSpringAmpHandleRef,
@@ -102,6 +104,8 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
     getValidSpringSims,
     getWeightChainIds,
     getWeightChainRootId,
+    gravityConfigRef,
+    setGravityConfig,
     heatSim,
     heatStopwatchRunning,
     holdAnchorPtRef,
@@ -1477,30 +1481,88 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
       const dragG = draggingSpringGraphRef.current;
       const pW = getPageLogicalWidth(activePage);
       const pH = getPageLogicalHeight(activePage);
-      const nextX = Math.round(
-        Math.max(8, Math.min(pW - 220, dragG.origBoxX + (latestPt.x - dragG.startX)))
-      );
-      const nextY = Math.round(
-        Math.max(8, Math.min(pH - 120, dragG.origBoxY + (latestPt.y - dragG.startY)))
-      );
+      const dx = latestPt.x - dragG.startX;
+      const dy = latestPt.y - dragG.startY;
+      const itemsToMove =
+        dragG.multiItems && dragG.multiItems.length > 0
+          ? dragG.multiItems
+          : [{ graphKey: dragG.graphKey, origBoxX: dragG.origBoxX, origBoxY: dragG.origBoxY }];
       updateActiveSpringSimConfig(
-        (sim: any) =>
-          sim.id !== dragG.simId
-            ? sim
-            : {
-                ...sim,
-                graphs: {
-                  ...sim.graphs,
-                  [dragG.graphKey]: {
-                    ...(sim.graphs[dragG.graphKey] || { visible: true }),
-                    x: nextX,
-                    y: nextY,
-                    customMoved: true,
-                  },
-                },
-              },
+        (sim: any) => {
+          if (sim.id !== dragG.simId) return sim;
+          const nextGraphs = { ...sim.graphs };
+          for (const it of itemsToMove) {
+            const nextX = Math.round(Math.max(8, Math.min(pW - 140, it.origBoxX + dx)));
+            const nextY = Math.round(Math.max(8, Math.min(pH - 90, it.origBoxY + dy)));
+            nextGraphs[it.graphKey] = {
+              ...(nextGraphs[it.graphKey] || { visible: true }),
+              x: nextX,
+              y: nextY,
+              customMoved: true,
+            };
+          }
+          return {
+            ...sim,
+            graphs: nextGraphs,
+          };
+        },
         false
       );
+      wakeSimCanvas?.();
+      return;
+    }
+
+    if (draggingGravityGraphResizeRef?.current && setGravityConfig && gravityConfigRef) {
+      const rz = draggingGravityGraphResizeRef.current;
+      const pW = getPageLogicalWidth(activePage);
+      const nextGraphs = { ...gravityConfigRef.current.graphs };
+      if (rz.mode === 'width') {
+        const nextW = Math.round(
+          Math.max(160, Math.min(pW - rz.gx - 20, latestPt.x - rz.gx + 8))
+        );
+        for (const k of rz.stackedKeys) {
+          nextGraphs[k] = { ...(nextGraphs[k] || { visible: true }), width: nextW };
+        }
+      } else {
+        const isPosOnly = rz.graphKey === 'ku';
+        const rawHalf = isPosOnly
+          ? Math.abs(rz.axisRefY - latestPt.y) / 2
+          : Math.abs(latestPt.y - rz.axisRefY);
+        const nextH = Math.round(Math.max(26, Math.min(140, rawHalf)));
+        for (const k of rz.stackedKeys) {
+          nextGraphs[k] = { ...(nextGraphs[k] || { visible: true }), height: nextH };
+        }
+      }
+      gravityConfigRef.current = { ...gravityConfigRef.current, graphs: nextGraphs };
+      setGravityConfig((c: any) => ({ ...c, graphs: nextGraphs }));
+      renderStaticSceneRef.current();
+      return;
+    }
+
+    if (draggingGravityGraphRef?.current && setGravityConfig && gravityConfigRef) {
+      const dragG = draggingGravityGraphRef.current;
+      const pW = getPageLogicalWidth(activePage);
+      const pH = getPageLogicalHeight(activePage);
+      const dx = latestPt.x - dragG.startX;
+      const dy = latestPt.y - dragG.startY;
+      const itemsToMove =
+        dragG.multiItems && dragG.multiItems.length > 0
+          ? dragG.multiItems
+          : [{ graphKey: dragG.graphKey, origBoxX: dragG.origBoxX, origBoxY: dragG.origBoxY }];
+      const nextGraphs = { ...gravityConfigRef.current.graphs };
+      for (const it of itemsToMove) {
+        const nextX = Math.round(Math.max(8, Math.min(pW - 140, it.origBoxX + dx)));
+        const nextY = Math.round(Math.max(8, Math.min(pH - 90, it.origBoxY + dy)));
+        nextGraphs[it.graphKey] = {
+          ...(nextGraphs[it.graphKey] || { visible: true }),
+          x: nextX,
+          y: nextY,
+          customMoved: true,
+        };
+      }
+      gravityConfigRef.current = { ...gravityConfigRef.current, graphs: nextGraphs };
+      setGravityConfig((c: any) => ({ ...c, graphs: nextGraphs }));
+      renderStaticSceneRef.current();
       return;
     }
 

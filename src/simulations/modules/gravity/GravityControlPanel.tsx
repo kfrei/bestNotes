@@ -412,6 +412,68 @@ export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
         </div>
       )}
 
+      {/* Transparent On-Canvas Graphs (x-t, u-t, K & U - t) */}
+      <div className="space-y-1.5 p-2.5 rounded-lg bg-white/55 border border-[#e3ddd2]">
+        <div className="text-[10px] font-bold text-[#64748b] uppercase">Διαγραμματα</div>
+        <div className="flex items-center justify-between gap-2 text-[11px]">
+          <label className="flex items-center gap-1 font-semibold cursor-pointer whitespace-nowrap">
+            <input
+              type="checkbox"
+              checked={Boolean(config.graphs?.xt?.visible)}
+              onChange={(e) =>
+                setConfig((c) => ({
+                  ...c,
+                  graphs: {
+                    ...c.graphs,
+                    xt: { ...(c.graphs?.xt || { visible: false }), visible: e.target.checked },
+                  },
+                }))
+              }
+              className="accent-[#92400e] rounded"
+            />
+            <span className="text-[#92400e] italic font-serif font-bold">x - t</span>
+          </label>
+          <label className="flex items-center gap-1 font-semibold cursor-pointer whitespace-nowrap">
+            <input
+              type="checkbox"
+              checked={Boolean(config.graphs?.ut?.visible)}
+              onChange={(e) =>
+                setConfig((c) => ({
+                  ...c,
+                  graphs: {
+                    ...c.graphs,
+                    ut: { ...(c.graphs?.ut || { visible: false }), visible: e.target.checked },
+                  },
+                }))
+              }
+              className="accent-[#9333ea] rounded"
+            />
+            <span className="text-[#9333ea] italic font-serif font-bold">u - t</span>
+          </label>
+          <label className="flex items-center gap-1 font-semibold cursor-pointer whitespace-nowrap">
+            <input
+              type="checkbox"
+              checked={Boolean(config.graphs?.ku?.visible)}
+              onChange={(e) =>
+                setConfig((c) => ({
+                  ...c,
+                  graphs: {
+                    ...c.graphs,
+                    ku: { ...(c.graphs?.ku || { visible: false }), visible: e.target.checked },
+                  },
+                }))
+              }
+              className="accent-[#2563eb] rounded"
+            />
+            <span className="font-bold">
+              <span className="text-[#2563eb]">K</span>,{' '}
+              <span className="text-[#059669]">U</span>{' '}
+              <span className="text-[#2c3e50] italic font-serif">- t</span>
+            </span>
+          </label>
+        </div>
+      </div>
+
       {/* Vector Overlay Checkboxes (all unchecked by default; Forces <-> Net Force mutually exclusive!) + Trail */}
       <div className="space-y-1.5 p-2.5 rounded-lg bg-white/55 border border-[#e3ddd2]">
         <div className="text-[10px] font-bold text-[#64748b] uppercase">Διανύσματα</div>

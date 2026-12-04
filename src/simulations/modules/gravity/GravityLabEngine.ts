@@ -9,3 +9,4 @@ export { GRAVITY_PX_PER_M, getStrokeBounds, sampleStrokeToSegments } from './gra
 export { buildGravitySceneFromStrokes } from './gravitySceneBuilder';
 export { stepGravityScene, computeGravityEnergyStats } from './gravityPhysicsStep';
 export { renderGravityOverlay } from './gravityRenderer';
+export { renderGravityGraphsOverlay, sampleGravityGraphPoint } from './gravityGraphsRenderer';

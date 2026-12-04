@@ -202,6 +202,9 @@ import {
   type GravityBodyState,
   type GravityEnergyStats,
   type GravityLabConfig,
+  type GravityGraphKey,
+  type GravityGraphSample,
+  type GravityOverlayHitData,
   type GravitySegment,
 } from './simulations/modules/gravity/types';
 import {
@@ -1032,6 +1035,26 @@ export default function App() {
   const gravityV0FlashArrowIdsRef = useRef<Set<string>>(new Set());
   const gravityV0FlashRafRef = useRef<number>(0);
   const gravityHiddenStrokeIdsRef = useRef<Set<string>>(new Set());
+  const gravityGraphSamplesRef = useRef<GravityGraphSample[]>([]);
+  const gravityElapsedSecRef = useRef<number>(0);
+  const gravityOverlayHitRef = useRef<GravityOverlayHitData | null>(null);
+  const [selectedGravityGraphKeys, setSelectedGravityGraphKeys] = useState<GravityGraphKey[]>([]);
+  const draggingGravityGraphRef = useRef<{
+    graphKey: GravityGraphKey;
+    startX: number;
+    startY: number;
+    origBoxX: number;
+    origBoxY: number;
+    multiItems?: { graphKey: GravityGraphKey; origBoxX: number; origBoxY: number }[];
+  } | null>(null);
+  const draggingGravityGraphResizeRef = useRef<{
+    graphKey: GravityGraphKey;
+    mode: 'width' | 'height';
+    axisLeftX: number;
+    axisRefY: number;
+    gx: number;
+    stackedKeys: GravityGraphKey[];
+  } | null>(null);
   const [gravityBodiesUi, setGravityBodiesUi] = useState<GravityBodyState[]>([]);
   const [gravitySegmentCount, setGravitySegmentCount] = useState<number>(0);
   const [gravityEnergyStats, setGravityEnergyStats] = useState<GravityEnergyStats>({
@@ -1208,9 +1231,17 @@ export default function App() {
     oscUy: number;
     currentDisplacementPx: number;
   } | null>(null);
-  const [selectedSpringGraphKey, setSelectedSpringGraphKey] = useState<
-    'xt' | 'vt' | 'at' | 'hooke' | null
-  >(null);
+  const [selectedSpringGraphKeys, setSelectedSpringGraphKeys] = useState<
+    ('xt' | 'vt' | 'at' | 'hooke')[]
+  >([]);
+  const selectedSpringGraphKey: 'xt' | 'vt' | 'at' | 'hooke' | null =
+    selectedSpringGraphKeys[0] ?? null;
+  const setSelectedSpringGraphKey = useCallback(
+    (k: 'xt' | 'vt' | 'at' | 'hooke' | null) => {
+      setSelectedSpringGraphKeys(k ? [k] : []);
+    },
+    []
+  );
   const draggingSpringGraphRef = useRef<{
     simId: string;
     graphKey: 'xt' | 'vt' | 'at' | 'hooke';
@@ -1218,6 +1249,7 @@ export default function App() {
     startY: number;
     origBoxX: number;
     origBoxY: number;
+    multiItems?: { graphKey: 'xt' | 'vt' | 'at' | 'hooke'; origBoxX: number; origBoxY: number }[];
   } | null>(null);
   const draggingSpringGraphResizeRef = useRef<{
     simId: string;
@@ -4650,7 +4682,7 @@ export default function App() {
   // OR directly on any shape, group, stroke, image, simulation control, or text box on the page!
   const isClientPointOnSelectableOrLasso = useCallback(
     (...args: Parameters<ReturnType<typeof createIsClientPointOnSelectableOrLasso>>) =>
-      createIsClientPointOnSelectableOrLasso({ activeCanvasMapRef, activeCanvasRef, activeNodeStrokeId, activeNotebook, activePage, activeTool, atomOverlayHitRef, autoSwitchHitRef, autoSwitchHitsRef, circuitProposal, editingTextId, findSelectableObjectAtPagePoint, forceOverlayHitRef, heatSim, hitTestWaveAxesGuideHandle, isClientPointInLassoSelection, isClientPointOnTextElementGlyphs, isLivePdfMode, isPagePointOnTextGlyphs, isPointNearStroke, isSimulating, isSpringSimulating, lastCreatedShapeIdsRef, livePdfSimButtonsRef, proposalOverlayHitRef, resolveWaveAxesDiagram, selectedStrokeIds, selectedTextId, showSimulationPanel, simActiveCategory, springOverlayHitRef, CANVAS_DPR })(...args),
+      createIsClientPointOnSelectableOrLasso({ activeCanvasMapRef, activeCanvasRef, activeNodeStrokeId, activeNotebook, activePage, activeTool, atomOverlayHitRef, autoSwitchHitRef, autoSwitchHitsRef, circuitProposal, editingTextId, findSelectableObjectAtPagePoint, forceOverlayHitRef, gravityOverlayHitRef, heatSim, hitTestWaveAxesGuideHandle, isClientPointInLassoSelection, isClientPointOnTextElementGlyphs, isLivePdfMode, isPagePointOnTextGlyphs, isPointNearStroke, isSimulating, isSpringSimulating, lastCreatedShapeIdsRef, livePdfSimButtonsRef, proposalOverlayHitRef, resolveWaveAxesDiagram, selectedStrokeIds, selectedTextId, showSimulationPanel, simActiveCategory, springOverlayHitRef, CANVAS_DPR })(...args),
     [
       isClientPointInLassoSelection,
       activeTool,
@@ -4760,6 +4792,11 @@ export default function App() {
       getValidFreehandKeyNodeIndices,
       gravityBodiesRef,
       gravityConfigRef,
+      gravityGraphSamplesRef,
+      gravityOverlayHitRef,
+      draggingGravityGraphRef,
+      draggingGravityGraphResizeRef,
+      selectedGravityGraphKeys,
       gravityOffsetsRef,
       gravityV0FlashIntensityRef,
       heatSim,
@@ -4920,6 +4957,8 @@ export default function App() {
     gravitySegmentsRef.current = [];
     gravityOffsetsRef.current.clear();
     gravityHiddenStrokeIdsRef.current.clear();
+    gravityGraphSamplesRef.current = [];
+    gravityElapsedSecRef.current = 0;
     setGravityBodiesUi([]);
     setGravitySegmentCount(0);
     setGravityEnergyStats({
@@ -4943,6 +4982,8 @@ export default function App() {
   const resetGravityScene = useCallback(() => {
     setIsGravityRunning(false);
     gravityOffsetsRef.current.clear();
+    gravityGraphSamplesRef.current = [];
+    gravityElapsedSecRef.current = 0;
     for (const b of gravityBodiesRef.current) {
       b.cx = b.initCx;
       b.cy = b.initCy;
@@ -5032,17 +5073,22 @@ export default function App() {
     buildGravityFromIds(gravityBoundStrokeIdsRef.current, undefined, gravityBoundImageIdsRef.current);
   }, [activePage.strokes, activePage.images, showSimulationPanel, simActiveCategory, isGravityRunning, buildGravityFromIds]);
 
-  // Repaint paused Gravity overlay immediately when toggling vector checkboxes (Ταχύτητα / Δυνάμεις / ΣF / Ίχνος)
+  // Repaint paused Gravity overlay & transparent graphs immediately when toggling checkboxes or selecting graphs
   useEffect(() => {
-    if (
-      showSimulationPanel &&
-      simActiveCategory === 'gravity' &&
-      !isGravityRunning &&
-      (gravityBoundStrokeIdsRef.current.length > 0 || gravityBoundImageIdsRef.current.length > 0)
-    ) {
-      renderStaticSceneRef.current();
+    if (!isGravityRunning) {
+      const g = gravityConfig.graphs;
+      const hasGraphs = Boolean(g?.xt?.visible || g?.ut?.visible || g?.ku?.visible);
+      if (
+        hasGraphs ||
+        selectedGravityGraphKeys.length > 0 ||
+        (showSimulationPanel &&
+          simActiveCategory === 'gravity' &&
+          (gravityBoundStrokeIdsRef.current.length > 0 || gravityBoundImageIdsRef.current.length > 0))
+      ) {
+        renderStaticSceneRef.current();
+      }
     }
-  }, [gravityConfig, showSimulationPanel, simActiveCategory, isGravityRunning]);
+  }, [gravityConfig, selectedGravityGraphKeys, showSimulationPanel, simActiveCategory, isGravityRunning]);
 
   // Clean up Gravity offsets when switching away from Gravity tab, closing panel, or changing page
   useEffect(() => {
@@ -5057,8 +5103,17 @@ export default function App() {
     }
   }, [showSimulationPanel, simActiveCategory, activePage.id]);
 
+  // Clear Gravity graphs & samples when switching pages so graphs don't leak across pages
+  useEffect(() => {
+    gravityGraphSamplesRef.current = [];
+    gravityElapsedSecRef.current = 0;
+    gravityOverlayHitRef.current = null;
+    setSelectedGravityGraphKeys([]);
+    setSelectedSpringGraphKeys([]);
+  }, [activePage.id]);
+
   // Strictly-gated 60/120fps Gravity Physics RAF Loop (0 RAF when paused or panel closed!)
-  useEffect(() => runAppEffect_18({ activeNotebookLiveRef, activePageIndexLiveRef, gravityBodiesRef, gravityConfigRef, gravityHiddenStrokeIdsRef, gravityOffsetsRef, gravitySegmentsRef, isGravityRunning, liveTvSenderRef, renderStaticSceneRef, setGravityEnergyStats, setIsGravityRunning, showSimulationPanel, simActiveCategory }), [isGravityRunning, showSimulationPanel, simActiveCategory]);
+  useEffect(() => runAppEffect_18({ activeNotebookLiveRef, activePageIndexLiveRef, gravityBodiesRef, gravityConfigRef, gravityElapsedSecRef, gravityGraphSamplesRef, gravityHiddenStrokeIdsRef, gravityOffsetsRef, gravitySegmentsRef, isGravityRunning, liveTvSenderRef, renderStaticSceneRef, setGravityEnergyStats, setIsGravityRunning, showSimulationPanel, simActiveCategory }), [isGravityRunning, showSimulationPanel, simActiveCategory]);
   const eraserUndoRecordedRef = useRef<boolean>(false);
   const commitLiveEraserStateIfNeeded = useCallback(() => {
     if (eraserRenderRafRef.current !== null) {
@@ -5933,7 +5988,7 @@ export default function App() {
   useEffect(() => runAppEffect_21({ applyTextDragMove, draggingTextRef, finishTextDrag, lastProgrammaticSelectionTimeRef, pendingCaretSelectionRef, pinchStateRef, textSmartAlignBridgeRef }), [applyTextDragMove, finishTextDrag]);
 
   // 120Hz 2-FINGER PINCH-TO-ZOOM & PAN + 1-FINGER OUTSIDE-PAGE SCROLL + WORD-STYLE CONTINUOUS MULTI-PAGE SCROLL
-  useEffect(() => runCanvasTouchAndWheelEffect({ activeCanvasRef, activeCtxRef, activeNodeStrokeId, activePage, activePointerIdRef, activePointerTypeRef, activeTool, applyPaperTransformDirect, applyTextDragMove, cancelScrollMomentum, canvasRectRef, checkPullToAddPageHold, commitLiveEraserStateIfNeeded, currentStrokePtsRef, draggingAtomHandleRef, draggingForceHandleRef, draggingNodeIdx, draggingProposalCornerRef, draggingSpringAmpHandleRef, draggingSpringGraphRef, draggingSpringGraphResizeRef, draggingSpringMassRef, draggingTextRef, editingTextId, fingerEmptyTapTrackRef, handleRedo, handleUndo, holdTimerRef, isClientPointOnSelectableOrLasso, isDraggingSelectionRef, isDrawingRef, isLivePdfMode, isMultiPageSpreadEnabledRef, lassoPolygonRef, lastFingerEmptyTapRef, lastNonEraserToolRef, lastPenActivityTimeRef, navigateAppHistory, outsidePanDragRef, panRef, paperTransformElRef, pencilOnlyMode, pinchStateRef, releaseActiveTextBox, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedReactionSimIdRef, selectedReactionSimIdsRef, selectedSpringGraphKey, selectedStrokeIds, selectedTextId, selectionTransformRef, setActiveNodeStrokeId, setActiveTool, setImageCropMode, setPan, setSelectedImageId, setSelectedImageIds, setSelectedLassoTextIds, setSelectedReactionSimId, setSelectedReactionSimIds, setSelectedSpringGraphKey, setSelectedStrokeIds, setSqueezePalettePos, setZoom, showToast, snappedCurrentStrokeRef, startScrollMomentum, stopPullToAddPageHold, syncActivePageFromPanY, triggerPageControlsVisibility, updateActivePage, viewMode, workspaceRef, zoomRef, CANVAS_DPR }), [
+  useEffect(() => runCanvasTouchAndWheelEffect({ activeCanvasRef, activeCtxRef, activeNodeStrokeId, activePage, activePointerIdRef, activePointerTypeRef, activeTool, applyPaperTransformDirect, applyTextDragMove, cancelScrollMomentum, canvasRectRef, checkPullToAddPageHold, commitLiveEraserStateIfNeeded, currentStrokePtsRef, draggingAtomHandleRef, draggingForceHandleRef, draggingGravityGraphRef, draggingGravityGraphResizeRef, draggingNodeIdx, draggingProposalCornerRef, draggingSpringAmpHandleRef, draggingSpringGraphRef, draggingSpringGraphResizeRef, draggingSpringMassRef, draggingTextRef, editingTextId, fingerEmptyTapTrackRef, handleRedo, handleUndo, holdTimerRef, isClientPointOnSelectableOrLasso, isDraggingSelectionRef, isDrawingRef, isLivePdfMode, isMultiPageSpreadEnabledRef, lassoPolygonRef, lastFingerEmptyTapRef, lastNonEraserToolRef, lastPenActivityTimeRef, navigateAppHistory, outsidePanDragRef, panRef, paperTransformElRef, pencilOnlyMode, pinchStateRef, releaseActiveTextBox, selectedGravityGraphKeys, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedReactionSimIdRef, selectedReactionSimIdsRef, selectedSpringGraphKey, selectedStrokeIds, selectedTextId, selectionTransformRef, setActiveNodeStrokeId, setActiveTool, setImageCropMode, setPan, setSelectedGravityGraphKeys, setSelectedImageId, setSelectedImageIds, setSelectedLassoTextIds, setSelectedReactionSimId, setSelectedReactionSimIds, setSelectedSpringGraphKey, setSelectedStrokeIds, setSqueezePalettePos, setZoom, showToast, snappedCurrentStrokeRef, startScrollMomentum, stopPullToAddPageHold, syncActivePageFromPanY, triggerPageControlsVisibility, updateActivePage, viewMode, workspaceRef, zoomRef, CANVAS_DPR }), [
     editorEnginesReady,
     viewMode,
     isLivePdfMode,
@@ -6933,7 +6988,7 @@ export default function App() {
     springSettleAnim?.springStrokeId,
   ]);
 
-  useEffect(() => runLazySimCanvasLoopEffect(hasAnySimOverlayOnActivePage, { activeChemCorrectionRef, activeNotebook, activePageIndexLiveRef, activePageLiveForSimRef, atomOverlayHitRef, atomReactionAnim, atomReactionAnimRef, autoSwitchHitRef, autoSwitchHitsRef, buildSpringQuadCorners, circuitAlignFlashStart, circuitProposal, computeEquilibriumLengthPx, draggingAtomHandleRef, draggingForceHandleRef, draggingProposalCornerRef, draggingSpringAmpHandleRef, draggingSpringGraphRef, draggingSpringGraphResizeRef, draggingSpringMassRef, drawStrokeOnContext, editingReactionSimIdRef, evalCircuitProposalSpan, forceOverlayHitRef, forceSimAnim, forceSimAnimRef, getActiveForceSim, getActiveSpringSim, getCircuitGlowSprites, getCombinedHookeRowsForPage, getPageTopOffset, getSpringTerminalsAndWidthVec, getStrokeBounds, getValidAtomSims, getWeightChainIds, heatSimLastFrameRef, heatSimLiveRef, heatSimSpeed, heatStopwatchLiveMsRef, heatStopwatchRunning, hookeLineAnim, isForceSimAtIntegerValues, isHeatSelectTool, isLassoTool, isLivePdfMode, isNearExactInt, isSimulating, isSpringPaused, isSpringSimulating, isTvReceiverMode, lastHeatIdlePageIdRef, lastHeatIdleSigRef, lastSpringRenderedDispRef, livePdfSimButtonsRef, mathGraphHandImgObjRef, mol3DAutoYawRef, pageHeight, pageWidth, panRef, pendulumPhysRef, prevSimDirtyRectRef, proposalOverlayHitRef, recent3DMoleculesRef, selectedHookeSpringId, selectedReactionSimIdRef, selectedSpringGraphKey, setAtomReactionAnim, setCircuitAlignFlashStart, setForceSimAnim, setHookeLineAnim, setSpringPhaseShiftAnim, setSpringSettleAnim, showHeatStopwatch, showPendulumStopwatch, showSimulationPanel, simActiveCategory, simAnimOriginMsRef, simCanvasDirtyRef, simCanvasLastElRef, simCanvasRef, simCircuitSwitchClosed, simFlowDirection, simShowDarkWireTrack, simShowElectrons, simSpeedMultiplier, springOverlayHitRef, springPhaseShiftAnim, springSettleAnim, springSettleAnimRef, springSimElapsedRef, springSimLastFrameTimeRef, syncRulerPointerDomReadout, triggerForceSimStep, viewMode, wakeSimCanvasImplRef, workspaceRef, zoomRef, CANVAS_DPR }), [
+  useEffect(() => runLazySimCanvasLoopEffect(hasAnySimOverlayOnActivePage, { activeChemCorrectionRef, activeNotebook, activePageIndexLiveRef, activePageLiveForSimRef, atomOverlayHitRef, atomReactionAnim, atomReactionAnimRef, autoSwitchHitRef, autoSwitchHitsRef, buildSpringQuadCorners, circuitAlignFlashStart, circuitProposal, computeEquilibriumLengthPx, draggingAtomHandleRef, draggingForceHandleRef, draggingProposalCornerRef, draggingSpringAmpHandleRef, draggingSpringGraphRef, draggingSpringGraphResizeRef, draggingSpringMassRef, drawStrokeOnContext, editingReactionSimIdRef, evalCircuitProposalSpan, forceOverlayHitRef, forceSimAnim, forceSimAnimRef, getActiveForceSim, getActiveSpringSim, getCircuitGlowSprites, getCombinedHookeRowsForPage, getPageTopOffset, getSpringTerminalsAndWidthVec, getStrokeBounds, getValidAtomSims, getWeightChainIds, heatSimLastFrameRef, heatSimLiveRef, heatSimSpeed, heatStopwatchLiveMsRef, heatStopwatchRunning, hookeLineAnim, isForceSimAtIntegerValues, isHeatSelectTool, isLassoTool, isLivePdfMode, isNearExactInt, isSimulating, isSpringPaused, isSpringSimulating, isTvReceiverMode, lastHeatIdlePageIdRef, lastHeatIdleSigRef, lastSpringRenderedDispRef, livePdfSimButtonsRef, mathGraphHandImgObjRef, mol3DAutoYawRef, pageHeight, pageWidth, panRef, pendulumPhysRef, prevSimDirtyRectRef, proposalOverlayHitRef, recent3DMoleculesRef, selectedHookeSpringId, selectedReactionSimIdRef, selectedSpringGraphKey, selectedSpringGraphKeys, setAtomReactionAnim, setCircuitAlignFlashStart, setForceSimAnim, setHookeLineAnim, setSpringPhaseShiftAnim, setSpringSettleAnim, showHeatStopwatch, showPendulumStopwatch, showSimulationPanel, simActiveCategory, simAnimOriginMsRef, simCanvasDirtyRef, simCanvasLastElRef, simCanvasRef, simCircuitSwitchClosed, simFlowDirection, simShowDarkWireTrack, simShowElectrons, simSpeedMultiplier, springOverlayHitRef, springPhaseShiftAnim, springSettleAnim, springSettleAnimRef, springSimElapsedRef, springSimLastFrameTimeRef, syncRulerPointerDomReadout, triggerForceSimStep, viewMode, wakeSimCanvasImplRef, workspaceRef, zoomRef, CANVAS_DPR }), [
     viewMode,
     hasAnySimOverlayOnActivePage,
     simRelevantStrokesSig,
@@ -6983,12 +7038,14 @@ export default function App() {
     selectedReactionSimId,
     editingReactionSimId,
     selectedSpringGraphKey,
+    selectedSpringGraphKeys,
     simCanvasMountVersion,
   ]);
 
   useEffect(() => {
     if (activeTool !== 'lasso') {
-      setSelectedSpringGraphKey(null);
+      setSelectedSpringGraphKeys([]);
+      setSelectedGravityGraphKeys([]);
     }
   }, [activeTool]);
 
@@ -7174,17 +7231,17 @@ export default function App() {
     updateActivePage, waveGuideColor, zoomRef,
   });
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>, pageIdx = activePageIndex) => createCanvasPointerDownHandler({ acceptCircuitCompletionProposal, activeAngleEditorRef, activeBezierNodeRef, activeCanvasRef, activeChemCorrectionRef, activeCtxRef, activeDeleteNodeRef, activeDrawingPageIndexRef, activeLayerId, activeNodeStrokeId, activeNotebook, activePage, activePageIndex, activePageIndexLiveRef, activePointerIdRef, activePointerTypeRef, activeTool, addNodeLongPressRef, atomOverlayHitRef, autoSwitchHitRef, autoSwitchHitsRef, cancelAddNodeLongPress, cancelCircuitCompletionProposal, cancelEndpointSnapPulse, cancelLaserTimers, cancelNodeMagnetTimer, cancelScrollMomentum, canvasRectRef, circuitProposal, clearActiveOverlay, computeHoverAddNodePoint, currentStrokePtsRef, draggingAngleArmRef, draggingAtomHandleRef, draggingForceHandleRef, draggingProposalCornerRef, draggingSpringAmpHandleRef, draggingSpringGraphRef, draggingSpringGraphResizeRef, draggingSpringMassRef, draggingTextRef, drawEraserCursorOverlay, drawInitialDot, edgeMapRef, editingTextId, endpointTapDownRef, eraseAtPoints, eraserDidModifyRef, eraserUndoRecordedRef, findNearestStrokeEndpoint, findSelectableObjectAtPagePoint, fingerEmptyTapTrackRef, focusAndPlaceCaretInTextBox, forceOverlayHitRef, forceSimAnimRef, getActiveAtomSim, getActiveForceSim, getActiveSpringSim, getCanvasPointFromNative, getEffectiveTextBold, getEffectiveTextFontFamily, getEffectiveTextShadow, getSelectionBounds, getStrokeBounds, getTextCaretAndWordAtPoint, getValidFreehandKeyNodeIndices, handleAlignSelected, handleAtomSimAction, handleForceSimAction, handleGroupSelected, handleUngroupSelected, heatSim, hitTestMathGraphHandle, hitTestWaveAxesGuideHandle, holdAnchorPtRef, hoverAddNodePreviewRef, imageCropMode, imageElementsCacheRef, insertNodeAtHoverPreview, isActivelyErasingRef, isClientPointInLassoSelection, isClientPointOnSelectableOrLasso, isClientPointOnTextElementGlyphs, isDraggingSelectionRef, isDrawingRef, isLivePdfMode, isMoveOnlyLassoSelection, isPagePointOnTextGlyphs, isPointNearStroke, isReadyMadeSimComponent, isShapeWithoutNodes, isSimulating, isSpringPaused, isSpringSimulating, knifeCutPtsRef, knifeCutTargetId, laserPageIdRef, laserStrokesRef, lassoAdditiveRef, lassoPolygonRef, lastAngleTapRef, lastChemCorrectionClickTimeRef, lastCreatedShapeIdsRef, lastEraserPtRef, lastHoldMoveTimeRef, lastPenActivityTimeRef, lastRawCanvasPtRef, lastReactionTapRef, lastTextCreatedTimeRef, lastTextTapRef, livePdfSimButtonsRef, mathGraphDragRef, outsidePanDragRef, penTapTrackRef, pencilOnlyMode, pinchStateRef, proposalOverlayHitRef, pushUndoSnapshot, releaseActiveTextBox, renderLaserOverlay, renderStaticSceneRef, resetStudentLivePdfSandbox, resolveMathGraphDiagram, resolveTextResizeHandleFromRect, resolveWaveAxesDiagram, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedReactionSimIdRef, selectedReactionSimIds, selectedReactionSimIdsRef, selectedStrokeIds, selectedTextId, selectionTransformRef, setActiveAngleEditor, setActiveChemCorrection, setActiveNodeStrokeId, setActivePageIndex, setActiveTool, setDraggingNodeIdx, setEditingCaretRange, setEditingReactionSimId, setEditingTextId, setFocusedNodeUiSynced, setForceSimAnim, setHookeLineAnim, setImageCropMode, setIsSimulating, setIsSpringPaused, setIsSpringSimulating, setSelectedHookeSpringId, setSelectedImageId, setSelectedImageIds, setSelectedLassoTextIds, setSelectedReactionSimId, setSelectedReactionSimIds, setSelectedSpringGraphKey, setSelectedStrokeIds, setSelectedTextId, setShowToolSubBar, setSimCircuitSwitchClosed, setSpringGraphClearTick, setSqueezePalettePos, setTextAlign, setTextBold, setTextFontFamily, setTextFontSize, setTextShadow, setWaveGuideColor, shapePreset, shiftKeyPressedRef, showSimulationPanel, showToast, simActiveCategory, simCircuitSwitchClosed, snappedCurrentStrokeRef, springOverlayHitRef, springSimElapsedRef, springSimLastFrameTimeRef, squeezePalettePos, staticCanvasMapRef, staticCanvasRef, stopPullToAddPageHold, strokeColor, suppressNextUndoRecordRef, textAlign, textBold, textEditUndoRecordedForIdRef, textFontFamily, textFontSize, textShadow, unhookingDragStrokeIdsRef, updateActivePage, updateActiveSpringSimConfig, wakeSimCanvas, waveGuideDragRef, zoomRef, CANVAS_DPR })(e, pageIdx);
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>, pageIdx = activePageIndex) => createCanvasPointerDownHandler({ acceptCircuitCompletionProposal, activeAngleEditorRef, activeBezierNodeRef, activeCanvasRef, activeChemCorrectionRef, activeCtxRef, activeDeleteNodeRef, activeDrawingPageIndexRef, activeLayerId, activeNodeStrokeId, activeNotebook, activePage, activePageIndex, activePageIndexLiveRef, activePointerIdRef, activePointerTypeRef, activeTool, addNodeLongPressRef, atomOverlayHitRef, autoSwitchHitRef, autoSwitchHitsRef, cancelAddNodeLongPress, cancelCircuitCompletionProposal, cancelEndpointSnapPulse, cancelLaserTimers, cancelNodeMagnetTimer, cancelScrollMomentum, canvasRectRef, circuitProposal, clearActiveOverlay, computeHoverAddNodePoint, currentStrokePtsRef, draggingAngleArmRef, draggingAtomHandleRef, draggingForceHandleRef, draggingGravityGraphRef, draggingGravityGraphResizeRef, draggingProposalCornerRef, draggingSpringAmpHandleRef, draggingSpringGraphRef, draggingSpringGraphResizeRef, draggingSpringMassRef, draggingTextRef, drawEraserCursorOverlay, drawInitialDot, edgeMapRef, editingTextId, endpointTapDownRef, eraseAtPoints, eraserDidModifyRef, eraserUndoRecordedRef, findNearestStrokeEndpoint, findSelectableObjectAtPagePoint, fingerEmptyTapTrackRef, focusAndPlaceCaretInTextBox, forceOverlayHitRef, forceSimAnimRef, getActiveAtomSim, getActiveForceSim, getActiveSpringSim, getCanvasPointFromNative, getEffectiveTextBold, getEffectiveTextFontFamily, getEffectiveTextShadow, getSelectionBounds, getStrokeBounds, gravityOverlayHitRef, getTextCaretAndWordAtPoint, getValidFreehandKeyNodeIndices, handleAlignSelected, handleAtomSimAction, handleForceSimAction, handleGroupSelected, handleUngroupSelected, heatSim, hitTestMathGraphHandle, hitTestWaveAxesGuideHandle, holdAnchorPtRef, hoverAddNodePreviewRef, imageCropMode, imageElementsCacheRef, insertNodeAtHoverPreview, isActivelyErasingRef, isClientPointInLassoSelection, isClientPointOnSelectableOrLasso, isClientPointOnTextElementGlyphs, isDraggingSelectionRef, isDrawingRef, isLivePdfMode, isMoveOnlyLassoSelection, isPagePointOnTextGlyphs, isPointNearStroke, isReadyMadeSimComponent, isShapeWithoutNodes, isSimulating, isSpringPaused, isSpringSimulating, knifeCutPtsRef, knifeCutTargetId, laserPageIdRef, laserStrokesRef, lassoAdditiveRef, lassoPolygonRef, lastAngleTapRef, lastChemCorrectionClickTimeRef, lastCreatedShapeIdsRef, lastEraserPtRef, lastHoldMoveTimeRef, lastPenActivityTimeRef, lastRawCanvasPtRef, lastReactionTapRef, lastTextCreatedTimeRef, lastTextTapRef, livePdfSimButtonsRef, mathGraphDragRef, outsidePanDragRef, penTapTrackRef, pencilOnlyMode, pinchStateRef, proposalOverlayHitRef, pushUndoSnapshot, releaseActiveTextBox, renderLaserOverlay, renderStaticSceneRef, resetStudentLivePdfSandbox, resolveMathGraphDiagram, resolveTextResizeHandleFromRect, resolveWaveAxesDiagram, selectedGravityGraphKeys, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedReactionSimIdRef, selectedReactionSimIds, selectedReactionSimIdsRef, selectedSpringGraphKeys, selectedStrokeIds, selectedTextId, selectionTransformRef, setActiveAngleEditor, setActiveChemCorrection, setActiveNodeStrokeId, setActivePageIndex, setActiveTool, setDraggingNodeIdx, setEditingCaretRange, setEditingReactionSimId, setEditingTextId, setFocusedNodeUiSynced, setForceSimAnim, setHookeLineAnim, setImageCropMode, setIsSimulating, setIsSpringPaused, setIsSpringSimulating, setSelectedGravityGraphKeys, setSelectedHookeSpringId, setSelectedImageId, setSelectedImageIds, setSelectedLassoTextIds, setSelectedReactionSimId, setSelectedReactionSimIds, setSelectedSpringGraphKey, setSelectedSpringGraphKeys, setSelectedStrokeIds, setSelectedTextId, setShowToolSubBar, setSimCircuitSwitchClosed, setSpringGraphClearTick, setSqueezePalettePos, setTextAlign, setTextBold, setTextFontFamily, setTextFontSize, setTextShadow, setWaveGuideColor, shapePreset, shiftKeyPressedRef, showSimulationPanel, showToast, simActiveCategory, simCircuitSwitchClosed, snappedCurrentStrokeRef, springOverlayHitRef, springSimElapsedRef, springSimLastFrameTimeRef, squeezePalettePos, staticCanvasMapRef, staticCanvasRef, stopPullToAddPageHold, strokeColor, suppressNextUndoRecordRef, textAlign, textBold, textEditUndoRecordedForIdRef, textFontFamily, textFontSize, textShadow, unhookingDragStrokeIdsRef, updateActivePage, updateActiveSpringSimConfig, wakeSimCanvas, waveGuideDragRef, zoomRef, CANVAS_DPR })(e, pageIdx);
 
   // Finalize Lasso Selection (called either automatically when the pencil comes close to the start point, or on pointerUp!)
-  const finalizeLassoSelection = (rawPoly: { x: number; y: number }[], eventShiftKey = false) => createFinalizeLassoSelection({ activePage, activePointerIdRef, activePointerTypeRef, atomOverlayHitRef, clearActiveOverlay, getEffectiveTextBold, getEffectiveTextFontFamily, getEffectiveTextShadow, getStrokeBounds, getStrokeSamplePoints, getTextVisualBounds, heatSim, isDrawingRef, isPagePointOnTextGlyphs, isPointInPolygon, isPointNearSegment, isPointNearStroke, lassoAdditiveRef, lassoModeRef, lassoPolygonRef, lastLassoEmptyTapPtRef, pageHeight, pageWidth, pendulumPhysRef, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedReactionSimIdRef, selectedReactionSimIds, selectedReactionSimIdsRef, selectedStrokeIds, setActiveNodeStrokeId, setEditingTextId, setSelectedImageId, setSelectedImageIds, setSelectedLassoTextIds, setSelectedReactionSimId, setSelectedReactionSimIds, setSelectedSpringGraphKey, setSelectedStrokeIds, setSelectedTextId, setShowToolSubBar, setStrokeColor, setTextAlign, setTextBold, setTextFontFamily, setTextFontSize, setTextShadow, shiftKeyPressedRef, showToast, springOverlayHitRef, updateActivePage })(rawPoly, eventShiftKey);
+  const finalizeLassoSelection = (rawPoly: { x: number; y: number }[], eventShiftKey = false) => createFinalizeLassoSelection({ activePage, activePointerIdRef, activePointerTypeRef, atomOverlayHitRef, clearActiveOverlay, getEffectiveTextBold, getEffectiveTextFontFamily, getEffectiveTextShadow, getStrokeBounds, getStrokeSamplePoints, getTextVisualBounds, gravityOverlayHitRef, heatSim, isDrawingRef, isPagePointOnTextGlyphs, isPointInPolygon, isPointNearSegment, isPointNearStroke, lassoAdditiveRef, lassoModeRef, lassoPolygonRef, lastLassoEmptyTapPtRef, pageHeight, pageWidth, pendulumPhysRef, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedReactionSimIdRef, selectedReactionSimIds, selectedReactionSimIdsRef, selectedStrokeIds, setActiveNodeStrokeId, setEditingTextId, setSelectedGravityGraphKeys, setSelectedImageId, setSelectedImageIds, setSelectedLassoTextIds, setSelectedReactionSimId, setSelectedReactionSimIds, setSelectedSpringGraphKey, setSelectedSpringGraphKeys, setSelectedStrokeIds, setSelectedTextId, setShowToolSubBar, setStrokeColor, setTextAlign, setTextBold, setTextFontFamily, setTextFontSize, setTextShadow, shiftKeyPressedRef, showToast, springOverlayHitRef, updateActivePage })(rawPoly, eventShiftKey);
 
   const wasHoveringHeatGraphRef = useRef<boolean>(false);
 
   // ULTRA-FAST POINTER MOVE: Zero React re-renders while drawing!
-  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => createCanvasPointerMoveHandler({ activeAngleEditorRef, activeBezierNodeRef, activeCanvasRef, activeCtxRef, activeDeleteNodeRef, activeDrawingPageIndexRef, activeLayerId, activeNodeStrokeId, activeNotebookLiveRef, activePage, activePageIndexLiveRef, activePointerIdRef, activePointerTypeRef, activeTool, addNodeLongPressRef, applySpringSimParametersToStrokes, applyTightLassoCropToImage, arrowEnd, attachMassToSpringAndCreateEquilibriumClone, attachPointerToSpring, attachVectorsForSynthesis, attachWeightToWeightChain, atomOverlayHitRef, buildForceArrowStroke, buildSpringQuadCorners, canDeleteStrokeNode, cancelAddNodeLongPress, cancelEndpointSnapPulse, cancelLaserTimers, cancelNodeMagnetTimer, circuitProposal, clearActiveOverlay, computeHoverAddNodePoint, computeParallelNodeSnap, currentStrokePtsRef, draggingAngleArmRef, draggingAtomHandleRef, draggingForceHandleRef, draggingNodeIdx, draggingProposalCornerRef, draggingSpringAmpHandleRef, draggingSpringGraphRef, draggingSpringGraphResizeRef, draggingSpringMassRef, draggingTextRef, drawEraserCursorOverlay, drawIncrementalSegment, drawOneToOneSnapOverlay, drawParallelSnapGuidesOverlay, drawRedNodeTrashOverlay, drawSmartAlignmentGuidesForBox, drawTwoPointSegment, edgeMapRef, endpointSnapHoverRef, endpointTapDownRef, eraseAtPoints, evalCircuitProposalSpan, fillStyle, fillTransparency, finalizeLassoSelection, findHoveredNodeOnStroke, findNearestStrokeEndpoint, getActiveForceSim, getActiveSpringSim, getCanvasPointFromNative, getEraserRadius, getReferenceSnapBoxes, getSelectionBounds, getSelectionCombinedBox, getSpringTerminalsAndWidthVec, getStrokeBounds, getValidFreehandKeyNodeIndices, getValidSpringSims, getWeightChainIds, getWeightChainRootId, heatSim, heatStopwatchRunning, holdAnchorPtRef, holdTimerRef, holdToSnapEnabled, hoverAddNodePreviewRef, imageCropMode, isDraggingSelectionRef, isDrawingRef, isLivePdfMode, isNearExactInt, isPointNearSegment, isSpringSimulating, knifeCutPtsRef, knifeCutTargetId, lassoModeRef, lassoPolygonRef, lastCreatedShapeIdsRef, lastEraserPtRef, lastHoldMoveTimeRef, lastPenActivityTimeRef, lastPenLiftTimeRef, lastRawCanvasPtRef, lineStyle, mathGraphDragRef, midpointAddNodePulseRafRef, nodeMagnetTimerRef, orientSpringWidthVec, penTapTrackRef, pencilHoverTwistRef, pendingPhysicsMagnetRef, pendulumPhysRef, pinchStateRef, renderLaserOverlay, renderLiveOverlayStroke, renderStaticSceneRef, scribbleToEraseEnabled, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedReactionSimIdsRef, selectedStrokeIds, selectionTransformRef, setActiveAngleEditor, setActiveNodeStrokeId, setCircuitProposal, setCropPolygonPts, setDraggingNodeIdx, setImageCropMode, setNodeMagnetState, setSelectedStrokeIds, setSpringSettleAnim, setSqueezePalettePos, shapePreset, showSimulationPanel, showToast, simActiveCategory, snapAndAttachSpringToSupport, snappedCurrentStrokeRef, springSettleAnimRef, springSimElapsedRef, stopMidpointAddNodePulse, strokeColor, suppressNextUndoRecordRef, symmetricBezierHandlesRef, syncAttachedPointersOnSpring, triggerEndpointSnapPulse, tryMatchManualArrowheadOnLine, unhookingDragStrokeIdsRef, updateActivePage, updateActiveSpringSimConfig, wakeSimCanvas, wasHoveringHeatGraphRef, waveGuideDragRef, withSuppressedUndo, zoomRef, CANVAS_DPR })(e);
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => createCanvasPointerMoveHandler({ activeAngleEditorRef, activeBezierNodeRef, activeCanvasRef, activeCtxRef, activeDeleteNodeRef, activeDrawingPageIndexRef, activeLayerId, activeNodeStrokeId, activeNotebookLiveRef, activePage, activePageIndexLiveRef, activePointerIdRef, activePointerTypeRef, activeTool, addNodeLongPressRef, applySpringSimParametersToStrokes, applyTightLassoCropToImage, arrowEnd, attachMassToSpringAndCreateEquilibriumClone, attachPointerToSpring, attachVectorsForSynthesis, attachWeightToWeightChain, atomOverlayHitRef, buildForceArrowStroke, buildSpringQuadCorners, canDeleteStrokeNode, cancelAddNodeLongPress, cancelEndpointSnapPulse, cancelLaserTimers, cancelNodeMagnetTimer, circuitProposal, clearActiveOverlay, computeHoverAddNodePoint, computeParallelNodeSnap, currentStrokePtsRef, draggingAngleArmRef, draggingAtomHandleRef, draggingForceHandleRef, draggingGravityGraphRef, draggingGravityGraphResizeRef, draggingNodeIdx, draggingProposalCornerRef, draggingSpringAmpHandleRef, draggingSpringGraphRef, draggingSpringGraphResizeRef, draggingSpringMassRef, draggingTextRef, drawEraserCursorOverlay, drawIncrementalSegment, drawOneToOneSnapOverlay, drawParallelSnapGuidesOverlay, drawRedNodeTrashOverlay, drawSmartAlignmentGuidesForBox, drawTwoPointSegment, edgeMapRef, endpointSnapHoverRef, endpointTapDownRef, eraseAtPoints, evalCircuitProposalSpan, fillStyle, fillTransparency, finalizeLassoSelection, findHoveredNodeOnStroke, findNearestStrokeEndpoint, getActiveForceSim, getActiveSpringSim, getCanvasPointFromNative, getEraserRadius, getReferenceSnapBoxes, getSelectionBounds, getSelectionCombinedBox, getSpringTerminalsAndWidthVec, getStrokeBounds, getValidFreehandKeyNodeIndices, getValidSpringSims, getWeightChainIds, getWeightChainRootId, gravityConfigRef, setGravityConfig, heatSim, heatStopwatchRunning, holdAnchorPtRef, holdTimerRef, holdToSnapEnabled, hoverAddNodePreviewRef, imageCropMode, isDraggingSelectionRef, isDrawingRef, isLivePdfMode, isNearExactInt, isPointNearSegment, isSpringSimulating, knifeCutPtsRef, knifeCutTargetId, lassoModeRef, lassoPolygonRef, lastCreatedShapeIdsRef, lastEraserPtRef, lastHoldMoveTimeRef, lastPenActivityTimeRef, lastPenLiftTimeRef, lastRawCanvasPtRef, lineStyle, mathGraphDragRef, midpointAddNodePulseRafRef, nodeMagnetTimerRef, orientSpringWidthVec, penTapTrackRef, pencilHoverTwistRef, pendingPhysicsMagnetRef, pendulumPhysRef, pinchStateRef, renderLaserOverlay, renderLiveOverlayStroke, renderStaticSceneRef, scribbleToEraseEnabled, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedReactionSimIdsRef, selectedStrokeIds, selectionTransformRef, setActiveAngleEditor, setActiveNodeStrokeId, setCircuitProposal, setCropPolygonPts, setDraggingNodeIdx, setImageCropMode, setNodeMagnetState, setSelectedStrokeIds, setSpringSettleAnim, setSqueezePalettePos, shapePreset, showSimulationPanel, showToast, simActiveCategory, snapAndAttachSpringToSupport, snappedCurrentStrokeRef, springSettleAnimRef, springSimElapsedRef, stopMidpointAddNodePulse, strokeColor, suppressNextUndoRecordRef, symmetricBezierHandlesRef, syncAttachedPointersOnSpring, triggerEndpointSnapPulse, tryMatchManualArrowheadOnLine, unhookingDragStrokeIdsRef, updateActivePage, updateActiveSpringSimConfig, wakeSimCanvas, wasHoveringHeatGraphRef, waveGuideDragRef, withSuppressedUndo, zoomRef, CANVAS_DPR })(e);
 
-  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => createCanvasPointerUpHandler({ activeDrawingPageIndexRef, activeLayerId, activeNotebookLiveRef, activePage, activePageIndex, activePointerIdRef, activePointerTypeRef, activeTool, applySideEdgeCropToImage, applyTightLassoCropToImage, arrowEnd, attachMassToSpringAndCreateEquilibriumClone, attachPointerToSpring, attachWeightToWeightChain, bondAtomsByElectronDrag, cancelAddNodeLongPress, cancelLaserTimers, cancelNodeMagnetTimer, clearActiveOverlay, clearGlobalLaserCanvas, commitLiveEraserStateIfNeeded, currentStrokePtsRef, doubleTapEmptyEraserEnabled, draggingAngleArmRef, draggingAtomHandleRef, draggingForceHandleRef, draggingProposalCornerRef, draggingSpringAmpHandleRef, draggingSpringGraphRef, draggingSpringGraphResizeRef, draggingSpringMassRef, drawStrokeOnContext, endpointSnapHoverRef, endpointTapDownRef, fillGradient, fillStyle, fillTransparency, finalizeLassoSelection, findSelectableObjectAtPagePoint, flushPendingSimDragCommit, focusAndPlaceCaretInTextBox, getActiveAtomSim, getNextPageZOrder, getSpringTerminalsAndWidthVec, getStrokeBounds, getTextCaretAndWordAtPoint, getValidSpringSims, getWeightChainIds, getWeightChainRootId, handleAtomSimAction, heatSim, holdAnchorPtRef, holdTimerRef, holdToSnapEnabled, imageCropMode, isDraggingSelectionRef, isDrawingRef, isLivePdfMode, isPagePointOnTextGlyphs, isPointNearStroke, isShapeWithoutNodes, isTvReceiverModeRef, knifeCutPtsRef, knifeCutTargetId, laserClearTimerRef, laserFadeRafRef, laserStrokesRef, lassoPolygonRef, lastCreatedShapeIdsRef, lastEndpointTapRef, lastEraserPtRef, lastHoldMoveTimeRef, lastNonEraserToolRef, lastPenActivityTimeRef, lastPenLiftTimeRef, lastRawCanvasPtRef, lastRealPenStrokeEndTimeRef, lastStationaryPenTapRef, lastTextTapRef, lineStyle, liveTvSenderRef, mathGraphDragRef, penSubType, penTapTrackRef, pendingPhysicsMagnetRef, pendulumPhysRef, renderLaserOverlay, renderStaticSceneRef, rulerState, scheduleCoalescedStaticRender, scribbleToEraseEnabled, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedStrokeIds, selectionTransformRef, setActiveAngleEditor, setActiveNodeStrokeId, setActiveTool, setCropPolygonPts, setDraggingNodeIdx, setImageCropMode, setKnifeCutTargetId, setNodeMagnetState, setPendulumStopwatchElapsedMs, setPendulumStopwatchRunning, setSelectedImageId, setSelectedImageIds, setSelectedLassoTextIds, setSelectedReactionSimId, setSelectedStrokeIds, setSelectedTextId, setShowToolSubBar, setSpringGraphClearTick, shapePreset, shapeSliceStyle, showPendulumStopwatch, showSimulationPanel, showToast, simActiveCategory, snappedCurrentStrokeRef, staticCanvasRef, staticPageRenderCacheRef, strokeColor, strokeWidth, suppressNextUndoRecordRef, tryMatchManualArrowheadOnLine, unhookingDragStrokeIdsRef, updateActivePage, waveGuideColor, waveGuideDragRef, withSuppressedUndo, CANVAS_DPR })(e);
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => createCanvasPointerUpHandler({ activeDrawingPageIndexRef, activeLayerId, activeNotebookLiveRef, activePage, activePageIndex, activePointerIdRef, activePointerTypeRef, activeTool, applySideEdgeCropToImage, applyTightLassoCropToImage, arrowEnd, attachMassToSpringAndCreateEquilibriumClone, attachPointerToSpring, attachWeightToWeightChain, bondAtomsByElectronDrag, cancelAddNodeLongPress, cancelLaserTimers, cancelNodeMagnetTimer, clearActiveOverlay, clearGlobalLaserCanvas, commitLiveEraserStateIfNeeded, currentStrokePtsRef, doubleTapEmptyEraserEnabled, draggingAngleArmRef, draggingAtomHandleRef, draggingForceHandleRef, draggingGravityGraphRef, draggingGravityGraphResizeRef, draggingProposalCornerRef, draggingSpringAmpHandleRef, draggingSpringGraphRef, draggingSpringGraphResizeRef, draggingSpringMassRef, drawStrokeOnContext, endpointSnapHoverRef, endpointTapDownRef, fillGradient, fillStyle, fillTransparency, finalizeLassoSelection, findSelectableObjectAtPagePoint, flushPendingSimDragCommit, focusAndPlaceCaretInTextBox, getActiveAtomSim, getNextPageZOrder, getSpringTerminalsAndWidthVec, getStrokeBounds, getTextCaretAndWordAtPoint, getValidSpringSims, getWeightChainIds, getWeightChainRootId, handleAtomSimAction, heatSim, holdAnchorPtRef, holdTimerRef, holdToSnapEnabled, imageCropMode, isDraggingSelectionRef, isDrawingRef, isLivePdfMode, isPagePointOnTextGlyphs, isPointNearStroke, isShapeWithoutNodes, isTvReceiverModeRef, knifeCutPtsRef, knifeCutTargetId, laserClearTimerRef, laserFadeRafRef, laserStrokesRef, lassoPolygonRef, lastCreatedShapeIdsRef, lastEndpointTapRef, lastEraserPtRef, lastHoldMoveTimeRef, lastNonEraserToolRef, lastPenActivityTimeRef, lastPenLiftTimeRef, lastRawCanvasPtRef, lastRealPenStrokeEndTimeRef, lastStationaryPenTapRef, lastTextTapRef, lineStyle, liveTvSenderRef, mathGraphDragRef, penSubType, penTapTrackRef, pendingPhysicsMagnetRef, pendulumPhysRef, renderLaserOverlay, renderStaticSceneRef, rulerState, scheduleCoalescedStaticRender, scribbleToEraseEnabled, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedStrokeIds, selectionTransformRef, setActiveAngleEditor, setActiveNodeStrokeId, setActiveTool, setCropPolygonPts, setDraggingNodeIdx, setImageCropMode, setKnifeCutTargetId, setNodeMagnetState, setPendulumStopwatchElapsedMs, setPendulumStopwatchRunning, setSelectedImageId, setSelectedImageIds, setSelectedLassoTextIds, setSelectedReactionSimId, setSelectedStrokeIds, setSelectedTextId, setShowToolSubBar, setSpringGraphClearTick, shapePreset, shapeSliceStyle, showPendulumStopwatch, showSimulationPanel, showToast, simActiveCategory, snappedCurrentStrokeRef, staticCanvasRef, staticPageRenderCacheRef, strokeColor, strokeWidth, suppressNextUndoRecordRef, tryMatchManualArrowheadOnLine, unhookingDragStrokeIdsRef, updateActivePage, waveGuideColor, waveGuideDragRef, withSuppressedUndo, CANVAS_DPR })(e);
 
   const handleGroupSelected = () => {
     const effectiveImgIds =
@@ -7529,6 +7586,13 @@ export default function App() {
       setSelectedReactionSimIds,
       suppressNextUndoRecordRef,
       selectedSpringGraphKey,
+      selectedSpringGraphKeys,
+      selectedGravityGraphKeys,
+      setSelectedSpringGraphKeys,
+      setSelectedGravityGraphKeys,
+      gravityOverlayHitRef,
+      gravityConfigRef,
+      setGravityConfig,
       selectedStrokeIds,
       selectedTextId,
       setActiveNodeStrokeId,

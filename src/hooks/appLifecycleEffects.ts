@@ -1857,6 +1857,8 @@ export function runAppEffect_18(fnCtx: Record<string, any> & {
     activePageIndexLiveRef,
     gravityBodiesRef,
     gravityConfigRef,
+    gravityElapsedSecRef,
+    gravityGraphSamplesRef,
     gravityHiddenStrokeIdsRef,
     gravityOffsetsRef,
     gravitySegmentsRef,
@@ -1897,6 +1899,32 @@ export function runAppEffect_18(fnCtx: Record<string, any> & {
           pW,
           pH
         );
+
+        // Record live telemetry sample for Mechanics transparent graphs (x-t, u-t, K/U-t)
+        if (gravityElapsedSecRef && gravityGraphSamplesRef) {
+          gravityElapsedSecRef.current += dtSec;
+          const samplesArr = gravityGraphSamplesRef.current;
+          const prevSample = samplesArr.length > 0 ? samplesArr[samplesArr.length - 1] : null;
+          if (!prevSample || gravityElapsedSecRef.current - prevSample.t >= 0.025) {
+            const eStats = gravityEng.computeGravityEnergyStats(
+              gravityBodiesRef.current,
+              gravitySegmentsRef.current,
+              gravityConfigRef.current,
+              pH
+            );
+            samplesArr.push(
+              gravityEng.sampleGravityGraphPoint(
+                gravityBodiesRef.current,
+                eStats.kineticJ,
+                eStats.potentialJ,
+                gravityElapsedSecRef.current
+              )
+            );
+            if (samplesArr.length > 900) {
+              samplesArr.splice(0, samplesArr.length - 900);
+            }
+          }
+        }
 
         const offsets = gravityOffsetsRef.current;
         offsets.clear();

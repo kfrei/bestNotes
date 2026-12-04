@@ -51,6 +51,8 @@ export function createCanvasPointerUpHandler(ctx: createCanvasPointerUpHandlerCt
     draggingAngleArmRef,
     draggingAtomHandleRef,
     draggingForceHandleRef,
+    draggingGravityGraphRef,
+    draggingGravityGraphResizeRef,
     draggingProposalCornerRef,
     draggingSpringAmpHandleRef,
     draggingSpringGraphRef,
@@ -462,6 +464,18 @@ export function createCanvasPointerUpHandler(ctx: createCanvasPointerUpHandlerCt
 
     if (draggingSpringGraphRef.current) {
       draggingSpringGraphRef.current = null;
+      renderStaticSceneRef.current();
+      return;
+    }
+
+    if (draggingGravityGraphResizeRef?.current) {
+      draggingGravityGraphResizeRef.current = null;
+      renderStaticSceneRef.current();
+      return;
+    }
+
+    if (draggingGravityGraphRef?.current) {
+      draggingGravityGraphRef.current = null;
       renderStaticSceneRef.current();
       return;
     }
