@@ -63,7 +63,7 @@ export const SelectionAlignDropdown: React.FC<SelectionAlignDropdownProps> = ({
         <div
           data-ui-panel="true"
           onPointerDown={(e) => e.stopPropagation()}
-          className="absolute top-full left-0 mt-1.5 z-[70] min-w-[276px] ipados-liquid-glass bg-[#fdfbf7]/92 backdrop-blur-2xl backdrop-saturate-200 border border-white/85 rounded-xl shadow-[0_14px_36px_-8px_rgba(27,42,74,0.20),inset_0_1px_0_rgba(255,255,255,0.92)] ring-1 ring-[#dfd8cb]/70 p-2 flex flex-col gap-1.5"
+          className="absolute top-full left-0 mt-1.5 z-[70] min-w-[276px] bg-[#fdfbf7]/92 backdrop-blur-2xl backdrop-saturate-180 border border-[#dfd8cb] rounded-xl shadow-[0_18px_42px_-10px_rgba(27,42,74,0.22),inset_0_1px_0_rgba(255,255,255,0.95)] ring-1 ring-white/80 p-2 flex flex-col gap-1.5"
         >
           <div className="px-1 text-[10px] font-bold uppercase tracking-wider text-[#64748b]">
             Οριζοντια Στοιχιση

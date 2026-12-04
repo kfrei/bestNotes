@@ -101,7 +101,7 @@ export const LassoOcrButtons: React.FC<LassoOcrButtonsProps> = ({
             data-ui-panel="true"
             data-popover-panel="lasso-ocr"
             onPointerDown={(e) => e.stopPropagation()}
-            className="fixed md:absolute top-full left-0 mt-1.5 z-50 w-64 ipados-liquid-glass bg-[#fdfbf7]/38 backdrop-blur-2xl backdrop-saturate-200 border border-white/85 rounded-2xl shadow-[0_16px_40px_-8px_rgba(0,0,0,0.14),0_4px_16px_-2px_rgba(0,0,0,0.05),inset_0_1px_1px_rgba(255,255,255,0.95)] ring-1 ring-black/5 p-2 flex flex-col gap-1"
+            className="fixed md:absolute top-full left-0 mt-1.5 z-50 w-64 bg-[#fdfbf7]/92 backdrop-blur-2xl backdrop-saturate-180 border border-[#dfd8cb] rounded-2xl shadow-[0_18px_42px_-10px_rgba(27,42,74,0.22),0_4px_16px_-2px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.95)] ring-1 ring-white/80 p-2 flex flex-col gap-1"
           >
             <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[#64748b]">
               Math · Μαθηματικά & Γεωμετρία
@@ -260,7 +260,7 @@ export const LassoOcrButtons: React.FC<LassoOcrButtonsProps> = ({
             data-ui-panel="true"
             data-popover-panel="lasso-ocr"
             onPointerDown={(e) => e.stopPropagation()}
-            className="fixed md:absolute top-full left-0 mt-1.5 z-50 w-64 ipados-liquid-glass bg-[#fdfbf7]/38 backdrop-blur-2xl backdrop-saturate-200 border border-white/85 rounded-2xl shadow-[0_16px_40px_-8px_rgba(0,0,0,0.14),0_4px_16px_-2px_rgba(0,0,0,0.05),inset_0_1px_1px_rgba(255,255,255,0.95)] ring-1 ring-black/5 p-2 flex flex-col gap-1"
+            className="fixed md:absolute top-full left-0 mt-1.5 z-50 w-64 bg-[#fdfbf7]/92 backdrop-blur-2xl backdrop-saturate-180 border border-[#dfd8cb] rounded-2xl shadow-[0_18px_42px_-10px_rgba(27,42,74,0.22),0_4px_16px_-2px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.95)] ring-1 ring-white/80 p-2 flex flex-col gap-1"
           >
             <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[#64748b]">
               Chem · Χημεία & Άτομα
