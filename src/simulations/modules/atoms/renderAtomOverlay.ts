@@ -571,8 +571,8 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
         // Πάνω δεξιά κοντά στην αντίδραση: διακριτικό κουμπάκι εναλλαγής [ 2D ] <-> [ 3D ]
         const modeBtnW = 28;
         const modeBtnH = 18;
-        const modeBtnX = Math.max(curX - modeBtnW + 10, cardW - modeBtnW - 2);
-        const modeBtnY = -12;
+        const modeBtnX = Math.max(12, cardW - modeBtnW - 14);
+        const modeBtnY = -20;
         const is3DMode = aSim.reactionViewMode === '3d';
         ctx.save();
         ctx.font = 'bold 10px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
