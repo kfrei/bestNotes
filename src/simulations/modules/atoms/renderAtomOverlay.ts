@@ -264,7 +264,7 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
         };
         const lhsW = measureTermGroupsWidth(lhsTermGroups);
         const rhsW = measureTermGroupsWidth(rhsTermGroups);
-        const arrowPlainW = ctx.measureText(' → ').width + 8;
+        const arrowPlainW = 46;
         const eqTotalW = lhsW + arrowPlainW + rhsW + 18;
         const cardW = Math.max(116, eqTotalW + 8);
         const cardH = 34;
@@ -553,15 +553,30 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
 
         let curX = drawInteractiveTermGroups(lhsTermGroups, 10, cardH / 2) + 4;
 
-        // Καθαρό βέλος εξίσωσης (→) χωρίς κουμπί και χωρίς να είναι clickable
+        // Καθαρό, μακρύτερο διανυσματικό βέλος χημικής αντίδρασης (⟶)
         ctx.save();
-        ctx.font = 'bold 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.strokeStyle = eqBaseColor;
         ctx.fillStyle = eqBaseColor;
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        const arrowStr = ' → ';
-        ctx.fillText(arrowStr, curX, cardH / 2);
-        curX += ctx.measureText(arrowStr).width + 4;
+        ctx.lineWidth = 1.9;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        const arrowPad = 8;
+        const arrowShaftLen = 28;
+        const ax0 = curX + arrowPad;
+        const ax1 = ax0 + arrowShaftLen;
+        const ay = cardH / 2 + 0.5;
+        ctx.beginPath();
+        ctx.moveTo(ax0, ay);
+        ctx.lineTo(ax1 - 2, ay);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(ax1 + 1, ay);
+        ctx.lineTo(ax1 - 5.5, ay - 3.8);
+        ctx.lineTo(ax1 - 4.2, ay);
+        ctx.lineTo(ax1 - 5.5, ay + 3.8);
+        ctx.closePath();
+        ctx.fill();
+        curX += arrowPad * 2 + arrowShaftLen + 2;
         ctx.restore();
 
         if (rhsTermGroups.length > 0) {
