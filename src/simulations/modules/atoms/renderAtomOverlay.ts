@@ -504,7 +504,7 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
             // Χωρίς μικρά πλαίσια γύρω από τους κόκκινους συντελεστές — κλικ πάνω τους εμφανίζει το «Διόρθωση: ...»
             let innerX = hitX + 3;
             for (const sg of grp) {
-              if (sg.wrongText) {
+              if (sg.wrongText && !/^[\s·•⋅*.,]+$/.test(sg.wrongText)) {
                 const ww = ctx.measureText(sg.wrongText).width;
                 ctx.fillStyle = '#94a3b8';
                 ctx.fillText(sg.wrongText, innerX, centerY);

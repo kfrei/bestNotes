@@ -225,8 +225,16 @@ export const ReactionCharColorEditorPopover: React.FC<ReactionCharColorEditorPop
       .trim()
       .replace(/⟶/g, '→');
 
-    // If the user didn't modify the equation text, preserve all painted element colors and close!
+    // If the user didn't modify the equation text, preserve all painted element colors,
+    // sync userRawReactionText if stale (e.g. clearing an old `2·H2O` dot), and close!
     if (cleanedInput === prevNorm) {
+      if (atomSim.userRawReactionText && atomSim.userRawReactionText.trim() !== cleanedInput) {
+        onUpdateAtomSim((prev) => ({
+          ...prev,
+          userRawReactionText: cleanedInput,
+        }));
+        onWakeSimCanvas?.();
+      }
       setOpen(false);
       return;
     }

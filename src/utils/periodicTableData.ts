@@ -1849,6 +1849,13 @@ export function validateAndCorrectChemicalEquation(
   userRawInput: string,
   savedOrAiCorrectedEq?: string
 ): ChemValidationResult {
+  // Strip harmless handwritten multiplication dots between a stoichiometric coefficient and formula (e.g. `2·H2O` -> `2H2O`)
+  // so they are never flagged as a strikethrough error (`2- H₂O`).
+  userRawInput = (userRawInput || '').replace(/(\d)\s*[·•⋅*.,]\s*(?=[A-Z(])/g, '$1');
+  if (savedOrAiCorrectedEq) {
+    savedOrAiCorrectedEq = savedOrAiCorrectedEq.replace(/(\d)\s*[·•⋅*.,]\s*(?=[A-Z(])/g, '$1');
+  }
+
   // 0. Special handling for water self-ionization / dissociation (e.g. H2O -> H+ + OH-, H₂O ⇌ H⁺ + OH⁻, 2H2O -> H3O+ + OH-)
   // so it is never misclassified as water electrolysis (2H2O -> 2H2 + O2) or broken by splitting on ionic '+' charges!
   const compactIonCheck = userRawInput
