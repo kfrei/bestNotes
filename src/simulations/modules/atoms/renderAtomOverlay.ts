@@ -26,6 +26,8 @@ export interface AtomOverlayRenderParams {
   selectedReactionSimIdRef: any;
   setAtomReactionAnim: any;
   isPageYRangeVisible: (topY: number, bottomY: number) => boolean;
+  showSimulationPanel?: boolean;
+  isLivePdfMode?: boolean;
 }
 
 export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
@@ -46,6 +48,8 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
     selectedReactionSimIdRef,
     setAtomReactionAnim,
     isPageYRangeVisible,
+    showSimulationPanel = false,
+    isLivePdfMode = false,
   } = params;
 
   // ======================================================================
@@ -583,34 +587,36 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
           curX = drawInteractiveTermGroups(rhsTermGroups, curX, cardH / 2) + 4;
         }
 
-        // Πάνω δεξιά γωνία, αμέσως μετά το τέλος της αντίδρασης: μικρό & διακριτικό κουμπάκι εναλλαγής [ 2D ] <-> [ 3D ]
-        const modeBtnW = 22;
-        const modeBtnH = 14;
-        const modeBtnX = cardW + 4;
-        const modeBtnY = -5;
-        const is3DMode = aSim.reactionViewMode === '3d';
-        ctx.save();
-        ctx.font = 'bold 8.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-        ctx.fillStyle = 'rgba(241, 245, 249, 0.75)';
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.roundRect(modeBtnX, modeBtnY, modeBtnW, modeBtnH, 4);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#334155';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(is3DMode ? '3D' : '2D', modeBtnX + modeBtnW / 2, modeBtnY + modeBtnH / 2 + 0.5);
-        ctx.restore();
-        atomButtonsHit.push({
-          simId: aSim.id,
-          action: 'toggle-reaction-view-mode',
-          x1: scaledCardX + modeBtnX * rScale,
-          y1: scaledCardY + modeBtnY * rScale,
-          x2: scaledCardX + (modeBtnX + modeBtnW) * rScale,
-          y2: scaledCardY + (modeBtnY + modeBtnH) * rScale,
-        });
+        // Πάνω δεξιά γωνία, αμέσως μετά το τέλος της αντίδρασης: μικρό & διακριτικό γκρι κουμπάκι [ 2D ] <-> [ 3D ] ΜΟΝΟ όταν είναι ανοιχτό το παράθυρο Sim (ή Live PDF)
+        if (showSimulationPanel || isLivePdfMode) {
+          const modeBtnW = 22;
+          const modeBtnH = 14;
+          const modeBtnX = cardW + 4;
+          const modeBtnY = -5;
+          const is3DMode = aSim.reactionViewMode === '3d';
+          ctx.save();
+          ctx.font = '600 8.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+          ctx.fillStyle = 'rgba(248, 250, 252, 0.65)';
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+          ctx.lineWidth = 0.7;
+          ctx.beginPath();
+          ctx.roundRect(modeBtnX, modeBtnY, modeBtnW, modeBtnH, 4);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#64748b';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(is3DMode ? '3D' : '2D', modeBtnX + modeBtnW / 2, modeBtnY + modeBtnH / 2 + 0.5);
+          ctx.restore();
+          atomButtonsHit.push({
+            simId: aSim.id,
+            action: 'toggle-reaction-view-mode',
+            x1: scaledCardX + modeBtnX * rScale,
+            y1: scaledCardY + modeBtnY * rScale,
+            x2: scaledCardX + (modeBtnX + modeBtnW) * rScale,
+            y2: scaledCardY + (modeBtnY + modeBtnH) * rScale,
+          });
+        }
 
         ctx.restore();
 
