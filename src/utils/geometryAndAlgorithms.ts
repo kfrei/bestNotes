@@ -1217,6 +1217,20 @@ export function applyWholeEquationContextInferenceToLatexLine(rawLine: string): 
 
 export function splitAndCleanMathLatexLines(rawLatex: string): string[] {
   if (!rawLatex || !rawLatex.trim()) return [];
+  // Keep self-contained LaTeX environments (`\begin{array}`, `\begin{cases}`, matrices) intact as a single KaTeX block
+  // so their internal `\\` row separators are never split into broken lines.
+  if (
+    /\\begin\{(?:array|cases|rcases|pmatrix|bmatrix|Bmatrix|vmatrix|Vmatrix|matrix|smallmatrix)\}/i.test(
+      rawLatex
+    )
+  ) {
+    return [
+      rawLatex
+        .replace(/^\$\$+|\$\$+$/g, '')
+        .replace(/^\\\[|\\\]$/g, '')
+        .trim(),
+    ];
+  }
   const stripped = rawLatex
     .replace(/^\$\$+|\$\$+$/g, '')
     .replace(/^\\\[|\\\]$/g, '')
