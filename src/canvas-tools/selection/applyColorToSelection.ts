@@ -81,7 +81,7 @@ export function createApplyColorToSelection(ctx: createApplyColorToSelectionCtx)
           return {
             ...page,
             atomSims: page.atomSims.map((s) =>
-              rxIdSet.has(s.id) ? { ...s, reactionTextColor: c } : s
+              rxIdSet.has(s.id) ? { ...s, reactionTextColor: c, reactionCharColors: undefined } : s
             ),
           };
         }, true);
