@@ -413,6 +413,7 @@ export interface AtomSimConfig {
   isRotating?: boolean; // default true (slow orbital rotation of electron pairs)
   showReactionEquation?: boolean; // Show chemical reaction equation header above atoms
   reactionEquationText?: string; // e.g. 'C + O₂ → CO₂' or 'Na + Cl → Na⁺Cl⁻'
+  reactionTextColor?: string; // Custom text color for the reaction equation (defaults to #0f172a)
   userRawReactionText?: string; // Raw user input (e.g. 'H2 + O2 -> H2O' or 'H + O -> HO') so missing/wrong subscripts & coefficients are highlighted in red
   activeReactionTerm?: string; // Currently clicked reactant/product term in the reaction bar (e.g. 'C', '2H₂', 'CH₄')
   reactionViewMode?: '2d' | '3d'; // '2d' (Bohr atoms & orbits) or '3d' (3D VSEPR model) when clicking a term in the reaction bar
