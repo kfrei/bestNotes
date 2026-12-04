@@ -429,6 +429,13 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
 
         // Σχεδίαση αντίδρασης απευθείας πάνω στο χαρτί (χωρίς λευκό φόντο/περίγραμμα, σαν καθαρό κείμενο)
         const eqBaseColor = aSim.reactionTextColor || '#0f172a';
+        const eqCharColors =
+          Array.isArray(aSim.reactionCharColors) && aSim.reactionCharColors.length > 0
+            ? aSim.reactionCharColors
+            : null;
+        let charColorIdx = 0;
+        const nextCharColor = () =>
+          eqCharColors ? eqCharColors[charColorIdx++] || eqBaseColor : eqBaseColor;
         ctx.save();
         ctx.translate(scaledCardX, scaledCardY);
         ctx.scale(rScale, rScale);
@@ -446,7 +453,7 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
 
           groups.forEach((grp, gIdx) => {
             if (gIdx > 0) {
-              ctx.fillStyle = eqBaseColor;
+              ctx.fillStyle = nextCharColor();
               const plusStr = ' + ';
               ctx.fillText(plusStr, xCursor, centerY);
               xCursor += ctx.measureText(plusStr).width + 2;
@@ -526,6 +533,11 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
               if (!sg.text) continue;
               const tw = ctx.measureText(sg.text).width;
               if (sg.isCorrection) {
+                if (eqCharColors) {
+                  for (const ch of Array.from(sg.text)) {
+                    if (!/\s/.test(ch)) charColorIdx++;
+                  }
+                }
                 ctx.fillStyle = '#dc2626';
                 ctx.fillText(sg.text, innerX, centerY);
                 atomButtonsHit.push({
@@ -541,7 +553,21 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
                   y2: scaledCardY + (cardH - 10) * rScale,
                 });
                 innerX += tw + 1;
+              } else if (eqCharColors && !isTermActive) {
+                for (const ch of Array.from(sg.text)) {
+                  const chW = ctx.measureText(ch).width;
+                  if (!/\s/.test(ch)) {
+                    ctx.fillStyle = nextCharColor();
+                    ctx.fillText(ch, innerX, centerY);
+                  }
+                  innerX += chW;
+                }
               } else {
+                if (eqCharColors) {
+                  for (const ch of Array.from(sg.text)) {
+                    if (!/\s/.test(ch)) charColorIdx++;
+                  }
+                }
                 ctx.fillStyle = isTermActive ? '#2563eb' : eqBaseColor;
                 ctx.fillText(sg.text, innerX, centerY);
                 innerX += tw;
@@ -558,9 +584,10 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
         let curX = drawInteractiveTermGroups(lhsTermGroups, 10, cardH / 2) + 4;
 
         // Καθαρό, μακρύτερο διανυσματικό βέλος χημικής αντίδρασης (⟶)
+        const arrowColor = nextCharColor();
         ctx.save();
-        ctx.strokeStyle = eqBaseColor;
-        ctx.fillStyle = eqBaseColor;
+        ctx.strokeStyle = arrowColor;
+        ctx.fillStyle = arrowColor;
         ctx.lineWidth = 1.9;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';

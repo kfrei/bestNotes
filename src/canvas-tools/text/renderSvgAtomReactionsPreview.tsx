@@ -65,6 +65,34 @@ export function renderSvgAtomReactionsPreview(
 
     if (!equationStr) return null;
 
+    const baseColor = aSim.reactionTextColor || '#0f172a';
+    const charColors =
+      Array.isArray(aSim.reactionCharColors) && aSim.reactionCharColors.length > 0
+        ? aSim.reactionCharColors
+        : null;
+
+    let content: React.ReactNode = equationStr;
+    if (charColors) {
+      const runs: { text: string; color: string }[] = [];
+      let cIdx = 0;
+      for (const ch of Array.from(equationStr)) {
+        const isWs = /\s/.test(ch);
+        const col = isWs
+          ? runs[runs.length - 1]?.color || baseColor
+          : charColors[cIdx++] || baseColor;
+        if (runs.length > 0 && runs[runs.length - 1].color === col) {
+          runs[runs.length - 1].text += ch;
+        } else {
+          runs.push({ text: ch, color: col });
+        }
+      }
+      content = runs.map((run, rIdx) => (
+        <tspan key={rIdx} fill={run.color}>
+          {run.text}
+        </tspan>
+      ));
+    }
+
     return (
       <text
         key={`atom-rx-${aSim.id}`}
@@ -75,9 +103,9 @@ export function renderSvgAtomReactionsPreview(
         fontSize={15.5 * rScale}
         fontWeight="700"
         fontFamily='-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
-        fill={aSim.reactionTextColor || '#0f172a'}
+        fill={baseColor}
       >
-        {equationStr}
+        {content}
       </text>
     );
   });

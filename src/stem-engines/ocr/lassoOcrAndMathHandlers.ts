@@ -5,6 +5,7 @@ import { trackAiAction } from "../../features/admin";
 import { getCachedMathGraphEngine, loadMathGraphEngine } from "../mathGraphs/lazyMathGraphs";
 import type { MathGraphModule } from "../mathGraphs/lazyMathGraphs";
 import { buildAtomNodesAndBondsForTerm, formatChemEquationText, get3DMoleculeModel, normalizeHandwrittenCompoundFormula, parseChemicalReactionToAtomSetup, registerAiChemValidation, validateAndCorrectChemicalEquation } from "../../utils/periodicTableData";
+import { extractReactionCharColorsFromStrokes } from "./chemReactionColorExtractor";
 import { checkAiCallAllowed, incrementAiUsage, syncUserAiUsageToCloud } from "../../features/plans";
 import type { SavedLibraryItem } from "../../components/panels/ShapeLibraryPanel";
 import type { Notebook } from "../../types/note";
@@ -1155,6 +1156,7 @@ export function createHandleConvertLassoToChemOCR(fnCtx: createHandleConvertLass
           : Math.max(120, Math.round(barY - 155));
 
       const builtProduct = buildAtomNodesAndBondsForTerm(primaryProduct, centerX, atomsY);
+      const extractedColors = extractReactionCharColorsFromStrokes(selStrokes, finalEq);
 
       const newAtomSim: AtomSimConfig = {
         id: newSimId,
@@ -1166,7 +1168,8 @@ export function createHandleConvertLassoToChemOCR(fnCtx: createHandleConvertLass
         isRotating: false,
         showReactionEquation: true,
         reactionEquationText: finalEq,
-        reactionTextColor: selStrokes[0]?.color || '#0f172a',
+        reactionTextColor: extractedColors.baseColor,
+        reactionCharColors: extractedColors.charColors,
         userRawReactionText: rawReaction,
         reactionBarX: centerX,
         reactionBarY: barY,
