@@ -568,22 +568,22 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
           curX = drawInteractiveTermGroups(rhsTermGroups, curX, cardH / 2) + 4;
         }
 
-        // Πάνω δεξιά κοντά στην αντίδραση: διακριτικό κουμπάκι εναλλαγής [ 2D ] <-> [ 3D ]
-        const modeBtnW = 28;
-        const modeBtnH = 18;
-        const modeBtnX = Math.max(12, cardW - modeBtnW - 14);
-        const modeBtnY = -20;
+        // Πάνω δεξιά γωνία, αμέσως μετά το τέλος της αντίδρασης: μικρό & διακριτικό κουμπάκι εναλλαγής [ 2D ] <-> [ 3D ]
+        const modeBtnW = 22;
+        const modeBtnH = 14;
+        const modeBtnX = cardW + 4;
+        const modeBtnY = -5;
         const is3DMode = aSim.reactionViewMode === '3d';
         ctx.save();
-        ctx.font = 'bold 10px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-        ctx.fillStyle = 'rgba(239, 246, 255, 0.78)';
-        ctx.strokeStyle = '#93c5fd';
-        ctx.lineWidth = 1.2;
+        ctx.font = 'bold 8.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillStyle = 'rgba(241, 245, 249, 0.75)';
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+        ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.roundRect(modeBtnX, modeBtnY, modeBtnW, modeBtnH, 5);
+        ctx.roundRect(modeBtnX, modeBtnY, modeBtnW, modeBtnH, 4);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = '#1d4ed8';
+        ctx.fillStyle = '#334155';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(is3DMode ? '3D' : '2D', modeBtnX + modeBtnW / 2, modeBtnY + modeBtnH / 2 + 0.5);
@@ -599,20 +599,14 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
 
         ctx.restore();
 
-        // Όταν η κάρτα της αντίδρασης είναι επιλεγμένη (με Λάσο/κλικ): μπλε περίγραμμα (#234978) + 4 γωνιακά κυκλάκια αυξομείωσης + μικρό διακριτικό ✕ κλεισίματος!
+        // Όταν η αντίδραση είναι επιλεγμένη: ακριβώς το ίδιο διακεκομμένο πλαίσιο & 4 γκρι κυκλάκια όπως σε κείμενο/σχήματα!
         if (selectedReactionSimIdRef.current === aSim.id) {
           ctx.save();
-          ctx.strokeStyle = '#234978';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.roundRect(
-            scaledCardX,
-            scaledCardY,
-            scaledCardW,
-            scaledCardH,
-            Math.min(18, 12 * rScale)
-          );
-          ctx.stroke();
+          ctx.strokeStyle = 'rgba(100, 116, 139, 0.92)';
+          ctx.lineWidth = 1.45;
+          ctx.setLineDash([7, 4.5]);
+          ctx.strokeRect(scaledCardX, scaledCardY, scaledCardW, scaledCardH);
+          ctx.setLineDash([]);
 
           const corners = [
             { x: scaledCardX, y: scaledCardY },
@@ -620,27 +614,28 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
             { x: scaledCardX, y: scaledCardY + scaledCardH },
             { x: scaledCardX + scaledCardW, y: scaledCardY + scaledCardH },
           ];
+          const cornerDotR = scaledCardW < 60 || scaledCardH < 60 ? 4.2 : 5.0;
           for (const cPt of corners) {
-            ctx.fillStyle = '#ffffff';
-            ctx.strokeStyle = '#234978';
-            ctx.lineWidth = 1.8;
+            ctx.fillStyle = '#64748b';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.45;
             ctx.beginPath();
-            ctx.arc(cPt.x, cPt.y, 5.5, 0, Math.PI * 2);
+            ctx.arc(cPt.x, cPt.y, cornerDotR, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
           }
 
-          // Μικρό διακριτικό ✕ πάνω δεξιά στην επιλεγμένη κάρτα αντίδρασης
-          const rxCloseX = scaledCardX + scaledCardW + 13;
-          const rxCloseY = scaledCardY + 4;
+          // Μικρό διακριτικό ✕ κάτω δεξιά (ώστε να μην ακουμπάει το πάνω-δεξιά κουμπάκι 2D/3D)
+          const rxCloseX = scaledCardX + scaledCardW + 14;
+          const rxCloseY = scaledCardY + scaledCardH - 4;
           ctx.fillStyle = 'rgba(248, 250, 252, 0.94)';
           ctx.strokeStyle = '#cbd5e1';
-          ctx.lineWidth = 1.3;
+          ctx.lineWidth = 1.2;
           ctx.beginPath();
-          ctx.arc(rxCloseX, rxCloseY, 9, 0, Math.PI * 2);
+          ctx.arc(rxCloseX, rxCloseY, 8.5, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
-          ctx.font = 'bold 10px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+          ctx.font = 'bold 9.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
           ctx.fillStyle = '#64748b';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
@@ -648,10 +643,10 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
           atomButtonsHit.push({
             simId: aSim.id,
             action: 'delete-atom-sim',
-            x1: rxCloseX - 11,
-            y1: rxCloseY - 11,
-            x2: rxCloseX + 11,
-            y2: rxCloseY + 11,
+            x1: rxCloseX - 10,
+            y1: rxCloseY - 10,
+            x2: rxCloseX + 10,
+            y2: rxCloseY + 10,
           });
           ctx.restore();
         }
