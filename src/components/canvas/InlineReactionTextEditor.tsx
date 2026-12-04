@@ -22,12 +22,12 @@ function buildInitialDisplayEquation(atomSim: AtomSimConfig): string {
   return chemVal.segments
     .map((sg) => {
       const t = sg.text.trim();
-      if (t === '→' || t === '->' || t === '⟶') return ' → ';
-      if (t === '+') return ' + ';
+      if (t === '→' || t === '->' || t === '⟶') return '  ⟶  ';
+      if (t === '+') return '  +  ';
       return sg.text;
     })
     .join('')
-    .replace(/\s{2,}/g, ' ')
+    .replace(/\s{4,}/g, '  ')
     .trim();
 }
 
@@ -344,16 +344,22 @@ export const InlineReactionTextEditor: React.FC<InlineReactionTextEditorProps> =
         height: boxHeightPx,
         zIndex: 66,
       }}
-      className="inline-flex items-center px-2.5 rounded-[4px] border-[1.4px] border-dashed border-[#64748b] bg-[#fdfbf7]/65 backdrop-blur-[2px] shadow-xs"
+      className="inline-flex items-center px-3 bg-transparent border-[1.2px] border-dashed border-[#64748b]"
     >
+      {/* 4 matching corner dots identical to the selected reaction frame */}
+      <span className="pointer-events-none absolute -top-[3.5px] -left-[3.5px] w-[7px] h-[7px] rounded-full bg-[#64748b]" />
+      <span className="pointer-events-none absolute -top-[3.5px] -right-[3.5px] w-[7px] h-[7px] rounded-full bg-[#64748b]" />
+      <span className="pointer-events-none absolute -bottom-[3.5px] -left-[3.5px] w-[7px] h-[7px] rounded-full bg-[#64748b]" />
+      <span className="pointer-events-none absolute -bottom-[3.5px] -right-[3.5px] w-[7px] h-[7px] rounded-full bg-[#64748b]" />
+
       <div
         className="relative inline-flex items-center"
         style={{
           fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
           fontSize: `${fontSizePx}px`,
           fontWeight: 700,
-          lineHeight: 1.2,
-          letterSpacing: '0.01em',
+          lineHeight: 1.15,
+          letterSpacing: '0px',
         }}
       >
         {/* Colored mirror layer (sizes the container & displays live per-character colors) */}
