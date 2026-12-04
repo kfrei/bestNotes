@@ -335,7 +335,7 @@ export const ReactionCharColorEditorPopover: React.FC<ReactionCharColorEditorPop
             {chemParsed.groups.map((grp, gIdx) => (
               <div key={`grp-${gIdx}`} className="inline-flex items-center gap-0.5 whitespace-nowrap">
                 {grp.tiles.map((tile, tIdx) => {
-                  const primaryCol = currentColors[tile.nonWsIndices[0]] || baseColor;
+                  const tileChars = Array.from(tile.label);
                   return (
                     <button
                       key={`tile-${gIdx}-${tIdx}`}
@@ -351,10 +351,18 @@ export const ReactionCharColorEditorPopover: React.FC<ReactionCharColorEditorPop
                         }
                       }}
                       className="min-w-[24px] h-7 px-1.5 rounded-[5px] hover:bg-[#ece7dc] active:scale-95 font-bold text-[15px] leading-none flex items-center justify-center cursor-pointer transition"
-                      style={{ color: primaryCol }}
                       title={`Χρωματισμός «${tile.label}»`}
                     >
-                      {tile.label}
+                      {tileChars.map((ch, chIdx) => (
+                        <span
+                          key={chIdx}
+                          style={{
+                            color: currentColors[tile.nonWsIndices[chIdx]] || baseColor,
+                          }}
+                        >
+                          {ch}
+                        </span>
+                      ))}
                     </button>
                   );
                 })}

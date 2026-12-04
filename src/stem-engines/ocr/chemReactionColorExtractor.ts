@@ -79,6 +79,7 @@ function mapSegmentCharsToColors(
   );
 
   const out: string[] = [];
+  const nonWsChars: string[] = [];
   let accW = 0;
   for (let i = 0; i < chars.length; i++) {
     const ch = chars[i];
@@ -87,9 +88,27 @@ function mapSegmentCharsToColors(
       const frac = (accW + w * 0.5) / totalWeight;
       const targetX = minX + frac * totalW;
       out.push(pickStrokeColorAtX(spans, targetX, fallbackColor));
+      nonWsChars.push(ch);
     }
     accW += w;
   }
+
+  // Unify each IUPAC element token (`H₂`, `Cl`, `Na`, `Ba`, `Ca²⁺`, `O₄`) with its leading element letter's color
+  // so narrow subscripts/lowercase letters on the boundary between two colored parts never pick up the neighbor's color!
+  let k = 0;
+  while (k < nonWsChars.length) {
+    if (/[A-Z]/.test(nonWsChars[k])) {
+      const elemCol = out[k];
+      k++;
+      while (k < nonWsChars.length && /[a-z₀₁₂₃₄₅₆₇₈₉⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]/.test(nonWsChars[k])) {
+        out[k] = elemCol;
+        k++;
+      }
+    } else {
+      k++;
+    }
+  }
+
   return out;
 }
 
