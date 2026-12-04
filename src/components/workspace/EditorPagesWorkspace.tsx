@@ -7,6 +7,7 @@ import { syncVisiblePdfWindow, type PdfQualityMode } from "../../utils/lazyPdfAn
 import { computeVisiblePdfIndexWindow } from "../../utils/pdfVisibleRangeController";
 import { RulerOverlay } from "../canvas/RulerOverlay";
 import { PencilProArcPalette } from "../canvas/PencilProArcPalette";
+import { InlineReactionTextEditor } from "../canvas/InlineReactionTextEditor";
 import { get3DExtrudeHandleAnchorAndPos, hasExtrude3D, is3DStudioShape } from "../../utils/extrude3DRenderer";
 import type { ShadingStyle3D } from "../../utils/extrude3DRenderer";
 import { computeFreehandKeyNodeIndices, convertPlainTextToMathLatex, splitAndCleanMathLatexLines } from "../../utils/geometryAndAlgorithms";
@@ -197,6 +198,10 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
     triggerPageControlsVisibility,
     updateActivePage,
     wakeSimCanvas,
+    applyColorToEditingReactionRef,
+    editingReactionSimId,
+    editingReactionSimIdRef,
+    setEditingReactionSimId,
     widthSlots,
     workspaceRef,
     zoom,
@@ -3614,6 +3619,44 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                               </button>
                             )}
                           </div>
+                        );
+                      })()}
+
+                    {/* Inline Direct Text & Color Editor for Chemical Reactions (opened via double-click when Sim is closed) */}
+                    {isCurrentActive &&
+                      !isLivePdfMode &&
+                      !isCleanProjectorMode &&
+                      editingReactionSimId &&
+                      (() => {
+                        const targetRxSim = (activePage.atomSims || []).find(
+                          (a) => a.id === editingReactionSimId && a.showReactionEquation
+                        );
+                        if (!targetRxSim) return null;
+                        return (
+                          <InlineReactionTextEditor
+                            key={targetRxSim.id}
+                            atomSim={targetRxSim}
+                            applyColorToEditingReactionRef={applyColorToEditingReactionRef}
+                            onWakeSimCanvas={wakeSimCanvas}
+                            onCommit={(updater) => {
+                              if (suppressNextUndoRecordRef) {
+                                suppressNextUndoRecordRef.current = false;
+                              }
+                              updateActivePage(
+                                (page) => ({
+                                  ...page,
+                                  atomSims: (page.atomSims || []).map((a) =>
+                                    a.id === targetRxSim.id ? updater(a) : a
+                                  ),
+                                }),
+                                true
+                              );
+                            }}
+                            onClose={() => {
+                              if (editingReactionSimIdRef) editingReactionSimIdRef.current = null;
+                              setEditingReactionSimId?.(null);
+                            }}
+                          />
                         );
                       })()}
 
