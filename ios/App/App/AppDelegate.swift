@@ -521,23 +521,58 @@ class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilIntera
     }
 
     private func handleReadNativePasteboard() {
-        DispatchQueue.main.async { [weak self] in
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let pb = UIPasteboard.general
             var payload: [String: Any] = ["kind": "empty"]
 
-            if pb.hasImages, let image = pb.image {
-                if let png = image.pngData() {
+            // 1. Try UIPasteboard.general.image directly (covers PNG, JPEG, HEIC, Universal Clipboard from Mac, Chrome/Safari Copy Image)
+            var resolvedImage: UIImage? = pb.image
+            if resolvedImage == nil {
+                let rawTypes = ["public.png", "public.jpeg", "org.webmproject.webp", "com.compuserve.gif", "public.tiff"]
+                for uti in rawTypes {
+                    if let data = pb.data(forPasteboardType: uti), let img = UIImage(data: data) {
+                        resolvedImage = img
+                        break
+                    }
+                }
+            }
+
+            if let rawImg = resolvedImage {
+                // Keep pasted images crisp while capping giant Retina screenshots so WKWebView JS bridge stays fast
+                let maxDim: CGFloat = 2200
+                let w = rawImg.size.width * rawImg.scale
+                let h = rawImg.size.height * rawImg.scale
+                let finalImg: UIImage
+                if max(w, h) > maxDim && max(w, h) > 0 {
+                    let ratio = maxDim / max(w, h)
+                    let targetSize = CGSize(width: floor(w * ratio), height: floor(h * ratio))
+                    let format = UIGraphicsImageRendererFormat()
+                    format.scale = 1.0
+                    let renderer = UIGraphicsImageRenderer(size: targetSize, format: format)
+                    finalImg = renderer.image { _ in
+                        rawImg.draw(in: CGRect(origin: .zero, size: targetSize))
+                    }
+                } else {
+                    finalImg = rawImg
+                }
+
+                if let png = finalImg.pngData(), png.count <= 4_500_000 {
                     payload = [
                         "kind": "image",
                         "dataUrl": "data:image/png;base64,\(png.base64EncodedString())"
                     ]
-                } else if let jpg = image.jpegData(compressionQuality: 0.92) {
+                } else if let jpg = finalImg.jpegData(compressionQuality: 0.90) {
                     payload = [
                         "kind": "image",
                         "dataUrl": "data:image/jpeg;base64,\(jpg.base64EncodedString())"
                     ]
                 }
-            } else if pb.hasStrings, let str = pb.string {
+            } else if let url = pb.url {
+                payload = [
+                    "kind": "text",
+                    "text": url.absoluteString
+                ]
+            } else if let str = pb.string, !str.isEmpty {
                 payload = [
                     "kind": "text",
                     "text": str
@@ -549,7 +584,9 @@ class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilIntera
                 return
             }
             let js = "window.dispatchEvent(new CustomEvent('explainboards:native-paste', { detail: \(jsonStr) }));"
-            self?.webView?.evaluateJavaScript(js, completionHandler: nil)
+            DispatchQueue.main.async {
+                self?.webView?.evaluateJavaScript(js, completionHandler: nil)
+            }
         }
     }
 }
