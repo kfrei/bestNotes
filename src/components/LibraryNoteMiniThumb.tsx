@@ -12,6 +12,7 @@ import {
   selectStrokesForMiniThumb,
 } from '../utils/libraryUiHelpers';
 import { PageHeatSimsThumbCanvas } from './PageHeatSimsThumbCanvas';
+import { renderSvgAtomReactionsPreview } from '../canvas-tools/text/renderSvgAtomReactionsPreview';
 
 export interface LibraryNoteMiniThumbProps {
   notebookId: string;
@@ -241,7 +242,9 @@ const LibraryNoteMiniThumbInner: React.FC<LibraryNoteMiniThumbProps> = ({
       );
     });
 
-    return { strokeEls, imageEls, textEls };
+    const reactionEls = renderSvgAtomReactionsPreview(firstPage.atomSims);
+
+    return { strokeEls, imageEls, textEls, reactionEls };
   }, [
     firstPage,
     cfg.maxStrokes,
@@ -280,6 +283,7 @@ const LibraryNoteMiniThumbInner: React.FC<LibraryNoteMiniThumbProps> = ({
           {svgShapes.imageEls}
           {svgShapes.strokeEls}
           {svgShapes.textEls}
+          {svgShapes.reactionEls}
         </svg>
       )}
       {firstPage?.heatSims && firstPage.heatSims.length > 0 && (
