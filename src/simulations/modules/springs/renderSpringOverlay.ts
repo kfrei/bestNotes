@@ -35,6 +35,7 @@ export interface SpringOverlayRenderParams {
   setHookeLineAnim: any;
   selectedHookeSpringId: string | null;
   selectedSpringGraphKey: any;
+  selectedSpringGraphKeys?: any;
   springOverlayHitRef: any;
   draggingSpringAmpHandleRef: any;
   draggingSpringGraphRef: any;
@@ -76,6 +77,7 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
     setHookeLineAnim,
     selectedHookeSpringId,
     selectedSpringGraphKey,
+    selectedSpringGraphKeys,
     springOverlayHitRef,
     draggingSpringAmpHandleRef,
     draggingSpringGraphRef,
@@ -770,6 +772,8 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
         key: 'xt' | 'vt' | 'at' | 'hooke';
         x: number;
         y: number;
+        origX?: number;
+        origY?: number;
         width: number;
         height: number;
         closePt: { x: number; y: number; r: number };
@@ -866,22 +870,35 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
 
         ctx.save();
 
-        // Subtle dashed outline only while actively dragging this diagram
-        if (draggingSpringGraphRef.current?.graphKey === gKey) {
+        // Dashed outline when selected (including multi-select) or actively dragging this diagram
+        const selKeysArr: string[] = Array.isArray(selectedSpringGraphKeys)
+          ? selectedSpringGraphKeys
+          : selectedSpringGraphKey
+          ? [selectedSpringGraphKey]
+          : [];
+        const isDraggingThisGraph =
+          draggingSpringGraphRef.current?.graphKey === gKey ||
+          Boolean(
+            draggingSpringGraphRef.current?.multiItems?.some((it: any) => it.graphKey === gKey)
+          );
+        const isSelectedThisGraph = selKeysArr.includes(gKey);
+        if (isDraggingThisGraph || isSelectedThisGraph) {
           ctx.save();
-          ctx.strokeStyle = meta.curveColor;
+          ctx.strokeStyle = isDraggingThisGraph ? meta.curveColor : 'rgba(37, 99, 235, 0.78)';
           ctx.lineWidth = 1.5;
           ctx.setLineDash([5, 4]);
           ctx.strokeRect(gx - 4, axisTopY - 8, gW + 8, axisBotY - axisTopY + 16);
           ctx.restore();
         }
 
-        // Register hit box around the vertical axis & origin so user can drag any diagram without blocking pen writing on the grid
+        // Register full hit box for drag & Lasso multi-select (pointerDown filters pen vs lasso/sim)
         graphBoxesHit.push({
           key: gKey,
           x: gx,
           y: axisTopY - 6,
-          width: isLassoTool ? gW : 54,
+          origX: gx,
+          origY: gy,
+          width: gW,
           height: axisBotY - axisTopY + 12,
           closePt: { x: -9999, y: -9999, r: -1 },
         });
@@ -1767,6 +1784,8 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
           key: 'hooke',
           x: hx,
           y: hy - 4,
+          origX: hx,
+          origY: hy,
           width: hW,
           height: frameH,
           closePt: { x: -9999, y: -9999, r: -1 },

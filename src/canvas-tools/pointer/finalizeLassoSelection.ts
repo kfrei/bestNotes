@@ -59,6 +59,8 @@ export function createFinalizeLassoSelection(ctx: createFinalizeLassoSelectionCt
     setSelectedReactionSimId,
     setSelectedReactionSimIds,
     setSelectedSpringGraphKey,
+    setSelectedSpringGraphKeys,
+    setSelectedGravityGraphKeys,
     setSelectedStrokeIds,
     setSelectedTextId,
     setShowToolSubBar,
@@ -71,6 +73,7 @@ export function createFinalizeLassoSelection(ctx: createFinalizeLassoSelectionCt
     shiftKeyPressedRef,
     showToast,
     springOverlayHitRef,
+    gravityOverlayHitRef,
     updateActivePage
   } = ctx;
 
@@ -592,34 +595,49 @@ export function createFinalizeLassoSelection(ctx: createFinalizeLassoSelectionCt
       return false;
     });
 
-    // Also check if the Lasso loop / Rectangular Marquee enclosed or crossed the Hooke's Law Table + Diagram!
-    const hookeBox = springOverlayHitRef.current?.graphBoxes.find((gb: any) => gb.key === 'hooke');
-    const matchedHookeBox = Boolean(
-      hookeBox &&
-        (() => {
-          const gridRatios = [0, 0.25, 0.5, 0.75, 1];
-          for (const u of gridRatios) {
-            for (const v of gridRatios) {
-              if (
-                isPointInPolygon(
-                  { x: hookeBox.x + hookeBox.width * u, y: hookeBox.y + hookeBox.height * v },
-                  poly
-                )
-              ) {
-                return true;
-              }
-            }
+    // Also check if the Lasso loop / Rectangular Marquee enclosed or crossed ANY Spring Diagrams (x-t, u-t, a-t, Hooke)
+    // OR ANY Mechanics Diagrams (x-t, u-t, K/U-t) so users can multi-select & drag them together!
+    const doesPolyHitRect = (rect: { x: number; y: number; width: number; height: number }) => {
+      const gridRatios = [0, 0.25, 0.5, 0.75, 1];
+      for (const u of gridRatios) {
+        for (const v of gridRatios) {
+          if (
+            isPointInPolygon(
+              { x: rect.x + rect.width * u, y: rect.y + rect.height * v },
+              poly
+            )
+          ) {
+            return true;
           }
-          return densePoly.some(
-            (lp) =>
-              lp.x >= hookeBox.x &&
-              lp.x <= hookeBox.x + hookeBox.width &&
-              lp.y >= hookeBox.y &&
-              lp.y <= hookeBox.y + hookeBox.height
-          );
-        })()
-    );
-    setSelectedSpringGraphKey(matchedHookeBox ? 'hooke' : null);
+        }
+      }
+      return densePoly.some(
+        (lp) =>
+          lp.x >= rect.x &&
+          lp.x <= rect.x + rect.width &&
+          lp.y >= rect.y &&
+          lp.y <= rect.y + rect.height
+      );
+    };
+
+    const matchedSpringGraphKeys: ('xt' | 'vt' | 'at' | 'hooke')[] = (
+      springOverlayHitRef.current?.graphBoxes || []
+    )
+      .filter((gb: any) => doesPolyHitRect(gb))
+      .map((gb: any) => gb.key);
+
+    if (setSelectedSpringGraphKeys) {
+      setSelectedSpringGraphKeys(matchedSpringGraphKeys);
+    } else {
+      setSelectedSpringGraphKey(matchedSpringGraphKeys[0] ?? null);
+    }
+
+    const matchedGravityGraphKeys: ('xt' | 'ut' | 'ku')[] = (
+      gravityOverlayHitRef?.current?.graphBoxes || []
+    )
+      .filter((gb: any) => doesPolyHitRect(gb))
+      .map((gb: any) => gb.key);
+    setSelectedGravityGraphKeys?.(matchedGravityGraphKeys);
 
     // Also check if the Lasso loop / Rectangular Marquee enclosed or crossed any standalone Text / MathOCR equation boxes!
     const matchedStandaloneTexts = (activePage.texts || []).filter((txt) => {

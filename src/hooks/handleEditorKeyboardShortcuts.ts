@@ -75,6 +75,13 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
     setSelectedReactionSimIds,
     suppressNextUndoRecordRef,
     selectedSpringGraphKey,
+    selectedSpringGraphKeys,
+    selectedGravityGraphKeys,
+    setSelectedSpringGraphKeys,
+    setSelectedGravityGraphKeys,
+    gravityOverlayHitRef,
+    gravityConfigRef,
+    setGravityConfig,
     selectedStrokeIds,
     selectedTextId,
     setActiveNodeStrokeId,
@@ -512,11 +519,14 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
           return;
         }
 
-        // Selected Spring / Hooke Graph Box micro-nudge
-        if (selectedSpringGraphKey && (activePage.springSims || []).length > 0) {
-          const hitGb = springOverlayHitRef.current?.graphBoxes.find(
-            (gb: any) => gb.key === selectedSpringGraphKey
-          );
+        // Selected Spring / Hooke Graph Boxes micro-nudge (supports multi-select!)
+        const selSpringKeys: ('xt' | 'vt' | 'at' | 'hooke')[] =
+          Array.isArray(selectedSpringGraphKeys) && selectedSpringGraphKeys.length > 0
+            ? selectedSpringGraphKeys
+            : selectedSpringGraphKey
+            ? [selectedSpringGraphKey]
+            : [];
+        if (selSpringKeys.length > 0 && (activePage.springSims || []).length > 0) {
           const targetSimId = activePage.activeSpringSimId || activePage.springSims?.[0]?.id;
           if (targetSimId) {
             e.preventDefault();
@@ -529,25 +539,57 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
               ...page,
               springSims: (page.springSims || []).map((sim) => {
                 if (sim.id !== targetSimId) return sim;
-                const curCfg = sim.graphs[selectedSpringGraphKey] || { visible: true };
-                const baseX = curCfg.x ?? hitGb?.x ?? 40;
-                const baseY = curCfg.y ?? hitGb?.y ?? 40;
-                return {
-                  ...sim,
-                  graphs: {
-                    ...sim.graphs,
-                    [selectedSpringGraphKey]: {
-                      ...curCfg,
-                      x: Math.max(8, Math.min(pW - 220, baseX + dx)),
-                      y: Math.max(8, Math.min(pH - 120, baseY + dy)),
-                      customMoved: true,
-                    },
-                  },
-                };
+                const nextGraphs = { ...sim.graphs };
+                for (const sk of selSpringKeys) {
+                  const hitGb = springOverlayHitRef.current?.graphBoxes.find(
+                    (gb: any) => gb.key === sk
+                  );
+                  const curCfg = nextGraphs[sk] || { visible: true };
+                  const baseX = curCfg.x ?? hitGb?.origX ?? hitGb?.x ?? 40;
+                  const baseY = curCfg.y ?? hitGb?.origY ?? hitGb?.y ?? 40;
+                  nextGraphs[sk] = {
+                    ...curCfg,
+                    x: Math.max(8, Math.min(pW - 140, baseX + dx)),
+                    y: Math.max(8, Math.min(pH - 90, baseY + dy)),
+                    customMoved: true,
+                  };
+                }
+                return { ...sim, graphs: nextGraphs };
               }),
             }), shouldRecordUndo);
             return;
           }
+        }
+
+        // Selected Mechanics (Gravity) Graph Boxes micro-nudge (supports multi-select!)
+        if (
+          Array.isArray(selectedGravityGraphKeys) &&
+          selectedGravityGraphKeys.length > 0 &&
+          gravityConfigRef?.current &&
+          setGravityConfig
+        ) {
+          e.preventDefault();
+          const pW = getPageLogicalWidth(activePage);
+          const pH = getPageLogicalHeight(activePage);
+          const nextGraphs = { ...gravityConfigRef.current.graphs };
+          for (const gk of selectedGravityGraphKeys) {
+            const hitGb = gravityOverlayHitRef?.current?.graphBoxes?.find(
+              (gb: any) => gb.key === gk
+            );
+            const curCfg = nextGraphs[gk] || { visible: true };
+            const baseX = curCfg.x ?? hitGb?.origX ?? hitGb?.x ?? 40;
+            const baseY = curCfg.y ?? hitGb?.origY ?? hitGb?.y ?? 40;
+            nextGraphs[gk] = {
+              ...curCfg,
+              x: Math.max(8, Math.min(pW - 140, baseX + dx)),
+              y: Math.max(8, Math.min(pH - 90, baseY + dy)),
+              customMoved: true,
+            };
+          }
+          gravityConfigRef.current = { ...gravityConfigRef.current, graphs: nextGraphs };
+          setGravityConfig((c: any) => ({ ...c, graphs: nextGraphs }));
+          renderStaticSceneRef.current?.();
+          return;
         }
       }
 
@@ -556,6 +598,60 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
         if (heatSim.activeHeatSim?.selectedObjectId || (heatSim.activeHeatSim?.selectedObjectIds && heatSim.activeHeatSim.selectedObjectIds.length > 0)) {
           e.preventDefault();
           heatSim.handleDeleteSelectedObject();
+          renderStaticSceneRef.current?.();
+          return;
+        }
+        const selSpringForDel: ('xt' | 'vt' | 'at' | 'hooke')[] =
+          Array.isArray(selectedSpringGraphKeys) && selectedSpringGraphKeys.length > 0
+            ? selectedSpringGraphKeys
+            : selectedSpringGraphKey
+            ? [selectedSpringGraphKey]
+            : [];
+        if (
+          selSpringForDel.length > 0 &&
+          selectedStrokeIds.length === 0 &&
+          selectedImageIds.length === 0 &&
+          !selectedImageId &&
+          selectedLassoTextIds.length === 0 &&
+          !selectedTextId
+        ) {
+          e.preventDefault();
+          const targetSimId = activePage.activeSpringSimId || activePage.springSims?.[0]?.id;
+          if (targetSimId) {
+            updateActivePage((page) => ({
+              ...page,
+              springSims: (page.springSims || []).map((sim) => {
+                if (sim.id !== targetSimId) return sim;
+                const nextGraphs = { ...sim.graphs };
+                for (const sk of selSpringForDel) {
+                  nextGraphs[sk] = { ...(nextGraphs[sk] || { visible: false }), visible: false };
+                }
+                return { ...sim, graphs: nextGraphs };
+              }),
+            }), true);
+          }
+          setSelectedSpringGraphKeys?.([]);
+          return;
+        }
+        if (
+          Array.isArray(selectedGravityGraphKeys) &&
+          selectedGravityGraphKeys.length > 0 &&
+          gravityConfigRef?.current &&
+          setGravityConfig &&
+          selectedStrokeIds.length === 0 &&
+          selectedImageIds.length === 0 &&
+          !selectedImageId &&
+          selectedLassoTextIds.length === 0 &&
+          !selectedTextId
+        ) {
+          e.preventDefault();
+          const nextGraphs = { ...gravityConfigRef.current.graphs };
+          for (const gk of selectedGravityGraphKeys) {
+            nextGraphs[gk] = { ...(nextGraphs[gk] || { visible: false }), visible: false };
+          }
+          gravityConfigRef.current = { ...gravityConfigRef.current, graphs: nextGraphs };
+          setGravityConfig((c: any) => ({ ...c, graphs: nextGraphs }));
+          setSelectedGravityGraphKeys?.([]);
           renderStaticSceneRef.current?.();
           return;
         }

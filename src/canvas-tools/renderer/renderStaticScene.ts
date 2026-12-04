@@ -7,6 +7,7 @@ import { analyzeCircuitForSimulation, getCircuitComponentsWithTerminals, getSimE
 import { computeFreehandKeyNodeIndices, distance } from "../../utils/geometryAndAlgorithms";
 import { drawPaperBackground } from "./drawPaperBackground";
 import { getCachedGravityEngine } from "../../simulations/modules/gravity/lazyGravityEngine";
+import { renderGravityGraphsOverlay } from "../../simulations/modules/gravity/gravityGraphsRenderer";
 import { computeHiddenHookeAnnotationIds, isHookeMultiSpringPage } from "../../features/livePdf/hookeLivePdfLock";
 
 export interface RenderStaticSceneContext {
@@ -44,6 +45,11 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
     getValidFreehandKeyNodeIndices,
     gravityBodiesRef,
     gravityConfigRef,
+    gravityGraphSamplesRef,
+    gravityOverlayHitRef,
+    draggingGravityGraphRef,
+    draggingGravityGraphResizeRef,
+    selectedGravityGraphKeys,
     gravityOffsetsRef,
     gravityV0FlashIntensityRef,
     heatSim,
@@ -1872,6 +1878,43 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
           isGravityRunningRef.current,
           gravityV0FlashIntensityRef.current
         );
+      }
+
+      // 8B. Transparent On-Canvas Mechanics Graphs (x-t, u-t, K & U - t)
+      if (isCurrentActivePage && gravityOverlayHitRef) {
+        const gGraphs = gravityConfigRef.current?.graphs;
+        const hasVisibleGravityGraph = Boolean(
+          gGraphs?.xt?.visible || gGraphs?.ut?.visible || gGraphs?.ku?.visible
+        );
+        if (hasVisibleGravityGraph) {
+          const dragState = draggingGravityGraphRef?.current;
+          const draggingKeys = dragState
+            ? dragState.multiItems && dragState.multiItems.length > 0
+              ? dragState.multiItems.map((m: any) => m.graphKey)
+              : [dragState.graphKey]
+            : [];
+          const resizeState = draggingGravityGraphResizeRef?.current
+            ? {
+                mode: draggingGravityGraphResizeRef.current.mode,
+                stackedKeys: draggingGravityGraphResizeRef.current.stackedKeys,
+              }
+            : null;
+          renderGravityGraphsOverlay({
+            ctx,
+            pageWidth: getPageLogicalWidth(pageObj),
+            pageHeight: getPageLogicalHeight(pageObj),
+            isDarkPaper: isDarkPaperColor(getEffectivePaperColor(pageObj)),
+            bodies: gravityBodiesRef.current,
+            config: gravityConfigRef.current,
+            samples: gravityGraphSamplesRef?.current || [],
+            selectedKeys: selectedGravityGraphKeys || [],
+            draggingKeys,
+            resizingState: resizeState,
+            hitRef: gravityOverlayHitRef,
+          });
+        } else {
+          gravityOverlayHitRef.current = null;
+        }
       }
 
       // 9. Persistent & Interactive Green Angle Marks (Double-click vertex to toggle; stays visible after deselecting!)

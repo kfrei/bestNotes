@@ -1,0 +1,469 @@
+import type {
+  GravityBodyState,
+  GravityGraphHitBox,
+  GravityGraphKey,
+  GravityGraphResizeHandle,
+  GravityGraphSample,
+  GravityLabConfig,
+  GravityOverlayHitData,
+} from './types';
+import { GRAVITY_PX_PER_M } from './gravityGeometry';
+
+const GRAPH_KEYS_ORDER: GravityGraphKey[] = ['xt', 'ut', 'ku'];
+
+export function sampleGravityGraphPoint(
+  bodies: GravityBodyState[],
+  kineticJ: number,
+  potentialJ: number,
+  elapsedSec: number
+): GravityGraphSample {
+  const dyn = bodies.find((b) => !b.pinned);
+  if (!dyn) {
+    return { t: elapsedSec, x: 0, u: 0, k: kineticJ, uPot: potentialJ };
+  }
+  const dxM = (dyn.cx - dyn.initCx) / GRAVITY_PX_PER_M;
+  const dyM = (dyn.initCy - dyn.cy) / GRAVITY_PX_PER_M; // positive upwards
+  const vxMs = dyn.vx / GRAVITY_PX_PER_M;
+  const vyMs = -dyn.vy / GRAVITY_PX_PER_M; // positive upwards
+
+  // Use horizontal displacement/velocity by default; automatically use vertical axis for pure vertical drops/throws
+  const isPureVertical =
+    Math.abs(dxM) < 0.08 && Math.abs(vxMs) < 0.12 && (Math.abs(dyM) > 0.04 || Math.abs(vyMs) > 0.12);
+
+  let xVal: number;
+  let uVal: number;
+  if (isPureVertical) {
+    xVal = dyM;
+    uVal = vyMs;
+  } else {
+    xVal = dxM;
+    const speedMs = Math.hypot(vxMs, vyMs);
+    if (Math.abs(vxMs) >= 0.05) {
+      uVal = (vxMs >= 0 ? 1 : -1) * speedMs;
+    } else if (Math.abs(vyMs) >= 0.05) {
+      uVal = (vyMs >= 0 ? 1 : -1) * speedMs;
+    } else {
+      uVal = 0;
+    }
+  }
+
+  return {
+    t: elapsedSec,
+    x: xVal,
+    u: uVal,
+    k: Math.max(0, kineticJ),
+    uPot: Math.max(0, potentialJ),
+  };
+}
+
+export interface RenderGravityGraphsParams {
+  ctx: CanvasRenderingContext2D;
+  pageWidth: number;
+  pageHeight: number;
+  isDarkPaper: boolean;
+  bodies: GravityBodyState[];
+  config: GravityLabConfig;
+  samples: GravityGraphSample[];
+  selectedKeys: GravityGraphKey[];
+  draggingKeys: GravityGraphKey[];
+  resizingState: { mode: 'width' | 'height'; stackedKeys: GravityGraphKey[] } | null;
+  hitRef: { current: GravityOverlayHitData | null };
+}
+
+/**
+ * Renders transparent on-paper Mechanics diagrams (x-t, u-t, and combined K, U - t)
+ * matching the exact aesthetic, resize handles (↔ / ↕), and drag/multi-select behavior
+ * of the Harmonic Oscillation diagrams.
+ */
+export function renderGravityGraphsOverlay(params: RenderGravityGraphsParams): void {
+  const {
+    ctx,
+    pageWidth,
+    pageHeight,
+    isDarkPaper,
+    bodies,
+    config,
+    samples,
+    selectedKeys,
+    draggingKeys,
+    resizingState,
+    hitRef,
+  } = params;
+
+  const graphs = config.graphs;
+  const visibleKeys = GRAPH_KEYS_ORDER.filter((k) => Boolean(graphs?.[k]?.visible));
+  if (visibleKeys.length === 0) {
+    hitRef.current = null;
+    return;
+  }
+
+  const axisInk = isDarkPaper ? '#f8fafc' : '#0f172a';
+  const graphBoxes: GravityGraphHitBox[] = [];
+  const graphResizeHandles: GravityGraphResizeHandle[] = [];
+
+  // Smart default layout: place cleanly below dynamic bodies (or top-right if bodies are near bottom)
+  const dynBodies = bodies.filter((b) => !b.pinned);
+  let anchorY = 120;
+  if (dynBodies.length > 0) {
+    const maxBodyBot = Math.max(
+      ...dynBodies.map((b) => b.initCy + (b.shapeKind === 'ball' ? b.radius : b.halfH))
+    );
+    const minBodyTop = Math.min(
+      ...dynBodies.map((b) => b.initCy - (b.shapeKind === 'ball' ? b.radius : b.halfH))
+    );
+    anchorY = maxBodyBot + 80 < pageHeight - 240 ? maxBodyBot + 72 : Math.max(36, minBodyTop - 210);
+  }
+
+  const defaultGraphW = Math.min(340, Math.max(240, Math.round(pageWidth * 0.42)));
+  const defaultBaseX = Math.max(28, Math.round(pageWidth - defaultGraphW - 44));
+
+  // Time window (scrolls smoothly once elapsed > windowSec, showing latest window)
+  const latestT = samples.length > 0 ? samples[samples.length - 1].t : 0;
+  const minWindowSec = 6.0;
+  const windowSec = Math.max(minWindowSec, Math.min(12.0, latestT > minWindowSec ? latestT : minWindowSec));
+  const tStart = Math.max(0, latestT - windowSec);
+  const tSpan = Math.max(0.001, windowSec);
+
+  // Auto-scales computed from recorded samples so curves fill the envelope cleanly
+  let maxAbsX = 1.0;
+  let maxAbsU = 2.0;
+  let maxEnergy = 5.0;
+  for (let i = 0; i < samples.length; i++) {
+    const s = samples[i];
+    if (s.t < tStart - 0.1) continue;
+    const ax = Math.abs(s.x);
+    const au = Math.abs(s.u);
+    if (ax > maxAbsX) maxAbsX = ax;
+    if (au > maxAbsU) maxAbsU = au;
+    if (s.k > maxEnergy) maxEnergy = s.k;
+    if (s.uPot > maxEnergy) maxEnergy = s.uPot;
+    if (s.k + s.uPot > maxEnergy) maxEnergy = s.k + s.uPot;
+  }
+  // Gentle headroom so peak doesn't clip
+  maxAbsX *= 1.08;
+  maxAbsU *= 1.08;
+  maxEnergy *= 1.08;
+
+  let runningPrevBotY = anchorY;
+
+  for (let idx = 0; idx < visibleKeys.length; idx++) {
+    const gKey = visibleKeys[idx];
+    const gCfg = graphs[gKey] || { visible: true };
+    const gW = gCfg.width || defaultGraphW;
+    const isPositiveOnly = gKey === 'ku';
+
+    const envHalfH = gCfg.height || 52;
+    const topPad = 26;
+    const botPad = isPositiveOnly ? 20 : 22;
+    const totalBoxH = isPositiveOnly
+      ? envHalfH * 2 + topPad + botPad
+      : envHalfH * 2 + topPad + botPad;
+
+    const defaultX = defaultBaseX;
+    const defaultY = idx === 0 ? anchorY : runningPrevBotY + 28;
+    if (!gCfg.customMoved) {
+      runningPrevBotY = defaultY + totalBoxH;
+    } else if (idx === 0) {
+      runningPrevBotY = defaultY + totalBoxH;
+    }
+
+    const gx = gCfg.customMoved && gCfg.x !== undefined ? gCfg.x : defaultX;
+    const gy = gCfg.customMoved && gCfg.y !== undefined ? gCfg.y : defaultY;
+
+    const axisLeftX = gx + 18;
+    const axisRightX = gx + gW - 14;
+    const axisTopY = gy;
+    const axisBotY = gy + totalBoxH;
+
+    // For x-t and u-t: t-axis is in the middle; for K, U - t: t-axis is at the bottom
+    const axisMidY = isPositiveOnly ? axisBotY - botPad : axisTopY + topPad + envHalfH;
+    const yEnvTop = isPositiveOnly ? axisTopY + topPad : axisMidY - envHalfH;
+    const yEnvBot = isPositiveOnly ? axisMidY : axisMidY + envHalfH;
+
+    const isSelected = selectedKeys.includes(gKey);
+    const isDragging = draggingKeys.includes(gKey);
+
+    ctx.save();
+
+    // Dashed selection / drag outline
+    if (isSelected || isDragging) {
+      ctx.save();
+      ctx.strokeStyle = isDragging
+        ? gKey === 'xt'
+          ? '#92400e'
+          : gKey === 'ut'
+          ? '#9333ea'
+          : '#2563eb'
+        : 'rgba(37, 99, 235, 0.78)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.strokeRect(gx - 4, axisTopY - 6, gW + 8, totalBoxH + 12);
+      ctx.restore();
+    }
+
+    // Register full bounding hit box for drag & Lasso multi-select
+    graphBoxes.push({
+      key: gKey,
+      x: gx - 4,
+      y: axisTopY - 6,
+      origX: gx,
+      origY: gy,
+      width: gW + 8,
+      height: totalBoxH + 12,
+    });
+
+    // 1. Blue dashed envelope lines (#2563eb) + ↕ height resize handles
+    ctx.save();
+    ctx.strokeStyle = '#2563eb';
+    ctx.lineWidth = 2.1;
+    ctx.lineCap = 'round';
+    ctx.setLineDash([7, 5]);
+    ctx.beginPath();
+    ctx.moveTo(axisLeftX, yEnvTop);
+    ctx.lineTo(axisRightX - 16, yEnvTop);
+    if (!isPositiveOnly) {
+      ctx.moveTo(axisLeftX, yEnvBot);
+      ctx.lineTo(axisRightX - 16, yEnvBot);
+    }
+    ctx.stroke();
+
+    const isResizingHeight =
+      resizingState?.mode === 'height' && resizingState.stackedKeys.includes(gKey);
+    ctx.setLineDash([]);
+    ctx.strokeStyle = isResizingHeight ? '#1d4ed8' : '#2563eb';
+    ctx.lineWidth = 1.85;
+    ctx.lineJoin = 'round';
+
+    const envYs = isPositiveOnly ? [yEnvTop] : [yEnvTop, yEnvBot];
+    for (const envY of envYs) {
+      const rhX = axisRightX - 8;
+      const rhY = envY;
+      const hLen = 7;
+      const wLen = 3.4;
+      const wSpr = 3.0;
+      if (isResizingHeight) {
+        ctx.fillStyle = 'rgba(37, 99, 235, 0.14)';
+        ctx.beginPath();
+        ctx.arc(rhX, rhY, 9.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.beginPath();
+      ctx.moveTo(rhX, rhY - hLen);
+      ctx.lineTo(rhX, rhY + hLen);
+      ctx.moveTo(rhX - wSpr, rhY - hLen + wLen);
+      ctx.lineTo(rhX, rhY - hLen);
+      ctx.lineTo(rhX + wSpr, rhY - hLen + wLen);
+      ctx.moveTo(rhX - wSpr, rhY + hLen - wLen);
+      ctx.lineTo(rhX, rhY + hLen);
+      ctx.lineTo(rhX + wSpr, rhY + hLen - wLen);
+      ctx.stroke();
+      graphResizeHandles.push({
+        key: gKey,
+        mode: 'height',
+        x: rhX,
+        y: rhY,
+        axisLeftX,
+        axisRefY: axisMidY,
+        gx,
+        customMoved: Boolean(gCfg.customMoved),
+      });
+    }
+
+    // ↔ width resize handle right of the t-axis arrow
+    const isResizingWidth =
+      resizingState?.mode === 'width' && resizingState.stackedKeys.includes(gKey);
+    const rwX = axisRightX + 12;
+    const rwY = axisMidY;
+    const wHalf = 7;
+    const wWing = 3.4;
+    const wSpread = 3.0;
+    if (isResizingWidth) {
+      ctx.fillStyle = 'rgba(37, 99, 235, 0.14)';
+      ctx.beginPath();
+      ctx.arc(rwX, rwY, 9.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = isResizingWidth ? '#1d4ed8' : '#2563eb';
+    ctx.beginPath();
+    ctx.moveTo(rwX - wHalf, rwY);
+    ctx.lineTo(rwX + wHalf, rwY);
+    ctx.moveTo(rwX - wHalf + wWing, rwY - wSpread);
+    ctx.lineTo(rwX - wHalf, rwY);
+    ctx.lineTo(rwX - wHalf + wWing, rwY + wSpread);
+    ctx.moveTo(rwX + wHalf - wWing, rwY - wSpread);
+    ctx.lineTo(rwX + wHalf, rwY);
+    ctx.lineTo(rwX + wHalf - wWing, rwY + wSpread);
+    ctx.stroke();
+    graphResizeHandles.push({
+      key: gKey,
+      mode: 'width',
+      x: rwX,
+      y: rwY,
+      axisLeftX,
+      axisRefY: axisMidY,
+      gx,
+      customMoved: Boolean(gCfg.customMoved),
+    });
+    ctx.restore();
+
+    // 2. Crisp dark axes with arrows (same style as oscillation graphs)
+    ctx.save();
+    ctx.strokeStyle = axisInk;
+    ctx.fillStyle = axisInk;
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Vertical axis + arrowhead
+    ctx.beginPath();
+    ctx.moveTo(axisLeftX, axisBotY - (isPositiveOnly ? 10 : 0));
+    ctx.lineTo(axisLeftX, axisTopY + 2);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(axisLeftX - 5.2, axisTopY + 10);
+    ctx.lineTo(axisLeftX, axisTopY + 1);
+    ctx.lineTo(axisLeftX + 5.2, axisTopY + 10);
+    ctx.stroke();
+
+    // Horizontal t-axis + arrowhead
+    ctx.beginPath();
+    ctx.moveTo(axisLeftX, axisMidY);
+    ctx.lineTo(axisRightX - 1, axisMidY);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(axisRightX - 9.5, axisMidY - 5.2);
+    ctx.lineTo(axisRightX, axisMidY);
+    ctx.lineTo(axisRightX - 9.5, axisMidY + 5.2);
+    ctx.stroke();
+
+    // Axis labels (italic Georgia serif, identical to oscillation graphs)
+    ctx.font = 'bold italic 17px Georgia, "Times New Roman", serif';
+    ctx.textBaseline = 'middle';
+    if (gKey === 'xt') {
+      ctx.textAlign = 'right';
+      ctx.fillText('x', axisLeftX - 7, axisTopY + 11);
+    } else if (gKey === 'ut') {
+      ctx.textAlign = 'right';
+      ctx.fillText('u', axisLeftX - 7, axisTopY + 11);
+    } else {
+      ctx.textAlign = 'right';
+      ctx.fillText('E', axisLeftX - 7, axisTopY + 11);
+    }
+
+    ctx.textAlign = 'center';
+    ctx.fillText('t', axisRightX - 2, axisMidY - 14);
+    ctx.restore();
+
+    // For K, U - t: clean transparent legend (● K  ● U) at top-right of diagram
+    if (gKey === 'ku') {
+      ctx.save();
+      ctx.font = 'bold 12px system-ui, -apple-system, sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      const legY = axisTopY + 10;
+      const legX = axisRightX - 88;
+
+      ctx.fillStyle = '#2563eb';
+      ctx.beginPath();
+      ctx.arc(legX, legY, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillText('K', legX + 7, legY + 0.5);
+
+      ctx.fillStyle = '#059669';
+      ctx.beginPath();
+      ctx.arc(legX + 36, legY, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillText('U', legX + 43, legY + 0.5);
+      ctx.restore();
+    }
+
+    // 3. Plot live curves
+    const plotW = Math.max(20, axisRightX - 18 - axisLeftX);
+    const drawCurve = (
+      getVal: (s: GravityGraphSample) => number,
+      color: string,
+      mapY: (v: number) => number
+    ) => {
+      if (samples.length === 0) return;
+
+      let lastPx = axisLeftX;
+      let lastPy = mapY(0);
+      let started = false;
+
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+
+      for (let i = 0; i < samples.length; i++) {
+        const s = samples[i];
+        if (s.t < tStart) continue;
+        const px = axisLeftX + ((s.t - tStart) / tSpan) * plotW;
+        const py = mapY(getVal(s));
+        if (!started) {
+          ctx.moveTo(px, py);
+          started = true;
+        } else {
+          ctx.lineTo(px, py);
+        }
+        lastPx = px;
+        lastPy = py;
+      }
+
+      if (started) {
+        ctx.stroke();
+
+        // Live glowing endpoint dot (matching oscillation diagrams)
+        ctx.fillStyle = color;
+        ctx.globalAlpha = 0.22;
+        ctx.beginPath();
+        ctx.arc(lastPx, lastPy, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.globalAlpha = 1;
+        ctx.beginPath();
+        ctx.arc(lastPx, lastPy, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+
+    if (gKey === 'xt') {
+      drawCurve(
+        (s) => s.x,
+        '#92400e',
+        (v) => axisMidY - Math.max(-1, Math.min(1, v / maxAbsX)) * envHalfH
+      );
+    } else if (gKey === 'ut') {
+      drawCurve(
+        (s) => s.u,
+        '#9333ea',
+        (v) => axisMidY - Math.max(-1, Math.min(1, v / maxAbsU)) * envHalfH
+      );
+    } else {
+      const kuHeight = Math.max(16, axisMidY - yEnvTop);
+      // Draw U first, then K on top so both remain crisp
+      drawCurve(
+        (s) => s.uPot,
+        '#059669',
+        (v) => axisMidY - Math.max(0, Math.min(1, v / maxEnergy)) * kuHeight
+      );
+      drawCurve(
+        (s) => s.k,
+        '#2563eb',
+        (v) => axisMidY - Math.max(0, Math.min(1, v / maxEnergy)) * kuHeight
+      );
+    }
+
+    ctx.restore();
+  }
+
+  hitRef.current = {
+    graphBoxes,
+    graphResizeHandles,
+  };
+}

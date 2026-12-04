@@ -60,6 +60,8 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
     draggingAngleArmRef,
     draggingAtomHandleRef,
     draggingForceHandleRef,
+    draggingGravityGraphRef,
+    draggingGravityGraphResizeRef,
     draggingProposalCornerRef,
     draggingSpringAmpHandleRef,
     draggingSpringGraphRef,
@@ -89,6 +91,7 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
     getEffectiveTextShadow,
     getSelectionBounds,
     getStrokeBounds,
+    gravityOverlayHitRef,
     getTextCaretAndWordAtPoint,
     getValidFreehandKeyNodeIndices,
     handleAlignSelected,
@@ -152,9 +155,11 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
     resolveWaveAxesDiagram,
     selectedImageId,
     selectedImageIds,
+    selectedGravityGraphKeys,
     selectedLassoTextIds,
     selectedReactionSimIdRef,
     selectedReactionSimIdsRef,
+    selectedSpringGraphKeys,
     selectedStrokeIds,
     selectedTextId,
     selectionTransformRef,
@@ -175,12 +180,14 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
     setIsSpringPaused,
     setIsSpringSimulating,
     setSelectedHookeSpringId,
+    setSelectedGravityGraphKeys,
     setSelectedImageId,
     setSelectedImageIds,
     setSelectedLassoTextIds,
     setSelectedReactionSimId,
     setSelectedReactionSimIds,
     setSelectedSpringGraphKey,
+    setSelectedSpringGraphKeys,
     setSelectedStrokeIds,
     setSelectedTextId,
     setShowToolSubBar,
@@ -1419,17 +1426,22 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
 
     // 0a-spring. Interactive Spring Simulation Canvas Handles:
     //            1) Blue Square Handles (□) on the +A / -A blue dashed lines (symmetric amplitude sliding)
-    //            2) Draggable Live Graph Cards (x(t), υ(t), α(t)) & their "✕" close buttons
+    //            2) Draggable Live Graph Cards (x(t), υ(t), α(t), Hooke) & Resize Handles — ALWAYS draggable/selectable even when Sim panel is closed!
     //            3) Direct Mass Block pulling along the oscillation axis to release into SHM!
     if (
       springOverlayHitRef.current &&
-      ((showSimulationPanel && simActiveCategory === 'springs') || isLivePdfMode) &&
       effectiveTool !== 'eraser' &&
       effectiveTool !== 'laser'
     ) {
       const spHit = springOverlayHitRef.current;
-      // 0) Check On-Canvas "⏸ Παύση / ▶ Συνέχεια", "🧹 Καθαρισμός" & "⏹" Pill Buttons
+      const isSpringPanelOrLivePdf = Boolean(
+        (showSimulationPanel && simActiveCategory === 'springs') || isLivePdfMode
+      );
+      const isPenLikeTool = effectiveTool === 'pen' || effectiveTool === 'highlighter';
+
+      // 0) Check On-Canvas "⏸ Παύση / ▶ Συνέχεια", "🧹 Καθαρισμός" & "⏹" Pill Buttons (only when Spring Sim panel or Live PDF is active)
       if (
+        isSpringPanelOrLivePdf &&
         spHit.pauseBtnBox &&
         pt.x >= spHit.pauseBtnBox.x1 - 6 &&
         pt.x <= spHit.pauseBtnBox.x2 + 6 &&
@@ -1444,6 +1456,7 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
         return;
       }
       if (
+        isSpringPanelOrLivePdf &&
         spHit.clearBtnBox &&
         pt.x >= spHit.clearBtnBox.x1 - 6 &&
         pt.x <= spHit.clearBtnBox.x2 + 6 &&
@@ -1460,6 +1473,7 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
         return;
       }
       if (
+        isSpringPanelOrLivePdf &&
         spHit.stopBtnBox &&
         pt.x >= spHit.stopBtnBox.x1 - 6 &&
         pt.x <= spHit.stopBtnBox.x2 + 6 &&
@@ -1479,7 +1493,7 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
       }
 
       // 0B) Check Hooke Table of Values Interactive Blue Dots (○ -> ●) & Full Row Click (pulses corresponding point on graph!)
-      if (spHit.hookeTableDotBtns && spHit.hookeTableDotBtns.length > 0) {
+      if (isSpringPanelOrLivePdf && spHit.hookeTableDotBtns && spHit.hookeTableDotBtns.length > 0) {
         for (const dBtn of spHit.hookeTableDotBtns) {
           const hitDot = Math.hypot(pt.x - dBtn.x, pt.y - dBtn.y) <= dBtn.r + 4;
           const hitRow =
@@ -1527,7 +1541,7 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
       }
 
       // 0C) Check Hooke Diagram Green Checkbox (☐ Γραμμή -> ☑ Γραμμή with 2s Pencil Animation!)
-      if (spHit.hookeDiagramLineCheckbox) {
+      if (isSpringPanelOrLivePdf && spHit.hookeDiagramLineCheckbox) {
         const cb = spHit.hookeDiagramLineCheckbox;
         if (
           pt.x >= cb.x - 4 &&
@@ -1567,6 +1581,7 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
       // only table row clicks (0B), "✓ Γραμμή" toggle (0C), weight hanging/unhooking, ruler, and Reset are allowed!
       if (!(isLivePdfMode && isHookeMultiSpringPage(targetPage))) {
       // 1) Check Blue Square Amplitude Handles (□)
+      if (isSpringPanelOrLivePdf) {
       for (const hPt of spHit.ampHandles) {
         if (Math.hypot(pt.x - hPt.x, pt.y - hPt.y) <= 24) {
           e.preventDefault();
@@ -1589,8 +1604,10 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
           return;
         }
       }
+      }
 
-      // 1B) Check Diagram Width (↔) & Height (↕) Resize Handles
+      // 1B) Check Diagram Width (↔) & Height (↕) Resize Handles (works whenever diagrams are visible!)
+      if (isSpringPanelOrLivePdf || !isPenLikeTool) {
       for (const rh of spHit.graphResizeHandles) {
         if (Math.hypot(pt.x - rh.x, pt.y - rh.y) <= 22) {
           e.preventDefault();
@@ -1621,8 +1638,9 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
           return;
         }
       }
+      }
 
-      // 2) Check Live Graph Cards (Close '✕' button or Drag Card anywhere on Canvas)
+      // 2) Check Live Graph Cards (Close '✕' button or Drag Card — supports multi-select group drag!)
       for (let gIdx = spHit.graphBoxes.length - 1; gIdx >= 0; gIdx--) {
         const gb = spHit.graphBoxes[gIdx];
         if (Math.hypot(pt.x - gb.closePt.x, pt.y - gb.closePt.y) <= gb.closePt.r + 6) {
@@ -1639,23 +1657,57 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
           activePointerTypeRef.current = null;
           return;
         }
+        // When writing with pen/highlighter, only hit the left 54px vertical axis (and only if Spring Sim panel is active)
+        // so writing annotations inside a diagram is never blocked. With Lasso/Hand/other tools, the full diagram is draggable!
+        const effectiveHitW = isPenLikeTool
+          ? isSpringPanelOrLivePdf
+            ? Math.min(54, gb.width)
+            : 0
+          : gb.width;
         if (
+          effectiveHitW > 0 &&
           pt.x >= gb.x &&
-          pt.x <= gb.x + gb.width &&
+          pt.x <= gb.x + effectiveHitW &&
           pt.y >= gb.y &&
           pt.y <= gb.y + gb.height
         ) {
           if (gb.key === 'hooke' && activeTool !== 'lasso') {
             continue;
           }
-          if (gb.key === 'hooke') {
-            setSelectedSpringGraphKey('hooke');
+          const curSelectedKeys: ('xt' | 'vt' | 'at' | 'hooke')[] = Array.isArray(selectedSpringGraphKeys)
+            ? selectedSpringGraphKeys
+            : [];
+          const isPartOfMultiSelection = curSelectedKeys.includes(gb.key);
+          const keysToDrag: ('xt' | 'vt' | 'at' | 'hooke')[] = isPartOfMultiSelection
+            ? curSelectedKeys
+            : [gb.key];
+          if (!isPartOfMultiSelection) {
+            if (setSelectedSpringGraphKeys) {
+              setSelectedSpringGraphKeys([gb.key]);
+            } else {
+              setSelectedSpringGraphKey(gb.key);
+            }
             setSelectedStrokeIds([]);
             setSelectedImageIds([]);
             setSelectedImageId(null);
             setSelectedTextId(null);
             setSelectedLassoTextIds([]);
           }
+          const multiItems = keysToDrag
+            .map((k) => {
+              const found = spHit.graphBoxes.find((b: any) => b.key === k);
+              if (!found) return null;
+              return {
+                graphKey: k,
+                origBoxX: found.origX ?? found.x,
+                origBoxY: found.origY ?? found.y,
+              };
+            })
+            .filter(Boolean) as {
+            graphKey: 'xt' | 'vt' | 'at' | 'hooke';
+            origBoxX: number;
+            origBoxY: number;
+          }[];
           e.preventDefault();
           pushUndoSnapshot(targetPage);
           draggingSpringGraphRef.current = {
@@ -1663,9 +1715,11 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
             graphKey: gb.key,
             startX: pt.x,
             startY: pt.y,
-            origBoxX: gb.x,
-            origBoxY: gb.y,
+            origBoxX: gb.origX ?? gb.x,
+            origBoxY: gb.origY ?? gb.y,
+            multiItems: multiItems.length > 0 ? multiItems : undefined,
           };
+          wakeSimCanvas?.();
           activePointerIdRef.current = e.pointerId;
           activePointerTypeRef.current = e.pointerType;
           try {
@@ -1680,14 +1734,16 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
 
       // 3) Interactive Position Pointer Arrow on the Left Grey Scale (posPointerPt / posScaleBox) OR Direct Pulling of the Mass Block
       const hitPosScale =
+        isSpringPanelOrLivePdf && (
         (spHit.posPointerPt &&
           Math.hypot(pt.x - spHit.posPointerPt.x, pt.y - spHit.posPointerPt.y) <= 26) ||
         (spHit.posScaleBox &&
           pt.x >= spHit.posScaleBox.minX - 6 &&
           pt.x <= spHit.posScaleBox.maxX + 6 &&
           pt.y >= spHit.posScaleBox.minY - 6 &&
-          pt.y <= spHit.posScaleBox.maxY + 6);
+          pt.y <= spHit.posScaleBox.maxY + 6));
       const hitMassBlock =
+        isSpringPanelOrLivePdf &&
         (isSpringSimulating ||
           isLivePdfMode ||
           (showSimulationPanel &&
@@ -1766,6 +1822,113 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
         return;
       }
       } // end if (!(isLivePdfMode && isHookeMultiSpringPage(targetPage)))
+    }
+
+    // 0a-gravity-graphs. Interactive Transparent Mechanics Graphs (x-t, u-t, K & U - t):
+    //                    Resize Handles (↔ / ↕) & Draggable / Multi-Selectable Diagrams!
+    if (
+      gravityOverlayHitRef?.current &&
+      draggingGravityGraphRef &&
+      draggingGravityGraphResizeRef &&
+      effectiveTool !== 'eraser' &&
+      effectiveTool !== 'laser'
+    ) {
+      const grHit = gravityOverlayHitRef.current;
+      const isGravityPanelActive = Boolean(showSimulationPanel && simActiveCategory === 'gravity');
+      const isPenLikeTool = effectiveTool === 'pen' || effectiveTool === 'highlighter';
+
+      if (isGravityPanelActive || !isPenLikeTool) {
+        for (const rh of grHit.graphResizeHandles) {
+          if (Math.hypot(pt.x - rh.x, pt.y - rh.y) <= 22) {
+            e.preventDefault();
+            const stackedKeys = grHit.graphBoxes
+              .filter((gb: any) => Math.abs((gb.origX ?? gb.x) - rh.gx) <= 32)
+              .map((gb: any) => gb.key);
+            if (!stackedKeys.includes(rh.key)) stackedKeys.push(rh.key);
+            draggingGravityGraphResizeRef.current = {
+              graphKey: rh.key,
+              mode: rh.mode,
+              axisLeftX: rh.axisLeftX,
+              axisRefY: rh.axisRefY,
+              gx: rh.gx,
+              stackedKeys,
+            };
+            activePointerIdRef.current = e.pointerId;
+            activePointerTypeRef.current = e.pointerType;
+            try {
+              e.currentTarget.setPointerCapture(e.pointerId);
+            } catch {
+              // ignore
+            }
+            isDrawingRef.current = true;
+            return;
+          }
+        }
+      }
+
+      for (let gIdx = grHit.graphBoxes.length - 1; gIdx >= 0; gIdx--) {
+        const gb = grHit.graphBoxes[gIdx];
+        const effectiveHitW = isPenLikeTool
+          ? isGravityPanelActive
+            ? Math.min(54, gb.width)
+            : 0
+          : gb.width;
+        if (
+          effectiveHitW > 0 &&
+          pt.x >= gb.x &&
+          pt.x <= gb.x + effectiveHitW &&
+          pt.y >= gb.y &&
+          pt.y <= gb.y + gb.height
+        ) {
+          const curSel: ('xt' | 'ut' | 'ku')[] = Array.isArray(selectedGravityGraphKeys)
+            ? selectedGravityGraphKeys
+            : [];
+          const isPartOfMulti = curSel.includes(gb.key);
+          const keysToDrag: ('xt' | 'ut' | 'ku')[] = isPartOfMulti ? curSel : [gb.key];
+          if (!isPartOfMulti) {
+            setSelectedGravityGraphKeys?.([gb.key]);
+            setSelectedStrokeIds([]);
+            setSelectedImageIds([]);
+            setSelectedImageId(null);
+            setSelectedTextId(null);
+            setSelectedLassoTextIds([]);
+          }
+          const multiItems = keysToDrag
+            .map((k) => {
+              const found = grHit.graphBoxes.find((b: any) => b.key === k);
+              if (!found) return null;
+              return {
+                graphKey: k,
+                origBoxX: found.origX ?? found.x,
+                origBoxY: found.origY ?? found.y,
+              };
+            })
+            .filter(Boolean) as {
+            graphKey: 'xt' | 'ut' | 'ku';
+            origBoxX: number;
+            origBoxY: number;
+          }[];
+          e.preventDefault();
+          draggingGravityGraphRef.current = {
+            graphKey: gb.key,
+            startX: pt.x,
+            startY: pt.y,
+            origBoxX: gb.origX ?? gb.x,
+            origBoxY: gb.origY ?? gb.y,
+            multiItems: multiItems.length > 0 ? multiItems : undefined,
+          };
+          renderStaticSceneRef.current?.();
+          activePointerIdRef.current = e.pointerId;
+          activePointerTypeRef.current = e.pointerType;
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          } catch {
+            // ignore
+          }
+          isDrawingRef.current = true;
+          return;
+        }
+      }
     }
 
     // 0a. Instant 1-Tap Circuit Switch Toggle on the Automatic Left Vertical Wire Switch (ONLY when Sim panel is open on Circuits or Live PDF)

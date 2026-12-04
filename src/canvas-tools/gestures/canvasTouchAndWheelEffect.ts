@@ -33,6 +33,8 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
     currentStrokePtsRef,
     draggingAtomHandleRef,
     draggingForceHandleRef,
+    draggingGravityGraphRef,
+    draggingGravityGraphResizeRef,
     draggingNodeIdx,
     draggingProposalCornerRef,
     draggingSpringAmpHandleRef,
@@ -66,6 +68,7 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
     selectedReactionSimIdRef,
     selectedReactionSimIdsRef,
     selectedSpringGraphKey,
+    selectedGravityGraphKeys,
     selectedStrokeIds,
     selectedTextId,
     selectionTransformRef,
@@ -79,6 +82,7 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
     setSelectedReactionSimId,
     setSelectedReactionSimIds,
     setSelectedSpringGraphKey,
+    setSelectedGravityGraphKeys,
     setSelectedStrokeIds,
     setSqueezePalettePos,
     setZoom,
@@ -406,7 +410,9 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
             draggingSpringAmpHandleRef.current !== null ||
             draggingSpringGraphResizeRef.current !== null ||
             draggingSpringGraphRef.current !== null ||
-            draggingSpringMassRef.current !== null)) ||
+            draggingSpringMassRef.current !== null ||
+            draggingGravityGraphResizeRef?.current !== null ||
+            draggingGravityGraphRef?.current !== null)) ||
         draggingTextRef.current
       ) {
         if (e.cancelable) e.preventDefault();
@@ -508,6 +514,7 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
               Boolean(selectedTextId) ||
               Boolean(editingTextId) ||
               Boolean(selectedSpringGraphKey) ||
+              (selectedGravityGraphKeys?.length || 0) > 0 ||
               Boolean(selectedReactionSimIdRef.current) ||
               (selectedReactionSimIdsRef?.current?.length || 0) > 0 ||
               (activePage.atomSims || []).some((s) => Boolean(s.selectedAtomId));
@@ -521,6 +528,7 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
               if (activeNodeStrokeId) setActiveNodeStrokeId(null);
               if (selectedLassoTextIds.length > 0) setSelectedLassoTextIds([]);
               if (selectedSpringGraphKey) setSelectedSpringGraphKey(null);
+              if (selectedGravityGraphKeys?.length) setSelectedGravityGraphKeys?.([]);
               if (selectedReactionSimIdRef.current) {
                 selectedReactionSimIdRef.current = null;
                 setSelectedReactionSimId(null);

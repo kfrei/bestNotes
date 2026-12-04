@@ -856,6 +856,7 @@ export function createIsClientPointOnSelectableOrLasso(fnCtx: createIsClientPoin
     showSimulationPanel,
     simActiveCategory,
     springOverlayHitRef,
+    gravityOverlayHitRef,
     CANVAS_DPR
   } = fnCtx;
 
@@ -1046,8 +1047,26 @@ export function createIsClientPointOnSelectableOrLasso(fnCtx: createIsClientPoin
         }
       }
 
-      if (springOverlayHitRef.current && ((showSimulationPanel && simActiveCategory === 'springs') || isLivePdfMode)) {
+      if (springOverlayHitRef.current) {
         const spHit = springOverlayHitRef.current;
+        const isSpringPanelOrLivePdf = Boolean((showSimulationPanel && simActiveCategory === 'springs') || isLivePdfMode);
+        // Always allow 1-finger drag/resize on visible Spring Diagrams (even if Sim panel is closed!)
+        for (const rh of spHit.graphResizeHandles) {
+          if (Math.hypot(ptX - rh.x, ptY - rh.y) <= 24) {
+            return true;
+          }
+        }
+        for (const gb of spHit.graphBoxes) {
+          if (
+            ptX >= gb.x - 4 &&
+            ptX <= gb.x + gb.width + 4 &&
+            ptY >= gb.y - 4 &&
+            ptY <= gb.y + gb.height + 4
+          ) {
+            return true;
+          }
+        }
+        if (isSpringPanelOrLivePdf) {
         // Mobile-friendly 1-finger tap on Hooke's Law Table rows/dots & "✓ Γραμμή" checkbox
         if (spHit.hookeTableDotBtns && spHit.hookeTableDotBtns.length > 0) {
           for (const dBtn of spHit.hookeTableDotBtns) {
@@ -1146,6 +1165,27 @@ export function createIsClientPointOnSelectableOrLasso(fnCtx: createIsClientPoin
           ptY <= spHit.massBox.maxY + 10
         ) {
           return true;
+        }
+        }
+      }
+
+      // Allow 1-finger drag/resize on transparent Mechanics (Gravity) Diagrams whenever visible
+      if (gravityOverlayHitRef?.current) {
+        const grHit = gravityOverlayHitRef.current;
+        for (const rh of grHit.graphResizeHandles) {
+          if (Math.hypot(ptX - rh.x, ptY - rh.y) <= 24) {
+            return true;
+          }
+        }
+        for (const gb of grHit.graphBoxes) {
+          if (
+            ptX >= gb.x - 4 &&
+            ptX <= gb.x + gb.width + 4 &&
+            ptY >= gb.y - 4 &&
+            ptY <= gb.y + gb.height + 4
+          ) {
+            return true;
+          }
         }
       }
 
