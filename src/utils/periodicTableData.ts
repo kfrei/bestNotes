@@ -1909,6 +1909,45 @@ export function validateAndCorrectChemicalEquation(
     }
   }
 
+  // 0a. Auto-restore missing ionic charges on common base/acid dissociations (e.g. saved "NaOH → Na + OH" -> "NaOH → Na⁺ + OH⁻")
+  if (arrowPartsIon.length === 2) {
+    const lhsKey = arrowPartsIon[0].toUpperCase();
+    const rhsKey = arrowPartsIon[1].toUpperCase().replace(/[()]/g, '');
+    const KNOWN_DISSOCIATION_IONIC: Record<string, { lhs: string; rhs: [string, string] }> = {
+      'NAOH|NA+OH': { lhs: 'NaOH', rhs: ['Na⁺', 'OH⁻'] },
+      'KOH|K+OH': { lhs: 'KOH', rhs: ['K⁺', 'OH⁻'] },
+      'LIOH|LI+OH': { lhs: 'LiOH', rhs: ['Li⁺', 'OH⁻'] },
+      'CA(OH)2|CA+2OH': { lhs: 'Ca(OH)₂', rhs: ['Ca²⁺', '2OH⁻'] },
+      'CA(OH)2|CA+OH': { lhs: 'Ca(OH)₂', rhs: ['Ca²⁺', '2OH⁻'] },
+      'BA(OH)2|BA+2OH': { lhs: 'Ba(OH)₂', rhs: ['Ba²⁺', '2OH⁻'] },
+      'BA(OH)2|BA+OH': { lhs: 'Ba(OH)₂', rhs: ['Ba²⁺', '2OH⁻'] },
+      'MG(OH)2|MG+2OH': { lhs: 'Mg(OH)₂', rhs: ['Mg²⁺', '2OH⁻'] },
+      'HCL|H+CL': { lhs: 'HCl', rhs: ['H⁺', 'Cl⁻'] },
+      'HBR|H+BR': { lhs: 'HBr', rhs: ['H⁺', 'Br⁻'] },
+      'HI|H+I': { lhs: 'HI', rhs: ['H⁺', 'I⁻'] },
+      'HNO3|H+NO3': { lhs: 'HNO₃', rhs: ['H⁺', 'NO₃⁻'] },
+      'H2SO4|2H+SO4': { lhs: 'H₂SO₄', rhs: ['2H⁺', 'SO₄²⁻'] },
+      'H2SO4|H+SO4': { lhs: 'H₂SO₄', rhs: ['2H⁺', 'SO₄²⁻'] },
+    };
+    const matchedDiss = KNOWN_DISSOCIATION_IONIC[`${lhsKey}|${rhsKey}`];
+    if (matchedDiss) {
+      const displayEq = `${matchedDiss.lhs} → ${matchedDiss.rhs[0]} + ${matchedDiss.rhs[1]}`;
+      return {
+        hasCorrections: false,
+        userRawFormatted: displayEq,
+        correctedEquation: displayEq,
+        segments: [
+          { text: matchedDiss.lhs, isCorrection: false },
+          { text: ' → ', isCorrection: false },
+          { text: matchedDiss.rhs[0], isCorrection: false },
+          { text: ' + ', isCorrection: false },
+          { text: matchedDiss.rhs[1], isCorrection: false },
+        ],
+        explanationNotes: [],
+      };
+    }
+  }
+
   // 0b. General ionic dissociation / ionic equation handler (e.g. Ca(OH)₂ → Ca²⁺ + 2OH⁻, NaOH → Na⁺ + OH⁻, H₂SO₄ → 2H⁺ + SO₄²⁻):
   // Never split ionic equations on ion `+` charges or strip superscript charges!
   const candidateIonicSource = (savedOrAiCorrectedEq || userRawInput || '').trim();
