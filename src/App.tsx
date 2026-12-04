@@ -1249,7 +1249,15 @@ export default function App() {
     startY: number;
     origBoxX: number;
     origBoxY: number;
-    multiItems?: { graphKey: 'xt' | 'vt' | 'at' | 'hooke'; origBoxX: number; origBoxY: number }[];
+    eqCenterY?: number;
+    halfAxisH?: number;
+    snappedToEqY?: number | null;
+    multiItems?: {
+      graphKey: 'xt' | 'vt' | 'at' | 'hooke';
+      origBoxX: number;
+      origBoxY: number;
+      halfAxisH?: number;
+    }[];
   } | null>(null);
   const draggingSpringGraphResizeRef = useRef<{
     simId: string;

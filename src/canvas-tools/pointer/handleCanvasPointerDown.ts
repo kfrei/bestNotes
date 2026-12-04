@@ -1701,12 +1701,14 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
                 graphKey: k,
                 origBoxX: found.origX ?? found.x,
                 origBoxY: found.origY ?? found.y,
+                halfAxisH: found.halfAxisH,
               };
             })
             .filter(Boolean) as {
             graphKey: 'xt' | 'vt' | 'at' | 'hooke';
             origBoxX: number;
             origBoxY: number;
+            halfAxisH?: number;
           }[];
           e.preventDefault();
           pushUndoSnapshot(targetPage);
@@ -1717,6 +1719,9 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
             startY: pt.y,
             origBoxX: gb.origX ?? gb.x,
             origBoxY: gb.origY ?? gb.y,
+            eqCenterY: spHit.eqCenterY,
+            halfAxisH: gb.halfAxisH,
+            snappedToEqY: null,
             multiItems: multiItems.length > 0 ? multiItems : undefined,
           };
           wakeSimCanvas?.();

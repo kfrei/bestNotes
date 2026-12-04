@@ -774,6 +774,7 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
         y: number;
         origX?: number;
         origY?: number;
+        halfAxisH?: number;
         width: number;
         height: number;
         closePt: { x: number; y: number; r: number };
@@ -898,10 +899,48 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
           y: axisTopY - 6,
           origX: gx,
           origY: gy,
+          halfAxisH,
           width: gW,
           height: axisBotY - axisTopY + 12,
           closePt: { x: -9999, y: -9999, r: -1 },
         });
+
+        // Visual magnetic snap guide when this diagram's t-axis is locked to Equilibrium (Θ.Ι.)!
+        if (
+          isDraggingThisGraph &&
+          draggingSpringGraphRef.current?.snappedToEqY != null &&
+          Math.abs(axisMidY - draggingSpringGraphRef.current.snappedToEqY) <= 1.5
+        ) {
+          const snapY = draggingSpringGraphRef.current.snappedToEqY;
+          const leftAnchorX = eqMassCx + massW / 2 + 8;
+          const rightAnchorX = axisRightX;
+          ctx.save();
+          ctx.strokeStyle = '#059669';
+          ctx.lineWidth = 1.6;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.moveTo(Math.min(leftAnchorX, axisLeftX), snapY);
+          ctx.lineTo(Math.max(rightAnchorX, leftAnchorX), snapY);
+          ctx.stroke();
+
+          // Crisp small "Θ.Ι." magnetic lock badge between spring and graph
+          const badgeX =
+            axisLeftX > leftAnchorX + 36
+              ? (leftAnchorX + axisLeftX) / 2
+              : axisLeftX + 26;
+          const badgeY = snapY - 12;
+          ctx.setLineDash([]);
+          ctx.fillStyle = 'rgba(5, 150, 105, 0.92)';
+          ctx.beginPath();
+          ctx.roundRect(badgeX - 18, badgeY - 8.5, 36, 17, 5);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 10px system-ui, -apple-system, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('Θ.Ι.', badgeX, badgeY + 0.5);
+          ctx.restore();
+        }
 
         // 1. Upper & Lower Blue Dashed Envelope Lines (#2563eb) on all 3 diagrams + Small Up-Down Height Resize Arrows (↕)
         const yEnvTop = axisMidY - envHalfH;
