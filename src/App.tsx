@@ -5532,15 +5532,17 @@ export default function App() {
   // Illustrator / Photoshop Multi-Object Align & Distribute
   const handleAlignSelected = useCallback(
     (...args: Parameters<ReturnType<typeof createHandleAlignSelected>>) =>
-      createHandleAlignSelected({ activePage, getStrokeSamplePoints, getTextVisualBounds, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedStrokeIds, selectedTextId, showToast, updateActivePage })(...args),
+      createHandleAlignSelected({ activePage, atomOverlayHitRef, getStrokeSamplePoints, getTextVisualBounds, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedReactionSimIds, selectedStrokeIds, selectedTextId, showToast, suppressNextUndoRecordRef, updateActivePage })(...args),
     [
       activePage.strokes,
       activePage.images,
       activePage.texts,
+      activePage.atomSims,
       selectedStrokeIds,
       selectedImageId,
       selectedImageIds,
       selectedLassoTextIds,
+      selectedReactionSimIds,
       selectedTextId,
       getTextVisualBounds,
       updateActivePage,
@@ -7849,7 +7851,8 @@ export default function App() {
     restoreShowcaseNotebookToMaster, rulerState, rulersByPageId, saveDriveBasePath,
     saveDriveCredentials, scheduleCoalescedStaticRender, scribbleToEraseEnabled,
     scrollToCircuitSim, scrollToPageIndex, scrollToSpringSim, selectLibraryBgEffect,
-    selectedImageId, selectedImageIds, selectedImgObj, selectedLassoTextIds, selectedStrokeIds,
+    selectedImageId, selectedImageIds, selectedImgObj, selectedLassoTextIds, selectedReactionSimIdRef,
+    selectedReactionSimIds, selectedReactionSimIdsRef, selectedStrokeIds,
     selectedTextId, setActiveAngleEditor, setActiveChemCorrection, setActiveLayerId,
     setActiveLibraryFolder, setActiveNodeStrokeId, setActiveNotebookId, setActivePageIndex,
     setActiveTextRange, setActiveTool, setActiveWidthSlotIdx, setAdminInitialTab,
@@ -7872,6 +7875,7 @@ export default function App() {
     setPendulumStopwatchRunning, setPendulumStopwatchWidth, setPublicShowcaseMeta,
     setRenamingNotebookContext, setRenamingNotebookId, setRenamingTitleDraft, setRulerState,
     setScribbleToEraseEnabled, setSelectedImageId, setSelectedImageIds, setSelectedLassoTextIds,
+    setSelectedReactionSimId, setSelectedReactionSimIds,
     setSelectedStrokeIds, setSelectedTextId, setShapeLibrary, setShapePreset, setShapeSliceStyle,
     setShareMenuTarget, setShowAdminPerfPanel, setShowAlignSubBar, setShowAuthModal,
     setShowColorPopover, setShowFillTransPopover, setShowHeatStopwatch, setShowLayersPanel,
