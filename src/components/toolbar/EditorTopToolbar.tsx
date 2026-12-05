@@ -3639,7 +3639,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                           showToast('↩️ Επαναφέρθηκε το αρχικό φόντο της εικόνας!');
                           return;
                         }
-                        const origUrl = selectedImgObj.originalDataUrl || selectedImgObj.dataUrl;
+                        const origUrl = selectedImgObj.dataUrl;
                         const cleanUrl = await removeImageBackground(origUrl, 'all-white');
                         updateActivePage((page) => ({
                           ...page,
@@ -3662,7 +3662,9 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                     </button>
                     <button
                       onClick={async () => {
-                        const origUrl = selectedImgObj.originalDataUrl || selectedImgObj.dataUrl;
+                        const origUrl = selectedImgObj.transparentBg
+                          ? selectedImgObj.originalDataUrl || selectedImgObj.dataUrl
+                          : selectedImgObj.dataUrl;
                         const cleanUrl = await removeImageBackground(origUrl, 'outer-flood');
                         updateActivePage((page) => ({
                           ...page,

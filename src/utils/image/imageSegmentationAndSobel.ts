@@ -90,24 +90,39 @@ export async function removeImageBackground(
       const w = canvas.width;
       const h = canvas.height;
 
-      // Sample 4 corner pixels as background reference color (supports BOTH white paper AND black chalkboard backgrounds!)
-      const corners = [
-        0,
-        (w - 1) * 4,
-        (h - 1) * w * 4,
-        ((h - 1) * w + (w - 1)) * 4,
+      // Sample 8 border points (4 corners + 4 edge midpoints) and take the median RGB
+      // so a stray corner object (e.g. a pencil tip or cropped border edge) never corrupts the background color!
+      const insetX = Math.min(4, Math.floor(w / 10));
+      const insetY = Math.min(4, Math.floor(h / 10));
+      const sampleCoords: [number, number][] = [
+        [insetX, insetY],
+        [w - 1 - insetX, insetY],
+        [insetX, h - 1 - insetY],
+        [w - 1 - insetX, h - 1 - insetY],
+        [Math.floor(w / 2), insetY],
+        [Math.floor(w / 2), h - 1 - insetY],
+        [insetX, Math.floor(h / 2)],
+        [w - 1 - insetX, Math.floor(h / 2)],
       ];
-      let bgR = 255,
-        bgG = 255,
-        bgB = 255;
-      for (const cIdx of corners) {
+      const rs: number[] = [];
+      const gs: number[] = [];
+      const bs: number[] = [];
+      for (const [sx, sy] of sampleCoords) {
+        const cIdx = (sy * w + sx) * 4;
         if (data[cIdx + 3] > 128) {
-          bgR = data[cIdx];
-          bgG = data[cIdx + 1];
-          bgB = data[cIdx + 2];
-          break;
+          rs.push(data[cIdx]);
+          gs.push(data[cIdx + 1]);
+          bs.push(data[cIdx + 2]);
         }
       }
+      const medianOf = (arr: number[], fallback: number) => {
+        if (arr.length === 0) return fallback;
+        const sorted = [...arr].sort((a, b) => a - b);
+        return sorted[Math.floor(sorted.length / 2)];
+      };
+      const bgR = medianOf(rs, 255);
+      const bgG = medianOf(gs, 255);
+      const bgB = medianOf(bs, 255);
 
       const colorDist = (idx: number) => {
         const dr = data[idx] - bgR;
