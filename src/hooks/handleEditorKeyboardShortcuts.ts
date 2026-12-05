@@ -1,5 +1,6 @@
 import type React from "react";
 import type { Notebook, NotePage } from "../types/note";
+import { getOrCreateHiddenPasteSink } from "../canvas-tools/clipboard/clipboardAndSelectionOps";
 import { AtomSimConfig, ToolType, getPageLogicalHeight, getPageLogicalWidth } from "../types/note";
 import { adaptCircuitWiresOnComponentMove } from "../simulations";
 import { convertPlainTextToMathLatex } from "../utils/geometryAndAlgorithms";
@@ -213,16 +214,31 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
         // Ctrl+V / Cmd+V -> Paste
         if (code === 'KeyV' || key === 'v' || key === 'ω') {
           // On macOS, pressing physical Control+V (ctrlKey without metaKey) does NOT fire the native 'paste' event,
-          // so we invoke handlePaste() directly; for Cmd+V / Windows Ctrl+V, we also fallback after 40ms if 'paste' didn't fire.
+          // so we invoke handlePaste() directly.
+          // On iPadOS Safari / Safari Home Screen PWA / iPad Chrome, Cmd+V only fires the native 'paste' event if a
+          // contentEditable element is focused — focusing the invisible offscreen paste sink synchronously (without
+          // preventDefault) lets WebKit deliver the full native image paste event immediately with ZERO popups!
           if (e.ctrlKey && !e.metaKey && navigator.platform?.toLowerCase().includes('mac')) {
             e.preventDefault();
             void handlePaste();
           } else {
+            const sink = getOrCreateHiddenPasteSink();
+            if (sink) {
+              sink.innerHTML = '';
+              try {
+                sink.focus({ preventScroll: true });
+              } catch {
+                sink.focus();
+              }
+            }
             window.setTimeout(() => {
+              if (sink && document.activeElement === sink) {
+                sink.blur();
+              }
               if (performance.now() - lastPasteHandledAtRef.current > 120) {
                 void handlePaste();
               }
-            }, 40);
+            }, 60);
           }
           return;
         }

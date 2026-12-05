@@ -483,6 +483,35 @@ export function createInsertImageDataUrlOnPage(fnCtx: createInsertImageDataUrlOn
   return insertImageDataUrlOnPage;
 }
 
+/**
+ * Returns a single invisible, offscreen `contentEditable` sink (with `inputMode="none"` so
+ * the iOS virtual keyboard NEVER pops up). Focusing this synchronously on Cmd+V forces
+ * iPadOS Safari, Safari Home Screen PWA, and iPad Chrome (WKWebView) to fire a genuine
+ * native `paste` event with full image blobs/HTML without showing any extra UI menu.
+ */
+export function getOrCreateHiddenPasteSink(): HTMLDivElement | null {
+  if (typeof document === 'undefined' || !document.body) return null;
+  let sink = document.querySelector<HTMLDivElement>('[data-bg-paste-sink="true"]');
+  if (!sink) {
+    sink = document.createElement('div');
+    sink.setAttribute('data-bg-paste-sink', 'true');
+    sink.setAttribute('contenteditable', 'true');
+    sink.setAttribute('inputmode', 'none');
+    sink.setAttribute('aria-hidden', 'true');
+    sink.tabIndex = -1;
+    sink.style.position = 'fixed';
+    sink.style.left = '-9999px';
+    sink.style.top = '0px';
+    sink.style.width = '1px';
+    sink.style.height = '1px';
+    sink.style.opacity = '0';
+    sink.style.pointerEvents = 'none';
+    sink.style.overflow = 'hidden';
+    document.body.appendChild(sink);
+  }
+  return sink;
+}
+
 export interface createHandlePasteCtx {
   updateActivePage: (updater: (page: NotePage) => NotePage, recordUndo?: boolean) => void;
   [key: string]: any;
@@ -496,7 +525,6 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
     internalClipboardRef,
     lastLassoEmptyTapPtRef,
     lastPasteHandledAtRef,
-    onRequestIosWebPasteFallback,
     pasteFromInternalClipboard,
     setSelectedTextId,
     showToast,
@@ -605,18 +633,34 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
       if (cb && typeof cb.read === 'function') {
         const items = await cb.read();
         for (const item of items) {
-          // 1a. Raw image blob (image/png, image/jpeg, image/webp, image/gif, image/svg+xml, etc.)
-          const imgType = item.types.find((t) => t.startsWith('image/'));
-          if (imgType) {
-            const blob = await item.getType(imgType);
-            const reader = new FileReader();
-            reader.onload = () => {
-              if (typeof reader.result === 'string') {
-                insertImageDataUrlOnPage(reader.result);
+          // 1a. Raw image blob — prefer browser-decodable formats first (never pick image/tiff before image/png on iPadOS!)
+          const preferredImgOrder = [
+            'image/png',
+            'image/jpeg',
+            'image/webp',
+            'image/gif',
+            'image/svg+xml',
+          ];
+          const candidateImgTypes = [
+            ...preferredImgOrder.filter((t) => item.types.includes(t)),
+            ...item.types.filter((t) => t.startsWith('image/') && !preferredImgOrder.includes(t)),
+          ];
+          for (const imgType of candidateImgTypes) {
+            try {
+              const blob = await item.getType(imgType);
+              if (blob && blob.size > 0) {
+                const reader = new FileReader();
+                reader.onload = () => {
+                  if (typeof reader.result === 'string') {
+                    insertImageDataUrlOnPage(reader.result);
+                  }
+                };
+                reader.readAsDataURL(blob);
+                return;
               }
-            };
-            reader.readAsDataURL(blob);
-            return;
+            } catch {
+              // try next image type or fall through to text/html
+            }
           }
 
           // 1b. HTML containing <img src="..."> (e.g. copied image from a webpage or document)
@@ -696,21 +740,25 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
       // Fall back to internal clipboard if system clipboard permission is declined or empty
     }
 
-    // 2. Fallback: Paste from Internal ExplainBoards Clipboard (strokes, image, or text box)
-    if (pasteFromInternalClipboard()) {
-      return;
+    // 2. Fallback: try triggering a native paste event via the invisible offscreen sink (works in some WKWebView contexts)
+    try {
+      const beforeTs = lastPasteHandledAtRef.current;
+      const sink = getOrCreateHiddenPasteSink();
+      if (sink) {
+        sink.innerHTML = '';
+        sink.focus({ preventScroll: true });
+        document.execCommand?.('paste');
+        sink.blur();
+        if (lastPasteHandledAtRef.current > beforeTs) {
+          return;
+        }
+      }
+    } catch {
+      // ignore
     }
 
-    // 3. On iPadOS / iOS Web (Chrome WKWebView or Safari Home Screen PWA without native Capacitor bridge),
-    //    navigator.clipboard.read() is often blocked or returns empty without showing the iOS Paste callout.
-    //    Open the native contentEditable Paste Catcher so 1 tap -> "Paste" delivers full image blobs & HTML <img>!
-    const isIosOrIpadWeb =
-      !hasNativeBridge &&
-      typeof navigator !== 'undefined' &&
-      (/iPad|iPhone|iPod/i.test(navigator.userAgent) ||
-        (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1));
-    if (isIosOrIpadWeb && typeof onRequestIosWebPasteFallback === 'function') {
-      onRequestIosWebPasteFallback();
+    // 3. Fallback: Paste from Internal ExplainBoards Clipboard (strokes, image, or text box)
+    if (pasteFromInternalClipboard()) {
       return;
     }
 

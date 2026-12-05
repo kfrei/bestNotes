@@ -2130,8 +2130,10 @@ export function runAppEffect_20(fnCtx: Record<string, any> & {
     const onWindowPaste = (e: ClipboardEvent) => {
       if (viewMode !== 'editor' || editingTextId !== null || showMathModal) return;
       const target = e.target as HTMLElement | null;
+      const isBgPasteSink = Boolean(target?.getAttribute?.('data-bg-paste-sink') === 'true');
       if (
         target &&
+        !isBgPasteSink &&
         (target.tagName === 'INPUT' ||
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
@@ -2141,24 +2143,43 @@ export function runAppEffect_20(fnCtx: Record<string, any> & {
         return;
       }
 
-      // 1. Check clipboardData.items for image/*
+      const cleanupBgSink = () => {
+        if (isBgPasteSink && target) {
+          target.innerHTML = '';
+          try {
+            target.blur();
+          } catch {
+            // ignore
+          }
+        }
+      };
+
+      // 1. Check clipboardData.items for image/* (prefer browser-decodable formats over image/tiff)
       const items = e.clipboardData?.items;
       if (items) {
+        const preferredOrder = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/svg+xml'];
+        const imgItems: DataTransferItem[] = [];
         for (let i = 0; i < items.length; i++) {
-          const item = items[i];
-          if (item.type.startsWith('image/')) {
+          if (items[i].type.startsWith('image/')) imgItems.push(items[i]);
+        }
+        imgItems.sort((a, b) => {
+          const ia = preferredOrder.indexOf(a.type);
+          const ib = preferredOrder.indexOf(b.type);
+          return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+        });
+        for (const item of imgItems) {
+          const file = item.getAsFile();
+          if (file && file.size > 0) {
             e.preventDefault();
             lastPasteHandledAtRef.current = performance.now();
-            const file = item.getAsFile();
-            if (file) {
-              const reader = new FileReader();
-              reader.onload = () => {
-                if (typeof reader.result === 'string') {
-                  insertImageDataUrlOnPage(reader.result);
-                }
-              };
-              reader.readAsDataURL(file);
-            }
+            cleanupBgSink();
+            const reader = new FileReader();
+            reader.onload = () => {
+              if (typeof reader.result === 'string') {
+                insertImageDataUrlOnPage(reader.result);
+              }
+            };
+            reader.readAsDataURL(file);
             return;
           }
         }
@@ -2169,9 +2190,10 @@ export function runAppEffect_20(fnCtx: Record<string, any> & {
       if (files && files.length > 0) {
         for (let i = 0; i < files.length; i++) {
           const file = files[i];
-          if (file.type.startsWith('image/')) {
+          if (file.type.startsWith('image/') && file.size > 0) {
             e.preventDefault();
             lastPasteHandledAtRef.current = performance.now();
+            cleanupBgSink();
             const reader = new FileReader();
             reader.onload = () => {
               if (typeof reader.result === 'string') {
@@ -2192,6 +2214,7 @@ export function runAppEffect_20(fnCtx: Record<string, any> & {
         if (decodedSrc && /^(?:data:image\/|https?:\/\/|blob:)/i.test(decodedSrc)) {
           e.preventDefault();
           lastPasteHandledAtRef.current = performance.now();
+          cleanupBgSink();
           insertImageDataUrlOnPage(decodedSrc);
           return;
         }
@@ -2202,6 +2225,7 @@ export function runAppEffect_20(fnCtx: Record<string, any> & {
       if (plainTxt && plainTxt !== '__EXPLAINBOARDS_INTERNAL__') {
         e.preventDefault();
         lastPasteHandledAtRef.current = performance.now();
+        cleanupBgSink();
         if (/^data:image\//i.test(plainTxt) || /^https?:\/\/\S+\.(?:png|jpe?g|webp|gif|svg)(?:\?\S*)?$/i.test(plainTxt)) {
           insertImageDataUrlOnPage(plainTxt);
           return;
@@ -2222,13 +2246,31 @@ export function runAppEffect_20(fnCtx: Record<string, any> & {
         return;
       }
 
+      // 4B. If iOS WebKit inserts a pasted <img> directly into the invisible background paste sink DOM, harvest it cleanly
+      if (isBgPasteSink && target) {
+        window.setTimeout(() => {
+          const domImg = target.querySelector('img');
+          if (domImg && domImg.src) {
+            lastPasteHandledAtRef.current = performance.now();
+            const src = domImg.src.replace(/&amp;/g, '&');
+            cleanupBgSink();
+            insertImageDataUrlOnPage(src);
+            return;
+          }
+          cleanupBgSink();
+        }, 25);
+        return;
+      }
+
       // 5. Internal ExplainBoards Clipboard
       if (internalClipboardRef.current) {
         e.preventDefault();
         lastPasteHandledAtRef.current = performance.now();
+        cleanupBgSink();
         pasteFromInternalClipboard();
         return;
       }
+      cleanupBgSink();
     };
     window.addEventListener('paste', onWindowPaste);
     return () => {
