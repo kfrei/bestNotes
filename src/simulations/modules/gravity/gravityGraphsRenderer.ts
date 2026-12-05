@@ -212,20 +212,19 @@ export function renderGravityGraphsOverlay(params: RenderGravityGraphsParams): v
       height: totalBoxH + 12,
     });
 
-    // 1. Blue dashed envelope lines (#2563eb) + ↕ height resize handles
+    // 1. Blue dashed envelope line (#2563eb) ONLY on K, U - t (total energy ceiling);
+    //    x-t and u-t stay completely clean without horizontal dashed lines!
     ctx.save();
-    ctx.strokeStyle = '#2563eb';
-    ctx.lineWidth = 2.1;
-    ctx.lineCap = 'round';
-    ctx.setLineDash([7, 5]);
-    ctx.beginPath();
-    ctx.moveTo(axisLeftX, yEnvTop);
-    ctx.lineTo(axisRightX - 16, yEnvTop);
-    if (!isPositiveOnly) {
-      ctx.moveTo(axisLeftX, yEnvBot);
-      ctx.lineTo(axisRightX - 16, yEnvBot);
+    if (isPositiveOnly) {
+      ctx.strokeStyle = '#2563eb';
+      ctx.lineWidth = 2.1;
+      ctx.lineCap = 'round';
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.moveTo(axisLeftX, yEnvTop);
+      ctx.lineTo(axisRightX - 16, yEnvTop);
+      ctx.stroke();
     }
-    ctx.stroke();
 
     const isResizingHeight =
       resizingState?.mode === 'height' && resizingState.stackedKeys.includes(gKey);
