@@ -123,6 +123,17 @@ export async function removeImageBackground(
       const bgR = medianOf(rs, 255);
       const bgG = medianOf(gs, 255);
       const bgB = medianOf(bs, 255);
+      const bgLum = 0.299 * bgR + 0.587 * bgG + 0.114 * bgB;
+      const bgSat = Math.max(bgR, bgG, bgB) - Math.min(bgR, bgG, bgB);
+      const isLightPaperBg = bgLum >= 175 && bgSat <= 35;
+
+      // Measure paper lighting unevenness across border samples so slightly shaded paper areas turn 100% transparent
+      let borderSpread = 0;
+      for (let k = 0; k < rs.length; k++) {
+        const d = Math.hypot(rs[k] - bgR, gs[k] - bgG, bs[k] - bgB);
+        if (d > borderSpread && d < 95) borderSpread = d;
+      }
+      const effTolerance = Math.max(tolerance, Math.min(78, tolerance + borderSpread * 0.7));
 
       const colorDist = (idx: number) => {
         const dr = data[idx] - bgR;
@@ -132,16 +143,43 @@ export async function removeImageBackground(
       };
 
       if (mode === 'all-white') {
-        const lowT = tolerance * 0.7;
-        const highT = tolerance * 1.65;
+        const lowT = effTolerance * 0.85;
+        const highT = effTolerance * 1.75;
+        // For photographed/scanned white or off-white paper, any bright low-saturation neutral pixel is paper background
+        const paperFullClearLum = Math.max(152, Math.min(206, bgLum - Math.max(36, borderSpread * 0.85)));
+        const paperFadeStartLum = Math.max(95, paperFullClearLum - 52);
+
         for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] === 0) continue;
+          const r = data[i];
+          const g = data[i + 1];
+          const b = data[i + 2];
           const d = colorDist(i);
+
+          let alphaFactor = 1;
           if (d <= lowT) {
-            data[i + 3] = 0;
+            alphaFactor = 0;
           } else if (d < highT) {
-            // Smooth anti-aliased alpha transition so diagram lines stay razor-sharp
-            const factor = (d - lowT) / (highT - lowT);
-            data[i + 3] = Math.round(data[i + 3] * factor);
+            alphaFactor = (d - lowT) / (highT - lowT);
+          }
+
+          if (isLightPaperBg && alphaFactor > 0) {
+            const sat = Math.max(r, g, b) - Math.min(r, g, b);
+            if (sat <= 26) {
+              const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+              if (lum >= paperFullClearLum) {
+                alphaFactor = 0;
+              } else if (lum > paperFadeStartLum) {
+                const lumFactor = (paperFullClearLum - lum) / (paperFullClearLum - paperFadeStartLum);
+                if (lumFactor < alphaFactor) alphaFactor = lumFactor;
+              }
+            }
+          }
+
+          if (alphaFactor <= 0.04) {
+            data[i + 3] = 0;
+          } else if (alphaFactor < 1) {
+            data[i + 3] = Math.round(data[i + 3] * alphaFactor);
           }
         }
       } else {
@@ -155,14 +193,31 @@ export async function removeImageBackground(
           queue.push(y * w, y * w + (w - 1));
         }
 
+        const floodMaxDist = effTolerance * 1.55;
+        const floodFullClearDist = effTolerance * 0.95;
+        const paperFloodLum = Math.max(158, Math.min(208, bgLum - Math.max(32, borderSpread * 0.8)));
+
         while (queue.length > 0) {
           const pIdx = queue.pop()!;
           if (visited[pIdx]) continue;
           visited[pIdx] = 1;
           const byteIdx = pIdx * 4;
+          const r = data[byteIdx];
+          const g = data[byteIdx + 1];
+          const b = data[byteIdx + 2];
           const d = colorDist(byteIdx);
-          if (d <= tolerance * 1.35) {
-            data[byteIdx + 3] = d <= tolerance * 0.8 ? 0 : Math.round(255 * ((d - tolerance * 0.8) / (tolerance * 0.55)));
+          const sat = Math.max(r, g, b) - Math.min(r, g, b);
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          const isPaperPixel = isLightPaperBg && sat <= 26 && lum >= paperFloodLum;
+
+          if (d <= floodMaxDist || isPaperPixel) {
+            if (d <= floodFullClearDist || isPaperPixel) {
+              data[byteIdx + 3] = 0;
+            } else {
+              data[byteIdx + 3] = Math.round(
+                data[byteIdx + 3] * ((d - floodFullClearDist) / (floodMaxDist - floodFullClearDist))
+              );
+            }
             const px = pIdx % w;
             const py = Math.floor(pIdx / w);
             if (px > 0 && !visited[pIdx - 1]) queue.push(pIdx - 1);
