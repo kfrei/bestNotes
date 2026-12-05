@@ -2154,6 +2154,35 @@ export function runAppEffect_20(fnCtx: Record<string, any> & {
         }
       };
 
+      // 0. If the native paste event carries ANY external payload (image, file, HTML <img>, URI, or non-marker text),
+      //    the system clipboard is newer than our internal copy → mark the internal clipboard as stale so the
+      //    toolbar Paste button won't later resurrect an old internal object (iPad Chrome often skips blur/visibility events
+      //    when switching tabs, so this is the reliable signal there).
+      {
+        const cdPeek = e.clipboardData;
+        const peekPlain = (cdPeek?.getData('text/plain') || '').trim();
+        let hasExternalPayload = Boolean(
+          (cdPeek?.files && cdPeek.files.length > 0) ||
+            (cdPeek?.getData('text/uri-list') || '').trim() ||
+            /<img[^>]+src=/i.test(cdPeek?.getData('text/html') || '') ||
+            (peekPlain && peekPlain !== '__EXPLAINBOARDS_INTERNAL__')
+        );
+        if (!hasExternalPayload && cdPeek?.items) {
+          for (let i = 0; i < cdPeek.items.length; i++) {
+            if (cdPeek.items[i].type.startsWith('image/')) {
+              hasExternalPayload = true;
+              break;
+            }
+          }
+        }
+        if (hasExternalPayload) {
+          hasExternalFocusSinceInternalCopyRef.current = true;
+          if (internalClipboardRef.current?.wasCut) {
+            internalClipboardRef.current = { ...internalClipboardRef.current, wasCut: false };
+          }
+        }
+      }
+
       // 1. Check clipboardData.items for image/* (prefer browser-decodable formats over image/tiff)
       const items = e.clipboardData?.items;
       if (items) {
