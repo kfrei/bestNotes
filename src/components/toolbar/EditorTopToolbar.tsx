@@ -10,7 +10,7 @@ import { ImageCropDropdown } from "./ImageCropDropdown";
 import { convertCircuitComponents, getValidCircuitSims, toggleSwitchStrokeGroup } from "../../simulations";
 import { hasExtrude3D, is3DStudioShape, isExtrudable2DShape } from "../../utils/extrude3DRenderer";
 import { isClosedBooleanShape } from "../../utils/shapeBooleanOps";
-import { removeImageBackground } from "../../utils/geometryAndAlgorithms";
+import { removeImageBackgroundWithTrim } from "../../utils/geometryAndAlgorithms";
 import type { Notebook, NotePage } from "../../types/note";
 
 export interface EditorTopToolbarCtx {
@@ -3641,16 +3641,34 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                           return;
                         }
                         const origUrl = selectedImgObj.dataUrl;
-                        const cleanUrl = await removeImageBackground(origUrl, 'all-white');
+                        const res = await removeImageBackgroundWithTrim(origUrl, 'all-white');
                         updateActivePage((page) => ({
                           ...page,
-                          images: page.images.map((im) =>
-                            im.id === selectedImgObj.id
-                              ? { ...im, dataUrl: cleanUrl, originalDataUrl: origUrl, transparentBg: true }
-                              : im
-                          ),
+                          images: page.images.map((im) => {
+                            if (im.id !== selectedImgObj.id) return im;
+                            const nextX = res.wasTrimmed ? Math.round(im.x + im.width * res.trimFracX) : im.x;
+                            const nextY = res.wasTrimmed ? Math.round(im.y + im.height * res.trimFracY) : im.y;
+                            const nextW = res.wasTrimmed ? Math.max(16, Math.round(im.width * res.trimFracW)) : im.width;
+                            const nextH = res.wasTrimmed ? Math.max(16, Math.round(im.height * res.trimFracH)) : im.height;
+                            return {
+                              ...im,
+                              x: nextX,
+                              y: nextY,
+                              width: nextW,
+                              height: nextH,
+                              naturalWidth: res.naturalWidth,
+                              naturalHeight: res.naturalHeight,
+                              dataUrl: res.dataUrl,
+                              originalDataUrl: res.trimmedOriginalDataUrl,
+                              transparentBg: true,
+                            };
+                          }),
                         }));
-                        showToast('🪄 Transparent BG ολοκληρώθηκε!');
+                        showToast(
+                          res.wasTrimmed
+                            ? '🪄 Transparent BG & Auto-Crop ολοκληρώθηκαν!'
+                            : '🪄 Transparent BG ολοκληρώθηκε!'
+                        );
                       }}
                       className={`flex items-center gap-1 px-2.5 py-1 rounded-full border font-medium cursor-pointer transition ${
                         selectedImgObj.transparentBg
@@ -3666,16 +3684,34 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                         const origUrl = selectedImgObj.transparentBg
                           ? selectedImgObj.originalDataUrl || selectedImgObj.dataUrl
                           : selectedImgObj.dataUrl;
-                        const cleanUrl = await removeImageBackground(origUrl, 'outer-flood');
+                        const res = await removeImageBackgroundWithTrim(origUrl, 'outer-flood');
                         updateActivePage((page) => ({
                           ...page,
-                          images: page.images.map((im) =>
-                            im.id === selectedImgObj.id
-                              ? { ...im, dataUrl: cleanUrl, originalDataUrl: origUrl, transparentBg: true }
-                              : im
-                          ),
+                          images: page.images.map((im) => {
+                            if (im.id !== selectedImgObj.id) return im;
+                            const nextX = res.wasTrimmed ? Math.round(im.x + im.width * res.trimFracX) : im.x;
+                            const nextY = res.wasTrimmed ? Math.round(im.y + im.height * res.trimFracY) : im.y;
+                            const nextW = res.wasTrimmed ? Math.max(16, Math.round(im.width * res.trimFracW)) : im.width;
+                            const nextH = res.wasTrimmed ? Math.max(16, Math.round(im.height * res.trimFracH)) : im.height;
+                            return {
+                              ...im,
+                              x: nextX,
+                              y: nextY,
+                              width: nextW,
+                              height: nextH,
+                              naturalWidth: res.naturalWidth,
+                              naturalHeight: res.naturalHeight,
+                              dataUrl: res.dataUrl,
+                              originalDataUrl: res.trimmedOriginalDataUrl,
+                              transparentBg: true,
+                            };
+                          }),
                         }));
-                        showToast('🪄 Magic Wand ολοκληρώθηκε!');
+                        showToast(
+                          res.wasTrimmed
+                            ? '🪄 Magic Wand & Auto-Crop ολοκληρώθηκαν!'
+                            : '🪄 Magic Wand ολοκληρώθηκε!'
+                        );
                       }}
                       className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#fdfbf7] hover:bg-[#ece7dc] border border-[#dfd8cb] text-[#2c3e50] font-medium cursor-pointer transition"
                     >

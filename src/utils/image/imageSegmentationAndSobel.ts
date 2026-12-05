@@ -67,11 +67,23 @@ export function encodeCanvasOptimizedDataUrl(canvas: HTMLCanvasElement): string 
 /**
  * Photoshop 1-Click Transparent Background (Zero-AI Color-to-Alpha + Flood Fill Magic Wand)
  */
-export async function removeImageBackground(
+export interface RemoveBgTrimResult {
+  dataUrl: string;
+  trimmedOriginalDataUrl: string;
+  trimFracX: number;
+  trimFracY: number;
+  trimFracW: number;
+  trimFracH: number;
+  naturalWidth: number;
+  naturalHeight: number;
+  wasTrimmed: boolean;
+}
+
+export async function removeImageBackgroundWithTrim(
   dataUrl: string,
   mode: 'all-white' | 'outer-flood' = 'all-white',
   tolerance = 42
-): Promise<string> {
+): Promise<RemoveBgTrimResult> {
   return new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
@@ -82,7 +94,19 @@ export async function removeImageBackground(
       canvas.width = Math.max(1, Math.round(img.width * scale));
       canvas.height = Math.max(1, Math.round(img.height * scale));
       const ctx = canvas.getContext('2d');
-      if (!ctx) return resolve(dataUrl);
+      if (!ctx) {
+        return resolve({
+          dataUrl,
+          trimmedOriginalDataUrl: dataUrl,
+          trimFracX: 0,
+          trimFracY: 0,
+          trimFracW: 1,
+          trimFracH: 1,
+          naturalWidth: img.naturalWidth || img.width || 1,
+          naturalHeight: img.naturalHeight || img.height || 1,
+          wasTrimmed: false,
+        });
+      }
 
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
@@ -229,11 +253,108 @@ export async function removeImageBackground(
       }
 
       ctx.putImageData(imgData, 0, 0);
-      resolve(encodeCanvasOptimizedDataUrl(canvas));
+
+      // Auto-crop transparent margins tightly around visible content (+ 2px safety padding)
+      let minX = w;
+      let minY = h;
+      let maxX = -1;
+      let maxY = -1;
+      for (let py = 0; py < h; py++) {
+        const rowOff = py * w * 4;
+        for (let px = 0; px < w; px++) {
+          if (data[rowOff + px * 4 + 3] > 14) {
+            if (px < minX) minX = px;
+            if (px > maxX) maxX = px;
+            if (py < minY) minY = py;
+            if (py > maxY) maxY = py;
+          }
+        }
+      }
+
+      if (maxX >= minX && maxY >= minY) {
+        const pad = 2;
+        const cMinX = Math.max(0, minX - pad);
+        const cMinY = Math.max(0, minY - pad);
+        const cMaxX = Math.min(w - 1, maxX + pad);
+        const cMaxY = Math.min(h - 1, maxY + pad);
+        const cropW = cMaxX - cMinX + 1;
+        const cropH = cMaxY - cMinY + 1;
+        const shouldTrim = cropW >= 8 && cropH >= 8 && (cropW < w - 3 || cropH < h - 3);
+
+        if (shouldTrim) {
+          const trimCanvas = document.createElement('canvas');
+          trimCanvas.width = cropW;
+          trimCanvas.height = cropH;
+          const trimCtx = trimCanvas.getContext('2d');
+
+          const origTrimCanvas = document.createElement('canvas');
+          origTrimCanvas.width = cropW;
+          origTrimCanvas.height = cropH;
+          const origTrimCtx = origTrimCanvas.getContext('2d');
+
+          if (trimCtx && origTrimCtx) {
+            trimCtx.drawImage(canvas, cMinX, cMinY, cropW, cropH, 0, 0, cropW, cropH);
+            origTrimCtx.drawImage(
+              img,
+              cMinX / scale,
+              cMinY / scale,
+              cropW / scale,
+              cropH / scale,
+              0,
+              0,
+              cropW,
+              cropH
+            );
+            return resolve({
+              dataUrl: encodeCanvasOptimizedDataUrl(trimCanvas),
+              trimmedOriginalDataUrl: encodeCanvasOptimizedDataUrl(origTrimCanvas),
+              trimFracX: cMinX / w,
+              trimFracY: cMinY / h,
+              trimFracW: cropW / w,
+              trimFracH: cropH / h,
+              naturalWidth: cropW,
+              naturalHeight: cropH,
+              wasTrimmed: true,
+            });
+          }
+        }
+      }
+
+      resolve({
+        dataUrl: encodeCanvasOptimizedDataUrl(canvas),
+        trimmedOriginalDataUrl: dataUrl,
+        trimFracX: 0,
+        trimFracY: 0,
+        trimFracW: 1,
+        trimFracH: 1,
+        naturalWidth: w,
+        naturalHeight: h,
+        wasTrimmed: false,
+      });
     };
-    img.onerror = () => resolve(dataUrl);
+    img.onerror = () =>
+      resolve({
+        dataUrl,
+        trimmedOriginalDataUrl: dataUrl,
+        trimFracX: 0,
+        trimFracY: 0,
+        trimFracW: 1,
+        trimFracH: 1,
+        naturalWidth: 1,
+        naturalHeight: 1,
+        wasTrimmed: false,
+      });
     img.src = dataUrl;
   });
+}
+
+export async function removeImageBackground(
+  dataUrl: string,
+  mode: 'all-white' | 'outer-flood' = 'all-white',
+  tolerance = 42
+): Promise<string> {
+  const res = await removeImageBackgroundWithTrim(dataUrl, mode, tolerance);
+  return res.dataUrl;
 }
 
 /**
