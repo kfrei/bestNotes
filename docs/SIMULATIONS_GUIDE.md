@@ -1,9 +1,13 @@
 # Πλήρης Οδηγός & Τεκμηρίωση Προσομοιώσεων BestNotes (Simulations Reference Manual)
 
-> **Έκδοση:** `v1.1.5` (`precisionNodes & inclineFlex`)  
+> **Έκδοση:** `v1.2.3` (`mechanisDiagrammsReady` / `package.json v1.1.10`)  
 > **Πλατφόρμα:** BestNotes / ExplainBoards ([https://explainboards.web.app](https://explainboards.web.app))  
 > **Φιλοσοφία Σχεδίασης:** *"Pencil & Shapes First"* — Ο χρήστης σχεδιάζει ελεύθερα με το μολύβι και η φυσική ζωντανεύει πάνω στα σχήματά του.  
 > **Κανόνας Απόδοσης:** [`SIMULATION_GUIDELINES.md`](./SIMULATION_GUIDELINES.md) (`Zero-Slowdown Charter`).
+
+> **Νέα στη `v1.2.3` (`mechanisDiagrammsReady`):**
+> - **Μηχανική (`GravityLab`) — Διάφανα Διαγράμματα `x-t`, `u-t`, `K, U - t` (`gravityGraphsRenderer.ts`):** Επιλογή από την ενότητα `ΔΙΑΓΡΑΜΜΑΤΑ` του panel Μηχανικής, με καθαρούς άξονες πάνω στο χαρτί (χωρίς οριζόντιες μπλε γραμμές σε `x-t`/`u-t`, ενιαίο διάγραμμα `K` μπλε + `U` πράσινη), resize handles (`↔`/`↕`), άμεσο drag, multi-select με Λάσο και υποστήριξη εικόνων/stickers ως δυναμικών σωμάτων.
+> - **Ταλάντωση — Drag, Multi-Select & Μαγνητικό Κλείδωμα στη Θ.Ι. (`renderSpringOverlay.ts`):** Ελεύθερη μετακίνηση και πολλαπλή επιλογή των διαγραμμάτων `x-t`, `u-t`, `a-t` ακόμα και με κλειστό το Sim panel, και αυτόματο μαγνητικό κλείδωμα (`±14 px`) στη Θέση Ισορροπίας με πράσινη γραμμή οδηγού & ετικέτα `Θ.Ι.`.
 
 ---
 
