@@ -2000,10 +2000,103 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
       return;
     }
 
-    // 1. Image Freehand / Magnetic Lasso Crop on active overlay canvas (NO fill, auto-closes near start point!)
+    // 1. Image Crop Mode (Freehand Lasso, Ready Rectangle, Diameter-Drag Circle, or Magnetic Lasso)
     if (imageCropMode !== 'none' && selectedImageId) {
       const imgObj = activePage.images.find((im) => im.id === selectedImageId);
       if (imgObj) {
+        // 1A. Rectangle or Diameter-Drag Circle Crop (start point = one corner / one edge of the circle!)
+        if (imageCropMode === 'rect' || imageCropMode === 'circle') {
+          const poly = lassoPolygonRef.current;
+          if (poly.length === 0) {
+            poly.push({ x: latestPt.x, y: latestPt.y });
+          } else if (poly.length === 1) {
+            poly.push({ x: latestPt.x, y: latestPt.y });
+          } else {
+            poly[1] = { x: latestPt.x, y: latestPt.y };
+          }
+          const startPt = poly[0];
+          const curPt = poly[1];
+          const ctx = activeCtxRef.current;
+          const c = activeCanvasRef.current;
+          if (ctx && c && startPt && curPt) {
+            ctx.setTransform(CANVAS_DPR, 0, 0, CANVAS_DPR, 0, 0);
+            ctx.clearRect(0, 0, c.width / CANVAS_DPR, c.height / CANVAS_DPR);
+            ctx.save();
+            ctx.strokeStyle = '#2563eb';
+            ctx.fillStyle = 'rgba(37, 99, 235, 0.09)';
+            ctx.lineWidth = 2.2;
+            ctx.setLineDash([6, 4]);
+
+            if (imageCropMode === 'rect') {
+              const rx = Math.min(startPt.x, curPt.x);
+              const ry = Math.min(startPt.y, curPt.y);
+              const rw = Math.abs(curPt.x - startPt.x);
+              const rh = Math.abs(curPt.y - startPt.y);
+              ctx.beginPath();
+              ctx.rect(rx, ry, rw, rh);
+              ctx.fill();
+              ctx.stroke();
+
+              // Corner anchor dots
+              ctx.setLineDash([]);
+              ctx.fillStyle = '#ffffff';
+              for (const [cxp, cyp] of [
+                [rx, ry],
+                [rx + rw, ry],
+                [rx + rw, ry + rh],
+                [rx, ry + rh],
+              ]) {
+                ctx.beginPath();
+                ctx.arc(cxp, cyp, 4.2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+              }
+            } else {
+              // Exact Circle where startPt is one edge and curPt is the opposite edge (diameter drag!)
+              const cx = (startPt.x + curPt.x) / 2;
+              const cy = (startPt.y + curPt.y) / 2;
+              const r = Math.hypot(curPt.x - startPt.x, curPt.y - startPt.y) / 2;
+              if (r >= 2) {
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                // Faint diameter guide line + center crosshair + edge anchor dots
+                ctx.strokeStyle = 'rgba(37, 99, 235, 0.45)';
+                ctx.lineWidth = 1.3;
+                ctx.setLineDash([3, 3]);
+                ctx.beginPath();
+                ctx.moveTo(startPt.x, startPt.y);
+                ctx.lineTo(curPt.x, curPt.y);
+                ctx.stroke();
+
+                ctx.setLineDash([]);
+                ctx.strokeStyle = '#2563eb';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(cx - 4, cy);
+                ctx.lineTo(cx + 4, cy);
+                ctx.moveTo(cx, cy - 4);
+                ctx.lineTo(cx, cy + 4);
+                ctx.stroke();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                for (const ptAnchor of [startPt, curPt]) {
+                  ctx.beginPath();
+                  ctx.arc(ptAnchor.x, ptAnchor.y, 4.8, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.stroke();
+                }
+              }
+            }
+            ctx.restore();
+          }
+          return;
+        }
+
+        // 1B. Freehand / Magnetic Lasso Crop on active overlay canvas (NO fill, auto-closes near start point!)
         for (const ce of coalesced) {
           const rawPt = getCanvasPointFromNative(ce.clientX, ce.clientY, ce.pressure);
           let nextX = rawPt.x;

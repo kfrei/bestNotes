@@ -509,7 +509,52 @@ export function createCanvasPointerUpHandler(ctx: createCanvasPointerUpHandlerCt
 
     const effectiveTool: ToolType = activeTool;
 
-    // 1. Finish Image Lasso / Magnetic Lasso Crop
+    // 1. Finish Image Crop (Rectangle, Diameter-Drag Circle, Freehand Lasso, or Magnetic Lasso)
+    if (
+      (imageCropMode === 'rect' || imageCropMode === 'circle') &&
+      selectedImageId &&
+      lassoPolygonRef.current.length >= 2
+    ) {
+      clearActiveOverlay();
+      const [p0, p1] = lassoPolygonRef.current;
+      lassoPolygonRef.current = [];
+      const imgObj = activePage.images.find((im) => im.id === selectedImageId);
+      if (imgObj && p0 && p1) {
+        if (imageCropMode === 'rect') {
+          const minX = Math.min(p0.x, p1.x);
+          const maxX = Math.max(p0.x, p1.x);
+          const minY = Math.min(p0.y, p1.y);
+          const maxY = Math.max(p0.y, p1.y);
+          if (maxX - minX >= 8 && maxY - minY >= 8) {
+            const rectPoly = [
+              { x: minX, y: minY },
+              { x: maxX, y: minY },
+              { x: maxX, y: maxY },
+              { x: minX, y: maxY },
+            ];
+            applyTightLassoCropToImage(imgObj, rectPoly, false);
+            showToast('✂️ Ορθογώνια περικοπή εικόνας ολοκληρώθηκε!');
+          }
+        } else {
+          const cx = (p0.x + p1.x) / 2;
+          const cy = (p0.y + p1.y) / 2;
+          const r = Math.hypot(p1.x - p0.x, p1.y - p0.y) / 2;
+          if (r >= 6) {
+            const SEGMENTS = 72;
+            const circlePoly = Array.from({ length: SEGMENTS }, (_, i) => {
+              const ang = (i / SEGMENTS) * Math.PI * 2;
+              return { x: cx + Math.cos(ang) * r, y: cy + Math.sin(ang) * r };
+            });
+            applyTightLassoCropToImage(imgObj, circlePoly, false);
+            showToast('⭕ Κυκλική περικοπή εικόνας ολοκληρώθηκε!');
+          }
+        }
+      }
+      setImageCropMode('none');
+      setCropPolygonPts([]);
+      return;
+    }
+
     if (imageCropMode !== 'none' && selectedImageId && lassoPolygonRef.current.length >= 3) {
       clearActiveOverlay();
       const poly = lassoPolygonRef.current;

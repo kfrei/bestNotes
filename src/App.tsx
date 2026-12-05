@@ -2139,7 +2139,7 @@ export default function App() {
   } | null>(null);
 
   // Image Cropping (Freehand & Magnetic Lasso)
-  const [imageCropMode, setImageCropMode] = useState<'none' | 'freehand' | 'magnetic'>('none');
+  const [imageCropMode, setImageCropMode] = useState<'none' | 'freehand' | 'rect' | 'circle' | 'magnetic'>('none');
   const [cropPolygonPts, setCropPolygonPts] = useState<{ x: number; y: number }[]>([]);
   const edgeMapRef = useRef<{ id: string; map: Float32Array; w: number; h: number } | null>(null);
 
