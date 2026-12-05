@@ -317,6 +317,24 @@ export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
         )}
 
         <div className="flex items-center justify-between pt-1 border-t border-[#ece7dc]">
+          <label
+            className="flex items-center gap-1.5 font-semibold cursor-pointer"
+            title="Σταματάει ακαριαία το σώμα στο σημείο πρόσκρουσης"
+          >
+            <input
+              type="checkbox"
+              checked={config.stopOnImpact}
+              onChange={(e) => setConfig((c) => ({ ...c, stopOnImpact: e.target.checked }))}
+              className="accent-[#234978] rounded"
+            />
+            <span>Ακινητοποίηση</span>
+          </label>
+          <span className="text-[11px] font-bold text-[#234978]">
+            {config.stopOnImpact ? 'ON' : 'OFF'}
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between pt-1 border-t border-[#ece7dc]">
           <label className="flex items-center gap-1.5 font-semibold cursor-pointer">
             <input
               type="checkbox"
