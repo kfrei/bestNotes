@@ -49,6 +49,7 @@ export interface GravityBodyState {
   normalForceN: number;
   frictionForceN: number;
   onGround: boolean;
+  stoppedOnImpact?: boolean;
   trail: { x: number; y: number }[];
   tether?: GravityTether;
   pushers?: GravityPusher[];
@@ -115,6 +116,7 @@ export interface GravityLabConfig {
   airDragCoeff: number; // 0.02 .. 0.30
   pageBoundsEnabled: boolean; // true = bounce off page edges; false = fly/fall freely off-page
   guideRailEnabled: boolean; // true = hug convex ramp/shelf corners smoothly without ski-jump liftoff
+  stopOnImpact: boolean; // true = freeze body immediately upon airborne impact with a surface
   pushForceN: number; // Legacy/default magnitude in Newtons (-40 .. +40 N)
   pusherForcesN: Record<string, number>; // Per-Stickman signed force F (-40 .. +40 N) keyed by strokeId
   showVelocity: boolean; // Velocity vector v (drawn outside, slightly above & ahead of body)
@@ -135,6 +137,7 @@ export const DEFAULT_GRAVITY_CONFIG: GravityLabConfig = {
   airDragCoeff: 0.08,
   pageBoundsEnabled: true,
   guideRailEnabled: true,
+  stopOnImpact: false,
   pushForceN: 14,
   pusherForcesN: {},
   showVelocity: false,
