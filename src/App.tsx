@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from 'react';
 import { type LibraryBgEffectMode } from './components/LibraryAmbientArcDial';
+import { IosWebPasteCatcherPill } from './components/modals/IosWebPasteCatcherPill';
 import { loadFirebase, type User } from './services/firebaseLazy';
 import { markSimLoopStopped } from './utils/perfTelemetry';
 import type { ActiveAngleEditor } from './utils/interactiveAngleTool';
@@ -5716,9 +5717,11 @@ export default function App() {
     [activeLayerId, activePage.layers, updateActivePage, showToast]
   );
 
+  const [showIosPasteCatcher, setShowIosPasteCatcher] = useState<boolean>(false);
+
   const handlePaste = useCallback(
     (...args: Parameters<ReturnType<typeof createHandlePaste>>) =>
-      createHandlePaste({ activeLayerId, hasExternalFocusSinceInternalCopyRef, insertImageDataUrlOnPage, internalClipboardRef, lastLassoEmptyTapPtRef, lastPasteHandledAtRef, pasteFromInternalClipboard, setSelectedTextId, showToast, strokeColor, updateActivePage })(...args),
+      createHandlePaste({ activeLayerId, hasExternalFocusSinceInternalCopyRef, insertImageDataUrlOnPage, internalClipboardRef, lastLassoEmptyTapPtRef, lastPasteHandledAtRef, onRequestIosWebPasteFallback: () => setShowIosPasteCatcher(true), pasteFromInternalClipboard, setSelectedTextId, showToast, strokeColor, updateActivePage })(...args),
     [insertImageDataUrlOnPage, pasteFromInternalClipboard, updateActivePage, strokeColor, activeLayerId, showToast]
   );
 
@@ -8167,6 +8170,38 @@ export default function App() {
               <LazyEditorFloatingPanelsHost ctx={workspaceScope} simPanelCtx={simPanelCtx} />
             </React.Suspense>
           )}
+
+          <IosWebPasteCatcherPill
+            open={showIosPasteCatcher}
+            onClose={() => setShowIosPasteCatcher(false)}
+            onInsertImage={(src) => {
+              insertImageDataUrlOnPage(src);
+            }}
+            onInsertText={(txt) => {
+              const trimmed = txt.trim();
+              if (!trimmed) return;
+              if (
+                /^data:image\//i.test(trimmed) ||
+                /^https?:\/\/\S+\.(?:png|jpe?g|webp|gif|svg)(?:\?\S*)?$/i.test(trimmed)
+              ) {
+                insertImageDataUrlOnPage(trimmed);
+                return;
+              }
+              const tapPt = lastLassoEmptyTapPtRef.current;
+              const newTxt: TextObject = {
+                id: `txt-${Date.now()}`,
+                x: tapPt ? Math.max(12, Math.round(tapPt.x - 40)) : 160,
+                y: tapPt ? Math.max(12, Math.round(tapPt.y - 16)) : 200,
+                text: trimmed,
+                color: strokeColor,
+                fontSize: 18,
+                layerId: activeLayerId,
+              };
+              updateActivePage((page) => ({ ...page, texts: [...(page.texts || []), newTxt] }));
+              setSelectedTextId(newTxt.id);
+              showToast('📥 Επικόλληση κειμένου από το πρόχειρο!');
+            }}
+          />
         </>
       )}
 
