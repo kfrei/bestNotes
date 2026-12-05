@@ -1028,7 +1028,8 @@ export function createApplyTightLassoCropToImage(fnCtx: createApplyTightLassoCro
                       naturalWidth: finalNatW,
                       naturalHeight: finalNatH,
                       dataUrl: croppedDataUrl,
-                      originalDataUrl: im.originalDataUrl || im.dataUrl,
+                      originalDataUrl: croppedDataUrl,
+                      transparentBg: false,
                       clipPolygon: undefined,
                     }
                   : im
@@ -1166,7 +1167,8 @@ export function createApplySideEdgeCropToImage(fnCtx: createApplySideEdgeCropToI
                         naturalWidth: natCropW,
                         naturalHeight: natCropH,
                         dataUrl: croppedDataUrl,
-                        originalDataUrl: im.originalDataUrl || im.dataUrl,
+                        originalDataUrl: croppedDataUrl,
+                        transparentBg: false,
                         clipPolygon: undefined,
                       }
                     : im
