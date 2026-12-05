@@ -6,6 +6,7 @@ import { LineStyleType, ShapePresetType, TextFontStyle, TextObject, ToolType, ge
 import { ShapeBooleanDropdown } from "../ShapeBooleanDropdown";
 import { ShapeSliceDropdown } from "../ShapeSliceDropdown";
 import { SelectionAlignDropdown } from "./SelectionAlignDropdown";
+import { ImageCropDropdown } from "./ImageCropDropdown";
 import { convertCircuitComponents, getValidCircuitSims, toggleSwitchStrokeGroup } from "../../simulations";
 import { hasExtrude3D, is3DStudioShape, isExtrudable2DShape } from "../../utils/extrude3DRenderer";
 import { isClosedBooleanShape } from "../../utils/shapeBooleanOps";
@@ -3681,36 +3682,22 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                       <Wand2 className="w-3.5 h-3.5" />
                       <span>Magic Wand</span>
                     </button>
-                    <button
-                      onClick={() => {
-                        setImageCropMode('freehand');
+                    <ImageCropDropdown
+                      imageCropMode={imageCropMode}
+                      onSelectMode={(mode) => {
+                        setImageCropMode(mode);
                         lassoPolygonRef.current = [];
-                        showToast('✂️ Σχεδίασε οποιοδήποτε σχήμα πάνω στην εικόνα για Lasso Crop!');
+                        if (mode === 'freehand') {
+                          showToast('✂️ Απλό Λάσο: Σχεδίασε οποιοδήποτε περίγραμμα πάνω στην εικόνα!');
+                        } else if (mode === 'rect') {
+                          showToast('▭ Ορθογώνιο Crop: Σύρε από γωνία σε γωνία πάνω στην εικόνα!');
+                        } else if (mode === 'circle') {
+                          showToast('⭕ Κύκλος Crop: Πάτα σε μια άκρη του κύκλου και σύρε προς την απέναντι!');
+                        } else if (mode === 'magnetic') {
+                          showToast('🧲 Μαγνητικό Λάσο: Πέρασε γύρω από τις ακμές του σχήματος!');
+                        }
                       }}
-                      className={`flex items-center gap-1 px-2.5 py-1 rounded-full border font-medium cursor-pointer transition ${
-                        imageCropMode === 'freehand'
-                          ? 'bg-[#234978] border-[#234978] text-white'
-                          : 'bg-[#fdfbf7] hover:bg-[#ece7dc] border-[#dfd8cb] text-[#2c3e50]'
-                      }`}
-                    >
-                      <Scissors className="w-3.5 h-3.5" />
-                      <span>Lasso Crop</span>
-                    </button>
-                    <button
-                      onClick={() => {
-                        setImageCropMode('magnetic');
-                        lassoPolygonRef.current = [];
-                        showToast('🧲 Magnetic Lasso: Πέρασε το Pencil γύρω από τις ακμές του σχήματος!');
-                      }}
-                      className={`flex items-center gap-1 px-2.5 py-1 rounded-full border font-medium cursor-pointer transition ${
-                        imageCropMode === 'magnetic'
-                          ? 'bg-[#234978] border-[#234978] text-white'
-                          : 'bg-[#fdfbf7] hover:bg-[#ece7dc] border-[#dfd8cb] text-[#2c3e50]'
-                      }`}
-                    >
-                      <Magnet className="w-3.5 h-3.5" />
-                      <span>Magnetic Lasso</span>
-                    </button>
+                    />
                     <button
                       onClick={() => {
                         updateActivePage((page) => ({
