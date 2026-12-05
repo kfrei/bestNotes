@@ -553,6 +553,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
 
                   <button
                     onClick={handlePaste}
+                    style={{ WebkitTouchCallout: 'default', WebkitUserSelect: 'auto', userSelect: 'auto' }}
                     className="p-1.5 xl:p-2 rounded-lg text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978] transition cursor-pointer"
                     data-rich-tip="tool-paste"
                     aria-label="Άμεση Επικόλληση"

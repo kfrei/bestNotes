@@ -626,8 +626,9 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
       }
     }
 
-    // 1. Single-pass read from System Clipboard (handles images, HTML <img> tags, image URLs, and plain text in ONE call
+    // 1. Single-pass read from System Clipboard (handles images, HTML <img> tags, URI lists, image URLs, and plain text in ONE call
     //    so the browser never shows a second Paste prompt or loses user activation between read() and readText()!)
+    let clipboardPermissionBlocked = false;
     try {
       const cb = navigator.clipboard as Clipboard | undefined;
       if (cb && typeof cb.read === 'function') {
@@ -672,6 +673,23 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
               const decodedSrc = imgSrcMatch?.[1]?.replace(/&amp;/g, '&');
               if (decodedSrc && /^(?:data:image\/|https?:\/\/|blob:)/i.test(decodedSrc)) {
                 insertImageDataUrlOnPage(decodedSrc);
+                return;
+              }
+            } catch {
+              // continue to text/uri-list or text/plain
+            }
+          }
+
+          // 1b-uri. text/uri-list (commonly populated by iPad Safari/Chrome on Copy Image)
+          if (item.types.includes('text/uri-list')) {
+            try {
+              const uriBlob = await item.getType('text/uri-list');
+              const uriLine = (await uriBlob.text())
+                .split(/\r?\n/)
+                .map((l) => l.trim())
+                .find((l) => l && !l.startsWith('#'));
+              if (uriLine && /^(?:data:image\/|https?:\/\/|blob:)/i.test(uriLine)) {
+                insertImageDataUrlOnPage(uriLine);
                 return;
               }
             } catch {
@@ -736,7 +754,11 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
           return;
         }
       }
-    } catch {
+    } catch (err: any) {
+      const errName = String(err?.name || '');
+      if (errName === 'NotAllowedError' || errName === 'SecurityError') {
+        clipboardPermissionBlocked = true;
+      }
       // Fall back to internal clipboard if system clipboard permission is declined or empty
     }
 
@@ -759,6 +781,11 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
 
     // 3. Fallback: Paste from Internal ExplainBoards Clipboard (strokes, image, or text box)
     if (pasteFromInternalClipboard()) {
+      return;
+    }
+
+    if (clipboardPermissionBlocked) {
+      showToast('ℹ️ Ο browser του iPad μπλοκάρει το κουμπί για εξωτερικές εικόνες — πάτα Cmd+V για άμεση επικόλληση!');
       return;
     }
 
