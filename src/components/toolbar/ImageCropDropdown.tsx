@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Circle, Lasso, Magnet, Scissors, Square } from 'lucide-react';
+import { ChevronDown, Circle, Lasso, Magnet, Scissors } from 'lucide-react';
 
 export type ImageCropModeType = 'none' | 'freehand' | 'rect' | 'circle' | 'magnetic';
 
@@ -19,12 +19,6 @@ const CROP_OPTIONS: {
     label: 'Απλό Λάσο',
     subtitle: 'Ελεύθερο περίγραμμα',
     Icon: Lasso,
-  },
-  {
-    mode: 'rect',
-    label: 'Ορθογώνιο',
-    subtitle: 'Έτοιμο πλαίσιο περικοπής',
-    Icon: Square,
   },
   {
     mode: 'circle',
