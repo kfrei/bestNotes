@@ -1,8 +1,29 @@
-# 📝 BestNotes / ExplainBoards — `v1.2.2`
+# 📝 BestNotes / ExplainBoards — `v1.2.3` (`mechanisDiagrammsReady`)
 
 > **Live Web App:** [**https://explainboards.web.app**](https://explainboards.web.app)  
 > **Πολιτική Απορρήτου & Όροι Χρήσης:** [`/privacy`](https://explainboards.web.app/privacy) • [`/terms`](https://explainboards.web.app/terms)  
-> **Τρέχουσα Έκδοση:** **`v1.2.2`** (2 Δεκεμβρίου 2026)
+> **Τρέχουσα Έκδοση:** **`v1.2.3`** (`package.json v1.1.10` — 5 Δεκεμβρίου 2026)
+
+### ✨ Νέες Βελτιώσεις (`mechanisDiagrammsReady` — `v1.2.3` / `pkg v1.1.10` — 4–5 Δεκεμβρίου 2026): Διάφανα Διαγράμματα Μηχανικής (`x-t`, `u-t`, `K, U - t`), Μαγνητικό Κλείδωμα Ταλάντωσης στη Θ.Ι., Warm Liquid Glass `Lasso Crop` + Auto-Crop Εικόνων, Inline Επεξεργασία Χημικών Αντιδράσεων & iPad Clipboard
+* **Προσομοίωση Μηχανικής (`GravityLab`) — Διάφανα Διαγράμματα `x-t`, `u-t`, `K, U - t` & Εικόνες ως Σώματα (`src/simulations/modules/gravity/gravityGraphsRenderer.ts`, `types.ts`, `GravityControlPanel.tsx`, `gravitySceneBuilder.ts`, `renderStaticScene.ts`, `appLifecycleEffects.ts`):**
+  * **Νέα Διάφανα Διαγράμματα πάνω στο Χαρτί:** Επιλογή από την ενότητα **`ΔΙΑΓΡΑΜΜΑΤΑ`** του dashboard Μηχανικής για **`x - t`** (θέση – χρόνος, καφέ καμπύλη `#92400e`, αυτόματη προσαρμογή σε οριζόντια ή κατακόρυφη κίνηση), **`u - t`** (ταχύτητα – χρόνος, μωβ `#9333ea`, καθαροί άξονες χωρίς μπλε οριζόντιες γραμμές), και **`K, U - t`** (κινητική `K` μπλε `#2563eb` & δυναμική `U` πράσινη `#059669` **στο ίδιο διάγραμμα**).
+  * **Πλήρης Διαδραστικότητα:** Resize handles `↔` / `↕`, άμεσο drag, multi-select με Λάσο για κοινή μετακίνηση, βελάκια πληκτρολογίου, Delete/Backspace για κλείσιμο, και αυτόματο reset με την Επαναφορά.
+  * **Εικόνες & Stickers ως Δυναμικά Σώματα:** Επικολλημένες εικόνες (π.χ. αυτοκινητάκια) και αντικείμενα από τη Συλλογή (`ImageObject`) αναγνωρίζονται πλέον αυτόματα ως δυναμικά στερεά σώματα στη Μηχανική.
+* **Διαγράμματα Ταλάντωσης (`x-t`, `u-t`, `a-t`) — Ελεύθερη Μετακίνηση, Multi-Select & Μαγνητικό Κλείδωμα στη Θ.Ι. (`renderSpringOverlay.ts`, `handleCanvasPointerDown.ts`, `handleCanvasPointerMove.ts`, `finalizeLassoSelection.ts`, `canvasHitTestHelpers.ts`, `handleEditorKeyboardShortcuts.ts`):**
+  * **Πλήρες Drag & Multi-Select:** Αποκατάσταση μετακίνησης & resize των διαγραμμάτων ταλάντωσης ακόμα και όταν το Sim panel είναι κλειστό, με κοινή επιλογή πολλών διαγραμμάτων μέσω Λάσου (`selectedSpringGraphKeys`) και ταυτόχρονη μετακίνηση (drag ή βελάκια).
+  * **Μαγνητικό Κλείδωμα στη Θέση Ισορροπίας (`±14 px`):** Όταν σύρεις διάγραμμα ταλάντωσης και ο άξονας `t` πλησιάσει το ύψος της Θ.Ι., κλειδώνει αυτόματα πάνω της με πράσινη διακεκομμένη γραμμή ευθυγράμμισης & ετικέτα **`Θ.Ι.`**.
+* **Επεξεργασία Εικόνων — Warm Liquid Glass `Lasso Crop` Dropdown, Auto-Crop & Καθαρό `Transparent BG` (`src/components/toolbar/ImageCropDropdown.tsx`, `EditorTopToolbar.tsx`, `imageSegmentationAndSobel.ts`, `selectionTransformAndCrop.ts`):**
+  * **Warm Liquid Glass `Lasso Crop` Dropdown (`ImageCropDropdown.tsx`):** Ενοποιημένο μενού με **Απλό Λάσο** (`freehand`), **Κύκλο** (`circle` — πάτημα στη μία άκρη & σύρσιμο διαμέτρου προς την απέναντι με live οδηγό) και **Μαγνητικό Λάσο** (`magnetic`).
+  * **Αυτόματο Auto-Crop σε `Transparent BG` & `Magic Wand` (`removeImageBackgroundWithTrim`):** Κόβει αυτόματα όλα τα διαφανή περιθώρια (`+2 px`) διατηρώντας το αντικείμενο στο ακριβές σημείο του καμβά (ιδανικό για τη Μηχανική!), εξαλείφει το γκρι πέπλο φωτογραφημένου χαρτιού με 8-point median border sampling, και συγχρονίζει το `originalDataUrl` μετά από κάθε Crop ώστε να μην παραμορφώνεται ποτέ η εικόνα.
+* **Χημικές Αντιδράσεις (`ChemOCR`) — Άμεση Inline Επεξεργασία, Πολυχρωμία & Μικρογραφίες (`InlineReactionTextEditor.tsx`, `chemReactionColorExtractor.ts`, `renderSvgAtomReactionsPreview.tsx`, `SelectionAlignDropdown.tsx`, `renderAtomOverlay.ts`, `applyColorToSelection.ts`):**
+  * **Διάφανη Inline Επεξεργασία με Διπλό Κλικ:** Επεξεργασία κειμένου & χρωματισμός επιλεγμένου τμήματος απευθείας πάνω στον καμβά με την ακριβή διάταξη της αντίδρασης, διατήρηση πολλαπλών χρωμάτων χειρογράφου (ομαδοποίηση IUPAC στοιχείων), απόδοση αντιδράσεων στις SVG μικρογραφίες Βιβλιοθήκης/σελίδων, πλήρης στοίχιση και Delete/Backspace με 1-click Undo.
+* **Κάθετη Αριθμητική σε KaTeX & Frosted Warm Liquid Glass Dropdowns (`aiHandwrittenMathEval.ts`, `geometryAndAlgorithms.ts`, `LassoOcrButtons.tsx`, `SelectionAlignDropdown.tsx`):**
+  * **Κάθετες Πράξεις (`\begin{array}{r}...\hline...\end{array}`):** Οι κάθετες προσθέσεις/αφαιρέσεις αποδίδονται σε καθαρό δεξιά-στοιχισμένο KaTeX, ενώ η `splitAndCleanMathLatexLines` διατηρεί πλέον ακέραια όλα τα αυτοτελή LaTeX περιβάλλοντα (`array`, `cases`, `matrix`).
+  * **Crisp Frosted Liquid Glass (`bg-[#fdfbf7]/92`):** Αναβάθμιση αναγνωσιμότητας στα dropdowns `Math ▾`, `Chem ▾`, `Στοίχιση` & `Lasso Crop`.
+* **Universal Clipboard & iPad Chrome / Safari PWA Paste (`clipboardAndSelectionOps.ts`, `appLifecycleEffects.ts`, `handleEditorKeyboardShortcuts.ts`, `EditorTopToolbar.tsx`, `ios/App/App/AppDelegate.swift`):**
+  * Αόρατο offscreen paste sink (`getOrCreateHiddenPasteSink`, `inputMode="none"`) για άμεσο **`Cmd+V`** σε iPad Chrome & Safari Home Screen PWA χωρίς έξτρα μενού, προτίμηση `PNG/JPEG/WebP` έναντι `TIFF`, υποστήριξη `text/uri-list`, αυτόματο CORS retry για εξωτερικές web εικόνες, και αποτροπή ανάστασης παλιού εσωτερικού copy όταν υπάρχει νεότερο εξωτερικό clipboard.
+
+---
 
 ### ✨ Νέες Βελτιώσεις (`v1.2.2` — 3 Δεκεμβρίου 2026): Floating Liquid Glass Μπάρα Εργαλείων, Responsive Mobile/Tablet Cascade, Ομαλό iPad Scroll/Drag, «Αγαπημένα» Αντικειμένων, Γραμματοσειρά «Πένα» v16 & Ακριβής Αναπήδηση Μηχανικής
 * **Floating Two-Tier Liquid Glass Μπάρα & Όλα τα Μενού (`src/App.tsx`, `src/components/toolbar/EditorTopToolbar.tsx`, `.agents/rules/bestnotes-project-rules.md`):**
