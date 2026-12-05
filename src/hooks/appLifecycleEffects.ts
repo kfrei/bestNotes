@@ -2220,6 +2220,22 @@ export function runAppEffect_20(fnCtx: Record<string, any> & {
         }
       }
 
+      // 3B. Check text/uri-list (commonly populated by iPad Safari/Chrome on Copy Image)
+      const uriList = e.clipboardData?.getData('text/uri-list');
+      if (uriList) {
+        const uriLine = uriList
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .find((l) => l && !l.startsWith('#'));
+        if (uriLine && /^(?:data:image\/|https?:\/\/|blob:)/i.test(uriLine)) {
+          e.preventDefault();
+          lastPasteHandledAtRef.current = performance.now();
+          cleanupBgSink();
+          insertImageDataUrlOnPage(uriLine);
+          return;
+        }
+      }
+
       // 4. Check plain text from external copy BEFORE internalClipboardRef so external copies from other apps always win!
       const plainTxt = (e.clipboardData?.getData('text/plain') || '').trim();
       if (plainTxt && plainTxt !== '__EXPLAINBOARDS_INTERNAL__') {
