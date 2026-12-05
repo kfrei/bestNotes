@@ -357,10 +357,18 @@ export function createInsertImageDataUrlOnPage(fnCtx: createInsertImageDataUrlOn
   } = fnCtx;
 
   const insertImageDataUrlOnPage = (dataUrl: string, customToast?: string) => {
+      const startLoad = (withCors: boolean) => {
       const img = new Image();
-      if (dataUrl.startsWith('http') || dataUrl.startsWith('/')) {
+      if (withCors && (dataUrl.startsWith('http') || dataUrl.startsWith('/'))) {
         img.crossOrigin = 'anonymous';
       }
+      img.onerror = () => {
+        // External web images (e.g. copied from Chrome/Safari on iPad) often lack CORS headers:
+        // retry cleanly without crossOrigin so the image still loads and renders on canvas!
+        if (withCors && dataUrl.startsWith('http')) {
+          startLoad(false);
+        }
+      };
       img.onload = () => {
         const rawNatW = Math.max(1, img.naturalWidth || img.width || 360);
         const rawNatH = Math.max(1, img.naturalHeight || img.height || 260);
@@ -415,7 +423,7 @@ export function createInsertImageDataUrlOnPage(fnCtx: createInsertImageDataUrlOn
           imageElementsCacheRef.current.set(finalDataUrl, img);
         } else {
           const preloaded = new Image();
-          if (finalDataUrl.startsWith('http') || finalDataUrl.startsWith('/')) {
+          if (withCors && (finalDataUrl.startsWith('http') || finalDataUrl.startsWith('/'))) {
             preloaded.crossOrigin = 'anonymous';
           }
           preloaded.onload = () => {
@@ -468,6 +476,8 @@ export function createInsertImageDataUrlOnPage(fnCtx: createInsertImageDataUrlOn
         }
       };
       img.src = dataUrl;
+      };
+      startLoad(true);
     };
 
   return insertImageDataUrlOnPage;
@@ -486,6 +496,7 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
     internalClipboardRef,
     lastLassoEmptyTapPtRef,
     lastPasteHandledAtRef,
+    onRequestIosWebPasteFallback,
     pasteFromInternalClipboard,
     setSelectedTextId,
     showToast,
@@ -614,8 +625,9 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
               const htmlBlob = await item.getType('text/html');
               const htmlStr = await htmlBlob.text();
               const imgSrcMatch = htmlStr.match(/<img[^>]+src=["']([^"']+)["']/i);
-              if (imgSrcMatch && imgSrcMatch[1] && /^(?:data:image\/|https?:\/\/|blob:)/i.test(imgSrcMatch[1])) {
-                insertImageDataUrlOnPage(imgSrcMatch[1]);
+              const decodedSrc = imgSrcMatch?.[1]?.replace(/&amp;/g, '&');
+              if (decodedSrc && /^(?:data:image\/|https?:\/\/|blob:)/i.test(decodedSrc)) {
+                insertImageDataUrlOnPage(decodedSrc);
                 return;
               }
             } catch {
@@ -686,6 +698,19 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
 
     // 2. Fallback: Paste from Internal ExplainBoards Clipboard (strokes, image, or text box)
     if (pasteFromInternalClipboard()) {
+      return;
+    }
+
+    // 3. On iPadOS / iOS Web (Chrome WKWebView or Safari Home Screen PWA without native Capacitor bridge),
+    //    navigator.clipboard.read() is often blocked or returns empty without showing the iOS Paste callout.
+    //    Open the native contentEditable Paste Catcher so 1 tap -> "Paste" delivers full image blobs & HTML <img>!
+    const isIosOrIpadWeb =
+      !hasNativeBridge &&
+      typeof navigator !== 'undefined' &&
+      (/iPad|iPhone|iPod/i.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1));
+    if (isIosOrIpadWeb && typeof onRequestIosWebPasteFallback === 'function') {
+      onRequestIosWebPasteFallback();
       return;
     }
 

@@ -2188,10 +2188,11 @@ export function runAppEffect_20(fnCtx: Record<string, any> & {
       const htmlData = e.clipboardData?.getData('text/html');
       if (htmlData) {
         const imgSrcMatch = htmlData.match(/<img[^>]+src=["']([^"']+)["']/i);
-        if (imgSrcMatch && imgSrcMatch[1] && /^(?:data:image\/|https?:\/\/|blob:)/i.test(imgSrcMatch[1])) {
+        const decodedSrc = imgSrcMatch?.[1]?.replace(/&amp;/g, '&');
+        if (decodedSrc && /^(?:data:image\/|https?:\/\/|blob:)/i.test(decodedSrc)) {
           e.preventDefault();
           lastPasteHandledAtRef.current = performance.now();
-          insertImageDataUrlOnPage(imgSrcMatch[1]);
+          insertImageDataUrlOnPage(decodedSrc);
           return;
         }
       }
