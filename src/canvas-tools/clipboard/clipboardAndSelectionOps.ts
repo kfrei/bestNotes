@@ -617,9 +617,18 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
 
     // 0b. If the user cut/copied an object inside BestNotes (or has an active Cut pending, or has NOT switched to another window/tab since then),
     //    paste directly from the internal clipboard in 0ms without calling navigator.clipboard.read() (zero browser popup!).
+    //    On iPadOS/iOS Web (Chrome / Safari PWA, no native bridge) switching tabs/apps often does NOT fire blur/visibilitychange,
+    //    so the "no external focus" heuristic is unreliable there: always consult the system clipboard first (our own copies
+    //    write the '__EXPLAINBOARDS_INTERNAL__' marker, so internal objects are still pasted correctly when they are the newest).
+    const isIosWebWithoutBridge =
+      !hasNativeBridge &&
+      typeof navigator !== 'undefined' &&
+      (/iPad|iPhone|iPod/i.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1));
     if (
       internalClipboardRef.current &&
-      (internalClipboardRef.current.wasCut || !hasExternalFocusSinceInternalCopyRef.current)
+      (internalClipboardRef.current.wasCut ||
+        (!isIosWebWithoutBridge && !hasExternalFocusSinceInternalCopyRef.current))
     ) {
       if (pasteFromInternalClipboard()) {
         return;
@@ -780,7 +789,13 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
     }
 
     // 3. Fallback: Paste from Internal ExplainBoards Clipboard (strokes, image, or text box)
-    if (pasteFromInternalClipboard()) {
+    //    On iPad Web, never resurrect a stale internal object when the browser blocked reading a NEWER external clipboard.
+    const internalIsStaleOnIosWeb =
+      isIosWebWithoutBridge &&
+      clipboardPermissionBlocked &&
+      hasExternalFocusSinceInternalCopyRef.current &&
+      !internalClipboardRef.current?.wasCut;
+    if (!internalIsStaleOnIosWeb && pasteFromInternalClipboard()) {
       return;
     }
 
