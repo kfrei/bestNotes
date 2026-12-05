@@ -59,15 +59,12 @@ export function stepGravityScene(
   // while genuine air drops (wasOnGround === false) still bounce naturally!
   const wasOnGroundMap = new Map<string, boolean>();
   for (const b of bodies) {
-    if (!config.stopOnImpact) {
-      b.stoppedOnImpact = false;
-    }
     wasOnGroundMap.set(b.strokeId, b.onGround);
     b.normalX = 0;
     b.normalY = 0;
     b.normalForceN = 0;
     b.frictionForceN = 0;
-    b.onGround = Boolean(config.stopOnImpact && b.stoppedOnImpact);
+    b.onGround = false;
   }
 
   const preStepXMap = new Map<string, number>();
@@ -80,12 +77,6 @@ export function stepGravityScene(
     // 1. Apply Gravity, Stickman Pushing Force F & Air Drag + integrate velocity & position
     for (const b of bodies) {
       if (b.pinned) continue;
-      if (config.stopOnImpact && b.stoppedOnImpact) {
-        b.vx = 0;
-        b.vy = 0;
-        b.onGround = true;
-        continue;
-      }
       preStepXMap.set(b.strokeId, b.cx);
       preStepYMap.set(b.strokeId, b.cy);
       preStepSpeedSqMap.set(b.strokeId, b.vx * b.vx + b.vy * b.vy);
@@ -150,7 +141,7 @@ export function stepGravityScene(
     // 3. Body vs Static Segments Collision — Deepest-Contact-First (2 passes) to eliminate
     //    Box2D-style "ghost vertex" kicks when a ball hits near a joint between two flat segments!
     for (const b of bodies) {
-      if (b.pinned || (config.stopOnImpact && b.stoppedOnImpact)) continue;
+      if (b.pinned) continue;
       const r = b.shapeKind === 'ball' ? b.radius : Math.min(b.halfW, b.halfH);
 
       const wasTrackedOnRail = wasOnGroundMap.get(b.strokeId) || b.onGround;
@@ -329,13 +320,6 @@ export function stepGravityScene(
 
         const vn = b.vx * nx + b.vy * ny;
         if (vn < 0) {
-          if (config.stopOnImpact && !wasOnGroundBeforeImpact) {
-            b.vx = 0;
-            b.vy = 0;
-            b.onGround = true;
-            b.stoppedOnImpact = true;
-            break;
-          }
           const tx = -ny;
           const ty = nx;
           const vtBefore = b.vx * tx + b.vy * ty;
@@ -582,17 +566,16 @@ export function stepGravityScene(
         } else if (b.cy + r > pageH - 8) {
           b.cy = pageH - 8 - r;
           if (b.vy > 0) {
-            if (config.stopOnImpact && !wasOnGroundMap.get(b.strokeId)) {
-              b.vx = 0;
-              b.vy = 0;
-              b.onGround = true;
-              b.stoppedOnImpact = true;
-            } else {
-              const eEff = Math.abs(b.vy) < 26 ? 0 : config.restitution;
-              b.vy = -b.vy * eEff;
-              b.onGround = true;
-              if (config.frictionEnabled) {
-                b.vx *= Math.max(0, 1 - config.frictionMu * 1.8 * subDt);
+            const eEff = Math.abs(b.vy) < 26 ? 0 : config.restitution;
+            const jn = (1 + eEff) * b.vy;
+            b.vy = -b.vy * eEff;
+            b.onGround = true;
+            if (config.frictionEnabled && config.frictionMu > 0) {
+              const maxFricDeltaV = config.frictionMu * Math.abs(jn);
+              if (Math.abs(b.vx) <= maxFricDeltaV + 0.6) {
+                b.vx = 0;
+              } else {
+                b.vx -= Math.sign(b.vx) * maxFricDeltaV;
               }
             }
           }

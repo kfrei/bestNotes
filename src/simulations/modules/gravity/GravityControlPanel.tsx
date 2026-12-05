@@ -2,6 +2,32 @@ import React from 'react';
 import { Play, Pause, RotateCcw, ScanSearch } from 'lucide-react';
 import type { GravityBodyState, GravityEnergyStats, GravityLabConfig } from './types';
 
+// Fine 0.02 steps across realistic physics range (0.02..1.00), then rapid high-friction steps up to 20.0 for instant stop
+const FRICTION_MU_STEPS: number[] = [
+  ...Array.from({ length: 50 }, (_, i) => Number(((i + 1) * 0.02).toFixed(2))),
+  1.2,
+  1.5,
+  2.0,
+  3.0,
+  5.0,
+  8.0,
+  12.0,
+  20.0,
+];
+
+function frictionMuToSliderIndex(mu: number): number {
+  let bestIdx = 0;
+  let bestDist = Infinity;
+  for (let i = 0; i < FRICTION_MU_STEPS.length; i++) {
+    const d = Math.abs(FRICTION_MU_STEPS[i] - mu);
+    if (d < bestDist) {
+      bestDist = d;
+      bestIdx = i;
+    }
+  }
+  return bestIdx;
+}
+
 interface GravityControlPanelProps {
   config: GravityLabConfig;
   setConfig: React.Dispatch<React.SetStateAction<GravityLabConfig>>;
@@ -317,24 +343,6 @@ export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
         )}
 
         <div className="flex items-center justify-between pt-1 border-t border-[#ece7dc]">
-          <label
-            className="flex items-center gap-1.5 font-semibold cursor-pointer"
-            title="Σταματάει ακαριαία το σώμα στο σημείο πρόσκρουσης"
-          >
-            <input
-              type="checkbox"
-              checked={config.stopOnImpact}
-              onChange={(e) => setConfig((c) => ({ ...c, stopOnImpact: e.target.checked }))}
-              className="accent-[#234978] rounded"
-            />
-            <span>Ακινητοποίηση</span>
-          </label>
-          <span className="text-[11px] font-bold text-[#234978]">
-            {config.stopOnImpact ? 'ON' : 'OFF'}
-          </span>
-        </div>
-
-        <div className="flex items-center justify-between pt-1 border-t border-[#ece7dc]">
           <label className="flex items-center gap-1.5 font-semibold cursor-pointer">
             <input
               type="checkbox"
@@ -345,17 +353,24 @@ export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
             <span>Τριβή Επιφάνειας (μ)</span>
           </label>
           <span className="text-[11px] font-bold text-[#234978]">
-            {config.frictionEnabled ? config.frictionMu.toFixed(2) : 'OFF (Ιδανικό)'}
+            {config.frictionEnabled
+              ? config.frictionMu >= 10
+                ? config.frictionMu.toFixed(0)
+                : config.frictionMu.toFixed(2)
+              : 'OFF (Ιδανικό)'}
           </span>
         </div>
         {config.frictionEnabled && (
           <input
             type="range"
-            min={0.02}
-            max={0.8}
-            step={0.02}
-            value={config.frictionMu}
-            onChange={(e) => setConfig((c) => ({ ...c, frictionMu: parseFloat(e.target.value) }))}
+            min={0}
+            max={FRICTION_MU_STEPS.length - 1}
+            step={1}
+            value={frictionMuToSliderIndex(config.frictionMu)}
+            onChange={(e) => {
+              const idx = Math.max(0, Math.min(FRICTION_MU_STEPS.length - 1, parseInt(e.target.value, 10) || 0));
+              setConfig((c) => ({ ...c, frictionMu: FRICTION_MU_STEPS[idx] }));
+            }}
             className="w-full accent-[#234978]"
           />
         )}

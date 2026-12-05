@@ -5002,7 +5002,6 @@ export default function App() {
       b.normalY = 0;
       b.normalForceN = 0;
       b.onGround = false;
-      b.stoppedOnImpact = false;
       b.trail = [{ x: b.initCx, y: b.initCy }];
     }
     const curPage =
