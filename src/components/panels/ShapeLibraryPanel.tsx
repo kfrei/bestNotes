@@ -242,6 +242,43 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
       // ignore
     }
   }, [sketchSubFilter]);
+
+  // One-time sync for previously favorited dynamometer titles -> uniform "Δυναμόμετρο 1 N / 5 N — ..."
+  useEffect(() => {
+    const DYNAMOMETER_TITLE_MIGRATIONS: Record<string, { oldTitles: string[]; nextTitle: string }> = {
+      'sticker:sk-dynamometer-unloaded-0n': {
+        oldTitles: ['Δυναμόμετρο Χωρίς Βάρος (0 N)'],
+        nextTitle: 'Δυναμόμετρο 5 N — Χωρίς Βάρος (0 N)',
+      },
+      'sticker:sk-dynamometer-batteries-bag-1n': {
+        oldTitles: [
+          'Δυναμόμετρο με Σακουλάκι & 4 Μπαταρίες (1 N)',
+          'Δυναμόμετρο (μέγ. 1 N) με Σακουλάκι & 4 Μπαταρίες',
+        ],
+        nextTitle: 'Δυναμόμετρο 1 N — Σακουλάκι & 4 Μπαταρίες (~0,9 N)',
+      },
+      'sticker:sk-dynamometer-two-weights-1n': {
+        oldTitles: ['Δυναμόμετρο με 2 Βάρη σε Σειρά (1 N)'],
+        nextTitle: 'Δυναμόμετρο 5 N — 2 Βάρη σε Σειρά (1 N)',
+      },
+      'sticker:sk-dynamometer-loaded-elongated-3n': {
+        oldTitles: ['Δυναμόμετρο με Βάρος & Επιμήκυνση (3 N)'],
+        nextTitle: 'Δυναμόμετρο 5 N — Βάρος & Επιμήκυνση (3 N)',
+      },
+    };
+    setShapeLibrary((prev) => {
+      let changed = false;
+      const next = prev.map((it) => {
+        const rule = it.sourceCatalogKey ? DYNAMOMETER_TITLE_MIGRATIONS[it.sourceCatalogKey] : undefined;
+        if (rule && rule.oldTitles.includes(it.title)) {
+          changed = true;
+          return { ...it, title: rule.nextTitle };
+        }
+        return it;
+      });
+      return changed ? next : prev;
+    });
+  }, [setShapeLibrary]);
   const [libVisibleCount, setLibVisibleCount] = useState<number>(36);
   const [stickerCustomColor, setStickerCustomColor] = useState<string | null>(null);
   const panelRootRef = useRef<HTMLDivElement | null>(null);
