@@ -270,6 +270,12 @@ export function stepGravityScene(
                 sNx = -sNx;
                 sNy = -sNy;
               }
+              // Snap near-vertical open ramp tips (< ~3.5° from 90°, e.g. 90° quarter-circle exit)
+              // to exact horizontal normal (±1, 0) so vertical launches go dead-straight up and back down!
+              if (isUpperOpenTip && Math.abs(sNy) < 0.062 && Math.abs(sNx) > 0.998) {
+                sNx = sNx >= 0 ? 1 : -1;
+                sNy = 0;
+              }
               nx = sNx;
               ny = sNy;
             }

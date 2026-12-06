@@ -255,8 +255,21 @@ export function sampleStrokeToSegments(s: StrokeObject): GravitySegment[] {
         const segSteps =
           hasCubic || hasQuad ? Math.max(1, Math.min(48, Math.ceil(approxLen / 6))) : 1;
 
+        // For cubic Bézier curves (like exact 90° quarter-circles), include ultra-tight near-endpoint
+        // samples (t = 0.004 & 0.996) so the terminal chords match the exact 90° / 0° analytical tangents!
+        const tSamples: number[] = [];
+        if (hasCubic && segSteps >= 4) {
+          tSamples.push(0.004);
+        }
         for (let st = 1; st <= segSteps; st++) {
           const t = st / segSteps;
+          if (hasCubic && segSteps >= 4 && st === segSteps) {
+            tSamples.push(0.996);
+          }
+          tSamples.push(t);
+        }
+
+        for (const t of tSamples) {
           const mt = 1 - t;
           if (hasCubic) {
             sampled.push({
