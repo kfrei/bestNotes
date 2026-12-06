@@ -50,6 +50,14 @@ export interface GravityBodyState {
   frictionForceN: number;
   onGround: boolean;
   trail: { x: number; y: number }[];
+  apexMarks?: {
+    x: number;
+    y: number;
+    angle: number;
+    createdAtMs: number;
+  }[];
+  prevStepVy?: number;
+  uFlashUntilMs?: number;
   tether?: GravityTether;
   pushers?: GravityPusher[];
   v0ArrowStrokeId?: string;
@@ -157,4 +165,5 @@ export interface GravityEnergyStats {
   speedMs: number;
   heightM: number;
   refFloorY: number;
+  uFlashIntensity?: number;
 }

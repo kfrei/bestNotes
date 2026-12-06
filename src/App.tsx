@@ -5003,6 +5003,9 @@ export default function App() {
       b.normalForceN = 0;
       b.onGround = false;
       b.trail = [{ x: b.initCx, y: b.initCy }];
+      b.apexMarks = [];
+      b.prevStepVy = undefined;
+      b.uFlashUntilMs = 0;
     }
     const curPage =
       activeNotebookLiveRef.current.pages[activePageIndexLiveRef.current] ||

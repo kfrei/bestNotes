@@ -195,6 +195,77 @@ export function renderGravityOverlay(
       ctx.restore();
     }
 
+    // 1b. Instantaneous Turning-Point Apex Ghost Outlines & Conservation-of-Energy Equal-Height Green Flash Line (#059669)
+    if (config.showTrail && b.apexMarks && b.apexMarks.length > 0) {
+      const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const marks = b.apexMarks;
+
+      // Equal-height horizontal dashed green line(s) between pairs of apex marks at the same elevation
+      for (let i = 0; i < marks.length; i++) {
+        for (let j = i + 1; j < marks.length; j++) {
+          const m1 = marks[i];
+          const m2 = marks[j];
+          if (Math.abs(m1.x - m2.x) < 32) continue;
+          if (Math.abs(m1.y - m2.y) > 10) continue;
+
+          const latestMs = Math.max(m1.createdAtMs, m2.createdAtMs);
+          const ageMs = Math.max(0, nowMs - latestMs);
+          const flashRatio = ageMs < 1350 ? 1 - ageMs / 1350 : 0;
+          // Smooth double-pulse envelope during the 1.35s flash
+          const pulse = flashRatio > 0 ? Math.sin(flashRatio * Math.PI) * (0.72 + 0.28 * Math.abs(Math.sin(flashRatio * Math.PI * 2.5))) : 0;
+          const yLine = (m1.y + m2.y) * 0.5;
+          const xLeft = Math.min(m1.x, m2.x);
+          const xRight = Math.max(m1.x, m2.x);
+
+          ctx.save();
+          ctx.strokeStyle = '#059669';
+          ctx.lineCap = 'round';
+          ctx.setLineDash([7, 5]);
+          if (pulse > 0.02) {
+            ctx.shadowColor = 'rgba(16, 185, 129, 0.85)';
+            ctx.shadowBlur = 10 * pulse;
+          }
+          ctx.globalAlpha = 0.26 + 0.68 * pulse;
+          ctx.lineWidth = 1.35 + 1.35 * pulse;
+          ctx.beginPath();
+          ctx.moveTo(xLeft, yLine);
+          ctx.lineTo(xRight, yLine);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // Faint dashed ghost outline of the shape at each turning-point apex
+      for (const m of marks) {
+        const ageMs = Math.max(0, nowMs - m.createdAtMs);
+        const flashRatio = ageMs < 1350 ? 1 - ageMs / 1350 : 0;
+        const pulse = flashRatio > 0 ? Math.sin(flashRatio * Math.PI) : 0;
+
+        ctx.save();
+        ctx.translate(m.x, m.y);
+        if (b.shapeKind === 'box' && m.angle) {
+          ctx.rotate(m.angle);
+        }
+        ctx.strokeStyle = '#059669';
+        ctx.setLineDash([4, 3.5]);
+        ctx.lineCap = 'round';
+        ctx.globalAlpha = 0.24 + 0.42 * pulse;
+        ctx.lineWidth = 1.35 + 0.65 * pulse;
+        if (pulse > 0.02) {
+          ctx.shadowColor = 'rgba(16, 185, 129, 0.75)';
+          ctx.shadowBlur = 7 * pulse;
+        }
+        ctx.beginPath();
+        if (b.shapeKind === 'ball') {
+          ctx.arc(0, 0, b.radius, 0, Math.PI * 2);
+        } else {
+          ctx.rect(-b.halfW, -b.halfH, b.halfW * 2, b.halfH * 2);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
     // 2. Live Pendulum / String Tether
     if (b.tether) {
       ctx.save();

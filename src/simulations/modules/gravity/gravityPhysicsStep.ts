@@ -640,7 +640,8 @@ export function stepGravityScene(
     }
   }
 
-  // Record trajectory trail points cleanly
+  // Record trajectory trail points & instantaneous turning-point apex marks (u ≈ 0) for conservation of mechanical energy
+  const nowApexMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
   for (const b of bodies) {
     if (b.pinned) continue;
     const last = b.trail[b.trail.length - 1];
@@ -648,6 +649,50 @@ export function stepGravityScene(
       b.trail.push({ x: b.cx, y: b.cy });
       if (b.trail.length > MAX_TRAIL_PTS) b.trail.shift();
     }
+
+    if (!b.apexMarks) b.apexMarks = [];
+    // 1. If starting from rest (u₀ ≈ 0), record the starting elevation as the first apex once the body descends
+    if (
+      b.apexMarks.length === 0 &&
+      Math.hypot(b.initVx, b.initVy) < 8 &&
+      b.cy > b.initCy + 6
+    ) {
+      b.apexMarks.push({
+        x: b.initCx,
+        y: b.initCy,
+        angle: b.initAngle ?? 0,
+        createdAtMs: nowApexMs,
+      });
+    }
+
+    // 2. Detect instantaneous turning-point apex (was moving upward: prevVy < -2, now vy >= -2, total speed near 0)
+    const prevVy = b.prevStepVy;
+    const speedNow = Math.hypot(b.vx, b.vy);
+    if (
+      prevVy !== undefined &&
+      prevVy < -2 &&
+      b.vy >= -2 &&
+      speedNow < 30 &&
+      Math.hypot(b.cx - b.initCx, b.cy - b.initCy) > 10
+    ) {
+      const existing = b.apexMarks.find((m) => Math.hypot(m.x - b.cx, m.y - b.cy) < 22);
+      if (existing) {
+        existing.x = b.cx;
+        existing.y = b.cy;
+        existing.angle = b.angle ?? 0;
+        existing.createdAtMs = nowApexMs;
+      } else {
+        b.apexMarks.push({
+          x: b.cx,
+          y: b.cy,
+          angle: b.angle ?? 0,
+          createdAtMs: nowApexMs,
+        });
+        if (b.apexMarks.length > 6) b.apexMarks.shift();
+      }
+      b.uFlashUntilMs = nowApexMs + 1350;
+    }
+    b.prevStepVy = b.vy;
   }
 
   // Smoothly align sliding/resting boxes to the slope angle of the surface they are riding on
@@ -718,6 +763,8 @@ export function computeGravityEnergyStats(
   let primarySpeed = 0;
   let primaryHeight = 0;
   let foundPrimary = false;
+  let uFlashIntensity = 0;
+  const nowStatsMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
   for (const b of bodies) {
     if (b.pinned) continue;
@@ -725,6 +772,10 @@ export function computeGravityEnergyStats(
     const heightM = Math.max(0, (refFloorY - (b.cy + b.radius)) / GRAVITY_PX_PER_M);
     kineticJ += 0.5 * b.mass * speedMs * speedMs;
     potentialJ += b.mass * config.gravity * heightM;
+    if (b.uFlashUntilMs && b.uFlashUntilMs > nowStatsMs) {
+      const ratio = Math.min(1, (b.uFlashUntilMs - nowStatsMs) / 1350);
+      if (ratio > uFlashIntensity) uFlashIntensity = ratio;
+    }
     if (!foundPrimary) {
       primarySpeed = speedMs;
       primaryHeight = heightM;
@@ -739,6 +790,7 @@ export function computeGravityEnergyStats(
     speedMs: primarySpeed,
     heightM: primaryHeight,
     refFloorY,
+    uFlashIntensity,
   };
 }
 

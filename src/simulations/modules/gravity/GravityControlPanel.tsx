@@ -435,12 +435,41 @@ export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
                 <div className="h-full bg-[#2563eb] transition-all duration-75" style={{ width: `${kPct}%` }} />
               </div>
             </div>
-            <div className="flex items-center gap-2 text-[10px]">
-              <span className="w-12 text-[#059669] font-bold">U = {energy.potentialJ.toFixed(1)}</span>
-              <div className="flex-1 h-2 rounded bg-[#ece7dc] overflow-hidden">
-                <div className="h-full bg-[#059669] transition-all duration-75" style={{ width: `${uPct}%` }} />
-              </div>
-            </div>
+            {(() => {
+              const uFlash = Math.max(0, Math.min(1, energy.uFlashIntensity ?? 0));
+              const uPulse = uFlash > 0.02 ? Math.sin(uFlash * Math.PI) : 0;
+              return (
+                <div className="flex items-center gap-2 text-[10px]">
+                  <span
+                    className="w-12 font-bold transition-colors duration-100"
+                    style={{
+                      color: uPulse > 0.15 ? '#047857' : '#059669',
+                      textShadow: uPulse > 0.1 ? `0 0 ${Math.round(8 * uPulse)}px rgba(16,185,129,0.75)` : undefined,
+                    }}
+                  >
+                    U = {energy.potentialJ.toFixed(1)}
+                  </span>
+                  <div
+                    className="flex-1 h-2 rounded bg-[#ece7dc] overflow-hidden transition-shadow duration-100"
+                    style={{
+                      boxShadow:
+                        uPulse > 0.05
+                          ? `0 0 ${Math.round(10 * uPulse)}px rgba(16,185,129,${(0.75 * uPulse).toFixed(2)}), 0 0 0 1px rgba(16,185,129,${(0.55 * uPulse).toFixed(2)})`
+                          : undefined,
+                    }}
+                  >
+                    <div
+                      className="h-full transition-all duration-75"
+                      style={{
+                        width: `${uPct}%`,
+                        backgroundColor: uPulse > 0.15 ? '#10b981' : '#059669',
+                        filter: uPulse > 0.05 ? `brightness(${(1 + 0.25 * uPulse).toFixed(2)})` : undefined,
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}
