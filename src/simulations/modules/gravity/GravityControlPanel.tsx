@@ -72,7 +72,7 @@ export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
   const [editingSpeed, setEditingSpeed] = React.useState(false);
   const [speedDraft, setSpeedDraft] = React.useState('');
   const [flashBadge, setFlashBadge] = React.useState(false);
-  const [stepSec, setStepSec] = React.useState(0.1);
+  const [stepSec, setStepSec] = React.useState(0.05);
   const maxE = Math.max(0.5, energy.totalJ, energy.kineticJ + energy.potentialJ);
   const kPct = Math.min(100, (energy.kineticJ / maxE) * 100);
   const uPct = Math.min(100, (energy.potentialJ / maxE) * 100);
@@ -209,19 +209,19 @@ export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
           <div className="px-0.5">
             <input
               type="range"
-              min={0.05}
-              max={0.25}
-              step={0.05}
+              min={0.01}
+              max={0.1}
+              step={0.01}
               value={stepSec}
-              onChange={(e) => setStepSec(Number(e.target.value))}
+              onChange={(e) => setStepSec(Math.round(Number(e.target.value) * 100) / 100)}
               className="w-full accent-[#234978] h-1.5 cursor-pointer"
             />
             <div className="flex items-center justify-between text-[9px] text-[#64748b] font-medium tabular-nums -mt-0.5">
+              <span>0,01</span>
+              <span>0,03</span>
               <span>0,05</span>
+              <span>0,07</span>
               <span>0,10</span>
-              <span>0,15</span>
-              <span>0,20</span>
-              <span>0,25</span>
             </div>
           </div>
         </div>

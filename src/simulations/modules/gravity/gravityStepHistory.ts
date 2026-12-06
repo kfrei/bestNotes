@@ -37,8 +37,8 @@ export interface GravityStepHistoryState {
   savedSamples: GravityGraphSample[];
 }
 
-const MAX_HISTORY_SNAPSHOTS = 600; // 30s at 0.05s intervals
-const RECORD_INTERVAL_SEC = 0.05;
+const MAX_HISTORY_SNAPSHOTS = 1500; // 15s at 0.01s fine-grained intervals
+const RECORD_INTERVAL_SEC = 0.01;
 
 export function createGravityStepHistory(): GravityStepHistoryState {
   return {
@@ -213,7 +213,7 @@ export function stepGravityTimeline(params: StepGravityTimelineParams): StepGrav
     offsetsRef,
   } = params;
 
-  const clampedStep = Math.max(0.05, Math.min(0.25, Math.round(stepSec * 20) / 20));
+  const clampedStep = Math.max(0.01, Math.min(0.1, Math.round(stepSec * 100) / 100));
 
   // Ensure initial snapshot exists before stepping from t = 0
   if (history.snapshots.length === 0 && bodies.length > 0) {
@@ -251,7 +251,7 @@ export function stepGravityTimeline(params: StepGravityTimelineParams): StepGrav
       const curT = history.snapshots[history.cursorIdx].t;
       const targetT = curT + clampedStep;
       const lastIdx = history.snapshots.length - 1;
-      if (targetT <= history.snapshots[lastIdx].t + 0.015) {
+      if (targetT <= history.snapshots[lastIdx].t + 0.005) {
         let bestIdx = history.cursorIdx + 1;
         let bestDiff = Math.abs(history.snapshots[bestIdx].t - targetT);
         for (let i = history.cursorIdx + 2; i <= lastIdx; i++) {
@@ -329,7 +329,7 @@ function advancePhysicsByDt(
   elapsedSecRef: { current: number },
   graphSamplesRef: { current: GravityGraphSample[] }
 ): void {
-  const steps = Math.max(1, Math.round(totalDt / (1 / 60)));
+  const steps = Math.max(1, Math.round(totalDt / 0.01));
   const subDt = totalDt / steps;
   for (let i = 0; i < steps; i++) {
     stepGravityScene(bodies, segments, config, subDt, pageWidth, pageHeight);
