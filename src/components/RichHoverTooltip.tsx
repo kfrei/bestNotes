@@ -758,7 +758,7 @@ export const RichHoverTooltipHost: React.FC = () => {
 
   return (
     <div
-      className="fixed z-[100001] pointer-events-none select-none"
+      className="fixed z-[100030] pointer-events-none select-none"
       style={{
         left: activeTip.x,
         top: activeTip.y,

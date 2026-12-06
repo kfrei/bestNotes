@@ -1129,7 +1129,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                     top: fillTransPopoverPos.top,
                     left: fillTransPopoverPos.left,
                   }}
-                  className="fixed z-50 ipados-liquid-glass bg-[#fdfbf7]/38 backdrop-blur-2xl backdrop-saturate-200 rounded-2xl shadow-[0_16px_40px_-8px_rgba(0,0,0,0.14),0_4px_16px_-2px_rgba(0,0,0,0.05),inset_0_1px_1px_rgba(255,255,255,0.95)] border border-white/85 ring-1 ring-black/5 px-3.5 py-3 flex flex-col gap-2.5 w-[258px]"
+                  className="fixed z-[100015] ipados-liquid-glass bg-[#fdfbf7]/38 backdrop-blur-2xl backdrop-saturate-200 rounded-2xl shadow-[0_16px_40px_-8px_rgba(0,0,0,0.14),0_4px_16px_-2px_rgba(0,0,0,0.05),inset_0_1px_1px_rgba(255,255,255,0.95)] border border-white/85 ring-1 ring-black/5 px-3.5 py-3 flex flex-col gap-2.5 w-[258px]"
                 >
                   {/* 1. Διαφάνεια Γεμίσματος (0% - 95%) */}
                   <div className="flex flex-col gap-1.5">
@@ -1243,7 +1243,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
               data-popover-panel="width"
               onPointerDown={(e) => e.stopPropagation()}
               style={{ top: 'calc(env(safe-area-inset-top, 0px) + 114px)' }}
-              className="fixed right-3 sm:right-20 z-[100010] ipados-liquid-glass bg-[#fdfbf7]/38 backdrop-blur-2xl backdrop-saturate-200 rounded-2xl shadow-[0_16px_40px_-8px_rgba(0,0,0,0.14),0_4px_16px_-2px_rgba(0,0,0,0.05),inset_0_1px_1px_rgba(255,255,255,0.95)] border border-white/85 ring-1 ring-black/5 p-4 flex flex-col gap-3 w-72 max-w-[calc(100vw-24px)]"
+              className="fixed right-3 sm:right-20 z-[100015] ipados-liquid-glass bg-[#fdfbf7]/38 backdrop-blur-2xl backdrop-saturate-200 rounded-2xl shadow-[0_16px_40px_-8px_rgba(0,0,0,0.14),0_4px_16px_-2px_rgba(0,0,0,0.05),inset_0_1px_1px_rgba(255,255,255,0.95)] border border-white/85 ring-1 ring-black/5 p-4 flex flex-col gap-3 w-72 max-w-[calc(100vw-24px)]"
             >
               <div className="flex items-center justify-between text-xs font-bold text-[#234978]">
                 <span>Πάχος Γραμμής (12 Επιλογές)</span>
@@ -1320,7 +1320,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
               data-popover-panel="color"
               onPointerDown={(e) => e.stopPropagation()}
               style={{ top: 'calc(env(safe-area-inset-top, 0px) + 114px)' }}
-              className="fixed right-3 sm:right-6 z-[100010] ipados-liquid-glass bg-[#fdfbf7]/38 backdrop-blur-2xl backdrop-saturate-200 rounded-2xl shadow-[0_16px_40px_-8px_rgba(0,0,0,0.14),0_4px_16px_-2px_rgba(0,0,0,0.05),inset_0_1px_1px_rgba(255,255,255,0.95)] border border-white/85 ring-1 ring-black/5 p-3.5 flex flex-col gap-2.5 w-64 max-w-[calc(100vw-24px)]"
+              className="fixed right-3 sm:right-6 z-[100015] ipados-liquid-glass bg-[#fdfbf7]/38 backdrop-blur-2xl backdrop-saturate-200 rounded-2xl shadow-[0_16px_40px_-8px_rgba(0,0,0,0.14),0_4px_16px_-2px_rgba(0,0,0,0.05),inset_0_1px_1px_rgba(255,255,255,0.95)] border border-white/85 ring-1 ring-black/5 p-3.5 flex flex-col gap-2.5 w-64 max-w-[calc(100vw-24px)]"
             >
               <div className="flex items-center justify-between text-xs font-bold text-[#234978]">
                 <span>{activeTool === 'highlighter' ? 'Παλέτα Υπογραμμιστή' : 'Παλέτα Χρωμάτων'}</span>
