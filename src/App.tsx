@@ -5035,6 +5035,7 @@ export default function App() {
       b.trail = [{ x: b.initCx, y: b.initCy }];
       b.apexMarks = [];
       b.prevStepVy = undefined;
+      b.restSeconds = 0;
       b.uFlashUntilMs = 0;
     }
     const curPage =

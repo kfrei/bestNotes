@@ -57,6 +57,7 @@ export interface GravityBodyState {
     createdAtMs: number;
   }[];
   prevStepVy?: number;
+  restSeconds?: number;
   uFlashUntilMs?: number;
   tether?: GravityTether;
   pushers?: GravityPusher[];

@@ -645,17 +645,27 @@ export function stepGravityScene(
   const nowApexMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
   for (const b of bodies) {
     if (b.pinned) continue;
+    const speedNow = Math.hypot(b.vx, b.vy);
     const last = b.trail[b.trail.length - 1];
     if (!last || Math.hypot(b.cx - last.x, b.cy - last.y) >= 4) {
       b.trail.push({ x: b.cx, y: b.cy });
       if (b.trail.length > MAX_TRAIL_PTS) b.trail.shift();
     }
 
+    // Track continuous rest on ground so the trail fades out smoothly once the body comes to a complete stop
+    if (b.onGround && speedNow < 3.0 && b.trail.length > 1) {
+      b.restSeconds = (b.restSeconds ?? 0) + clampedDt;
+      if (b.restSeconds >= 1.95) {
+        b.trail = [{ x: b.cx, y: b.cy }];
+      }
+    } else if (speedNow >= 4.0 || !b.onGround) {
+      b.restSeconds = 0;
+    }
+
     if (!b.apexMarks) b.apexMarks = [];
     // Detect instantaneous turning-point apex ONLY during motion (never at t = 0):
     // body was moving upward (prevVy < -2), now vy >= -2, and total speed is near 0
     const prevVy = b.prevStepVy;
-    const speedNow = Math.hypot(b.vx, b.vy);
     if (
       prevVy !== undefined &&
       prevVy < -2 &&

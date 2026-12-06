@@ -165,33 +165,37 @@ export function renderGravityOverlay(
 
       const n = b.trail.length;
       const fadeEndIdx = n >= 16 ? Math.floor(n * 0.38) : 0;
+      const restSec = b.restSeconds ?? 0;
+      const restFade = restSec > 0.45 ? Math.max(0, 1 - (restSec - 0.45) / 1.4) : 1;
 
-      if (fadeEndIdx >= 6) {
-        const BANDS = 6;
-        const step = Math.max(1, Math.floor(fadeEndIdx / BANDS));
-        for (let band = 0; band < BANDS; band++) {
-          const sIdx = band * step;
-          const eIdx = band === BANDS - 1 ? fadeEndIdx : Math.min(fadeEndIdx, (band + 1) * step);
-          if (eIdx <= sIdx) continue;
-          const frac = (band + 0.5) / BANDS; // 0 (oldest tail) -> 1 (joins full-opacity body)
-          ctx.globalAlpha = 0.04 + 0.42 * (frac * frac);
-          ctx.beginPath();
-          ctx.moveTo(b.trail[sIdx].x, b.trail[sIdx].y);
-          for (let i = sIdx + 1; i <= eIdx; i++) {
-            ctx.lineTo(b.trail[i].x, b.trail[i].y);
+      if (restFade > 0.01) {
+        if (fadeEndIdx >= 6) {
+          const BANDS = 6;
+          const step = Math.max(1, Math.floor(fadeEndIdx / BANDS));
+          for (let band = 0; band < BANDS; band++) {
+            const sIdx = band * step;
+            const eIdx = band === BANDS - 1 ? fadeEndIdx : Math.min(fadeEndIdx, (band + 1) * step);
+            if (eIdx <= sIdx) continue;
+            const frac = (band + 0.5) / BANDS; // 0 (oldest tail) -> 1 (joins full-opacity body)
+            ctx.globalAlpha = (0.04 + 0.42 * (frac * frac)) * restFade;
+            ctx.beginPath();
+            ctx.moveTo(b.trail[sIdx].x, b.trail[sIdx].y);
+            for (let i = sIdx + 1; i <= eIdx; i++) {
+              ctx.lineTo(b.trail[i].x, b.trail[i].y);
+            }
+            ctx.stroke();
           }
-          ctx.stroke();
         }
-      }
 
-      // Main recent portion of trail at crisp 0.46 opacity
-      ctx.globalAlpha = 0.46;
-      ctx.beginPath();
-      ctx.moveTo(b.trail[fadeEndIdx].x, b.trail[fadeEndIdx].y);
-      for (let i = fadeEndIdx + 1; i < n; i++) {
-        ctx.lineTo(b.trail[i].x, b.trail[i].y);
+        // Main recent portion of trail at crisp 0.46 opacity (fading smoothly when at full rest)
+        ctx.globalAlpha = 0.46 * restFade;
+        ctx.beginPath();
+        ctx.moveTo(b.trail[fadeEndIdx].x, b.trail[fadeEndIdx].y);
+        for (let i = fadeEndIdx + 1; i < n; i++) {
+          ctx.lineTo(b.trail[i].x, b.trail[i].y);
+        }
+        ctx.stroke();
       }
-      ctx.stroke();
       ctx.restore();
     }
 
