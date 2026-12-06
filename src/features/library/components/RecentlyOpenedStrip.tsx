@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Globe, LayoutGrid, LayoutList, Play } from 'lucide-react';
 import type { Notebook, NotePage } from '../../../types/note';
+import { getPageLogicalHeight, getPageLogicalWidth } from '../../../types/note';
 import { LibraryNoteMiniThumb } from '../../../components/LibraryNoteMiniThumb';
 import { isNotebookPublishedAsLivePdf } from '../../livePdf/livePdfCloudService';
 import {
@@ -266,7 +267,9 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
       {recentViewMode === 'horizontal' ? (
         <div className="grid gap-3.5" style={horizGridStyle}>
           {recentlyOpenedNotebooks.slice(0, visibleHorizontalCount).map((rNb) => {
-            const p0Url = resolvePageBackgroundUrl(rNb.id, rNb.pages[0], 'thumb');
+            const p0 = rNb.pages[0];
+            const isLandscape = p0 ? getPageLogicalWidth(p0) > getPageLogicalHeight(p0) : false;
+            const p0Url = resolvePageBackgroundUrl(rNb.id, p0, 'thumb');
             const spineColor = resolveNotebookSpineColor(rNb);
             const rNbBytes = getNotebookSizeBytes(rNb);
             const rNbSizeLabel = formatNotebookSizeLabel(rNbBytes);
@@ -288,7 +291,7 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
                   onNotebookPointerDrag(e, rNb);
                 }}
                 onClick={() => onOpenNotebook(rNb)}
-                className="group bg-white/95 hover:bg-white rounded-2xl border border-slate-200/90 hover:border-slate-300 p-3.5 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition flex items-center gap-4 cursor-pointer select-none [-webkit-touch-callout:none]"
+                className="group min-h-[138px] bg-white/95 hover:bg-white rounded-2xl border border-slate-200/90 hover:border-slate-300 p-3.5 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition flex items-center gap-4 cursor-pointer select-none [-webkit-touch-callout:none]"
               >
                 <div
                   onPointerEnter={(e) => onThumbPointerEnter(e, rNb.id)}
@@ -300,10 +303,14 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
                     title={rNb.title}
                     updatedAt={rNb.updatedAt}
                     coverColor={spineColor}
-                    firstPage={rNb.pages[0]}
+                    firstPage={p0}
                     p0BgUrl={p0Url}
                     variant="recent"
-                    className="!w-[82px] !h-[110px] rounded-r-xl rounded-l-md group-hover:shadow-sm transition"
+                    className={
+                      isLandscape
+                        ? '!w-[106px] !h-[78px] rounded-r-xl rounded-l-md group-hover:shadow-sm transition'
+                        : '!w-[82px] !h-[110px] rounded-r-xl rounded-l-md group-hover:shadow-sm transition'
+                    }
                   />
                 </div>
                 <div
@@ -354,9 +361,11 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
           })}
         </div>
       ) : (
-        <div className="grid gap-5 sm:gap-6 lg:gap-7 xl:gap-8" style={gridStyle}>
+        <div className="grid items-end gap-5 sm:gap-6 lg:gap-7 xl:gap-8" style={gridStyle}>
         {recentlyOpenedNotebooks.slice(0, visibleCount).map((rNb) => {
-          const p0Url = resolvePageBackgroundUrl(rNb.id, rNb.pages[0], 'thumb');
+          const p0 = rNb.pages[0];
+          const isLandscape = p0 ? getPageLogicalWidth(p0) > getPageLogicalHeight(p0) : false;
+          const p0Url = resolvePageBackgroundUrl(rNb.id, p0, 'thumb');
           const spineColor = resolveNotebookSpineColor(rNb);
           const rNbBytes = getNotebookSizeBytes(rNb);
           const rNbSizeLabel = formatNotebookSizeLabel(rNbBytes);
@@ -379,7 +388,9 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
               onPointerLeave={() => onClearThumbHover(rNb.id)}
               onClick={() => onOpenNotebook(rNb)}
               title={`Άνοιγμα «${rNb.title}» (${fullFolderPath})`}
-              className="group relative aspect-[3/4] rounded-r-2xl rounded-l-md overflow-hidden shadow-xs hover:shadow-lg hover:-translate-y-1 transition-all duration-200 cursor-pointer select-none [-webkit-touch-callout:none] ring-1 ring-slate-200/90 hover:ring-[#234978]/35 bg-white"
+              className={`group relative ${
+                isLandscape ? 'aspect-[4/3]' : 'aspect-[3/4]'
+              } rounded-r-2xl rounded-l-md overflow-hidden shadow-xs hover:shadow-lg hover:-translate-y-1 transition-all duration-200 cursor-pointer select-none [-webkit-touch-callout:none] ring-1 ring-slate-200/90 hover:ring-[#234978]/35 bg-white`}
             >
               {/* Pure crisp white squared paper with live page content & colored left spine */}
               <LibraryNoteMiniThumb
