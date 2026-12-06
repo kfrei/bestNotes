@@ -92,6 +92,9 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() =>
     typeof window !== 'undefined' ? readSavedRecentCollapsed() : false
   );
+  const [containerWidth, setContainerWidth] = useState<number>(() =>
+    typeof window !== 'undefined' ? Math.max(320, window.innerWidth - 64) : 1200
+  );
   const [visibleCount, setVisibleCount] = useState<number>(() =>
     typeof window !== 'undefined'
       ? computeVisibleRecentCount(Math.max(320, window.innerWidth - 64))
@@ -135,6 +138,7 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
       if (w > 0) {
         const nextCards = computeVisibleRecentCount(w);
         const nextHoriz = computeVisibleHorizontalRecentCount(w);
+        setContainerWidth((prev) => (Math.abs(prev - w) < 2 ? prev : w));
         setVisibleCount((prev) => (prev === nextCards ? prev : nextCards));
         setVisibleHorizontalCount((prev) => (prev === nextHoriz ? prev : nextHoriz));
       }
@@ -375,19 +379,31 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
           const p0 = nb.pages[0];
           return p0 ? getPageLogicalWidth(p0) > getPageLogicalHeight(p0) : false;
         });
-        // Exact equal-height shelf math:
-        // Portrait (9fr, aspect 3/4) -> height = 9u * (4/3) = 12u
-        // Landscape (16fr, aspect 4/3) -> height = 16u * (3/4) = 12u
+        // Exact equal-height shelf math (explicit pixel height avoids WebKit/iPadOS
+        // CSS Grid + aspect-ratio collapse inside grid-rows-[1fr] / overflow-hidden):
+        // Portrait (9fr, 3:4) & Landscape (16fr, 4:3) share identical rowHeightPx!
+        const gapPx = containerWidth >= 1024 ? 24 : containerWidth >= 640 ? 20 : 16;
+        const totalAspectRatio = cardOrientations.reduce(
+          (sum, isL) => sum + (isL ? 4 / 3 : 3 / 4),
+          0
+        );
+        const availW = Math.max(
+          240,
+          containerWidth - gapPx * Math.max(0, displayedCards.length - 1)
+        );
+        const rowHeightPx = Math.max(
+          120,
+          Math.min(260, Math.round(availW / Math.max(0.75, totalAspectRatio)))
+        );
         const proportionalGridStyle: React.CSSProperties = {
           gridTemplateColumns: cardOrientations
             .map((isL) => (isL ? 'minmax(0, 16fr)' : 'minmax(0, 9fr)'))
             .join(' '),
         };
         return (
-        <div className="grid items-stretch gap-4 sm:gap-5 lg:gap-6" style={proportionalGridStyle}>
-        {displayedCards.map((rNb, idx) => {
+        <div className="grid items-start gap-4 sm:gap-5 lg:gap-6" style={proportionalGridStyle}>
+        {displayedCards.map((rNb) => {
           const p0 = rNb.pages[0];
-          const isLandscape = cardOrientations[idx];
           const p0Url = resolvePageBackgroundUrl(rNb.id, p0, 'thumb');
           const spineColor = resolveNotebookSpineColor(rNb);
           const rNbBytes = getNotebookSizeBytes(rNb);
@@ -409,9 +425,8 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
               }}
               onClick={() => onOpenNotebook(rNb)}
               title={`Άνοιγμα «${rNb.title}» (${fullFolderPath})`}
-              className={`group relative ${
-                isLandscape ? 'aspect-[4/3]' : 'aspect-[3/4]'
-              } rounded-r-2xl rounded-l-md overflow-hidden shadow-xs hover:shadow-lg hover:-translate-y-1 transition-all duration-200 cursor-pointer select-none [-webkit-touch-callout:none] ring-1 ring-slate-200/90 hover:ring-[#234978]/35 bg-white`}
+              style={{ height: `${rowHeightPx}px` }}
+              className="group relative w-full rounded-r-2xl rounded-l-md overflow-hidden shadow-xs hover:shadow-lg hover:-translate-y-1 transition-all duration-200 cursor-pointer select-none [-webkit-touch-callout:none] ring-1 ring-slate-200/90 hover:ring-[#234978]/35 bg-white"
             >
               {/* Pure crisp white squared paper with live page content & colored left spine */}
               <LibraryNoteMiniThumb
