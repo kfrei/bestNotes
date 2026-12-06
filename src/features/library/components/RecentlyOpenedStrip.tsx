@@ -398,8 +398,6 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
                 onClearThumbHover();
                 onNotebookPointerDrag(e, rNb);
               }}
-              onPointerEnter={(e) => onThumbPointerEnter(e, rNb.id)}
-              onPointerLeave={() => onClearThumbHover(rNb.id)}
               onClick={() => onOpenNotebook(rNb)}
               title={`Άνοιγμα «${rNb.title}» (${fullFolderPath})`}
               className={`group relative ${
