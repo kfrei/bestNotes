@@ -1,8 +1,14 @@
-# 📘 BestNotes — Πλήρης Τεχνική Τεκμηρίωση, Αρχιτεκτονική & Roadmap Υλοποίησης
+# 📘 BestNotes / ExplainBoards — Τεχνική Τεκμηρίωση, Αρχιτεκτονική & Roadmap (`v1.2.4`)
 
 > [!IMPORTANT]
-> **Κεντρική Φιλοσοφία του BestNotes (`v1.1.5 — precisionNodes & inclineFlex`):**
-> Δημιουργούμε το απόλυτο εργαλείο χειρόγραφων σημειώσεων για **iPad (με Apple Pencil Pro)**, **Android Tablets** και **Web**, κρατώντας **100% το οικείο, γρήγορο UI και την αίσθηση γραφής του Goodnotes 6**, αφαιρώντας τα περιττά (ήχος/βίντεο) και ενσωματώνοντας **εγγενή γραφιστικά εργαλεία από τα Adobe Illustrator & Photoshop**, **ζωντανές προσομοιώσεις STEM** με **αυστηρό Κανόνα Μηδενικής Επιβράδυνσης (Zero-Slowdown Charter: `0.00 ms` / `0 RAF/sec` σε παύση, `< 4.0 ms` ενεργό, lazy VRAM, live telemetry)** καθώς και **αθόρυβο προγραμματισμένο συγχρονισμό στο Google Drive** (`08:00–14:00` κάθε 1ω, `14:00–20:00` κάθε 2ω).
+> **📌 Σύνοψη Έργου (Executive Summary — `v1.2.4`, 6 Δεκεμβρίου 2026):**
+> Το **BestNotes / ExplainBoards** ([explainboards.web.app](https://explainboards.web.app)) συνδυάζει **120Hz χειρόγραφες σημειώσεις επιπέδου Goodnotes 6** (Web PWA + Native iPadOS Capacitor App με Apple Pencil Pro), **εγγενή γραφιστικά εργαλεία** (Bézier nodes `1000%`, Pathfinder Boolean/Slice, `Lasso Crop`, Auto-Crop `Transparent BG`), **6 ζωντανές STEM προσομοιώσεις** με αυστηρό **Zero-Slowdown Charter** (`0.00 ms / 0 RAF` σε παύση, διάφανα διαγράμματα ανά σελίδα, βήμα-βήμα `0,01–0,10 s`), **7-model Gemini AI/OCR Cloud Proxy** (`europe-west1` + App Check), **1-κλικ `Live PDF` Μαθητή** και **zero-lag `16:9` HDMI / AirServer / Live TV**.
+>
+> **🗺️ Roadmap `v1.3+` & Wave 6 Restructure:**
+> 1. **Per-Page Saved Gravity Scenes (`NotePage.gravityScene`)** — αυτόματη φόρτωση συνδεδεμένων σωμάτων/τροχιών Μηχανικής ανά σελίδα.
+> 2. **Global Search** σε όλα τα τετράδια/φακέλους & **Internal Split-View** (2 τετράδια δίπλα-δίπλα).
+> 3. **GravityLab στο Student Live PDF** & νέοι 60fps Βίντεο Οδηγοί + **Αριθμητικά Κυκλώματα ($V, I, R$)**.
+> 4. **Wave 6 Code Restructure:** Σπάσιμο των 5 μεγαλύτερων αρχείων (`src/App.tsx`, `handleCanvasPointerMove.ts`, `HeatRenderer.ts`, `handleCanvasPointerDown.ts`, `SimulationHostPanel.tsx` — αναλυτικός πίνακας στο [`CODEBASE_INDEX.md`](./CODEBASE_INDEX.md)).
 
 ---
 

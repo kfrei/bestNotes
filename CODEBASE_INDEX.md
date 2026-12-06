@@ -1,13 +1,14 @@
-# 🗺️ BestNotes / ExplainBoards — Master Codebase Index & Χάρτης Ενοτήτων (`v1.2.3` — `mechanisDiagrammsReady`)
+# 🗺️ BestNotes / ExplainBoards — Master Codebase Index & Χάρτης Ενοτήτων (`v1.2.4` — `mechanicsStepAndEnergyReady`)
 
-> **Έκδοση:** **`v1.2.3`** (`package.json v1.1.10` — 5 Δεκεμβρίου 2026)  
+> **Έκδοση:** **`v1.2.4`** (`package.json v1.1.10` — 6 Δεκεμβρίου 2026)  
 > **Συγχρονισμός:** Το ευρετήριο αυτό διατηρείται 100% ταυτόσημο σε [`CODEBASE_INDEX.md`](./CODEBASE_INDEX.md) και [`docs/CODEBASE_INDEX.md`](./docs/CODEBASE_INDEX.md).  
+> **Σύνοψη Αρχιτεκτονικής:** `~250k` γραμμές TypeScript/TSX (`~55k` στατικοί κατάλογοι/seeds), Cold-Start `< 280 KB` gzip, 6 Lazy/Domain STEM Προσομοιώσεις, Offline-First iPadOS Capacitor App + Web PWA, `64` Vitest unit tests.  
 > **Κανόνας Απόδοσης (`Zero-Slowdown Charter`):** Κάθε προσομοίωση/διάγραμμα πρέπει να συμμορφώνεται με το [`docs/SIMULATION_GUIDELINES.md`](./docs/SIMULATION_GUIDELINES.md) (`0.00 ms / 0 RAF` σε παύση, `< 4.0 ms` ενεργό, lazy `simCanvas`, viewport culling, αυτόματο πάγωμα όταν κλείνει το Sim ή αλλάζει σελίδα/σημείωση).  
 > **Υποχρεωτικός Κανόνας Αναίρεσης (`Undo-First Guarantee`):** ΚΑΘΕ feature που προσθέτει, τροποποιεί, συνδυάζει, κόβει ή διαγράφει strokes, σχήματα, εικόνες, γωνίες ή κείμενα **ΠΡΕΠΕΙ** να υποστηρίζει 100% 1-click Undo (`suppressNextUndoRecordRef.current = false` πριν το `updateActivePage(..., true)`).
 
 ---
 
-## 🧭 1. Πίνακας Πλοήγησης & Χάρτης του Slim `src/App.tsx` (`7.627` γραμμές — από `79.140`, `-90,4%`)
+## 🧭 1. Πίνακας Πλοήγησης & Χάρτης του Slim `src/App.tsx` (`8.343` γραμμές — από `79.140`, `-89,5%`)
 
 | Ενότητα | Γραμμές | Περιγραφή & Delegated Domain Modules |
 | :--- | :---: | :--- |
@@ -49,12 +50,12 @@
 | `engine/simAttachAndRegistration.ts` & `simPageSelectorsAndCrossJump.ts` | `2.045` / `423` | Εκκρεμές/Κεκλιμένο/Δυνάμεις/Άτομο/Ελατήρια Lasso registration, pure sim selectors, Periodic Table assignment, Ruler readout & cross-notebook sim jump. |
 | `modules/circuits/circuitCompletionController.ts` | `2.458` | Αυτόματη ολοκλήρωση/ευθυγράμμιση κυκλωμάτων & μετατροπή εικονιστικού ↔ σχηματικού. |
 | `modules/circuits/` (4 ενότητες + `CircuitControlPanel.tsx`) | `7.453` σε 4 αρχεία | `circuitSymbolClassifierAndTerminals.ts` (`2.685`), `circuitHandDrawnRecognizer.ts` (`1.670`), `circuitAutoAlignAndPictorial.ts` (`1.745`), `circuitKirchhoffSolver.ts` (`1.347` — `O(1)` LRU MNA Kirchhoff solver) & barrel `circuitEngine.ts` (`13`). |
-| `modules/springs/renderSpringOverlay.ts` | `1.840` | 60/120fps overlay Α.Α.Τ., Hooke, σταθμών, χάρακα, live διαγραμμάτων `x(t), v(t), a(t), F-Δl`, multi-select drag & μαγνητικού κλειδώματος στη Θ.Ι. (`±14 px` με πράσινη γραμμή & badge `Θ.Ι.`). |
-| `modules/forces/` (`renderForceOverlay.ts`, `forceSimActions.ts`, `createOrActivateForceSim.ts`) | `1.700` / `779` / `500` | Δυνάμεις (Ανάλυση, Σύνθεση, Κεκλιμένο ανοιχτό `∠` / κλειστό, Εκκρεμές) overlays & actions. |
+| `modules/springs/renderSpringOverlay.ts` | `1.988` | 60/120fps overlay Α.Α.Τ., Hooke, σταθμών, χάρακα, live διαγραμμάτων **`x(t), u(t), a(t), K/U(t), F-Δl`**, multi-select drag, Lasso-only περίγραμμα, `Delete` & μαγνητικού κλειδώματος στη Θ.Ι. (`±14 px` με πράσινη γραμμή & badge `Θ.Ι.`). |
+| `modules/forces/` (`renderForceOverlay.ts`, `forceSimActions.ts`, `createOrActivateForceSim.ts`) | `1.700` / `779` / `500` | Δυνάμεις (Ανάλυση, Σύνθεση, Κεκλιμένο ανοιχτό `∠` / κλειστό, Εκκρεμές με χρονοαντιστρεπτό βήμα `◀/▶`) overlays & actions. |
 | `modules/atoms/` (`renderAtomOverlay.ts`, `atomSimActions.ts`) | `2.322` / `914` | Bohr τροχιές, Lewis/Hund δεσμοί, στοιχειομετρία αντιδράσεων (inline επεξεργασία `InlineReactionTextEditor.tsx`, πολυχρωμία `chemReactionColorExtractor.ts`, SVG μικρογραφίες `renderSvgAtomReactionsPreview.tsx`) & 3D μόρια. |
-| `modules/gravity/` (`lazyGravityEngine.ts`, `GravityLabEngine`, `gravityPhysicsStep.ts`, `gravityGraphsRenderer.ts`, `GravityControlPanel`) | **Lazy (`20,4 kB` + `16,1 kB` + `9,4 kB`)** | OBB κεκλιμένο (`getOrientedHalfExtents`), εικόνες/stickers ως στερεά σώματα, symplectic physics step με ακριβή αναπήδηση, inline `u₀`, & διάφανα διαγράμματα **`x-t`, `u-t`, `K, U - t`** με drag, resize (`↔`/`↕`) & multi-select. |
+| `modules/gravity/` (`lazyGravityEngine.ts`, `GravityLabEngine`, `gravityPhysicsStep.ts`, `gravityGraphsRenderer.ts`, `gravityStepHistory.ts`, `GravityControlPanel`) | **Lazy (`27,0 kB` + `20,0 kB` + `11,4 kB`)** | OBB κεκλιμένο, εικόνες/stickers ως στερεά σώματα, symplectic physics step (ακριβής αναπήδηση, τεταρτοκύκλιο, χαμηλή τριβή, `Ανώτερο Επίπεδο`, αυτόματη παύση σε ακινησία & fade-out τροχιάς), φυσική κλίμακα `N/W`, ιστορικό βήματος `0,01–0,10 s` (`gravityStepHistory.ts`), & **6 διάφανα διαγράμματα ανά σελίδα** (**`x-t`, `y-t`, `u-t`, `uₓ-t`, `uᵧ-t`, `K, U - t`**) με `Αρχή (0,0)` + σταυρουδάκι, anchored `↕` resize & Lasso-only περίγραμμα. |
 | `modules/heat/` (`heatPhysicsEngine`, `HeatRenderer`, `HeatControlPanel`, modals) | **Lazy (`12,8 kB` + modals)** | Θερμότητα & αλλαγές φάσης νερού/υγρών, γραφήματα `T(t)`. |
-| `core/`, `registry/`, `mechanics/pendulum/`, `ui/` | Core | `StopwatchWidget`, `FullscreenLaserCanvas`, `SimulationObjectRibbon`, `pendulumPhysics`. |
+| `core/`, `registry/`, `mechanics/pendulum/`, `ui/` | Core | **`SimStepPlaybackCard.tsx`** (κοινή μπάρα βήματος `◀/▶` `0,01–0,10 s` για Μηχανική, Εκκρεμές & Ταλάντωση), `StopwatchWidget`, `FullscreenLaserCanvas`, `SimulationObjectRibbon`, `pendulumPhysics`. |
 
 ### 2.3 UI Views, Lazy Panels, Βιβλιοθήκη & Shortcuts (`src/components/`, `src/features/`, `src/hooks/`)
 | Αρχείο / Φάκελος | Γραμμές / Loading | Αρμοδιότητα |
@@ -70,7 +71,7 @@
 | `src/features/share/` & `src/features/snippets/` | Core | `deepLinkSharing.ts` & `useInitialDeepLinkHandler.ts` (`?showcase=...`, `?video=...` & `?live=...` share links), `customSnippetsEngine.ts` (normalization & point-targeted instantiation μικτών snippets). |
 | `src/components/panels/` & `modals/` (Hosts + Lazy) | **Hosts + Lazy chunks** | `EditorFloatingPanelsHost.tsx`, `AppGlobalModalsHost.tsx`, `LayersFloatingPanel`, `PeriodicTableWindow`, `PageThumbnailsModal`, `MathLatexModal`, `AiAnimateStudioModal`, `PageSettingsModal`, `TutorialVideoModal`, `LandingPage`, `AuthModal`. |
 | `src/features/tutorials/` & `ShowcaseTutorialFloatingPill.tsx` | Core + Lazy Modal | Κατάλογος & αυστηρή 1-προς-1 αντιστοίχιση βίντεο (`tutorialVideosCatalog.ts`, `useTutorialVideoController.ts`), σειρά μονόχρωμων θεματικών εικονιδίων (`TutorialTopicIcons.tsx`), YouTube-style player (`TutorialVideoModal.tsx` με 4-corner resize & καθαρό Play/Timeline/CC overlay), αιωρούμενο `rounded-lg` Liquid Glass pill κάτω από το `Pencil Only` & Admin σύνδεση `tutorialVideoId`. |
-| `src/hooks/` (`Shortcuts`, `Undo/Redo`, `Contexts`, `OCR/Import`) | Core | `handleEditorKeyboardShortcuts.ts` (280ms deferred single-tap / 320ms double-tap bypass για `BB`/`GG`/`RR`/`CC`), `undoRedoAndPageOps.ts` (bottom scroll clamp με `workspaceTopPad = 98` + `Math.max(48, 56*zoom)` σε `applyPaperTransformDirect` & `startScrollMomentum`, συγχρονισμένο με `pullToAddPageController.ts`), `useWorkspaceViewContexts.ts`, `useEditorOcrGraphAndImportActions.ts`. |
+| `src/hooks/` (`Shortcuts`, `Undo/Redo`, `Contexts`, `OCR/Import`, `PanelShift`) | Core | `handleEditorKeyboardShortcuts.ts` (280ms deferred single-tap / 320ms double-tap, `Delete/Backspace` σε διαγράμματα χωρίς μπλοκάρισμα από focused checkboxes/sliders), `undoRedoAndPageOps.ts`, `useFloatingPanelPageShiftEffect.ts` (+ `src/utils/floatingPanelPageShift.ts` για αυτόματη μετατόπιση σελίδας όταν ανοίγουν Sim/Συλλογή/Layers με κεντραρισμένο HDMI), `useWorkspaceViewContexts.ts`, `useEditorOcrGraphAndImportActions.ts`. |
 | `src/features/admin/` (`feature-admin`) | **Lazy (`158,7 kB`)** | `AdminPortal`, `AdminDashboard`, `AdminPlansView`, `AdminUsersTable`, `AdminFirebaseBillingView` (Blaze `10 GB/μήνα` CDN), `AdminTrafficView` (Πραγματικοί Μοναδικοί Επισκέπτες & Μοναδικές IPs), `AdminUsageCharts`, `AdminOcrAnalyticsView` (+ `GoogleAiStudioUsageSection`), `AdminPerformanceView` (+ 30d Daily Usage Log). |
 | `src/features/plans/` | Core | `ULTRA`, `PLUS`, `FREE`, custom plans, Guest Mode & `LiquidUpgradeModal.tsx`. |
 
@@ -95,7 +96,22 @@
 
 ---
 
-## 🧩 3. Ιστορικό Βασικών Εκδόσεων
+## 🏗️ 3. Code Restructure Audit & Προτεραιότητες (Wave 6)
+
+| Προτεραιότητα | Αρχείο | Γραμμές | Στοχευμένο Σπάσιμο σε Domain Modules |
+| :---: | :--- | :---: | :--- |
+| **P1** | `src/App.tsx` | `8.343` | Εξαγωγή `useGravityLabController.ts`, `useLibraryAndFolderActions.ts` & `useEditorSelectionAndToolState.ts` (`< 6.500` γρ.). |
+| **P2** | `src/canvas-tools/pointer/handleCanvasPointerMove.ts` | `6.350` | Σπάσιμο σε `pointerMoveSimDragAndResize.ts`, `pointerMoveSelectionTransform.ts`, `pointerMoveNodeEdit.ts` & `pointerMoveInkAndEraser.ts`. |
+| **P3** | `src/simulations/modules/heat/HeatRenderer.ts` | `5.624` | Σπάσιμο σε `heatBeakerAndLiquidRenderer.ts`, `heatBurnerAndThermometerRenderer.ts` & `heatGraphOverlayRenderer.ts`. |
+| **P4** | `src/canvas-tools/pointer/handleCanvasPointerDown.ts` | `3.775` | Εξαγωγή `pointerDownSimHitTest.ts` & `pointerDownSelectionHandles.ts`. |
+| **P5** | `src/components/panels/SimulationHostPanel.tsx` | `2.811` | Εξαγωγή ξεχωριστών lazy panels `SpringsControlPanel.tsx`, `ForcesAndPendulumControlPanel.tsx` & `AtomControlPanel.tsx`. |
+
+---
+
+## 🧩 4. Ιστορικό Βασικών Εκδόσεων
+
+- **`v1.2.4 — mechanicsStepAndEnergyReady` (06/12/2026):** Βήμα-βήμα αναπαραγωγή **`◀ / ▶` (`0,01–0,10 s`)** σε Μηχανική, Εκκρεμές & Ταλάντωση (`SimStepPlaybackCard.tsx`, `gravityStepHistory.ts`), 6 διαγράμματα Μηχανικής (`x-t, y-t, u-t, uₓ-t, uᵧ-t, K/U-t`) με επιλογή αρχής `(0,0)` (`Έδαφος`/`Εκκίνηση`) + σταυρουδάκι & ανεξάρτητη αποθήκευση ανά σελίδα (`NotePage.gravityGraphs`), νέο διάγραμμα ενέργειας **`K, U(t)`** στα Ελατήρια, Lasso-only περίγραμμα διαγραμμάτων + άμεσο `Delete`/αποεπιλογή, σταθερός κάτω άξονας `t` στο `↕` resize, αυτόματη παύση σε πλήρη ακινησία, φυσική κλίμακα `N/W`, `Ανώτερο Επίπεδο`, αυτόματη μετατόπιση σελίδας για `Sim`/`Συλλογή`/`Layers` (κεντραρισμένο HDMI) & διατήρηση ανοιχτών παραθύρων στο refresh.
+- **`v1.2.3 — mechanisDiagrammsReady` (05/12/2026):** Πρώτη έκδοση διάφανων διαγραμμάτων Μηχανικής (`x-t`, `u-t`, `K, U - t`), εικόνες ως στερεά σώματα, μαγνητικό κλείδωμα ταλάντωσης στη Θ.Ι., `Lasso Crop` dropdown (Απλό/Κύκλος/Μαγνητικό), Auto-Crop σε `Transparent BG`, inline επεξεργασία `ChemOCR`, κάθετες πράξεις KaTeX & iPad Chrome/Safari PWA clipboard.
 
 - **`v1.2.2` (02/12/2026):** iPad `320 ms` long-press Drag & Drop vs native touch scroll + συντόμευση **`X / Χ`** επιστροφής σε γονικό φάκελο στη Βιβλιοθήκη, μετονομασία `Στοιχεία μου` → **`Αγαπημένα`** με `<Star />` toggle σε όλες τις κατηγορίες & 120Hz resizable παράθυρο με αποθήκευση ύψους ανά συσκευή/προσανατολισμό, γραμματοσειρά **«Πένα» `v16`** (ψηφία `1, 2, 7, 8`), Admin Dashboard **Πραγματικοί Μοναδικοί Επισκέπτες** (`recordUniqueVisitor` με αυτόματη εξαίρεση συσκευών/IPs του Admin), Blaze `10 GB/μήνα` Hosting CDN billing, ενοποίηση `Google AI Studio` στο `AdminOcrAnalyticsView`, Google Drive PDF sync στα `30 λεπτά`, και ακριβής αναπήδηση ελεύθερης πτώσης (`gravityPhysicsStep.ts`, `< 1,8°` floor snap) + Hold-to-Snap `< 4°` node-leveling (`handleCanvasPointerMove.ts`).
 - **`v1.2.1 — ipadOSIntroScreeen` (01/12/2026):** Native iPadOS Capacitor app & `ExternalDisplayViewController` HDMI / AirServer Cast `16:9` zero-lag pipeline (`O(1)` `stroke-add`, `__EB_HDMI_CACHED__` image dedup, `30fps`/`10fps` coalescing, live `30fps` `t: 'gravity'` + όλες οι 6 προσομοιώσεις & `readOnly` χρονόμετρα), παύση Cloud Sync κατά τις προσομοιώσεις, fix καθυστερημένου κοψίματος γραμμάτων (`Δ`, `Μ`) + self-echo/dirty/drawing `onSnapshot` guards, Offline-First `public/sw.js` + `WKAppBoundDomains`, και native iPadOS Split-View Welcome Screen (`68/32`, 30s 2.4× Retina `Γενικά` showcase + studio `presentation-music.m4a` + Google/Apple OAuth auto-profile).
