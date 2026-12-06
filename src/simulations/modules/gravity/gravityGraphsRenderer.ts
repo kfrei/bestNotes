@@ -207,34 +207,9 @@ export function renderGravityGraphsOverlay(params: RenderGravityGraphsParams): v
     const yEnvTop = isPositiveOnly ? axisTopY + topPad : axisMidY - envHalfH;
     const yEnvBot = isPositiveOnly ? axisMidY : axisMidY + envHalfH;
 
-    const isSelected = selectedKeys.includes(gKey);
-    const isDragging = draggingKeys.includes(gKey);
-
     ctx.save();
 
-    // Dashed selection / drag outline
-    if (isSelected || isDragging) {
-      ctx.save();
-      ctx.strokeStyle = isDragging
-        ? gKey === 'xt'
-          ? '#92400e'
-          : gKey === 'yt'
-          ? '#0d9488'
-          : gKey === 'ut'
-          ? '#9333ea'
-          : gKey === 'uxt'
-          ? '#4f46e5'
-          : gKey === 'uyt'
-          ? '#db2777'
-          : '#2563eb'
-        : 'rgba(37, 99, 235, 0.78)';
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([5, 4]);
-      ctx.strokeRect(gx - 4, axisTopY - 6, gW + 8, totalBoxH + 12);
-      ctx.restore();
-    }
-
-    // Register full bounding hit box for drag & Lasso multi-select
+    // Register full bounding hit box for drag & Lasso multi-select (no dashed border box)
     graphBoxes.push({
       key: gKey,
       x: gx - 4,

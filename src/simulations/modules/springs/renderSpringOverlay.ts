@@ -871,28 +871,13 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
 
         ctx.save();
 
-        // Dashed outline when selected (including multi-select) or actively dragging this diagram
-        const selKeysArr: string[] = Array.isArray(selectedSpringGraphKeys)
-          ? selectedSpringGraphKeys
-          : selectedSpringGraphKey
-          ? [selectedSpringGraphKey]
-          : [];
         const isDraggingThisGraph =
           draggingSpringGraphRef.current?.graphKey === gKey ||
           Boolean(
             draggingSpringGraphRef.current?.multiItems?.some((it: any) => it.graphKey === gKey)
           );
-        const isSelectedThisGraph = selKeysArr.includes(gKey);
-        if (isDraggingThisGraph || isSelectedThisGraph) {
-          ctx.save();
-          ctx.strokeStyle = isDraggingThisGraph ? meta.curveColor : 'rgba(37, 99, 235, 0.78)';
-          ctx.lineWidth = 1.5;
-          ctx.setLineDash([5, 4]);
-          ctx.strokeRect(gx - 4, axisTopY - 8, gW + 8, axisBotY - axisTopY + 16);
-          ctx.restore();
-        }
 
-        // Register full hit box for drag & Lasso multi-select (pointerDown filters pen vs lasso/sim)
+        // Register full hit box for drag & Lasso multi-select (no dashed border box; pointerDown filters pen vs lasso/sim)
         graphBoxesHit.push({
           key: gKey,
           x: gx,
