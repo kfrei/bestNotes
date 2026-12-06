@@ -197,7 +197,7 @@ export function renderGravityOverlay(
 
     // 1b. Instantaneous Turning-Point Apex Ghost Outlines & Conservation-of-Energy Equal-Height Green Flash Line (#059669)
     //     Uses pure zero-shadowBlur strokes for 120Hz butter-smooth performance on Safari/iPadOS!
-    if (b.apexMarks && b.apexMarks.length > 0) {
+    if (config.showApexLevel && b.apexMarks && b.apexMarks.length > 0) {
       const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
       const marks = b.apexMarks;
       const FLASH_MS = 700;

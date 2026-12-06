@@ -131,6 +131,7 @@ export interface GravityLabConfig {
   showVectors: boolean; // Legacy alias kept for compatibility
   showTrail: boolean;
   showEnergy: boolean;
+  showApexLevel: boolean;
   graphs: GravityGraphsConfig;
 }
 
@@ -151,6 +152,7 @@ export const DEFAULT_GRAVITY_CONFIG: GravityLabConfig = {
   showVectors: false,
   showTrail: true,
   showEnergy: true,
+  showApexLevel: false,
   graphs: {
     xt: { visible: false },
     ut: { visible: false },

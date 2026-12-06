@@ -436,7 +436,9 @@ export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
               </div>
             </div>
             {(() => {
-              const uFlash = Math.max(0, Math.min(1, energy.uFlashIntensity ?? 0));
+              const uFlash = config.showApexLevel
+                ? Math.max(0, Math.min(1, energy.uFlashIntensity ?? 0))
+                : 0;
               const uPulse = uFlash > 0.02 ? Math.sin(uFlash * Math.PI) : 0;
               return (
                 <div className="flex items-center gap-2 text-[10px]">
@@ -469,6 +471,17 @@ export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
                 </div>
               );
             })()}
+          </div>
+          <div className="flex items-center justify-between pt-1.5 border-t border-[#ece7dc]">
+            <label className="flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={Boolean(config.showApexLevel)}
+                onChange={(e) => setConfig((c) => ({ ...c, showApexLevel: e.target.checked }))}
+                className="accent-[#059669] rounded"
+              />
+              <span>Ανώτερο Επίπεδο</span>
+            </label>
           </div>
         </div>
       )}
