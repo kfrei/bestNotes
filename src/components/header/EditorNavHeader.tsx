@@ -791,7 +791,7 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                               liveTvSenderRef.current.sendViewport({
                                 z: zoomRef.current,
                                 baseZ: senderBaseZ,
-                                px: panRef.current.x,
+                                px: zoomRef.current * pageWidth > wsWidth ? panRef.current.x : 0,
                                 py: panRef.current.y,
                                 w: wsWidth,
                                 h: wsHeight,

@@ -1533,7 +1533,8 @@ export function createApplyPaperTransformDirect(fnCtx: createApplyPaperTransform
         liveTvSenderRef.current.sendViewport({
           z: clampedZoom,
           baseZ: senderBaseZ,
-          px: clampedPanX,
+          // Never forward local floating-panel avoidance shift to HDMI / Live TV (external screen has no menus)
+          px: maxPanX > 0 ? clampedPanX : 0,
           py: clampedPanY,
           w: wsWidth,
           h: wsHeight,
