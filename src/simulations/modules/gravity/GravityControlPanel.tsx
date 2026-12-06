@@ -463,7 +463,6 @@ export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
                       style={{
                         width: `${uPct}%`,
                         backgroundColor: uPulse > 0.15 ? '#10b981' : '#059669',
-                        filter: uPulse > 0.05 ? `brightness(${(1 + 0.25 * uPulse).toFixed(2)})` : undefined,
                       }}
                     />
                   </div>

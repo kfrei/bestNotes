@@ -196,11 +196,13 @@ export function renderGravityOverlay(
     }
 
     // 1b. Instantaneous Turning-Point Apex Ghost Outlines & Conservation-of-Energy Equal-Height Green Flash Line (#059669)
+    //     Uses pure zero-shadowBlur strokes for 120Hz butter-smooth performance on Safari/iPadOS!
     if (b.apexMarks && b.apexMarks.length > 0) {
       const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
       const marks = b.apexMarks;
+      const FLASH_MS = 700;
 
-      // Equal-height horizontal dashed green flash line between pairs of apex marks at the same elevation (fades out completely after flash!)
+      // Equal-height thin horizontal dashed green flash line between pairs of apex marks at the same elevation (fades out completely)
       for (let i = 0; i < marks.length; i++) {
         for (let j = i + 1; j < marks.length; j++) {
           const m1 = marks[i];
@@ -210,22 +212,30 @@ export function renderGravityOverlay(
 
           const latestMs = Math.max(m1.createdAtMs, m2.createdAtMs);
           const ageMs = Math.max(0, nowMs - latestMs);
-          if (ageMs >= 1500) continue;
-          const flashRatio = 1 - ageMs / 1500;
-          const pulse = Math.sin(flashRatio * Math.PI) * (0.72 + 0.28 * Math.abs(Math.sin(flashRatio * Math.PI * 2.5)));
+          if (ageMs >= FLASH_MS) continue;
+          const flashRatio = 1 - ageMs / FLASH_MS;
+          const pulse = Math.sin(flashRatio * Math.PI);
           if (pulse <= 0.01) continue;
           const yLine = (m1.y + m2.y) * 0.5;
           const xLeft = Math.min(m1.x, m2.x);
           const xRight = Math.max(m1.x, m2.x);
 
           ctx.save();
-          ctx.strokeStyle = '#059669';
           ctx.lineCap = 'round';
-          ctx.setLineDash([7, 5]);
-          ctx.shadowColor = 'rgba(16, 185, 129, 0.85)';
-          ctx.shadowBlur = 10 * pulse;
-          ctx.globalAlpha = 0.92 * pulse;
-          ctx.lineWidth = 1.6 + 1.2 * pulse;
+          ctx.setLineDash([5, 4]);
+          // Soft zero-cost outer halo stroke
+          ctx.strokeStyle = '#10b981';
+          ctx.globalAlpha = 0.22 * pulse;
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.moveTo(xLeft, yLine);
+          ctx.lineTo(xRight, yLine);
+          ctx.stroke();
+
+          // Crisp thin green dashed core line
+          ctx.strokeStyle = '#059669';
+          ctx.globalAlpha = 0.86 * pulse;
+          ctx.lineWidth = 0.95 + 0.45 * pulse;
           ctx.beginPath();
           ctx.moveTo(xLeft, yLine);
           ctx.lineTo(xRight, yLine);
@@ -237,7 +247,7 @@ export function renderGravityOverlay(
       // Faint dashed ghost outline of the shape at each turning-point apex
       for (const m of marks) {
         const ageMs = Math.max(0, nowMs - m.createdAtMs);
-        const flashRatio = ageMs < 1500 ? 1 - ageMs / 1500 : 0;
+        const flashRatio = ageMs < FLASH_MS ? 1 - ageMs / FLASH_MS : 0;
         const pulse = flashRatio > 0 ? Math.sin(flashRatio * Math.PI) : 0;
 
         ctx.save();
@@ -249,11 +259,7 @@ export function renderGravityOverlay(
         ctx.setLineDash([4, 3.5]);
         ctx.lineCap = 'round';
         ctx.globalAlpha = 0.24 + 0.42 * pulse;
-        ctx.lineWidth = 1.35 + 0.65 * pulse;
-        if (pulse > 0.02) {
-          ctx.shadowColor = 'rgba(16, 185, 129, 0.75)';
-          ctx.shadowBlur = 7 * pulse;
-        }
+        ctx.lineWidth = 1.2 + 0.45 * pulse;
         ctx.beginPath();
         if (b.shapeKind === 'ball') {
           ctx.arc(0, 0, b.radius, 0, Math.PI * 2);

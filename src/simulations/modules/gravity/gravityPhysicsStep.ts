@@ -676,7 +676,7 @@ export function stepGravityScene(
         });
         if (b.apexMarks.length > 6) b.apexMarks.shift();
       }
-      b.uFlashUntilMs = nowApexMs + 1500;
+      b.uFlashUntilMs = nowApexMs + 700;
     }
     b.prevStepVy = b.vy;
   }
@@ -759,7 +759,7 @@ export function computeGravityEnergyStats(
     kineticJ += 0.5 * b.mass * speedMs * speedMs;
     potentialJ += b.mass * config.gravity * heightM;
     if (b.uFlashUntilMs && b.uFlashUntilMs > nowStatsMs) {
-      const ratio = Math.min(1, (b.uFlashUntilMs - nowStatsMs) / 1350);
+      const ratio = Math.min(1, (b.uFlashUntilMs - nowStatsMs) / 700);
       if (ratio > uFlashIntensity) uFlashIntensity = ratio;
     }
     if (!foundPrimary) {
