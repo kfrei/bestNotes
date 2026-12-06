@@ -5212,6 +5212,8 @@ export default function App() {
 
   // Per-page Gravity diagrams layout/visibility sync (each page owns its own graphs, sizes & positions!)
   const syncedGravityGraphsPageIdRef = useRef<string | null>(null);
+  const lastLoadedGravityGraphsRef = useRef<GravityLabConfig['graphs'] | null>(null);
+  const lastLoadedGravityOriginRef = useRef<GravityLabConfig['graphOriginMode'] | null>(null);
   useEffect(() => {
     gravityGraphSamplesRef.current = [];
     gravityElapsedSecRef.current = 0;
@@ -5227,6 +5229,8 @@ export default function App() {
     };
     const pageOrigin = activePage.gravityGraphOriginMode ?? 'bottom-left';
     syncedGravityGraphsPageIdRef.current = activePage.id;
+    lastLoadedGravityGraphsRef.current = pageGraphs;
+    lastLoadedGravityOriginRef.current = pageOrigin;
     gravityConfigRef.current = {
       ...gravityConfigRef.current,
       graphs: pageGraphs,
@@ -5239,9 +5243,15 @@ export default function App() {
     }));
   }, [activePage.id]);
 
-  // Persist active page's Gravity diagrams changes back onto activePage (position, size, visibility, origin)
+  // Persist active page's Gravity diagrams changes back onto activePage ONLY on user edits (never on page switch!)
   useEffect(() => {
     if (syncedGravityGraphsPageIdRef.current !== activePage.id) return;
+    if (
+      gravityConfig.graphs === lastLoadedGravityGraphsRef.current &&
+      (gravityConfig.graphOriginMode ?? 'bottom-left') === lastLoadedGravityOriginRef.current
+    ) {
+      return;
+    }
     const nextGraphs: GravityLabConfig['graphs'] = {
       ...DEFAULT_GRAVITY_CONFIG.graphs,
       ...(gravityConfig.graphs || {}),
@@ -5262,7 +5272,7 @@ export default function App() {
       }),
       false
     );
-  }, [gravityConfig.graphs, gravityConfig.graphOriginMode, activePage.id]);
+  }, [gravityConfig.graphs, gravityConfig.graphOriginMode]);
 
   // Strictly-gated 60/120fps Gravity Physics RAF Loop (0 RAF when paused or panel closed!)
   useEffect(() => runAppEffect_18({ activeNotebookLiveRef, activePageIndexLiveRef, gravityBodiesRef, gravityConfigRef, gravityElapsedSecRef, gravityGraphSamplesRef, gravityHiddenStrokeIdsRef, gravityOffsetsRef, gravitySegmentsRef, gravityStepHistoryRef, isGravityRunning, liveTvSenderRef, renderStaticSceneRef, setGravityEnergyStats, setGravityStepMeta, setIsGravityRunning, showSimulationPanel, simActiveCategory }), [isGravityRunning, showSimulationPanel, simActiveCategory]);
