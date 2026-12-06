@@ -34,6 +34,9 @@ interface GravityControlPanelProps {
   isRunning: boolean;
   onToggleRun: () => void;
   onReset: () => void;
+  onStepGravity?: (direction: -1 | 1, stepSec: number) => void;
+  canStepBack?: boolean;
+  elapsedSec?: number;
   onLoadFromLasso: () => void;
   onPinSelectedAsFloor: () => void;
   onClearScene: () => void;
@@ -52,6 +55,9 @@ export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
   isRunning,
   onToggleRun,
   onReset,
+  onStepGravity,
+  canStepBack = false,
+  elapsedSec = 0,
   onLoadFromLasso,
   onPinSelectedAsFloor,
   onClearScene,
@@ -66,6 +72,7 @@ export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
   const [editingSpeed, setEditingSpeed] = React.useState(false);
   const [speedDraft, setSpeedDraft] = React.useState('');
   const [flashBadge, setFlashBadge] = React.useState(false);
+  const [stepSec, setStepSec] = React.useState(0.1);
   const maxE = Math.max(0.5, energy.totalJ, energy.kineticJ + energy.potentialJ);
   const kPct = Math.min(100, (energy.kineticJ / maxE) * 100);
   const uPct = Math.min(100, (energy.potentialJ / maxE) * 100);
@@ -158,6 +165,67 @@ export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
           <RotateCcw className="w-3.5 h-3.5" />
         </button>
       </div>
+
+      {/* Step-by-Step Playback Controls (visible when paused with a bound dynamic body) */}
+      {!isRunning && onStepGravity && hasBoundScene && bodies.some((b) => !b.pinned) && (
+        <div className="p-2 rounded-lg bg-[#f5f1e8] border border-[#e3ddd2] space-y-1.5">
+          <div className="flex items-center justify-between gap-1.5">
+            <button
+              type="button"
+              disabled={!canStepBack}
+              onClick={() => onStepGravity(-1, stepSec)}
+              title={`Προηγούμενο στιγμιότυπο (−${stepSec.toFixed(2).replace('.', ',')} s)`}
+              className={`px-2.5 py-1.5 rounded-lg border transition flex items-center justify-center ${
+                canStepBack
+                  ? 'bg-white/85 hover:bg-[#e5ded1] text-[#1b2a4a] border-[#d6cbb8] cursor-pointer shadow-2xs'
+                  : 'bg-[#efebe3]/60 text-[#94a3b8] border-[#e3ddd2] cursor-not-allowed opacity-55'
+              }`}
+            >
+              <svg className="w-3 h-3 fill-current" viewBox="0 0 12 12" aria-hidden="true">
+                <path d="M9.5 1.75L2.5 6l7 4.25V1.75z" />
+              </svg>
+            </button>
+            <div className="flex-1 text-center leading-tight">
+              <div className="text-[11px] font-bold text-[#1b2a4a]">
+                Βήμα: <span className="text-[#234978] tabular-nums">{stepSec.toFixed(2).replace('.', ',')} s</span>
+              </div>
+              {elapsedSec > 0.001 && (
+                <div className="text-[10px] text-[#64748b] tabular-nums">
+                  t = {elapsedSec.toFixed(2).replace('.', ',')} s
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => onStepGravity(1, stepSec)}
+              title={`Επόμενο στιγμιότυπο (+${stepSec.toFixed(2).replace('.', ',')} s)`}
+              className="px-2.5 py-1.5 rounded-lg bg-white/85 hover:bg-[#e5ded1] text-[#1b2a4a] border border-[#d6cbb8] transition cursor-pointer shadow-2xs flex items-center justify-center"
+            >
+              <svg className="w-3 h-3 fill-current" viewBox="0 0 12 12" aria-hidden="true">
+                <path d="M2.5 1.75L9.5 6l-7 4.25V1.75z" />
+              </svg>
+            </button>
+          </div>
+          <div className="px-0.5">
+            <input
+              type="range"
+              min={0.05}
+              max={0.25}
+              step={0.05}
+              value={stepSec}
+              onChange={(e) => setStepSec(Number(e.target.value))}
+              className="w-full accent-[#234978] h-1.5 cursor-pointer"
+            />
+            <div className="flex items-center justify-between text-[9px] text-[#64748b] font-medium tabular-nums -mt-0.5">
+              <span>0,05</span>
+              <span>0,10</span>
+              <span>0,15</span>
+              <span>0,20</span>
+              <span>0,25</span>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Scene Summary Pill */}
       <div className="px-2.5 py-1.5 rounded-lg bg-[#f5f1e8] border border-[#e3ddd2] flex items-center justify-between text-[11px]">

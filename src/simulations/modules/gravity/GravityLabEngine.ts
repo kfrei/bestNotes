@@ -10,3 +10,10 @@ export { buildGravitySceneFromStrokes } from './gravitySceneBuilder';
 export { stepGravityScene, computeGravityEnergyStats } from './gravityPhysicsStep';
 export { renderGravityOverlay } from './gravityRenderer';
 export { renderGravityGraphsOverlay, sampleGravityGraphPoint } from './gravityGraphsRenderer';
+export {
+  createGravityStepHistory,
+  clearGravityStepHistory,
+  recordGravitySnapshot,
+  stepGravityTimeline,
+} from './gravityStepHistory';
+export type { GravityStepHistoryState } from './gravityStepHistory';

@@ -1067,6 +1067,15 @@ export default function App() {
   const gravityHiddenStrokeIdsRef = useRef<Set<string>>(new Set());
   const gravityGraphSamplesRef = useRef<GravityGraphSample[]>([]);
   const gravityElapsedSecRef = useRef<number>(0);
+  const gravityStepHistoryRef = useRef<{
+    snapshots: any[];
+    cursorIdx: number;
+    savedSamples: GravityGraphSample[];
+  }>({ snapshots: [], cursorIdx: -1, savedSamples: [] });
+  const [gravityStepMeta, setGravityStepMeta] = useState<{ elapsedSec: number; canStepBack: boolean }>({
+    elapsedSec: 0,
+    canStepBack: false,
+  });
   const gravityOverlayHitRef = useRef<GravityOverlayHitData | null>(null);
   const [selectedGravityGraphKeys, setSelectedGravityGraphKeys] = useState<GravityGraphKey[]>([]);
   const draggingGravityGraphRef = useRef<{
@@ -4926,6 +4935,10 @@ export default function App() {
       gravityBodiesRef.current = bodies;
       gravitySegmentsRef.current = segments;
       gravityOffsetsRef.current.clear();
+      gravityGraphSamplesRef.current = [];
+      gravityElapsedSecRef.current = 0;
+      gravityStepHistoryRef.current = { snapshots: [], cursorIdx: -1, savedSamples: [] };
+      setGravityStepMeta({ elapsedSec: 0, canStepBack: false });
       gravityHiddenStrokeIdsRef.current.clear();
       for (const b of bodies) {
         if (!b.pinned && b.tether) {
@@ -4998,6 +5011,8 @@ export default function App() {
     gravityHiddenStrokeIdsRef.current.clear();
     gravityGraphSamplesRef.current = [];
     gravityElapsedSecRef.current = 0;
+    gravityStepHistoryRef.current = { snapshots: [], cursorIdx: -1, savedSamples: [] };
+    setGravityStepMeta({ elapsedSec: 0, canStepBack: false });
     setGravityBodiesUi([]);
     setGravitySegmentCount(0);
     setGravityEnergyStats({
@@ -5023,6 +5038,8 @@ export default function App() {
     gravityOffsetsRef.current.clear();
     gravityGraphSamplesRef.current = [];
     gravityElapsedSecRef.current = 0;
+    gravityStepHistoryRef.current = { snapshots: [], cursorIdx: -1, savedSamples: [] };
+    setGravityStepMeta({ elapsedSec: 0, canStepBack: false });
     for (const b of gravityBodiesRef.current) {
       b.cx = b.initCx;
       b.cy = b.initCy;
@@ -5056,6 +5073,48 @@ export default function App() {
     }
     renderStaticSceneRef.current();
     liveTvSenderRef.current?.sendGravityOffsets([], []);
+  }, []);
+
+  const stepGravityByDelta = useCallback((direction: -1 | 1, stepSec: number) => {
+    const runStep = (gravityEng: NonNullable<ReturnType<typeof getCachedGravityEngine>>) => {
+      if (gravityBodiesRef.current.length === 0) return;
+      const curPage =
+        activeNotebookLiveRef.current.pages[activePageIndexLiveRef.current] ||
+        activeNotebookLiveRef.current.pages[0];
+      const pW = curPage ? getPageLogicalWidth(curPage) : 794;
+      const pH = curPage ? getPageLogicalHeight(curPage) : 1123;
+      const res = gravityEng.stepGravityTimeline({
+        direction,
+        stepSec,
+        history: gravityStepHistoryRef.current,
+        bodies: gravityBodiesRef.current,
+        segments: gravitySegmentsRef.current,
+        config: gravityConfigRef.current,
+        pageWidth: pW,
+        pageHeight: pH,
+        elapsedSecRef: gravityElapsedSecRef,
+        graphSamplesRef: gravityGraphSamplesRef,
+        offsetsRef: gravityOffsetsRef,
+      });
+      if (!res.changed) return;
+      setGravityEnergyStats(res.energyStats);
+      setGravityStepMeta({ elapsedSec: res.elapsedSec, canStepBack: res.canStepBack });
+      renderStaticSceneRef.current();
+      if (liveTvSenderRef.current) {
+        liveTvSenderRef.current.sendGravityOffsets(
+          Array.from(gravityOffsetsRef.current.entries()),
+          gravityHiddenStrokeIdsRef.current
+            ? Array.from(gravityHiddenStrokeIdsRef.current)
+            : undefined
+        );
+      }
+    };
+    const cached = getCachedGravityEngine();
+    if (cached) {
+      runStep(cached);
+    } else {
+      void loadGravityEngine().then(runStep);
+    }
   }, []);
 
   const toggleGravityBodyPin = useCallback(
@@ -5120,7 +5179,14 @@ export default function App() {
   useEffect(() => {
     if (!isGravityRunning) {
       const g = gravityConfig.graphs;
-      const hasGraphs = Boolean(g?.xt?.visible || g?.ut?.visible || g?.ku?.visible);
+      const hasGraphs = Boolean(
+        g?.xt?.visible ||
+        g?.yt?.visible ||
+        g?.ut?.visible ||
+        g?.uxt?.visible ||
+        g?.uyt?.visible ||
+        g?.ku?.visible
+      );
       if (
         hasGraphs ||
         selectedGravityGraphKeys.length > 0 ||
@@ -5150,13 +5216,15 @@ export default function App() {
   useEffect(() => {
     gravityGraphSamplesRef.current = [];
     gravityElapsedSecRef.current = 0;
+    gravityStepHistoryRef.current = { snapshots: [], cursorIdx: -1, savedSamples: [] };
+    setGravityStepMeta({ elapsedSec: 0, canStepBack: false });
     gravityOverlayHitRef.current = null;
     setSelectedGravityGraphKeys([]);
     setSelectedSpringGraphKeys([]);
   }, [activePage.id]);
 
   // Strictly-gated 60/120fps Gravity Physics RAF Loop (0 RAF when paused or panel closed!)
-  useEffect(() => runAppEffect_18({ activeNotebookLiveRef, activePageIndexLiveRef, gravityBodiesRef, gravityConfigRef, gravityElapsedSecRef, gravityGraphSamplesRef, gravityHiddenStrokeIdsRef, gravityOffsetsRef, gravitySegmentsRef, isGravityRunning, liveTvSenderRef, renderStaticSceneRef, setGravityEnergyStats, setIsGravityRunning, showSimulationPanel, simActiveCategory }), [isGravityRunning, showSimulationPanel, simActiveCategory]);
+  useEffect(() => runAppEffect_18({ activeNotebookLiveRef, activePageIndexLiveRef, gravityBodiesRef, gravityConfigRef, gravityElapsedSecRef, gravityGraphSamplesRef, gravityHiddenStrokeIdsRef, gravityOffsetsRef, gravitySegmentsRef, gravityStepHistoryRef, isGravityRunning, liveTvSenderRef, renderStaticSceneRef, setGravityEnergyStats, setGravityStepMeta, setIsGravityRunning, showSimulationPanel, simActiveCategory }), [isGravityRunning, showSimulationPanel, simActiveCategory]);
   const eraserUndoRecordedRef = useRef<boolean>(false);
   const commitLiveEraserStateIfNeeded = useCallback(() => {
     if (eraserRenderRafRef.current !== null) {
@@ -8045,7 +8113,7 @@ export default function App() {
     registerOrActivateSimFromLasso, registerOrActivateSpringSimFromLasso, releaseActiveTextBox,
     remoteDeletedIdsRef, remoteUpdatedAtMapRef, removeTagFromNotebook, renamingNotebookContext,
     renamingNotebookId, renamingTitleDraft, renderFolderCustomIcon, renderPopStyledWords,
-    renderStaticSceneRef, renderSvgPageTextsPreview, resetGravityScene,
+    renderStaticSceneRef, renderSvgPageTextsPreview, resetGravityScene, stepGravityByDelta, gravityStepMeta,
     resolveNotebookTutorialVideo, resolvePageBackgroundUrl, resolveTextResizeHandleFromRect,
     restoreShowcaseNotebookToMaster, rulerState, rulersByPageId, saveDriveBasePath,
     saveDriveCredentials, scheduleCoalescedStaticRender, scribbleToEraseEnabled,

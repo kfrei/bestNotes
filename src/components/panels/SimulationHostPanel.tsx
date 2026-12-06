@@ -93,6 +93,8 @@ export const SimulationHostPanel: React.FC<{ ctx: SimulationHostPanelCtx }> = ({
     registerOrActivateSpringSimFromLasso,
     renderStaticSceneRef,
     resetGravityScene,
+    stepGravityByDelta,
+    gravityStepMeta,
     scrollToCircuitSim,
     scrollToSpringSim,
     selectedImageId,
@@ -377,6 +379,9 @@ export const SimulationHostPanel: React.FC<{ ctx: SimulationHostPanelCtx }> = ({
                       setIsGravityRunning((r: any) => !r);
                     }}
                     onReset={resetGravityScene}
+                    onStepGravity={stepGravityByDelta}
+                    canStepBack={Boolean(gravityStepMeta?.canStepBack)}
+                    elapsedSec={gravityStepMeta?.elapsedSec ?? 0}
                     onLoadFromLasso={loadGravityFromLasso}
                     onPinSelectedAsFloor={pinSelectedAsGravityFloor}
                     onClearScene={clearGravityScene}

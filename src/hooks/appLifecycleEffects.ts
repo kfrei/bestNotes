@@ -1862,10 +1862,12 @@ export function runAppEffect_18(fnCtx: Record<string, any> & {
     gravityHiddenStrokeIdsRef,
     gravityOffsetsRef,
     gravitySegmentsRef,
+    gravityStepHistoryRef,
     isGravityRunning,
     liveTvSenderRef,
     renderStaticSceneRef,
     setGravityEnergyStats,
+    setGravityStepMeta,
     setIsGravityRunning,
     showSimulationPanel,
     simActiveCategory
@@ -1878,8 +1880,19 @@ export function runAppEffect_18(fnCtx: Record<string, any> & {
     let lastUiTs = 0;
     let outOfBoundsSinceMs: number | null = null;
 
+    let gravityEngCached: Awaited<ReturnType<typeof loadGravityEngine>> | null = null;
     void loadGravityEngine().then((gravityEng) => {
       if (cancelled) return;
+      gravityEngCached = gravityEng;
+      if (gravityStepHistoryRef?.current && gravityStepHistoryRef.current.snapshots.length === 0) {
+        gravityEng.recordGravitySnapshot(
+          gravityStepHistoryRef.current,
+          gravityBodiesRef.current,
+          gravityElapsedSecRef?.current ?? 0,
+          gravityGraphSamplesRef?.current ?? [],
+          true
+        );
+      }
       lastTs = performance.now();
       const tick = (now: number) => {
         if (cancelled) return;
@@ -1925,6 +1938,15 @@ export function runAppEffect_18(fnCtx: Record<string, any> & {
             if (samplesArr.length > 900) {
               samplesArr.splice(0, samplesArr.length - 900);
             }
+          }
+          if (gravityStepHistoryRef?.current) {
+            gravityEng.recordGravitySnapshot(
+              gravityStepHistoryRef.current,
+              gravityBodiesRef.current,
+              gravityElapsedSecRef.current,
+              samplesArr,
+              false
+            );
           }
         }
 
@@ -2016,6 +2038,19 @@ export function runAppEffect_18(fnCtx: Record<string, any> & {
     return () => {
       cancelled = true;
       window.cancelAnimationFrame(rafId);
+      if (gravityEngCached && gravityStepHistoryRef?.current && gravityBodiesRef.current.length > 0) {
+        gravityEngCached.recordGravitySnapshot(
+          gravityStepHistoryRef.current,
+          gravityBodiesRef.current,
+          gravityElapsedSecRef?.current ?? 0,
+          gravityGraphSamplesRef?.current ?? [],
+          true
+        );
+        setGravityStepMeta?.({
+          elapsedSec: gravityElapsedSecRef?.current ?? 0,
+          canStepBack: gravityStepHistoryRef.current.cursorIdx > 0,
+        });
+      }
     };
   
 }
