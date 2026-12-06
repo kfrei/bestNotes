@@ -674,7 +674,7 @@ export function createIsClientPointInLassoSelection(fnCtx: createIsClientPointIn
         const selStrokes = activePage.strokes.filter((s) => selectedStrokeIds.includes(s.id));
         if (
           selStrokes.some((s) => {
-            if (isPointNearStroke({ x: ptX, y: ptY }, s, 18, true)) return true;
+            if (isPointNearStroke({ x: ptX, y: ptY }, s, 18, true, true)) return true;
             if (
               s.shapeType === 'bulb' ||
               s.shapeType === 'battery' ||
@@ -783,12 +783,13 @@ export function createFindSelectableObjectAtPagePoint(fnCtx: createFindSelectabl
           }
         }
       }
-      // Pass 2: Fallback to interior fill hit-testing only if no drawn curve/edge was directly touched
+      // Pass 2: Fallback to interior fill & wider shape-border grab zone (15px) if no drawn curve/edge was directly touched
       if (!topHitStroke) {
         for (let idx = 0; idx < strokeList.length; idx++) {
           const s = strokeList[idx];
           if (lockedLayers.has(s.layerId)) continue;
-          if (isPointNearStroke(pt, s, 9, true)) {
+          const fallbackTol = s.isShape ? 15 : 9;
+          if (isPointNearStroke(pt, s, fallbackTol, true, Boolean(s.isShape))) {
             const z = s.zOrder ?? imgList.length + idx + 1;
             const score = getScore(s.layerId, z);
             if (!topHitStroke || score >= topHitStroke.score) {

@@ -3323,23 +3323,19 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
             return;
           }
 
-          // Inner Core Move Priority: for small/compact bodies (<= 90px), cover the ENTIRE shape + contour (+2px inside the pad=8 frame)
-          // so dragging never accidentally triggers corner/side resize handles; resize handles remain grabbable from the dashed frame outward!
+          // Inner Core Move Priority: cover the ENTIRE shape + contour (+2px inside the pad=8 frame) for all shapes
+          // so dragging near the border never accidentally triggers corner/side resize handles; resize handles remain grabbable from the dashed frame outward!
           const isSmallSelectionBody = Math.min(selBounds.hw, selBounds.hh) <= 45;
-          const innerMoveHw = isSmallSelectionBody
-            ? Math.min(hw - 3, selBounds.hw + 2)
-            : Math.max(4, selBounds.hw - 2);
-          const innerMoveHh = isSmallSelectionBody
-            ? Math.min(hh - 3, selBounds.hh + 2)
-            : Math.max(4, selBounds.hh - 2);
+          const innerMoveHw = Math.min(hw - 3, selBounds.hw + 2);
+          const innerMoveHh = Math.min(hh - 3, selBounds.hh + 2);
           const isInsideInnerMoveCore =
             Math.abs(localX) <= innerMoveHw && Math.abs(localY) <= innerMoveHh;
           const adaptiveCornerHitR = isSmallSelectionBody
             ? Math.min(13, Math.max(9.5, Math.min(hw, hh) * 0.42))
-            : Math.min(18, Math.max(13, Math.min(hw, hh) * 0.5));
+            : Math.min(16, Math.max(12, Math.min(hw, hh) * 0.45));
           const adaptiveSideHitR = isSmallSelectionBody
             ? Math.min(13, Math.max(9.5, Math.min(hw, hh) * 0.4))
-            : Math.min(20, Math.max(13, Math.min(hw, hh) * 0.48));
+            : Math.min(17, Math.max(12, Math.min(hw, hh) * 0.44));
 
           if (!isInsideInnerMoveCore) {
           // B1. Check 4 Corner Proportional Resize Handles (NW, NE, SE, SW — Blue #234978 dots)
@@ -3550,12 +3546,12 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
             Math.abs(localX) <= Math.min(hw - 2, selBounds.hw + 3) &&
             Math.abs(localY) <= Math.min(hh - 2, selBounds.hh + 3);
           const canMoveSelectionAtPt =
-            Math.abs(localX) <= hw + 8 &&
-            Math.abs(localY) <= (isSelectedAttachedWeight ? Math.max(hh + 8, 18) : hh + 8) &&
+            Math.abs(localX) <= hw + 14 &&
+            Math.abs(localY) <= (isSelectedAttachedWeight ? Math.max(hh + 14, 18) : hh + 14) &&
             (totalSelCount >= 2 ||
               isCompactBodyInteriorGrab ||
               selStrokesList.some((st) => {
-                if (isPointNearStroke(pt, st, 18, true)) return true;
+                if (isPointNearStroke(pt, st, 18, true, true)) return true;
                 if (
                   st.shapeType === 'bulb' ||
                   st.shapeType === 'battery' ||
