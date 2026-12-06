@@ -8,7 +8,9 @@ function drawVectorArrow(
   dx: number,
   dy: number,
   color: string,
-  label: string
+  label: string,
+  labelOffsetX = 0,
+  labelOffsetY = 0
 ) {
   const len = Math.hypot(dx, dy);
   if (len < 10) return;
@@ -37,7 +39,11 @@ function drawVectorArrow(
   ctx.fill();
 
   ctx.font = 'bold 11px system-ui, -apple-system, sans-serif';
-  ctx.fillText(label, ex + 5 * Math.cos(ang) - 4, ey + 5 * Math.sin(ang) - 4);
+  ctx.fillText(
+    label,
+    ex + 5 * Math.cos(ang) - 4 + labelOffsetX,
+    ey + 5 * Math.sin(ang) - 4 + labelOffsetY
+  );
   ctx.restore();
 }
 
@@ -326,7 +332,7 @@ export function renderGravityOverlay(
         config.gravity > 0.1 ? Math.min(54, Math.max(bodyR + 18, config.gravity * 3.6)) : 0;
       // Weight W = mg (crimson)
       if (config.gravity > 0.1) {
-        drawVectorArrow(ctx, b.cx, b.cy, 0, wLen, '#dc2626', 'W');
+        drawVectorArrow(ctx, b.cx, b.cy, 0, wLen, '#dc2626', 'W', 9, 0);
       }
       // Normal reaction N (emerald) when in contact — scaled physically relative to W = mg
       // so N === W on flat ground, stays clearly outside the body even on steep slopes,
