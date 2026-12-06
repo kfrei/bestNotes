@@ -622,9 +622,16 @@ export function createIsClientPointInLassoSelection(fnCtx: createIsClientPointIn
       const sinA = Math.sin(angle);
       const localX = dx * cosA + dy * sinA;
       const localY = -dx * sinA + dy * cosA;
-      const rotStemTopY = -hh - 32;
-
-      if (Math.hypot(localX, localY - rotStemTopY) <= 24) return true;
+      const distFromSE = Math.hypot(localX - hw, localY - hh);
+      const angFromSE = Math.atan2(localY - hh, localX - hw);
+      if (
+        distFromSE >= 7.5 &&
+        distFromSE <= 24 &&
+        angFromSE >= -0.32 * Math.PI &&
+        angFromSE <= 0.82 * Math.PI
+      ) {
+        return true;
+      }
       if (
         selectedStrokeIds.length + selectedImageIds.length + selectedLassoTextIds.length >= 2 &&
         Math.abs(localX) <= 136 &&

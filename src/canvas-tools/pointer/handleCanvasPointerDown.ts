@@ -3197,7 +3197,6 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
         const localX = dx * cosA + dy * sinA;
         const localY = -dx * sinA + dy * cosA;
         const pHForSel = getPageLogicalHeight(targetPage);
-        const rotStemTopY = bcy - hh - 40 < 0 ? hh + 32 : -hh - 32;
         const groupPillLocalY = bcy + hh + 38 > pHForSel ? -hh - 22 : hh + 22;
 
         const effectiveImgIds =
@@ -3293,8 +3292,16 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
 
         if (!isAdditiveSelect) {
           if (!isMoveOnlyLassoSelection && !isSelectedAttachedWeight) {
-          // A. Check Top Semicircular Rotation Arrow Handle (↻)
-          if (selTextsList.length === 0 && Math.hypot(localX - 0, localY - rotStemTopY) < 20) {
+          // A. Check Bottom-Right Curved Rotation Arc Handle hugging the SE corner (hw, hh)
+          const distFromSE = Math.hypot(localX - hw, localY - hh);
+          const angFromSE = Math.atan2(localY - hh, localX - hw);
+          if (
+            selTextsList.length === 0 &&
+            distFromSE >= 7.5 &&
+            distFromSE <= 23 &&
+            angFromSE >= -0.32 * Math.PI &&
+            angFromSE <= 0.82 * Math.PI
+          ) {
             clearActiveOverlay();
             pushUndoSnapshot(targetPage);
             selectionTransformRef.current = {
@@ -3310,30 +3317,6 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
               frameAngle: angle,
               appliedAngle: angle,
             };
-            isDrawingRef.current = true;
-            return;
-          }
-
-          // A2. Check Dedicated Bottom 4-Way Move Handle (✥ at y = hh + 24) ONLY for very tiny single objects whose largest dimension is <= 25px!
-          if (
-            totalSelCount === 1 &&
-            Math.max(selBounds.hw * 2, selBounds.hh * 2) <= 25 &&
-            Math.hypot(localX, localY - (hh + 24)) < 19
-          ) {
-            clearActiveOverlay();
-            pushUndoSnapshot(targetPage);
-            selectionTransformRef.current = {
-              mode: 'move',
-              startX: pt.x,
-              startY: pt.y,
-              centerX: bcx,
-              centerY: bcy,
-              anchorX: bcx,
-              anchorY: bcy,
-              initialDist: 1,
-              initialAngle: 0,
-            };
-            isDraggingSelectionRef.current = { startX: pt.x, startY: pt.y };
             isDrawingRef.current = true;
             return;
           }

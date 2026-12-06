@@ -887,7 +887,6 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
           const bcx = selBounds.cx;
           const bcy = selBounds.cy;
           const angle = selBounds.angle || 0;
-          const rotStemTopY = bcy - hh - 40 < 0 ? hh + 32 : -hh - 32;
 
           const effectiveImgIds =
             selectedImageIds.length > 0 ? selectedImageIds : selectedImageId ? [selectedImageId] : [];
@@ -929,62 +928,61 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
 
           if (!isMoveOnlyLassoSelection && !isSelectedAttachedWeight) {
           if (selTextsList.length === 0) {
-          // Rotation Stem
-          ctx.strokeStyle = 'rgba(100, 116, 139, 0.92)';
-          ctx.lineWidth = 1.35;
-          ctx.beginPath();
-          ctx.moveTo(0, rotStemTopY > 0 ? hh : -hh);
-          ctx.lineTo(0, rotStemTopY > 0 ? rotStemTopY - 9.5 : rotStemTopY + 9.5);
-          ctx.stroke();
-
-          // Semicircular Rotation Arrow Badge (slightly smaller; turns emerald when snapped to 0° / 90° / 180° / 270° / 360°)
+          // Bottom-Right Curved Rotation Arc with Arrowhead hugging the SE corner (hw, hh)
           const degNorm = (Math.round((angle * 180) / Math.PI) % 360 + 360) % 360;
           const isCardinalSnap = degNorm === 0 || degNorm === 90 || degNorm === 180 || degNorm === 270;
           const isActivelyRotating = selectionTransformRef.current?.mode === 'rotate';
           const badgeStrokeColor = isActivelyRotating && isCardinalSnap ? '#10b981' : '#64748b';
 
-          ctx.fillStyle = '#ffffff';
-          ctx.strokeStyle = badgeStrokeColor;
-          ctx.lineWidth = isActivelyRotating && isCardinalSnap ? 2.1 : 1.5;
-          ctx.beginPath();
-          ctx.arc(0, rotStemTopY, 9.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
+          const rotArcR = 11.5;
+          const rotStartAng = -0.14 * Math.PI;
+          const rotEndAng = 0.64 * Math.PI;
+          const rotTipX = hw + rotArcR * Math.cos(rotEndAng);
+          const rotTipY = hh + rotArcR * Math.sin(rotEndAng);
+          const rotTangentAng = rotEndAng + Math.PI / 2;
+          const rotHeadLen = 4.6;
 
-          // Draw Semicircular Curved Arrow (↻) inside the badge
-          const arcRadius = 4.8;
-          const startAng = Math.PI * 0.8;
-          const endAng = Math.PI * 2.15;
-          ctx.strokeStyle = badgeStrokeColor;
-          ctx.lineWidth = 1.65;
+          ctx.save();
+          ctx.setLineDash([]);
           ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          // Crisp subtle white halo behind the thin arc so it stays clear over grid/strokes
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+          ctx.lineWidth = 3.8;
           ctx.beginPath();
-          ctx.arc(0, rotStemTopY, arcRadius, startAng, endAng, false);
+          ctx.arc(hw, hh, rotArcR, rotStartAng, rotEndAng, false);
           ctx.stroke();
 
-          // Arrowhead at the end of the semicircular arc
-          const tipX = arcRadius * Math.cos(endAng);
-          const tipY = rotStemTopY + arcRadius * Math.sin(endAng);
-          const tangentAng = endAng + Math.PI / 2;
-          const headLen = 3.8;
+          // Thin curved rotation arc
+          ctx.strokeStyle = badgeStrokeColor;
+          ctx.lineWidth = isActivelyRotating && isCardinalSnap ? 2.0 : 1.65;
+          ctx.beginPath();
+          ctx.arc(hw, hh, rotArcR, rotStartAng, rotEndAng, false);
+          ctx.stroke();
+
+          // Small crisp arrowhead at the tip of the arc
           ctx.fillStyle = badgeStrokeColor;
           ctx.beginPath();
-          ctx.moveTo(tipX + 1.0 * Math.cos(tangentAng), tipY + 1.0 * Math.sin(tangentAng));
-          ctx.lineTo(
-            tipX - headLen * Math.cos(tangentAng - 0.65),
-            tipY - headLen * Math.sin(tangentAng - 0.65)
+          ctx.moveTo(
+            rotTipX + 1.4 * Math.cos(rotTangentAng),
+            rotTipY + 1.4 * Math.sin(rotTangentAng)
           );
           ctx.lineTo(
-            tipX - headLen * Math.cos(tangentAng + 0.65),
-            tipY - headLen * Math.sin(tangentAng + 0.65)
+            rotTipX - rotHeadLen * Math.cos(rotTangentAng - 0.62),
+            rotTipY - rotHeadLen * Math.sin(rotTangentAng - 0.62)
+          );
+          ctx.lineTo(
+            rotTipX - rotHeadLen * Math.cos(rotTangentAng + 0.62),
+            rotTipY - rotHeadLen * Math.sin(rotTangentAng + 0.62)
           );
           ctx.closePath();
           ctx.fill();
+          ctx.restore();
 
           // Live Degree Readout Pill while rotating (or when rotated away from 0°)
           if (isActivelyRotating || degNorm !== 0) {
             ctx.save();
-            ctx.translate(28, rotStemTopY);
+            ctx.translate(hw + 32, hh + 12);
             ctx.rotate(-angle); // Keep text upright!
             ctx.fillStyle = isCardinalSnap ? '#059669' : '#1b2a4a';
             ctx.beginPath();
@@ -1287,56 +1285,6 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
             ctx.arc(c.x, c.y, cornerDotR, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
-          }
-
-          // Dedicated Bottom 4-Way Move Handle (✥) ONLY for very tiny single objects whose largest dimension is <= 25px!
-          if (totalSelObjects === 1 && Math.max(selBounds.hw * 2, selBounds.hh * 2) <= 25) {
-            const moveBadgeY = hh + 24;
-            ctx.save();
-            ctx.setLineDash([]);
-            ctx.strokeStyle = '#234978';
-            ctx.lineWidth = 1.6;
-            ctx.beginPath();
-            ctx.moveTo(0, hh + 5);
-            ctx.lineTo(0, moveBadgeY - 11);
-            ctx.stroke();
-
-            ctx.fillStyle = '#ffffff';
-            ctx.strokeStyle = '#234978';
-            ctx.lineWidth = 2.0;
-            ctx.beginPath();
-            ctx.arc(0, moveBadgeY, 11, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-
-            // Draw 4-way Move Cross Arrows (✥) inside the badge
-            ctx.strokeStyle = '#234978';
-            ctx.lineWidth = 1.75;
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            const rA = 5.6;
-            const hd = 2.2;
-            ctx.beginPath();
-            ctx.moveTo(-rA, moveBadgeY);
-            ctx.lineTo(rA, moveBadgeY);
-            ctx.moveTo(0, moveBadgeY - rA);
-            ctx.lineTo(0, moveBadgeY + rA);
-            // Left & Right arrowheads
-            ctx.moveTo(-rA + hd, moveBadgeY - hd);
-            ctx.lineTo(-rA, moveBadgeY);
-            ctx.lineTo(-rA + hd, moveBadgeY + hd);
-            ctx.moveTo(rA - hd, moveBadgeY - hd);
-            ctx.lineTo(rA, moveBadgeY);
-            ctx.lineTo(rA - hd, moveBadgeY + hd);
-            // Top & Bottom arrowheads
-            ctx.moveTo(-hd, moveBadgeY - rA + hd);
-            ctx.lineTo(0, moveBadgeY - rA);
-            ctx.lineTo(hd, moveBadgeY - rA + hd);
-            ctx.moveTo(-hd, moveBadgeY + rA - hd);
-            ctx.lineTo(0, moveBadgeY + rA);
-            ctx.lineTo(hd, moveBadgeY + rA - hd);
-            ctx.stroke();
-            ctx.restore();
           }
 
           // 4b. Floating "Group" / "Ungroup", "Κείμενο μόνο" & "Κέντραρε" Quick Action Pills
