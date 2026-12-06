@@ -321,13 +321,29 @@ export function renderGravityOverlay(
 
     // 3b. Individual Forces (W, N, F / F₁,F₂, T) — mutually exclusive with Net Force Fολ
     if (config.showForces) {
+      const bodyR = b.shapeKind === 'ball' ? b.radius : Math.min(b.halfW, b.halfH);
+      const wLen =
+        config.gravity > 0.1 ? Math.min(54, Math.max(bodyR + 18, config.gravity * 3.6)) : 0;
       // Weight W = mg (crimson)
       if (config.gravity > 0.1) {
-        drawVectorArrow(ctx, b.cx, b.cy, 0, Math.min(58, config.gravity * 3.6), '#dc2626', 'W');
+        drawVectorArrow(ctx, b.cx, b.cy, 0, wLen, '#dc2626', 'W');
       }
-      // Normal reaction N (emerald) when in contact
+      // Normal reaction N (emerald) when in contact — scaled physically relative to W = mg
+      // so N === W on flat ground, stays clearly outside the body even on steep slopes,
+      // and grows smoothly above W on curved valleys (centripetal N > mg).
       if (b.onGround && b.normalForceN > 0.2) {
-        const nLen = Math.min(58, b.normalForceN * 3.4);
+        let nLen: number;
+        if (config.gravity > 0.1) {
+          const weightN = Math.max(0.1, b.mass * config.gravity);
+          const nRatio = b.normalForceN / weightN;
+          if (nRatio >= 1) {
+            nLen = Math.min(74, wLen * (1 + (nRatio - 1) * 0.55));
+          } else {
+            nLen = Math.max(bodyR + 9, wLen * nRatio);
+          }
+        } else {
+          nLen = Math.min(68, Math.max(bodyR + 9, (b.normalForceN / Math.max(0.1, b.mass)) * 3.4));
+        }
         drawVectorArrow(ctx, b.cx, b.cy, b.normalX * nLen, b.normalY * nLen, '#059669', 'N');
       }
       // Individual Stickman signed horizontal forces (F, or F₁ & F₂ color-coded)
