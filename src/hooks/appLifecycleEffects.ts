@@ -1954,9 +1954,13 @@ export function runAppEffect_18(fnCtx: Record<string, any> & {
         offsets.clear();
         let hasDynamicBody = false;
         let allDynamicOutOfPage = true;
+        let allDynamicAtRest = true;
         for (const b of gravityBodiesRef.current) {
           if (!b.pinned) {
             hasDynamicBody = true;
+            if (!b.onGround || (b.restSeconds ?? 0) < 0.75) {
+              allDynamicAtRest = false;
+            }
             const halfW = b.shapeKind === 'ball' ? b.radius : b.halfW;
             const halfH = b.shapeKind === 'ball' ? b.radius : b.halfH;
             const isOutsidePage =
@@ -1995,6 +1999,29 @@ export function runAppEffect_18(fnCtx: Record<string, any> & {
               ? Array.from(gravityHiddenStrokeIdsRef.current)
               : undefined
           );
+        }
+
+        // Auto-pause cleanly once all dynamic bodies have come to complete rest (friction / drag / inelastic stop)
+        if (hasDynamicBody && allDynamicAtRest) {
+          for (const b of gravityBodiesRef.current) {
+            if (!b.pinned) {
+              b.vx = 0;
+              b.vy = 0;
+              b.trail = [{ x: b.cx, y: b.cy }];
+            }
+          }
+          setGravityEnergyStats(
+            gravityEng.computeGravityEnergyStats(
+              gravityBodiesRef.current,
+              gravitySegmentsRef.current,
+              gravityConfigRef.current,
+              pH
+            )
+          );
+          renderStaticSceneRef.current();
+          cancelled = true;
+          setIsGravityRunning(false);
+          return;
         }
 
         // Auto-pause 1 second after all dynamic bodies have exited the page bounds

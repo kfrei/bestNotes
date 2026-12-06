@@ -172,7 +172,7 @@ export function renderGravityOverlay(
       const n = b.trail.length;
       const fadeEndIdx = n >= 16 ? Math.floor(n * 0.38) : 0;
       const restSec = b.restSeconds ?? 0;
-      const restFade = restSec > 0.45 ? Math.max(0, 1 - (restSec - 0.45) / 1.4) : 1;
+      const restFade = restSec > 0.22 ? Math.max(0, 1 - (restSec - 0.22) / 0.53) : 1;
 
       if (restFade > 0.01) {
         if (fadeEndIdx >= 6) {
