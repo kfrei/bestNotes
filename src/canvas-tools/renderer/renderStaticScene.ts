@@ -155,7 +155,9 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
             activeAngleEditor && activeAngleEditor.pageId === pageObj.id
               ? `${activeAngleEditor.armA.strokeId}:${activeAngleEditor.armA.armPointIdx}:${activeAngleEditor.armB.strokeId}:${activeAngleEditor.armB.armPointIdx}:${activeAngleEditor.draggingArm || ''}:${activeAngleEditor.snappedDeg ?? ''}`
               : ''
-          }|${(pageObj.angleMarks || []).map((m) => m.id).join(',')}`;
+          }|${(pageObj.angleMarks || []).map((m) => m.id).join(',')}|${(
+            selectedGravityGraphKeys || []
+          ).join(',')}`;
         }
       }
 
@@ -189,6 +191,8 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
         cachedPage.springSims === pageObj.springSims &&
         cachedPage.forceSims === pageObj.forceSims &&
         cachedPage.heatSims === pageObj.heatSims &&
+        cachedPage.gravityGraphs === pageObj.gravityGraphs &&
+        cachedPage.gravityGraphOriginMode === pageObj.gravityGraphOriginMode &&
         cachedPage.activeOverlaySig === activeOverlaySig
       ) {
         cachedPage.pageRef = pageObj;
@@ -364,6 +368,8 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
         springSims: pageObj.springSims,
         forceSims: pageObj.forceSims,
         heatSims: pageObj.heatSims,
+        gravityGraphs: pageObj.gravityGraphs,
+        gravityGraphOriginMode: pageObj.gravityGraphOriginMode,
         overRoutingSig,
         activeOverlaySig,
         autoSwitches: [] as Array<{
