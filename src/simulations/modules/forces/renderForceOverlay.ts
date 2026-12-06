@@ -1209,6 +1209,7 @@ export function renderForceSimOverlay(params: ForceOverlayRenderParams): void {
 
       if (!fSim.isPaused && !isDraggingBob) {
         const dt = Math.min(0.05, Math.max(0.001, (now - pState.lastTime) / 1000));
+        pState.elapsedSec = (pState.elapsedSec || 0) + dt;
         const subSteps = 8;
         const subDt = dt / subSteps;
         const L_m = Math.max(0.2, L / 230); // 10 grid squares (230px) = 1.0 meter!

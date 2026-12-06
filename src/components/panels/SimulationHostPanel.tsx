@@ -2,6 +2,7 @@ import React from "react";
 import { Atom, Plus, RotateCcw, Ruler, X } from "lucide-react";
 import { CircuitSimConfig, StrokeObject, getPageLogicalHeight, getPageLogicalWidth } from "../../types/note";
 import { WarmStudioToggle } from "../WarmStudioToggle";
+import { SimStepPlaybackCard } from "../../simulations/ui/SimStepPlaybackCard";
 import { autoAlignAndConnectCircuit, getActiveCircuitSim, getCircuitComponentsWithTerminals, getValidCircuitSims, recognizeHandDrawnCircuitSymbols, runScopedCircuitOperationOnPage } from "../../simulations";
 import { getMonotonicIsoTimestamp, saveUserEditedSessionIds } from "../../services/storage";
 import { getPeriodicElementByZ } from "../../utils/periodicTableData";
@@ -153,8 +154,59 @@ export const SimulationHostPanel: React.FC<{ ctx: SimulationHostPanelCtx }> = ({
     updateActivePage,
     updateActiveSpringSimConfig,
     userEditedInSessionRef,
+    wakeSimCanvas,
     LazyHeatControlPanel
   } = ctx;
+
+  const [springStepSec, setSpringStepSec] = React.useState(0.05);
+  const [pendulumStepSec, setPendulumStepSec] = React.useState(0.05);
+  const [, setStepUiTick] = React.useState(0);
+
+  const stepSpringByDelta = (direction: -1 | 1, dt: number) => {
+    const nextT = Math.max(0, Math.round((springSimElapsedRef.current + direction * dt) * 1000) / 1000);
+    springSimElapsedRef.current = nextT;
+    springSimLastFrameTimeRef.current = null;
+    wakeSimCanvas?.();
+    renderStaticSceneRef.current?.();
+    setStepUiTick((t) => t + 1);
+  };
+
+  const stepPendulumByDelta = (fSim: ForceSimConfig, direction: -1 | 1, dt: number) => {
+    const L = fSim.rodLengthPx || 230;
+    const L_m = Math.max(0.2, L / 230);
+    const G = 9.81;
+    let pState = pendulumPhysRef.current[fSim.id];
+    if (!pState) {
+      pState = {
+        ang: fSim.pendulumAngleRad ?? Math.PI / 4,
+        av: fSim.pendulumAngVel ?? 0,
+        lastTime: performance.now(),
+        trajectory: [],
+        elapsedSec: 0,
+      };
+      pendulumPhysRef.current[fSim.id] = pState;
+    }
+    const subSteps = Math.max(12, Math.round(dt * 400));
+    const subDt = dt / subSteps;
+    if (direction === 1) {
+      for (let k = 0; k < subSteps; k++) {
+        const aa = (-G / L_m) * Math.sin(pState.ang);
+        pState.av += aa * subDt;
+        pState.ang += pState.av * subDt;
+      }
+      pState.elapsedSec = Math.round(((pState.elapsedSec || 0) + dt) * 1000) / 1000;
+    } else {
+      for (let k = 0; k < subSteps; k++) {
+        pState.ang -= pState.av * subDt;
+        const aa = (-G / L_m) * Math.sin(pState.ang);
+        pState.av -= aa * subDt;
+      }
+      pState.elapsedSec = Math.max(0, Math.round(((pState.elapsedSec || 0) - dt) * 1000) / 1000);
+    }
+    pState.lastTime = performance.now();
+    wakeSimCanvas?.();
+    setStepUiTick((t) => t + 1);
+  };
 
   return (
               <div
@@ -1137,6 +1189,16 @@ export const SimulationHostPanel: React.FC<{ ctx: SimulationHostPanelCtx }> = ({
                                         <span>Καθαρισμός</span>
                                       </button>
                                     </div>
+                                    {isSpringPaused && (
+                                      <SimStepPlaybackCard
+                                        stepSec={springStepSec}
+                                        onStepSecChange={setSpringStepSec}
+                                        onStepBack={() => stepSpringByDelta(-1, springStepSec)}
+                                        onStepForward={() => stepSpringByDelta(1, springStepSec)}
+                                        canStepBack={springSimElapsedRef.current > 0.0005}
+                                        elapsedSec={springSimElapsedRef.current}
+                                      />
+                                    )}
                                     <button
                                       type="button"
                                       onClick={() => {
@@ -2100,6 +2162,17 @@ export const SimulationHostPanel: React.FC<{ ctx: SimulationHostPanelCtx }> = ({
                                   <span>Τροχιά</span>
                                 </button>
                               </div>
+
+                              {activeForce.isPaused && (
+                                <SimStepPlaybackCard
+                                  stepSec={pendulumStepSec}
+                                  onStepSecChange={setPendulumStepSec}
+                                  onStepBack={() => stepPendulumByDelta(activeForce, -1, pendulumStepSec)}
+                                  onStepForward={() => stepPendulumByDelta(activeForce, 1, pendulumStepSec)}
+                                  canStepBack={true}
+                                  elapsedSec={pendulumPhysRef.current[activeForce.id]?.elapsedSec ?? 0}
+                                />
+                              )}
 
                               {/* 5. Length Card (Μήκος Νήματος L - μόνο slider και τιμή L) */}
                               <div className="bg-[#fdfbf7]/90 rounded-xl p-2.5 border border-[#dfd8cb] space-y-2">
