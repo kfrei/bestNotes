@@ -255,9 +255,10 @@ export function stepGravityScene(
             for (let sj = 0; sj < segments.length; sj++) {
               if (sj === bestSegIdx) continue;
               const other = segments[sj];
+              const jointTol = other.strokeId === hitSeg.strokeId ? 0.25 : 4.5;
               if (
-                Math.hypot(other.ax - bestClosestX, other.ay - bestClosestY) <= 4.5 ||
-                Math.hypot(other.bx - bestClosestX, other.by - bestClosestY) <= 4.5
+                Math.hypot(other.ax - bestClosestX, other.ay - bestClosestY) <= jointTol ||
+                Math.hypot(other.bx - bestClosestX, other.by - bestClosestY) <= jointTol
               ) {
                 isConnectedJoint = true;
                 break;
@@ -271,10 +272,16 @@ export function stepGravityScene(
                 sNy = -sNy;
               }
               // Snap near-vertical open ramp tips (< ~3.5° from 90°, e.g. 90° quarter-circle exit)
-              // to exact horizontal normal (±1, 0) so vertical launches go dead-straight up and back down!
+              // to exact horizontal normal (±1, 0) and exact vertical launch velocity (vx = 0)
+              // so vertical launches go dead-straight up and back down on the exact same line!
               if (isUpperOpenTip && Math.abs(sNy) < 0.062 && Math.abs(sNx) > 0.998) {
                 sNx = sNx >= 0 ? 1 : -1;
                 sNy = 0;
+                if (b.vy < 0 && Math.abs(b.vx) < Math.abs(b.vy) * 0.08) {
+                  const sp = Math.hypot(b.vx, b.vy);
+                  b.vx = 0;
+                  b.vy = -sp;
+                }
               }
               nx = sNx;
               ny = sNy;
@@ -460,9 +467,10 @@ export function stepGravityScene(
             for (let sj = 0; sj < segments.length; sj++) {
               if (sj === si) continue;
               const other = segments[sj];
+              const jointTol = other.strokeId === seg.strokeId ? 0.25 : 4.5;
               if (
-                Math.hypot(other.ax - closestX, other.ay - closestY) <= 4.5 ||
-                Math.hypot(other.bx - closestX, other.by - closestY) <= 4.5
+                Math.hypot(other.ax - closestX, other.ay - closestY) <= jointTol ||
+                Math.hypot(other.bx - closestX, other.by - closestY) <= jointTol
               ) {
                 isConnectedJoint = true;
                 break;
