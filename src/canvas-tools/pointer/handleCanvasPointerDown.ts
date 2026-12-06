@@ -3338,14 +3338,23 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
             return;
           }
 
-          // Inner Core Move Priority: if clicking strictly inside the inner core of the object (away from the outer pad=8 frame),
-          // prioritize Move over corner/side resize handles, while keeping a generous grab ring for narrow shapes like springs!
-          const innerMoveHw = Math.max(4, selBounds.hw - 5);
-          const innerMoveHh = Math.max(4, selBounds.hh - 5);
+          // Inner Core Move Priority: for small/compact bodies (<= 90px), cover the ENTIRE shape + contour (+2px inside the pad=8 frame)
+          // so dragging never accidentally triggers corner/side resize handles; resize handles remain grabbable from the dashed frame outward!
+          const isSmallSelectionBody = Math.min(selBounds.hw, selBounds.hh) <= 45;
+          const innerMoveHw = isSmallSelectionBody
+            ? Math.min(hw - 3, selBounds.hw + 2)
+            : Math.max(4, selBounds.hw - 2);
+          const innerMoveHh = isSmallSelectionBody
+            ? Math.min(hh - 3, selBounds.hh + 2)
+            : Math.max(4, selBounds.hh - 2);
           const isInsideInnerMoveCore =
             Math.abs(localX) <= innerMoveHw && Math.abs(localY) <= innerMoveHh;
-          const adaptiveCornerHitR = Math.min(18, Math.max(13, Math.min(hw, hh) * 0.5));
-          const adaptiveSideHitR = Math.min(20, Math.max(13, Math.min(hw, hh) * 0.48));
+          const adaptiveCornerHitR = isSmallSelectionBody
+            ? Math.min(13, Math.max(9.5, Math.min(hw, hh) * 0.42))
+            : Math.min(18, Math.max(13, Math.min(hw, hh) * 0.5));
+          const adaptiveSideHitR = isSmallSelectionBody
+            ? Math.min(13, Math.max(9.5, Math.min(hw, hh) * 0.4))
+            : Math.min(20, Math.max(13, Math.min(hw, hh) * 0.48));
 
           if (!isInsideInnerMoveCore) {
           // B1. Check 4 Corner Proportional Resize Handles (NW, NE, SE, SW — Blue #234978 dots)
@@ -3550,11 +3559,16 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
           }
           }
 
-          // C. Check inside rotated selection bounding box -> Move when dragging a multi-object/circuit selection OR clicking on a selected stroke, stencil, text glyph, or image
+          // C. Check inside rotated selection bounding box -> Move when dragging a multi-object/circuit selection, small body interior (filled or unfilled), OR clicking on a selected stroke, stencil, text glyph, or image
+          const isCompactBodyInteriorGrab =
+            Math.max(selBounds.hw * 2, selBounds.hh * 2) <= 130 &&
+            Math.abs(localX) <= Math.min(hw - 2, selBounds.hw + 3) &&
+            Math.abs(localY) <= Math.min(hh - 2, selBounds.hh + 3);
           const canMoveSelectionAtPt =
             Math.abs(localX) <= hw + 8 &&
             Math.abs(localY) <= (isSelectedAttachedWeight ? Math.max(hh + 8, 18) : hh + 8) &&
             (totalSelCount >= 2 ||
+              isCompactBodyInteriorGrab ||
               selStrokesList.some((st) => {
                 if (isPointNearStroke(pt, st, 18, true)) return true;
                 if (

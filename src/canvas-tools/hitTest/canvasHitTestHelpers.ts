@@ -37,6 +37,29 @@ export function createIsPointNearStroke(fnCtx: createIsPointNearStrokeCtx) {
     if (pt.x < b.minX - tol || pt.x > b.maxX + tol || pt.y < b.minY - tol || pt.y > b.maxY + tol) {
       return false;
     }
+    const maxDim = Math.max(b.maxX - b.minX, b.maxY - b.minY);
+    const isClosedGeometry =
+      s.shapeType === 'circle' ||
+      s.shapeType === 'ellipse' ||
+      s.shapeType === 'rect' ||
+      s.shapeType === 'square' ||
+      s.shapeType === 'rounded-rect' ||
+      s.shapeType === 'triangle' ||
+      s.shapeType === 'right-triangle' ||
+      s.shapeType === 'rhombus' ||
+      s.shapeType === 'trapezoid' ||
+      s.shapeType === 'parallelogram' ||
+      s.shapeType === 'pentagon' ||
+      s.shapeType === 'hexagon' ||
+      s.shapeType === 'star' ||
+      s.shapeType === 'cuboid' ||
+      s.shapeType === 'cylinder' ||
+      s.shapeType === 'sphere' ||
+      s.shapeType === 'pyramid' ||
+      s.shapeType === 'hooked-weight' ||
+      (s.points.length >= 4 && distance(s.points[0], s.points[s.points.length - 1]) <= 14);
+    // Allow grabbing small/compact closed bodies (<= 120px) from anywhere inside their contour — filled OR unfilled!
+    const canHitInterior = hasOpaqueFill || (isClosedGeometry && maxDim <= 120);
 
     if ((s.shapeType === 'ellipse' || s.shapeType === 'circle') && s.points.length >= 3) {
       const pts = s.points;
@@ -63,7 +86,7 @@ export function createIsPointNearStroke(fnCtx: createIsPointNearStrokeCtx) {
           prevPt = curPt;
         }
       }
-      if (allowInteriorFill && hasOpaqueFill && n >= 3) {
+      if (allowInteriorFill && canHitInterior && n >= 3) {
         let cx = 0,
           cy = 0;
         for (const p of pts) {
@@ -72,12 +95,10 @@ export function createIsPointNearStroke(fnCtx: createIsPointNearStrokeCtx) {
         }
         cx /= n;
         cy /= n;
-        let maxR = 1;
-        for (const p of pts) {
-          const r = Math.hypot(p.x - cx, p.y - cy);
-          if (r > maxR) maxR = r;
-        }
-        if (Math.hypot(pt.x - cx, pt.y - cy) <= maxR * 0.92) return true;
+        const rx = Math.max(1, (b.maxX - b.minX) / 2);
+        const ry = Math.max(1, (b.maxY - b.minY) / 2);
+        const normDistSq = ((pt.x - cx) / rx) ** 2 + ((pt.y - cy) / ry) ** 2;
+        if (normDistSq <= 1.04) return true;
       }
       return false;
     }
@@ -175,7 +196,7 @@ export function createIsPointNearStroke(fnCtx: createIsPointNearStrokeCtx) {
           if (isPointNearSegment(pt, path[i - 1], path[i], tol)) return true;
         }
       }
-      if (allowInteriorFill && hasOpaqueFill) {
+      if (allowInteriorFill && canHitInterior) {
         let inside = false;
         for (let i = 0, j = s.points.length - 1; i < s.points.length; j = i++) {
           const xi = s.points[i].x,
@@ -288,9 +309,8 @@ export function createIsPointNearStroke(fnCtx: createIsPointNearStrokeCtx) {
       }
     }
 
-    // Allow interior hit-testing ONLY on shapes that actually have an opaque interior fill (`hasOpaqueFill`).
-    // Transparent shapes (`!s.fillStyle || s.fillStyle === 'none'`) are ONLY selectable on their border lines!
-    if (allowInteriorFill && hasOpaqueFill && s.points.length >= 3) {
+    // Allow interior hit-testing on shapes with opaque fill OR small/compact closed bodies (filled or unfilled).
+    if (allowInteriorFill && canHitInterior && s.points.length >= 3) {
       let inside = false;
       for (let i = 0, j = s.points.length - 1; i < s.points.length; j = i++) {
         const xi = s.points[i].x,
@@ -623,6 +643,14 @@ export function createIsClientPointInLassoSelection(fnCtx: createIsClientPointIn
         const effectiveImgIds =
           selectedImageIds.length > 0 ? selectedImageIds : selectedImageId ? [selectedImageId] : [];
         if (selectedStrokeIds.length + effectiveImgIds.length + selectedLassoTextIds.length >= 2) {
+          return true;
+        }
+        // Small/compact selected bodies (<= 130px): anywhere inside the contour is directly draggable (filled or unfilled)
+        if (
+          Math.max(selBounds.hw * 2, selBounds.hh * 2) <= 130 &&
+          Math.abs(localX) <= selBounds.hw + 3 &&
+          Math.abs(localY) <= selBounds.hh + 3
+        ) {
           return true;
         }
         const selImgs = (activePage.images || []).filter((im) => effectiveImgIds.includes(im.id));
