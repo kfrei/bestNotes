@@ -6,6 +6,7 @@ import { autoTrimCanvasToVisibleBounds } from "../../utils/canvasImageTrim";
 import { encodeCanvasOptimizedDataUrl, isFreehandLoopClosed } from "../../utils/geometryAndAlgorithms";
 import { getCircuitComponentsWithTerminals } from "../../simulations";
 import type { NotePage, Notebook } from "../../types/note";
+import { writeSelectionToSystemClipboard } from "./copySelectionToSystemClipboard";
 
 export interface createHandleCopySelectedCtx {
   activePage: NotePage;
@@ -111,11 +112,25 @@ export function createHandleCopySelected(fnCtx: createHandleCopySelectedCtx) {
       wasCut: false,
     };
     hasExternalFocusSinceInternalCopyRef.current = false;
-    try {
-      void navigator.clipboard?.writeText?.('__EXPLAINBOARDS_INTERNAL__')?.catch(() => {});
-    } catch {
-      // ignore
-    }
+    const allCopiedTexts = selTxt
+      ? [selTxt, ...selTexts.filter((t) => t.id !== selTxt.id)]
+      : selTexts;
+    writeSelectionToSystemClipboard({
+      strokes: selStrokes,
+      images: selImgs,
+      texts: allCopiedTexts,
+      pageStrokes: activePage.strokes,
+      onPngByteLength: (len) => {
+        if (internalClipboardRef.current) {
+          internalClipboardRef.current.copiedPngByteLength = len;
+        }
+      },
+      onPlainTextCopied: (plain) => {
+        if (internalClipboardRef.current) {
+          internalClipboardRef.current.copiedPlainText = plain;
+        }
+      },
+    });
     showToast('📋 Αντιγράφηκε (Copy — Ctrl+C) στο πρόχειρο!');
   };
 
@@ -238,11 +253,25 @@ export function createHandleCutSelected(fnCtx: createHandleCutSelectedCtx) {
       wasCut: true,
     };
     hasExternalFocusSinceInternalCopyRef.current = false;
-    try {
-      void navigator.clipboard?.writeText?.('__EXPLAINBOARDS_INTERNAL__')?.catch(() => {});
-    } catch {
-      // ignore
-    }
+    const allCutTexts = selTxt
+      ? [selTxt, ...selTexts.filter((t) => t.id !== selTxt.id)]
+      : selTexts;
+    writeSelectionToSystemClipboard({
+      strokes: selStrokes,
+      images: selImgs,
+      texts: allCutTexts,
+      pageStrokes: activePage.strokes,
+      onPngByteLength: (len) => {
+        if (internalClipboardRef.current) {
+          internalClipboardRef.current.copiedPngByteLength = len;
+        }
+      },
+      onPlainTextCopied: (plain) => {
+        if (internalClipboardRef.current) {
+          internalClipboardRef.current.copiedPlainText = plain;
+        }
+      },
+    });
     const targetStrokeIdSet = new Set(selStrokes.map((s) => s.id));
     const targetImgIdSet = new Set(selImgs.map((im) => im.id));
     const targetTextIdSet = new Set(selTexts.map((t) => t.id));
@@ -659,6 +688,13 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
             try {
               const blob = await item.getType(imgType);
               if (blob && blob.size > 0) {
+                if (
+                  imgType === 'image/png' &&
+                  internalClipboardRef.current?.copiedPngByteLength &&
+                  blob.size === internalClipboardRef.current.copiedPngByteLength
+                ) {
+                  if (pasteFromInternalClipboard()) return;
+                }
                 const reader = new FileReader();
                 reader.onload = () => {
                   if (typeof reader.result === 'string') {
@@ -711,7 +747,11 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
             try {
               const txtBlob = await item.getType('text/plain');
               const txt = (await txtBlob.text()).trim();
-              if (txt === '__EXPLAINBOARDS_INTERNAL__') {
+              if (
+                txt === '__EXPLAINBOARDS_INTERNAL__' ||
+                (internalClipboardRef.current?.copiedPlainText &&
+                  txt === internalClipboardRef.current.copiedPlainText)
+              ) {
                 if (pasteFromInternalClipboard()) return;
                 continue;
               }

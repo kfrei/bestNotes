@@ -2225,17 +2225,32 @@ export function runAppEffect_20(fnCtx: Record<string, any> & {
       {
         const cdPeek = e.clipboardData;
         const peekPlain = (cdPeek?.getData('text/plain') || '').trim();
+        const ownPngLen = internalClipboardRef.current?.copiedPngByteLength;
+        const ownPlain = internalClipboardRef.current?.copiedPlainText;
         let hasExternalPayload = Boolean(
-          (cdPeek?.files && cdPeek.files.length > 0) ||
-            (cdPeek?.getData('text/uri-list') || '').trim() ||
+          (cdPeek?.getData('text/uri-list') || '').trim() ||
             /<img[^>]+src=/i.test(cdPeek?.getData('text/html') || '') ||
-            (peekPlain && peekPlain !== '__EXPLAINBOARDS_INTERNAL__')
+            (peekPlain &&
+              peekPlain !== '__EXPLAINBOARDS_INTERNAL__' &&
+              (!ownPlain || peekPlain !== ownPlain))
         );
+        if (!hasExternalPayload && cdPeek?.files && cdPeek.files.length > 0) {
+          for (let i = 0; i < cdPeek.files.length; i++) {
+            const f = cdPeek.files[i];
+            if (!(ownPngLen && f.type === 'image/png' && f.size === ownPngLen)) {
+              hasExternalPayload = true;
+              break;
+            }
+          }
+        }
         if (!hasExternalPayload && cdPeek?.items) {
           for (let i = 0; i < cdPeek.items.length; i++) {
             if (cdPeek.items[i].type.startsWith('image/')) {
-              hasExternalPayload = true;
-              break;
+              const f = cdPeek.items[i].getAsFile();
+              if (!(ownPngLen && cdPeek.items[i].type === 'image/png' && f && f.size === ownPngLen)) {
+                hasExternalPayload = true;
+                break;
+              }
             }
           }
         }
@@ -2266,6 +2281,14 @@ export function runAppEffect_20(fnCtx: Record<string, any> & {
             e.preventDefault();
             lastPasteHandledAtRef.current = performance.now();
             cleanupBgSink();
+            if (
+              item.type === 'image/png' &&
+              internalClipboardRef.current?.copiedPngByteLength &&
+              file.size === internalClipboardRef.current.copiedPngByteLength &&
+              pasteFromInternalClipboard()
+            ) {
+              return;
+            }
             const reader = new FileReader();
             reader.onload = () => {
               if (typeof reader.result === 'string') {
