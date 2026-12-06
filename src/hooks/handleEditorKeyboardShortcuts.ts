@@ -166,9 +166,14 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
       }
 
       const target = e.target as HTMLElement | null;
+      const isTextInput =
+        target?.tagName === 'INPUT' &&
+        !['checkbox', 'radio', 'range', 'button', 'submit', 'reset', 'color'].includes(
+          ((target as HTMLInputElement).type || '').toLowerCase()
+        );
       if (
         target &&
-        (target.tagName === 'INPUT' ||
+        (isTextInput ||
           (target.tagName === 'TEXTAREA' && (!target.closest('[data-text-id]') || editingTextId !== null)) ||
           target.tagName === 'SELECT' ||
           target.isContentEditable ||
@@ -623,14 +628,14 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
             : selectedSpringGraphKey
             ? [selectedSpringGraphKey]
             : [];
-        if (
-          selSpringForDel.length > 0 &&
-          selectedStrokeIds.length === 0 &&
-          selectedImageIds.length === 0 &&
-          !selectedImageId &&
-          selectedLassoTextIds.length === 0 &&
-          !selectedTextId
-        ) {
+        const hasOtherCanvasSel =
+          selectedStrokeIds.length > 0 ||
+          selectedImageIds.length > 0 ||
+          Boolean(selectedImageId) ||
+          selectedLassoTextIds.length > 0 ||
+          Boolean(selectedTextId);
+
+        if (selSpringForDel.length > 0) {
           e.preventDefault();
           const targetSimId = activePage.activeSpringSimId || activePage.springSims?.[0]?.id;
           if (targetSimId) {
@@ -647,18 +652,15 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
             }), true);
           }
           setSelectedSpringGraphKeys?.([]);
-          return;
+          if (!hasOtherCanvasSel && (!Array.isArray(selectedGravityGraphKeys) || selectedGravityGraphKeys.length === 0)) {
+            return;
+          }
         }
         if (
           Array.isArray(selectedGravityGraphKeys) &&
           selectedGravityGraphKeys.length > 0 &&
           gravityConfigRef?.current &&
-          setGravityConfig &&
-          selectedStrokeIds.length === 0 &&
-          selectedImageIds.length === 0 &&
-          !selectedImageId &&
-          selectedLassoTextIds.length === 0 &&
-          !selectedTextId
+          setGravityConfig
         ) {
           e.preventDefault();
           const nextGraphs = { ...gravityConfigRef.current.graphs };
@@ -669,7 +671,9 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
           setGravityConfig((c: any) => ({ ...c, graphs: nextGraphs }));
           setSelectedGravityGraphKeys?.([]);
           renderStaticSceneRef.current?.();
-          return;
+          if (!hasOtherCanvasSel) {
+            return;
+          }
         }
         const effectiveImgIds =
           selectedImageIds.length > 0 ? selectedImageIds : selectedImageId ? [selectedImageId] : [];
