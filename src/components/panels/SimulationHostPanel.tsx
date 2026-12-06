@@ -1461,7 +1461,8 @@ export const SimulationHostPanel: React.FC<{ ctx: SimulationHostPanelCtx }> = ({
                                     <div className="flex items-center gap-2">
                                       {(activeSpring.graphs.xt.visible ||
                                         activeSpring.graphs.vt.visible ||
-                                        activeSpring.graphs.at.visible) && (
+                                        activeSpring.graphs.at.visible ||
+                                        activeSpring.graphs.ku?.visible) && (
                                         <button
                                           type="button"
                                           onClick={() => {
@@ -1477,16 +1478,21 @@ export const SimulationHostPanel: React.FC<{ ctx: SimulationHostPanelCtx }> = ({
                                       )}
                                       {(activeSpring.graphs.xt.customMoved ||
                                         activeSpring.graphs.vt.customMoved ||
-                                        activeSpring.graphs.at.customMoved) && (
+                                        activeSpring.graphs.at.customMoved ||
+                                        activeSpring.graphs.ku?.customMoved) && (
                                         <button
                                           type="button"
                                           onClick={() => {
                                             updateActiveSpringSimConfig((sim: any) => ({
                                               ...sim,
                                               graphs: {
+                                                ...sim.graphs,
                                                 xt: { ...sim.graphs.xt, customMoved: false },
                                                 vt: { ...sim.graphs.vt, customMoved: false },
                                                 at: { ...sim.graphs.at, customMoved: false },
+                                                ...(sim.graphs.ku
+                                                  ? { ku: { ...sim.graphs.ku, customMoved: false } }
+                                                  : {}),
                                               },
                                             }));
                                           }}
@@ -1548,6 +1554,32 @@ export const SimulationHostPanel: React.FC<{ ctx: SimulationHostPanelCtx }> = ({
                                         }}
                                         icon={<span className="w-2.5 h-2.5 rounded-full bg-[#059669] inline-block" />}
                                         label="Επιτάχυνση – Χρόνος α(t)"
+                                        className="w-full"
+                                      />
+                                    </div>
+
+                                    <div className="pt-1.5">
+                                      <WarmStudioToggle
+                                        checked={Boolean(activeSpring.graphs.ku?.visible)}
+                                        onChange={(checked) => {
+                                          updateActiveSpringSimConfig((sim: any) => ({
+                                            ...sim,
+                                            graphs: {
+                                              ...sim.graphs,
+                                              ku: {
+                                                ...(sim.graphs.ku || { visible: false, customMoved: false }),
+                                                visible: checked,
+                                              },
+                                            },
+                                          }));
+                                        }}
+                                        icon={
+                                          <span className="inline-flex items-center gap-0.5">
+                                            <span className="w-2 h-2 rounded-full bg-[#2563eb] inline-block" />
+                                            <span className="w-2 h-2 rounded-full bg-[#059669] inline-block" />
+                                          </span>
+                                        }
+                                        label="Ενέργεια – Χρόνος K, U(t)"
                                         className="w-full"
                                       />
                                     </div>

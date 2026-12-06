@@ -24,7 +24,7 @@ export interface EditorKeyboardShortcutsContext {
   setSelectedImageIds: React.Dispatch<React.SetStateAction<string[]>>;
   setSelectedLassoTextIds: React.Dispatch<React.SetStateAction<string[]>>;
   heatSim: any;
-  selectedSpringGraphKey: 'xt' | 'vt' | 'at' | 'hooke' | null;
+  selectedSpringGraphKey: 'xt' | 'vt' | 'at' | 'ku' | 'hooke' | null;
   handleCloseCurrentTab: () => void;
   [key: string]: any;
 }
@@ -536,7 +536,7 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
         }
 
         // Selected Spring / Hooke Graph Boxes micro-nudge (supports multi-select!)
-        const selSpringKeys: ('xt' | 'vt' | 'at' | 'hooke')[] =
+        const selSpringKeys: ('xt' | 'vt' | 'at' | 'ku' | 'hooke')[] =
           Array.isArray(selectedSpringGraphKeys) && selectedSpringGraphKeys.length > 0
             ? selectedSpringGraphKeys
             : selectedSpringGraphKey
@@ -617,7 +617,7 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
           renderStaticSceneRef.current?.();
           return;
         }
-        const selSpringForDel: ('xt' | 'vt' | 'at' | 'hooke')[] =
+        const selSpringForDel: ('xt' | 'vt' | 'at' | 'ku' | 'hooke')[] =
           Array.isArray(selectedSpringGraphKeys) && selectedSpringGraphKeys.length > 0
             ? selectedSpringGraphKeys
             : selectedSpringGraphKey

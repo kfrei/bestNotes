@@ -1675,11 +1675,11 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
           if (gb.key === 'hooke' && activeTool !== 'lasso') {
             continue;
           }
-          const curSelectedKeys: ('xt' | 'vt' | 'at' | 'hooke')[] = Array.isArray(selectedSpringGraphKeys)
+          const curSelectedKeys: ('xt' | 'vt' | 'at' | 'ku' | 'hooke')[] = Array.isArray(selectedSpringGraphKeys)
             ? selectedSpringGraphKeys
             : [];
           const isPartOfMultiSelection = curSelectedKeys.includes(gb.key);
-          const keysToDrag: ('xt' | 'vt' | 'at' | 'hooke')[] = isPartOfMultiSelection
+          const keysToDrag: ('xt' | 'vt' | 'at' | 'ku' | 'hooke')[] = isPartOfMultiSelection
             ? curSelectedKeys
             : [gb.key];
           if (!isPartOfMultiSelection) {
@@ -1706,7 +1706,7 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
               };
             })
             .filter(Boolean) as {
-            graphKey: 'xt' | 'vt' | 'at' | 'hooke';
+            graphKey: 'xt' | 'vt' | 'at' | 'ku' | 'hooke';
             origBoxX: number;
             origBoxY: number;
             halfAxisH?: number;

@@ -1481,20 +1481,36 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
           return { ...sim, graphs: nextGraphs };
         }, false);
       } else {
+        const isEnergy = dragR.graphKey === 'ku';
         const minHalfH = dragR.graphKey === 'hooke' ? 35 : 24;
-        const nextHalfH = Math.round(
-          Math.max(minHalfH, Math.min(180, Math.abs(latestPt.y - dragR.axisMidY)))
-        );
+        const rawHalfH = isEnergy
+          ? (dragR.axisMidY - latestPt.y) / 2
+          : Math.abs(latestPt.y - dragR.axisMidY);
+        const nextHalfH = Math.round(Math.max(minHalfH, Math.min(180, rawHalfH)));
+        const anchoredGy = isEnergy
+          ? Math.max(8, Math.round(dragR.axisMidY - 28 - nextHalfH * 2))
+          : null;
         updateActiveSpringSimConfig((sim: any) => {
           if (sim.id !== dragR.simId) return sim;
           const nextGraphs = { ...sim.graphs };
           for (const k of dragR.stackedKeys) {
-            nextGraphs[k] = { ...(nextGraphs[k] || { visible: true }), height: nextHalfH };
+            const prevCfg = nextGraphs[k] || { visible: true };
+            if (isEnergy && k === 'ku' && anchoredGy !== null) {
+              nextGraphs[k] = {
+                ...prevCfg,
+                height: nextHalfH,
+                x: prevCfg.customMoved && prevCfg.x !== undefined ? prevCfg.x : dragR.gx,
+                y: anchoredGy,
+                customMoved: true,
+              };
+            } else {
+              nextGraphs[k] = { ...prevCfg, height: nextHalfH };
+            }
           }
           return {
             ...sim,
             amplitudePx:
-              dragR.syncSpringAmp && dragR.graphKey !== 'hooke'
+              dragR.syncSpringAmp && dragR.graphKey !== 'hooke' && !isEnergy
                 ? nextHalfH
                 : sim.amplitudePx,
             graphs: nextGraphs,

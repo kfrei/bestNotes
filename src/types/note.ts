@@ -338,9 +338,12 @@ export interface SpringSimConfig {
     xt: SpringGraphBox; // Position - Time x(t) [Red #ef4444]
     vt: SpringGraphBox; // Velocity - Time v(t) [Green #10b981]
     at: SpringGraphBox; // Acceleration - Time a(t) [Purple #8b5cf6]
+    ku?: SpringGraphBox; // Energy - Time K, U(t) [Blue #2563eb & Emerald #059669]
     hooke?: SpringGraphBox; // Hooke's Law F_ελ - Δl [Blue #0284c7]
   };
 }
+
+export type SpringGraphKey = 'xt' | 'vt' | 'at' | 'ku' | 'hooke';
 
 export type ForceSimMode = 'analysis' | 'synthesis' | 'incline' | 'pendulum';
 

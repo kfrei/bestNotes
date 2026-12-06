@@ -621,7 +621,7 @@ export function createFinalizeLassoSelection(ctx: createFinalizeLassoSelectionCt
       );
     };
 
-    const matchedSpringGraphKeys: ('xt' | 'vt' | 'at' | 'hooke')[] = (
+    const matchedSpringGraphKeys: ('xt' | 'vt' | 'at' | 'ku' | 'hooke')[] = (
       springOverlayHitRef.current?.graphBoxes || []
     )
       .filter((gb: any) => doesPolyHitRect(gb))

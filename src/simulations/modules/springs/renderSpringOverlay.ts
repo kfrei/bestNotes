@@ -765,11 +765,11 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
       //     - x - t [Red #ef4444] + Blue Dashed +A/-A lines aligned 1:1 with the spring's +A/-A lines!
       //     - u - t [Purple #9333ea] + Blue Dashed envelope lines
       //     - a - t [Green #16a34a, matching ΣF since ΣF = m·a] + Blue Dashed envelope lines
-      const visibleGraphKeys = (['xt', 'vt', 'at'] as const).filter(
+      const visibleGraphKeys = (['xt', 'vt', 'at', 'ku'] as const).filter(
         (k) => activeSpringSim.graphs[k]?.visible
       );
       const graphBoxesHit: {
-        key: 'xt' | 'vt' | 'at' | 'hooke';
+        key: 'xt' | 'vt' | 'at' | 'ku' | 'hooke';
         x: number;
         y: number;
         origX?: number;
@@ -780,7 +780,7 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
         closePt: { x: number; y: number; r: number };
       }[] = [];
       const graphResizeHandlesHit: {
-        key: 'xt' | 'vt' | 'at' | 'hooke';
+        key: 'xt' | 'vt' | 'at' | 'ku' | 'hooke';
         mode: 'width' | 'height' | 'scale';
         x: number;
         y: number;
@@ -814,15 +814,16 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
       let runningPrevBotY = 0;
       for (let gIdx = 0; gIdx < visibleGraphKeys.length; gIdx++) {
         const gKey = visibleGraphKeys[gIdx];
-        const gCfg = activeSpringSim.graphs[gKey];
+        const gCfg = activeSpringSim.graphs[gKey] || { visible: true, customMoved: false };
+        const isEnergyGraph = gKey === 'ku';
         const defaultGraphW = Math.min(448, Math.max(260, w - baseDefaultX - 14));
         const gW = gCfg.width || defaultGraphW;
 
-        // All 3 diagrams (x-t, u-t, a-t) share the exact same vertical height (A) by default and follow +A / -A!
+        // All 4 diagrams (x-t, u-t, a-t, K/U-t) share the exact same vertical span by default!
         const envHalfH = gCfg.height || A;
 
         const topPad = 28;
-        const botPad = 24;
+        const botPad = isEnergyGraph ? 20 : 24;
         const halfAxisH = envHalfH + topPad;
 
         const defaultX = baseDefaultX;
@@ -846,9 +847,9 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
 
         const axisLeftX = gx + 18;
         const axisRightX = gx + gW - 14;
-        const axisMidY = gy + halfAxisH;
-        const axisTopY = axisMidY - envHalfH - topPad;
-        const axisBotY = axisMidY + envHalfH + botPad;
+        const axisTopY = gy;
+        const axisMidY = isEnergyGraph ? gy + topPad + envHalfH * 2 : gy + halfAxisH;
+        const axisBotY = isEnergyGraph ? axisMidY + botPad : axisMidY + envHalfH + botPad;
 
         const meta =
           gKey === 'xt'
@@ -860,6 +861,11 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
             ? {
                 yLabel: 'u',
                 curveColor: '#9333ea',
+              }
+            : gKey === 'ku'
+            ? {
+                yLabel: 'E',
+                curveColor: '#2563eb',
               }
             : {
                 yLabel: 'a',
@@ -955,9 +961,11 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
           ctx.restore();
         }
 
-        // 1. Upper & Lower Blue Dashed Envelope Lines (#2563eb) on all 3 diagrams + Small Up-Down Height Resize Arrows (↕)
-        const yEnvTop = axisMidY - envHalfH;
-        const yEnvBot = axisMidY + envHalfH;
+        // 1. Upper & Lower Blue Dashed Envelope Lines (#2563eb) + Small Up-Down Height Resize Arrows (↕)
+        //    For K, U(t) (1st quadrant E >= 0): only the upper dashed total energy ceiling E = K + U!
+        const yEnvTop = isEnergyGraph ? gy + topPad : axisMidY - envHalfH;
+        const yEnvBot = isEnergyGraph ? axisMidY : axisMidY + envHalfH;
+        const energySpanH = envHalfH * 2;
         ctx.save();
         ctx.strokeStyle = '#2563eb';
         ctx.lineWidth = 2.3;
@@ -966,11 +974,13 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
         ctx.beginPath();
         ctx.moveTo(axisLeftX, yEnvTop);
         ctx.lineTo(axisRightX - 16, yEnvTop);
-        ctx.moveTo(axisLeftX, yEnvBot);
-        ctx.lineTo(axisRightX - 16, yEnvBot);
+        if (!isEnergyGraph) {
+          ctx.moveTo(axisLeftX, yEnvBot);
+          ctx.lineTo(axisRightX - 16, yEnvBot);
+        }
         ctx.stroke();
 
-        // Draw small up-down double arrow (↕) at the right end of the upper & lower blue dashed lines to resize height
+        // Draw small up-down double arrow (↕) at the right end of the envelope line(s) to resize height
         const isResizingThisHeight =
           draggingSpringGraphResizeRef.current?.mode === 'height' &&
           draggingSpringGraphResizeRef.current.stackedKeys.includes(gKey);
@@ -978,7 +988,8 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
         ctx.strokeStyle = isResizingThisHeight ? '#1d4ed8' : '#2563eb';
         ctx.lineWidth = 1.9;
         ctx.lineJoin = 'round';
-        for (const envY of [yEnvTop, yEnvBot]) {
+        const envResizeYs = isEnergyGraph ? [yEnvTop] : [yEnvTop, yEnvBot];
+        for (const envY of envResizeYs) {
           const rhX = axisRightX - 8;
           const rhY = envY;
           const hLen = 7;
@@ -1074,16 +1085,36 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
         ctx.lineTo(axisRightX - 8, axisMidY + 5.5);
         ctx.stroke();
 
-        // Bold italic textbook axis labels: 'x', 'u', 'a' at top-left of vertical arrow, 't' above right arrow
+        // Bold italic textbook axis labels: 'x', 'u', 'a', 'E' at top-left of vertical arrow, 't' above right arrow
         ctx.font = 'italic bold 17px Georgia, "Times New Roman", serif';
         ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
         ctx.fillText(meta.yLabel, axisLeftX - 8, axisTopY + 6);
         ctx.textAlign = 'center';
         ctx.fillText('t', axisRightX - 2, axisMidY - 14);
+
+        if (isEnergyGraph) {
+          // Compact K (blue) & U (emerald) legend neatly above the dashed E ceiling
+          const legY = axisTopY + 12;
+          const legRightX = axisRightX - 36;
+          ctx.font = '700 11px system-ui, -apple-system, sans-serif';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#2563eb';
+          ctx.beginPath();
+          ctx.arc(legRightX - 48, legY, 3.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillText('K', legRightX - 41, legY + 0.5);
+
+          ctx.fillStyle = '#059669';
+          ctx.beginPath();
+          ctx.arc(legRightX - 16, legY, 3.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillText('U', legRightX - 9, legY + 0.5);
+        }
         ctx.restore();
 
-        // 3. Sine / Cosine Wave Curve (Red #ef4444 for x-t, Green #16a34a for u-t, Purple #9333ea for a-t)
+        // 3. Wave / Energy Curves
         const waveSpanW = axisRightX - axisLeftX - 20;
         const timeWindowSec = 4.6; // ~2 periods on the horizontal t-axis
         const evalWaveNorm = (theta: number): number => {
@@ -1092,15 +1123,98 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
           return -Math.sin(theta);
         };
 
+        const numSamples = 150;
+        const isActivelyScrubbingPos =
+          draggingSpringMassRef.current?.simId === activeSpringSim.id;
+
+        if (isEnergyGraph) {
+          // Exact SHM Energies: U(t) = E·sin²(ωt + φ₀) [emerald], K(t) = E·cos²(ωt + φ₀) [blue]
+          const drawEnergyCurve = (
+            evalFn: (theta: number) => number,
+            color: string
+          ) => {
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2.6;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            if (!isSpringSimulating || springElapsedSec <= 0.005) {
+              if (isActivelyScrubbingPos) {
+                ctx.save();
+                ctx.globalAlpha = 0.32;
+                ctx.beginPath();
+                for (let i = 0; i <= numSamples; i++) {
+                  const u = i / numSamples;
+                  const tau = u * timeWindowSec;
+                  const theta = omega * tau + phi0;
+                  const wx = axisLeftX + u * waveSpanW;
+                  const wy = axisMidY - evalFn(theta) * energySpanH;
+                  if (i === 0) ctx.moveTo(wx, wy);
+                  else ctx.lineTo(wx, wy);
+                }
+                ctx.stroke();
+                ctx.restore();
+              }
+              const startY = axisMidY - evalFn(phi0) * energySpanH;
+              ctx.fillStyle = color;
+              ctx.beginPath();
+              ctx.arc(axisLeftX, startY, 4.8, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              const tStart =
+                springElapsedSec > timeWindowSec ? springElapsedSec - timeWindowSec : 0;
+              const tEnd = springElapsedSec;
+              const activeFraction = Math.min(1, springElapsedSec / timeWindowSec);
+              const activeSamples = Math.max(2, Math.round(numSamples * activeFraction));
+              let tipX = axisLeftX;
+              let tipY = axisMidY;
+
+              ctx.beginPath();
+              for (let i = 0; i <= activeSamples; i++) {
+                const frac = i / activeSamples;
+                const tau = tStart + frac * (tEnd - tStart);
+                const theta = omega * tau + phi0;
+                const wx = axisLeftX + frac * activeFraction * waveSpanW;
+                const wy = axisMidY - evalFn(theta) * energySpanH;
+                if (i === 0) ctx.moveTo(wx, wy);
+                else ctx.lineTo(wx, wy);
+                if (i === activeSamples) {
+                  tipX = wx;
+                  tipY = wy;
+                }
+              }
+              ctx.stroke();
+
+              ctx.globalAlpha = 0.25;
+              ctx.fillStyle = color;
+              ctx.beginPath();
+              ctx.arc(tipX, tipY, 8.2, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.globalAlpha = 1;
+              ctx.beginPath();
+              ctx.arc(tipX, tipY, 4.8, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
+          };
+
+          // Draw U first, then K on top so both remain crisp
+          drawEnergyCurve((th) => {
+            const s = Math.sin(th);
+            return s * s;
+          }, '#059669');
+          drawEnergyCurve((th) => {
+            const c = Math.cos(th);
+            return c * c;
+          }, '#2563eb');
+        } else {
         ctx.save();
         ctx.strokeStyle = meta.curveColor;
         ctx.lineWidth = 2.8;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
 
-        const numSamples = 150;
-        const isActivelyScrubbingPos =
-          draggingSpringMassRef.current?.simId === activeSpringSim.id;
         if (!isSpringSimulating || springElapsedSec <= 0.005) {
           // When actively dragging the left position pointer (or mass block) while stopped, show faint shifted wave preview + live starting dot!
           if (isActivelyScrubbingPos) {
@@ -1195,6 +1309,7 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
         }
 
         ctx.restore();
+        }
         ctx.restore();
       }
 

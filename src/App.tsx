@@ -1269,19 +1269,19 @@ export default function App() {
     currentDisplacementPx: number;
   } | null>(null);
   const [selectedSpringGraphKeys, setSelectedSpringGraphKeys] = useState<
-    ('xt' | 'vt' | 'at' | 'hooke')[]
+    ('xt' | 'vt' | 'at' | 'ku' | 'hooke')[]
   >([]);
-  const selectedSpringGraphKey: 'xt' | 'vt' | 'at' | 'hooke' | null =
+  const selectedSpringGraphKey: 'xt' | 'vt' | 'at' | 'ku' | 'hooke' | null =
     selectedSpringGraphKeys[0] ?? null;
   const setSelectedSpringGraphKey = useCallback(
-    (k: 'xt' | 'vt' | 'at' | 'hooke' | null) => {
+    (k: 'xt' | 'vt' | 'at' | 'ku' | 'hooke' | null) => {
       setSelectedSpringGraphKeys(k ? [k] : []);
     },
     []
   );
   const draggingSpringGraphRef = useRef<{
     simId: string;
-    graphKey: 'xt' | 'vt' | 'at' | 'hooke';
+    graphKey: 'xt' | 'vt' | 'at' | 'ku' | 'hooke';
     startX: number;
     startY: number;
     origBoxX: number;
@@ -1290,7 +1290,7 @@ export default function App() {
     halfAxisH?: number;
     snappedToEqY?: number | null;
     multiItems?: {
-      graphKey: 'xt' | 'vt' | 'at' | 'hooke';
+      graphKey: 'xt' | 'vt' | 'at' | 'ku' | 'hooke';
       origBoxX: number;
       origBoxY: number;
       halfAxisH?: number;
@@ -1298,12 +1298,12 @@ export default function App() {
   } | null>(null);
   const draggingSpringGraphResizeRef = useRef<{
     simId: string;
-    graphKey: 'xt' | 'vt' | 'at' | 'hooke';
+    graphKey: 'xt' | 'vt' | 'at' | 'ku' | 'hooke';
     mode: 'width' | 'height' | 'scale';
     axisLeftX: number;
     axisMidY: number;
     gx: number;
-    stackedKeys: ('xt' | 'vt' | 'at' | 'hooke')[];
+    stackedKeys: ('xt' | 'vt' | 'at' | 'ku' | 'hooke')[];
     syncSpringAmp: boolean;
   } | null>(null);
   const springOverlayHitRef = useRef<{
@@ -1320,7 +1320,7 @@ export default function App() {
     stopBtnBox?: { x1: number; y1: number; x2: number; y2: number };
     ampHandles: { x: number; y: number }[];
     graphResizeHandles: {
-      key: 'xt' | 'vt' | 'at' | 'hooke';
+      key: 'xt' | 'vt' | 'at' | 'ku' | 'hooke';
       mode: 'width' | 'height' | 'scale';
       x: number;
       y: number;
@@ -1330,7 +1330,7 @@ export default function App() {
       customMoved: boolean;
     }[];
     graphBoxes: {
-      key: 'xt' | 'vt' | 'at' | 'hooke';
+      key: 'xt' | 'vt' | 'at' | 'ku' | 'hooke';
       x: number;
       y: number;
       width: number;
