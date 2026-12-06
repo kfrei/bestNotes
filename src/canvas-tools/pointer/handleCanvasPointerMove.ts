@@ -1583,11 +1583,27 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
           rz.graphKey === 'ku' ||
           (originMode === 'bottom-left' && (rz.graphKey === 'xt' || rz.graphKey === 'yt'));
         const rawHalf = isPosOnly
-          ? Math.abs(rz.axisRefY - latestPt.y) / 2
+          ? (rz.axisRefY - latestPt.y) / 2
           : Math.abs(latestPt.y - rz.axisRefY);
         const nextH = Math.round(Math.max(26, Math.min(140, rawHalf)));
+        const TOP_PAD = 26;
+        const anchoredGy = Math.max(
+          8,
+          Math.round(isPosOnly ? rz.axisRefY - TOP_PAD - nextH * 2 : rz.axisRefY - TOP_PAD - nextH)
+        );
         for (const k of rz.stackedKeys) {
-          nextGraphs[k] = { ...(nextGraphs[k] || { visible: true }), height: nextH };
+          const prevCfg = nextGraphs[k] || { visible: true };
+          if (k === rz.graphKey) {
+            nextGraphs[k] = {
+              ...prevCfg,
+              height: nextH,
+              x: prevCfg.customMoved && prevCfg.x !== undefined ? prevCfg.x : rz.gx,
+              y: anchoredGy,
+              customMoved: true,
+            };
+          } else {
+            nextGraphs[k] = { ...prevCfg, height: nextH };
+          }
         }
       }
       gravityConfigRef.current = { ...gravityConfigRef.current, graphs: nextGraphs };
