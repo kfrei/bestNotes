@@ -163,7 +163,7 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
         aria-label="Φόρτωση πρόσφατων σημειώσεων"
         className="select-none pointer-events-none"
       >
-        <div className="inline-flex items-center gap-1.5 mb-3 h-[18px]">
+        <div className="inline-flex items-center gap-3 mb-3 h-[22px]">
           <ChevronDown
             className={`w-3.5 h-3.5 text-slate-400 ${isCollapsed ? '-rotate-90' : 'rotate-0'}`}
           />
@@ -218,11 +218,11 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
 
   return (
     <div ref={containerRef} className="bn-recent-fade-in">
-      <div className="inline-flex items-center gap-2 h-[18px]">
+      <div className="inline-flex items-center gap-3 h-[22px]">
         <button
           type="button"
           onClick={toggleCollapsed}
-          className="group/hdr inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 hover:text-[#1b2a4a] transition cursor-pointer select-none focus:outline-none"
+          className="group/hdr inline-flex items-center gap-1.5 py-1 -my-1 pr-1 text-[11px] font-bold uppercase tracking-wider text-slate-500 hover:text-[#1b2a4a] transition cursor-pointer select-none focus:outline-none touch-manipulation"
           title={isCollapsed ? 'Άνοιγμα «Πρόσφατα Ανοιγμένα»' : 'Σύμπτυξη «Πρόσφατα Ανοιγμένα»'}
           aria-expanded={!isCollapsed}
         >
@@ -236,18 +236,27 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
         {!isCollapsed && (
           <button
             type="button"
-            onClick={toggleRecentViewMode}
-            className="p-0.5 rounded text-slate-400 hover:text-[#234978] transition cursor-pointer focus:outline-none"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleRecentViewMode();
+            }}
+            className="inline-flex items-center justify-center min-w-[32px] min-h-[28px] px-1.5 py-1 -my-1.5 rounded-lg text-slate-500 hover:text-[#234978] hover:bg-slate-200/70 active:bg-slate-300/60 transition cursor-pointer focus:outline-none touch-manipulation"
             title={
               recentViewMode === 'cards'
                 ? 'Πάτα για εναλλαγή σε οριζόντιες κάρτες'
                 : 'Πάτα για εναλλαγή σε κάθετες μικρογραφίες'
             }
+            aria-label={
+              recentViewMode === 'cards'
+                ? 'Εναλλαγή σε οριζόντιες κάρτες'
+                : 'Εναλλαγή σε μεγάλες κάρτες'
+            }
           >
             {recentViewMode === 'cards' ? (
-              <LayoutList className="w-3.5 h-3.5" />
+              <LayoutList className="w-4 h-4" />
             ) : (
-              <LayoutGrid className="w-3.5 h-3.5" />
+              <LayoutGrid className="w-4 h-4" />
             )}
           </button>
         )}
