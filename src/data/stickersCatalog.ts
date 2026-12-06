@@ -1305,7 +1305,7 @@ export const CURATED_STICKERS_CATALOG: StickerCatalogItem[] = [
   // =========================================================================
   {
     id: 'sk-dynamometer-unloaded-0n',
-    iconifyId: 'sketch-png:/mind_maps/premium_pdf/sketch_dynamometer_unloaded_0n.webp:#1d4ed8',
+    iconifyId: 'sketch-png:/mind_maps/premium_pdf/sketch_dynamometer_unloaded_0n.webp?v=2:#1d4ed8',
     title: 'Δυναμόμετρο Χωρίς Βάρος (0 N)',
     category: 'Μονόχρωμα Σκίτσα',
     colorStyle: 'monochrome',
@@ -1326,7 +1326,7 @@ export const CURATED_STICKERS_CATALOG: StickerCatalogItem[] = [
   },
   {
     id: 'sk-dynamometer-loaded-elongated-3n',
-    iconifyId: 'sketch-png:/mind_maps/premium_pdf/sketch_dynamometer_loaded_elongated_3n.webp:#1d4ed8',
+    iconifyId: 'sketch-png:/mind_maps/premium_pdf/sketch_dynamometer_loaded_elongated_3n.webp?v=2:#1d4ed8',
     title: 'Δυναμόμετρο με Βάρος & Επιμήκυνση (3 N)',
     category: 'Μονόχρωμα Σκίτσα',
     colorStyle: 'monochrome',
@@ -1349,7 +1349,7 @@ export const CURATED_STICKERS_CATALOG: StickerCatalogItem[] = [
   },
   {
     id: 'sk-coin-1-euro',
-    iconifyId: 'sketch-png:/mind_maps/premium_pdf/sketch_coin_1_euro.webp:#1d4ed8',
+    iconifyId: 'sketch-png:/mind_maps/premium_pdf/sketch_coin_1_euro.webp?v=2:#1d4ed8',
     title: 'Κέρμα 1 Ευρώ (1 €)',
     category: 'Μονόχρωμα Σκίτσα',
     colorStyle: 'monochrome',
@@ -1371,7 +1371,7 @@ export const CURATED_STICKERS_CATALOG: StickerCatalogItem[] = [
   },
   {
     id: 'sk-coin-2-euro',
-    iconifyId: 'sketch-png:/mind_maps/premium_pdf/sketch_coin_2_euro.webp:#1d4ed8',
+    iconifyId: 'sketch-png:/mind_maps/premium_pdf/sketch_coin_2_euro.webp?v=2:#1d4ed8',
     title: 'Κέρμα 2 Ευρώ (2 €)',
     category: 'Μονόχρωμα Σκίτσα',
     colorStyle: 'monochrome',
