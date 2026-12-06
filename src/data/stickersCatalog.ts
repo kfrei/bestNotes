@@ -1387,7 +1387,7 @@ export const CURATED_STICKERS_CATALOG: StickerCatalogItem[] = [
   },
   {
     id: 'sk-dynamometer-two-weights-1n',
-    iconifyId: 'sketch-png:/mind_maps/premium_pdf/sketch_dynamometer_two_weights_1n.webp:#1d4ed8',
+    iconifyId: 'sketch-png:/mind_maps/premium_pdf/sketch_dynamometer_two_weights_1n.webp?v=2:#1d4ed8',
     title: 'Δυναμόμετρο 5 N — 2 Βάρη σε Σειρά (1 N)',
     category: 'Μονόχρωμα Σκίτσα',
     colorStyle: 'monochrome',
