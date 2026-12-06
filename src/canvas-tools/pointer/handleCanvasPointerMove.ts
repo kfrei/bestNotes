@@ -10,6 +10,7 @@ import {
 import { applyAngleArmMoveToStrokes, computeSnappedAngleArmPosition, getAngleGeometry } from "../../utils/interactiveAngleTool";
 import { computeFreehandKeyNodeIndices, computeInclinedPlaneBlockPoints, convertOpenStrokeToBezierSplinePoints, deformStrokeAtKeyNode, distance, isScribbleEraseGesture, recognizeAndSnapShape, recomputeAutoSmoothHandles, reverseBezierPointsExact, snapMagneticLassoPoint, tryMatchShadowCornerOnBox, tryMatchSphereEquatorOnCircle, weldFreehandEndpointsSmoothly } from "../../utils/geometryAndAlgorithms";
 import { getWeightHomeSpringId, isHookeMultiSpringPage } from "../../features/livePdf/hookeLivePdfLock";
+import { isLocalPointOnRotateArc, selectionRotateHoverState } from "../hitTest/canvasHitTestHelpers";
 import type { Notebook } from "../../types/note";
 
 export interface createCanvasPointerMoveHandlerCtx {
@@ -198,6 +199,32 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
       }
     }
     if (!isDrawingRef.current) {
+      // Lightweight hover feedback for the Top-Right Rotation Arc & NE corner (redraws ONLY on enter/leave!)
+      if (selectedStrokeIds.length > 0 || selectedImageId || selectedImageIds.length > 0) {
+        const selB = getSelectionBounds();
+        let nextRotHover = false;
+        if (selB) {
+          const hPt = getCanvasPointFromNative(e.clientX, e.clientY, e.pressure);
+          const pad = 8;
+          const hw = selB.hw + pad;
+          const hh = selB.hh + pad;
+          const ang = selB.angle || 0;
+          const cosA = Math.cos(ang);
+          const sinA = Math.sin(ang);
+          const dx = hPt.x - selB.cx;
+          const dy = hPt.y - selB.cy;
+          const localX = dx * cosA + dy * sinA;
+          const localY = -dx * sinA + dy * cosA;
+          nextRotHover = isLocalPointOnRotateArc(localX, localY, hw, hh, 13);
+        }
+        if (nextRotHover !== selectionRotateHoverState.hovered) {
+          selectionRotateHoverState.hovered = nextRotHover;
+          renderStaticSceneRef.current();
+        }
+      } else if (selectionRotateHoverState.hovered) {
+        selectionRotateHoverState.hovered = false;
+        renderStaticSceneRef.current();
+      }
       if (activePage.heatSims && activePage.heatSims.length > 0) {
         const hoverPt = getCanvasPointFromNative(e.clientX, e.clientY, e.pressure);
         heatSim.handleHover(hoverPt.x, hoverPt.y);

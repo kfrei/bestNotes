@@ -9,6 +9,7 @@ import { drawPaperBackground } from "./drawPaperBackground";
 import { getCachedGravityEngine } from "../../simulations/modules/gravity/lazyGravityEngine";
 import { renderGravityGraphsOverlay } from "../../simulations/modules/gravity/gravityGraphsRenderer";
 import { computeHiddenHookeAnnotationIds, isHookeMultiSpringPage } from "../../features/livePdf/hookeLivePdfLock";
+import { selectionRotateHoverState } from "../hitTest/canvasHitTestHelpers";
 
 export interface RenderStaticSceneContext {
   activeNotebook: Notebook;
@@ -932,7 +933,9 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
           const degNorm = (Math.round((angle * 180) / Math.PI) % 360 + 360) % 360;
           const isCardinalSnap = degNorm === 0 || degNorm === 90 || degNorm === 180 || degNorm === 270;
           const isActivelyRotating = selectionTransformRef.current?.mode === 'rotate';
-          const badgeStrokeColor = isActivelyRotating && isCardinalSnap ? '#10b981' : '#64748b';
+          const isRotateHovered = selectionRotateHoverState.hovered;
+          const isRotateGreen = (isActivelyRotating && isCardinalSnap) || isRotateHovered;
+          const badgeStrokeColor = isRotateGreen ? '#10b981' : '#64748b';
 
           const rotArcR = 11.5;
           const rotStartAng = -0.64 * Math.PI;
@@ -955,7 +958,7 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
 
           // Thin curved rotation arc
           ctx.strokeStyle = badgeStrokeColor;
-          ctx.lineWidth = isActivelyRotating && isCardinalSnap ? 2.0 : 1.65;
+          ctx.lineWidth = isRotateGreen ? 2.0 : 1.65;
           ctx.beginPath();
           ctx.arc(hw, -hh, rotArcR, rotStartAng, rotEndAng, false);
           ctx.stroke();
@@ -1268,21 +1271,23 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
             }
           }
 
-          // 4 Corner Proportional Resize Handles (NW, NE, SE, SW — discreet smooth gray spheres!)
+          // 4 Corner Proportional Resize Handles (NW, NE, SE, SW — discreet smooth gray spheres; NE turns green on rotate-arc hover!)
           const cornerDotR = selBounds.hw < 30 || selBounds.hh < 30 ? 4.2 : 5.0;
+          const isNeRotateHover = selTextsList.length === 0 && selectionRotateHoverState.hovered;
           const localCorners = [
-            { x: -hw, y: -hh },
-            { x: hw, y: -hh },
-            { x: hw, y: hh },
-            { x: -hw, y: hh },
+            { x: -hw, y: -hh, isNE: false },
+            { x: hw, y: -hh, isNE: true },
+            { x: hw, y: hh, isNE: false },
+            { x: -hw, y: hh, isNE: false },
           ];
           ctx.setLineDash([]);
           for (const c of localCorners) {
-            ctx.fillStyle = '#64748b';
+            const highlightGreen = c.isNE && isNeRotateHover;
+            ctx.fillStyle = highlightGreen ? '#10b981' : '#64748b';
             ctx.strokeStyle = '#ffffff';
             ctx.lineWidth = 1.45;
             ctx.beginPath();
-            ctx.arc(c.x, c.y, cornerDotR, 0, Math.PI * 2);
+            ctx.arc(c.x, c.y, highlightGreen ? cornerDotR + 0.6 : cornerDotR, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
           }

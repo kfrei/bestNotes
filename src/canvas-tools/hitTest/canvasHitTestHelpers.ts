@@ -3,6 +3,28 @@ import { ImageObject, NotePage, StrokeObject } from "../../types/note";
 import { computeFreehandKeyNodeIndices, computeResistorOrSpringPoints, distance, ensureWaveBezierPoints, get3DShapeSubPaths, getCubicSegmentControlPoints } from "../../utils/geometryAndAlgorithms";
 import type { Notebook } from "../../types/note";
 
+export const selectionRotateHoverState = { hovered: false };
+
+export function isLocalPointOnRotateArc(
+  localX: number,
+  localY: number,
+  hw: number,
+  hh: number,
+  tipPad = 13
+): boolean {
+  const distFromNE = Math.hypot(localX - hw, localY + hh);
+  const angFromNE = Math.atan2(localY + hh, localX - hw);
+  const rotTipX = hw + 11.5 * Math.cos(0.14 * Math.PI);
+  const rotTipY = -hh + 11.5 * Math.sin(0.14 * Math.PI);
+  return (
+    (distFromNE >= 5.5 &&
+      distFromNE <= 28 &&
+      angFromNE >= -0.92 * Math.PI &&
+      angFromNE <= 0.38 * Math.PI) ||
+    Math.hypot(localX - rotTipX, localY - rotTipY) <= tipPad
+  );
+}
+
 export interface createIsPointNearStrokeCtx {
   getStrokeBounds: (stroke: StrokeObject) => { minX: number; minY: number; maxX: number; maxY: number };
   [key: string]: any;
@@ -622,17 +644,7 @@ export function createIsClientPointInLassoSelection(fnCtx: createIsClientPointIn
       const sinA = Math.sin(angle);
       const localX = dx * cosA + dy * sinA;
       const localY = -dx * sinA + dy * cosA;
-      const distFromNE = Math.hypot(localX - hw, localY + hh);
-      const angFromNE = Math.atan2(localY + hh, localX - hw);
-      const rotTipX = hw + 11.5 * Math.cos(0.14 * Math.PI);
-      const rotTipY = -hh + 11.5 * Math.sin(0.14 * Math.PI);
-      if (
-        (distFromNE >= 5.5 &&
-          distFromNE <= 28 &&
-          angFromNE >= -0.92 * Math.PI &&
-          angFromNE <= 0.38 * Math.PI) ||
-        Math.hypot(localX - rotTipX, localY - rotTipY) <= 14
-      ) {
+      if (isLocalPointOnRotateArc(localX, localY, hw, hh, 14)) {
         return true;
       }
       if (
