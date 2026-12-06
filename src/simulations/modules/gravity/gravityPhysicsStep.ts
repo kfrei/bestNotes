@@ -651,29 +651,15 @@ export function stepGravityScene(
     }
 
     if (!b.apexMarks) b.apexMarks = [];
-    // 1. If starting from rest (u₀ ≈ 0), record the starting elevation as the first apex once the body descends
-    if (
-      b.apexMarks.length === 0 &&
-      Math.hypot(b.initVx, b.initVy) < 8 &&
-      b.cy > b.initCy + 6
-    ) {
-      b.apexMarks.push({
-        x: b.initCx,
-        y: b.initCy,
-        angle: b.initAngle ?? 0,
-        createdAtMs: nowApexMs,
-      });
-    }
-
-    // 2. Detect instantaneous turning-point apex (was moving upward: prevVy < -2, now vy >= -2, total speed near 0)
+    // Detect instantaneous turning-point apex ONLY during motion (never at t = 0):
+    // body was moving upward (prevVy < -2), now vy >= -2, and total speed is near 0
     const prevVy = b.prevStepVy;
     const speedNow = Math.hypot(b.vx, b.vy);
     if (
       prevVy !== undefined &&
       prevVy < -2 &&
       b.vy >= -2 &&
-      speedNow < 30 &&
-      Math.hypot(b.cx - b.initCx, b.cy - b.initCy) > 10
+      speedNow < 30
     ) {
       const existing = b.apexMarks.find((m) => Math.hypot(m.x - b.cx, m.y - b.cy) < 22);
       if (existing) {
@@ -690,7 +676,7 @@ export function stepGravityScene(
         });
         if (b.apexMarks.length > 6) b.apexMarks.shift();
       }
-      b.uFlashUntilMs = nowApexMs + 1350;
+      b.uFlashUntilMs = nowApexMs + 1500;
     }
     b.prevStepVy = b.vy;
   }
