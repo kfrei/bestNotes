@@ -392,10 +392,11 @@ export function stepGravityScene(
           b.onGround = !bouncedAirborne;
 
           if (config.frictionEnabled && config.frictionMu > 0) {
-            // Coulomb Friction along tangent (ONLY when frictionEnabled === true!)
+            // Exact Coulomb Friction along tangent (ONLY when frictionEnabled === true!)
+            // No artificial +0.6 px/s deadband per substep (which acted like fake μ≈0.5 static friction on gentle slopes!)
             const vt = b.vx * tx + b.vy * ty;
             const maxFricDeltaV = config.frictionMu * Math.abs(jn);
-            if (Math.abs(vt) <= maxFricDeltaV + 0.6) {
+            if (Math.abs(vt) <= maxFricDeltaV) {
               b.vx -= vt * tx;
               b.vy -= vt * ty;
               const appliedFricN = (Math.abs(vt) / Math.max(1e-4, subDt)) * (b.mass / GRAVITY_PX_PER_M);
