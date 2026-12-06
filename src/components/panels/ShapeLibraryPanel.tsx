@@ -243,9 +243,12 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
     }
   }, [sketchSubFilter]);
 
-  // One-time sync for previously favorited dynamometer titles -> uniform "Δυναμόμετρο 1 N / 5 N — ..."
+  // One-time sync for previously favorited dynamometer titles & updated sketch assets
   useEffect(() => {
-    const DYNAMOMETER_TITLE_MIGRATIONS: Record<string, { oldTitles: string[]; nextTitle: string }> = {
+    const DYNAMOMETER_MIGRATIONS: Record<
+      string,
+      { oldTitles: string[]; nextTitle: string; nextThumbUrl?: string }
+    > = {
       'sticker:sk-dynamometer-unloaded-0n': {
         oldTitles: ['Δυναμόμετρο Χωρίς Βάρος (0 N)'],
         nextTitle: 'Δυναμόμετρο 5 N — Χωρίς Βάρος (0 N)',
@@ -254,12 +257,15 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
         oldTitles: [
           'Δυναμόμετρο με Σακουλάκι & 4 Μπαταρίες (1 N)',
           'Δυναμόμετρο (μέγ. 1 N) με Σακουλάκι & 4 Μπαταρίες',
+          'Δυναμόμετρο 1 N — Σακουλάκι & 4 Μπαταρίες (~0,9 N)',
         ],
-        nextTitle: 'Δυναμόμετρο 1 N — Σακουλάκι & 4 Μπαταρίες (~0,9 N)',
+        nextTitle: 'Δυναμόμετρο 1 N — Σακουλάκι & 4 Μπαταρίες (0,96 N)',
+        nextThumbUrl: '/mind_maps/premium_pdf/sketch_dynamometer_batteries_bag_1n.webp?v=3',
       },
       'sticker:sk-dynamometer-two-weights-1n': {
         oldTitles: ['Δυναμόμετρο με 2 Βάρη σε Σειρά (1 N)'],
         nextTitle: 'Δυναμόμετρο 5 N — 2 Βάρη σε Σειρά (1 N)',
+        nextThumbUrl: '/mind_maps/premium_pdf/sketch_dynamometer_two_weights_1n.webp?v=2',
       },
       'sticker:sk-dynamometer-loaded-elongated-3n': {
         oldTitles: ['Δυναμόμετρο με Βάρος & Επιμήκυνση (3 N)'],
@@ -269,10 +275,19 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
     setShapeLibrary((prev) => {
       let changed = false;
       const next = prev.map((it) => {
-        const rule = it.sourceCatalogKey ? DYNAMOMETER_TITLE_MIGRATIONS[it.sourceCatalogKey] : undefined;
-        if (rule && rule.oldTitles.includes(it.title)) {
+        const rule = it.sourceCatalogKey ? DYNAMOMETER_MIGRATIONS[it.sourceCatalogKey] : undefined;
+        if (!rule) return it;
+        const shouldUpdateTitle = rule.oldTitles.includes(it.title);
+        const shouldUpdateThumb = Boolean(
+          rule.nextThumbUrl && it.thumbnailDataUrl !== rule.nextThumbUrl
+        );
+        if (shouldUpdateTitle || shouldUpdateThumb) {
           changed = true;
-          return { ...it, title: rule.nextTitle };
+          return {
+            ...it,
+            title: shouldUpdateTitle ? rule.nextTitle : it.title,
+            thumbnailDataUrl: shouldUpdateThumb ? rule.nextThumbUrl! : it.thumbnailDataUrl,
+          };
         }
         return it;
       });

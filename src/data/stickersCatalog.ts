@@ -1331,8 +1331,8 @@ export const CURATED_STICKERS_CATALOG: StickerCatalogItem[] = [
   },
   {
     id: 'sk-dynamometer-batteries-bag-1n',
-    iconifyId: 'sketch-png:/mind_maps/premium_pdf/sketch_dynamometer_batteries_bag_1n.webp?v=2:#1d4ed8',
-    title: 'Δυναμόμετρο 1 N — Σακουλάκι & 4 Μπαταρίες (~0,9 N)',
+    iconifyId: 'sketch-png:/mind_maps/premium_pdf/sketch_dynamometer_batteries_bag_1n.webp?v=3:#1d4ed8',
+    title: 'Δυναμόμετρο 1 N — Σακουλάκι & 4 Μπαταρίες (0,96 N)',
     category: 'Μονόχρωμα Σκίτσα',
     colorStyle: 'monochrome',
     tags: [
