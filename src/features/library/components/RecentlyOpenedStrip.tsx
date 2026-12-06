@@ -360,11 +360,25 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
             );
           })}
         </div>
-      ) : (
-        <div className="grid items-end gap-5 sm:gap-6 lg:gap-7 xl:gap-8" style={gridStyle}>
-        {recentlyOpenedNotebooks.slice(0, visibleCount).map((rNb) => {
+      ) : (() => {
+        const displayedCards = recentlyOpenedNotebooks.slice(0, visibleCount);
+        const cardOrientations = displayedCards.map((nb) => {
+          const p0 = nb.pages[0];
+          return p0 ? getPageLogicalWidth(p0) > getPageLogicalHeight(p0) : false;
+        });
+        // Exact equal-height shelf math:
+        // Portrait (9fr, aspect 3/4) -> height = 9u * (4/3) = 12u
+        // Landscape (16fr, aspect 4/3) -> height = 16u * (3/4) = 12u
+        const proportionalGridStyle: React.CSSProperties = {
+          gridTemplateColumns: cardOrientations
+            .map((isL) => (isL ? 'minmax(0, 16fr)' : 'minmax(0, 9fr)'))
+            .join(' '),
+        };
+        return (
+        <div className="grid items-stretch gap-4 sm:gap-5 lg:gap-6" style={proportionalGridStyle}>
+        {displayedCards.map((rNb, idx) => {
           const p0 = rNb.pages[0];
-          const isLandscape = p0 ? getPageLogicalWidth(p0) > getPageLogicalHeight(p0) : false;
+          const isLandscape = cardOrientations[idx];
           const p0Url = resolvePageBackgroundUrl(rNb.id, p0, 'thumb');
           const spineColor = resolveNotebookSpineColor(rNb);
           const rNbBytes = getNotebookSizeBytes(rNb);
@@ -456,7 +470,8 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
           );
         })}
       </div>
-      )}
+        );
+      })()}
           </div>
         </div>
       </div>
