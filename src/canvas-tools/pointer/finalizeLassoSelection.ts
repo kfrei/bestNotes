@@ -3,6 +3,7 @@ import { ImageObject, StrokeObject, TextObject } from "../../types/note";
 import { distance, get3DShapeSubPaths } from "../../utils/geometryAndAlgorithms";
 import { expandWholeCircuitStrokeIds, isPointOnHeatObject, toggleSwitchStrokeGroup } from "../../simulations";
 import type { NotePage } from "../../types/note";
+import type { GravityGraphKey } from "../../simulations/modules/gravity/types";
 
 export interface createFinalizeLassoSelectionCtx {
   activePage: NotePage;
@@ -632,7 +633,7 @@ export function createFinalizeLassoSelection(ctx: createFinalizeLassoSelectionCt
       setSelectedSpringGraphKey(matchedSpringGraphKeys[0] ?? null);
     }
 
-    const matchedGravityGraphKeys: ('xt' | 'ut' | 'ku')[] = (
+    const matchedGravityGraphKeys: GravityGraphKey[] = (
       gravityOverlayHitRef?.current?.graphBoxes || []
     )
       .filter((gb: any) => doesPolyHitRect(gb))

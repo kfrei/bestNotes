@@ -7,6 +7,7 @@ import { triggerHookeGraphDotPulse } from "../../simulations/modules/springs/ren
 import { isHookeMultiSpringPage } from "../../features/livePdf/hookeLivePdfLock";
 import { getNaturalOuterOrbitRadiusPx, normalizeCovalentAtomPositions } from "../../utils/periodicTableData";
 import type { NotePage, Notebook } from "../../types/note";
+import type { GravityGraphKey } from "../../simulations/modules/gravity/types";
 
 export interface createCanvasPointerDownHandlerCtx {
   activeNotebook: Notebook;
@@ -1885,11 +1886,11 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
           pt.y >= gb.y &&
           pt.y <= gb.y + gb.height
         ) {
-          const curSel: ('xt' | 'ut' | 'ku')[] = Array.isArray(selectedGravityGraphKeys)
+          const curSel: GravityGraphKey[] = Array.isArray(selectedGravityGraphKeys)
             ? selectedGravityGraphKeys
             : [];
           const isPartOfMulti = curSel.includes(gb.key);
-          const keysToDrag: ('xt' | 'ut' | 'ku')[] = isPartOfMulti ? curSel : [gb.key];
+          const keysToDrag: GravityGraphKey[] = isPartOfMulti ? curSel : [gb.key];
           if (!isPartOfMulti) {
             setSelectedGravityGraphKeys?.([gb.key]);
             setSelectedStrokeIds([]);
@@ -1909,7 +1910,7 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
               };
             })
             .filter(Boolean) as {
-            graphKey: 'xt' | 'ut' | 'ku';
+            graphKey: GravityGraphKey;
             origBoxX: number;
             origBoxY: number;
           }[];

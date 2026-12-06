@@ -6,51 +6,61 @@ import type {
   GravityGraphSample,
   GravityLabConfig,
   GravityOverlayHitData,
+  GravitySegment,
 } from './types';
 import { GRAVITY_PX_PER_M } from './gravityGeometry';
 
-const GRAPH_KEYS_ORDER: GravityGraphKey[] = ['xt', 'ut', 'ku'];
+const GRAPH_KEYS_ORDER: GravityGraphKey[] = ['xt', 'yt', 'ut', 'uxt', 'uyt', 'ku'];
 
 export function sampleGravityGraphPoint(
   bodies: GravityBodyState[],
   kineticJ: number,
   potentialJ: number,
-  elapsedSec: number
+  elapsedSec: number,
+  segments: GravitySegment[] = [],
+  refFloorY?: number
 ): GravityGraphSample {
   const dyn = bodies.find((b) => !b.pinned);
   if (!dyn) {
-    return { t: elapsedSec, x: 0, u: 0, k: kineticJ, uPot: potentialJ };
+    return { t: elapsedSec, x: 0, y: 0, xGround: 0, yGround: 0, u: 0, ux: 0, uy: 0, k: kineticJ, uPot: potentialJ };
   }
   const dxM = (dyn.cx - dyn.initCx) / GRAVITY_PX_PER_M;
   const dyM = (dyn.initCy - dyn.cy) / GRAVITY_PX_PER_M; // positive upwards
   const vxMs = dyn.vx / GRAVITY_PX_PER_M;
   const vyMs = -dyn.vy / GRAVITY_PX_PER_M; // positive upwards
 
-  // Use horizontal displacement/velocity by default; automatically use vertical axis for pure vertical drops/throws
-  const isPureVertical =
-    Math.abs(dxM) < 0.08 && Math.abs(vxMs) < 0.12 && (Math.abs(dyM) > 0.04 || Math.abs(vyMs) > 0.12);
+  // Compute leftmost & lowest scene bounds for (0,0) = bottom-left origin mode
+  let minSceneX = dyn.initCx - dyn.radius;
+  let maxSceneY = refFloorY ?? dyn.initCy + dyn.radius;
+  for (let i = 0; i < segments.length; i++) {
+    const seg = segments[i];
+    if (seg.ax < minSceneX) minSceneX = seg.ax;
+    if (seg.bx < minSceneX) minSceneX = seg.bx;
+    if (seg.ay > maxSceneY) maxSceneY = seg.ay;
+    if (seg.by > maxSceneY) maxSceneY = seg.by;
+  }
+  const xGround = Math.max(0, (dyn.cx - minSceneX) / GRAVITY_PX_PER_M);
+  const yGround = Math.max(0, (maxSceneY - (dyn.cy + dyn.radius)) / GRAVITY_PX_PER_M);
 
-  let xVal: number;
+  const speedMs = Math.hypot(vxMs, vyMs);
   let uVal: number;
-  if (isPureVertical) {
-    xVal = dyM;
-    uVal = vyMs;
+  if (Math.abs(vxMs) >= 0.05) {
+    uVal = (vxMs >= 0 ? 1 : -1) * speedMs;
+  } else if (Math.abs(vyMs) >= 0.05) {
+    uVal = (vyMs >= 0 ? 1 : -1) * speedMs;
   } else {
-    xVal = dxM;
-    const speedMs = Math.hypot(vxMs, vyMs);
-    if (Math.abs(vxMs) >= 0.05) {
-      uVal = (vxMs >= 0 ? 1 : -1) * speedMs;
-    } else if (Math.abs(vyMs) >= 0.05) {
-      uVal = (vyMs >= 0 ? 1 : -1) * speedMs;
-    } else {
-      uVal = 0;
-    }
+    uVal = 0;
   }
 
   return {
     t: elapsedSec,
-    x: xVal,
+    x: dxM,
+    y: dyM,
+    xGround,
+    yGround,
     u: uVal,
+    ux: vxMs,
+    uy: vyMs,
     k: Math.max(0, kineticJ),
     uPot: Math.max(0, potentialJ),
   };
@@ -124,24 +134,38 @@ export function renderGravityGraphsOverlay(params: RenderGravityGraphsParams): v
   const tStart = Math.max(0, latestT - windowSec);
   const tSpan = Math.max(0.001, windowSec);
 
+  const useBottomLeftOrigin = (config.graphOriginMode ?? 'bottom-left') === 'bottom-left';
+
   // Auto-scales computed from recorded samples so curves fill the envelope cleanly
   let maxAbsX = 1.0;
+  let maxAbsY = 1.0;
   let maxAbsU = 2.0;
+  let maxAbsUx = 2.0;
+  let maxAbsUy = 2.0;
   let maxEnergy = 5.0;
   for (let i = 0; i < samples.length; i++) {
     const s = samples[i];
     if (s.t < tStart - 0.1) continue;
-    const ax = Math.abs(s.x);
+    const ax = Math.abs(useBottomLeftOrigin ? (s.xGround ?? s.x) : s.x);
+    const ay = Math.abs(useBottomLeftOrigin ? (s.yGround ?? s.y ?? 0) : (s.y ?? 0));
     const au = Math.abs(s.u);
+    const aux = Math.abs(s.ux ?? 0);
+    const auy = Math.abs(s.uy ?? 0);
     if (ax > maxAbsX) maxAbsX = ax;
+    if (ay > maxAbsY) maxAbsY = ay;
     if (au > maxAbsU) maxAbsU = au;
+    if (aux > maxAbsUx) maxAbsUx = aux;
+    if (auy > maxAbsUy) maxAbsUy = auy;
     if (s.k > maxEnergy) maxEnergy = s.k;
     if (s.uPot > maxEnergy) maxEnergy = s.uPot;
     if (s.k + s.uPot > maxEnergy) maxEnergy = s.k + s.uPot;
   }
   // Gentle headroom so peak doesn't clip
   maxAbsX *= 1.08;
+  maxAbsY *= 1.08;
   maxAbsU *= 1.08;
+  maxAbsUx *= 1.08;
+  maxAbsUy *= 1.08;
   maxEnergy *= 1.08;
 
   let runningPrevBotY = anchorY;
@@ -150,7 +174,8 @@ export function renderGravityGraphsOverlay(params: RenderGravityGraphsParams): v
     const gKey = visibleKeys[idx];
     const gCfg = graphs[gKey] || { visible: true };
     const gW = gCfg.width || defaultGraphW;
-    const isPositiveOnly = gKey === 'ku';
+    const isPositiveOnly =
+      gKey === 'ku' || (useBottomLeftOrigin && (gKey === 'xt' || gKey === 'yt'));
 
     const envHalfH = gCfg.height || 52;
     const topPad = 26;
@@ -191,8 +216,14 @@ export function renderGravityGraphsOverlay(params: RenderGravityGraphsParams): v
       ctx.strokeStyle = isDragging
         ? gKey === 'xt'
           ? '#92400e'
+          : gKey === 'yt'
+          ? '#0d9488'
           : gKey === 'ut'
           ? '#9333ea'
+          : gKey === 'uxt'
+          ? '#4f46e5'
+          : gKey === 'uyt'
+          ? '#db2777'
           : '#2563eb'
         : 'rgba(37, 99, 235, 0.78)';
       ctx.lineWidth = 1.5;
@@ -213,9 +244,9 @@ export function renderGravityGraphsOverlay(params: RenderGravityGraphsParams): v
     });
 
     // 1. Blue dashed envelope line (#2563eb) ONLY on K, U - t (total energy ceiling);
-    //    x-t and u-t stay completely clean without horizontal dashed lines!
+    //    position and velocity graphs stay completely clean without horizontal dashed lines!
     ctx.save();
-    if (isPositiveOnly) {
+    if (gKey === 'ku') {
       ctx.strokeStyle = '#2563eb';
       ctx.lineWidth = 2.1;
       ctx.lineCap = 'round';
@@ -340,14 +371,18 @@ export function renderGravityGraphsOverlay(params: RenderGravityGraphsParams): v
     // Axis labels (italic Georgia serif, identical to oscillation graphs)
     ctx.font = 'bold italic 17px Georgia, "Times New Roman", serif';
     ctx.textBaseline = 'middle';
+    ctx.textAlign = 'right';
     if (gKey === 'xt') {
-      ctx.textAlign = 'right';
       ctx.fillText('x', axisLeftX - 7, axisTopY + 11);
+    } else if (gKey === 'yt') {
+      ctx.fillText('y', axisLeftX - 7, axisTopY + 11);
     } else if (gKey === 'ut') {
-      ctx.textAlign = 'right';
       ctx.fillText('u', axisLeftX - 7, axisTopY + 11);
+    } else if (gKey === 'uxt') {
+      ctx.fillText('uₓ', axisLeftX - 5, axisTopY + 11);
+    } else if (gKey === 'uyt') {
+      ctx.fillText('uᵧ', axisLeftX - 5, axisTopY + 11);
     } else {
-      ctx.textAlign = 'right';
       ctx.fillText('E', axisLeftX - 7, axisTopY + 11);
     }
 
@@ -431,11 +466,24 @@ export function renderGravityGraphsOverlay(params: RenderGravityGraphsParams): v
       ctx.restore();
     };
 
+    const posSpanH = Math.max(16, axisMidY - yEnvTop);
     if (gKey === 'xt') {
       drawCurve(
-        (s) => s.x,
+        (s) => (useBottomLeftOrigin ? (s.xGround ?? s.x) : s.x),
         '#92400e',
-        (v) => axisMidY - Math.max(-1, Math.min(1, v / maxAbsX)) * envHalfH
+        (v) =>
+          isPositiveOnly
+            ? axisMidY - Math.max(0, Math.min(1, v / maxAbsX)) * posSpanH
+            : axisMidY - Math.max(-1, Math.min(1, v / maxAbsX)) * envHalfH
+      );
+    } else if (gKey === 'yt') {
+      drawCurve(
+        (s) => (useBottomLeftOrigin ? (s.yGround ?? s.y ?? 0) : (s.y ?? 0)),
+        '#0d9488',
+        (v) =>
+          isPositiveOnly
+            ? axisMidY - Math.max(0, Math.min(1, v / maxAbsY)) * posSpanH
+            : axisMidY - Math.max(-1, Math.min(1, v / maxAbsY)) * envHalfH
       );
     } else if (gKey === 'ut') {
       drawCurve(
@@ -443,18 +491,29 @@ export function renderGravityGraphsOverlay(params: RenderGravityGraphsParams): v
         '#9333ea',
         (v) => axisMidY - Math.max(-1, Math.min(1, v / maxAbsU)) * envHalfH
       );
+    } else if (gKey === 'uxt') {
+      drawCurve(
+        (s) => s.ux ?? 0,
+        '#4f46e5',
+        (v) => axisMidY - Math.max(-1, Math.min(1, v / maxAbsUx)) * envHalfH
+      );
+    } else if (gKey === 'uyt') {
+      drawCurve(
+        (s) => s.uy ?? 0,
+        '#db2777',
+        (v) => axisMidY - Math.max(-1, Math.min(1, v / maxAbsUy)) * envHalfH
+      );
     } else {
-      const kuHeight = Math.max(16, axisMidY - yEnvTop);
       // Draw U first, then K on top so both remain crisp
       drawCurve(
         (s) => s.uPot,
         '#059669',
-        (v) => axisMidY - Math.max(0, Math.min(1, v / maxEnergy)) * kuHeight
+        (v) => axisMidY - Math.max(0, Math.min(1, v / maxEnergy)) * posSpanH
       );
       drawCurve(
         (s) => s.k,
         '#2563eb',
-        (v) => axisMidY - Math.max(0, Math.min(1, v / maxEnergy)) * kuHeight
+        (v) => axisMidY - Math.max(0, Math.min(1, v / maxEnergy)) * posSpanH
       );
     }
 

@@ -64,7 +64,9 @@ export interface GravityBodyState {
   v0ArrowStrokeId?: string;
 }
 
-export type GravityGraphKey = 'xt' | 'ut' | 'ku';
+export type GravityGraphKey = 'xt' | 'yt' | 'ut' | 'uxt' | 'uyt' | 'ku';
+
+export type GravityGraphOriginMode = 'bottom-left' | 'start';
 
 export interface GravityGraphItemConfig {
   visible: boolean;
@@ -77,16 +79,24 @@ export interface GravityGraphItemConfig {
 
 export interface GravityGraphsConfig {
   xt: GravityGraphItemConfig;
+  yt: GravityGraphItemConfig;
   ut: GravityGraphItemConfig;
+  uxt: GravityGraphItemConfig;
+  uyt: GravityGraphItemConfig;
   ku: GravityGraphItemConfig;
 }
 
 export interface GravityGraphSample {
   t: number;
-  x: number;    // displacement in meters (m)
-  u: number;    // signed velocity in m/s
-  k: number;    // kinetic energy K in Joules (J)
-  uPot: number; // potential energy U in Joules (J)
+  x: number;       // horizontal displacement from start in meters (m)
+  y: number;       // vertical displacement from start in meters (m, positive upwards)
+  xGround: number; // horizontal position from leftmost scene point in meters (m, >= 0)
+  yGround: number; // height from lowest scene point in meters (m, >= 0)
+  u: number;       // signed speed in m/s
+  ux: number;      // horizontal velocity in m/s
+  uy: number;      // vertical velocity in m/s (positive upwards)
+  k: number;       // kinetic energy K in Joules (J)
+  uPot: number;    // potential energy U in Joules (J)
 }
 
 export interface GravityGraphHitBox {
@@ -133,6 +143,7 @@ export interface GravityLabConfig {
   showTrail: boolean;
   showEnergy: boolean;
   showApexLevel: boolean;
+  graphOriginMode: GravityGraphOriginMode;
   graphs: GravityGraphsConfig;
 }
 
@@ -154,9 +165,13 @@ export const DEFAULT_GRAVITY_CONFIG: GravityLabConfig = {
   showTrail: true,
   showEnergy: true,
   showApexLevel: false,
+  graphOriginMode: 'bottom-left',
   graphs: {
     xt: { visible: false },
+    yt: { visible: false },
     ut: { visible: false },
+    uxt: { visible: false },
+    uyt: { visible: false },
     ku: { visible: false },
   },
 };

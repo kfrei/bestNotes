@@ -486,10 +486,10 @@ export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
         </div>
       )}
 
-      {/* Transparent On-Canvas Graphs (x-t, u-t, K & U - t) */}
+      {/* Transparent On-Canvas Graphs (x-t, y-t, K & U - t, u-t, ux-t, uy-t) */}
       <div className="space-y-1.5 p-2.5 rounded-lg bg-white/55 border border-[#e3ddd2]">
         <div className="text-[10px] font-bold text-[#64748b] uppercase">Διαγραμματα</div>
-        <div className="flex items-center justify-between gap-2 text-[11px]">
+        <div className="grid grid-cols-3 gap-x-2 gap-y-1.5 text-[11px]">
           <label className="flex items-center gap-1 font-semibold cursor-pointer whitespace-nowrap">
             <input
               type="checkbox"
@@ -510,19 +510,19 @@ export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
           <label className="flex items-center gap-1 font-semibold cursor-pointer whitespace-nowrap">
             <input
               type="checkbox"
-              checked={Boolean(config.graphs?.ut?.visible)}
+              checked={Boolean(config.graphs?.yt?.visible)}
               onChange={(e) =>
                 setConfig((c) => ({
                   ...c,
                   graphs: {
                     ...c.graphs,
-                    ut: { ...(c.graphs?.ut || { visible: false }), visible: e.target.checked },
+                    yt: { ...(c.graphs?.yt || { visible: false }), visible: e.target.checked },
                   },
                 }))
               }
-              className="accent-[#9333ea] rounded"
+              className="accent-[#0d9488] rounded"
             />
-            <span className="text-[#9333ea] italic font-serif font-bold">u - t</span>
+            <span className="text-[#0d9488] italic font-serif font-bold">y - t</span>
           </label>
           <label className="flex items-center gap-1 font-semibold cursor-pointer whitespace-nowrap">
             <input
@@ -545,6 +545,88 @@ export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
               <span className="text-[#2c3e50] italic font-serif">- t</span>
             </span>
           </label>
+          <label className="flex items-center gap-1 font-semibold cursor-pointer whitespace-nowrap">
+            <input
+              type="checkbox"
+              checked={Boolean(config.graphs?.ut?.visible)}
+              onChange={(e) =>
+                setConfig((c) => ({
+                  ...c,
+                  graphs: {
+                    ...c.graphs,
+                    ut: { ...(c.graphs?.ut || { visible: false }), visible: e.target.checked },
+                  },
+                }))
+              }
+              className="accent-[#9333ea] rounded"
+            />
+            <span className="text-[#9333ea] italic font-serif font-bold">u - t</span>
+          </label>
+          <label className="flex items-center gap-1 font-semibold cursor-pointer whitespace-nowrap">
+            <input
+              type="checkbox"
+              checked={Boolean(config.graphs?.uxt?.visible)}
+              onChange={(e) =>
+                setConfig((c) => ({
+                  ...c,
+                  graphs: {
+                    ...c.graphs,
+                    uxt: { ...(c.graphs?.uxt || { visible: false }), visible: e.target.checked },
+                  },
+                }))
+              }
+              className="accent-[#4f46e5] rounded"
+            />
+            <span className="text-[#4f46e5] italic font-serif font-bold">uₓ - t</span>
+          </label>
+          <label className="flex items-center gap-1 font-semibold cursor-pointer whitespace-nowrap">
+            <input
+              type="checkbox"
+              checked={Boolean(config.graphs?.uyt?.visible)}
+              onChange={(e) =>
+                setConfig((c) => ({
+                  ...c,
+                  graphs: {
+                    ...c.graphs,
+                    uyt: { ...(c.graphs?.uyt || { visible: false }), visible: e.target.checked },
+                  },
+                }))
+              }
+              className="accent-[#db2777] rounded"
+            />
+            <span className="text-[#db2777] italic font-serif font-bold">uᵧ - t</span>
+          </label>
+        </div>
+        <div className="pt-1.5 mt-1 border-t border-[#ece7dc] flex items-center justify-between gap-2">
+          <span className="text-[10px] font-semibold text-[#64748b] whitespace-nowrap">
+            Αρχή (0,0)
+          </span>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setConfig((c) => ({ ...c, graphOriginMode: 'bottom-left' }))}
+              title="Το (0,0) είναι στο αριστερότερο και κατώτερο σημείο της τροχιάς (x ≥ 0, y = ύψος ≥ 0)"
+              className={`px-2 py-0.5 text-[10px] font-semibold rounded-md transition-colors cursor-pointer ${
+                (config.graphOriginMode ?? 'bottom-left') === 'bottom-left'
+                  ? 'bg-[#1b2a4a] text-white'
+                  : 'bg-[#f4f1ea] text-[#475569] hover:bg-[#e8e3d9]'
+              }`}
+            >
+              Έδαφος
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfig((c) => ({ ...c, graphOriginMode: 'start' }))}
+              title="Το (0,0) είναι η αρχική θέση του σώματος (μετατόπιση Δx, Δy)"
+              className={`px-2 py-0.5 text-[10px] font-semibold rounded-md transition-colors cursor-pointer ${
+                config.graphOriginMode === 'start'
+                  ? 'bg-[#1b2a4a] text-white'
+                  : 'bg-[#f4f1ea] text-[#475569] hover:bg-[#e8e3d9]'
+              }`}
+            >
+              Εκκίνηση
+            </button>
+          </div>
         </div>
       </div>
 

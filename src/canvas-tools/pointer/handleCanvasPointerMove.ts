@@ -1578,7 +1578,10 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
           nextGraphs[k] = { ...(nextGraphs[k] || { visible: true }), width: nextW };
         }
       } else {
-        const isPosOnly = rz.graphKey === 'ku';
+        const originMode = gravityConfigRef.current.graphOriginMode ?? 'bottom-left';
+        const isPosOnly =
+          rz.graphKey === 'ku' ||
+          (originMode === 'bottom-left' && (rz.graphKey === 'xt' || rz.graphKey === 'yt'));
         const rawHalf = isPosOnly
           ? Math.abs(rz.axisRefY - latestPt.y) / 2
           : Math.abs(latestPt.y - rz.axisRefY);
