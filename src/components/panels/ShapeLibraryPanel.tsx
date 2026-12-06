@@ -399,7 +399,7 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
       const dx = ev.clientX - startX;
       const dy = ev.clientY - startY;
       if (!dragging) {
-        if (Math.hypot(dx, dy) < 7) return;
+        if (Math.hypot(dx, dy) < 10) return;
         dragging = true;
         ghostEl = document.createElement('div');
         ghostEl.style.cssText =

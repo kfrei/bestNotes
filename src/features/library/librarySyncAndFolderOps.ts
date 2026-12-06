@@ -1508,6 +1508,7 @@ export function createHandleInsertFromShapeLibrary(fnCtx: createHandleInsertFrom
     activeLayerId,
     activePage,
     getNextPageZOrder,
+    insertImageDataUrlOnPage,
     setActiveNodeStrokeId,
     setActiveTool,
     setSelectedImageId,
@@ -1537,6 +1538,86 @@ export function createHandleInsertFromShapeLibrary(fnCtx: createHandleInsertFrom
       instantiated.texts.length === 0 &&
       instantiated.images.length === 0
     ) {
+      const fallbackImgUrl = item.thumbnailDataUrl?.trim();
+      if (!fallbackImgUrl) return;
+
+      // Favorited catalog stickers / science images store their asset in `thumbnailDataUrl`
+      // with empty `strokes: []`. Handle both tap-to-insert and drag-and-drop cleanly!
+      if (!opts?.dropPoint && typeof insertImageDataUrlOnPage === 'function') {
+        if (suppressNextUndoRecordRef) {
+          suppressNextUndoRecordRef.current = false;
+        }
+        insertImageDataUrlOnPage(
+          fallbackImgUrl,
+          `📥 Εισήχθη το «${item.title}» από τα Αγαπημένα!`
+        );
+        setActiveNodeStrokeId(null);
+        if (!opts?.keepPanelOpen) {
+          setShowShapeLibraryPanel(false);
+        }
+        return;
+      }
+
+      const dropPt = opts?.dropPoint || targetPoint;
+      const img = new Image();
+      if (fallbackImgUrl.startsWith('http') || fallbackImgUrl.startsWith('/')) {
+        img.crossOrigin = 'anonymous';
+      }
+      img.onload = () => {
+        const natW = Math.max(1, img.naturalWidth || img.width || 240);
+        const natH = Math.max(1, img.naturalHeight || img.height || 240);
+        const maxW = 360;
+        const maxH = 440;
+        let scale = Math.min(1, maxW / natW, maxH / natH);
+        if (Math.max(natW * scale, natH * scale) < 160) {
+          scale = 160 / Math.max(natW, natH);
+        }
+        const w = Math.max(24, Math.round(natW * scale));
+        const h = Math.max(24, Math.round(natH * scale));
+        const newImgId = `img-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        if (suppressNextUndoRecordRef) {
+          suppressNextUndoRecordRef.current = false;
+        }
+        updateActivePage(
+          (page) => ({
+            ...page,
+            images: [
+              ...(page.images || []),
+              {
+                id: newImgId,
+                x: Math.max(12, Math.round(dropPt.x - w / 2)),
+                y: Math.max(12, Math.round(dropPt.y - h / 2)),
+                width: w,
+                height: h,
+                naturalWidth: natW,
+                naturalHeight: natH,
+                dataUrl: fallbackImgUrl,
+                originalDataUrl: fallbackImgUrl.startsWith('/') ? fallbackImgUrl : undefined,
+                layerId: activeLayerId,
+                zOrder: getNextPageZOrder(page),
+              },
+            ],
+          }),
+          true
+        );
+        setSelectedStrokeIds([]);
+        setSelectedLassoTextIds([]);
+        if (setSelectedImageIds) {
+          setSelectedImageIds([newImgId]);
+        }
+        setSelectedImageId(newImgId);
+        setActiveNodeStrokeId(null);
+        setActiveTool('lasso');
+        if (!opts?.keepPanelOpen) {
+          setShowShapeLibraryPanel(false);
+        }
+        showToast(
+          opts?.dropPoint
+            ? `📥 Τοποθετήθηκε το «${item.title}» από τα Αγαπημένα!`
+            : `📥 Εισήχθη το «${item.title}» από τα Αγαπημένα!`
+        );
+      };
+      img.src = fallbackImgUrl;
       return;
     }
 

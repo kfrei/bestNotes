@@ -815,6 +815,7 @@ export function useEditorOcrGraphAndImportActions(deps: Record<string, any>) {
       activeLayerId,
       activePage,
       getNextPageZOrder,
+      insertImageDataUrlOnPage,
       setActiveNodeStrokeId,
       setActiveTool,
       setSelectedImageId,
