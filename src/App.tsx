@@ -4829,6 +4829,7 @@ export default function App() {
       getValidForceSims,
       getValidFreehandKeyNodeIndices,
       gravityBodiesRef,
+      gravitySegmentsRef,
       gravityConfigRef,
       gravityGraphSamplesRef,
       gravityOverlayHitRef,

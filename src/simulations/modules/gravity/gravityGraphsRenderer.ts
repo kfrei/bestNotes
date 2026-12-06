@@ -72,6 +72,7 @@ export interface RenderGravityGraphsParams {
   pageHeight: number;
   isDarkPaper: boolean;
   bodies: GravityBodyState[];
+  segments?: GravitySegment[];
   config: GravityLabConfig;
   samples: GravityGraphSample[];
   selectedKeys: GravityGraphKey[];
@@ -92,6 +93,7 @@ export function renderGravityGraphsOverlay(params: RenderGravityGraphsParams): v
     pageHeight,
     isDarkPaper,
     bodies,
+    segments = [],
     config,
     samples,
     selectedKeys,
@@ -517,6 +519,71 @@ export function renderGravityGraphsOverlay(params: RenderGravityGraphsParams): v
       );
     }
 
+    ctx.restore();
+  }
+
+  // Subtle (0,0) coordinate origin crosshair on canvas whenever x-t or y-t is visible
+  if ((graphs?.xt?.visible || graphs?.yt?.visible) && dynBodies.length > 0) {
+    const dyn = dynBodies[0];
+    let ox = dyn.initCx;
+    let oy = dyn.initCy;
+    if (useBottomLeftOrigin) {
+      ox = dyn.initCx - dyn.radius;
+      oy = dyn.initCy + dyn.radius;
+      for (let i = 0; i < segments.length; i++) {
+        const seg = segments[i];
+        if (seg.ax < ox) ox = seg.ax;
+        if (seg.bx < ox) ox = seg.bx;
+        if (seg.ay > oy) oy = seg.ay;
+        if (seg.by > oy) oy = seg.by;
+      }
+    }
+    ox = Math.max(18, Math.min(pageWidth - 18, ox));
+    oy = Math.max(18, Math.min(pageHeight - 18, oy));
+
+    const markerColor = isDarkPaper ? 'rgba(226, 232, 240, 0.72)' : 'rgba(51, 65, 85, 0.65)';
+    const markerAxisColor = isDarkPaper ? 'rgba(226, 232, 240, 0.50)' : 'rgba(71, 85, 105, 0.48)';
+    const armNeg = 7;
+    const armPos = 17;
+
+    ctx.save();
+    ctx.strokeStyle = markerAxisColor;
+    ctx.fillStyle = markerColor;
+    ctx.lineWidth = 1.15;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Horizontal x crosshair arm (+x to the right)
+    ctx.beginPath();
+    ctx.moveTo(ox - armNeg, oy);
+    ctx.lineTo(ox + armPos, oy);
+    ctx.moveTo(ox + armPos - 3.5, oy - 2.3);
+    ctx.lineTo(ox + armPos, oy);
+    ctx.lineTo(ox + armPos - 3.5, oy + 2.3);
+    ctx.stroke();
+
+    // Vertical y crosshair arm (+y upwards)
+    ctx.beginPath();
+    ctx.moveTo(ox, oy + armNeg);
+    ctx.lineTo(ox, oy - armPos);
+    ctx.moveTo(ox - 2.3, oy - armPos + 3.5);
+    ctx.lineTo(ox, oy - armPos);
+    ctx.lineTo(ox + 2.3, oy - armPos + 3.5);
+    ctx.stroke();
+
+    // Small crisp origin dot
+    ctx.beginPath();
+    ctx.arc(ox, oy, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Discreet (0,0) label tucked below-left (or below-right near left margin)
+    ctx.font = 'italic 600 9.5px "Times New Roman", Georgia, serif';
+    const placeRight = ox < 44;
+    ctx.textAlign = placeRight ? 'left' : 'right';
+    ctx.textBaseline = oy > pageHeight - 28 ? 'bottom' : 'top';
+    const labelX = placeRight ? ox + 5 : ox - 5;
+    const labelY = oy > pageHeight - 28 ? oy - 6 : oy + 5;
+    ctx.fillText('(0,0)', labelX, labelY);
     ctx.restore();
   }
 

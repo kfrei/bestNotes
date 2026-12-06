@@ -45,6 +45,7 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
     getValidForceSims,
     getValidFreehandKeyNodeIndices,
     gravityBodiesRef,
+    gravitySegmentsRef,
     gravityConfigRef,
     gravityGraphSamplesRef,
     gravityOverlayHitRef,
@@ -1833,11 +1834,16 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
         );
       }
 
-      // 8B. Transparent On-Canvas Mechanics Graphs (x-t, u-t, K & U - t)
+      // 8B. Transparent On-Canvas Mechanics Graphs (x-t, y-t, u-t, ux-t, uy-t, K & U - t)
       if (isCurrentActivePage && gravityOverlayHitRef) {
         const gGraphs = gravityConfigRef.current?.graphs;
         const hasVisibleGravityGraph = Boolean(
-          gGraphs?.xt?.visible || gGraphs?.ut?.visible || gGraphs?.ku?.visible
+          gGraphs?.xt?.visible ||
+          gGraphs?.yt?.visible ||
+          gGraphs?.ut?.visible ||
+          gGraphs?.uxt?.visible ||
+          gGraphs?.uyt?.visible ||
+          gGraphs?.ku?.visible
         );
         if (hasVisibleGravityGraph) {
           const dragState = draggingGravityGraphRef?.current;
@@ -1858,6 +1864,7 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
             pageHeight: getPageLogicalHeight(pageObj),
             isDarkPaper: isDarkPaperColor(getEffectivePaperColor(pageObj)),
             bodies: gravityBodiesRef.current,
+            segments: gravitySegmentsRef?.current || [],
             config: gravityConfigRef.current,
             samples: gravityGraphSamplesRef?.current || [],
             selectedKeys: selectedGravityGraphKeys || [],
