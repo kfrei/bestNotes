@@ -1028,10 +1028,7 @@ export default function App() {
           return {
             ...DEFAULT_GRAVITY_CONFIG,
             ...parsed,
-            graphs: {
-              ...DEFAULT_GRAVITY_CONFIG.graphs,
-              ...(parsed.graphs || {}),
-            },
+            graphs: DEFAULT_GRAVITY_CONFIG.graphs,
           };
         }
       }
@@ -1044,7 +1041,8 @@ export default function App() {
   gravityConfigRef.current = gravityConfig;
   useEffect(() => {
     try {
-      localStorage.setItem('bestnotes_gravity_config_v1', JSON.stringify(gravityConfig));
+      const { graphs: _omitGraphs, graphOriginMode: _omitOrigin, ...globalPhysicsCfg } = gravityConfig;
+      localStorage.setItem('bestnotes_gravity_config_v1', JSON.stringify(globalPhysicsCfg));
     } catch {
       // ignore
     }
@@ -5212,7 +5210,8 @@ export default function App() {
     }
   }, [showSimulationPanel, simActiveCategory, activePage.id]);
 
-  // Clear Gravity graphs & samples when switching pages so graphs don't leak across pages
+  // Per-page Gravity diagrams layout/visibility sync (each page owns its own graphs, sizes & positions!)
+  const syncedGravityGraphsPageIdRef = useRef<string | null>(null);
   useEffect(() => {
     gravityGraphSamplesRef.current = [];
     gravityElapsedSecRef.current = 0;
@@ -5221,7 +5220,49 @@ export default function App() {
     gravityOverlayHitRef.current = null;
     setSelectedGravityGraphKeys([]);
     setSelectedSpringGraphKeys([]);
+
+    const pageGraphs: GravityLabConfig['graphs'] = {
+      ...DEFAULT_GRAVITY_CONFIG.graphs,
+      ...(activePage.gravityGraphs || {}),
+    };
+    const pageOrigin = activePage.gravityGraphOriginMode ?? 'bottom-left';
+    syncedGravityGraphsPageIdRef.current = activePage.id;
+    gravityConfigRef.current = {
+      ...gravityConfigRef.current,
+      graphs: pageGraphs,
+      graphOriginMode: pageOrigin,
+    };
+    setGravityConfig((c) => ({
+      ...c,
+      graphs: pageGraphs,
+      graphOriginMode: pageOrigin,
+    }));
   }, [activePage.id]);
+
+  // Persist active page's Gravity diagrams changes back onto activePage (position, size, visibility, origin)
+  useEffect(() => {
+    if (syncedGravityGraphsPageIdRef.current !== activePage.id) return;
+    const nextGraphs: GravityLabConfig['graphs'] = {
+      ...DEFAULT_GRAVITY_CONFIG.graphs,
+      ...(gravityConfig.graphs || {}),
+    };
+    const nextOrigin = gravityConfig.graphOriginMode ?? 'bottom-left';
+    const prevGraphsJson = JSON.stringify({
+      ...DEFAULT_GRAVITY_CONFIG.graphs,
+      ...(activePage.gravityGraphs || {}),
+    });
+    const nextGraphsJson = JSON.stringify(nextGraphs);
+    const prevOrigin = activePage.gravityGraphOriginMode ?? 'bottom-left';
+    if (prevGraphsJson === nextGraphsJson && prevOrigin === nextOrigin) return;
+    updateActivePage(
+      (page) => ({
+        ...page,
+        gravityGraphs: nextGraphs,
+        gravityGraphOriginMode: nextOrigin,
+      }),
+      false
+    );
+  }, [gravityConfig.graphs, gravityConfig.graphOriginMode, activePage.id]);
 
   // Strictly-gated 60/120fps Gravity Physics RAF Loop (0 RAF when paused or panel closed!)
   useEffect(() => runAppEffect_18({ activeNotebookLiveRef, activePageIndexLiveRef, gravityBodiesRef, gravityConfigRef, gravityElapsedSecRef, gravityGraphSamplesRef, gravityHiddenStrokeIdsRef, gravityOffsetsRef, gravitySegmentsRef, gravityStepHistoryRef, isGravityRunning, liveTvSenderRef, renderStaticSceneRef, setGravityEnergyStats, setGravityStepMeta, setIsGravityRunning, showSimulationPanel, simActiveCategory }), [isGravityRunning, showSimulationPanel, simActiveCategory]);

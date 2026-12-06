@@ -1,5 +1,6 @@
 import type { HeatSimConfig, HeatObject } from '../simulations/modules/heat/types';
-export type { HeatSimConfig, HeatObject };
+import type { GravityGraphsConfig, GravityGraphOriginMode } from '../simulations/modules/gravity/types';
+export type { HeatSimConfig, HeatObject, GravityGraphsConfig, GravityGraphOriginMode };
 
 export type ToolType =
   | 'pen'
@@ -475,6 +476,8 @@ export interface NotePage {
   atomSims?: AtomSimConfig[];
   activeAtomSimId?: string;
   heatSims?: HeatSimConfig[];
+  gravityGraphs?: GravityGraphsConfig;
+  gravityGraphOriginMode?: GravityGraphOriginMode;
   activeHeatSimId?: string;
   angleMarks?: SavedAngleMark[];
   ruler?: {

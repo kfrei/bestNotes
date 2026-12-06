@@ -1834,9 +1834,11 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
         );
       }
 
-      // 8B. Transparent On-Canvas Mechanics Graphs (x-t, y-t, u-t, ux-t, uy-t, K & U - t)
-      if (isCurrentActivePage && gravityOverlayHitRef) {
-        const gGraphs = gravityConfigRef.current?.graphs;
+      // 8B. Transparent On-Canvas Mechanics Graphs (x-t, y-t, u-t, ux-t, uy-t, K & U - t) — independent per page!
+      if (gravityOverlayHitRef) {
+        const gGraphs = isCurrentActivePage
+          ? gravityConfigRef.current?.graphs
+          : pageObj.gravityGraphs;
         const hasVisibleGravityGraph = Boolean(
           gGraphs?.xt?.visible ||
           gGraphs?.yt?.visible ||
@@ -1846,34 +1848,57 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
           gGraphs?.ku?.visible
         );
         if (hasVisibleGravityGraph) {
-          const dragState = draggingGravityGraphRef?.current;
-          const draggingKeys = dragState
-            ? dragState.multiItems && dragState.multiItems.length > 0
-              ? dragState.multiItems.map((m: any) => m.graphKey)
-              : [dragState.graphKey]
-            : [];
-          const resizeState = draggingGravityGraphResizeRef?.current
-            ? {
-                mode: draggingGravityGraphResizeRef.current.mode,
-                stackedKeys: draggingGravityGraphResizeRef.current.stackedKeys,
-              }
-            : null;
-          renderGravityGraphsOverlay({
-            ctx,
-            pageWidth: getPageLogicalWidth(pageObj),
-            pageHeight: getPageLogicalHeight(pageObj),
-            isDarkPaper: isDarkPaperColor(getEffectivePaperColor(pageObj)),
-            bodies: gravityBodiesRef.current,
-            segments: gravitySegmentsRef?.current || [],
-            config: gravityConfigRef.current,
-            samples: gravityGraphSamplesRef?.current || [],
-            selectedKeys: selectedGravityGraphKeys || [],
-            isLassoTool: Boolean(isLassoTool),
-            draggingKeys,
-            resizingState: resizeState,
-            hitRef: gravityOverlayHitRef,
-          });
-        } else {
+          if (isCurrentActivePage) {
+            const dragState = draggingGravityGraphRef?.current;
+            const draggingKeys = dragState
+              ? dragState.multiItems && dragState.multiItems.length > 0
+                ? dragState.multiItems.map((m: any) => m.graphKey)
+                : [dragState.graphKey]
+              : [];
+            const resizeState = draggingGravityGraphResizeRef?.current
+              ? {
+                  mode: draggingGravityGraphResizeRef.current.mode,
+                  stackedKeys: draggingGravityGraphResizeRef.current.stackedKeys,
+                }
+              : null;
+            renderGravityGraphsOverlay({
+              ctx,
+              pageWidth: getPageLogicalWidth(pageObj),
+              pageHeight: getPageLogicalHeight(pageObj),
+              isDarkPaper: isDarkPaperColor(getEffectivePaperColor(pageObj)),
+              bodies: gravityBodiesRef.current,
+              segments: gravitySegmentsRef?.current || [],
+              config: gravityConfigRef.current,
+              samples: gravityGraphSamplesRef?.current || [],
+              selectedKeys: selectedGravityGraphKeys || [],
+              isLassoTool: Boolean(isLassoTool),
+              draggingKeys,
+              resizingState: resizeState,
+              hitRef: gravityOverlayHitRef,
+            });
+          } else {
+            // Secondary page in 2-page Spread View: render its own saved layout/size independently!
+            renderGravityGraphsOverlay({
+              ctx,
+              pageWidth: getPageLogicalWidth(pageObj),
+              pageHeight: getPageLogicalHeight(pageObj),
+              isDarkPaper: isDarkPaperColor(getEffectivePaperColor(pageObj)),
+              bodies: [],
+              segments: [],
+              config: {
+                ...gravityConfigRef.current,
+                graphs: gGraphs!,
+                graphOriginMode: pageObj.gravityGraphOriginMode ?? 'bottom-left',
+              },
+              samples: [],
+              selectedKeys: [],
+              isLassoTool: false,
+              draggingKeys: [],
+              resizingState: null,
+              hitRef: { current: null },
+            });
+          }
+        } else if (isCurrentActivePage) {
           gravityOverlayHitRef.current = null;
         }
       }
