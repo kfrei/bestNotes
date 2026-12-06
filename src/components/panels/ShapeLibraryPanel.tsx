@@ -511,7 +511,7 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
     }}
     className={`fixed ${
       shapeLibPos ? '' : 'right-4 sm:right-12'
-    } z-50 w-[360px] sm:w-[465px] rounded-2xl ipados-liquid-glass bg-[#fdfbf7]/38 backdrop-blur-2xl backdrop-saturate-200 border border-white/85 shadow-[0_16px_40px_-8px_rgba(0,0,0,0.14),0_4px_16px_-2px_rgba(0,0,0,0.05),inset_0_1px_1px_rgba(255,255,255,0.95)] ring-1 ring-black/5 p-4 text-[#2c3e50] flex flex-col`}
+    } z-[100012] w-[360px] sm:w-[465px] rounded-2xl ipados-liquid-glass bg-[#fdfbf7]/38 backdrop-blur-2xl backdrop-saturate-200 border border-white/85 shadow-[0_16px_40px_-8px_rgba(0,0,0,0.14),0_4px_16px_-2px_rgba(0,0,0,0.05),inset_0_1px_1px_rgba(255,255,255,0.95)] ring-1 ring-black/5 p-4 text-[#2c3e50] flex flex-col`}
   >
     {(() => {
       const skHex = (stickerCustomColor || '#1d4ed8').replace('#', '');

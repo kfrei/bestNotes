@@ -234,7 +234,7 @@ const PeriodicTableWindowInner: React.FC<PeriodicTableWindowProps> = ({
         dragRef.current = null;
       }}
       onWheel={(e) => e.stopPropagation()}
-      className="fixed z-50 overflow-auto rounded-2xl ipados-liquid-glass bg-[#fdfbf7]/38 backdrop-blur-2xl backdrop-saturate-200 border border-white/85 shadow-[0_16px_40px_-8px_rgba(0,0,0,0.14),0_4px_16px_-2px_rgba(0,0,0,0.05),inset_0_1px_1px_rgba(255,255,255,0.95)] ring-1 ring-black/5 text-[#2c3e50] select-none cursor-grab active:cursor-grabbing"
+      className="fixed z-[100012] overflow-auto rounded-2xl ipados-liquid-glass bg-[#fdfbf7]/38 backdrop-blur-2xl backdrop-saturate-200 border border-white/85 shadow-[0_16px_40px_-8px_rgba(0,0,0,0.14),0_4px_16px_-2px_rgba(0,0,0,0.05),inset_0_1px_1px_rgba(255,255,255,0.95)] ring-1 ring-black/5 text-[#2c3e50] select-none cursor-grab active:cursor-grabbing"
       title="Σύρε από οποιοδήποτε σημείο για μετακίνηση ή από τις γωνίες για αυξομείωση μεγέθους"
     >
       {/* 4 Γωνίες Αυξομείωσης Μεγέθους */}
