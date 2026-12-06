@@ -153,7 +153,28 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
     }
   };
 
-  const [shapeLibPos, setShapeLibPos] = useState<{ x: number; y: number } | null>(null);
+  const [shapeLibPos, setShapeLibPos] = useState<{ x: number; y: number } | null>(() => {
+    try {
+      const raw = localStorage.getItem('bestnotes_shape_lib_pos_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.x === 'number' && typeof parsed.y === 'number') {
+          return { x: parsed.x, y: parsed.y };
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return null;
+  });
+  useEffect(() => {
+    if (!shapeLibPos) return;
+    try {
+      localStorage.setItem('bestnotes_shape_lib_pos_v1', JSON.stringify(shapeLibPos));
+    } catch {
+      // ignore
+    }
+  }, [shapeLibPos]);
   const [shapeLibHeight, setShapeLibHeight] = useState<number | null>(() =>
     readSavedShapeLibHeight()
   );
@@ -181,10 +202,46 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
       window.removeEventListener('resize', syncSavedHeightForViewport);
     };
   }, []);
-  const [shapeLibSearchQuery, setShapeLibSearchQuery] = useState<string>("");
+  const [shapeLibSearchQuery, setShapeLibSearchQuery] = useState<string>(() => {
+    try {
+      return localStorage.getItem('bestnotes_shape_lib_search_v1') || '';
+    } catch {
+      return '';
+    }
+  });
   const [sketchSubFilter, setSketchSubFilter] = useState<
     "all" | "scientists" | "physics" | "springs" | "nature"
-  >("all");
+  >(() => {
+    try {
+      const saved = localStorage.getItem('bestnotes_shape_lib_sketch_sub_v1');
+      if (
+        saved === 'all' ||
+        saved === 'scientists' ||
+        saved === 'physics' ||
+        saved === 'springs' ||
+        saved === 'nature'
+      ) {
+        return saved;
+      }
+    } catch {
+      // ignore
+    }
+    return 'all';
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('bestnotes_shape_lib_search_v1', shapeLibSearchQuery);
+    } catch {
+      // ignore
+    }
+  }, [shapeLibSearchQuery]);
+  useEffect(() => {
+    try {
+      localStorage.setItem('bestnotes_shape_lib_sketch_sub_v1', sketchSubFilter);
+    } catch {
+      // ignore
+    }
+  }, [sketchSubFilter]);
   const [libVisibleCount, setLibVisibleCount] = useState<number>(36);
   const [stickerCustomColor, setStickerCustomColor] = useState<string | null>(null);
   const panelRootRef = useRef<HTMLDivElement | null>(null);

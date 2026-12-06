@@ -1001,7 +1001,9 @@ export default function App() {
   // Layers, Shape Library, Simulation & Selection
   const [activeLayerId, setActiveLayerId] = useState<string>(() => initialSession?.activeLayerId || 'layer-1');
   const [showLayersPanel, setShowLayersPanel] = useState<boolean>(() => Boolean(initialSession?.showLayersPanel));
-  const [showSimulationPanel, setShowSimulationPanel] = useState<boolean>(false);
+  const [showSimulationPanel, setShowSimulationPanel] = useState<boolean>(() =>
+    Boolean(initialSession?.showSimulationPanel)
+  );
   const [simActiveCategory, setSimActiveCategory] = useState<
     'circuits' | 'springs' | 'forces' | 'atoms' | 'heat' | 'gravity' | null
   >(() => {
@@ -1017,9 +1019,36 @@ export default function App() {
   });
 
   // ── Unified Gravity Lab ('gravity') state & refs (0 RAF when paused/closed) ──
-  const [gravityConfig, setGravityConfig] = useState<GravityLabConfig>(DEFAULT_GRAVITY_CONFIG);
-  const gravityConfigRef = useRef<GravityLabConfig>(DEFAULT_GRAVITY_CONFIG);
+  const [gravityConfig, setGravityConfig] = useState<GravityLabConfig>(() => {
+    try {
+      const raw = localStorage.getItem('bestnotes_gravity_config_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          return {
+            ...DEFAULT_GRAVITY_CONFIG,
+            ...parsed,
+            graphs: {
+              ...DEFAULT_GRAVITY_CONFIG.graphs,
+              ...(parsed.graphs || {}),
+            },
+          };
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return DEFAULT_GRAVITY_CONFIG;
+  });
+  const gravityConfigRef = useRef<GravityLabConfig>(gravityConfig);
   gravityConfigRef.current = gravityConfig;
+  useEffect(() => {
+    try {
+      localStorage.setItem('bestnotes_gravity_config_v1', JSON.stringify(gravityConfig));
+    } catch {
+      // ignore
+    }
+  }, [gravityConfig]);
   const [isGravityRunning, setIsGravityRunning] = useState<boolean>(false);
   const isGravityRunningRef = useRef<boolean>(false);
   isGravityRunningRef.current = isGravityRunning;

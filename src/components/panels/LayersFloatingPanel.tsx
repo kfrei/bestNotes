@@ -84,13 +84,35 @@ const LayersFloatingPanelInner: React.FC<LayersFloatingPanelProps> = ({
   const layerDragStartYRef = useRef<number>(0);
   const layerDragClickedNameRef = useRef<boolean>(false);
   const layerDragMovedRef = useRef<boolean>(false);
-  const [layersPanelPos, setLayersPanelPos] = useState<{ x: number; y: number } | null>(null);
+  const [layersPanelPos, setLayersPanelPos] = useState<{ x: number; y: number } | null>(() => {
+    try {
+      const raw = localStorage.getItem('bestnotes_layers_panel_pos_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.x === 'number' && typeof parsed.y === 'number') {
+          return { x: parsed.x, y: parsed.y };
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return null;
+  });
   const layersPanelDragRef = useRef<{
     startX: number;
     startY: number;
     origX: number;
     origY: number;
   } | null>(null);
+
+  useEffect(() => {
+    if (!layersPanelPos) return;
+    try {
+      localStorage.setItem('bestnotes_layers_panel_pos_v1', JSON.stringify(layersPanelPos));
+    } catch {
+      // ignore
+    }
+  }, [layersPanelPos]);
 
   useEffect(() => {
     if (!open) return;
