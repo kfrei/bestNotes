@@ -234,6 +234,11 @@ export function stepGravityScene(
         if (Math.abs(nx) < 0.032 && ny < -0.999) {
           nx = 0;
           ny = -1;
+        } else if (Math.abs(ny) < 0.032 && Math.abs(nx) > 0.999) {
+          // Symmetric snap (< ~1.8° from pure vertical, e.g. top chord of a 90° quarter-circle)
+          // to exact (±1, 0) so vertical launches go dead-straight up and back down on the exact same line!
+          nx = nx >= 0 ? 1 : -1;
+          ny = 0;
         }
 
         // If hitting an open free track tip (no connected neighbor segment) while moving nearly
