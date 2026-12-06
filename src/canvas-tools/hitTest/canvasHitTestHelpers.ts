@@ -622,15 +622,15 @@ export function createIsClientPointInLassoSelection(fnCtx: createIsClientPointIn
       const sinA = Math.sin(angle);
       const localX = dx * cosA + dy * sinA;
       const localY = -dx * sinA + dy * cosA;
-      const distFromSE = Math.hypot(localX - hw, localY - hh);
-      const angFromSE = Math.atan2(localY - hh, localX - hw);
-      const rotTipX = hw + 11.5 * Math.cos(0.64 * Math.PI);
-      const rotTipY = hh + 11.5 * Math.sin(0.64 * Math.PI);
+      const distFromNE = Math.hypot(localX - hw, localY + hh);
+      const angFromNE = Math.atan2(localY + hh, localX - hw);
+      const rotTipX = hw + 11.5 * Math.cos(0.14 * Math.PI);
+      const rotTipY = -hh + 11.5 * Math.sin(0.14 * Math.PI);
       if (
-        (distFromSE >= 5.5 &&
-          distFromSE <= 28 &&
-          angFromSE >= -0.38 * Math.PI &&
-          angFromSE <= 0.92 * Math.PI) ||
+        (distFromNE >= 5.5 &&
+          distFromNE <= 28 &&
+          angFromNE >= -0.92 * Math.PI &&
+          angFromNE <= 0.38 * Math.PI) ||
         Math.hypot(localX - rotTipX, localY - rotTipY) <= 14
       ) {
         return true;

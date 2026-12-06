@@ -3292,16 +3292,16 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
 
         if (!isAdditiveSelect) {
           if (!isMoveOnlyLassoSelection && !isSelectedAttachedWeight) {
-          // A. Check Bottom-Right Curved Rotation Arc Handle hugging the SE corner (hw, hh) — including the arrowhead & tight outer rim
-          const distFromSE = Math.hypot(localX - hw, localY - hh);
-          const angFromSE = Math.atan2(localY - hh, localX - hw);
-          const rotTipX = hw + 11.5 * Math.cos(0.64 * Math.PI);
-          const rotTipY = hh + 11.5 * Math.sin(0.64 * Math.PI);
+          // A. Check Top-Right Curved Rotation Arc Handle hugging the NE corner (hw, -hh) — including the arrowhead & tight outer rim
+          const distFromNE = Math.hypot(localX - hw, localY + hh);
+          const angFromNE = Math.atan2(localY + hh, localX - hw);
+          const rotTipX = hw + 11.5 * Math.cos(0.14 * Math.PI);
+          const rotTipY = -hh + 11.5 * Math.sin(0.14 * Math.PI);
           const isNearRotateArc =
-            (distFromSE >= 5.5 &&
-              distFromSE <= 28 &&
-              angFromSE >= -0.38 * Math.PI &&
-              angFromSE <= 0.92 * Math.PI) ||
+            (distFromNE >= 5.5 &&
+              distFromNE <= 28 &&
+              angFromNE >= -0.92 * Math.PI &&
+              angFromNE <= 0.38 * Math.PI) ||
             Math.hypot(localX - rotTipX, localY - rotTipY) <= 13;
           if (selTextsList.length === 0 && isNearRotateArc) {
             clearActiveOverlay();

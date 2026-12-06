@@ -928,17 +928,17 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
 
           if (!isMoveOnlyLassoSelection && !isSelectedAttachedWeight) {
           if (selTextsList.length === 0) {
-          // Bottom-Right Curved Rotation Arc with Arrowhead hugging the SE corner (hw, hh)
+          // Top-Right Curved Rotation Arc with Arrowhead hugging the NE corner (hw, -hh)
           const degNorm = (Math.round((angle * 180) / Math.PI) % 360 + 360) % 360;
           const isCardinalSnap = degNorm === 0 || degNorm === 90 || degNorm === 180 || degNorm === 270;
           const isActivelyRotating = selectionTransformRef.current?.mode === 'rotate';
           const badgeStrokeColor = isActivelyRotating && isCardinalSnap ? '#10b981' : '#64748b';
 
           const rotArcR = 11.5;
-          const rotStartAng = -0.14 * Math.PI;
-          const rotEndAng = 0.64 * Math.PI;
+          const rotStartAng = -0.64 * Math.PI;
+          const rotEndAng = 0.14 * Math.PI;
           const rotTipX = hw + rotArcR * Math.cos(rotEndAng);
-          const rotTipY = hh + rotArcR * Math.sin(rotEndAng);
+          const rotTipY = -hh + rotArcR * Math.sin(rotEndAng);
           const rotTangentAng = rotEndAng + Math.PI / 2;
           const rotHeadLen = 4.6;
 
@@ -950,14 +950,14 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
           ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
           ctx.lineWidth = 3.8;
           ctx.beginPath();
-          ctx.arc(hw, hh, rotArcR, rotStartAng, rotEndAng, false);
+          ctx.arc(hw, -hh, rotArcR, rotStartAng, rotEndAng, false);
           ctx.stroke();
 
           // Thin curved rotation arc
           ctx.strokeStyle = badgeStrokeColor;
           ctx.lineWidth = isActivelyRotating && isCardinalSnap ? 2.0 : 1.65;
           ctx.beginPath();
-          ctx.arc(hw, hh, rotArcR, rotStartAng, rotEndAng, false);
+          ctx.arc(hw, -hh, rotArcR, rotStartAng, rotEndAng, false);
           ctx.stroke();
 
           // Small crisp arrowhead at the tip of the arc
@@ -982,7 +982,7 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
           // Live Degree Readout Pill while rotating (or when rotated away from 0°)
           if (isActivelyRotating || degNorm !== 0) {
             ctx.save();
-            ctx.translate(hw + 32, hh + 12);
+            ctx.translate(hw + 32, -hh - 12);
             ctx.rotate(-angle); // Keep text upright!
             ctx.fillStyle = isCardinalSnap ? '#059669' : '#1b2a4a';
             ctx.beginPath();
