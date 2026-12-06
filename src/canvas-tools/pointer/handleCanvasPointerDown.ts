@@ -1937,6 +1937,17 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
       }
     }
 
+    // Clicked outside any Spring or Gravity diagram -> deselect selected diagrams immediately
+    if (Array.isArray(selectedGravityGraphKeys) && selectedGravityGraphKeys.length > 0) {
+      setSelectedGravityGraphKeys?.([]);
+      renderStaticSceneRef.current?.();
+    }
+    if (Array.isArray(selectedSpringGraphKeys) && selectedSpringGraphKeys.length > 0) {
+      setSelectedSpringGraphKeys?.([]);
+      setSelectedSpringGraphKey?.(null);
+      wakeSimCanvas?.();
+    }
+
     // 0a. Instant 1-Tap Circuit Switch Toggle on the Automatic Left Vertical Wire Switch (ONLY when Sim panel is open on Circuits or Live PDF)
     if ((showSimulationPanel && simActiveCategory === 'circuits') || isLivePdfMode) {
       const activeCircuitSim = getActiveCircuitSim(targetPage);
