@@ -1868,6 +1868,7 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
             config: gravityConfigRef.current,
             samples: gravityGraphSamplesRef?.current || [],
             selectedKeys: selectedGravityGraphKeys || [],
+            isLassoTool: Boolean(isLassoTool),
             draggingKeys,
             resizingState: resizeState,
             hitRef: gravityOverlayHitRef,

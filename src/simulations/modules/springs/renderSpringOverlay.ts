@@ -871,13 +871,41 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
 
         ctx.save();
 
+        const selKeysArr: string[] = Array.isArray(selectedSpringGraphKeys)
+          ? selectedSpringGraphKeys
+          : selectedSpringGraphKey
+          ? [selectedSpringGraphKey]
+          : [];
         const isDraggingThisGraph =
           draggingSpringGraphRef.current?.graphKey === gKey ||
           Boolean(
             draggingSpringGraphRef.current?.multiItems?.some((it: any) => it.graphKey === gKey)
           );
+        const isSelectedThisGraph = selKeysArr.includes(gKey);
 
-        // Register full hit box for drag & Lasso multi-select (no dashed border box; pointerDown filters pen vs lasso/sim)
+        // Clean rounded selection outline ONLY when selected with the Lasso tool
+        if (isLassoTool && isSelectedThisGraph) {
+          ctx.save();
+          const bx = gx - 6;
+          const by = axisTopY - 8;
+          const bw = gW + 12;
+          const bh = axisBotY - axisTopY + 16;
+          ctx.fillStyle = 'rgba(37, 99, 235, 0.04)';
+          ctx.strokeStyle = 'rgba(37, 99, 235, 0.65)';
+          ctx.lineWidth = 1.35;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          if (typeof ctx.roundRect === 'function') {
+            ctx.roundRect(bx, by, bw, bh, 8);
+          } else {
+            ctx.rect(bx, by, bw, bh);
+          }
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Register full hit box for drag & Lasso multi-select (pointerDown filters pen vs lasso/sim)
         graphBoxesHit.push({
           key: gKey,
           x: gx,

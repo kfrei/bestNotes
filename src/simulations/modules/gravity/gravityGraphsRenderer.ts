@@ -76,6 +76,7 @@ export interface RenderGravityGraphsParams {
   config: GravityLabConfig;
   samples: GravityGraphSample[];
   selectedKeys: GravityGraphKey[];
+  isLassoTool?: boolean;
   draggingKeys: GravityGraphKey[];
   resizingState: { mode: 'width' | 'height'; stackedKeys: GravityGraphKey[] } | null;
   hitRef: { current: GravityOverlayHitData | null };
@@ -97,6 +98,7 @@ export function renderGravityGraphsOverlay(params: RenderGravityGraphsParams): v
     config,
     samples,
     selectedKeys,
+    isLassoTool = false,
     draggingKeys,
     resizingState,
     hitRef,
@@ -209,7 +211,29 @@ export function renderGravityGraphsOverlay(params: RenderGravityGraphsParams): v
 
     ctx.save();
 
-    // Register full bounding hit box for drag & Lasso multi-select (no dashed border box)
+    // Clean rounded selection outline ONLY when selected with the Lasso tool
+    if (isLassoTool && selectedKeys.includes(gKey)) {
+      ctx.save();
+      const bx = gx - 6;
+      const by = axisTopY - 8;
+      const bw = gW + 12;
+      const bh = totalBoxH + 16;
+      ctx.fillStyle = 'rgba(37, 99, 235, 0.04)';
+      ctx.strokeStyle = 'rgba(37, 99, 235, 0.65)';
+      ctx.lineWidth = 1.35;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(bx, by, bw, bh, 8);
+      } else {
+        ctx.rect(bx, by, bw, bh);
+      }
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Register full bounding hit box for drag & Lasso multi-select
     graphBoxes.push({
       key: gKey,
       x: gx - 4,
