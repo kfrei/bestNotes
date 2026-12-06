@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useLayoutEffect, useCallback, useMe
 import { type LibraryBgEffectMode } from './components/LibraryAmbientArcDial';
 import { loadFirebase, type User } from './services/firebaseLazy';
 import { markSimLoopStopped } from './utils/perfTelemetry';
+import { useFloatingPanelPageShiftEffect } from './hooks/useFloatingPanelPageShiftEffect';
 import type { ActiveAngleEditor } from './utils/interactiveAngleTool';
 import type { LiveTvSenderEngine, LiveTvReceiverEngine } from './utils/liveTvSync';
 import { verifyDriveAccessToken, clearDriveFolderResolutionCache, DEFAULT_DRIVE_BASE_PATH, exportBestnotesFile, createBestnotesFileBlob, getCachedPdfPageDataUrl, getBestAvailablePdfPageDataUrl, ensurePdfPageDataUrl, type PdfQualityMode } from './utils/lazyPdfAndDrive';
@@ -5381,6 +5382,19 @@ export default function App() {
   const lastObservedWsWidthRef = useRef<number | null>(null);
   const lastObservedNotebookIdRef = useRef<string | null>(null);
   useEffect(() => runAppEffect_19({ activeNotebook, applyPaperTransformDirect, isCleanProjectorMode, lastObservedNotebookIdRef, lastObservedWsWidthRef, pageWidth, panRef, viewMode, workspaceRef, zoomRef }), [viewMode, activeNotebook.id, pageWidth, isCleanProjectorMode, applyPaperTransformDirect]);
+
+  useFloatingPanelPageShiftEffect({
+    viewMode,
+    isCleanProjectorMode,
+    showSimulationPanel,
+    showShapeLibraryPanel,
+    showLayersPanel,
+    simPanelX: simPanelPos.x,
+    zoomRef,
+    panRef,
+    paperTransformElRef,
+    applyPaperTransformDirect,
+  });
 
   // Smoothly jump to a specific page in the Word-style vertical document stack
   const scrollToPageIndex = useCallback(

@@ -1,6 +1,7 @@
 import type React from "react";
 import { NotePage, getPageLogicalHeight, getPageLogicalWidth } from "../types/note";
 import { refitPageContentToOrientation } from "../utils/pageOrientationRefit";
+import { computeFloatingPanelPageShiftX } from "../utils/floatingPanelPageShift";
 import {
   getMonotonicIsoTimestamp,
   markNotebookMetaDirty,
@@ -1497,9 +1498,12 @@ export function createApplyPaperTransformDirect(fnCtx: createApplyPaperTransform
       }
       const logicalDocW = cols * pageWidth + (cols - 1) * PAGE_GAP;
       const scaledW = clampedZoom * logicalDocW;
-      // Allow smooth horizontal focal-point pan when zoomed in wider than the viewport; keep centered (0) when fit-to-width
+      // Allow smooth horizontal focal-point pan when zoomed in wider than the viewport;
+      // when fit-to-width, lock cleanly to the automatic panel-avoidance shift (or 0 when no side panel is open) with ZERO stray horizontal scroll!
+      const panelShiftX = isCleanProjectorMode ? 0 : computeFloatingPanelPageShiftX(wsWidth, scaledW);
       const maxPanX = scaledW > wsWidth ? (scaledW - wsWidth) / 2 + 64 : 0;
-      const clampedPanX = maxPanX > 0 ? Math.max(-maxPanX, Math.min(maxPanX, nextPanX)) : 0;
+      const clampedPanX =
+        maxPanX > 0 ? Math.max(-maxPanX, Math.min(maxPanX, nextPanX)) : panelShiftX;
 
       // Clamp vertical pan leaving a small strip at the top (~32px) for the page header buttons (+ Πριν, Αντίγραφο, Διαγραφή)
       // and at the bottom (workspaceRef pt-[98px] + ~56px scaled gap) for "+ Σελίδα Μετά" & clean margin
