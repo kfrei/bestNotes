@@ -35,6 +35,7 @@ const LazyAiAnimatedImageOverlay = React.lazy(() =>
 );
 import { AppGlobalModalsHost } from './components/modals/AppGlobalModalsHost';
 import { buildWorkspaceViewContexts } from './hooks/useWorkspaceViewContexts';
+import { discardIfEmptyUntitledNotebook } from './features/library/emptyUntitledNoteCleanup';
 import { useEditorOcrGraphAndImportActions } from './hooks/useEditorOcrGraphAndImportActions';
 import { useLiveTvSenderAndProjectorEffects } from './services/liveTv/useLiveTvSenderAndHdmiEffects';
 import { useIpadNativeBridge } from './features/ipadNative/useIpadNativeBridge';
@@ -7596,10 +7597,26 @@ export default function App() {
     [notebooks.length, activeLibraryFolder, activeNotebook?.folder, showToast, currentUser, checkFileAndStorageOrOpenModal]
   );
 
+  const discardEmptyUntitledNotebookOnClose = useCallback(
+    (nb: Notebook | undefined | null): boolean =>
+      discardIfEmptyUntitledNotebook(nb, {
+        currentUser,
+        deviceIdRef,
+        lastSyncedJsonMapRef,
+        notebooksRef,
+        remoteDeletedIdsRef,
+        remoteUpdatedAtMapRef,
+        setNotebooks,
+        showToast,
+        userEditedInSessionRef,
+      }),
+    [currentUser, showToast]
+  );
+
   const handleCloseCurrentTab = useCallback(
     (...args: Parameters<ReturnType<typeof createHandleCloseCurrentTab>>) =>
-      createHandleCloseCurrentTab({ activeDrawingPageIndexRef, activeLibraryFolder, activeNotebook, activeNotebookId, clearGuestEphemeralWorkspace, currentUser, isAdminUserRef, notebooks, openNotebookIds, pauseAndReleaseSimulationsRef, restoreShowcaseNotebookToMaster, setActiveLibraryFolder, setActiveNotebookId, setActivePageIndex, setIsClosingDocument, setOpenNotebookIds, setViewMode, showToast, showcaseFolderNameRef, viewMode })(...args),
-    [viewMode, activeNotebookId, activeNotebook, openNotebookIds, notebooks, activeLibraryFolder, currentUser, clearGuestEphemeralWorkspace, restoreShowcaseNotebookToMaster, showToast]
+      createHandleCloseCurrentTab({ activeDrawingPageIndexRef, activeLibraryFolder, activeNotebook, activeNotebookId, clearGuestEphemeralWorkspace, currentUser, discardEmptyUntitledNotebookOnClose, isAdminUserRef, notebooks, openNotebookIds, pauseAndReleaseSimulationsRef, restoreShowcaseNotebookToMaster, setActiveLibraryFolder, setActiveNotebookId, setActivePageIndex, setIsClosingDocument, setOpenNotebookIds, setViewMode, showToast, showcaseFolderNameRef, viewMode })(...args),
+    [viewMode, activeNotebookId, activeNotebook, openNotebookIds, notebooks, activeLibraryFolder, currentUser, clearGuestEphemeralWorkspace, discardEmptyUntitledNotebookOnClose, restoreShowcaseNotebookToMaster, showToast]
   );
 
   // Global Tab Shortcuts: Cmd+T / Ctrl+T / Alt+T (New File Tab) & Cmd+W / Ctrl+W / Alt+W (Close Current Tab)
@@ -8087,7 +8104,7 @@ export default function App() {
     confirmDeletePageAtIndex, consumeAiQuotaOrOpenModal, copiedLayerClip, createOrActivateForceSim,
     currentUser, currentUserPhotoUrl, customFolders, customFoldersRef, customGeminiKey,
     deletePageAtIndex, reorderPageAtIndex, deletedCloudNotebooks, deviceIdRef, dismissFloatingPillForNotebook,
-    dismissedFloatingNoteIds, doubleTapEmptyEraserEnabled, dragOverFolderName,
+    discardEmptyUntitledNotebookOnClose, dismissedFloatingNoteIds, doubleTapEmptyEraserEnabled, dragOverFolderName,
     dragOverFolderNameRef, draggingLibraryNbId, draggingLibraryNbIdRef, draggingNodeIdx,
     draggingTextRef, driveAccessToken, driveBasePath, driveEmail, driveOfflineLinked,
     driveSyncProgressText, driveSyncedFolders, driveSyncedRecords, driveSyncingAll,

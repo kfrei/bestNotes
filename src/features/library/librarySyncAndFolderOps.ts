@@ -1416,6 +1416,7 @@ export function createHandleCloseCurrentTab(fnCtx: createHandleCloseCurrentTabCt
     activeNotebookId,
     clearGuestEphemeralWorkspace,
     currentUser,
+    discardEmptyUntitledNotebookOnClose,
     isAdminUserRef,
     notebooks,
     openNotebookIds,
@@ -1476,6 +1477,8 @@ export function createHandleCloseCurrentTab(fnCtx: createHandleCloseCurrentTabCt
       if (closingIsShowcase && !isAdminUserRef.current) {
         restoreShowcaseNotebookToMaster(targetCloseId);
         showToast('🔄 Οι αλλαγές στη demo σημείωση δεν αποθηκεύτηκαν — επανήλθε στην αρχική κατάσταση.');
+      } else {
+        discardEmptyUntitledNotebookOnClose?.(closingNb);
       }
       setOpenNotebookIds(rem);
       if (rem.length === 0) {

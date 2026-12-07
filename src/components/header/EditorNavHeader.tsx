@@ -42,6 +42,7 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
     currentUser,
     currentUserPhotoUrl,
     customFoldersRef,
+    discardEmptyUntitledNotebookOnClose,
     driveAccessToken,
     driveBasePath,
     driveEmail,
@@ -212,19 +213,34 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                   setIsClosingDocument(false);
                   if (!currentUser) {
                     clearGuestEphemeralWorkspace();
-                  } else if (!isAdminUserRef.current) {
-                    const openShowcaseIds = openNotebookIdsRef.current.filter((id: any) =>
-                      id.startsWith(SHOWCASE_ID_PREFIX)
-                    );
-                    if (openShowcaseIds.length > 0) {
-                      for (const scId of openShowcaseIds) {
-                        restoreShowcaseNotebookToMaster(scId);
+                  } else {
+                    const discardedIds = new Set<string>();
+                    for (const openId of openNotebookIdsRef.current) {
+                      const candidateNb = notebooksRef.current.find((n: Notebook) => n.id === openId);
+                      if (candidateNb && discardEmptyUntitledNotebookOnClose?.(candidateNb)) {
+                        discardedIds.add(openId);
                       }
-                      setOpenNotebookIds((prev) =>
-                        prev.filter((id) => !id.startsWith(SHOWCASE_ID_PREFIX))
-                      );
-                      if (activeNotebookId.startsWith(SHOWCASE_ID_PREFIX)) {
+                    }
+                    if (discardedIds.size > 0) {
+                      setOpenNotebookIds((prev) => prev.filter((id) => !discardedIds.has(id)));
+                      if (discardedIds.has(activeNotebookId)) {
                         setActiveNotebookId('');
+                      }
+                    }
+                    if (!isAdminUserRef.current) {
+                      const openShowcaseIds = openNotebookIdsRef.current.filter((id: any) =>
+                        id.startsWith(SHOWCASE_ID_PREFIX)
+                      );
+                      if (openShowcaseIds.length > 0) {
+                        for (const scId of openShowcaseIds) {
+                          restoreShowcaseNotebookToMaster(scId);
+                        }
+                        setOpenNotebookIds((prev) =>
+                          prev.filter((id) => !id.startsWith(SHOWCASE_ID_PREFIX))
+                        );
+                        if (activeNotebookId.startsWith(SHOWCASE_ID_PREFIX)) {
+                          setActiveNotebookId('');
+                        }
                       }
                     }
                   }
@@ -417,6 +433,8 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                           showToast(
                             '🔄 Οι αλλαγές στη demo σημείωση δεν αποθηκεύτηκαν — επανήλθε στην αρχική κατάσταση.'
                           );
+                        } else {
+                          discardEmptyUntitledNotebookOnClose?.(nb);
                         }
                         setOpenNotebookIds(rem);
                         if (rem.length === 0) {
