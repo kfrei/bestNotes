@@ -12,8 +12,50 @@ export const PUBLIC_SHOWCASE_NOTEBOOKS_COLLECTION = 'public_showcase_notebooks';
 
 export const SHOWCASE_ID_PREFIX = 'showcase-';
 export const DEFAULT_SHOWCASE_FOLDER_NAME = 'Σημειώσεις';
-export const DEFAULT_SHOWCASE_FOLDER_COLOR = '#f59e0b';
-export const DEFAULT_SHOWCASE_FOLDER_ICON = 'folder';
+export const DEFAULT_SHOWCASE_FOLDER_COLOR = '#475569';
+export const DEFAULT_SHOWCASE_FOLDER_ICON = 'clipboard';
+export const PUBLIC_SHOWCASE_META_CACHE_KEY = 'bestnotes_public_showcase_meta_v1';
+
+export function loadCachedPublicShowcaseMeta(): PublicShowcaseMeta | null {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    const raw = window.localStorage.getItem(PUBLIC_SHOWCASE_META_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PublicShowcaseMeta> | null;
+    if (!parsed || typeof parsed !== 'object') return null;
+    return {
+      id: 'config',
+      folderName:
+        typeof parsed.folderName === 'string' && parsed.folderName.trim()
+          ? parsed.folderName.trim()
+          : DEFAULT_SHOWCASE_FOLDER_NAME,
+      folderColor:
+        typeof parsed.folderColor === 'string' && parsed.folderColor.trim()
+          ? parsed.folderColor.trim()
+          : DEFAULT_SHOWCASE_FOLDER_COLOR,
+      folderIcon:
+        typeof parsed.folderIcon === 'string' && parsed.folderIcon.trim()
+          ? parsed.folderIcon.trim()
+          : DEFAULT_SHOWCASE_FOLDER_ICON,
+      seeded: Boolean(parsed.seeded),
+      seededAt: typeof parsed.seededAt === 'string' ? parsed.seededAt : undefined,
+      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
+      deviceId: typeof parsed.deviceId === 'string' ? parsed.deviceId : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveCachedPublicShowcaseMeta(meta: PublicShowcaseMeta | null): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (!meta) return;
+    window.localStorage.setItem(PUBLIC_SHOWCASE_META_CACHE_KEY, JSON.stringify(meta));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export const INITIAL_SHOWCASE_SEED_TITLES = [
   'Η Δημιουργία Ηφαιστείου',

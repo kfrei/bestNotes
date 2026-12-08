@@ -188,7 +188,7 @@ import {
 } from './simulations/modules/circuits/circuitPageSelectors';
 import { DEFAULT_COLOR_SLOTS, HIGHLIGHTER_COLOR_SLOTS, APP_NAVY, APP_NAVY_HOVER, areColorsSimilar } from './canvas-tools/palette/colorPresets';
 export { APP_NAVY, APP_NAVY_HOVER };
-import { STORAGE_KEY, ACTIVE_NOTEBOOK_STORAGE_KEY, CUSTOM_FOLDERS_STORAGE_KEY, SHAPE_LIBRARY_STORAGE_KEY, UI_SESSION_STORAGE_KEY, AUTH_FLAG_STORAGE_KEY, AUTH_UID_STORAGE_KEY, COLOR_SLOTS_STORAGE_KEY, LIBRARY_CACHE_STORAGE_KEY, RECENT_SHELF_CACHE_KEY, loadUserEditedSessionIds, saveUserEditedSessionIds, getNotebookContentScore, serializeNotebookForFirestore, saveCustomFoldersToLocalAndIdb, saveNotebooksToLocalAndIdb, getMonotonicIsoTimestamp, DEFAULT_SHOWCASE_FOLDER_NAME, isShowcaseNotebook, runTutorialShowcaseSyncEffect, type PublicShowcaseMeta, type RawShowcaseFirestoreDoc } from './services/storage';
+import { STORAGE_KEY, ACTIVE_NOTEBOOK_STORAGE_KEY, CUSTOM_FOLDERS_STORAGE_KEY, SHAPE_LIBRARY_STORAGE_KEY, UI_SESSION_STORAGE_KEY, AUTH_FLAG_STORAGE_KEY, AUTH_UID_STORAGE_KEY, COLOR_SLOTS_STORAGE_KEY, LIBRARY_CACHE_STORAGE_KEY, RECENT_SHELF_CACHE_KEY, loadUserEditedSessionIds, saveUserEditedSessionIds, getNotebookContentScore, serializeNotebookForFirestore, saveCustomFoldersToLocalAndIdb, saveNotebooksToLocalAndIdb, getMonotonicIsoTimestamp, DEFAULT_SHOWCASE_FOLDER_NAME, isShowcaseNotebook, loadCachedPublicShowcaseMeta, runTutorialShowcaseSyncEffect, type PublicShowcaseMeta, type RawShowcaseFirestoreDoc } from './services/storage';
 import { type PendingDeletePageInfo } from './components/modals/DeletePageConfirmModal';
 import { emitStatusBanner, emitToast } from './components/ToastHost';
 import type { PageRulerState } from './components/canvas/RulerOverlay';
@@ -600,7 +600,9 @@ export default function App() {
   isAdminUserRef.current = isAdminUser;
 
   // Public Showcase / Demo Folder (`Σημειώσεις`) state & master snapshots
-  const [publicShowcaseMeta, setPublicShowcaseMeta] = useState<PublicShowcaseMeta | null>(null);
+  const [publicShowcaseMeta, setPublicShowcaseMeta] = useState<PublicShowcaseMeta | null>(() =>
+    loadCachedPublicShowcaseMeta()
+  );
   const publicShowcaseMetaRef = useRef<PublicShowcaseMeta | null>(null);
   publicShowcaseMetaRef.current = publicShowcaseMeta;
   const [hasLoadedShowcaseMeta, setHasLoadedShowcaseMeta] = useState<boolean>(false);

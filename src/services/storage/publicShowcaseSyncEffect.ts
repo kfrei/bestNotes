@@ -1,5 +1,5 @@
 import type React from "react";
-import { DEFAULT_SHOWCASE_FOLDER_NAME, clearShowcaseWrittenChunksCache, fetchPublicShowcaseNotebooksOnce, isShowcaseNotebook, loadShowcaseCacheFromIndexedDB, reassembleShowcaseNotebooksFromDocs, recordRemoteShowcaseChunkCount, saveShowcaseCacheToIndexedDB, sessionDeletedNotebookIds, subscribePublicShowcaseMeta, subscribePublicShowcaseNotebooks } from "./";
+import { DEFAULT_SHOWCASE_FOLDER_NAME, clearShowcaseWrittenChunksCache, fetchPublicShowcaseNotebooksOnce, isShowcaseNotebook, loadShowcaseCacheFromIndexedDB, reassembleShowcaseNotebooksFromDocs, recordRemoteShowcaseChunkCount, saveCachedPublicShowcaseMeta, saveShowcaseCacheToIndexedDB, sessionDeletedNotebookIds, subscribePublicShowcaseMeta, subscribePublicShowcaseNotebooks } from "./";
 import type { PublicShowcaseMeta, RawShowcaseFirestoreDoc } from "./";
 import { Notebook } from "../../types/note";
 
@@ -190,8 +190,14 @@ export function runPublicShowcaseSyncEffect(ctx: runPublicShowcaseSyncEffectCtx)
       if (!fromCache || exists) {
         setHasLoadedShowcaseMeta(true);
       }
-      setPublicShowcaseMeta(meta);
-      const nextFolderName = meta?.folderName || DEFAULT_SHOWCASE_FOLDER_NAME;
+      if (meta) {
+        saveCachedPublicShowcaseMeta(meta);
+        setPublicShowcaseMeta(meta);
+      } else if (!fromCache || !publicShowcaseMetaRef.current) {
+        setPublicShowcaseMeta(meta);
+      }
+      const nextFolderName =
+        meta?.folderName || publicShowcaseMetaRef.current?.folderName || DEFAULT_SHOWCASE_FOLDER_NAME;
       showcaseFolderNameRef.current = nextFolderName;
       if (rawShowcaseDocsRef.current.length > 0) {
         mergeShowcaseNotebooksIntoState(rawShowcaseDocsRef.current, nextFolderName);
