@@ -374,17 +374,40 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
           })}
         </div>
       ) : (() => {
-        const displayedCards = recentlyOpenedNotebooks.slice(0, visibleCount);
+        const A4_PORTRAIT_RATIO = 210 / 297;
+        const MAX_ROW_HEIGHT = 260;
+        const MAX_A4_CARD_W = MAX_ROW_HEIGHT * A4_PORTRAIT_RATIO; // ~183.8px
+        const gapPx = containerWidth >= 1024 ? 24 : containerWidth >= 640 ? 20 : 16;
+
+        // Check how many A4 portrait cards fit across the full width (2..8) without stretching
+        // beyond true A4 proportions or leaving empty space on the right.
+        const maxPortraitCapacity = Math.max(
+          2,
+          Math.min(
+            8,
+            Math.ceil((containerWidth + gapPx) / (MAX_A4_CARD_W + gapPx))
+          )
+        );
+        const portraitCandidate = recentlyOpenedNotebooks.slice(0, maxPortraitCapacity);
+        const allCandidatesPortrait =
+          portraitCandidate.length > 0 &&
+          portraitCandidate.every((nb) => {
+            const p0 = nb.pages[0];
+            return !(p0 && getPageLogicalWidth(p0) > getPageLogicalHeight(p0));
+          });
+
+        const displayedCards = allCandidatesPortrait
+          ? portraitCandidate
+          : recentlyOpenedNotebooks.slice(0, visibleCount);
         const cardOrientations = displayedCards.map((nb) => {
           const p0 = nb.pages[0];
           return p0 ? getPageLogicalWidth(p0) > getPageLogicalHeight(p0) : false;
         });
-        // Exact equal-height shelf math (explicit pixel height avoids WebKit/iPadOS
-        // CSS Grid + aspect-ratio collapse inside grid-rows-[1fr] / overflow-hidden):
-        // Portrait (9fr, 3:4) & Landscape (16fr, 4:3) share identical rowHeightPx!
-        const gapPx = containerWidth >= 1024 ? 24 : containerWidth >= 640 ? 20 : 16;
         const allPortrait =
           cardOrientations.length > 0 && cardOrientations.every((isL) => !isL);
+
+        // Exact equal-height shelf math (explicit pixel height avoids WebKit/iPadOS
+        // CSS Grid + aspect-ratio collapse inside grid-rows-[1fr] / overflow-hidden):
         const availW = Math.max(
           240,
           containerWidth - gapPx * Math.max(0, displayedCards.length - 1)
@@ -392,14 +415,12 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
         let rowHeightPx: number;
         let proportionalGridStyle: React.CSSProperties;
         if (allPortrait) {
-          // True A4 portrait ratio (210/297 ≈ 0.7071): stays fully responsive on narrow
-          // screens and caps card width to exact A4 proportions on wide screens so portrait
-          // cards never stretch into wide squares when rowHeight hits the 260px cap.
-          const A4_PORTRAIT_RATIO = 210 / 297;
+          // True A4 portrait ratio (210/297 ≈ 0.7071): dynamically fills full width with 2..8
+          // cards and only caps card width to exact A4 if fewer cards exist than fit the row.
           const naturalCardW = availW / Math.max(1, displayedCards.length);
           rowHeightPx = Math.max(
             120,
-            Math.min(260, Math.round(naturalCardW / A4_PORTRAIT_RATIO))
+            Math.min(MAX_ROW_HEIGHT, Math.round(naturalCardW / A4_PORTRAIT_RATIO))
           );
           const a4CardW = Math.round(rowHeightPx * A4_PORTRAIT_RATIO);
           const needsWidthCap = a4CardW < naturalCardW - 2;
@@ -409,13 +430,14 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
               : `repeat(${displayedCards.length}, minmax(0, 1fr))`,
           };
         } else {
+          // Mixed portrait + landscape: Portrait (9fr, 3:4) & Landscape (16fr, 4:3) share identical rowHeightPx!
           const totalAspectRatio = cardOrientations.reduce(
             (sum, isL) => sum + (isL ? 4 / 3 : 3 / 4),
             0
           );
           rowHeightPx = Math.max(
             120,
-            Math.min(260, Math.round(availW / Math.max(0.75, totalAspectRatio)))
+            Math.min(MAX_ROW_HEIGHT, Math.round(availW / Math.max(0.75, totalAspectRatio)))
           );
           proportionalGridStyle = {
             gridTemplateColumns: cardOrientations

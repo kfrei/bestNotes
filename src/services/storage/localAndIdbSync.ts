@@ -83,10 +83,10 @@ export function saveLibraryShelfCache(uid: string, nbs: Notebook[]): void {
       return bMs - aMs;
     });
 
-    // 1. Dedicated ultra-fast recent shelf cache (top 6 most recently opened/updated notebooks)
+    // 1. Dedicated ultra-fast recent shelf cache (top 8 most recently opened/updated notebooks)
     // Always guaranteed to fit in localStorage (< 400KB) so ALL recent cards render together on frame 0!
     try {
-      let topRecent = sortedByRecent.slice(0, 6).map(cleanNotebookForLibraryCache);
+      let topRecent = sortedByRecent.slice(0, 8).map(cleanNotebookForLibraryCache);
       let recentSerialized = JSON.stringify(topRecent);
       if (recentSerialized.length > 400_000) {
         topRecent = topRecent.map((nb) => {

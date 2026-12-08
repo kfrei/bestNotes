@@ -573,7 +573,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                         );
                         return bMs - aMs;
                       })
-                      .slice(0, 6)
+                      .slice(0, 8)
                   : [];
 
               const hasValidNotebooks = notebooks.some(
