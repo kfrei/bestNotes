@@ -3200,6 +3200,20 @@ function getPdfTextFontSpec(
             stack: '"ExplainBoardsPen", "Alegreya Sans", cursive, sans-serif',
             primaryFamily: '"ExplainBoardsPen"',
           };
+    case 'niki':
+      return boldActive
+        ? {
+            style: '',
+            weight: '700',
+            stack: '"ExplainBoardsNikiBold", "ExplainBoardsNiki", "ExplainBoardsHand", cursive, sans-serif',
+            primaryFamily: '"ExplainBoardsNikiBold"',
+          }
+        : {
+            style: '',
+            weight: '400',
+            stack: '"ExplainBoardsNiki", "ExplainBoardsHand", cursive, sans-serif',
+            primaryFamily: '"ExplainBoardsNiki"',
+          };
     case 'fun':
       return boldActive
         ? {

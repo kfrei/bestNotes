@@ -57,6 +57,8 @@ export function warmUpHandwritingOtfFonts(): void {
       void Promise.all([
         document.fonts.load('20px ExplainBoardsPen'),
         document.fonts.load('bold 20px ExplainBoardsPenBold'),
+        document.fonts.load('20px ExplainBoardsNiki'),
+        document.fonts.load('bold 20px ExplainBoardsNikiBold'),
         document.fonts.load('20px ExplainBoardsHand'),
         document.fonts.load('bold 20px ExplainBoardsHandBold'),
       ]).catch(() => {});

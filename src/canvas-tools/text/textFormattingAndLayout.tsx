@@ -118,6 +118,18 @@ export function createGetTextFontCss(fnCtx: createGetTextFontCssCtx) {
           letterSpacing: '0em',
           WebkitTextStroke: '0px',
         };
+      case 'niki':
+        return {
+          fontFamily: boldActive
+            ? "'ExplainBoardsNikiBold', 'ExplainBoardsNiki', 'ExplainBoardsHand', cursive"
+            : "'ExplainBoardsNiki', 'ExplainBoardsHand', cursive",
+          fontStyle: 'normal',
+          fontWeight: boldActive ? 700 : 400,
+          fontSynthesis: 'none',
+          lineHeight: 1.4,
+          letterSpacing: '0em',
+          WebkitTextStroke: '0px',
+        };
       case 'fun':
         return {
           fontFamily: boldActive

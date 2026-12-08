@@ -1880,6 +1880,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                           [
                             { id: 'calligraphic', label: 'Καλλιγραφική' },
                             { id: 'marker', label: 'Πένα' },
+                            { id: 'niki', label: 'Νίκη' },
                             { id: 'fun', label: 'Fun' },
                             { id: 'pop', label: 'Pop' },
                             { id: 'diary', label: 'Diary' },
