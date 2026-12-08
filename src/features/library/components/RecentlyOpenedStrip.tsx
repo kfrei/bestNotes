@@ -383,23 +383,46 @@ export const RecentlyOpenedStrip: React.FC<RecentlyOpenedStripProps> = ({
         // CSS Grid + aspect-ratio collapse inside grid-rows-[1fr] / overflow-hidden):
         // Portrait (9fr, 3:4) & Landscape (16fr, 4:3) share identical rowHeightPx!
         const gapPx = containerWidth >= 1024 ? 24 : containerWidth >= 640 ? 20 : 16;
-        const totalAspectRatio = cardOrientations.reduce(
-          (sum, isL) => sum + (isL ? 4 / 3 : 3 / 4),
-          0
-        );
+        const allPortrait =
+          cardOrientations.length > 0 && cardOrientations.every((isL) => !isL);
         const availW = Math.max(
           240,
           containerWidth - gapPx * Math.max(0, displayedCards.length - 1)
         );
-        const rowHeightPx = Math.max(
-          120,
-          Math.min(260, Math.round(availW / Math.max(0.75, totalAspectRatio)))
-        );
-        const proportionalGridStyle: React.CSSProperties = {
-          gridTemplateColumns: cardOrientations
-            .map((isL) => (isL ? 'minmax(0, 16fr)' : 'minmax(0, 9fr)'))
-            .join(' '),
-        };
+        let rowHeightPx: number;
+        let proportionalGridStyle: React.CSSProperties;
+        if (allPortrait) {
+          // True A4 portrait ratio (210/297 ≈ 0.7071): stays fully responsive on narrow
+          // screens and caps card width to exact A4 proportions on wide screens so portrait
+          // cards never stretch into wide squares when rowHeight hits the 260px cap.
+          const A4_PORTRAIT_RATIO = 210 / 297;
+          const naturalCardW = availW / Math.max(1, displayedCards.length);
+          rowHeightPx = Math.max(
+            120,
+            Math.min(260, Math.round(naturalCardW / A4_PORTRAIT_RATIO))
+          );
+          const a4CardW = Math.round(rowHeightPx * A4_PORTRAIT_RATIO);
+          const needsWidthCap = a4CardW < naturalCardW - 2;
+          proportionalGridStyle = {
+            gridTemplateColumns: needsWidthCap
+              ? `repeat(${displayedCards.length}, ${a4CardW}px)`
+              : `repeat(${displayedCards.length}, minmax(0, 1fr))`,
+          };
+        } else {
+          const totalAspectRatio = cardOrientations.reduce(
+            (sum, isL) => sum + (isL ? 4 / 3 : 3 / 4),
+            0
+          );
+          rowHeightPx = Math.max(
+            120,
+            Math.min(260, Math.round(availW / Math.max(0.75, totalAspectRatio)))
+          );
+          proportionalGridStyle = {
+            gridTemplateColumns: cardOrientations
+              .map((isL) => (isL ? 'minmax(0, 16fr)' : 'minmax(0, 9fr)'))
+              .join(' '),
+          };
+        }
         return (
         <div className="grid items-start gap-4 sm:gap-5 lg:gap-6" style={proportionalGridStyle}>
         {displayedCards.map((rNb) => {
