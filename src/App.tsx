@@ -188,6 +188,7 @@ import {
 } from './simulations/modules/circuits/circuitPageSelectors';
 import { DEFAULT_COLOR_SLOTS, HIGHLIGHTER_COLOR_SLOTS, APP_NAVY, APP_NAVY_HOVER, areColorsSimilar } from './canvas-tools/palette/colorPresets';
 export { APP_NAVY, APP_NAVY_HOVER };
+import { computeSimRelevantStrokesSig } from './hooks/actions/appSimRelevantStrokesSig';
 import { STORAGE_KEY, ACTIVE_NOTEBOOK_STORAGE_KEY, CUSTOM_FOLDERS_STORAGE_KEY, SHAPE_LIBRARY_STORAGE_KEY, UI_SESSION_STORAGE_KEY, AUTH_FLAG_STORAGE_KEY, AUTH_UID_STORAGE_KEY, COLOR_SLOTS_STORAGE_KEY, LIBRARY_CACHE_STORAGE_KEY, RECENT_SHELF_CACHE_KEY, loadUserEditedSessionIds, saveUserEditedSessionIds, getNotebookContentScore, serializeNotebookForFirestore, saveCustomFoldersToLocalAndIdb, saveNotebooksToLocalAndIdb, getMonotonicIsoTimestamp, DEFAULT_SHOWCASE_FOLDER_NAME, isShowcaseNotebook, loadCachedPublicShowcaseMeta, runTutorialShowcaseSyncEffect, type PublicShowcaseMeta, type RawShowcaseFirestoreDoc } from './services/storage';
 import { type PendingDeletePageInfo } from './components/modals/DeletePageConfirmModal';
 import { emitStatusBanner, emitToast } from './components/ToastHost';
@@ -7072,99 +7073,21 @@ export default function App() {
 
   // Hash ONLY strokes that belong to Circuits, Springs, or Forces!
   // Freehand note-taking (even 2,000+ handwritten words) produces ZERO signature changes and 0.00 ms simCanvas overhead!
-  const simRelevantStrokesSig = useMemo(() => {
-    const hasCircuits = Boolean(activePage.circuitSims && activePage.circuitSims.length > 0);
-    const hasSprings = Boolean(activePage.springSims && activePage.springSims.length > 0);
-    const hasForces = Boolean(activePage.forceSims && activePage.forceSims.length > 0);
-    if (!hasCircuits && !hasSprings && !hasForces && !springSettleAnim?.springStrokeId) {
-      return '';
-    }
-    const trackedIds = new Set<string>();
-    if (hasCircuits) {
-      for (const cs of activePage.circuitSims!) {
-        for (const id of cs.strokeIds || []) trackedIds.add(id);
-      }
-    }
-    if (hasSprings) {
-      for (const sm of activePage.springSims!) {
-        if (sm.eqSpringStrokeId) trackedIds.add(sm.eqSpringStrokeId);
-        if (sm.massStrokeId) trackedIds.add(sm.massStrokeId);
-        if (sm.naturalSpringStrokeId) trackedIds.add(sm.naturalSpringStrokeId);
-      }
-    }
-    if (springSettleAnim?.springStrokeId) {
-      trackedIds.add(springSettleAnim.springStrokeId);
-    }
-    if (hasForces) {
-      for (const fs of activePage.forceSims!) {
-        if (fs.primaryStrokeId) trackedIds.add(fs.primaryStrokeId);
-        if (fs.secondaryStrokeId) trackedIds.add(fs.secondaryStrokeId);
-        if (fs.supportStrokeId) trackedIds.add(fs.supportStrokeId);
-      }
-    }
-    let h1 = 0x811c9dc5;
-    let h2 = 5381;
-    let count = 0;
-    const mix = (v: number) => {
-      const iv = v | 0;
-      h1 ^= iv;
-      h1 = Math.imul(h1, 0x01000193);
-      h2 = (Math.imul(h2, 33) ^ iv) | 0;
-    };
-    const mixStr = (str: string | undefined) => {
-      if (!str) {
-        mix(0);
-        return;
-      }
-      mix(str.length);
-      for (let i = 0; i < str.length; i++) mix(str.charCodeAt(i));
-    };
-    for (let i = 0; i < activePage.strokes.length; i++) {
-      const s = activePage.strokes[i];
-      const isRelevant =
-        trackedIds.has(s.id) ||
-        (hasCircuits && isCircuitSimConnectedStroke(s)) ||
-        (hasSprings &&
-          (s.shapeType === 'spring' ||
-            s.shapeType === 'hooked-weight' ||
-            s.shapeType === 'spring-pointer' ||
-            Boolean(s.attachedToSpringId) ||
-            Boolean(s.attachedToWeightId) ||
-            Boolean(s.springSupport)));
-      if (!isRelevant) continue;
-      count++;
-      mixStr(s.id);
-      mixStr(s.shapeType);
-      mixStr(s.color);
-      mixStr(s.fillColor);
-      mixStr(s.fillStyle);
-      mixStr(s.layerId);
-      mixStr(s.attachedToSpringId);
-      mixStr(s.attachedToWeightId);
-      mix(Math.round((s.width || 0) * 10));
-      mix(Math.round((s.opacity ?? 1) * 100));
-      const pts = s.points;
-      mix(pts.length);
-      if (pts.length > 0) {
-        const p0 = pts[0];
-        const pm = pts[pts.length >> 1];
-        const pN = pts[pts.length - 1];
-        mix(Math.round(p0.x * 4));
-        mix(Math.round(p0.y * 4));
-        mix(Math.round(pm.x * 4));
-        mix(Math.round(pm.y * 4));
-        mix(Math.round(pN.x * 4));
-        mix(Math.round(pN.y * 4));
-      }
-    }
-    return `${count}:${h1 >>> 0}:${h2 >>> 0}`;
-  }, [
-    activePage.strokes,
-    activePage.circuitSims,
-    activePage.springSims,
-    activePage.forceSims,
-    springSettleAnim?.springStrokeId,
-  ]);
+  const simRelevantStrokesSig = useMemo(
+    () =>
+      computeSimRelevantStrokesSig(
+        activePage,
+        springSettleAnim?.springStrokeId,
+        isCircuitSimConnectedStroke
+      ),
+    [
+      activePage.strokes,
+      activePage.circuitSims,
+      activePage.springSims,
+      activePage.forceSims,
+      springSettleAnim?.springStrokeId,
+    ]
+  );
 
   useEffect(() => runLazySimCanvasLoopEffect(hasAnySimOverlayOnActivePage, { activeChemCorrectionRef, activeNotebook, activePageIndexLiveRef, activePageLiveForSimRef, atomOverlayHitRef, atomReactionAnim, atomReactionAnimRef, autoSwitchHitRef, autoSwitchHitsRef, buildSpringQuadCorners, circuitAlignFlashStart, circuitProposal, computeEquilibriumLengthPx, draggingAtomHandleRef, draggingForceHandleRef, draggingProposalCornerRef, draggingSpringAmpHandleRef, draggingSpringGraphRef, draggingSpringGraphResizeRef, draggingSpringMassRef, drawStrokeOnContext, editingReactionSimIdRef, evalCircuitProposalSpan, forceOverlayHitRef, forceSimAnim, forceSimAnimRef, getActiveForceSim, getActiveSpringSim, getCircuitGlowSprites, getCombinedHookeRowsForPage, getPageTopOffset, getSpringTerminalsAndWidthVec, getStrokeBounds, getValidAtomSims, getWeightChainIds, heatSimLastFrameRef, heatSimLiveRef, heatSimSpeed, heatStopwatchLiveMsRef, heatStopwatchRunning, hookeLineAnim, isForceSimAtIntegerValues, isHeatSelectTool, isLassoTool, isLivePdfMode, isNearExactInt, isSimulating, isSpringPaused, isSpringSimulating, isTvReceiverMode, lastHeatIdlePageIdRef, lastHeatIdleSigRef, lastSpringRenderedDispRef, livePdfSimButtonsRef, mathGraphHandImgObjRef, mol3DAutoYawRef, pageHeight, pageWidth, panRef, pendulumPhysRef, prevSimDirtyRectRef, proposalOverlayHitRef, recent3DMoleculesRef, selectedHookeSpringId, selectedReactionSimIdRef, selectedSpringGraphKey, selectedSpringGraphKeys, setAtomReactionAnim, setCircuitAlignFlashStart, setForceSimAnim, setHookeLineAnim, setSpringPhaseShiftAnim, setSpringSettleAnim, showHeatStopwatch, showPendulumStopwatch, showSimulationPanel, simActiveCategory, simAnimOriginMsRef, simCanvasDirtyRef, simCanvasLastElRef, simCanvasRef, simCircuitSwitchClosed, simFlowDirection, simShowDarkWireTrack, simShowElectrons, simSpeedMultiplier, springOverlayHitRef, springPhaseShiftAnim, springSettleAnim, springSettleAnimRef, springSimElapsedRef, springSimLastFrameTimeRef, syncRulerPointerDomReadout, triggerForceSimStep, viewMode, wakeSimCanvasImplRef, workspaceRef, zoomRef, CANVAS_DPR }), [
     viewMode,
