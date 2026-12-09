@@ -1,17 +1,31 @@
-# 📝 BestNotes / ExplainBoards — `v1.2.4` (`mechanicsStepAndEnergyReady`)
+# 📝 BestNotes / ExplainBoards — `v1.2.5` (`nikiFontAndModularWave6`)
 
 > **Live Web App:** [**https://explainboards.web.app**](https://explainboards.web.app)  
 > **Πολιτική Απορρήτου & Όροι Χρήσης:** [`/privacy`](https://explainboards.web.app/privacy) • [`/terms`](https://explainboards.web.app/terms)  
-> **Τρέχουσα Έκδοση:** **`v1.2.4`** (`package.json v1.1.10` — 6 Δεκεμβρίου 2026)
+> **Τρέχουσα Έκδοση:** **`v1.2.5`** (`package.json v1.1.10` — 9 Δεκεμβρίου 2026)
 
 ## 📌 Σύνοψη Έργου (Executive Summary)
 
 Το **BestNotes / ExplainBoards** είναι μια πλατφόρμα χειρόγραφων σημειώσεων & ζωντανής διδασκαλίας STEM για **Web (PWA)** και **Native iPadOS (Capacitor + Apple Pencil Pro)**, σχεδιασμένη με αισθητική **Warm Studio & Two-Tier Liquid Glass**:
 
-- **120Hz Χειρόγραφη Σημειωματάριο & Γραφιστικά Εργαλεία:** Apple Pencil Pro (πίεση, κλίση, twist, palm rejection), κόμβοι ακριβείας Bézier (`1000%` zoom), Boolean Pathfinder/Slice, `Lasso Crop` (Απλό, Κύκλος, Μαγνητικό), `Transparent BG` με Auto-Crop, `Αγαπημένα` με 120Hz Drag & Drop, και on-demand PDF (`150+` σελίδες).
+- **120Hz Χειρόγραφη Σημειωματάριο & Γραφιστικά Εργαλεία:** Apple Pencil Pro (πίεση, κλίση, twist, palm rejection), custom ελληνικές χειρόγραφες OpenType γραμματοσειρές (**Καλλιγραφική**, **Πένα**, **Νίκη**, **Fun**, **Diary** — Regular & Bold), κόμβοι ακριβείας Bézier (`1000%` zoom), Boolean Pathfinder/Slice, `Lasso Crop` (Απλό, Κύκλος, Μαγνητικό), `Transparent BG` με Auto-Crop, `Αγαπημένα` με 120Hz Drag & Drop, και on-demand PDF (`150+` σελίδες).
 - **6 Ζωντανές Προσομοιώσεις STEM με `0.00 ms / 0 RAF` σε παύση:** **Μηχανική (`GravityLab`)**, **Ελατήρια (Hooke & Α.Α.Τ.)**, **Δυνάμεις / Εκκρεμές / Κεκλιμένο**, **Κυκλώματα (Kirchhoff MNA)**, **Θερμότητα & Αλλαγές Φάσης**, **Άτομο / Χημικές Αντιδράσεις & 3D Μόρια** — με **διάφανα διαγράμματα ανά σελίδα** και **βήμα-βήμα αναπαραγωγή (`◀ / ▶` ανά `0,01–0,10 s`)**.
 - **AI / OCR, Live PDF Μαθητή & Live TV / HDMI `16:9`:** 7-model Gemini Cloud Proxy (`europe-west1` + App Check) για ελληνικό `textOCR`, KaTeX `Math`, `ChemOCR` & Ψευδογλώσσα ΑΕΠΠ, 1-κλικ read-only **`Live PDF`** για μαθητές (`?live=...`), και zero-lag **`16:9` HDMI / AirServer / WebRTC Live TV** με καθρεφτισμό προσομοιώσεων.
-- **Αρχιτεκτονική & Κόστος:** Cold-start `< 280 KB` gzip, Offline-First Service Worker + Page-Sharded IndexedDB `v2`, Firestore chunk-diff sync (`€0,00/μήνα` Free Tier), Google Drive PDF backup (`30 λεπτά`), Admin Dashboard & `64` Vitest unit tests.
+- **Αρχιτεκτονική & Κόστος:** Modular Wave 6 αρχιτεκτονική (`43` νέα domain modules, 0-allocation 120Hz pointer handlers), Cold-start `< 280 KB` gzip, Offline-First Service Worker + Page-Sharded IndexedDB `v2`, Firestore chunk-diff sync (`€0,00/μήνα` Free Tier), Google Drive PDF backup (`30 λεπτά`), Admin Dashboard & `64` Vitest unit tests.
+
+---
+
+### ✨ Νέες Βελτιώσεις (`v1.2.5` — 9 Δεκεμβρίου 2026): Νέα Χειρόγραφη Γραμματοσειρά «Νίκη» (Regular & Bold), Α4 Πρόσφατα Ανοιγμένα (2–8 κάρτες), Zero-Flash Δημόσιος Φάκελος & Wave 6 Modular Refactoring (`43` Νέα Modules)
+* **Νέα Custom Χειρόγραφη OpenType Γραμματοσειρά «Νίκη» (`public/fonts/ExplainBoardsNiki.otf`, `ExplainBoardsNikiBold.otf` — `v3`, `index.html`, `EditorTopToolbar.tsx`, `EditorPagesWorkspace.tsx`, `textFormattingAndLayout.tsx`, `src/services/pdfAndDrive/pdfTextAndKatexRenderer.ts`):**
+  * Δημιουργία πλήρους ελληνικής & λατινικής χειρόγραφης γραμματοσειράς **«Νίκη»** (Regular `400` & Bold `700`, `295` Unicode χαρακτήρες με όλους τους τόνους/διαλυτικά, καθαρές μονοκοντυλιές `ς`, `Ο`, `Ό`, `Μ`, `Σ`, ψηφία `0–9` & σύμβολα), τοποθετημένης αμέσως **μετά το «Πένα»** στον επιλογέα γραμματοσειρών, στο πλωτό μενού πλαισίου κειμένου, στο PDF export και στο idle font preload (`editorIdlePrefetch.ts`).
+* **Βιβλιοθήκη — Α4 Αναλογία Πρόσφατων (2–8 Κάρτες) & Zero-Flash Δημόσιος Φάκελος (`RecentlyOpenedStrip.tsx`, `LibraryWorkspaceView.tsx`, `localAndIdbSync.ts`, `publicShowcaseLogic.ts`, `publicShowcaseSyncEffect.ts`):**
+  * **Δυναμικά `2–8` Α4 Πρόσφατα σε Πλήρες Πλάτος:** Όταν όλες οι πρόσφατες σημειώσεις είναι κατακόρυφες, κλειδώνουν στην αληθινή αναλογία **Α4 (`210/297`)** και γεμίζουν δυναμικά όλο το φάρδος με όσες κάρτες χωράνε (`2` έως `8`, αύξηση fast shelf cache από `6 → 8`), ενώ όταν υπάρχει έστω 1 οριζόντια σημείωση διατηρείται 100% ανέγγιχτος ο αναλογικός συνδυασμός `16fr / 9fr`.
+  * **Zero-Flash «Σημειώσεις» (Δημόσιο) στο Refresh:** Προσθήκη `localStorage` cache (`loadCachedPublicShowcaseMeta` / `saveCachedPublicShowcaseMeta`) και ενημέρωση προεπιλογών σε Γκρι-Μπλε (`#475569`) + `clipboard`, εξαλείφοντας το 1s πορτοκαλί flash κατά το refresh.
+* **Wave 6 Μεγάλη Αρθρωτή Διάσπαση (`43` Νέα Domain Modules, `0` Regressions στα 120Hz / React 19 / Undo-First):**
+  * **Φάση 1 (Backend, PDF/Drive, OCR, Lifecycle Effects):** `functions/src/index.ts` (`1.708 → 9` γρ. → `5` modules), `googleDrivePdfSync.ts` (`5.059 → 14` γρ. → `6` modules στο `src/services/pdfAndDrive/`), `lassoOcrAndMathHandlers.ts` (`2.875 → 9` γρ. → `4` modules), `appLifecycleEffects.ts` (`2.813 → 9` γρ. → `4` modules στο `src/hooks/effects/`).
+  * **Φάση 2 (UI Components & Panels):** `SimulationHostPanel.tsx` (`2.811 → 886` γρ. → `SpringControlPanel`, `ForceAndPendulumControlPanel`, `AtomReactionControlPanel`), `EditorTopToolbar.tsx` (`3.787 → 770` γρ. → `5` sub-bar components), `LibraryWorkspaceView.tsx` (`4.575 → 2.537` γρ. → `LibraryGridView`, `LibraryListView`, `LibraryFileGearDropdown`), `EditorPagesWorkspace.tsx` (`4.305 → 1.356` γρ. → `PageTextBoxesOverlay`, `PageSelectionAndStudioOverlays`).
+  * **Φάση 3 (Renderers):** `HeatRenderer.ts` (`5.624 → 396` γρ. → `5` Canvas2D render modules).
+  * **Φάση 4 (120Hz Zero-Allocation Pointer Handlers & `App.tsx`):** `handleCanvasPointerMove.ts` (`6.350 → 985` γρ. → `3` pre-bound 0-allocation modules), `handleCanvasPointerDown.ts` (`3.775 → 1.163` γρ. → `2` pre-bound 0-allocation modules), και εξαγωγή `computeSimRelevantStrokesSig` (`src/hooks/actions/appSimRelevantStrokesSig.ts`).
 
 ---
 
