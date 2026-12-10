@@ -2305,8 +2305,15 @@ export function createPointerMoveSelectionTransform(ctx: createCanvasPointerMove
             const hasImagesInMove = targetImgIdList.length > 0;
             const pW = getPageLogicalWidth(activePage);
             const pH = getPageLogicalHeight(activePage);
-            const SNAP_T = isPureTextLassoMove ? 3.8 : 2.2;
-            const PAGE_CENTER_SNAP_T = 6.5;
+            const curZoom = Math.max(0.5, zoomRef.current || 1);
+            // Zoom-aware fine snap: stays helpful at 100% zoom, shrinks smoothly when zoomed in
+            // (200%-500%) so sub-pixel alignment never jumps past target; Alt/Option disables snap.
+            const SNAP_T = e.altKey
+              ? 0
+              : isPureTextLassoMove
+              ? Math.min(3.5, 3.5 / curZoom)
+              : Math.min(1.6, 1.6 / Math.pow(curZoom, 1.25));
+            const PAGE_CENTER_SNAP_T = e.altKey ? 0 : Math.min(6.0, 6.0 / curZoom);
             const pageCenterX = pW / 2;
             const candMinX = curBox.minX + rawDx;
             const candMaxX = curBox.maxX + rawDx;
