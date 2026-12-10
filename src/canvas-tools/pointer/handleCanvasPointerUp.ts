@@ -887,8 +887,9 @@ export function createCanvasPointerUpHandler(ctx: createCanvasPointerUpHandlerCt
                 }
               }
             }
-          } else {
+          } else if (showSimulationPanel && simActiveCategory === 'circuits') {
             // Auto-split any wire directly under a newly dropped/moved circuit component
+            // ONLY when Simulation -> Circuits ("Κυκλώματα") is actively open!
             updateActivePage(
               (page) => splitWiresAndSyncPageSims(page, page.strokes, selectedStrokeIds),
               false

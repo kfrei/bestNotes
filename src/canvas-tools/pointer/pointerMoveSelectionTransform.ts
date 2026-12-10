@@ -1263,7 +1263,11 @@ export function createPointerMoveSelectionTransform(ctx: createCanvasPointerMove
                     }),
                   };
                 });
+              const isCircuitsSimOpen = Boolean(
+                showSimulationPanel && simActiveCategory === 'circuits'
+              );
               const rawAdaptedStrokes =
+                isCircuitsSimOpen &&
                 !isWholeCircuitSideStretch &&
                 (tf.mode === 'scale-x' || tf.mode === 'scale-y') &&
                 expandedSideStretchIds.length > 0 &&
@@ -2435,7 +2439,12 @@ export function createPointerMoveSelectionTransform(ctx: createCanvasPointerMove
             }
           }
 
-          if (targetStrokeIdList.length > 0 && targetImgIdList.length === 0) {
+          if (
+            showSimulationPanel &&
+            simActiveCategory === 'circuits' &&
+            targetStrokeIdList.length > 0 &&
+            targetImgIdList.length === 0
+          ) {
             const snapCircuitSet = new Set<string>(targetStrokeIdList);
             if (movingGroupIds.size > 0) {
               for (const st of activePage.strokes) {
@@ -2483,8 +2492,13 @@ export function createPointerMoveSelectionTransform(ctx: createCanvasPointerMove
               fixedEnd?: 'start' | 'end';
             } | null = null;
             let unhookedToastMsg: string | null = null;
+            const isCircuitsSimOpen = Boolean(
+              showSimulationPanel && simActiveCategory === 'circuits'
+            );
             const movingStrokeSet = new Set<string>(
-              expandWholeCircuitStrokeIds(page, targetStrokeIdList)
+              isCircuitsSimOpen
+                ? expandWholeCircuitStrokeIds(page, targetStrokeIdList)
+                : targetStrokeIdList
             );
             for (const sid of targetStrokeIdList) {
               const st = page.strokes.find((s) => s.id === sid);
@@ -2742,13 +2756,15 @@ export function createPointerMoveSelectionTransform(ctx: createCanvasPointerMove
               );
             }
 
-            movedStrokes = adaptCircuitWiresOnComponentMove(
-              page.strokes,
-              movedStrokes,
-              movingStrokeSet,
-              dx,
-              dy
-            );
+            if (isCircuitsSimOpen) {
+              movedStrokes = adaptCircuitWiresOnComponentMove(
+                page.strokes,
+                movedStrokes,
+                movingStrokeSet,
+                dx,
+                dy
+              );
+            }
 
             const selMathGroupIds = new Set(
               page.strokes
