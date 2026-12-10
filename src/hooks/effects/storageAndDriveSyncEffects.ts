@@ -968,8 +968,15 @@ export function runAppEffect_20(fnCtx: Record<string, any> & {
       }
 
       // 4. Check plain text from external copy BEFORE internalClipboardRef so external copies from other apps always win!
+      //    If plainTxt matches our own internal text copy (`copiedPlainText`), delegate to `pasteFromInternalClipboard()`
+      //    so fontFamily (Πένα, Νίκη, Καλλιγραφική, etc.), fontSize, color, bold, and spans are 100% preserved!
       const plainTxt = (e.clipboardData?.getData('text/plain') || '').trim();
-      if (plainTxt && plainTxt !== '__EXPLAINBOARDS_INTERNAL__') {
+      const ownCopiedPlain = internalClipboardRef.current?.copiedPlainText;
+      if (
+        plainTxt &&
+        plainTxt !== '__EXPLAINBOARDS_INTERNAL__' &&
+        (!ownCopiedPlain || plainTxt !== ownCopiedPlain)
+      ) {
         e.preventDefault();
         lastPasteHandledAtRef.current = performance.now();
         cleanupBgSink();

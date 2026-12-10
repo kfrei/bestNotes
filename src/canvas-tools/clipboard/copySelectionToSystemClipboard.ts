@@ -90,10 +90,44 @@ async function renderSelectionToPngBlob(
     } else if (entry.kind === 'text') {
       const t = entry.item;
       const fontSize = t.fontSize || 18;
-      const fontFamily = t.fontFamily || 'system-ui, -apple-system, sans-serif';
-      const fontWeight = t.bold ? '700' : '400';
+      const isBold = Boolean(t.bold) || t.fontFamily === 'calligraphic-bold';
+      const fontWeight = isBold ? '700' : '400';
+      const resolvedFontFamily = (() => {
+        switch (t.fontFamily) {
+          case 'marker':
+            return isBold
+              ? '"ExplainBoardsPenBold", "ExplainBoardsPen", cursive, sans-serif'
+              : '"ExplainBoardsPen", cursive, sans-serif';
+          case 'niki':
+            return isBold
+              ? '"ExplainBoardsNikiBold", "ExplainBoardsNiki", cursive, sans-serif'
+              : '"ExplainBoardsNiki", cursive, sans-serif';
+          case 'calligraphic':
+          case 'calligraphic-bold':
+            return isBold
+              ? '"ExplainBoardsHandBold", "ExplainBoardsHand", cursive, sans-serif'
+              : '"ExplainBoardsHand", cursive, sans-serif';
+          case 'fun':
+          case 'pop':
+            return isBold
+              ? '"ExplainBoardsFunBold", "ExplainBoardsFun", cursive, sans-serif'
+              : '"ExplainBoardsFun", cursive, sans-serif';
+          case 'diary':
+            return isBold
+              ? '"ExplainBoardsDiaryBold", "ExplainBoardsDiary", cursive, sans-serif'
+              : '"ExplainBoardsDiary", cursive, sans-serif';
+          case 'mansalva':
+            return '"Mansalva", "ExplainBoardsPenLegacy", cursive, sans-serif';
+          case 'handwritten':
+            return '"Playpen Sans", "ExplainBoardsHand", cursive, sans-serif';
+          case 'neohellenic':
+            return '"GFS Neohellenic", "Ysabeau Infant", cursive, sans-serif';
+          default:
+            return '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif';
+        }
+      })();
       ctx.save();
-      ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
+      ctx.font = `${fontWeight} ${fontSize}px ${resolvedFontFamily}`;
       ctx.fillStyle = t.color || '#1b2a4a';
       ctx.textBaseline = 'top';
       const lines = (t.text || '').split(/\r?\n/);
