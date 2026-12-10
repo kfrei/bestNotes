@@ -388,12 +388,15 @@ export function createPointerMoveSelectionTransform(ctx: createCanvasPointerMove
 
             let bestScaleSnap: number | null = null;
             let bestDiff = Infinity;
+            const cornerObjSnapT = e.altKey
+              ? 0
+              : Math.min(1.6, 1.6 / Math.pow(Math.max(0.5, zoomRef.current || 1), 1.25));
             const tryScaleCandidate = (
               candVal: number,
               curVal: number,
               anchorVal: number,
               targetVal: number,
-              maxAllowedDiff = 2.4
+              maxAllowedDiff = cornerObjSnapT
             ) => {
               const diff = Math.abs(candVal - targetVal);
               const denom = curVal - anchorVal;
@@ -869,18 +872,21 @@ export function createPointerMoveSelectionTransform(ctx: createCanvasPointerMove
             if (curBox && Math.abs(fAngle) < 0.05) {
               const pW = getPageLogicalWidth(activePage);
               const pH = getPageLogicalHeight(activePage);
-              const PAGE_EDGE_SNAP = selImagesList.length > 0 ? 20 : 12;
-              const SNAP_T = 2.2;
+              const curZoom = Math.max(0.5, zoomRef.current || 1);
+              const PAGE_EDGE_SNAP = e.altKey ? 0 : selImagesList.length > 0 ? 20 : 12;
+              const SNAP_T = e.altKey
+                ? 0
+                : Math.min(1.6, 1.6 / Math.pow(curZoom, 1.25));
               if (tf.mode === 'scale-x') {
                 const candMinX = tf.anchorX + (curBox.minX - tf.anchorX) * scaleFactor;
                 const candMaxX = tf.anchorX + (curBox.maxX - tf.anchorX) * scaleFactor;
                 const candCx = (candMinX + candMaxX) / 2;
-                let bestDiffX = SNAP_T;
+                let bestDiffX = Infinity;
                 let snappedScaleX: number | null = null;
                 const trySnapX = (candVal: number, curVal: number, targetVal: number, maxDiff = SNAP_T) => {
                   const diff = Math.abs(candVal - targetVal);
                   const denom = curVal - tf.anchorX;
-                  if (diff <= maxDiff && Math.abs(denom) > 8) {
+                  if (diff <= maxDiff && diff < bestDiffX && Math.abs(denom) > 8) {
                     const reqScale = (targetVal - tf.anchorX) / denom;
                     if (reqScale >= 0.70 && reqScale <= 1.35) {
                       bestDiffX = diff;
@@ -898,9 +904,9 @@ export function createPointerMoveSelectionTransform(ctx: createCanvasPointerMove
                   trySnapX(candMaxX, curBox.maxX, pW, PAGE_EDGE_SNAP);
                 }
 
-                if (snappedScaleX === null && refBoxes.length > 0) {
+                if (snappedScaleX === null && SNAP_T > 0 && refBoxes.length > 0) {
                   for (const ref of refBoxes) {
-                    for (const refX of [ref.minX, ref.maxX]) {
+                    for (const refX of [ref.minX, ref.cx, ref.maxX]) {
                       trySnapX(candMinX, curBox.minX, refX);
                       trySnapX(candMaxX, curBox.maxX, refX);
                     }
@@ -914,12 +920,12 @@ export function createPointerMoveSelectionTransform(ctx: createCanvasPointerMove
                 const candMinY = tf.anchorY + (curBox.minY - tf.anchorY) * scaleFactor;
                 const candMaxY = tf.anchorY + (curBox.maxY - tf.anchorY) * scaleFactor;
                 const candCy = (candMinY + candMaxY) / 2;
-                let bestDiffY = SNAP_T;
+                let bestDiffY = Infinity;
                 let snappedScaleY: number | null = null;
                 const trySnapY = (candVal: number, curVal: number, targetVal: number, maxDiff = SNAP_T) => {
                   const diff = Math.abs(candVal - targetVal);
                   const denom = curVal - tf.anchorY;
-                  if (diff <= maxDiff && Math.abs(denom) > 8) {
+                  if (diff <= maxDiff && diff < bestDiffY && Math.abs(denom) > 8) {
                     const reqScale = (targetVal - tf.anchorY) / denom;
                     if (reqScale >= 0.70 && reqScale <= 1.35) {
                       bestDiffY = diff;
@@ -937,9 +943,9 @@ export function createPointerMoveSelectionTransform(ctx: createCanvasPointerMove
                   trySnapY(candMaxY, curBox.maxY, pH, PAGE_EDGE_SNAP);
                 }
 
-                if (snappedScaleY === null && refBoxes.length > 0) {
+                if (snappedScaleY === null && SNAP_T > 0 && refBoxes.length > 0) {
                   for (const ref of refBoxes) {
-                    for (const refY of [ref.minY, ref.maxY]) {
+                    for (const refY of [ref.minY, ref.cy, ref.maxY]) {
                       trySnapY(candMinY, curBox.minY, refY);
                       trySnapY(candMaxY, curBox.maxY, refY);
                     }
@@ -2413,9 +2419,9 @@ export function createPointerMoveSelectionTransform(ctx: createCanvasPointerMove
                   bestDiffX = dCx;
                   snapDx = ref.cx - candCx;
                 }
-                // Left / Right edge snaps
+                // Left / Right edge snaps (including center axis ref.cx for exact wire-to-component alignment)
                 for (const sx of [candMinX, candMaxX]) {
-                  for (const rx of [ref.minX, ref.maxX]) {
+                  for (const rx of [ref.minX, ref.cx, ref.maxX]) {
                     const dEdgeX = Math.abs(sx - rx);
                     if (dEdgeX < bestDiffX) {
                       bestDiffX = dEdgeX;
@@ -2432,9 +2438,9 @@ export function createPointerMoveSelectionTransform(ctx: createCanvasPointerMove
                   bestDiffY = dCy;
                   snapDy = ref.cy - candCy;
                 }
-                // Top / Bottom edge snaps
+                // Top / Bottom edge snaps (including center axis ref.cy for exact wire-to-resistor alignment)
                 for (const sy of [candMinY, candMaxY]) {
-                  for (const ry of [ref.minY, ref.maxY]) {
+                  for (const ry of [ref.minY, ref.cy, ref.maxY]) {
                     const dEdgeY = Math.abs(sy - ry);
                     if (dEdgeY < bestDiffY) {
                       bestDiffY = dEdgeY;
