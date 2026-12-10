@@ -833,6 +833,13 @@ export function runAppEffect_20(fnCtx: Record<string, any> & {
         }
       };
 
+      // Deduplicate against Cmd+V fallback or toolbar Paste already executed within the last 260ms
+      if (performance.now() - lastPasteHandledAtRef.current < 260) {
+        e.preventDefault();
+        cleanupBgSink();
+        return;
+      }
+
       // 0. If the native paste event carries ANY external payload (image, file, HTML <img>, URI, or non-marker text),
       //    the system clipboard is newer than our internal copy → mark the internal clipboard as stale so the
       //    toolbar Paste button won't later resurrect an old internal object (iPad Chrome often skips blur/visibility events

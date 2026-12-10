@@ -218,6 +218,10 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
 
         // Ctrl+V / Cmd+V -> Paste
         if (code === 'KeyV' || key === 'v' || key === 'ω') {
+          if (e.repeat) {
+            e.preventDefault();
+            return;
+          }
           // On macOS, pressing physical Control+V (ctrlKey without metaKey) does NOT fire the native 'paste' event,
           // so we invoke handlePaste() directly.
           // On iPadOS Safari / Safari Home Screen PWA / iPad Chrome, Cmd+V only fires the native 'paste' event if a
@@ -240,10 +244,10 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
               if (sink && document.activeElement === sink) {
                 sink.blur();
               }
-              if (performance.now() - lastPasteHandledAtRef.current > 120) {
+              if (performance.now() - lastPasteHandledAtRef.current > 260) {
                 void handlePaste();
               }
-            }, 60);
+            }, 140);
           }
           return;
         }

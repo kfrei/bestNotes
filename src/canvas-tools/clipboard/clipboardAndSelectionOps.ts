@@ -623,9 +623,19 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
     });
   };
 
-  const handlePaste = async () => {
-    lastPasteHandledAtRef.current = performance.now();
+  let isPasteInFlight = false;
 
+  const handlePaste = async () => {
+    const nowMs = performance.now();
+    if (isPasteInFlight || nowMs - lastPasteHandledAtRef.current < 260) {
+      return;
+    }
+    isPasteInFlight = true;
+    const markPasteDone = () => {
+      lastPasteHandledAtRef.current = performance.now();
+    };
+
+    try {
     // 0a. Native iPadOS Capacitor bridge ONLY: check synchronously so Web/iPad Chrome/Safari NEVER lose WebKit user activation via an unnecessary await!
     const hasNativeBridge = Boolean(
       (window as any)?.webkit?.messageHandlers?.explainboardsNative &&
@@ -635,10 +645,12 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
       const nativePb = await readNativeIpadPasteboard();
       if (nativePb) {
         if (nativePb.kind === 'image' && nativePb.dataUrl) {
+          markPasteDone();
           insertImageDataUrlOnPage(nativePb.dataUrl);
           return;
         }
         if (nativePb.kind === 'text' && nativePb.text && insertPastedTextOrImageUrl(nativePb.text)) {
+          markPasteDone();
           return;
         }
       }
@@ -660,6 +672,7 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
         (!isIosWebWithoutBridge && !hasExternalFocusSinceInternalCopyRef.current))
     ) {
       if (pasteFromInternalClipboard()) {
+        markPasteDone();
         return;
       }
     }
@@ -693,8 +706,12 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
                   internalClipboardRef.current?.copiedPngByteLength &&
                   blob.size === internalClipboardRef.current.copiedPngByteLength
                 ) {
-                  if (pasteFromInternalClipboard()) return;
+                  if (pasteFromInternalClipboard()) {
+                    markPasteDone();
+                    return;
+                  }
                 }
+                markPasteDone();
                 const reader = new FileReader();
                 reader.onload = () => {
                   if (typeof reader.result === 'string') {
@@ -717,6 +734,7 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
               const imgSrcMatch = htmlStr.match(/<img[^>]+src=["']([^"']+)["']/i);
               const decodedSrc = imgSrcMatch?.[1]?.replace(/&amp;/g, '&');
               if (decodedSrc && /^(?:data:image\/|https?:\/\/|blob:)/i.test(decodedSrc)) {
+                markPasteDone();
                 insertImageDataUrlOnPage(decodedSrc);
                 return;
               }
@@ -734,6 +752,7 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
                 .map((l) => l.trim())
                 .find((l) => l && !l.startsWith('#'));
               if (uriLine && /^(?:data:image\/|https?:\/\/|blob:)/i.test(uriLine)) {
+                markPasteDone();
                 insertImageDataUrlOnPage(uriLine);
                 return;
               }
@@ -752,14 +771,19 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
                 (internalClipboardRef.current?.copiedPlainText &&
                   txt === internalClipboardRef.current.copiedPlainText)
               ) {
-                if (pasteFromInternalClipboard()) return;
+                if (pasteFromInternalClipboard()) {
+                  markPasteDone();
+                  return;
+                }
                 continue;
               }
               if (/^data:image\//i.test(txt) || /^https?:\/\/\S+\.(?:png|jpe?g|webp|gif|svg)(?:\?\S*)?$/i.test(txt)) {
+                markPasteDone();
                 insertImageDataUrlOnPage(txt);
                 return;
               }
               if (txt) {
+                markPasteDone();
                 const tapPt = lastLassoEmptyTapPtRef.current;
                 const newTxt: TextObject = {
                   id: `txt-${Date.now()}`,
@@ -836,6 +860,7 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
       hasExternalFocusSinceInternalCopyRef.current &&
       !internalClipboardRef.current?.wasCut;
     if (!internalIsStaleOnIosWeb && pasteFromInternalClipboard()) {
+      markPasteDone();
       return;
     }
 
@@ -845,6 +870,9 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
     }
 
     showToast('ℹ️ Το πρόχειρο είναι κενό (Κάνε Copy εικόνας/κειμένου ή επίλεξε σχήμα με Lasso)!');
+    } finally {
+      isPasteInFlight = false;
+    }
   };
 
   return handlePaste;
