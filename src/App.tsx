@@ -5898,9 +5898,10 @@ export default function App() {
     [insertImageDataUrlOnPage, pasteFromInternalClipboard, updateActivePage, strokeColor, activeLayerId, showToast]
   );
 
-  // Global Paste event listener (handles Ctrl+V / Cmd+V / iPad 3-finger Paste / Safari native Paste callout)
-  useEffect(() => runAppEffect_20({ activeLayerId, editingTextId, hasExternalFocusSinceInternalCopyRef, insertImageDataUrlOnPage, internalClipboardRef, lastLassoEmptyTapPtRef, lastPasteHandledAtRef, pasteFromInternalClipboard, setSelectedTextId, showMathModal, showToast, strokeColor, updateActivePage, viewMode }), [
+  // Global Copy & Paste event listeners (handles Ctrl+C/V, Cmd+C/V, text-box editing copy preserving font/style, iPad 3-finger Paste / Safari native Paste callout)
+  useEffect(() => runAppEffect_20({ activeLayerId, activePage, editingTextId, hasExternalFocusSinceInternalCopyRef, insertImageDataUrlOnPage, internalClipboardRef, lastLassoEmptyTapPtRef, lastPasteHandledAtRef, pasteFromInternalClipboard, setSelectedTextId, showMathModal, showToast, strokeColor, updateActivePage, viewMode }), [
     viewMode,
+    activePage,
     editingTextId,
     showMathModal,
     insertImageDataUrlOnPage,

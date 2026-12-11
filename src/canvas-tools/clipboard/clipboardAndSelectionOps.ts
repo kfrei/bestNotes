@@ -575,7 +575,11 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
   const insertPastedTextOrImageUrl = (rawTxt: string): boolean => {
     const txt = rawTxt.trim();
     if (!txt) return false;
-    if (txt === '__EXPLAINBOARDS_INTERNAL__') {
+    if (
+      txt === '__EXPLAINBOARDS_INTERNAL__' ||
+      (internalClipboardRef.current?.copiedPlainText &&
+        txt === internalClipboardRef.current.copiedPlainText)
+    ) {
       return pasteFromInternalClipboard();
     }
     if (/^data:image\//i.test(txt) || /^https?:\/\/\S+\.(?:png|jpe?g|webp|gif|svg)(?:\?\S*)?$/i.test(txt)) {
@@ -823,6 +827,16 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
         }
       } else if (cb && typeof cb.readText === 'function') {
         const txt = (await cb.readText()).trim();
+        if (
+          txt === '__EXPLAINBOARDS_INTERNAL__' ||
+          (internalClipboardRef.current?.copiedPlainText &&
+            txt === internalClipboardRef.current.copiedPlainText)
+        ) {
+          if (pasteFromInternalClipboard()) {
+            markPasteDone();
+            return;
+          }
+        }
         if (txt && txt !== '__EXPLAINBOARDS_INTERNAL__') {
           if (/^data:image\//i.test(txt) || /^https?:\/\/\S+\.(?:png|jpe?g|webp|gif|svg)(?:\?\S*)?$/i.test(txt)) {
             insertImageDataUrlOnPage(txt);

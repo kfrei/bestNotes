@@ -781,6 +781,7 @@ export function runAppEffect_20(fnCtx: Record<string, any> & {
 }): void | (() => void) {
   const {
     activeLayerId,
+    activePage,
     editingTextId,
     hasExternalFocusSinceInternalCopyRef,
     insertImageDataUrlOnPage,
@@ -806,6 +807,68 @@ export function runAppEffect_20(fnCtx: Record<string, any> & {
     };
     window.addEventListener('blur', onWindowBlur);
     document.addEventListener('visibilitychange', onVisibilityChange);
+
+    // Capture native Copy inside any ExplainBoards TextObject (e.g. while editing R₂ in Πένα/Νίκη/Ακριβή)
+    // so pasting it back on the page preserves fontFamily, fontSize, bold, color, shadow & spans instead of falling back to plain sans-serif!
+    const onWindowCopy = (e: ClipboardEvent) => {
+      if (viewMode !== 'editor' || showMathModal) return;
+      const target = e.target as HTMLElement | null;
+      const textWrap = target?.closest?.('[data-text-id]') as HTMLElement | null;
+      const txtId = textWrap?.getAttribute('data-text-id') || editingTextId;
+      if (!txtId) return;
+      const srcTxt = (activePage?.texts || []).find((t: TextObject) => t.id === txtId);
+      if (!srcTxt) return;
+
+      let selectedText = '';
+      let isPartialSelection = false;
+      let selStart = 0;
+      let selEnd = 0;
+      if (target && target.tagName === 'TEXTAREA') {
+        const ta = target as HTMLTextAreaElement;
+        selStart = ta.selectionStart ?? 0;
+        selEnd = ta.selectionEnd ?? 0;
+        if (selEnd > selStart) {
+          selectedText = ta.value.slice(selStart, selEnd);
+          isPartialSelection = selStart > 0 || selEnd < ta.value.length;
+        } else {
+          // Caret inside text box with no highlighted range -> copy the whole styled TextObject
+          selectedText = srcTxt.text || ta.value || '';
+          if (selectedText && e.clipboardData) {
+            e.clipboardData.setData('text/plain', selectedText);
+            e.preventDefault();
+          }
+        }
+      } else {
+        const winSel = window.getSelection?.()?.toString() || '';
+        selectedText = winSel || srcTxt.text || '';
+        isPartialSelection = Boolean(winSel && winSel !== srcTxt.text);
+      }
+
+      const trimmed = selectedText.trim();
+      if (!trimmed) return;
+
+      const clonedTxt: TextObject = structuredClone(srcTxt);
+      if (isPartialSelection) {
+        clonedTxt.text = selectedText;
+        if (Array.isArray(clonedTxt.spans) && clonedTxt.spans.length > 0) {
+          clonedTxt.spans = clonedTxt.spans
+            .map((sp) => {
+              const s = Math.max(sp.start, selStart);
+              const en = Math.min(sp.end, selEnd);
+              return en > s ? { ...sp, start: s - selStart, end: en - selStart } : null;
+            })
+            .filter((sp): sp is NonNullable<typeof sp> => Boolean(sp));
+        }
+      }
+      internalClipboardRef.current = {
+        strokes: [],
+        text: clonedTxt,
+        wasCut: false,
+        copiedPlainText: trimmed,
+      };
+      hasExternalFocusSinceInternalCopyRef.current = false;
+    };
+    window.addEventListener('copy', onWindowCopy);
 
     const onWindowPaste = (e: ClipboardEvent) => {
       if (viewMode !== 'editor' || editingTextId !== null || showMathModal) return;
@@ -845,8 +908,8 @@ export function runAppEffect_20(fnCtx: Record<string, any> & {
       //     immediately paste the crisp internal vector objects (strokes/shapes/texts/images) at their exact size
       //     instead of falling through to the 2x PNG snapshot written to the OS clipboard for cross-app pasting.
       const hasNativeBridge = Boolean(
-        (window as unknown as { webkit?: { messageHandlers?: { explainBoardsClipboard?: unknown } } })
-          .webkit?.messageHandlers?.explainBoardsClipboard
+        (window as unknown as { webkit?: { messageHandlers?: { explainboardsNative?: { postMessage?: unknown } } } })
+          .webkit?.messageHandlers?.explainboardsNative?.postMessage
       );
       const isIosWebWithoutBridge =
         !hasNativeBridge &&
@@ -1076,6 +1139,7 @@ export function runAppEffect_20(fnCtx: Record<string, any> & {
     };
     window.addEventListener('paste', onWindowPaste);
     return () => {
+      window.removeEventListener('copy', onWindowCopy);
       window.removeEventListener('paste', onWindowPaste);
       window.removeEventListener('blur', onWindowBlur);
       document.removeEventListener('visibilitychange', onVisibilityChange);
