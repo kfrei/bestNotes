@@ -1703,10 +1703,19 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
                   (target.shapeType === 'line' &&
                     target.points.length >= 3 &&
                     target.points[0]?.twist === 999) ||
+                  target.shapeType === 'circle' ||
+                  target.shapeType === 'ellipse' ||
+                  target.shapeType === 'square' ||
                   target.shapeType === 'rectangle' ||
                   target.shapeType === 'parallelogram' ||
                   target.shapeType === 'trapezoid' ||
-                  target.shapeType === 'triangle';
+                  target.shapeType === 'triangle' ||
+                  target.shapeType === 'rhombus' ||
+                  target.shapeType === 'diamond' ||
+                  target.shapeType === 'pentagon' ||
+                  target.shapeType === 'hexagon' ||
+                  target.shapeType === 'star' ||
+                  target.shapeType === 'polygon';
                 const showIn = bp.inDx !== undefined && bp.inDy !== undefined && (bezNode.nodeIdx > 0 || isClosedShape);
                 const showOut =
                   bp.outDx !== undefined &&
