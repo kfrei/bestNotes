@@ -1765,8 +1765,8 @@ export function createStartScrollMomentum(fnCtx: createStartScrollMomentumCtx) {
 
   const startScrollMomentum = (initialVelocityPxPerMs: number) => {
       cancelScrollMomentum();
-      // Balanced iPadOS launch ceiling (responsive multi-page flicks without runaway ice-skating)
-      let vy = Math.max(-7.5, Math.min(7.5, initialVelocityPxPerMs));
+      // Brisk yet controlled iPadOS launch ceiling
+      let vy = Math.max(-9.2, Math.min(9.2, initialVelocityPxPerMs));
       if (Math.abs(vy) < 0.13) {
         setPan({ ...panRef.current });
         syncActivePageFromPanY(panRef.current.y);
@@ -1789,8 +1789,8 @@ export function createStartScrollMomentum(fnCtx: createStartScrollMomentumCtx) {
 
         let nextPanY = panRef.current.y + vy * dt;
 
-        // Balanced smooth iPadOS braking deceleration (0.948 per 60Hz frame, scaled smoothly for 120Hz ProMotion)
-        vy *= Math.pow(0.948, dt / 16.67);
+        // Smooth brisk iPadOS braking deceleration (0.955 per 60Hz frame, scaled smoothly for 120Hz ProMotion)
+        vy *= Math.pow(0.955, dt / 16.67);
 
         // Hard stop at document top/bottom boundaries so fast flicks never leave empty screen space
         if (nextPanY >= maxPanY) {

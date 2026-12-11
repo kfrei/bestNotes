@@ -120,11 +120,11 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
     };
 
     // Balanced iPadOS finger-speed curve:
-    // - Slow/precision drag (<= 0.35 px/ms) -> exact 1:1 tracking
-    // - Brisk swipe (> 0.35 px/ms) -> gentle boost up to 1.65x so multi-page scrolling feels light yet controlled
+    // - Slow/precision drag (<= 0.28 px/ms) -> exact 1:1 tracking
+    // - Brisk swipe (> 0.28 px/ms) -> smooth boost up to 2.15x so multi-page scrolling feels brisk yet controlled
     const computeFingerSpeedGain = (speedPxPerMs: number): number => {
-      if (speedPxPerMs <= 0.35) return 1.0;
-      return 1.0 + Math.min(0.65, (speedPxPerMs - 0.35) * 0.45);
+      if (speedPxPerMs <= 0.28) return 1.0;
+      return 1.0 + Math.min(1.15, (speedPxPerMs - 0.28) * 0.72);
     };
 
     const initPinchFromTouches = (t1: Touch, t2: Touch, touchCount: number) => {
