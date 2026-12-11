@@ -119,9 +119,13 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
       return out;
     };
 
-    // True native iPadOS 1:1 finger tracking (no artificial 4.2x runaway multiplier)
-    // so the page stays locked naturally under your finger and decelerates smoothly on release.
-    const computeFingerSpeedGain = (_speedPxPerMs: number): number => 1.0;
+    // Balanced iPadOS finger-speed curve:
+    // - Slow/precision drag (<= 0.35 px/ms) -> exact 1:1 tracking
+    // - Brisk swipe (> 0.35 px/ms) -> gentle boost up to 1.65x so multi-page scrolling feels light yet controlled
+    const computeFingerSpeedGain = (speedPxPerMs: number): number => {
+      if (speedPxPerMs <= 0.35) return 1.0;
+      return 1.0 + Math.min(0.65, (speedPxPerMs - 0.35) * 0.45);
+    };
 
     const initPinchFromTouches = (t1: Touch, t2: Touch, touchCount: number) => {
       outsidePanDragRef.current = null;

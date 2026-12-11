@@ -1765,9 +1765,9 @@ export function createStartScrollMomentum(fnCtx: createStartScrollMomentumCtx) {
 
   const startScrollMomentum = (initialVelocityPxPerMs: number) => {
       cancelScrollMomentum();
-      // Natural iPadOS launch ceiling (prevents runaway ice-skating flicks across multiple pages)
-      let vy = Math.max(-4.5, Math.min(4.5, initialVelocityPxPerMs));
-      if (Math.abs(vy) < 0.14) {
+      // Balanced iPadOS launch ceiling (responsive multi-page flicks without runaway ice-skating)
+      let vy = Math.max(-7.5, Math.min(7.5, initialVelocityPxPerMs));
+      if (Math.abs(vy) < 0.13) {
         setPan({ ...panRef.current });
         syncActivePageFromPanY(panRef.current.y);
         return;
@@ -1789,8 +1789,8 @@ export function createStartScrollMomentum(fnCtx: createStartScrollMomentumCtx) {
 
         let nextPanY = panRef.current.y + vy * dt;
 
-        // Smooth iPadOS-style controlled braking deceleration (0.925 per 60Hz frame, scaled smoothly for 120Hz ProMotion)
-        vy *= Math.pow(0.925, dt / 16.67);
+        // Balanced smooth iPadOS braking deceleration (0.948 per 60Hz frame, scaled smoothly for 120Hz ProMotion)
+        vy *= Math.pow(0.948, dt / 16.67);
 
         // Hard stop at document top/bottom boundaries so fast flicks never leave empty screen space
         if (nextPanY >= maxPanY) {
@@ -1803,7 +1803,7 @@ export function createStartScrollMomentum(fnCtx: createStartScrollMomentumCtx) {
 
         applyPaperTransformDirect(zoomRef.current, panRef.current.x, nextPanY, false);
 
-        if (Math.abs(vy) > 0.04) {
+        if (Math.abs(vy) > 0.035) {
           scrollMomentumRafRef.current = window.requestAnimationFrame(step);
         } else {
           scrollMomentumRafRef.current = null;
