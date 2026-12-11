@@ -51,6 +51,7 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
     driveSyncProgressText,
     driveSyncingAll,
     explicitLandingNavRef,
+    explicitTwoPageSpreadRef,
     getMultiPageSpreadCols,
     enterStudentLivePdfView,
     getPageTopOffset,
@@ -538,29 +539,26 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                 type="button"
                 onClick={() => {
                   if (multiPageSpreadCols > 1) {
+                    if (explicitTwoPageSpreadRef) explicitTwoPageSpreadRef.current = false;
                     const fitZ = computeFitWidthZoom(pageWidth, isFullBleedWidth);
                     const targetY = -getPageTopOffset(activePageIndex, fitZ) * fitZ + 8;
                     applyPaperTransformDirect(fitZ, 0, targetY, true, true);
                   } else {
                     isMultiPageSpreadEnabledRef.current = true;
+                    if (explicitTwoPageSpreadRef) explicitTwoPageSpreadRef.current = true;
                     setIsMultiPageSpreadEnabled(true);
                     const wsW =
                       workspaceRef.current?.clientWidth ||
                       (typeof window !== 'undefined' ? window.innerWidth : 1440);
                     const availW = Math.max(320, wsW - 24);
                     const pW = Math.max(200, pageWidth);
+                    // Fit 2 pages side-by-side at their exact maximum size for the current screen width
                     const twoColZ = Math.min(
-                      0.8,
-                      Math.max(0.35, (availW - 16) / (2 * pW + PAGE_GAP))
+                      1.45,
+                      Math.max(0.3, (availW - 8) / (2 * pW + PAGE_GAP) - 0.002)
                     );
-                    const currentCols = getMultiPageSpreadCols(
-                      zoomRef.current,
-                      true,
-                      activeNotebook.pages.length
-                    );
-                    const targetZ = currentCols >= 2 ? zoomRef.current : twoColZ;
-                    const targetY = -getPageTopOffset(activePageIndex, targetZ) * targetZ + 12;
-                    applyPaperTransformDirect(targetZ, 0, targetY, true, true);
+                    const targetY = -getPageTopOffset(activePageIndex, twoColZ) * twoColZ + 12;
+                    applyPaperTransformDirect(twoColZ, 0, targetY, true, true);
                   }
                 }}
                 className={`hidden sm:flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${

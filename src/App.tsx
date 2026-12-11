@@ -5338,6 +5338,7 @@ export default function App() {
   const [isMultiPageSpreadEnabled, setIsMultiPageSpreadEnabled] = useState<boolean>(true);
   const isMultiPageSpreadEnabledRef = useRef<boolean>(true);
   isMultiPageSpreadEnabledRef.current = isMultiPageSpreadEnabled;
+  const explicitTwoPageSpreadRef = useRef<boolean>(false);
 
   const getMultiPageSpreadCols = useCallback(
     (
@@ -5345,7 +5346,8 @@ export default function App() {
       enabled = isMultiPageSpreadEnabledRef.current,
       pageCount = activeNotebook.pages.length
     ): number => {
-      if (!enabled || z > 0.76 || pageCount < 2) return 1;
+      if (!enabled || pageCount < 2) return 1;
+      if (!explicitTwoPageSpreadRef.current && z > 0.76) return 1;
       const wsW =
         workspaceRef.current?.clientWidth ||
         (typeof window !== 'undefined' ? window.innerWidth : 1440);
@@ -5354,6 +5356,12 @@ export default function App() {
       const scaledPageW = pW * z;
       const scaledGap = PAGE_GAP * z;
       const fitCols = Math.floor((availW + scaledGap) / Math.max(40, scaledPageW + scaledGap));
+      if (fitCols < 2) {
+        if (explicitTwoPageSpreadRef.current) {
+          explicitTwoPageSpreadRef.current = false;
+        }
+        return 1;
+      }
       const rawCols = Math.max(1, Math.min(10, fitCols));
       return Math.min(pageCount, rawCols);
     },
@@ -8084,7 +8092,7 @@ export default function App() {
     isForceSimAtIntegerValues, isFullBleedWidth, isGravityRunning, isIndexedDbLoaded,
     isKnownAuthenticated, isLightweightDocMode, isLivePdfMode, isLiveTvBroadcasting,
     isLoadingExternalLivePdf, isExternalStudentViewer, isPublishingLivePdf,
-    isMathGraphAnimating, isMoveOnlyLassoSelection, isMultiPageSpreadEnabledRef,
+    isMathGraphAnimating, isMoveOnlyLassoSelection, isMultiPageSpreadEnabledRef, explicitTwoPageSpreadRef,
     isNotebookDriveSynced, isPagePointOnTextGlyphs, isReadyMadeSimComponent, isShapeWithoutNodes,
     isSimulating, isSpringPaused, isSpringSimulating, isTvReceiverMode, isTvReceiverModeRef,
     jumpToExternalSim, knifeCutPtsRef, knifeCutTargetId, lassoMode, lassoModeRef, lassoPolygonRef,
