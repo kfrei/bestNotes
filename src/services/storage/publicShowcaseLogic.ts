@@ -213,7 +213,12 @@ export function buildPersonalCopyFromShowcase(
     ...p,
     id: `page-${ts}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
   }));
-  const { isShowcase: _removedShowcase, folderStyles: _removedStyles, ...rest } = cloned;
+  const {
+    isShowcase: _removedShowcase,
+    folderStyles: _removedStyles,
+    __localizedShowcaseLocale: _removedLocalizedLocale,
+    ...rest
+  } = cloned as any;
   return {
     ...rest,
     id,

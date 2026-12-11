@@ -10,6 +10,7 @@ import { exportNotebookToPdfBlob } from "../../utils/lazyPdfAndDrive";
 import type { SavedLibraryItem } from "../../components/panels/ShapeLibraryPanel";
 import { instantiateSavedSnippetAtPoint } from "../snippets/customSnippetsEngine";
 import type { NotePage } from "../../types/note";
+import { getActiveCanvasLocale } from "../../i18n/canvasLocale";
 
 export interface createCheckFileAndStorageOrOpenModalCtx {
   notebooks: Notebook[];
@@ -547,6 +548,10 @@ export function createPushNotebookToCloudTracked(fnCtx: createPushNotebookToClou
       const isShowcase = isShowcaseNotebook(nb);
       if (isShowcase && !isAdminUserRef.current) {
         // Non-admin edits to public showcase notebooks are strictly ephemeral in-memory only
+        return;
+      }
+      if (isShowcase && ((nb as any).__localizedShowcaseLocale || getActiveCanvasLocale() !== 'el')) {
+        // Never overwrite canonical Greek public_showcase_notebooks in Firestore with a localized projection!
         return;
       }
       if (sessionDeletedNotebookIds.has(nb.id)) {

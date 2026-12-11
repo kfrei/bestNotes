@@ -170,8 +170,11 @@ function normalizeGreekForMatch(input: string): string {
 
 const EXACT_NOTEBOOK_TITLE_TO_VIDEO: Readonly<Record<string, TutorialVideoId>> = {
   'κυκλος νερου': 'kyklos-nerou',
+  'water cycle': 'kyklos-nerou',
   'νομος hooke': 'nomos-hooke',
+  "hooke's law": 'nomos-hooke',
   'διαφορα δυναμικου': 'diafora-dynamikou',
+  'potential difference': 'diafora-dynamikou',
   '2026-11-11 φυσικη, ταση': 'diafora-dynamikou',
 };
 

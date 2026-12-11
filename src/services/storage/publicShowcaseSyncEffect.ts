@@ -2,6 +2,11 @@ import type React from "react";
 import { DEFAULT_SHOWCASE_FOLDER_NAME, clearShowcaseWrittenChunksCache, fetchPublicShowcaseNotebooksOnce, isShowcaseNotebook, loadShowcaseCacheFromIndexedDB, reassembleShowcaseNotebooksFromDocs, recordRemoteShowcaseChunkCount, saveCachedPublicShowcaseMeta, saveShowcaseCacheToIndexedDB, sessionDeletedNotebookIds, subscribePublicShowcaseMeta, subscribePublicShowcaseNotebooks } from "./";
 import type { PublicShowcaseMeta, RawShowcaseFirestoreDoc } from "./";
 import { Notebook } from "../../types/note";
+import { getActiveCanvasLocale } from "../../i18n/canvasLocale";
+import {
+  ensureShowcaseLocalePackLoaded,
+  localizeShowcaseNotebookSync,
+} from "../../i18n/showcaseNotebookLocalizer";
 
 export interface runPublicShowcaseSyncEffectCtx {
   activeNotebookLiveRef: React.MutableRefObject<Notebook>;
@@ -40,6 +45,11 @@ export function runPublicShowcaseSyncEffect(ctx: runPublicShowcaseSyncEffectCtx)
       }
       showcaseMasterNotebooksRef.current = nextMasterMap;
 
+      const curLocale = getActiveCanvasLocale();
+      if (curLocale !== 'el') {
+        void ensureShowcaseLocalePackLoaded(curLocale);
+      }
+
       setNotebooks((prev) => {
         const openSet = new Set(openNotebookIdsRef.current);
         const personalOnly = prev.filter((n) => !isShowcaseNotebook(n));
@@ -53,12 +63,15 @@ export function runPublicShowcaseSyncEffect(ctx: runPublicShowcaseSyncEffectCtx)
         const mergedShowcase: Notebook[] = [];
         for (const [id, masterNb] of nextMasterMap.entries()) {
           const existing = existingShowcaseById.get(id);
+          const existingProjLocale = ((existing as any)?.__localizedShowcaseLocale || 'el') as string;
           // Preserve active in-memory edits while a showcase notebook is currently open in the editor
-          // (or while Admin has an in-flight save or is actively erasing). Always sync its folder name!
+          // ONLY when its projected locale matches the active locale!
           if (
             existing &&
+            existingProjLocale === curLocale &&
             (openSet.has(id) ||
               (isAdminUserRef.current &&
+                curLocale === 'el' &&
                 ((inFlightSavesMapRef.current.get(id) || 0) > 0 ||
                   (isActivelyErasingRef.current &&
                     eraserDidModifyRef.current &&
@@ -70,7 +83,7 @@ export function runPublicShowcaseSyncEffect(ctx: runPublicShowcaseSyncEffectCtx)
                 : { ...existing, folder: masterNb.folder }
             );
           } else {
-            mergedShowcase.push(structuredClone(masterNb));
+            mergedShowcase.push(localizeShowcaseNotebookSync(masterNb, curLocale));
           }
         }
 
@@ -224,8 +237,40 @@ export function runPublicShowcaseSyncEffect(ctx: runPublicShowcaseSyncEffectCtx)
         })
       : () => {};
 
+    const reprojectAllShowcaseForLocale = () => {
+      if (cancelled || showcaseMasterNotebooksRef.current.size === 0) return;
+      const loc = getActiveCanvasLocale();
+      if (loc !== 'el') {
+        void ensureShowcaseLocalePackLoaded(loc);
+      }
+      const folderName = showcaseFolderNameRef.current || DEFAULT_SHOWCASE_FOLDER_NAME;
+      setNotebooks((prev) => {
+        const personalOnly = prev.filter((n) => !isShowcaseNotebook(n));
+        const reprojected: Notebook[] = [];
+        for (const masterNb of showcaseMasterNotebooksRef.current.values()) {
+          if (sessionDeletedNotebookIds.has(masterNb.id)) continue;
+          const proj = localizeShowcaseNotebookSync(masterNb, loc);
+          proj.folder = folderName;
+          reprojected.push(proj);
+        }
+        return [...personalOnly, ...reprojected];
+      });
+    };
+
+    if (typeof window !== 'undefined') {
+      if (getActiveCanvasLocale() !== 'el') {
+        void ensureShowcaseLocalePackLoaded(getActiveCanvasLocale());
+      }
+      window.addEventListener('eb-locale-change', reprojectAllShowcaseForLocale);
+      window.addEventListener('eb-showcase-i18n-ready', reprojectAllShowcaseForLocale);
+    }
+
     return () => {
       cancelled = true;
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('eb-locale-change', reprojectAllShowcaseForLocale);
+        window.removeEventListener('eb-showcase-i18n-ready', reprojectAllShowcaseForLocale);
+      }
       unsubMeta();
       unsubNotebooks();
     };

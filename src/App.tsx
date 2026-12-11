@@ -196,6 +196,7 @@ import type { PageRulerState } from './components/canvas/RulerOverlay';
 import { ADMIN_EMAIL, useAdminRoute, useAppTelemetry } from './features/admin';
 import { fetchSubscriptionPlans, readCachedPlansSync, fetchUserPlanAndUsage, syncUserAiUsageToCloud, resolveEffectivePlan, normalizeAiUsage, incrementAiUsage, checkAiCallAllowed, checkAutoTagsAllowed, type SubscriptionPlan, type UserAiUsage, type UpgradeModalContext } from './features/plans';
 import { computeNotebookSizeBytes } from './utils/notebookStorageSize';
+import { localizeShowcaseNotebookSync } from './i18n/showcaseNotebookLocalizer';
 import type {
   MindMapSubject,
   MindMapGrade,
@@ -617,7 +618,7 @@ export default function App() {
 
   const buildFreshShowcaseClones = useCallback((): Notebook[] => {
     return Array.from(showcaseMasterNotebooksRef.current.values()).map((nb) =>
-      structuredClone(nb)
+      localizeShowcaseNotebookSync(nb)
     );
   }, []);
 
@@ -625,7 +626,7 @@ export default function App() {
     if (isAdminUserRef.current) return;
     const master = showcaseMasterNotebooksRef.current.get(nbId);
     if (!master) return;
-    const freshClone = structuredClone(master);
+    const freshClone = localizeShowcaseNotebookSync(master);
     userEditedInSessionRef.current.delete(nbId);
     setNotebooks((prev) => prev.map((n) => (n.id === nbId ? freshClone : n)));
   }, []);

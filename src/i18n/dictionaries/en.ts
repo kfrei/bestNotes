@@ -1107,6 +1107,14 @@ export function translatePatternToEn(raw: string): string | null {
   if (m) return `${m[1]} favorites`;
   m = s.match(/^(\d+)\s+σύνολο$/);
   if (m) return `${m[1]} total`;
+  m = s.match(/^Σύνολο:\s*(.+)$/);
+  if (m) {
+    const rest = m[1]
+      .replace(/ενέργειες/g, 'actions')
+      .replace(/σελίδες\s*•\s*Πάτησε για μετάβαση/g, 'pages • Click to jump')
+      .replace(/σελίδα\s*•\s*Πάτησε για μετάβαση/g, 'page • Click to jump');
+    return `Total: ${rest}`;
+  }
 
   // Bilingual keyboard shortcut badges: "P / Π" -> "P", "BB / ΒΒ" -> "BB", "C / Ψ" -> "C"
   m = s.match(/^([A-Z]{1,2})\s*\/\s*[Α-Ω]{1,2}$/);
