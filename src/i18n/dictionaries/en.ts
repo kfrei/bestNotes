@@ -320,7 +320,7 @@ const EN_BASE_DICT: Readonly<Record<string, string>> = {
 
   // === Stroke & Fill Pill + Popovers ===
   'Γεμάτο': 'Filled',
-  'Διάφανο': 'Clear',
+  'Διάφανο': 'Transparent',
   'Διαφάνεια Γεμίσματος': 'Fill Opacity',
   'Διαβάθμιση': 'Gradient',
   'Πάχος Γραμμής (12 Επιλογές)': 'Stroke Width (12 Options)',
@@ -330,7 +330,7 @@ const EN_BASE_DICT: Readonly<Record<string, string>> = {
   'Ακριβής Ρύθμιση:': 'Fine Tune:',
   'Επιλογή Νέου Χρώματος:': 'Pick Custom Color:',
   'Κλικ για επιλογή απόχρωσης από το φάσμα': 'Click to pick a shade from the spectrum',
-  'Εναλλαγή Γεμάτο / Διάφανο (Συντόμευση: F / Φ)': 'Toggle Filled / Clear (Shortcut: F)',
+  'Εναλλαγή Γεμάτο / Διάφανο (Συντόμευση: F / Φ)': 'Toggle Filled / Transparent (Shortcut: F)',
   'Συνεχής Γραμμή (Κλικ για Διακεκομμένη Γραμμή)': 'Solid Line (Click for Dashed Line)',
   'Διακεκομμένη Γραμμή (Κλικ για Συνεχή Γραμμή)': 'Dashed Line (Click for Solid Line)',
   'Άνοιγμα όλων των 12 επιλογών πάχους γραμμής': 'Open all 12 stroke width options',

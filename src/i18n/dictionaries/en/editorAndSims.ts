@@ -537,8 +537,8 @@ export const EN_EDITOR_AND_SIMS: Readonly<Record<string, string>> = {
   '📑 Δημιουργήθηκε αντίγραφο της επιλογής!': '📑 Duplicated selection!',
   '⭐ Αποθηκεύτηκε στα «Αγαπημένα» — σύρε το παντού με Drag & Drop!':
     '⭐ Saved to "Favorites" — Drag & Drop anywhere!',
-  'Διάφανο (F / Φ)': 'Clear (F)',
-  'Διάφανο (Μόνο περίγραμμα — F / Φ)': 'Clear (Outline only — F)',
+  'Διάφανο (F / Φ)': 'Transparent (F)',
+  'Διάφανο (Μόνο περίγραμμα — F / Φ)': 'Transparent (Outline only — F)',
   'Γεμάτο (Pop — F / Φ)': 'Filled (F)',
   '↔ Ισότιμη Κατανομή Οριζόντια': '↔ Distributed Horizontally',
   '↕ Ισότιμη Κατανομή Κατακόρυφα': '↕ Distributed Vertically',
