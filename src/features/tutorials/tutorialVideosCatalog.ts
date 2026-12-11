@@ -103,25 +103,35 @@ export const TUTORIAL_VIDEOS_EN_OVERRIDES: Readonly<
     sizeLabel: '~0.45 MB',
     description:
       'Gradient title frame, battery & bulb circuit, real electron flow vs. conventional current, soft text shadow, and interactive Student Live PDF.',
-    playerUrl: '/tutorial-videos/potential-difference-en/player.html?embed=1&v=1',
-    thumbUrl: '/tutorial-videos/potential-difference-en/thumb.jpg',
-    thumbWideUrl: '/tutorial-videos/potential-difference-en/thumb-wide.jpg',
+    playerUrl: '/tutorial-videos/potential-difference-en/player.html?embed=1&v=2',
+    thumbUrl: '/tutorial-videos/potential-difference-en/thumb.jpg?v=2',
+    thumbWideUrl: '/tutorial-videos/potential-difference-en/thumb-wide.jpg?v=2',
   },
   'kyklos-nerou': {
     title: 'The Water Cycle — Page Layers',
     shortTitle: 'Water Cycle',
     badge: 'Tools',
     cardSubtitle: 'Page Layers organization & visibility',
+    durationLabel: '1:12',
+    sizeLabel: '~0.45 MB',
     description:
       'Place illustrations on one layer, write titles and notes in Pen font on another, and hide or lock each layer independently.',
+    playerUrl: '/tutorial-videos/water-cycle-en/player.html?embed=1&v=1',
+    thumbUrl: '/tutorial-videos/water-cycle-en/thumb.jpg?v=1',
+    thumbWideUrl: '/tutorial-videos/water-cycle-en/thumb-wide.jpg?v=1',
   },
   'nomos-hooke': {
     title: "Hooke's Law — Springs, Ruler & MathOCR",
     shortTitle: "Hooke's Law",
     badge: 'Simulation',
     cardSubtitle: 'Springs, weights, equilibrium',
+    durationLabel: '1:15',
+    sizeLabel: '~0.49 MB',
     description:
       'Live spring simulation with magnetic weights, ruler measurement, automatic F–Δl graph, and handwritten equation recognition.',
+    playerUrl: '/tutorial-videos/hookes-law-en/player.html?embed=1&v=1',
+    thumbUrl: '/tutorial-videos/hookes-law-en/thumb.jpg?v=1',
+    thumbWideUrl: '/tutorial-videos/hookes-law-en/thumb-wide.jpg?v=1',
   },
 };
 
