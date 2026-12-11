@@ -154,12 +154,54 @@ export function drawStickman3DStroke(ctx: CanvasRenderingContext2D, s: StrokeObj
   return true;
 }
 
+const CALLOUT3D_TEXTS: Record<
+  string,
+  {
+    thinking: string;
+    warning: string;
+    remember1: string;
+    remember2: string;
+    formulaTitle: string;
+    formulaEq: string;
+    celebrate: string;
+  }
+> = {
+  el: {
+    thinking: 'Σκέφτομαι...',
+    warning: 'ΠΡΟΣΟΧΗ!',
+    remember1: 'ΔΕΝ',
+    remember2: 'ΞΕΧΝΩ!',
+    formulaTitle: 'ΤΥΠΟΣ',
+    formulaEq: 'F = m·α',
+    celebrate: 'ΜΠΡΑΒΟ! ★',
+  },
+  en: {
+    thinking: 'Thinking...',
+    warning: 'WARNING!',
+    remember1: "DON'T",
+    remember2: 'FORGET!',
+    formulaTitle: 'FORMULA',
+    formulaEq: 'F = m·a',
+    celebrate: 'GREAT JOB! ★',
+  },
+};
+
+function getActiveCallout3dTexts() {
+  if (typeof document !== 'undefined') {
+    const lang = (document.documentElement.lang || 'el').toLowerCase();
+    if (lang.startsWith('el')) return CALLOUT3D_TEXTS.el;
+    return CALLOUT3D_TEXTS[lang] || CALLOUT3D_TEXTS.en;
+  }
+  return CALLOUT3D_TEXTS.el;
+}
+
 /**
  * Generates seamless 3D clay-sculpted SVG previews using real SVG 3D studio lighting
  * (`feGaussianBlur` + `feSpecularLighting` + `feDiffuseLighting`) on unified silhouettes!
  */
 export function buildStickman3DSvgMarkup(shapeKind: string, colorHex: string): string | null {
   if (!shapeKind.startsWith('stick3d-') && !shapeKind.startsWith('callout3d-')) return null;
+  const lbl = getActiveCallout3dTexts();
   const rgb = parseHexRgb(colorHex || '#475569');
   const cBase = mixRgb(rgb, [255, 255, 255], 0.18);
   const cHi = mixRgb(rgb, [255, 255, 255], 0.74);
@@ -296,7 +338,7 @@ export function buildStickman3DSvgMarkup(shapeKind: string, colorHex: string): s
           <circle cx="164" cy="48" r="5" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
           <circle cx="176" cy="36" r="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
           <rect x="14" y="10" width="128" height="44" rx="22" fill="#ffffff" stroke="#2563eb" stroke-width="2.2"/>
-          <text x="78" y="38" text-anchor="middle" font-family="-apple-system,sans-serif" font-weight="800" font-size="16" fill="#1e3a8a">Σκέφτομαι...</text>
+          <text x="78" y="38" text-anchor="middle" font-family="-apple-system,sans-serif" font-weight="800" font-size="16" fill="#1e3a8a">${lbl.thinking}</text>
         </g>`;
       break;
     case 'callout3d-idea':
@@ -316,7 +358,7 @@ export function buildStickman3DSvgMarkup(shapeKind: string, colorHex: string): s
           <polygon points="54,32 96,110 12,110" fill="url(#g-amber3d)" stroke="#92400e" stroke-width="2.4" stroke-linejoin="round"/>
           <text x="54" y="98" text-anchor="middle" font-family="-apple-system,sans-serif" font-weight="900" font-size="48" fill="#1e293b">!</text>
           <rect x="12" y="120" width="86" height="26" rx="8" fill="url(#g-red3d)"/>
-          <text x="55" y="138" text-anchor="middle" font-family="-apple-system,sans-serif" font-weight="800" font-size="12.5" fill="#ffffff">ΠΡΟΣΟΧΗ!</text>
+          <text x="55" y="138" text-anchor="middle" font-family="-apple-system,sans-serif" font-weight="800" font-size="12.5" fill="#ffffff">${lbl.warning}</text>
         </g>`;
       break;
     case 'callout3d-remember':
@@ -325,8 +367,8 @@ export function buildStickman3DSvgMarkup(shapeKind: string, colorHex: string): s
         <g filter="url(#prop-sh)">
           <rect x="12" y="42" width="88" height="86" rx="10" fill="#fef08a" stroke="#ca8a04" stroke-width="2"/>
           <circle cx="56" cy="48" r="7.5" fill="url(#g-red3d)"/>
-          <text x="56" y="82" text-anchor="middle" font-family="-apple-system,sans-serif" font-weight="900" font-size="14" fill="#991b1b">ΔΕΝ</text>
-          <text x="56" y="104" text-anchor="middle" font-family="-apple-system,sans-serif" font-weight="900" font-size="14" fill="#991b1b">ΞΕΧΝΩ!</text>
+          <text x="56" y="82" text-anchor="middle" font-family="-apple-system,sans-serif" font-weight="900" font-size="14" fill="#991b1b">${lbl.remember1}</text>
+          <text x="56" y="104" text-anchor="middle" font-family="-apple-system,sans-serif" font-weight="900" font-size="14" fill="#991b1b">${lbl.remember2}</text>
         </g>`;
       break;
     case 'callout3d-check':
@@ -358,8 +400,8 @@ export function buildStickman3DSvgMarkup(shapeKind: string, colorHex: string): s
         ${pearlMannequin('M114,98 Q96,108 86,112', 'M146,98 Q170,84 180,68', [86, 112], [180, 68])}
         <g filter="url(#prop-sh)">
           <rect x="10" y="48" width="90" height="62" rx="12" fill="url(#g-blue3d)" stroke="#1e3a8a" stroke-width="1.8"/>
-          <text x="55" y="76" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="17" fill="#ffffff">ΤΥΠΟΣ</text>
-          <text x="55" y="96" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="13" fill="#dbeafe">F = m·α</text>
+          <text x="55" y="76" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="15.5" fill="#ffffff">${lbl.formulaTitle}</text>
+          <text x="55" y="96" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="13" fill="#dbeafe">${lbl.formulaEq}</text>
         </g>`;
       break;
     case 'callout3d-pointing':
@@ -374,7 +416,7 @@ export function buildStickman3DSvgMarkup(shapeKind: string, colorHex: string): s
         ${pearlMannequin('M114,98 Q86,78 72,48', 'M146,98 Q174,78 188,48', [72, 48], [188, 48])}
         <g filter="url(#prop-sh)">
           <rect x="44" y="10" width="156" height="32" rx="16" fill="url(#g-green3d)"/>
-          <text x="122" y="31" text-anchor="middle" font-family="-apple-system,sans-serif" font-weight="800" font-size="15" fill="#ffffff">ΜΠΡΑΒΟ! ★</text>
+          <text x="122" y="31" text-anchor="middle" font-family="-apple-system,sans-serif" font-weight="800" font-size="15" fill="#ffffff">${lbl.celebrate}</text>
         </g>`;
       break;
     default:

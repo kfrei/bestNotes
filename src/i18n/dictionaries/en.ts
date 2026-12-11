@@ -1066,6 +1066,37 @@ export function translatePatternToEn(raw: string): string | null {
   if (m) return `Icons (${m[1]})`;
   m = s.match(/^Αγαπημένα\s*\((\d+)\)$/);
   if (m) return `Favorites (${m[1]})`;
+  m = s.match(/^Εικονίδια & 3D\s*\((\d+)\)(.*)$/);
+  if (m) return `Icons & 3D (${m[1]})${(m[2] || '').replace('Online αναζήτηση...', 'Online search...')}`;
+  m = s.match(/^Εμφάνιση περισσότερων\s*\((\d+)\s+από\s+(\d+)\)$/);
+  if (m) return `Show more (${m[1]} of ${m[2]})`;
+  m = s.match(/^Δεν βρέθηκαν αποτελέσματα για «(.+)»$/);
+  if (m) return `No results found for "${m[1]}"`;
+  m = s.match(/^Φιλτράρισμα με\s+(.+)$/);
+  if (m) return `Filter by ${m[1]}`;
+  m = s.match(/^Χρώμα:\s*(.+)$/);
+  if (m) {
+    const colorMap: Record<string, string> = {
+      Κόκκινο: 'Red',
+      Μπλε: 'Blue',
+      Πράσινο: 'Green',
+      Πορτοκαλί: 'Orange',
+      Μωβ: 'Purple',
+      Κίτρινο: 'Yellow',
+      Μαύρο: 'Black',
+    };
+    return `Color: ${colorMap[m[1]] || m[1]}`;
+  }
+  m = s.match(/^Σύρε στη σελίδα \(Drag & Drop\) ή πάτα για εισαγωγή:\s*«(.+)»$/);
+  if (m) return `Drag onto page or click to insert: "${m[1]}"`;
+  m = s.match(/^[📚🎨✨🎀🤸]\s*Προστέθηκε(?: 3D Vector)?:\s*«(.+)»(.*)$/);
+  if (m) return `✨ Added "${m[1]}"`;
+  m = s.match(/^⭐ Προστέθηκε το «(.+)» στα Αγαπημένα!$/);
+  if (m) return `⭐ Added "${m[1]}" to Favorites!`;
+  m = s.match(/^☆ Αφαιρέθηκε το «(.+)» από τα Αγαπημένα\.$/);
+  if (m) return `☆ Removed "${m[1]}" from Favorites.`;
+  m = s.match(/^⏳ Φόρτωση «(.+)»\.\.\.$/);
+  if (m) return `⏳ Loading "${m[1]}"...`;
   m = s.match(/^Δες όλα\s*\((\d+)\)\s*→$/);
   if (m) return `See all (${m[1]}) →`;
   m = s.match(/^(\d+)\s+επιστήμες$/);

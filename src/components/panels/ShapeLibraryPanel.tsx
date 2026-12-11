@@ -37,8 +37,20 @@ import {
   getStickerNormalizedHaystack,
   matchesGreekSearchTokens,
   normalizeGreekText,
-  scoreMindMapItemSearch,
 } from "../../utils/greekSearchHelpers";
+import { useI18n } from "../../i18n/I18nContext";
+import {
+  getLocalizedStemVectorUrl,
+  hasBakedGreekRasterText,
+  localizeCatalogChapter,
+  localizeCatalogTag,
+  localizeCatalogTitle,
+  localizeGradeAndChapterBadge,
+  matchesLocalizedFavoriteSearch,
+  matchesLocalizedStickerSearch,
+  scoreLocalizedScienceSearch,
+  useShapeLibraryLocaleCatalog,
+} from "../../i18n/shapeLibraryI18n";
 
 export interface ShapeLibraryPanelProps {
   onClose: () => void;
@@ -126,6 +138,8 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
   handleInsertFromShapeLibrary,
   showToast,
 }) => {
+  const { locale, isGreek } = useI18n();
+  const shapeLibLocaleDict = useShapeLibraryLocaleCatalog(locale);
   const setShowShapeLibraryPanel = (v: boolean) => {
     if (!v) onClose();
   };
@@ -384,7 +398,9 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
     if (saved.sourceCatalogKey) {
       return saved.sourceCatalogKey === favKey;
     }
-    return saved.thumbnailDataUrl === lessonItem.url;
+    const normSaved = (saved.thumbnailDataUrl || '').replace(/^\/vectors_stem_[a-z]+\//, '/vectors_stem/');
+    const normLesson = (lessonItem.url || '').replace(/^\/vectors_stem_[a-z]+\//, '/vectors_stem/');
+    return normSaved === normLesson;
   };
 
   const toggleLessonFavorite = (
@@ -715,13 +731,62 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
         <span>Φόρτωση Βιβλιοθήκης...</span>
       </div>
     ) : (() => {
-      const ALL_SCIENCE_CATALOG = loadedLibraryCatalogs.scienceCatalog;
+      const RAW_SCIENCE_CATALOG = loadedLibraryCatalogs.scienceCatalog;
       const {
-        CURATED_STICKERS_CATALOG,
+        CURATED_STICKERS_CATALOG: RAW_CURATED_STICKERS_CATALOG,
         getIconifySvgUrl,
         rasterizeStickerUrlToPngDataUrl,
       } = loadedLibraryCatalogs.stickersMod;
       const { createBannerFrameStrokes } = loadedLibraryCatalogs.bannerFramesMod;
+
+      const ALL_SCIENCE_CATALOG = isGreek
+        ? RAW_SCIENCE_CATALOG
+        : RAW_SCIENCE_CATALOG.filter((it) => !hasBakedGreekRasterText(it.url)).map((it) => ({
+            ...it,
+            url: getLocalizedStemVectorUrl(it.url, locale),
+            title: localizeCatalogTitle(it.title, locale, shapeLibLocaleDict),
+            chapterTitle: localizeCatalogChapter(it.chapterTitle, locale, shapeLibLocaleDict),
+            tags: Array.from(
+              new Set(it.tags.map((tg) => localizeCatalogTag(tg, locale, shapeLibLocaleDict)))
+            ),
+          }));
+
+      const CURATED_STICKERS_CATALOG = isGreek
+        ? RAW_CURATED_STICKERS_CATALOG
+        : RAW_CURATED_STICKERS_CATALOG.filter((st) => !hasBakedGreekRasterText(st.iconifyId)).map(
+            (st) => ({
+              ...st,
+              title: localizeCatalogTitle(st.title, locale, shapeLibLocaleDict),
+              tags: Array.from(
+                new Set(st.tags.map((tg) => localizeCatalogTag(tg, locale, shapeLibLocaleDict)))
+              ),
+            })
+          );
+
+      const visibleShapeLibrary: SavedLibraryItem[] = isGreek
+        ? shapeLibrary
+        : shapeLibrary
+            .filter((fav) => !hasBakedGreekRasterText(fav.thumbnailDataUrl))
+            .map((fav) => ({
+              ...fav,
+              thumbnailDataUrl: getLocalizedStemVectorUrl(fav.thumbnailDataUrl, locale),
+              title: localizeCatalogTitle(fav.title, locale, shapeLibLocaleDict),
+              tags: fav.tags
+                ? Array.from(
+                    new Set(fav.tags.map((tg) => localizeCatalogTag(tg, locale, shapeLibLocaleDict)))
+                  )
+                : fav.tags,
+              image: fav.image
+                ? { ...fav.image, dataUrl: getLocalizedStemVectorUrl(fav.image.dataUrl, locale) }
+                : fav.image,
+              images: fav.images
+                ? fav.images.map((im) => ({
+                    ...im,
+                    dataUrl: getLocalizedStemVectorUrl(im.dataUrl, locale),
+                  }))
+                : fav.images,
+            }));
+
       return (
         <>
     {(() => {
@@ -742,7 +807,7 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                 : 'text-[#475569] hover:text-[#234978]'
             }`}
           >
-            Όλα ({ALL_SCIENCE_CATALOG.length + CURATED_STICKERS_CATALOG.length + shapeLibrary.length})
+            Όλα ({ALL_SCIENCE_CATALOG.length + CURATED_STICKERS_CATALOG.length + visibleShapeLibrary.length})
           </button>
           <button
             onClick={() => setLibraryTab('educational')}
@@ -782,7 +847,7 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                 : 'text-[#475569] hover:text-[#234978]'
             }`}
           >
-            Αγαπημένα ({shapeLibrary.length})
+            Αγαπημένα ({visibleShapeLibrary.length})
           </button>
         </div>
       );
@@ -790,12 +855,13 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
 
     {libraryTab === 'all' ? (
       (() => {
-        const qNorm = normalizeGreekText(shapeLibSearchQuery.trim());
+        const rawAllQ = shapeLibSearchQuery.trim();
+        const qNorm = normalizeGreekText(rawAllQ);
 
-        const matchedLessons = qNorm
+        const matchedLessons = rawAllQ
           ? ALL_SCIENCE_CATALOG.map((item) => ({
               item,
-              score: scoreMindMapItemSearch(item, qNorm),
+              score: scoreLocalizedScienceSearch(item, rawAllQ, qNorm, locale, shapeLibLocaleDict),
             }))
               .filter((x) => x.score > 0)
               .sort((a, b) => b.score - a.score)
@@ -803,25 +869,22 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
           : ALL_SCIENCE_CATALOG;
 
         const matchedCuratedStickers = CURATED_STICKERS_CATALOG.filter((item) => {
-          if (!qNorm) return true;
-          return matchesGreekSearchTokens(getStickerNormalizedHaystack(item), qNorm);
+          if (!rawAllQ) return true;
+          return matchesLocalizedStickerSearch(item, rawAllQ, qNorm, locale, shapeLibLocaleDict);
         });
 
         void stickerCacheVersion;
         const seenIconify = new Set(matchedCuratedStickers.map((c) => c.iconifyId));
-        const extraOnline = qNorm
+        const extraOnline = rawAllQ
           ? onlineStickerResults.filter((o) => !seenIconify.has(o.iconifyId))
           : [];
         const matchedStickers = [...matchedCuratedStickers, ...extraOnline].filter(
           (s) => !failedStickerIds.has(s.id)
         );
 
-        const matchedCustom = shapeLibrary.filter((item) => {
-          if (!qNorm) return true;
-          const haystack = normalizeGreekText(
-            `${item.title} ${(item.tags || []).join(' ')}`
-          );
-          return matchesGreekSearchTokens(haystack, qNorm);
+        const matchedCustom = visibleShapeLibrary.filter((item) => {
+          if (!rawAllQ) return true;
+          return matchesLocalizedFavoriteSearch(item, rawAllQ, qNorm, locale, shapeLibLocaleDict);
         });
 
         const subjectColors: Record<MindMapSubject, string> = {
@@ -1166,7 +1229,7 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                                 {item.subject}
                               </span>
                               <span className="text-[9px] font-semibold text-slate-400 truncate">
-                                {item.grade.replace(' Γυμνασίου', ' Γυμν.').replace(' Λυκείου', ' Λυκ.')} • {item.chapter}
+                                {localizeGradeAndChapterBadge(item.grade, item.chapter, locale)}
                               </span>
                             </div>
 
@@ -1355,18 +1418,19 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
       })()
     ) : libraryTab === 'educational' ? (
       (() => {
-        const qNorm = normalizeGreekText(shapeLibSearchQuery.trim());
+        const rawEduQ = shapeLibSearchQuery.trim();
+        const qNorm = normalizeGreekText(rawEduQ);
         const baseFilteredCatalog = ALL_SCIENCE_CATALOG.filter((item) => {
           if (librarySubjectFilter !== 'Όλα' && item.subject !== librarySubjectFilter) {
             return false;
           }
           return true;
         });
-        const filteredCatalog = qNorm
+        const filteredCatalog = rawEduQ
           ? baseFilteredCatalog
               .map((item) => ({
                 item,
-                score: scoreMindMapItemSearch(item, qNorm),
+                score: scoreLocalizedScienceSearch(item, rawEduQ, qNorm, locale, shapeLibLocaleDict),
               }))
               .filter((x) => x.score > 0)
               .sort((a, b) => b.score - a.score)
@@ -1517,7 +1581,7 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                           {item.subject}
                         </span>
                         <span className="text-[9px] font-semibold text-slate-400 truncate">
-                          {item.grade.replace(' Γυμνασίου', ' Γυμν.').replace(' Λυκείου', ' Λυκ.')} • {item.chapter}
+                          {localizeGradeAndChapterBadge(item.grade, item.chapter, locale)}
                         </span>
                       </div>
 
@@ -1627,7 +1691,8 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
           item.id.startsWith('sk-volcano-');
         const isSpringAppSketch = (item: StickerCatalogItem) =>
           item.id.startsWith('sk-spring-');
-        const qNorm = normalizeGreekText(stickerSearchQuery.trim());
+        const rawStkQ = stickerSearchQuery.trim();
+        const qNorm = normalizeGreekText(rawStkQ);
         const filteredCurated = CURATED_STICKERS_CATALOG.filter((item) => {
           if (isSketchesMode) {
             if (item.category !== 'Μονόχρωμα Σκίτσα') return false;
@@ -1654,8 +1719,8 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
               if (item.category !== 'Emoticons' && item.category !== 'Σχήματα & 3D') return false;
             }
           }
-          if (!qNorm) return true;
-          return matchesGreekSearchTokens(getStickerNormalizedHaystack(item), qNorm);
+          if (!rawStkQ) return true;
+          return matchesLocalizedStickerSearch(item, rawStkQ, qNorm, locale, shapeLibLocaleDict);
         });
 
         void stickerCacheVersion;
@@ -2099,7 +2164,7 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
           </div>
         );
       })()
-    ) : shapeLibrary.length === 0 ? (
+    ) : visibleShapeLibrary.length === 0 ? (
       <div className="py-8 px-3 text-center flex flex-col items-center gap-2 bg-slate-50 rounded-xl border border-dashed border-slate-200">
         <ImageIcon className="w-7 h-7 text-[#234978]" />
         <p className="text-xs font-semibold text-slate-600">Τα Αγαπημένα είναι κενά</p>
@@ -2147,14 +2212,15 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
           'Μηχανική',
           'Άσκηση',
         ];
-        const customQueryNorm = normalizeGreekText(shapeLibSearchQuery.trim());
-        const filteredCustom = shapeLibrary.filter((item) => {
-          if (!customQueryNorm) return true;
-          const hay = normalizeGreekText(
-            `${item.title} ${(item.tags || []).join(' ')}`
-          );
-          return matchesGreekSearchTokens(hay, customQueryNorm);
+        const rawFavQ = shapeLibSearchQuery.trim();
+        const customQueryNorm = normalizeGreekText(rawFavQ);
+        const filteredCustom = visibleShapeLibrary.filter((item) => {
+          if (!rawFavQ) return true;
+          return matchesLocalizedFavoriteSearch(item, rawFavQ, qNormForFav(customQueryNorm), locale, shapeLibLocaleDict);
         });
+        function qNormForFav(s: string) {
+          return s;
+        }
 
         return (
           <div className="flex flex-col min-h-0 flex-1 space-y-2.5">
