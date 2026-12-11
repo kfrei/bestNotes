@@ -8,7 +8,60 @@ export interface CopySelectionToSystemClipboardArgs {
   texts: TextObject[];
   pageStrokes: StrokeObject[];
   onPngByteLength?: (byteLength: number) => void;
+  onPngMeta?: (meta: { byteLength?: number; width: number; height: number }) => void;
   onPlainTextCopied?: (text: string) => void;
+}
+
+/**
+ * Reads PNG IHDR pixel width & height from the first 24 bytes of a Blob/File.
+ * OS pasteboards (macOS / iPadOS) frequently re-encode PNGs and change byte length,
+ * but preserve exact IHDR pixel dimensions, allowing reliable detection of our own copied PNG.
+ */
+export async function readPngDimensionsFromBlob(
+  blob: Blob
+): Promise<{ width: number; height: number } | null> {
+  try {
+    if (!blob || blob.size < 24) return null;
+    const buf = await blob.slice(0, 24).arrayBuffer();
+    if (buf.byteLength < 24) return null;
+    const bytes = new Uint8Array(buf);
+    if (
+      bytes[0] !== 0x89 ||
+      bytes[1] !== 0x50 ||
+      bytes[2] !== 0x4e ||
+      bytes[3] !== 0x47 ||
+      bytes[4] !== 0x0d ||
+      bytes[5] !== 0x0a ||
+      bytes[6] !== 0x1a ||
+      bytes[7] !== 0x0a
+    ) {
+      return null;
+    }
+    const dv = new DataView(buf);
+    const width = dv.getUint32(16, false);
+    const height = dv.getUint32(20, false);
+    if (width <= 0 || height <= 0) return null;
+    return { width, height };
+  } catch {
+    return null;
+  }
+}
+
+function computeSelectionPngLayout(
+  strokes: StrokeObject[],
+  images: ImageObject[],
+  texts: TextObject[]
+) {
+  const bounds = computeSavedSnippetBounds({ strokes, images, texts });
+  if (!bounds) return null;
+  const pad = 12;
+  const logicalW = Math.max(24, Math.ceil(bounds.width + pad * 2));
+  const logicalH = Math.max(24, Math.ceil(bounds.height + pad * 2));
+  const maxDim = 1600;
+  const scale = Math.min(2, maxDim / Math.max(1, logicalW, logicalH));
+  const width = Math.max(1, Math.round(logicalW * scale));
+  const height = Math.max(1, Math.round(logicalH * scale));
+  return { bounds, pad, scale, width, height };
 }
 
 function loadImageElement(src: string): Promise<HTMLImageElement | null> {
@@ -28,20 +81,14 @@ async function renderSelectionToPngBlob(
   images: ImageObject[],
   texts: TextObject[],
   pageStrokes: StrokeObject[]
-): Promise<Blob | null> {
-  const bounds = computeSavedSnippetBounds({ strokes, images, texts });
-  if (!bounds) return null;
+): Promise<{ blob: Blob; width: number; height: number } | null> {
+  const layout = computeSelectionPngLayout(strokes, images, texts);
+  if (!layout) return null;
+  const { bounds, pad, scale, width, height } = layout;
 
-  const pad = 12;
-  const logicalW = Math.max(24, Math.ceil(bounds.width + pad * 2));
-  const logicalH = Math.max(24, Math.ceil(bounds.height + pad * 2));
-
-  // Crisp 2x Retina PNG capped at 1600px on the longest edge so Copy stays < 10ms and lightweight
-  const maxDim = 1600;
-  const scale = Math.min(2, maxDim / Math.max(1, logicalW, logicalH));
   const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(logicalW * scale));
-  canvas.height = Math.max(1, Math.round(logicalH * scale));
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
 
@@ -145,13 +192,15 @@ async function renderSelectionToPngBlob(
 
   ctx.restore();
 
-  return await new Promise<Blob | null>((resolve) => {
+  const blob = await new Promise<Blob | null>((resolve) => {
     try {
-      canvas.toBlob((blob) => resolve(blob), 'image/png');
+      canvas.toBlob((b) => resolve(b), 'image/png');
     } catch {
       resolve(null);
     }
   });
+  if (!blob) return null;
+  return { blob, width, height };
 }
 
 /**
@@ -163,7 +212,7 @@ async function renderSelectionToPngBlob(
  * gesture so Safari / iPadOS WKWebView never loses user activation.
  */
 export function writeSelectionToSystemClipboard(args: CopySelectionToSystemClipboardArgs): void {
-  const { strokes, images, texts, pageStrokes, onPngByteLength, onPlainTextCopied } = args;
+  const { strokes, images, texts, pageStrokes, onPngByteLength, onPngMeta, onPlainTextCopied } = args;
   const cb = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
   if (!cb) return;
 
@@ -188,6 +237,12 @@ export function writeSelectionToSystemClipboard(args: CopySelectionToSystemClipb
     return;
   }
 
+  // Record expected PNG pixel dimensions synchronously so an immediate Cmd+V matches even before toBlob resolves
+  const preLayout = computeSelectionPngLayout(strokes, images, texts);
+  if (preLayout) {
+    onPngMeta?.({ width: preLayout.width, height: preLayout.height });
+  }
+
   // Visual selection (strokes, shapes, images, or mixed group) -> crisp transparent PNG
   const ClipboardItemCtor =
     typeof window !== 'undefined' ? (window as unknown as { ClipboardItem?: typeof ClipboardItem }).ClipboardItem : undefined;
@@ -196,12 +251,13 @@ export function writeSelectionToSystemClipboard(args: CopySelectionToSystemClipb
   }
 
   try {
-    const pngPromise = renderSelectionToPngBlob(strokes, images, texts, pageStrokes).then((blob) => {
-      if (!blob || blob.size === 0) {
+    const pngPromise = renderSelectionToPngBlob(strokes, images, texts, pageStrokes).then((res) => {
+      if (!res || !res.blob || res.blob.size === 0) {
         throw new Error('empty-png-blob');
       }
-      onPngByteLength?.(blob.size);
-      return blob;
+      onPngByteLength?.(res.blob.size);
+      onPngMeta?.({ byteLength: res.blob.size, width: res.width, height: res.height });
+      return res.blob;
     });
     const item = new ClipboardItemCtor({ 'image/png': pngPromise });
     void cb.write([item]).catch(() => {

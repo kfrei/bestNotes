@@ -7,6 +7,7 @@ import { NotePage, Notebook, TextObject, getPageLogicalHeight, getPageLogicalWid
 import { loadGravityEngine } from "../../simulations/modules/gravity/lazyGravityEngine";
 import { trackFeatureUse } from "../../utils/featureUsageTracker";
 import type { StrokeObject } from "../../types/note";
+import { readPngDimensionsFromBlob } from "../../canvas-tools/clipboard/copySelectionToSystemClipboard";
 
 
 export function runAppEffect_1(fnCtx: Record<string, any> & {
@@ -840,7 +841,32 @@ export function runAppEffect_20(fnCtx: Record<string, any> & {
         return;
       }
 
-      // 0. If the native paste event carries ANY external payload (image, file, HTML <img>, URI, or non-marker text),
+      // 0a. Fast-path: if the user copied/cut inside ExplainBoards and has NOT switched to another app/window since,
+      //     immediately paste the crisp internal vector objects (strokes/shapes/texts/images) at their exact size
+      //     instead of falling through to the 2x PNG snapshot written to the OS clipboard for cross-app pasting.
+      const hasNativeBridge = Boolean(
+        (window as unknown as { webkit?: { messageHandlers?: { explainBoardsClipboard?: unknown } } })
+          .webkit?.messageHandlers?.explainBoardsClipboard
+      );
+      const isIosWebWithoutBridge =
+        !hasNativeBridge &&
+        typeof navigator !== 'undefined' &&
+        (/iPad|iPhone|iPod/i.test(navigator.userAgent) ||
+          (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1));
+      if (
+        internalClipboardRef.current &&
+        (internalClipboardRef.current.wasCut ||
+          (!isIosWebWithoutBridge && !hasExternalFocusSinceInternalCopyRef.current))
+      ) {
+        e.preventDefault();
+        lastPasteHandledAtRef.current = performance.now();
+        cleanupBgSink();
+        if (pasteFromInternalClipboard()) {
+          return;
+        }
+      }
+
+      // 0b. If the native paste event carries ANY external payload (image, file, HTML <img>, URI, or non-marker text),
       //    the system clipboard is newer than our internal copy → mark the internal clipboard as stale so the
       //    toolbar Paste button won't later resurrect an old internal object (iPad Chrome often skips blur/visibility events
       //    when switching tabs, so this is the reliable signal there).
@@ -903,21 +929,36 @@ export function runAppEffect_20(fnCtx: Record<string, any> & {
             e.preventDefault();
             lastPasteHandledAtRef.current = performance.now();
             cleanupBgSink();
+            const clip = internalClipboardRef.current;
             if (
               item.type === 'image/png' &&
-              internalClipboardRef.current?.copiedPngByteLength &&
-              file.size === internalClipboardRef.current.copiedPngByteLength &&
+              clip?.copiedPngByteLength &&
+              file.size === clip.copiedPngByteLength &&
               pasteFromInternalClipboard()
             ) {
               return;
             }
-            const reader = new FileReader();
-            reader.onload = () => {
-              if (typeof reader.result === 'string') {
-                insertImageDataUrlOnPage(reader.result);
-              }
+            const ownW = item.type === 'image/png' ? clip?.copiedPngWidth : undefined;
+            const ownH = item.type === 'image/png' ? clip?.copiedPngHeight : undefined;
+            const insertFileAsImage = () => {
+              const reader = new FileReader();
+              reader.onload = () => {
+                if (typeof reader.result === 'string') {
+                  insertImageDataUrlOnPage(reader.result);
+                }
+              };
+              reader.readAsDataURL(file);
             };
-            reader.readAsDataURL(file);
+            if (ownW && ownH) {
+              void readPngDimensionsFromBlob(file).then((dims) => {
+                if (dims && dims.width === ownW && dims.height === ownH && pasteFromInternalClipboard()) {
+                  return;
+                }
+                insertFileAsImage();
+              });
+              return;
+            }
+            insertFileAsImage();
             return;
           }
         }

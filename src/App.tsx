@@ -3180,6 +3180,10 @@ export default function App() {
     texts?: TextObject[];
     heatObjects?: any[];
     wasCut?: boolean;
+    copiedPngByteLength?: number;
+    copiedPngWidth?: number;
+    copiedPngHeight?: number;
+    copiedPlainText?: string;
   } | null>(null);
   const [copiedLayerClip, setCopiedLayerClip] = useState<{
     name: string;

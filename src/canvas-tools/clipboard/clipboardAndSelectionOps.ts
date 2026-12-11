@@ -6,7 +6,10 @@ import { autoTrimCanvasToVisibleBounds } from "../../utils/canvasImageTrim";
 import { encodeCanvasOptimizedDataUrl, isFreehandLoopClosed } from "../../utils/geometryAndAlgorithms";
 import { getCircuitComponentsWithTerminals } from "../../simulations";
 import type { NotePage, Notebook } from "../../types/note";
-import { writeSelectionToSystemClipboard } from "./copySelectionToSystemClipboard";
+import {
+  readPngDimensionsFromBlob,
+  writeSelectionToSystemClipboard,
+} from "./copySelectionToSystemClipboard";
 
 export interface createHandleCopySelectedCtx {
   activePage: NotePage;
@@ -120,9 +123,13 @@ export function createHandleCopySelected(fnCtx: createHandleCopySelectedCtx) {
       images: selImgs,
       texts: allCopiedTexts,
       pageStrokes: activePage.strokes,
-      onPngByteLength: (len) => {
+      onPngMeta: ({ byteLength, width, height }) => {
         if (internalClipboardRef.current) {
-          internalClipboardRef.current.copiedPngByteLength = len;
+          if (byteLength !== undefined) {
+            internalClipboardRef.current.copiedPngByteLength = byteLength;
+          }
+          internalClipboardRef.current.copiedPngWidth = width;
+          internalClipboardRef.current.copiedPngHeight = height;
         }
       },
       onPlainTextCopied: (plain) => {
@@ -261,9 +268,13 @@ export function createHandleCutSelected(fnCtx: createHandleCutSelectedCtx) {
       images: selImgs,
       texts: allCutTexts,
       pageStrokes: activePage.strokes,
-      onPngByteLength: (len) => {
+      onPngMeta: ({ byteLength, width, height }) => {
         if (internalClipboardRef.current) {
-          internalClipboardRef.current.copiedPngByteLength = len;
+          if (byteLength !== undefined) {
+            internalClipboardRef.current.copiedPngByteLength = byteLength;
+          }
+          internalClipboardRef.current.copiedPngWidth = width;
+          internalClipboardRef.current.copiedPngHeight = height;
         }
       },
       onPlainTextCopied: (plain) => {
@@ -701,12 +712,18 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
             try {
               const blob = await item.getType(imgType);
               if (blob && blob.size > 0) {
-                if (
-                  imgType === 'image/png' &&
-                  internalClipboardRef.current?.copiedPngByteLength &&
-                  blob.size === internalClipboardRef.current.copiedPngByteLength
-                ) {
-                  if (pasteFromInternalClipboard()) {
+                if (imgType === 'image/png' && internalClipboardRef.current) {
+                  const ownLen = internalClipboardRef.current.copiedPngByteLength;
+                  const ownW = internalClipboardRef.current.copiedPngWidth;
+                  const ownH = internalClipboardRef.current.copiedPngHeight;
+                  let isOwnCopiedPng = Boolean(ownLen && blob.size === ownLen);
+                  if (!isOwnCopiedPng && ownW && ownH) {
+                    const dims = await readPngDimensionsFromBlob(blob);
+                    if (dims && dims.width === ownW && dims.height === ownH) {
+                      isOwnCopiedPng = true;
+                    }
+                  }
+                  if (isOwnCopiedPng && pasteFromInternalClipboard()) {
                     markPasteDone();
                     return;
                   }
