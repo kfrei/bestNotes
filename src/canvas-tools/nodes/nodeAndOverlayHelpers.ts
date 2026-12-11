@@ -652,12 +652,19 @@ export function createComputeHoverAddNodePoint(fnCtx: createComputeHoverAddNodeP
       return null;
     }
 
-    // 5. Editable Polygons, Lines & Waves ('rectangle', 'parallelogram', 'trapezoid', 'triangle', 'line', 'arrow', 'double-arrow', 'sine', 'cosine')
+    // 5. Editable Polygons, Lines & Waves ('rectangle', 'square', 'parallelogram', 'trapezoid', 'triangle', 'polygon', etc.)
     const isEditablePoly =
       target.shapeType === 'rectangle' ||
+      target.shapeType === 'square' ||
       target.shapeType === 'parallelogram' ||
       target.shapeType === 'trapezoid' ||
       target.shapeType === 'triangle' ||
+      target.shapeType === 'rhombus' ||
+      target.shapeType === 'diamond' ||
+      target.shapeType === 'pentagon' ||
+      target.shapeType === 'hexagon' ||
+      target.shapeType === 'star' ||
+      target.shapeType === 'polygon' ||
       target.shapeType === 'line' ||
       target.shapeType === 'arrow' ||
       target.shapeType === 'double-arrow' ||
@@ -667,9 +674,16 @@ export function createComputeHoverAddNodePoint(fnCtx: createComputeHoverAddNodeP
 
     const isClosedPoly =
       target.shapeType === 'rectangle' ||
+      target.shapeType === 'square' ||
       target.shapeType === 'parallelogram' ||
       target.shapeType === 'trapezoid' ||
-      target.shapeType === 'triangle';
+      target.shapeType === 'triangle' ||
+      target.shapeType === 'rhombus' ||
+      target.shapeType === 'diamond' ||
+      target.shapeType === 'pentagon' ||
+      target.shapeType === 'hexagon' ||
+      target.shapeType === 'star' ||
+      target.shapeType === 'polygon';
     const nodeCount = isClosedPoly ? Math.max(1, target.points.length - 1) : target.points.length;
     for (let i = 0; i < nodeCount; i++) {
       const p = target.points[i];
@@ -691,6 +705,7 @@ export function createComputeHoverAddNodePoint(fnCtx: createComputeHoverAddNodeP
     for (let i = 0; i < target.points.length - 1; i++) {
       const pA = target.points[i];
       const pB = target.points[i + 1];
+      if (pB.twist === 888) continue; // Skip invisible subpath hole jumps
       const proj = projectPointOntoRenderedSegment(pt, pA, pB, 0.06, 0.94);
       if (proj.d < bestDist && distance(proj, pA) >= 18 && distance(proj, pB) >= 18) {
         bestDist = proj.d;
@@ -902,32 +917,112 @@ export function createInsertNodeAtHoverPreview(fnCtx: createInsertNodeAtHoverPre
         s.shapeType === 'cosine';
       const isClosedPoly =
         s.shapeType === 'rectangle' ||
+        s.shapeType === 'square' ||
         s.shapeType === 'parallelogram' ||
         s.shapeType === 'trapezoid' ||
-        s.shapeType === 'triangle';
+        s.shapeType === 'triangle' ||
+        s.shapeType === 'rhombus' ||
+        s.shapeType === 'diamond' ||
+        s.shapeType === 'pentagon' ||
+        s.shapeType === 'hexagon' ||
+        s.shapeType === 'star' ||
+        s.shapeType === 'polygon';
       let nextPts = s.points.map((p) => ({ ...p }));
       if (isLineOrArrow && nextPts.length === 2) {
         // Clear any legacy midpoint cx/cy on straight 2-point lines so both halves curve 100% symmetrically!
         nextPts[0] = { ...nextPts[0], cx: undefined, cy: undefined };
         nextPts[1] = { ...nextPts[1], cx: undefined, cy: undefined };
       }
-      nextPts.splice(segIdx + 1, 0, {
-        x: hoverPreview.x,
-        y: hoverPreview.y,
-        cx: isLineOrArrow ? undefined : hoverPreview.c1x,
-        cy: isLineOrArrow ? undefined : hoverPreview.c1y,
-        smooth: isLineOrArrow ? true : undefined,
-        pressure: 0.7,
-      });
-      if (!isLineOrArrow && hoverPreview.c2x !== undefined && hoverPreview.c2y !== undefined && nextPts[segIdx + 2]) {
-        nextPts[segIdx + 2] = {
-          ...nextPts[segIdx + 2],
-          cx: hoverPreview.c2x,
-          cy: hoverPreview.c2y,
+
+      const pA = nextPts[segIdx];
+      const pB = nextPts[segIdx + 1];
+      const hasCubicOnSeg =
+        pA &&
+        pB &&
+        ((pA.outDx !== undefined && pA.outDy !== undefined) ||
+          (pB.inDx !== undefined && pB.inDy !== undefined));
+
+      if (hasCubicOnSeg) {
+        // Exact de Casteljau cubic Bézier subdivision at t so inserting a node on a curved arc
+        // preserves the curve geometry to 0.00px without distorting neighboring nodes!
+        const t = typeof hoverPreview.segT === 'number' ? Math.max(0.05, Math.min(0.95, hoverPreview.segT)) : 0.5;
+        const mt = 1 - t;
+        const c1x = pA.x + (pA.outDx ?? 0);
+        const c1y = pA.y + (pA.outDy ?? 0);
+        const c2x = pB.x + (pB.inDx ?? 0);
+        const c2y = pB.y + (pB.inDy ?? 0);
+
+        const q0x = mt * pA.x + t * c1x;
+        const q0y = mt * pA.y + t * c1y;
+        const q1x = mt * c1x + t * c2x;
+        const q1y = mt * c1y + t * c2y;
+        const q2x = mt * c2x + t * pB.x;
+        const q2y = mt * c2y + t * pB.y;
+
+        const r0x = mt * q0x + t * q1x;
+        const r0y = mt * q0y + t * q1y;
+        const r1x = mt * q1x + t * q2x;
+        const r1y = mt * q1y + t * q2y;
+
+        const mx = mt * r0x + t * r1x;
+        const my = mt * r0y + t * r1y;
+
+        nextPts[segIdx] = {
+          ...pA,
+          outDx: q0x - pA.x,
+          outDy: q0y - pA.y,
         };
-      }
-      if (isLineOrArrow || nextPts.some((p) => p.smooth)) {
-        nextPts = recomputeAutoSmoothHandles(nextPts, isClosedPoly);
+        nextPts[segIdx + 1] = {
+          ...pB,
+          inDx: q2x - pB.x,
+          inDy: q2y - pB.y,
+        };
+        nextPts.splice(segIdx + 1, 0, {
+          x: mx,
+          y: my,
+          inDx: r0x - mx,
+          inDy: r0y - my,
+          outDx: r1x - mx,
+          outDy: r1y - my,
+          smooth: true,
+          twist: 777,
+          pressure: 0.7,
+        });
+        // Keep closing duplicate vertex in sync with points[0] when splitting the first or last segment
+        if (isClosedPoly && nextPts.length >= 4 && !nextPts.some((p) => p.twist === 888)) {
+          if (segIdx === 0) {
+            nextPts[nextPts.length - 1] = {
+              ...nextPts[nextPts.length - 1],
+              outDx: nextPts[0].outDx,
+              outDy: nextPts[0].outDy,
+            };
+          } else if (segIdx + 2 === nextPts.length - 1) {
+            nextPts[0] = {
+              ...nextPts[0],
+              inDx: nextPts[nextPts.length - 1].inDx,
+              inDy: nextPts[nextPts.length - 1].inDy,
+            };
+          }
+        }
+      } else {
+        nextPts.splice(segIdx + 1, 0, {
+          x: hoverPreview.x,
+          y: hoverPreview.y,
+          cx: isLineOrArrow ? undefined : hoverPreview.c1x,
+          cy: isLineOrArrow ? undefined : hoverPreview.c1y,
+          smooth: isLineOrArrow ? true : undefined,
+          pressure: 0.7,
+        });
+        if (!isLineOrArrow && hoverPreview.c2x !== undefined && hoverPreview.c2y !== undefined && nextPts[segIdx + 2]) {
+          nextPts[segIdx + 2] = {
+            ...nextPts[segIdx + 2],
+            cx: hoverPreview.c2x,
+            cy: hoverPreview.c2y,
+          };
+        }
+        if (isLineOrArrow || nextPts.some((p) => p.smooth && p.twist !== 777)) {
+          nextPts = recomputeAutoSmoothHandles(nextPts, isClosedPoly);
+        }
       }
       return {
         stroke: { ...s, points: nextPts },
@@ -1367,9 +1462,16 @@ export function createHandleDeleteSingleNode(fnCtx: createHandleDeleteSingleNode
         target.points.length >= 3 &&
         target.points[0]?.twist === 999) ||
       target.shapeType === 'rectangle' ||
+      target.shapeType === 'square' ||
       target.shapeType === 'parallelogram' ||
       target.shapeType === 'trapezoid' ||
-      target.shapeType === 'triangle';
+      target.shapeType === 'triangle' ||
+      target.shapeType === 'rhombus' ||
+      target.shapeType === 'diamond' ||
+      target.shapeType === 'pentagon' ||
+      target.shapeType === 'hexagon' ||
+      target.shapeType === 'star' ||
+      target.shapeType === 'polygon';
     if (isClosedPoly) {
       const uniqueVerts = target.points.length - 1;
       if (uniqueVerts <= 3) {
