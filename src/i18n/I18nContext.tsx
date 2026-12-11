@@ -6,7 +6,39 @@ import {
   getTutorialVideoLocale,
   LOCALE_STORAGE_KEY,
 } from './types';
-import { EN_UI_DICT, translatePatternToEn } from './dictionaries/en';
+
+export interface LocaleDictionaryModule {
+  dict: Readonly<Record<string, string>>;
+  translatePattern?: (raw: string) => string | null;
+}
+
+/**
+ * Per-language dynamic lazy loaders (Vite code-splitting).
+ * - Greek ('el') loads 0 KB of translations.
+ * - Each non-Greek language loads ONLY its own separate chunk on demand.
+ */
+const LOCALE_LOADERS: Partial<Record<Exclude<AppLocale, 'el'>, () => Promise<LocaleDictionaryModule>>> = {
+  en: async () => {
+    const mod = await import('./dictionaries/en');
+    return { dict: mod.EN_UI_DICT, translatePattern: mod.translatePatternToEn };
+  },
+  // Future languages plug in here as isolated lazy chunks:
+  // de: async () => { const mod = await import('./dictionaries/de'); return { dict: mod.DE_UI_DICT, translatePattern: mod.translatePatternToDe }; },
+  // fr: async () => { const mod = await import('./dictionaries/fr'); return { dict: mod.FR_UI_DICT, translatePattern: mod.translatePatternToFr }; },
+};
+
+const loadedLocaleCache = new Map<AppLocale, LocaleDictionaryModule>();
+
+async function ensureLocaleLoaded(locale: AppLocale): Promise<LocaleDictionaryModule | null> {
+  if (locale === 'el') return null;
+  const cached = loadedLocaleCache.get(locale);
+  if (cached) return cached;
+  const loader = LOCALE_LOADERS[locale] || LOCALE_LOADERS.en;
+  if (!loader) return null;
+  const mod = await loader();
+  loadedLocaleCache.set(locale, mod);
+  return mod;
+}
 
 export interface I18nContextValue {
   locale: AppLocale;
@@ -25,21 +57,38 @@ const I18nContext = createContext<I18nContextValue>({
   t: (elText) => elText,
 });
 
-export function translateUiString(elText: string, locale: AppLocale, enOverride?: string): string {
+export function translateUiString(
+  elText: string,
+  locale: AppLocale,
+  enOverride?: string,
+  mod?: LocaleDictionaryModule | null
+): string {
   if (locale === 'el' || !elText) return elText;
   if (enOverride) return enOverride;
-  const trimmed = elText.trim();
-  const exact = EN_UI_DICT[trimmed];
+
+  const activeMod = mod ?? loadedLocaleCache.get(locale) ?? loadedLocaleCache.get('en');
+  if (!activeMod) return elText;
+
+  // Normalize multiline JSX whitespace so wrapped text nodes match exact dictionary keys
+  const normalized = elText.replace(/\s+/g, ' ').trim();
+  if (!normalized) return elText;
+
+  const exact = activeMod.dict[normalized];
   if (exact) {
-    // Preserve leading/trailing whitespace if present
-    if (trimmed.length === elText.length) return exact;
-    return elText.replace(trimmed, exact);
+    const lead = elText.match(/^\s*/)?.[0] || '';
+    const trail = elText.match(/\s*$/)?.[0] || '';
+    return `${lead}${exact}${trail}`;
   }
-  const patterned = translatePatternToEn(trimmed);
-  if (patterned) {
-    if (trimmed.length === elText.length) return patterned;
-    return elText.replace(trimmed, patterned);
+
+  if (activeMod.translatePattern) {
+    const patterned = activeMod.translatePattern(normalized);
+    if (patterned) {
+      const lead = elText.match(/^\s*/)?.[0] || '';
+      const trail = elText.match(/\s*$/)?.[0] || '';
+      return `${lead}${patterned}${trail}`;
+    }
   }
+
   return elText;
 }
 
@@ -51,12 +100,11 @@ const TRANSLATABLE_ATTRS = ['title', 'aria-label', 'placeholder'] as const;
 
 function shouldSkipElement(el: Element | null): boolean {
   if (!el) return true;
-  const tag = el.tagName;
+  const tag = el.tagName.toUpperCase();
   if (
     tag === 'SCRIPT' ||
     tag === 'STYLE' ||
     tag === 'CANVAS' ||
-    tag === 'SVG' ||
     tag === 'TEXTAREA' ||
     tag === 'CODE' ||
     tag === 'PRE'
@@ -72,9 +120,12 @@ function shouldSkipElement(el: Element | null): boolean {
   return false;
 }
 
-function applyLocaleToNode(root: Node, locale: AppLocale): void {
+function applyLocaleToNode(
+  root: Node,
+  locale: AppLocale,
+  mod: LocaleDictionaryModule | null
+): void {
   if (locale === 'el') {
-    // Restore any previously translated text nodes & attributes back to original Greek
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     let node: Node | null = walker.currentNode;
     while (node) {
@@ -99,7 +150,8 @@ function applyLocaleToNode(root: Node, locale: AppLocale): void {
     return;
   }
 
-  // Non-Greek locale: translate matching Greek UI strings & attributes cleanly
+  if (!mod) return;
+
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
   let node: Node | null = walker.currentNode;
   while (node) {
@@ -112,7 +164,7 @@ function applyLocaleToNode(root: Node, locale: AppLocale): void {
             originalTextMap.set(node as Text, val);
           }
           const orig = originalTextMap.get(node as Text) || val;
-          const next = translateUiString(orig, locale);
+          const next = translateUiString(orig, locale, undefined, mod);
           if (next !== val) {
             node.nodeValue = next;
           }
@@ -132,7 +184,7 @@ function applyLocaleToNode(root: Node, locale: AppLocale): void {
             if (store[attr] === undefined) {
               store[attr] = cur;
             }
-            const next = translateUiString(store[attr], locale);
+            const next = translateUiString(store[attr], locale, undefined, mod);
             if (next !== cur) {
               el.setAttribute(attr, next);
             }
@@ -146,6 +198,9 @@ function applyLocaleToNode(root: Node, locale: AppLocale): void {
 
 export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [locale, setLocaleState] = useState<AppLocale>(() => detectInitialLocale());
+  const [activeMod, setActiveMod] = useState<LocaleDictionaryModule | null>(() =>
+    locale === 'el' ? null : loadedLocaleCache.get(locale) || null
+  );
 
   const setLocale = useCallback((next: AppLocale) => {
     const resolved: AppLocale = ACTIVE_LOCALES.includes(next) ? next : 'en';
@@ -156,6 +211,28 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // ignore storage errors
     }
   }, []);
+
+  // Lazy-load active locale dictionary chunk on demand (0 KB loaded when 'el')
+  useEffect(() => {
+    let cancelled = false;
+    if (locale === 'el') {
+      setActiveMod(null);
+      return;
+    }
+    const cached = loadedLocaleCache.get(locale);
+    if (cached) {
+      setActiveMod(cached);
+      return;
+    }
+    void ensureLocaleLoaded(locale).then((mod) => {
+      if (!cancelled) {
+        setActiveMod(mod);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [locale]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -169,7 +246,9 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Zero-overhead DOM sync: runs ONLY when locale !== 'el' (and once on switch back to 'el' to restore).
   useEffect(() => {
     if (typeof document === 'undefined' || !document.body) return;
-    applyLocaleToNode(document.body, locale);
+    if (locale !== 'el' && !activeMod) return;
+
+    applyLocaleToNode(document.body, locale, activeMod);
 
     if (locale === 'el') return;
 
@@ -179,7 +258,7 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
       rafId = 0;
       pendingRoots.forEach((n) => {
         if (document.body.contains(n)) {
-          applyLocaleToNode(n, locale);
+          applyLocaleToNode(n, locale, activeMod);
         }
       });
       pendingRoots.clear();
@@ -212,11 +291,11 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
       observer.disconnect();
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [locale]);
+  }, [locale, activeMod]);
 
   const t = useCallback(
-    (elText: string, enOverride?: string) => translateUiString(elText, locale, enOverride),
-    [locale]
+    (elText: string, enOverride?: string) => translateUiString(elText, locale, enOverride, activeMod),
+    [locale, activeMod]
   );
 
   const value = useMemo<I18nContextValue>(

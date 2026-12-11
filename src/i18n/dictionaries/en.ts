@@ -607,6 +607,316 @@ export const EN_UI_DICT: Readonly<Record<string, string>> = {
   'Σύρε πάνω/κάτω (Πάνω = Μπροστά)': 'Drag up/down (Top = Front)',
   'Σύρε πάνω/κάτω για αλλαγή σειράς του Layer (ή κάνε κλικ στο όνομα για μετονομασία)':
     'Drag up/down to reorder Layer (or click name to rename)',
+  'Layers (Επίπεδα Σελίδας)': 'Page Layers',
+  'Σχήμα Άσκησης': 'Exercise Diagram',
+  'Πράξεις & Λύση': 'Work & Solution',
+
+  // === Rich Hover Tooltip SVG Samples ===
+  'Φυσική': 'Physics',
+  'Αβγ': 'Abc',
+
+  // === Library & Header Missing Strings ===
+  'Οργάνωσε τις σημειώσεις και τους φακέλους σου (σύρε οποιαδήποτε σημείωση μέσα σε φάκελο)':
+    'Organize your notes and folders (drag any note into a folder)',
+  'Λήψη': 'Download',
+  'Βιβλιοθήκη — Επιστροφή στην Αρχική Βιβλιοθήκη': 'Library — Return to Home Library',
+  'Επόμενη Σελίδα': 'Next Page',
+  'Προηγούμενη Σελίδα': 'Previous Page',
+  'Μεγέθυνση (Zoom In — ή Cmd + / Ctrl +)': 'Zoom In (Cmd + / Ctrl +)',
+  'Σμίκρυνση (Zoom Out — ή Cmd - / Ctrl -)': 'Zoom Out (Cmd - / Ctrl -)',
+  'Εναλλαγή Προσαρμογής Πλάτους (Fit Width) / Ολόκληρης Σελίδας (Fit Full Page)':
+    'Toggle Fit Width / Fit Full Page',
+  'Πάτησε για Προβολή Μικρογραφιών Σελίδων (Grid View)': 'Click for Page Thumbnails Grid View',
+  'Προβολή Πολλών Σελίδων Δίπλα-Δίπλα (μεταβαίνει σταδιακά σε 1 ↔ 2 ↔ 3 ↔ 4 ↔ 5+ σελίδες ανά γραμμή ανάλογα με το Zoom!)':
+    'Multi-page Side-by-Side View (automatically adjusts columns based on Zoom)',
+  'Νέα Σημείωση σε νέα καρτέλα (Ctrl+T / Alt+T / Cmd+T)': 'New Note in new tab (Ctrl+T / Cmd+T)',
+  'Κλείσιμο καρτέλας εγγράφου (X / Χ ή Ctrl+W / Alt+W / Cmd+W)': 'Close note tab (X or Ctrl+W / Cmd+W)',
+  'Undo (ή Tap με 2 δάχτυλα)': 'Undo (or 2-finger tap)',
+  'Redo (ή Tap με 3 δάχτυλα)': 'Redo (or 3-finger tap)',
+  'Logout (Αποσύνδεση)': 'Sign Out',
+  'Εγγραφή / Σύνδεση': 'Sign Up / Sign In',
+  'Σύνδεση ή Εγγραφή για μόνιμη αποθήκευση στο Cloud': 'Sign In or Sign Up for permanent Cloud sync',
+  'Προβολή Μαθητή (Live PDF): Δες ακριβώς ό,τι βλέπει ο μαθητής & πάρε το Link διαμοιρασμού (?live=...)':
+    'Student View (Live PDF): Preview what students see & copy share link (?live=...)',
+  'Ρυθμίσεις Χαρτιού, Προσανατολισμού (Portrait/Landscape) & Apple Pencil':
+    'Paper, Orientation (Portrait/Landscape) & Apple Pencil Settings',
+  'Live (Προβολή 16:9)': 'Live (16:9 TV View)',
+  '«Live (Προβολή 16:9)»': '"Live (16:9 TV View)"',
+  'Διακοπή Μετάδοσης TV': 'Stop TV Broadcast',
+  'Ζωντανή Προβολή 16:9 στον Διαδραστικό Πίνακα (PLUS & ULTRA)':
+    'Live 16:9 Broadcast to Interactive Whiteboard (PLUS & ULTRA)',
+  'Διαθέσιμο στα πλάνα PLUS & ULTRA': 'Available on PLUS & ULTRA plans',
+  'Άνοιγμα στο Drive': 'Open in Drive',
+  'Άνοιγμα του συγχρονισμένου PDF στο Google Drive': 'Open synced PDF in Google Drive',
+  'Λογαριασμός Google Drive:': 'Google Drive Account:',
+  'Φάκελος Προορισμού Google Drive:': 'Google Drive Destination Folder:',
+  'Αλλαγή ή ανανέωση λογαριασμού Google Drive': 'Switch or refresh Google Drive account',
+  'Διαδρομή φακέλου στο Google Drive (ή επικόλληση Link φακέλου Drive)':
+    'Google Drive folder path (or paste Drive folder link)',
+  '⚡ Μόνιμη Αθόρυβη Σύνδεση (1 φορά — χωρίς παράθυρα)': '⚡ Silent Persistent Connect (1-time setup)',
+
+  // === TextFormatSubBar & Lasso / Page Controls ===
+  'B Έντονα': 'B Bold',
+  'Έντονα': 'Bold',
+  'S Σκιά': 'S Shadow',
+  'Σκιά': 'Shadow',
+  'Πίσω': 'Back',
+  'Μπροστά': 'Front',
+  '+ Πριν': '+ Before',
+  'Διαγραφή αυτής της σελίδας': 'Delete this page',
+  'Διαγραφή κόμβου': 'Delete node',
+  'Διπλασιασμός αυτής της σελίδας': 'Duplicate this page',
+  'Περιστροφή Σελίδας 90° Αριστερά (-90°)': 'Rotate Page 90° Left (-90°)',
+  'Περιστροφή Σελίδας 90° Δεξιά (+90°)': 'Rotate Page 90° Right (+90°)',
+  'Προσθήκη νέας σελίδας ΠΡΙΝ από αυτή τη σελίδα': 'Add new page BEFORE this page',
+  'Προσθήκη νέας σελίδας μετά από αυτή τη σελίδα': 'Add new page after this page',
+  'Σύρε (ή 3-finger drag) για αλλαγή σειράς σελίδας': 'Drag (or 3-finger drag) to reorder page',
+  'Σύρε πάνω-κάτω για αστραπιαία μετάβαση σε οποιαδήποτε σελίδα (1 έως 170+)':
+    'Drag up/down to jump instantly to any page',
+  'Άμεση δημιουργία αντιγράφου λίγο πιο κάτω και λίγο πιο δεξιά': 'Instantly duplicate slightly offset',
+  'Άνοιγμα / Κλείσιμο Διακόπτη Κυκλώματος': 'Open / Close Circuit Switch',
+  'Ένωση των επιλεγμένων διακριτών ευθειών στο πιο κοντινό κλειστό Πολύγωνο':
+    'Join selected lines into the nearest closed Polygon',
+  'Αποθήκευση της επιλογής στα «Αγαπημένα» (διαθέσιμο παντού με Drag & Drop)':
+    'Save selection to "Favorites" (available everywhere via Drag & Drop)',
+  'Διατήρηση μόνο των επιλεγμένων κειμένων για επεξεργασία': 'Keep only selected text objects',
+  'Εναλλαγή Συνεχούς (───) / Διακεκομμένης (- - -) γραμμής για την επιλεγμένη καμπύλη':
+    'Toggle Solid (───) / Dashed (- - -) line style',
+  'Επαναφορά στις πραγματικές αρχικές αναλογίες (Aspect Ratio) της εικόνας':
+    'Reset image to its original Aspect Ratio',
+  'Μετατροπή Μπαταρίας ↔ Πηγής Τάσης και Λαμπτήρα ↔ Αντιστάτη με 1 κλικ!':
+    'Convert Battery ↔ Voltage Source and Bulb ↔ Resistor with 1 click!',
+  'Εγγενές Στρώσιμο Ελληνικού Χειρογράφου & Συμβόλων (=, κλάσματα)':
+    'Native Handwriting & Symbol Straightening (=, fractions)',
+  'Ενεργός Κόφτης για PDF / Εικόνες: Γρήγορη ανάγνωση, υπογράμμιση και αυτόματο πλαίσιο/κύκλος':
+    'Lightweight PDF/Image Mode: Fast reading, highlighting & auto-shapes',
+  'Επιστροφή στα εργαλεία σχεδίασης και επεξεργασίας': 'Return to drawing & editing tools',
+
+  // === PageSettingsModal ===
+  'Ρυθμίσεις Σελίδας & Apple Pencil': 'Page & Apple Pencil Settings',
+  'Προσανατολισμός & Περιστροφή Σελίδας:': 'Page Orientation & Rotation:',
+  'Κάθετη (Portrait)': 'Portrait',
+  'Κάθετη Διάταξη Σελίδας (Portrait)': 'Portrait Page Layout',
+  'Οριζόντια (Landscape)': 'Landscape',
+  'Οριζόντια Διάταξη Σελίδας (Landscape)': 'Landscape Page Layout',
+  'Περιστροφή -90° Αριστερά': 'Rotate -90° Left',
+  'Περιστροφή +90° Δεξιά': 'Rotate +90° Right',
+  'Χρώμα & Πρότυπο Χαρτιού (Paper Color & Template):': 'Paper Color & Template:',
+  'Λευκό → Απαλό Γκρι': 'White → Soft Gray',
+  'Μπεζ Ανοιχτό → Vintage (ήπιοι τόνοι)': 'Light Cream → Vintage (soft tones)',
+  'Κρεμ Ανοιχτό': 'Light Cream',
+  'Σκούρο Χαρτί': 'Dark Paper',
+  'Τετραγων.': 'Grid',
+  'Γραμμές': 'Ruled',
+  'Τελείες': 'Dotted',
+  'Κενό': 'Blank',
+  'Hold-to-Snap (Αυτόματο σχήμα σε 0.3s)': 'Hold-to-Snap (Auto-shape in 0.3s)',
+  'Scribble-to-Erase (Μουτζούρωμα για σβήσιμο)': 'Scribble-to-Erase',
+  'Double-Tap σε Κενό (Μολύβι ↔ Σβήστρα)': 'Double-Tap Empty Space (Pen ↔ Eraser)',
+  'Συντομεύσεις Πληκτρολογίου (EN / GR):': 'Keyboard Shortcuts:',
+  'Χειρονομίες Apple Pencil & Καμβά:': 'Apple Pencil & Canvas Gestures:',
+  'Pen (Μολύβι)': 'Pen',
+  'Erase (Σβήστρα)': 'Eraser',
+  'Objects (Σχήματα)': 'Shapes',
+  'Arrow (Βελάκι)': 'Arrow',
+  'Battery (Μπαταρία)': 'Battery',
+  'Spring (Ελατήριο)': 'Spring',
+  'Laser (Κόκκινο Laser)': 'Red Laser',
+  'Fill (Γέμισμα)': 'Fill',
+  'Select (Λάσο)': 'Lasso Select',
+  'Crop (Ξάκρισμα)': 'Crop',
+  'Nodes (Κόμβοι)': 'Edit Nodes',
+  'Images (Συλλογή)': 'Image Library',
+  'Ruler (Χάρακας)': 'Ruler',
+  'Highlight (Υπογραμμιστής)': 'Highlighter',
+  'Text (Κείμενο)': 'Text',
+  'Group (2+ Επιλ.)': 'Group (2+ Sel.)',
+  'Μαύρο (Black)': 'Black',
+  'Κόκκινο (Red)': 'Red',
+  'Πράσινο (Green)': 'Green',
+  'Μπλε (Ciel)': 'Blue',
+  'Close (Κλείσιμο Αρχείου)': 'Close Tab',
+  'Escape (Κλείσιμο)': 'Escape (Close)',
+  'Μολύβι ↔ Σβήστρα': 'Pen ↔ Eraser',
+  '2× Κενό': '2× Empty',
+  'Βέλος σε Γραμμή': 'Arrow on Line',
+  '2× Άκρο': '2× Tip',
+  'Μέτρηση Γωνίας': 'Measure Angle',
+  '2× Κορυφή': '2× Vertex',
+  'Αυτόματο Σχήμα': 'Auto-Shape',
+  'Κράτημα': 'Hold',
+
+  // === MathLatexModal ===
+  'Μετατροπή σε LaTeX & Offline CAS Solver': 'LaTeX Editor & Offline CAS Solver',
+  'Μετατροπή σε LaTeX &amp; Offline CAS Solver': 'LaTeX Editor & Offline CAS Solver',
+  'Επίλυση Εξίσωσης Φυσικής / Μαθηματικών (100% Εγγενώς & Offline CAS):':
+    'Physics / Math Equation Solver (100% Native & Offline CAS):',
+  'Λύσε': 'Solve',
+  'Κώδικας LaTeX (πατήστε Enter για νέα σειρά εξίσωσης):': 'LaTeX Code (press Enter for a new line):',
+  '↵ Χωρισμός σε 2 σειρές': '↵ Split into 2 lines',
+  'Αυτόματος χωρισμός μεγάλης συνεπαγωγής σε 2 σειρές': 'Auto-split long implication into 2 lines',
+  'Γράψτε μία εξίσωση ανά σειρά (πατήστε Enter για νέα σειρά)...': 'Type one equation per line (press Enter for new line)...',
+  'π.χ. 15 * t = 90 ή 20 * 3600 / 1000': 'e.g. 15 * t = 90 or 20 * 3600 / 1000',
+  '⌨️ Βασική κωδικοποίηση LaTeX:': '⌨️ Quick LaTeX Snippets:',
+  'Βασική κωδικοποίηση LaTeX:': 'Quick LaTeX Snippets:',
+  '(Πατήστε για αυτόματη εισαγωγή)': '(Click to insert)',
+  'Κλάσμα': 'Fraction',
+  'Κλάσμα:': 'Fraction:',
+  'Δείκτης': 'Subscript',
+  'Εκθέτης': 'Superscript',
+  'Δείκτης / Εκθέτης:': 'Subscript / Superscript:',
+  'Συνεπάγεται': 'Implies',
+  'Συνεπάγεται & Βέλος:': 'Implies & Arrow:',
+  'Συνεπάγεται &amp; Βέλος:': 'Implies & Arrow:',
+  'Βέλος': 'Arrow',
+  'Επί': 'Times',
+  'Πολλαπλασιασμός:': 'Multiplication:',
+  'Δέλτα': 'Delta',
+  'Ρίζα': 'Root',
+  'Συν/Πλην': 'Plus/Minus',
+  'Μονάδα': 'Unit',
+  'Μονάδες μέτρησης:': 'Units:',
+  'Νέα σειρά:': 'New line:',
+  'Πατήστε': 'Press',
+  'για ξεχωριστές γραμμές': 'for separate lines',
+  '💡 Πώς γράφουμε σε LaTeX:': '💡 How to write in LaTeX:',
+  'Εισαγωγή + Διάγραμμα δίπλα': 'Insert + Graph Beside',
+  '+ Εισαγωγή Εξίσωσης στη Σελίδα': '+ Insert Equation on Page',
+
+  // === ShapeLibraryPanel ===
+  'Σύρε τον τίτλο για μετακίνηση • Πάτα σε εικόνα για εισαγωγή': 'Drag title to move • Click any item to insert',
+  'Σύρε από εδώ για μετακίνηση του παραθύρου': 'Drag here to move window',
+  'Κλείσιμο Συλλογής Εικόνων': 'Close Image Library',
+  'Αναζήτηση σε όλα (π.χ. φορτίο, βάρκα, τροφή, κύτταρο, βέλος)...': 'Search all (e.g. charge, boat, cell, arrow)...',
+  'Αναζήτηση (π.χ. κύτταρο, δύναμη, φορτίο, τροφή, χάρτης)...': 'Search (e.g. cell, force, charge, map)...',
+  'Αναζήτηση στα αγαπημένα (όνομα ή #tag)...': 'Search favorites (name or #tag)...',
+  'Τα Αγαπημένα είναι κενά': 'Favorites is empty',
+  'Φόρτωση Βιβλιοθήκης...': 'Loading Library...',
+  'Καθαρισμός αναζήτησης': 'Clear search',
+  'Εμφάνιση όλων των Premium εικονιδίων': 'Show all Premium icons',
+  'Αφαίρεση από τα Αγαπημένα': 'Remove from Favorites',
+  'Διαγραφή αυτού του σχήματος από τη Βιβλιοθήκη': 'Delete this shape from Library',
+  'Επεξεργασία ονόματος & tags': 'Edit name & tags',
+  'Μετονομασία & επεξεργασία tags': 'Rename & edit tags',
+  'Κλείσιμο επεξεργασίας': 'Close editor',
+  'Επαναφορά στο προεπιλεγμένο χρώμα μαρκαδόρου': 'Reset to default highlight color',
+  'Σύρε πάνω/κάτω για αλλαγή ύψους (αποθηκεύεται ανά συσκευή) • Διπλό κλικ για επαναφορά':
+    'Drag up/down to resize height • Double-click to reset',
+  '«+ Αγαπημένα»': '"+ Favorites"',
+  'για να είναι διαθέσιμα παντού με Drag & Drop!': 'to make them available everywhere via Drag & Drop!',
+  'π.χ. Ελατήριο με μάζα, Κύκλωμα...': 'e.g. Spring with mass, Circuit...',
+  'π.χ. φυσική, ταλάντωση, ελατήριο...': 'e.g. physics, oscillation, spring...',
+
+  // === Simulations — Complete Multi-Fragment Lab Guides & Controls ===
+  'Ενεργό Ελατήριο:': 'Active Spring:',
+  'ΕΝΕΡΓΟ ΕΛΑΤΗΡΙΟ:': 'ACTIVE SPRING:',
+  'Ενεργό Κύκλωμα:': 'Active Circuit:',
+  'ΕΝΕΡΓΟ ΚΥΚΛΩΜΑ:': 'ACTIVE CIRCUIT:',
+  'Ενεργή Δύναμη:': 'Active Force:',
+  'Ενεργό Άτομο:': 'Active Atom:',
+  'όλα τα στοιχεία & τις γραμμές του κυκλώματος και πατήστε': 'all circuit components & wires and click',
+  'στο χαρτί όλα τα αντικείμενα του συστήματος (ταβάνι/πάτωμα, ελατήριο, σώμα) και πατήστε':
+    'on canvas all system objects (ceiling/floor, spring, mass) and click',
+  'Επιλέξτε στο χαρτί τα στοιχεία και τις γραμμές του κυκλώματος και πατήστε εδώ για δημιουργία νέου κυκλώματος':
+    'Select the circuit elements and wires on canvas and click here to create a new circuit',
+  'Μετατρέπει τις Μπαταρίες σε Πηγές Τάσης και τους Λαμπτήρες & τη Φτερωτή σε Αντιστάτες στο ενεργό κύκλωμα':
+    'Converts Batteries to Voltage Sources and Bulbs/Motors to Resistors in the active circuit',
+  'Μετατρέπει τις Πηγές σε Μπαταρίες και τους Αντιστάτες σε Λαμπτήρες/Φτερωτή στο ενεργό κύκλωμα':
+    'Converts Sources to Batteries and Resistors to Bulbs/Motors in the active circuit',
+  'Διακοπή ταλάντωσης και καθαρισμός διαγραμμάτων': 'Stop oscillation and clear graphs',
+  'Επαναφέρει τα διαγράμματα δίπλα στο ελατήριο': 'Restores graphs next to the spring',
+  'Επιλέξτε στο χαρτί όλα τα αντικείμενα του ελατηρίου (στήριγμα, ελατήριο, σώμα) και πατήστε για δημιουργία νέας προσομοίωσης':
+    'Select all spring objects on canvas (support, spring, mass) and click to create a new simulation',
+  'Καθαρισμός των καμπυλών στα διαγράμματα': 'Clear curves on graphs',
+  'Καθαρισμός των καμπυλών στα διαγράμματα x(t), υ(t), α(t)': 'Clear curves on x(t), v(t), a(t) graphs',
+  'Μελέτη Απλής Αρμονικής Ταλάντωσης με κλίμακα θέσης (+A / 0 / -A), πλάτος και διαγράμματα x(t), υ(t), α(t)':
+    'Study Simple Harmonic Motion with position scale (+A / 0 / -A), amplitude & x(t), v(t), a(t) graphs',
+  'Μελέτη Ελαστικής Παραμόρφωσης & Νόμου του Hooke (Fελ = k·Δl) με χάρακα, πίνακα τιμών και διάγραμμα Fελ–Δl':
+    'Study Elastic Deformation & Hooke’s Law (F = k·Δl) with ruler, data table & F–Δl graph',
+  'Εμφάνιση / Απόκρυψη ψηφιακού χρονομέτρου για το εκκρεμές': 'Show / Hide digital stopwatch for the pendulum',
+  'Επιλέξτε όλα τα σχετικά αντικείμενα/γραμμές στο χαρτί με το Λάσο και πατήστε για δημιουργία προσομοίωσης':
+    'Select all relevant objects/lines on canvas with Lasso and click to create simulation',
+  'πράσινη λαβή': 'green handle',
+  'στην κορυφή του κεκλιμένου (0°–90°) για αλλαγή γωνίας θ.': 'at the top of the incline (0°–90°) to change angle θ.',
+  'Επιλέξτε με το Λάσο στο χαρτί το διάνυσμα δύναμης και πατήστε «+ Νέα Δύναμη».':
+    'Select the force vector on canvas with Lasso and click "+ New Force".',
+  'Επιλέξτε με το Λάσο στο χαρτί τα 2 διανύσματα δυνάμεων και πατήστε «+ Νέες Δυνάμεις».':
+    'Select the 2 force vectors on canvas with Lasso and click "+ New Forces".',
+  'Επιλέξτε με το Λάσο στο χαρτί το κεκλιμένο επίπεδο (με ή χωρίς σώμα) και πατήστε «+ Νέο Κεκλιμένο».':
+    'Select the inclined plane (with or without block) with Lasso and click "+ New Incline".',
+  'Επιλέξτε με το Λάσο στο χαρτί το ταβάνι, το νήμα και το σφαιρίδιο και πατήστε «+ Νέο Εκκρεμές».':
+    'Select the ceiling, string, and bob with Lasso and click "+ New Pendulum".',
+
+  // Gravity info box fragments
+  'Επίλεξε με το': 'Select with',
+  'μόνο το σώμα και το δάπεδο/καμπύλη που θέλεις να μελετήσεις και πάτα':
+    'only the body and floor/curve you want to study and click',
+  '«Φόρτωση από Λάσο»': '"Load from Lasso"',
+  '(ή απευθείας': '(or directly',
+  '(Νήμα)': '(String)',
+  'Ανώτερο Επίπεδο': 'Upper Level',
+  'Καθαρισμός ενεργής σκηνής Μηχανικής': 'Clear active Mechanics scene',
+  'Καρφίτσωμα επιλεγμένου σχήματος ως ακίνητο δάπεδο/τροχιά (π.χ. εξωτερικός κύκλος, τεταρτοκύκλιο)':
+    'Pin selected shape as static floor/track (e.g. outer circle, quarter arc)',
+  'Κλικ για επεξεργασία αρχικής ταχύτητας u₀': 'Click to edit initial velocity u₀',
+  'Μηδενισμός δύναμης': 'Reset force to zero',
+  'Το (0,0) είναι η αρχική θέση του σώματος (μετατόπιση Δx, Δy)':
+    '(0,0) is the body’s initial position (displacement Δx, Δy)',
+  'Το (0,0) είναι στο αριστερότερο και κατώτερο σημείο της τροχιάς (x ≥ 0, y = ύψος ≥ 0)':
+    '(0,0) is at the bottom-left of the track (x ≥ 0, y = height ≥ 0)',
+  'Φόρτωση μόνο των σχημάτων που έχεις επιλέξει με το Λάσο': 'Load only the shapes selected with Lasso',
+
+  // Heat Lab Guide fragments
+  'Η': 'The',
+  'δρα ως σταθερή δεξαμενή θερμότητας: ζεστά δοχεία (π.χ. 50°C) ψύχονται αργά προς τη θερμοκρασία του χώρου (Νόμος Ψύξης Νεύτωνα), ενώ κρύα θερμαίνονται.':
+    'acts as a constant thermal reservoir: hot containers (e.g. 50°C) cool slowly toward room temperature (Newton’s Law of Cooling), while cold ones warm up.',
+  'Κάνε κλικ στο αχνό μολυβάκι (': 'Click the faint pencil (',
+  ') δίπλα σε κάθε δοχείο για επιλογή υγρού, όγκου και αρχικής θερμοκρασίας.':
+    ') next to each container to choose liquid, volume, and initial temperature.',
+  'Κάνε κλικ στη σταγόνα (': 'Click the droplet (',
+  ') ή στο γράφημα (': ') or graph (',
+  ') δίπλα στο δοχείο για άμεσο γέμισμα ή δυναμικό διάγραμμα.':
+    ') next to the container to fill immediately or open a live graph.',
+  'Κάνε κλικ στη φλόγα (': 'Click the flame (',
+  ') δίπλα στο καμινέτο για άναμμα ή σβήσιμο.': ') next to the burner to turn the flame on or off.',
+  'Το': 'The',
+  '(c = 2.0 J/g°C) θερμαίνεται': '(c = 2.0 J/g°C) heats up',
+  'διπλάσια γρήγορα': 'twice as fast',
+  'από το νερό!': 'as water!',
+  'Σύρε το ποτήρι μέσα στην': 'Drag the beaker into the',
+  'πλατιά λεκάνη': 'wide basin',
+  'για παρατήρηση Θερμικής Ισορροπίας με 2 δυναμικές καμπύλες.':
+    'to observe Thermal Equilibrium with 2 live curves.',
+  'Αναγνωρίζει το επιλεγμένο σκίτσο (καμινέτο, τρίποδας, ποτήρι, θερμόμετρο) και το μετατρέπει σε διαδραστικό αντικείμενο θερμότητας':
+    'Recognizes the selected sketch (burner, tripod, beaker, thermometer) and converts it into an interactive heat object',
+  'Εμφάνιση / Απόκρυψη ψηφιακού χρονομέτρου (ίδιο με το εκκρεμές)': 'Show / Hide digital stopwatch',
+
+  // Atom panel fragments
+  'Επιλέξτε με το Λάσο το σχέδιο ατόμου (πυρήνα & τροχιές) στο χαρτί και πατήστε για δημιουργία νέας προσομοίωσης':
+    'Select the atom sketch (nucleus & shells) on canvas with Lasso and click to create a new simulation',
+  'Προσθήκη νέου ατόμου δίπλα στο υπάρχον για χημικό δεσμό': 'Add a new atom next to the current one to form a bond',
+  'Αφαίρεση αυτού του ατόμου': 'Remove this atom',
+  'εξωτερικό ηλεκτρόνιο': 'valence electron',
+  'σε διπλανό άτομο για': 'to a neighboring atom for',
+  'δεσμό.': 'bond.',
+  'και πάτα': 'and click',
+  ', ή επίλεξε στοιχείο από τον Περιοδικό Πίνακα!': ', or pick an element from the Periodic Table!',
+  'ή': 'or',
+
+  // Landing Page small fragments
+  'απευθείας στη δική της ξεχωριστή ζώνη παρουσίασης!': 'directly to its dedicated showcase section!',
+  'μικρές κάρτες ενοτήτων': 'compact section cards',
+  'ομαλή κύλιση (smooth scroll)': 'smooth scroll',
+  'παρακάτω για': 'below for',
+  '↔ Άκρο': '↔ End',
+  '↕ Κορυφή': '↕ Peak',
+  'μόνο αριστερά/δεξιά, ή σχεδίασε ασυμπτωτική': 'left/right only, or draw an asymptotic',
+  'μόνο πάνω/κάτω για το πλάτος και το': 'up/down only for amplitude and',
+  'για να είναι διαθέσιμα παντού με Drag &amp; Drop!': 'to make them available everywhere via Drag & Drop!',
+  'και': 'and',
+  'και πατήστε': 'and click',
+  'μέσα στον φάκελο του GoodNotes σου, χωρίς να διαγράφεται τίποτα.': 'inside your GoodNotes folder without deleting anything.',
+  'με το Google Drive διατίθεται αποκλειστικά στα πλάνα': 'with Google Drive is available exclusively on plans',
 };
 
 /**
@@ -641,15 +951,70 @@ export function translatePatternToEn(raw: string): string | null {
   if (s === '+ Σελίδα Μετά' || s === '+ Σελίδα') return '+ Add Page';
   if (s === '+ Σελίδα Πριν') return '+ Page Before';
 
-  // Circuit / Heat / Spring / Atom instance labels: "κύκλωμα1", "+ Νέο Κύκλωμα (κύκλωμα2)"
-  m = s.match(/^\+\s*Νέο Κύκλωμα\s*\(κύκλωμα(\d+)\)$/);
+  // Plan badge: "Πλάνο ULTRA", "Πλάνο PLUS", "Πλάνο FREE"
+  m = s.match(/^Πλάνο\s+(.+)$/);
+  if (m) return `${m[1]} Plan`;
+
+  // Trash count: "Κάδος (3)"
+  m = s.match(/^Κάδος\s*\((\d+)\)$/);
+  if (m) return `Trash (${m[1]})`;
+
+  // Layer object count: "157 αντικείμενα", "1 αντικείμενο"
+  m = s.match(/^(\d+)\s+αντικείμεν[αο]$/);
+  if (m) {
+    const n = Number(m[1]);
+    return `${n} ${n === 1 ? 'item' : 'items'}`;
+  }
+
+  // Gravity status: "Σώματα: 0 · Επιφάνειες: —"
+  m = s.match(/^Σώματα:\s*(\d+)\s*·\s*Επιφάνειες:\s*(.+)$/);
+  if (m) return `Bodies: ${m[1]} · Surfaces: ${m[2]}`;
+
+  // ShapeLibraryPanel tabs & badges: "Όλα (1865)", "Επιστήμες (1249)", "Σκίτσα (176)", "Εικονίδια (430)", "Αγαπημένα (10)"
+  m = s.match(/^Όλα\s*\((\d+)\)$/);
+  if (m) return `All (${m[1]})`;
+  m = s.match(/^Επιστήμες\s*\((\d+)\)$/);
+  if (m) return `Science (${m[1]})`;
+  m = s.match(/^Επιστήμες & Σχεδιαγράμματα\s*\((\d+)\)$/);
+  if (m) return `Science & Diagrams (${m[1]})`;
+  m = s.match(/^Σκίτσα\s*\((\d+)\)$/);
+  if (m) return `Sketches (${m[1]})`;
+  m = s.match(/^Εικονίδια\s*\((\d+)\)$/);
+  if (m) return `Icons (${m[1]})`;
+  m = s.match(/^Αγαπημένα\s*\((\d+)\)$/);
+  if (m) return `Favorites (${m[1]})`;
+  m = s.match(/^Δες όλα\s*\((\d+)\)\s*→$/);
+  if (m) return `See all (${m[1]}) →`;
+  m = s.match(/^(\d+)\s+επιστήμες$/);
+  if (m) return `${m[1]} science`;
+  m = s.match(/^(\d+)\s+εικονίδια$/);
+  if (m) return `${m[1]} icons`;
+  m = s.match(/^(\d+)\s+αγαπημένα$/);
+  if (m) return `${m[1]} favorites`;
+  m = s.match(/^(\d+)\s+σύνολο$/);
+  if (m) return `${m[1]} total`;
+
+  // Circuit / Spring / Force / Incline / Pendulum / Heat / Atom "+ Νέο ..." buttons
+  m = s.match(/^\+\s*Νέο Κύκλωμα\s*\((?:κύκλωμα|circuit)(\d+)\)$/);
   if (m) return `+ New Circuit (circuit${m[1]})`;
+  m = s.match(/^\+\s*Νέο Ελατήριο\s*\((?:ελατήριο|spring)(\d+)\)$/);
+  if (m) return `+ New Spring (spring${m[1]})`;
+  m = s.match(/^\+\s*Νέα Δύναμη\s*\((?:δύναμη|force)(\d+)\)$/);
+  if (m) return `+ New Force (force${m[1]})`;
+  m = s.match(/^\+\s*Νέες Δυνάμεις\s*\((?:δυνάμεις|forces)(\d+)\)$/);
+  if (m) return `+ New Forces (forces${m[1]})`;
+  m = s.match(/^\+\s*Νέο Κεκλιμένο\s*\((?:κεκλιμένο|incline)(\d+)\)$/);
+  if (m) return `+ New Incline (incline${m[1]})`;
+  m = s.match(/^\+\s*Νέο Εκκρεμές\s*\((?:εκκρεμές|pendulum)(\d+)\)$/);
+  if (m) return `+ New Pendulum (pendulum${m[1]})`;
   m = s.match(/^κύκλωμα(\d+)$/i);
   if (m) return `circuit${m[1]}`;
   m = s.match(/^θερμότητα(\d+)$/i);
   if (m) return `heat${m[1]}`;
   m = s.match(/^ελατήριο(\d+)$/i);
   if (m) return `spring${m[1]}`;
+  m = s.match(/^δύναμη(\d+)$/i);
+  if (m) return `force${m[1]}`;
   m = s.match(/^άτομο(\d+)$/i);
   if (m) return `atom${m[1]}`;
 
