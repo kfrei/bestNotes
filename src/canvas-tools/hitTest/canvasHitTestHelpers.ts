@@ -5,22 +5,29 @@ import type { Notebook } from "../../types/note";
 
 export const selectionRotateHoverState = { hovered: false };
 
+export const ROTATE_ARC_RADIUS = 15.5;
+export const ROTATE_ARC_START_ANGLE = -0.68 * Math.PI;
+export const ROTATE_ARC_END_ANGLE = 0.18 * Math.PI;
+export const NE_CORNER_RESIZE_INNER_RADIUS = 10.5;
+
 export function isLocalPointOnRotateArc(
   localX: number,
   localY: number,
   hw: number,
   hh: number,
-  tipPad = 13
+  tipPad = 12
 ): boolean {
   const distFromNE = Math.hypot(localX - hw, localY + hh);
+  // Keep the NE corner dot and its immediate inward neighborhood exclusively for Resize
+  if (distFromNE < NE_CORNER_RESIZE_INNER_RADIUS) return false;
   const angFromNE = Math.atan2(localY + hh, localX - hw);
-  const rotTipX = hw + 11.5 * Math.cos(0.14 * Math.PI);
-  const rotTipY = -hh + 11.5 * Math.sin(0.14 * Math.PI);
+  const rotTipX = hw + ROTATE_ARC_RADIUS * Math.cos(ROTATE_ARC_END_ANGLE);
+  const rotTipY = -hh + ROTATE_ARC_RADIUS * Math.sin(ROTATE_ARC_END_ANGLE);
   return (
-    (distFromNE >= 5.5 &&
-      distFromNE <= 28 &&
+    (distFromNE >= NE_CORNER_RESIZE_INNER_RADIUS &&
+      distFromNE <= 33 &&
       angFromNE >= -0.92 * Math.PI &&
-      angFromNE <= 0.38 * Math.PI) ||
+      angFromNE <= 0.42 * Math.PI) ||
     Math.hypot(localX - rotTipX, localY - rotTipY) <= tipPad
   );
 }

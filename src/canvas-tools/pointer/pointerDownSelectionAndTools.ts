@@ -1,6 +1,7 @@
 import React from "react";
 import { BezierPoint, StrokeObject, TextObject, ToolType, getPageLogicalHeight, getPageLogicalWidth } from "../../types/note";
 import { computeFreehandKeyNodeIndices, computeImageSobelEdgeMap, distance } from "../../utils/geometryAndAlgorithms";
+import { isLocalPointOnRotateArc, NE_CORNER_RESIZE_INNER_RADIUS } from "../hitTest/canvasHitTestHelpers";
 import { findAngleVertexAtPoint, hitTestAngleArmHandle, isSameAngleEditor } from "../../utils/interactiveAngleTool";
 import { getActiveCircuitSim, toggleSwitchStrokeGroup } from "../../simulations";
 import { triggerHookeGraphDotPulse } from "../../simulations/modules/springs/renderSpringOverlay";
@@ -800,17 +801,9 @@ export function createPointerDownSelectionAndTools(ctx: createCanvasPointerDownH
 
         if (!isAdditiveSelect) {
           if (!isMoveOnlyLassoSelection && !isSelectedAttachedWeight) {
-          // A. Check Top-Right Curved Rotation Arc Handle hugging the NE corner (hw, -hh) — including the arrowhead & tight outer rim
-          const distFromNE = Math.hypot(localX - hw, localY + hh);
-          const angFromNE = Math.atan2(localY + hh, localX - hw);
-          const rotTipX = hw + 11.5 * Math.cos(0.14 * Math.PI);
-          const rotTipY = -hh + 11.5 * Math.sin(0.14 * Math.PI);
-          const isNearRotateArc =
-            (distFromNE >= 5.5 &&
-              distFromNE <= 28 &&
-              angFromNE >= -0.92 * Math.PI &&
-              angFromNE <= 0.38 * Math.PI) ||
-            Math.hypot(localX - rotTipX, localY - rotTipY) <= 13;
+          // A. Check Top-Right Curved Rotation Arc Handle outside the NE corner (hw, -hh)
+          //    (Strictly excludes distFromNE < NE_CORNER_RESIZE_INNER_RADIUS so the NE dot & immediate inward zone always Resize!)
+          const isNearRotateArc = isLocalPointOnRotateArc(localX, localY, hw, hh, 12);
           if (selTextsList.length === 0 && isNearRotateArc) {
             clearActiveOverlay();
             pushUndoSnapshot(targetPage);
@@ -826,6 +819,38 @@ export function createPointerDownSelectionAndTools(ctx: createCanvasPointerDownH
               initialAngle: Math.atan2(pt.y - bcy, pt.x - bcx),
               frameAngle: angle,
               appliedAngle: angle,
+            };
+            isDrawingRef.current = true;
+            return true;
+          }
+
+          // A2. NE Corner Resize Priority: clicking directly on the NE corner dot OR slightly inward near it
+          //     triggers proportional NE corner resize instead of being swallowed by the inner move core or rotate arc.
+          const distFromNE = Math.hypot(localX - hw, localY + hh);
+          const neDirectResizeR = Math.min(
+            NE_CORNER_RESIZE_INNER_RADIUS + 0.5,
+            Math.max(8.5, Math.min(hw, hh) * 0.42)
+          );
+          if (distFromNE <= neDirectResizeR) {
+            clearActiveOverlay();
+            pushUndoSnapshot(targetPage);
+            const trueHw = selBounds.hw;
+            const trueHh = selBounds.hh;
+            const oppWorldX = bcx + (-trueHw) * cosA - trueHh * sinA;
+            const oppWorldY = bcy + (-trueHw) * sinA + trueHh * cosA;
+            selectionTransformRef.current = {
+              mode: 'scale',
+              startX: pt.x,
+              startY: pt.y,
+              centerX: bcx,
+              centerY: bcy,
+              anchorX: oppWorldX,
+              anchorY: oppWorldY,
+              initialDist: Math.max(12, distance(pt, { x: oppWorldX, y: oppWorldY })),
+              initialAngle: 0,
+              frameAngle: angle,
+              sideSignX: 1,
+              sideSignY: -1,
             };
             isDrawingRef.current = true;
             return true;

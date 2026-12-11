@@ -223,7 +223,7 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
           const dy = hPt.y - selB.cy;
           const localX = dx * cosA + dy * sinA;
           const localY = -dx * sinA + dy * cosA;
-          nextRotHover = isLocalPointOnRotateArc(localX, localY, hw, hh, 13);
+          nextRotHover = isLocalPointOnRotateArc(localX, localY, hw, hh);
         }
         if (nextRotHover !== selectionRotateHoverState.hovered) {
           selectionRotateHoverState.hovered = nextRotHover;

@@ -944,38 +944,38 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
           const isRotateGreen = (isActivelyRotating && isCardinalSnap) || isRotateHovered;
           const badgeStrokeColor = isRotateGreen ? '#10b981' : '#64748b';
 
-          const rotArcR = 11.5;
-          const rotStartAng = -0.64 * Math.PI;
-          const rotEndAng = 0.14 * Math.PI;
+          const rotArcR = 15.5;
+          const rotStartAng = -0.68 * Math.PI;
+          const rotEndAng = 0.18 * Math.PI;
           const rotTipX = hw + rotArcR * Math.cos(rotEndAng);
           const rotTipY = -hh + rotArcR * Math.sin(rotEndAng);
           const rotTangentAng = rotEndAng + Math.PI / 2;
-          const rotHeadLen = 4.6;
+          const rotHeadLen = 6.2;
 
           ctx.save();
           ctx.setLineDash([]);
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
-          // Crisp subtle white halo behind the thin arc so it stays clear over grid/strokes
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
-          ctx.lineWidth = 3.8;
+          // Crisp subtle white halo behind the arc so it stays clear over grid/strokes
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+          ctx.lineWidth = 4.4;
           ctx.beginPath();
           ctx.arc(hw, -hh, rotArcR, rotStartAng, rotEndAng, false);
           ctx.stroke();
 
-          // Thin curved rotation arc
+          // Curved rotation arc
           ctx.strokeStyle = badgeStrokeColor;
-          ctx.lineWidth = isRotateGreen ? 2.0 : 1.65;
+          ctx.lineWidth = isRotateGreen ? 2.4 : 2.0;
           ctx.beginPath();
           ctx.arc(hw, -hh, rotArcR, rotStartAng, rotEndAng, false);
           ctx.stroke();
 
-          // Small crisp arrowhead at the tip of the arc
+          // Crisp arrowhead at the tip of the arc
           ctx.fillStyle = badgeStrokeColor;
           ctx.beginPath();
           ctx.moveTo(
-            rotTipX + 1.4 * Math.cos(rotTangentAng),
-            rotTipY + 1.4 * Math.sin(rotTangentAng)
+            rotTipX + 1.8 * Math.cos(rotTangentAng),
+            rotTipY + 1.8 * Math.sin(rotTangentAng)
           );
           ctx.lineTo(
             rotTipX - rotHeadLen * Math.cos(rotTangentAng - 0.62),
@@ -992,7 +992,7 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
           // Live Degree Readout Pill while rotating (or when rotated away from 0°)
           if (isActivelyRotating || degNorm !== 0) {
             ctx.save();
-            ctx.translate(hw + 32, -hh - 12);
+            ctx.translate(hw + 38, -hh - 16);
             ctx.rotate(-angle); // Keep text upright!
             ctx.fillStyle = isCardinalSnap ? '#059669' : '#1b2a4a';
             ctx.beginPath();
@@ -1278,23 +1278,22 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
             }
           }
 
-          // 4 Corner Proportional Resize Handles (NW, NE, SE, SW — discreet smooth gray spheres; NE turns green on rotate-arc hover!)
+          // 4 Corner Proportional Resize Handles (NW, NE, SE, SW — discreet smooth gray spheres;
+          // NE corner dot stays gray for Resize while only the outer curved arrow turns green on Rotate hover!)
           const cornerDotR = selBounds.hw < 30 || selBounds.hh < 30 ? 4.2 : 5.0;
-          const isNeRotateHover = selTextsList.length === 0 && selectionRotateHoverState.hovered;
           const localCorners = [
-            { x: -hw, y: -hh, isNE: false },
-            { x: hw, y: -hh, isNE: true },
-            { x: hw, y: hh, isNE: false },
-            { x: -hw, y: hh, isNE: false },
+            { x: -hw, y: -hh },
+            { x: hw, y: -hh },
+            { x: hw, y: hh },
+            { x: -hw, y: hh },
           ];
           ctx.setLineDash([]);
           for (const c of localCorners) {
-            const highlightGreen = c.isNE && isNeRotateHover;
-            ctx.fillStyle = highlightGreen ? '#10b981' : '#64748b';
+            ctx.fillStyle = '#64748b';
             ctx.strokeStyle = '#ffffff';
             ctx.lineWidth = 1.45;
             ctx.beginPath();
-            ctx.arc(c.x, c.y, highlightGreen ? cornerDotR + 0.6 : cornerDotR, 0, Math.PI * 2);
+            ctx.arc(c.x, c.y, cornerDotR, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
           }
