@@ -1749,8 +1749,6 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                         </button>
                       )}
 
-                      <LanguageSwitcher variant="compact" className="hidden sm:inline-flex" />
-
                       <button
                         type="button"
                         onClick={() =>
@@ -1868,6 +1866,8 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                         <FolderPlus className="w-3.5 h-3.5 sm:w-[17px] sm:h-[17px] text-slate-600 stroke-[2] shrink-0" />
                         <span>Νέος Φάκελος</span>
                       </button>
+
+                      <LanguageSwitcher variant="library" />
                     </div>
                   </div>
 

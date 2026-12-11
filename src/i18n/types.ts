@@ -8,7 +8,7 @@ export interface LocaleOption {
 }
 
 export const LOCALE_OPTIONS: readonly LocaleOption[] = [
-  { code: 'el', shortLabel: 'ΕΛ', nativeLabel: 'Ελληνικά', available: true },
+  { code: 'el', shortLabel: 'GR', nativeLabel: 'Ελληνικά', available: true },
   { code: 'en', shortLabel: 'EN', nativeLabel: 'English', available: true },
   { code: 'de', shortLabel: 'DE', nativeLabel: 'Deutsch', available: false },
   { code: 'fr', shortLabel: 'FR', nativeLabel: 'Français', available: false },

@@ -1656,7 +1656,6 @@ const WebLandingPageImpl: React.FC<LandingPageProps> = ({
                 Σημειώσεις
               </button>
             </nav>
-            <LanguageSwitcher variant="compact" />
             {currentUser && (
               <div className="hidden sm:flex items-center gap-2 px-3 h-9 rounded-full bg-slate-100 text-xs font-semibold text-slate-700">
                 <UserIcon className="w-3.5 h-3.5 text-[#0066ff]" />
@@ -1703,6 +1702,8 @@ const WebLandingPageImpl: React.FC<LandingPageProps> = ({
               <span>Έναρξη</span>
               <ChevronRight className="w-4 h-4" />
             </button>
+
+            <LanguageSwitcher variant="landing" />
           </div>
         </div>
       </header>

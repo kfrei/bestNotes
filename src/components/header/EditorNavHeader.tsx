@@ -895,8 +895,6 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                 <span className="hidden sm:inline">Share</span>
               </button>
 
-              <LanguageSwitcher variant="dark" className="hidden md:inline-flex" />
-
               <button
                 data-popover-trigger="settings"
                 onClick={() => setShowSettingsModal((v: any) => !v)}
@@ -1417,6 +1415,8 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
               </div>
             )}
           </div>
+
+          {viewMode === 'editor' && <LanguageSwitcher variant="dark" />}
         </div>
       </header>
   );
