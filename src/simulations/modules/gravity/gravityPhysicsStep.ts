@@ -652,10 +652,10 @@ export function stepGravityScene(
       if (b.trail.length > MAX_TRAIL_PTS) b.trail.shift();
     }
 
-    // Track continuous rest on ground so the trail fades out smoothly once the body comes to a complete stop
+    // Track continuous rest on ground so the trail sweeps out progressively from start to end once the body stops
     if (b.onGround && speedNow < 3.0 && b.trail.length > 1) {
       b.restSeconds = (b.restSeconds ?? 0) + clampedDt;
-      if (b.restSeconds >= 1.95) {
+      if (b.restSeconds >= 0.72) {
         b.trail = [{ x: b.cx, y: b.cy }];
       }
     } else if (speedNow >= 4.0 || !b.onGround) {
