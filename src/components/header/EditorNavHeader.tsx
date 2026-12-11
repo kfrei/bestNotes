@@ -6,6 +6,7 @@ import { loadFirebase } from "../../services/firebaseLazy";
 import { isExplainBoardsBrand } from "../../utils/brand";
 import { markSimLoopStopped } from "../../utils/perfTelemetry";
 import type { Notebook, NotePage } from "../../types/note";
+import { LanguageSwitcher } from "../../i18n/LanguageSwitcher";
 
 const LazyAdminPerfPill = React.lazy(() =>
   import("../AdminPerfPill").then((m) => ({ default: m.AdminPerfPill }))
@@ -893,6 +894,8 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                 <Share2 className="w-3.5 h-3.5 text-sky-300" />
                 <span className="hidden sm:inline">Share</span>
               </button>
+
+              <LanguageSwitcher variant="dark" className="hidden md:inline-flex" />
 
               <button
                 data-popover-trigger="settings"

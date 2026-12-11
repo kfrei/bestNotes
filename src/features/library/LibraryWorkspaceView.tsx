@@ -29,6 +29,7 @@ import { trackFileCreation } from "../admin";
 import { LibraryGridView } from "./components/LibraryGridView";
 import { LibraryListView } from "./components/LibraryListView";
 import { LibraryFileGearDropdown } from "./components/LibraryFileGearDropdown";
+import { LanguageSwitcher } from "../../i18n/LanguageSwitcher";
 export interface LibraryWorkspaceViewCtx {
   notebooks: Notebook[];
   setNotebooks: React.Dispatch<React.SetStateAction<Notebook[]>>;
@@ -1747,6 +1748,8 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                           </span>
                         </button>
                       )}
+
+                      <LanguageSwitcher variant="compact" className="hidden sm:inline-flex" />
 
                       <button
                         type="button"

@@ -2,11 +2,12 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Link2, X } from 'lucide-react';
 import type { Notebook } from '../../types/note';
 import {
-  TUTORIAL_VIDEOS_CATALOG,
+  getLocalizedTutorialVideos,
   getTutorialVideoById,
   resolveNotebookTutorialVideo,
   type TutorialVideoId,
 } from '../../features/tutorials/tutorialVideosCatalog';
+import { useI18n } from '../../i18n/I18nContext';
 import { buildVideoShareUrl, copyShareUrlToClipboard } from '../../features/share/deepLinkSharing';
 
 export interface TutorialVideoModalProps {
@@ -128,10 +129,12 @@ export const TutorialVideoModal: React.FC<TutorialVideoModalProps> = ({
     [frameWidth]
   );
 
+  const { locale } = useI18n();
+  const localizedCatalog = getLocalizedTutorialVideos(locale);
   if (!isOpen) return null;
 
   const activeEntry =
-    TUTORIAL_VIDEOS_CATALOG.find((v) => v.id === selectedId) || TUTORIAL_VIDEOS_CATALOG[0];
+    localizedCatalog.find((v) => v.id === selectedId) || localizedCatalog[0];
 
   const frameHeight = Math.round(frameWidth / VIDEO_ASPECT);
 
@@ -279,7 +282,7 @@ export const TutorialVideoModal: React.FC<TutorialVideoModalProps> = ({
           onClick={(e) => e.stopPropagation()}
           className="mt-3 flex items-center gap-1.5 px-2 py-1.5 rounded-xl bg-slate-900/55 backdrop-blur-md border border-white/15 shadow-lg"
         >
-          {TUTORIAL_VIDEOS_CATALOG.map((video) => {
+          {localizedCatalog.map((video) => {
             const isSelected = video.id === activeEntry.id;
             return (
               <button

@@ -27,6 +27,7 @@ import {
   Film,
 } from 'lucide-react';
 import type { TutorialVideoId } from '../features/tutorials/tutorialVideosCatalog';
+import { LanguageSwitcher } from '../i18n/LanguageSwitcher';
 
 const LazyTutorialVideoModal = React.lazy(() => import('./modals/TutorialVideoModal'));
 const LazyIpadNativeWelcomeScreen = React.lazy(() =>
@@ -1655,6 +1656,7 @@ const WebLandingPageImpl: React.FC<LandingPageProps> = ({
                 Σημειώσεις
               </button>
             </nav>
+            <LanguageSwitcher variant="compact" />
             {currentUser && (
               <div className="hidden sm:flex items-center gap-2 px-3 h-9 rounded-full bg-slate-100 text-xs font-semibold text-slate-700">
                 <UserIcon className="w-3.5 h-3.5 text-[#0066ff]" />

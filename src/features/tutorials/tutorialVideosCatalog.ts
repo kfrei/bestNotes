@@ -1,5 +1,6 @@
 import type { Notebook } from '../../types/note';
 import type { TutorialTopicIconId } from './TutorialTopicIcons';
+import { getTutorialVideoLocale, type AppLocale } from '../../i18n/types';
 
 export type TutorialVideoId = 'kyklos-nerou' | 'nomos-hooke' | 'diafora-dynamikou';
 
@@ -73,9 +74,79 @@ export const TUTORIAL_VIDEOS_CATALOG: readonly TutorialVideoEntry[] = [
   },
 ] as const;
 
-export function getTutorialVideoById(id?: string | null): TutorialVideoEntry | null {
+export const TUTORIAL_VIDEOS_EN_OVERRIDES: Readonly<
+  Record<
+    TutorialVideoId,
+    Partial<
+      Pick<
+        TutorialVideoEntry,
+        | 'title'
+        | 'shortTitle'
+        | 'badge'
+        | 'cardSubtitle'
+        | 'durationLabel'
+        | 'sizeLabel'
+        | 'description'
+        | 'playerUrl'
+        | 'thumbUrl'
+        | 'thumbWideUrl'
+      >
+    >
+  >
+> = {
+  'diafora-dynamikou': {
+    title: 'Potential Difference — Electric Circuit, Current Flow & Text Shadow',
+    shortTitle: 'Potential Difference',
+    badge: 'Simulation',
+    cardSubtitle: 'Electric circuit & Student Live PDF',
+    durationLabel: '1:24',
+    sizeLabel: '~0.45 MB',
+    description:
+      'Gradient title frame, battery & bulb circuit, real electron flow vs. conventional current, soft text shadow, and interactive Student Live PDF.',
+    playerUrl: '/tutorial-videos/potential-difference-en/player.html?embed=1&v=1',
+    thumbUrl: '/tutorial-videos/potential-difference-en/thumb.jpg',
+    thumbWideUrl: '/tutorial-videos/potential-difference-en/thumb-wide.jpg',
+  },
+  'kyklos-nerou': {
+    title: 'The Water Cycle — Page Layers',
+    shortTitle: 'Water Cycle',
+    badge: 'Tools',
+    cardSubtitle: 'Page Layers organization & visibility',
+    description:
+      'Place illustrations on one layer, write titles and notes in Pen font on another, and hide or lock each layer independently.',
+  },
+  'nomos-hooke': {
+    title: "Hooke's Law — Springs, Ruler & MathOCR",
+    shortTitle: "Hooke's Law",
+    badge: 'Simulation',
+    cardSubtitle: 'Springs, weights, equilibrium',
+    description:
+      'Live spring simulation with magnetic weights, ruler measurement, automatic F–Δl graph, and handwritten equation recognition.',
+  },
+};
+
+/**
+ * Returns the tutorial catalog localized for the active language:
+ * - Greek ('el') -> Greek narrated videos.
+ * - English ('en') and all other non-Greek languages ('de', 'fr', ...) -> English narrated videos.
+ */
+export function getLocalizedTutorialVideos(locale: AppLocale): readonly TutorialVideoEntry[] {
+  if (getTutorialVideoLocale(locale) === 'el') {
+    return TUTORIAL_VIDEOS_CATALOG;
+  }
+  return TUTORIAL_VIDEOS_CATALOG.map((entry) => ({
+    ...entry,
+    ...(TUTORIAL_VIDEOS_EN_OVERRIDES[entry.id] || {}),
+  }));
+}
+
+export function getTutorialVideoById(
+  id?: string | null,
+  locale: AppLocale = 'el'
+): TutorialVideoEntry | null {
   if (!id || id === TUTORIAL_VIDEO_NONE) return null;
-  return TUTORIAL_VIDEOS_CATALOG.find((v) => v.id === id) || null;
+  const list = getLocalizedTutorialVideos(locale);
+  return list.find((v) => v.id === id) || null;
 }
 
 function normalizeGreekForMatch(input: string): string {

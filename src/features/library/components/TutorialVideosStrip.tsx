@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, LayoutGrid, LayoutList, Link2, Play } from 'lucide-react';
 import {
-  TUTORIAL_VIDEOS_CATALOG,
+  getLocalizedTutorialVideos,
   type TutorialVideoId,
 } from '../../tutorials/tutorialVideosCatalog';
+import { useI18n } from '../../../i18n/I18nContext';
 import { TutorialTopicIcon } from '../../tutorials/TutorialTopicIcons';
 import { buildVideoShareUrl, copyShareUrlToClipboard } from '../../share/deepLinkSharing';
 
@@ -52,6 +53,7 @@ export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
   onOpenTutorialVideo,
   onShowToast,
 }) => {
+  const { locale } = useI18n();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [copiedVideoId, setCopiedVideoId] = useState<TutorialVideoId | null>(null);
   const copyTimerRef = useRef<number | null>(null);
@@ -123,7 +125,7 @@ export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
     });
   };
 
-  const recentVideos = TUTORIAL_VIDEOS_CATALOG.slice(0, 5);
+  const recentVideos = getLocalizedTutorialVideos(locale).slice(0, 5);
   if (recentVideos.length === 0) return null;
 
   const gridStyle: React.CSSProperties = {
