@@ -1,21 +1,45 @@
-# 📝 BestNotes / ExplainBoards — `v1.2.5` (`nikiFontAndModularWave6`)
+# 📝 BestNotes / ExplainBoards — `v1.2.6` (`englishAdded`)
 
 > **Live Web App:** [**https://explainboards.web.app**](https://explainboards.web.app)  
 > **Πολιτική Απορρήτου & Όροι Χρήσης:** [`/privacy`](https://explainboards.web.app/privacy) • [`/terms`](https://explainboards.web.app/terms)  
-> **Τρέχουσα Έκδοση:** **`v1.2.5`** (`package.json v1.1.10` — 9 Δεκεμβρίου 2026)
+> **Τρέχουσα Έκδοση:** **`v1.2.6`** (`package.json v1.1.11` — 11 Δεκεμβρίου 2026)
 
 ## 📌 Σύνοψη Έργου (Executive Summary)
 
-Το **BestNotes / ExplainBoards** είναι μια πλατφόρμα χειρόγραφων σημειώσεων & ζωντανής διδασκαλίας STEM για **Web (PWA)** και **Native iPadOS (Capacitor + Apple Pencil Pro)**, σχεδιασμένη με αισθητική **Warm Studio & Two-Tier Liquid Glass**:
+Το **BestNotes / ExplainBoards** είναι μια δίγλωσση (**EL / EN**) πλατφόρμα χειρόγραφων σημειώσεων & ζωντανής διδασκαλίας STEM για **Web (PWA)** και **Native iPadOS (Capacitor + Apple Pencil Pro)**, σχεδιασμένη με αισθητική **Warm Studio & Two-Tier Liquid Glass**:
 
-- **120Hz Χειρόγραφη Σημειωματάριο & Γραφιστικά Εργαλεία:** Apple Pencil Pro (πίεση, κλίση, twist, palm rejection), custom ελληνικές χειρόγραφες OpenType γραμματοσειρές (**Καλλιγραφική**, **Πένα**, **Νίκη**, **Fun**, **Diary** — Regular & Bold), κόμβοι ακριβείας Bézier (`1000%` zoom), Boolean Pathfinder/Slice, `Lasso Crop` (Απλό, Κύκλος, Μαγνητικό), `Transparent BG` με Auto-Crop, `Αγαπημένα` με 120Hz Drag & Drop, και on-demand PDF (`150+` σελίδες).
+- **120Hz Χειρόγραφη Σημειωματάριο & Γραφιστικά Εργαλεία:** Apple Pencil Pro (πίεση, κλίση, twist, palm rejection), custom ελληνικές χειρόγραφες OpenType γραμματοσειρές (**Καλλιγραφική**, **Πένα**, **Νίκη**, **Ακριβή**, **Fun**, **Diary** — Regular & Bold), κόμβοι ακριβείας Bézier (`1000%` zoom, πλήρης υποστήριξη σε κύκλους/ελλείψεις & Boolean πολύγωνα), Illustrator-grade Boolean Pathfinder/Slice με ελάχιστους κόμβους Bézier, `Lasso Crop` (Απλό, Κύκλος, Μαγνητικό), `Transparent BG` με Auto-Crop, `Αγαπημένα` με 120Hz Drag & Drop, 2-Page Max-Fit Spread, native 1:1 iPad scroll, και on-demand PDF (`150+` σελίδες).
+- **Πλήρης Διεθνοποίηση (EL / EN) με 0 KB Επιβάρυνση στα Ελληνικά:** Lazy-loaded αγγλικά λεξικά (`src/i18n/`), `99.9%` AST-verified κάλυψη σε Landing Page (GIFs/αφίσες/SVGs), Βιβλιοθήκη, Editor, Modals, Συλλογή Εικόνων (`224` STEM SVGs + 3D stickmen), όλα τα 6 on-canvas Simulation HUDs, τα 10 Δημόσια Σημειωματάρια (`showcaseNotebooks.en.ts`) και τα 3 Αγγλικά (en-US) Προοδευτικά Βίντεο Οδηγιών.
 - **6 Ζωντανές Προσομοιώσεις STEM με `0.00 ms / 0 RAF` σε παύση:** **Μηχανική (`GravityLab`)**, **Ελατήρια (Hooke & Α.Α.Τ.)**, **Δυνάμεις / Εκκρεμές / Κεκλιμένο**, **Κυκλώματα (Kirchhoff MNA)**, **Θερμότητα & Αλλαγές Φάσης**, **Άτομο / Χημικές Αντιδράσεις & 3D Μόρια** — με **διάφανα διαγράμματα ανά σελίδα** και **βήμα-βήμα αναπαραγωγή (`◀ / ▶` ανά `0,01–0,10 s`)**.
 - **AI / OCR, Live PDF Μαθητή & Live TV / HDMI `16:9`:** 7-model Gemini Cloud Proxy (`europe-west1` + App Check) για ελληνικό `textOCR`, KaTeX `Math`, `ChemOCR` & Ψευδογλώσσα ΑΕΠΠ, 1-κλικ read-only **`Live PDF`** για μαθητές (`?live=...`), και zero-lag **`16:9` HDMI / AirServer / WebRTC Live TV** με καθρεφτισμό προσομοιώσεων.
-- **Αρχιτεκτονική & Κόστος:** Modular Wave 6 αρχιτεκτονική (`43` νέα domain modules, 0-allocation 120Hz pointer handlers), Cold-start `< 280 KB` gzip, Offline-First Service Worker + Page-Sharded IndexedDB `v2`, Firestore chunk-diff sync (`€0,00/μήνα` Free Tier), Google Drive PDF backup (`30 λεπτά`), Admin Dashboard & `64` Vitest unit tests.
+- **Αρχιτεκτονική & Κόστος:** Modular Wave 6 αρχιτεκτονική (`43+` domain modules, 0-allocation 120Hz pointer handlers), Cold-start `< 280 KB` gzip, Offline-First Service Worker + Page-Sharded IndexedDB `v2`, Firestore chunk-diff sync (`€0,00/μήνα` Free Tier), Google Drive PDF backup (`30 λεπτά`), Admin Dashboard & `64` Vitest unit tests.
 
 ---
 
-### ✨ Νέες Βελτιώσεις (`v1.2.5` — 9 Δεκεμβρίου 2026): Νέα Χειρόγραφη Γραμματοσειρά «Νίκη» (Regular & Bold), Α4 Πρόσφατα Ανοιγμένα (2–8 κάρτες), Zero-Flash Δημόσιος Φάκελος & Wave 6 Modular Refactoring (`43` Νέα Modules)
+### ✨ Νέες Βελτιώσεις (`v1.2.6` — 11 Δεκεμβρίου 2026 — `englishAdded` / `pkg v1.1.11`): Πλήρης Διεθνοποίηση EL/EN (App, Landing, 10 Showcase Σημειώσεις, Συλλογή & 3 Αγγλικά Βίντεο), Γραμματοσειρά «Ακριβή», Ελάχιστοι Bézier Κόμβοι Boolean, Copy/Paste Ακριβείας, Max-Fit 2-Page Spread & Native 1:1 iPad Scroll
+* **Πλήρης Διεθνοποίηση EL / EN (`src/i18n/`, `scripts/audit-i18n.mjs`, `public/showcase/en/`, `public/tutorial-videos/*/en/`):**
+  * **Αρθρωτή & Lazy Αρχιτεκτονική Γλωσσών:** Προσθήκη `I18nContext`, `LanguageSwitcher` (1-κλικ `GR / EN` με υδρόγειο τέρμα δεξιά) και lazy-loaded αγγλικών πακέτων (`0 KB` επιβάρυνση στα Ελληνικά), με ελεγκτή κάλυψης `npm run i18n:audit` (`99.9%` AST-verified κάλυψη σε όλα τα UI αρχεία, Modals, Periodic Table, OCR menus, Stopwatch, & on-canvas Simulation HUDs).
+  * **Landing Page (EN + UI Polish):** Αγγλικές εκδόσεις όλων των 4 animated simulation GIFs, των 5 στατικών αφισών μαθημάτων (`public/showcase/en/`) και των inline SVGs, αφαίρεση `LIVE`/`PRO` badges με ομοιόμορφα 18px μονόχρωμα εικονίδια στα showcase tabs, και καθαρό κουμπί **`Είσοδος` / `Enter`** (χωρίς όνομα) όταν ο χρήστης είναι ήδη συνδεδεμένος.
+  * **Συλλογή Εικόνων & 10 Δημόσια Σημειωματάρια (`shapeLibraryCatalog.en.ts`, `showcaseNotebooks.en.ts`, `showcaseNotebookLocalizer.ts`):** Πλήρης μετάφραση τίτλων/tags/αναζήτησης και `224` STEM vector SVGs + 3D stickmen (με αυτόματη απόκρυψη rasters με καμένα ελληνικά στο EN), καθώς και απομονωμένο lazy αγγλικό πακέτο (`8.91 KB` gzip) για όλα τα 10 Δημόσια Σημειωματάρια (`Σημειώσεις` / `Notes`) διατηρώντας 100% ανέπαφο το ελληνικό Firestore master.
+  * **3 Αγγλικά (en-US) Προοδευτικά Βίντεο Οδηγιών:** Πλήρης παραγωγή αγγλικών βίντεο (`Potential Difference`, `Water Cycle`, `Hooke's Law`) με US φωνή, αγγλικά χειρόγραφα, αγγλικά μενού & αγγλικά thumbnails (επιλέγονται αυτόματα σε μη-ελληνικές γλώσσες).
+* **Νέα Χειρόγραφη Γραμματοσειρά «Ακριβή» (`public/fonts/ExplainBoardsAkrivi.otf`, `ExplainBoardsAkriviBold.otf`):**
+  * Προσθήκη custom OpenType γραμματοσειράς **«Ακριβή»** (Regular & Bold) αμέσως μετά τη «Νίκη» με βελτιστοποιημένο `0`, `ς` και ευθυγραμμισμένο πεζό `χ` στο x-height.
+* **Clipboard & Copy/Paste Ακριβείας (`copySelectionToSystemClipboard.ts`, `clipboardAndSelectionOps.ts`, `storageAndDriveSyncEffects.ts`, `handleEditorKeyboardShortcuts.ts`):**
+  * Εξάλειψη διπλών/τριπλών επικολλήσεων (`260 ms` dedup, in-flight lock, `Cmd+V` key-repeat guard).
+  * Εσωτερικό Copy/Paste επικολλά πάντα τα **ακριβή διανυσματικά αντικείμενα** στο αρχικό τους μέγεθος (fast-path + PNG IHDR pixel-dimension match) αντί του 2x PNG snapshot, και διατηρεί **100% τη γραμματοσειρά, μέγεθος & στυλ** κειμένου (`Πένα`, `Νίκη`, `Ακριβή` κ.λπ.) ακόμη και κατά την αντιγραφή μέσα από ενεργό πλαίσιο επεξεργασίας (`onWindowCopy`).
+* **Γραφιστικά, Κόμβοι Bézier, Boolean & Επιλογή (`ringToMinimalBezier.ts`, `shapeBooleanOps.ts`, `drawStrokeOnContext.ts`, `nodeAndOverlayHelpers.ts`, `renderStaticScene.ts`, `pointerDownSelectionAndTools.ts`, `canvasHitTestHelpers.ts`):**
+  * **Ελάχιστοι Illustrator-grade Κόμβοι Bézier στα Boolean Σχήματα:** Ο νέος αλγόριθμος `ringToMinimalBezierPoints` μετατρέπει τα καμπύλα τμήματα Boolean (π.χ. Ένωση/Αφαίρεση κύκλου + παραλληλογράμμου) από `~58` πολυγωνικά σημεία σε μόλις **`7` καθαρούς κόμβους Bézier**.
+  * **Πλήρεις Μωβ Λαβές Bézier & Προσθήκη/Διαγραφή Κόμβων:** Ζωντανή απόκριση custom μωβ λαβών σε κύκλους/ελλείψεις, εμφάνιση και των δύο λαβών σε πρώτο/τελευταίο κόμβο κλειστών σχημάτων, και προσθήκη/διαγραφή κόμβων σε Boolean πολύγωνα με ακριβή υποδιαίρεση de Casteljau (`0.00 px` αλλοίωση καμπύλης).
+  * **Πάνω-Δεξιά Γωνία Επιλογής (`NE`), Alignment Snap & Circuits:** Καθαρός διαχωρισμός ζώνης Resize (τελίτσα + εσωτερικά) από το μεγαλύτερο εξωτερικό καμπύλο βέλος περιστροφής (`rotArcR = 15.5 px`), zoom-aware alignment snap (`Alt` απενεργοποιεί το snap), και απενεργοποίηση circuit wire snapping όταν το `Sim` panel είναι κλειστό.
+* **Προσομοιώσεις, Max-Fit 2-Page Spread & Native 1:1 iPad Scroll (`gravityRenderer.ts`, `gravityPhysicsStep.ts`, `EditorNavHeader.tsx`, `canvasTouchAndWheelEffect.ts`, `undoRedoAndPageOps.ts`):**
+  * **Προοδευτικό Start → End Σβήσιμο Τροχιάς Μηχανικής:** Μόλις σταματήσει το σώμα, η τροχιά εξαφανίζεται γρήγορα (`0.08 s` καθυστέρηση + `0.55 s` sweep) σταδιακά από την αρχή προς το τέλος της.
+  * **Διαγράμματα Θερμότητας:** Σωστή αρχική τοποθέτηση εντός οθόνης και μετακίνηση με κλικ πάνω στους άξονες.
+  * **Max-Fit 2-Page Spread:** Το κουμπί 2 σελίδων προσαρμόζει άμεσα 2 σελίδες δίπλα-δίπλα στο μέγιστο πλάτος κάθε οθόνης.
+  * **Native 1:1 iPad Touch Scroll & Ομαλό Φρενάρισμα:** Κατάργηση τεχνητού πολλαπλασιαστή 4.2×, αληθινό 1:1 tracking δαχτύλου, όριο εκτόξευσης `4.5 px/ms` και ομαλό φρενάρισμα `0.925`/frame.
+
+---
+
+### ✨ Προηγούμενες Βελτιώσεις (`v1.2.5` — 9 Δεκεμβρίου 2026): Νέα Χειρόγραφη Γραμματοσειρά «Νίκη» (Regular & Bold), Α4 Πρόσφατα Ανοιγμένα (2–8 κάρτες), Zero-Flash Δημόσιος Φάκελος & Wave 6 Modular Refactoring (`43` Νέα Modules)
 * **Νέα Custom Χειρόγραφη OpenType Γραμματοσειρά «Νίκη» (`public/fonts/ExplainBoardsNiki.otf`, `ExplainBoardsNikiBold.otf` — `v3`, `index.html`, `EditorTopToolbar.tsx`, `EditorPagesWorkspace.tsx`, `textFormattingAndLayout.tsx`, `src/services/pdfAndDrive/pdfTextAndKatexRenderer.ts`):**
   * Δημιουργία πλήρους ελληνικής & λατινικής χειρόγραφης γραμματοσειράς **«Νίκη»** (Regular `400` & Bold `700`, `295` Unicode χαρακτήρες με όλους τους τόνους/διαλυτικά, καθαρές μονοκοντυλιές `ς`, `Ο`, `Ό`, `Μ`, `Σ`, ψηφία `0–9` & σύμβολα), τοποθετημένης αμέσως **μετά το «Πένα»** στον επιλογέα γραμματοσειρών, στο πλωτό μενού πλαισίου κειμένου, στο PDF export και στο idle font preload (`editorIdlePrefetch.ts`).
 * **Βιβλιοθήκη — Α4 Αναλογία Πρόσφατων (2–8 Κάρτες) & Zero-Flash Δημόσιος Φάκελος (`RecentlyOpenedStrip.tsx`, `LibraryWorkspaceView.tsx`, `localAndIdbSync.ts`, `publicShowcaseLogic.ts`, `publicShowcaseSyncEffect.ts`):**
