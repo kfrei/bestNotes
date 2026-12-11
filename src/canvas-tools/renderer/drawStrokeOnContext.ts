@@ -767,10 +767,20 @@ export function renderStrokeOnContext(
       const pB = pts[(i + 1) % n];
       const pPrev = pts[(i - 1 + n) % n];
       const pNext = pts[(i + 2) % n];
-      const cp1x = pA.x + ((pB.x - pPrev.x) / 2) * kappa;
-      const cp1y = pA.y + ((pB.y - pPrev.y) / 2) * kappa;
-      const cp2x = pB.x - ((pNext.x - pA.x) / 2) * kappa;
-      const cp2y = pB.y - ((pNext.y - pA.y) / 2) * kappa;
+      const hasCustomOut = pA.outDx !== undefined && pA.outDy !== undefined;
+      const hasCustomIn = pB.inDx !== undefined && pB.inDy !== undefined;
+      const cp1x = hasCustomOut
+        ? pA.x + (pA.outDx as number)
+        : pA.x + ((pB.x - pPrev.x) / 2) * kappa;
+      const cp1y = hasCustomOut
+        ? pA.y + (pA.outDy as number)
+        : pA.y + ((pB.y - pPrev.y) / 2) * kappa;
+      const cp2x = hasCustomIn
+        ? pB.x + (pB.inDx as number)
+        : pB.x - ((pNext.x - pA.x) / 2) * kappa;
+      const cp2y = hasCustomIn
+        ? pB.y + (pB.inDy as number)
+        : pB.y - ((pNext.y - pA.y) / 2) * kappa;
       ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, pB.x, pB.y);
     }
     ctx.closePath();

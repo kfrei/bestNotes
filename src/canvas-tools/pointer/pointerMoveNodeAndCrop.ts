@@ -1182,6 +1182,7 @@ export function createPointerMoveNodeAndCrop(ctx: createCanvasPointerMoveHandler
               s.shapeType === 'parallelogram' ||
               s.shapeType === 'trapezoid' ||
               s.shapeType === 'triangle' ||
+              s.shapeType === 'polygon' ||
               s.shapeType === 'cuboid' ||
               s.shapeType === 'cylinder' ||
               s.shapeType === 'sphere' ||

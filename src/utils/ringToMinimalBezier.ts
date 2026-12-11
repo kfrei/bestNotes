@@ -469,7 +469,9 @@ export function ringToMinimalBezierPoints(ring: Ring, isHole = false): BezierPoi
 
   if (nodes.length < 3) return [];
 
-  // 4. Emit closed BezierPoint[] (closing duplicate vertex at end carries nodes[0]'s incoming handle)
+  // 4. Emit closed BezierPoint[] (closing duplicate vertex at end carries nodes[0]'s incoming handle).
+  //    Mark fitted interior smooth nodes with `twist: 777` so dragging a single node/handle never triggers
+  //    `recomputeAutoSmoothHandles` to overwrite the fitted circular Bézier handles of neighboring nodes.
   const out: BezierPoint[] = nodes.map((nd, idx) => ({
     x: nd.x,
     y: nd.y,
@@ -479,7 +481,7 @@ export function ringToMinimalBezierPoints(ring: Ring, isHole = false): BezierPoi
     ...(nd.outDx !== undefined && nd.outDy !== undefined
       ? { outDx: nd.outDx, outDy: nd.outDy }
       : {}),
-    ...(idx === 0 ? { twist: isHole ? 888 : 999 } : {}),
+    ...(idx === 0 ? { twist: isHole ? 888 : 999 } : nd.smooth ? { twist: 777 } : {}),
   }));
 
   const first = nodes[0];

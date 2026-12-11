@@ -1129,7 +1129,8 @@ export function createHandleToggleNodeBezier(fnCtx: createHandleToggleNodeBezier
           target.shapeType === 'rectangle' ||
           target.shapeType === 'parallelogram' ||
           target.shapeType === 'trapezoid' ||
-          target.shapeType === 'triangle';
+          target.shapeType === 'triangle' ||
+          target.shapeType === 'polygon';
         updateActivePage(
           (page) => ({
             ...page,
@@ -1205,6 +1206,31 @@ export function createHandleToggleNodeBezier(fnCtx: createHandleToggleNodeBezier
             };
           }
 
+          // If Circle / Ellipse (cyclic N points without duplicate closing vertex), initialize exact kappa handles
+          // on nodeIdx so toggling Bézier handles ON preserves the exact circle/ellipse shape with zero jump!
+          if ((s.shapeType === 'circle' || s.shapeType === 'ellipse') && s.points.length >= 3) {
+            const n = s.points.length;
+            const kappa = 0.55228475 * (4 / n);
+            const pPrev = s.points[(nodeIdx - 1 + n) % n];
+            const pNext = s.points[(nodeIdx + 1) % n];
+            const outDx = ((pNext.x - pPrev.x) / 2) * kappa;
+            const outDy = ((pNext.y - pPrev.y) / 2) * kappa;
+            const nextPts = s.points.map((p, idx) =>
+              idx === nodeIdx
+                ? {
+                    ...p,
+                    smooth: true,
+                    twist: 777,
+                    outDx,
+                    outDy,
+                    inDx: -outDx,
+                    inDy: -outDy,
+                  }
+                : p
+            );
+            return { ...s, points: nextPts };
+          }
+
           const isClosedPoly =
             (s.shapeType === 'line' &&
               s.points.length >= 3 &&
@@ -1212,7 +1238,8 @@ export function createHandleToggleNodeBezier(fnCtx: createHandleToggleNodeBezier
             s.shapeType === 'rectangle' ||
             s.shapeType === 'parallelogram' ||
             s.shapeType === 'trapezoid' ||
-            s.shapeType === 'triangle';
+            s.shapeType === 'triangle' ||
+            s.shapeType === 'polygon';
           const nextPts = s.points.map((p, idx) =>
             idx === nodeIdx
               ? { ...p, smooth: true, twist: p.twist === 999 ? 999 : undefined }
