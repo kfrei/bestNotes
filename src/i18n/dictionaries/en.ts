@@ -1,9 +1,13 @@
+import { EN_CORE_AND_MODALS } from './en/coreAndModals';
+import { EN_EDITOR_AND_SIMS } from './en/editorAndSims';
+import { EN_CHEMISTRY_AND_ELEMENTS } from './en/chemistryAndElements';
+
 /**
  * English UI translation dictionary for ExplainBoards.
  * Keys are exact Greek UI strings so Greek ('el') has 0 overhead and English ('en')
- * — plus fallback for future languages ('de', 'fr') — renders clean, natural English everywhere.
+ * — plus fallback for future languages ('de', 'fr', 'es') — renders clean, natural English everywhere.
  */
-export const EN_UI_DICT: Readonly<Record<string, string>> = {
+const EN_BASE_DICT: Readonly<Record<string, string>> = {
   // === Navigation, Auth & General ===
   'Βιβλιοθήκη': 'Library',
   'Επισκέπτης': 'Guest',
@@ -919,6 +923,25 @@ export const EN_UI_DICT: Readonly<Record<string, string>> = {
   'με το Google Drive διατίθεται αποκλειστικά στα πλάνα': 'with Google Drive is available exclusively on plans',
 };
 
+export const EN_UI_DICT: Readonly<Record<string, string>> = {
+  ...EN_CORE_AND_MODALS,
+  ...EN_EDITOR_AND_SIMS,
+  ...EN_CHEMISTRY_AND_ELEMENTS,
+  ...EN_BASE_DICT,
+};
+
+function translateSimInstanceToken(name: string): string {
+  return name
+    .replace(/^κύκλωμα(\d+)$/i, 'circuit$1')
+    .replace(/^ελατήριο(\d+)$/i, 'spring$1')
+    .replace(/^δύναμη(\d+)$/i, 'force$1')
+    .replace(/^δυνάμεις(\d+)$/i, 'forces$1')
+    .replace(/^κεκλιμένο(\d+)$/i, 'incline$1')
+    .replace(/^εκκρεμές(\d+)$/i, 'pendulum$1')
+    .replace(/^θερμότητα(\d+)$/i, 'heat$1')
+    .replace(/^άτομο(\d+)$/i, 'atom$1');
+}
+
 /**
  * Pattern-based translator for dynamic Greek labels containing numbers/counters.
  */
@@ -994,29 +1017,62 @@ export function translatePatternToEn(raw: string): string | null {
   m = s.match(/^(\d+)\s+σύνολο$/);
   if (m) return `${m[1]} total`;
 
-  // Circuit / Spring / Force / Incline / Pendulum / Heat / Atom "+ Νέο ..." buttons
-  m = s.match(/^\+\s*Νέο Κύκλωμα\s*\((?:κύκλωμα|circuit)(\d+)\)$/);
-  if (m) return `+ New Circuit (circuit${m[1]})`;
-  m = s.match(/^\+\s*Νέο Ελατήριο\s*\((?:ελατήριο|spring)(\d+)\)$/);
-  if (m) return `+ New Spring (spring${m[1]})`;
-  m = s.match(/^\+\s*Νέα Δύναμη\s*\((?:δύναμη|force)(\d+)\)$/);
-  if (m) return `+ New Force (force${m[1]})`;
-  m = s.match(/^\+\s*Νέες Δυνάμεις\s*\((?:δυνάμεις|forces)(\d+)\)$/);
-  if (m) return `+ New Forces (forces${m[1]})`;
-  m = s.match(/^\+\s*Νέο Κεκλιμένο\s*\((?:κεκλιμένο|incline)(\d+)\)$/);
-  if (m) return `+ New Incline (incline${m[1]})`;
-  m = s.match(/^\+\s*Νέο Εκκρεμές\s*\((?:εκκρεμές|pendulum)(\d+)\)$/);
-  if (m) return `+ New Pendulum (pendulum${m[1]})`;
-  m = s.match(/^κύκλωμα(\d+)$/i);
-  if (m) return `circuit${m[1]}`;
-  m = s.match(/^θερμότητα(\d+)$/i);
-  if (m) return `heat${m[1]}`;
-  m = s.match(/^ελατήριο(\d+)$/i);
-  if (m) return `spring${m[1]}`;
-  m = s.match(/^δύναμη(\d+)$/i);
-  if (m) return `force${m[1]}`;
-  m = s.match(/^άτομο(\d+)$/i);
-  if (m) return `atom${m[1]}`;
+  // Bilingual keyboard shortcut badges: "P / Π" -> "P", "BB / ΒΒ" -> "BB", "C / Ψ" -> "C"
+  m = s.match(/^([A-Z]{1,2})\s*\/\s*[Α-Ω]{1,2}$/);
+  if (m) return m[1];
+
+  // Speed labels: "Ταχύτητα (1.0x):", "Ταχύτητα (2x)"
+  m = s.match(/^Ταχύτητα\s*\(([^)]+)\)(:?)$/);
+  if (m) return `Speed (${m[1]})${m[2]}`;
+
+  // Load from Lasso: "Φόρτωση από Λάσο (3)"
+  m = s.match(/^Φόρτωση από Λάσο\s*\(([^)]+)\)$/);
+  if (m) return `Load from Lasso (${m[1]})`;
+
+  // Circuit / Spring / Force / Incline / Pendulum / Heat / Atom "Νέο ..." or "+ Νέο ..." buttons
+  m = s.match(/^(\+\s*)?Νέο Κύκλωμα\s*\(([^)]+)\)$/);
+  if (m) return `${m[1] ? '+ ' : ''}New Circuit (${translateSimInstanceToken(m[2])})`;
+  m = s.match(/^(\+\s*)?Νέο Ελατήριο\s*\(([^)]+)\)$/);
+  if (m) return `${m[1] ? '+ ' : ''}New Spring (${translateSimInstanceToken(m[2])})`;
+  m = s.match(/^(\+\s*)?Νέα Δύναμη\s*\(([^)]+)\)$/);
+  if (m) return `${m[1] ? '+ ' : ''}New Force (${translateSimInstanceToken(m[2])})`;
+  m = s.match(/^(\+\s*)?Νέες Δυνάμεις\s*\(([^)]+)\)$/);
+  if (m) return `${m[1] ? '+ ' : ''}New Forces (${translateSimInstanceToken(m[2])})`;
+  m = s.match(/^(\+\s*)?Νέο Κεκλιμένο\s*\(([^)]+)\)$/);
+  if (m) return `${m[1] ? '+ ' : ''}New Incline (${translateSimInstanceToken(m[2])})`;
+  m = s.match(/^(\+\s*)?Νέο Εκκρεμές\s*\(([^)]+)\)$/);
+  if (m) return `${m[1] ? '+ ' : ''}New Pendulum (${translateSimInstanceToken(m[2])})`;
+  m = s.match(/^(\+\s*)?Νέο Άτομο\s*\(([^)]+)\)$/);
+  if (m) return `${m[1] ? '+ ' : ''}New Atom (${translateSimInstanceToken(m[2])})`;
+  m = s.match(/^(\+\s*)?Νέα Θερμότητα(?: από Επιλογή)?\s*\(([^)]+)\)$/);
+  if (m) return `${m[1] ? '+ ' : ''}New Heat (${translateSimInstanceToken(m[2])})`;
+
+  const tok = translateSimInstanceToken(s);
+  if (tok !== s) return tok;
+
+  // Dynamic interpolated tooltips & toasts
+  m = s.match(/^Ταχύτητα προσομοίωσης:\s*(\S+)\s*\(Κάνε κλικ για εναλλαγή (.+)\)$/);
+  if (m) return `Simulation speed: ${m[1]} (Click to cycle ${m[2]})`;
+  m = s.match(/^Κοινοποίηση PDF «(.+)» \((.+)\)$/);
+  if (m) return `Share PDF "${m[1]}" (${m[2].replace('Αρχεία', 'Files')})`;
+  m = s.match(/^Λήψη PDF \(\.pdf\) ή Πρωτοτύπου \(\.bestnotes\) «(.+)»$/);
+  if (m) return `Download PDF (.pdf) or Original (.bestnotes) "${m[1]}"`;
+  m = s.match(/^Επιλογές αρχείου «(.+)» \(.+\)$/);
+  if (m) return `File options for "${m[1]}" (Share, PDF, Favorite, Duplicate, Move)`;
+  m = s.match(/^Επεξεργασία φακέλου "(.+)" \(.+\)$/);
+  if (m) return `Edit folder "${m[1]}" (Name, Color, Icon, Move)`;
+  m = s.match(/^Διαγραφή σημείωσης "(.+)"$/);
+  if (m) return `Delete note "${m[1]}"`;
+  m = s.match(/^Διαγραφή φακέλου "(.+)"$/);
+  if (m) return `Delete folder "${m[1]}"`;
+  m = s.match(/^Διαγραφή προσομοίωσης "(.+)"$/);
+  if (m) return `Delete simulation "${translateSimInstanceToken(m[1])}"`;
+  m = s.match(/^Αφαίρεση προσομοίωσης "(.+)" \(τα σχήματα παραμένουν στη σελίδα\)$/);
+  if (m) return `Remove simulation "${translateSimInstanceToken(m[1])}" (drawings remain on page)`;
+  m = s.match(/^Αφαίρεση "(.+)"(?: από τη λίστα προσομοιώσεων)?$/);
+  if (m) return `Remove "${translateSimInstanceToken(m[1])}"`;
+  m = s.match(/^Μετονομασία "(.+)"$/);
+  if (m) return `Rename "${translateSimInstanceToken(m[1])}"`;
 
   return null;
 }

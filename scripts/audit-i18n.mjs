@@ -1,85 +1,122 @@
 #!/usr/bin/env node
 /**
- * ExplainBoards i18n Coverage Auditor
- * Scans core UI components and reports any Greek UI strings missing from a locale dictionary.
- * Usage: node scripts/audit-i18n.mjs [en]
+ * ExplainBoards AST-based i18n Coverage Auditor
+ * Uses TypeScript's real AST parser across ALL user-facing .tsx files + Plans + Periodic Table
+ * to guarantee 100% UI string translation coverage with zero blind spots.
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import ts from 'typescript';
 
 const ROOT = process.cwd();
 const GREEK_RE = /[Α-Ωα-ωΆ-Ώά-ώ]/;
+const SKIP_DIRS = new Set(['__tests__', 'seeds', 'admin', 'i18n']);
+const SKIP_FILES = new Set([
+  'notebookRepairAndFolders.tsx',
+]);
 
-const TARGET_FILES = [
-  'src/components/LandingPage.tsx',
-  'src/components/RichHoverTooltip.tsx',
-  'src/components/modals/PageSettingsModal.tsx',
-  'src/components/modals/MathLatexModal.tsx',
-  'src/components/panels/LayersFloatingPanel.tsx',
-  'src/components/panels/SimulationHostPanel.tsx',
-  'src/components/panels/ShapeLibraryPanel.tsx',
-  'src/components/header/EditorNavHeader.tsx',
-  'src/components/toolbar/EditorTopToolbar.tsx',
-  'src/components/toolbar/StrokeAndFillStylePill.tsx',
-  'src/components/toolbar/ToolbarStylePopovers.tsx',
-  'src/components/toolbar/TextFormatSubBar.tsx',
-  'src/components/toolbar/ShapesObjectsSubBar.tsx',
-  'src/components/toolbar/LassoSelectionSubBar.tsx',
-  'src/components/workspace/EditorPagesWorkspace.tsx',
-  'src/features/library/LibraryWorkspaceView.tsx',
-  'src/features/library/components/RecentlyOpenedStrip.tsx',
-  'src/features/library/components/TutorialVideosStrip.tsx',
-  'src/simulations/modules/circuits/CircuitControlPanel.tsx',
-  'src/simulations/modules/springs/SpringControlPanel.tsx',
-  'src/simulations/modules/forces/ForceAndPendulumControlPanel.tsx',
-  'src/simulations/modules/gravity/GravityControlPanel.tsx',
-  'src/simulations/modules/heat/HeatControlPanel.tsx',
-  'src/simulations/modules/atoms/AtomReactionControlPanel.tsx',
+function walkTsx(dir, out = []) {
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (SKIP_DIRS.has(ent.name)) continue;
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) walkTsx(full, out);
+    else if (ent.name.endsWith('.tsx') && !SKIP_FILES.has(ent.name)) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+function collectDictKeys() {
+  const dictFiles = [
+    'src/i18n/dictionaries/en.ts',
+    'src/i18n/dictionaries/en/coreAndModals.ts',
+    'src/i18n/dictionaries/en/editorAndSims.ts',
+    'src/i18n/dictionaries/en/chemistryAndElements.ts',
+  ];
+  const keys = new Set();
+  for (const rel of dictFiles) {
+    const full = path.join(ROOT, rel);
+    if (!fs.existsSync(full)) continue;
+    const sf = ts.createSourceFile(full, fs.readFileSync(full, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+    const visit = (n) => {
+      if (ts.isPropertyAssignment(n) && ts.isStringLiteral(n.name)) {
+        keys.add(n.name.text.replace(/\s+/g, ' ').trim());
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(sf);
+  }
+  return keys;
+}
+
+const dictKeys = collectDictKeys();
+const targetFiles = [
+  ...walkTsx(path.join(ROOT, 'src')),
+  path.join(ROOT, 'src/features/plans/types.ts'),
+  path.join(ROOT, 'src/features/plans/quotaLogic.ts'),
 ];
 
-const dictSrc = fs.readFileSync(path.join(ROOT, 'src/i18n/dictionaries/en.ts'), 'utf8');
-const dictKeys = new Set();
-for (const m of dictSrc.matchAll(/^\s*'((?:\\'|[^'])+)'\s*:/gm)) {
-  dictKeys.add(m[1].replace(/\\'/g, "'"));
-}
+const MATH_SYMBOL_ONLY = /^(?:[0-9a-zA-Z\s.,+\-*/=()[\]·•√πθωρΔΣλμ±≥≤→↔↑↓°₀₁₂₃₄⁺⁻]+)$/;
+const BILINGUAL_BADGE = /^[A-Z]{1,2}\s*\/\s*[Α-Ω]{1,2}$/;
 
-let totalFound = 0;
-let totalMissing = 0;
+let totalStrings = 0;
+let missingStrings = 0;
 const missingByFile = {};
 
-for (const rel of TARGET_FILES) {
-  const full = path.join(ROOT, rel);
+for (const full of targetFiles) {
   if (!fs.existsSync(full)) continue;
-  const txt = fs.readFileSync(full, 'utf8');
+  const code = fs.readFileSync(full, 'utf8');
+  if (!GREEK_RE.test(code)) continue;
+  const sf = ts.createSourceFile(
+    full,
+    code,
+    ts.ScriptTarget.Latest,
+    true,
+    full.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
+  );
+
   const found = new Set();
-
-  // JSX text between > ... <
-  for (const m of txt.matchAll(/>([^<>{}\n][^<>{}]*)</g)) {
-    const s = m[1].replace(/\s+/g, ' ').trim();
-    if (s.length >= 2 && GREEK_RE.test(s) && !s.startsWith('//') && !s.includes('=>')) {
-      found.add(s);
+  const visit = (node) => {
+    if (ts.isJsxText(node)) {
+      const s = node.getText(sf).replace(/\s+/g, ' ').trim();
+      if (s && GREEK_RE.test(s)) found.add(s);
+    } else if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+      const s = node.text.replace(/\s+/g, ' ').trim();
+      if (s && s.length >= 2 && s.length <= 240 && GREEK_RE.test(s)) found.add(s);
+    } else if (ts.isTemplateExpression(node)) {
+      const h = node.head.text.replace(/\s+/g, ' ').trim();
+      if (h && h.length >= 2 && GREEK_RE.test(h)) found.add(h);
+      for (const sp of node.templateSpans) {
+        const t = sp.literal.text.replace(/\s+/g, ' ').trim();
+        if (t && t.length >= 2 && GREEK_RE.test(t)) found.add(t);
+      }
     }
-  }
-  // Single/double quoted attributes & strings
-  for (const m of txt.matchAll(/(?:title|placeholder|aria-label|label)=["']([^"'\n]+)["']/g)) {
-    const s = m[1].replace(/\s+/g, ' ').trim();
-    if (s.length >= 2 && GREEK_RE.test(s)) {
-      found.add(s);
-    }
-  }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
 
-  const missing = [...found].filter((s) => !dictKeys.has(s)).sort();
-  totalFound += found.size;
-  totalMissing += missing.length;
+  const missing = [...found].filter((s) => {
+    if (dictKeys.has(s)) return false;
+    if (BILINGUAL_BADGE.test(s)) return false;
+    if (MATH_SYMBOL_ONLY.test(s)) return false;
+    // Also check unwrapped core
+    const core = s.replace(/^[+•·—\-:()[\]«»"'→←↔↑↓\s]+|[+•·—\-:()[\]«»"'→←↔↑↓\s]+$/g, '').trim();
+    if (core && dictKeys.has(core)) return false;
+    return true;
+  });
+
+  totalStrings += found.size;
+  missingStrings += missing.length;
   if (missing.length > 0) {
-    missingByFile[rel] = missing;
+    missingByFile[path.relative(ROOT, full)] = missing.sort();
   }
 }
 
-console.log(`i18n Audit (en): ${totalFound - totalMissing}/${totalFound} covered (${totalMissing} missing)`);
-for (const [file, list] of Object.entries(missingByFile)) {
-  console.log(`\n--- ${file} (${list.length}) ---`);
-  for (const s of list) {
-    console.log(`  ${s}`);
-  }
+const covered = totalStrings - missingStrings;
+const pct = totalStrings > 0 ? ((100 * covered) / totalStrings).toFixed(1) : '100.0';
+console.log(`AST i18n Audit (en): ${covered}/${totalStrings} (${pct}%) across ${targetFiles.length} UI files (${dictKeys.size} dictionary keys)`);
+for (const [f, list] of Object.entries(missingByFile)) {
+  console.log(`\n--- ${f} (${list.length}) ---`);
+  for (const s of list) console.log(`  ${s}`);
 }

@@ -89,6 +89,25 @@ export function translateUiString(
     }
   }
 
+  // Fallback: unwrap leading/trailing punctuation/brackets around a Greek core phrase
+  const wrapMatch = normalized.match(
+    /^([+•·—\-:()[\]«»"'→←↔↑↓\s]+)?(.*[Α-Ωα-ωΆ-Ώά-ώ].*?)([+•·—\-:()[\]«»"'→←↔↑↓\s]+)?$/
+  );
+  if (wrapMatch) {
+    const pre = wrapMatch[1] || '';
+    const core = (wrapMatch[2] || '').trim();
+    const post = wrapMatch[3] || '';
+    if (core && core !== normalized) {
+      const coreExact =
+        activeMod.dict[core] || (activeMod.translatePattern ? activeMod.translatePattern(core) : null);
+      if (coreExact) {
+        const lead = elText.match(/^\s*/)?.[0] || '';
+        const trail = elText.match(/\s*$/)?.[0] || '';
+        return `${lead}${pre}${coreExact}${post}${trail}`;
+      }
+    }
+  }
+
   return elText;
 }
 
