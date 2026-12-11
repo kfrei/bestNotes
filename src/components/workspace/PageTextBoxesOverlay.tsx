@@ -1107,6 +1107,7 @@ export const PageTextBoxesOverlay: React.FC<PageTextBoxesOverlayProps> = ({
                                           'calligraphic',
                                           'marker',
                                           'niki',
+                                          'akrivi',
                                           'fun',
                                           'pop',
                                           'diary',
@@ -1181,7 +1182,7 @@ export const PageTextBoxesOverlay: React.FC<PageTextBoxesOverlayProps> = ({
                                         }));
                                       }}
                                       className="w-[62px] min-w-[62px] max-w-[62px] py-1 px-1 rounded-md bg-[#fdfbf7] hover:bg-[#efeadd] text-[#333333] border border-stone-300/80 font-medium transition cursor-pointer text-center flex items-center justify-center shrink-0 truncate select-none text-[11px]"
-                                      title="Εναλλαγή γραμματοσειράς (Καλλιγραφική / Πένα / Νίκη / Fun / Pop / Diary / Μαρκαδόρος / Χειρόγραφο / Ρέουσα / Τυπωμένο)"
+                                      title="Εναλλαγή γραμματοσειράς (Καλλιγραφική / Πένα / Νίκη / Ακριβή / Fun / Pop / Diary / Μαρκαδόρος / Χειρόγραφο / Ρέουσα / Τυπωμένο)"
                                     >
                                       {displayedFontFamily === 'calligraphic' ||
                                       displayedFontFamily === 'calligraphic-bold'
@@ -1190,6 +1191,8 @@ export const PageTextBoxesOverlay: React.FC<PageTextBoxesOverlayProps> = ({
                                         ? 'Πένα'
                                         : displayedFontFamily === 'niki'
                                         ? 'Νίκη'
+                                        : displayedFontFamily === 'akrivi'
+                                        ? 'Ακριβή'
                                         : displayedFontFamily === 'fun'
                                         ? 'Fun'
                                         : displayedFontFamily === 'pop'

@@ -145,6 +145,7 @@ export type TextFontStyle =
   | 'calligraphic'
   | 'calligraphic-bold'
   | 'niki'
+  | 'akrivi'
   | 'fun'
   | 'pop'
   | 'diary'

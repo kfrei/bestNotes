@@ -59,6 +59,8 @@ export function warmUpHandwritingOtfFonts(): void {
         document.fonts.load('bold 20px ExplainBoardsPenBold'),
         document.fonts.load('20px ExplainBoardsNiki'),
         document.fonts.load('bold 20px ExplainBoardsNikiBold'),
+        document.fonts.load('20px ExplainBoardsAkrivi'),
+        document.fonts.load('bold 20px ExplainBoardsAkriviBold'),
         document.fonts.load('20px ExplainBoardsHand'),
         document.fonts.load('bold 20px ExplainBoardsHandBold'),
       ]).catch(() => {});

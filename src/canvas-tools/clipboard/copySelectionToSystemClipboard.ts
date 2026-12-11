@@ -102,6 +102,10 @@ async function renderSelectionToPngBlob(
             return isBold
               ? '"ExplainBoardsNikiBold", "ExplainBoardsNiki", cursive, sans-serif'
               : '"ExplainBoardsNiki", cursive, sans-serif';
+          case 'akrivi':
+            return isBold
+              ? '"ExplainBoardsAkriviBold", "ExplainBoardsAkrivi", cursive, sans-serif'
+              : '"ExplainBoardsAkrivi", cursive, sans-serif';
           case 'calligraphic':
           case 'calligraphic-bold':
             return isBold

@@ -681,6 +681,7 @@ export const TextFormatSubBar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                             { id: 'calligraphic', label: 'Καλλιγραφική' },
                             { id: 'marker', label: 'Πένα' },
                             { id: 'niki', label: 'Νίκη' },
+                            { id: 'akrivi', label: 'Ακριβή' },
                             { id: 'fun', label: 'Fun' },
                             { id: 'pop', label: 'Pop' },
                             { id: 'diary', label: 'Diary' },
