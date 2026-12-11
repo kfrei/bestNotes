@@ -1,6 +1,7 @@
 import polygonClipping from 'polygon-clipping';
 import type { MultiPolygon, Polygon, Ring } from 'polygon-clipping';
 import type { BezierPoint, StrokeObject } from '../types/note';
+import { ringToMinimalBezierPoints } from './ringToMinimalBezier';
 
 export type BooleanShapeOp = 'union' | 'intersect' | 'subtract' | 'exclude' | 'divide';
 
@@ -181,31 +182,16 @@ function polygonToStroke(
   if (!poly || poly.length === 0 || poly[0].length < 4) return null;
   if (ringAreaAbs(poly[0]) < 16) return null; // skip microscopic numerical slivers
 
-  const points: BezierPoint[] = [];
-  const outer = poly[0];
-  for (let idx = 0; idx < outer.length; idx++) {
-    const [x, y] = outer[idx];
-    points.push({
-      x,
-      y,
-      pressure: 0.5,
-      smooth: false,
-      ...(idx === 0 || idx === outer.length - 1 ? { twist: 999 } : {}),
-    });
-  }
+  const outerPts = ringToMinimalBezierPoints(poly[0], false);
+  if (outerPts.length < 4) return null;
+  const points: BezierPoint[] = [...outerPts];
 
   for (let h = 1; h < poly.length; h++) {
     const hole = poly[h];
     if (!hole || hole.length < 4 || ringAreaAbs(hole) < 12) continue;
-    for (let idx = 0; idx < hole.length; idx++) {
-      const [x, y] = hole[idx];
-      points.push({
-        x,
-        y,
-        pressure: 0.5,
-        smooth: false,
-        ...(idx === 0 ? { twist: 888 } : {}),
-      });
+    const holePts = ringToMinimalBezierPoints(hole, true);
+    if (holePts.length >= 4) {
+      points.push(...holePts);
     }
   }
 
