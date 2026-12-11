@@ -959,12 +959,72 @@ export function translatePatternToEn(raw: string): string | null {
   m = s.match(/^ΠΡΟΣΦΑΤΑ ΑΝΟΙΓΜΕΝΑ\s*\((\d+)\)$/);
   if (m) return `RECENTLY OPENED (${m[1]})`;
 
-  // File/folder count summaries: "10 αρχεία (1.82 MB)", "1 αρχείο (12 KB)"
+  // File/folder/subfolder count summaries:
+  // "5 υποφάκελοι •", "1 υποφάκελος •", "5 υποφάκελοι • 57 αρχεία (4.01 MB)", "10 αρχεία (1.82 MB)"
+  m = s.match(/^(\d+)\s+υποφάκελο[ις](\s*[•&·]\s*)?$/);
+  if (m) {
+    const n = Number(m[1]);
+    return `${n} ${n === 1 ? 'subfolder' : 'subfolders'}${m[2] || ''}`;
+  }
+  m = s.match(/^(\d+)\s+υποφάκελο[ις]\s*([•&·])\s*(\d+)\s+(?:αρχεί[αο]|files?)(\s*\([^)]+\))?$/);
+  if (m) {
+    const ns = Number(m[1]);
+    const nf = Number(m[3]);
+    return `${ns} ${ns === 1 ? 'subfolder' : 'subfolders'} ${m[2]} ${nf} ${nf === 1 ? 'file' : 'files'}${m[4] || ''}`;
+  }
   m = s.match(/^(\d+)\s+αρχεί[αο](\s*\([^)]+\))?$/);
   if (m) {
     const n = Number(m[1]);
     return `${n} ${n === 1 ? 'file' : 'files'}${m[2] || ''}`;
   }
+  m = s.match(/^(\d+)\s*\/\s*(\d+)\s+αρχεί[αο](\s*\([^)]+\))?$/);
+  if (m) return `${m[1]} / ${m[2]} files${m[3] || ''}`;
+
+  // Relative dates on Recently Opened cards: "Σήμερα · 14:30", "Χθες · 19:05"
+  m = s.match(/^Σήμερα\s*·\s*(.+)$/);
+  if (m) return `Today · ${m[1]}`;
+  m = s.match(/^Χθες\s*·\s*(.+)$/);
+  if (m) return `Yesterday · ${m[1]}`;
+
+  // Pages, strokes, images, texts, simulations, sketches counts:
+  m = s.match(/^(\d+(?:\s*\/\s*\d+)?)\s+σελίδ(?:α|ες)(\s*\([^)]+\))?$/);
+  if (m) {
+    const isOne = m[1].trim() === '1';
+    const suffix = (m[2] || '').replace('Επισκέπτης', 'Guest');
+    return `${m[1]} ${isOne ? 'page' : 'pages'}${suffix}`;
+  }
+  m = s.match(/^(\d+)\s+σελ\.?$/);
+  if (m) return `${m[1]} p.`;
+  m = s.match(/^(\d+)\s+εικόν(?:α|ες)$/);
+  if (m) return `${m[1]} ${Number(m[1]) === 1 ? 'image' : 'images'}`;
+  m = s.match(/^(\d+)\s+σκίτσ(?:ο|α)$/);
+  if (m) return `${m[1]} ${Number(m[1]) === 1 ? 'sketch' : 'sketches'}`;
+  m = s.match(/^(\d+)\s+γραμμ(?:ή|ές)$/);
+  if (m) return `${m[1]} ${Number(m[1]) === 1 ? 'stroke' : 'strokes'}`;
+  m = s.match(/^(\d+)\s+κείμεν(?:ο|α)$/);
+  if (m) return `${m[1]} ${Number(m[1]) === 1 ? 'text box' : 'text boxes'}`;
+  m = s.match(/^(\d+)\s+προσομοίωσ(?:η|εις)$/);
+  if (m) return `${m[1]} ${Number(m[1]) === 1 ? 'simulation' : 'simulations'}`;
+
+  // AI Quota & Plan counters:
+  m = s.match(/^(\d+\s*\/\s*\d+)\s+κλήσεις σήμερα$/);
+  if (m) return `${m[1]} calls today`;
+  m = s.match(/^(\d+\s*\/\s*\d+)\s+κλήσεις αυτή την εβδομάδα$/);
+  if (m) return `${m[1]} calls this week`;
+  m = s.match(/^(\S+)\/ημέρα ή (\S+)\/εβδομάδα$/);
+  if (m) return `${m[1]}/day or ${m[2]}/week`;
+  m = s.match(/^(\d+)\s+MB\s*\(Επισκέπτης\)$/);
+  if (m) return `${m[1]} MB (Guest)`;
+  m = s.match(/^🔗?\s*Group\s*\((\d+)\s+αντικείμεν[αο]\)$/);
+  if (m) return `🔗 Group (${m[1]} ${Number(m[1]) === 1 ? 'item' : 'items'})`;
+
+  // Chemical bond counters in Atom simulation:
+  m = s.match(/^(\d+)\s+Απλοί Ομοιοπολικοί Δεσμοί\s*\((\d+)\s+κοινά ζεύγη e⁻\)$/);
+  if (m) return `${m[1]} Single Covalent Bonds (${m[2]} shared e⁻ pairs)`;
+  m = s.match(/^(\d+)\s+Διπλοί Ομοιοπολικοί Δεσμοί\s*\((\d+)\s+κοινά ζεύγη e⁻\)$/);
+  if (m) return `${m[1]} Double Covalent Bonds (${m[2]} shared e⁻ pairs)`;
+  m = s.match(/^(\d+)\s+Ετεροπολικοί Δεσμοί$/);
+  if (m) return `${m[1]} Ionic Bonds`;
 
   // Page indicator: "Σελίδα 2 / 5" or "Σελίδα 2"
   m = s.match(/^Σελίδα\s+(\d+)(\s*\/\s*\d+)?$/);

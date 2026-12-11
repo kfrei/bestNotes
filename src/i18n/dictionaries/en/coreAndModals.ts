@@ -491,6 +491,7 @@ export const EN_CORE_AND_MODALS: Readonly<Record<string, string>> = {
   'Βιολογία / Μικροσκόπιο': 'Biology / Microscope',
   'Βιολογία / Φυτό': 'Biology / Plant',
   'Γεωγραφία / Υδρόγειος': 'Geography / Globe',
+  'Γεωγραφία / Γη': 'Geography / Earth',
   'Γεωμετρία / Πυξίδα': 'Geometry / Compass',
   'Γκρι-Μπλε': 'Slate Blue',
   'Δαμασκηνί': 'Plum',
