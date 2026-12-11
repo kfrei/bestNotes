@@ -28,6 +28,13 @@ import {
 } from 'lucide-react';
 import type { TutorialVideoId } from '../features/tutorials/tutorialVideosCatalog';
 import { LanguageSwitcher } from '../i18n/LanguageSwitcher';
+import { useI18n } from '../i18n/I18nContext';
+import type { AppLocale } from '../i18n/types';
+
+function resolveShowcaseAssetSrc(src: string, locale: AppLocale): string {
+  if (locale === 'el' || !src.startsWith('/showcase/')) return src;
+  return src.replace('/showcase/', '/showcase/en/');
+}
 
 const LazyTutorialVideoModal = React.lazy(() => import('./modals/TutorialVideoModal'));
 const LazyIpadNativeWelcomeScreen = React.lazy(() =>
@@ -355,6 +362,8 @@ const AnimatedHookeWeightsGroupShowcase: React.FC<{
   className?: string;
   showStatusBanner?: boolean;
 }> = ({ className = 'w-full h-[370px]', showStatusBanner = false }) => {
+  const { locale } = useI18n();
+  const isEn = locale !== 'el';
   const [elapsedSec, setElapsedSec] = useState(0);
 
   useEffect(() => {
@@ -468,7 +477,9 @@ const AnimatedHookeWeightsGroupShowcase: React.FC<{
       {showStatusBanner && (
         <div className="flex items-center justify-between gap-2 flex-wrap px-3 pt-2.5 pb-1.5 bg-[#fffdf7] border-b border-slate-200/70">
           <span className="text-[11px] font-extrabold text-slate-800">
-            Πείραμα Ελατηρίων &amp; Ομαδοποίηση (Ελατήριο + Βελάκι + Βαράκια σε Group)
+            {isEn
+              ? 'Springs Experiment & Grouping (Spring + Pointer + Weights in 1 Group)'
+              : 'Πείραμα Ελατηρίων & Ομαδοποίηση (Ελατήριο + Βελάκι + Βαράκια σε Group)'}
           </span>
           <span
             className={`px-2.5 py-0.5 rounded-full border text-[10px] font-extrabold transition-all ${
@@ -478,8 +489,12 @@ const AnimatedHookeWeightsGroupShowcase: React.FC<{
             }`}
           >
             {isGroupSelectPhase
-              ? '🔗 Επιλεγμένο Group: Ελατήριο + Βελάκι + 3 Βαράκια!'
-              : '⚖️ Κρέμασμα Βαρών (0,1 kg) & Ταλάντωση...'}
+              ? isEn
+                ? '🔗 Selected Group: Spring + Pointer + 3 Weights!'
+                : '🔗 Επιλεγμένο Group: Ελατήριο + Βελάκι + 3 Βαράκια!'
+              : isEn
+                ? '⚖️ Hanging Weights (0.1 kg) & Oscillating...'
+                : '⚖️ Κρέμασμα Βαρών (0,1 kg) & Ταλάντωση...'}
           </span>
         </div>
       )}
@@ -555,20 +570,22 @@ const AnimatedHookeWeightsGroupShowcase: React.FC<{
                         <rect
                           x="0"
                           y="0"
-                          width="178"
+                          width="184"
                           height="18"
                           rx="6"
                           fill="#059669"
                         />
                         <text
-                          x="89"
+                          x="92"
                           y="12.5"
                           textAnchor="middle"
                           fill="#ffffff"
                           fontSize="9.5"
                           fontWeight="bold"
                         >
-                          🔗 Group: Ελατήριο + Βελάκι + Βαράκια
+                          {isEn
+                            ? '🔗 Group: Spring + Pointer + Weights'
+                            : '🔗 Group: Ελατήριο + Βελάκι + Βαράκια'}
                         </text>
                       </g>
                     )}
@@ -645,7 +662,7 @@ const AnimatedHookeWeightsGroupShowcase: React.FC<{
                         fontSize="8.5"
                         fontWeight="bold"
                       >
-                        0,1
+                        {isEn ? '0.1' : '0,1'}
                       </text>
                       <text
                         x={curX}
@@ -814,13 +831,13 @@ const AnimatedHookeWeightsGroupShowcase: React.FC<{
               strokeWidth="1.3"
             />
             <text x="26" y="19" textAnchor="middle" fill="#1e293b" fontSize="8.5" fontWeight="bold">
-              Βάρη
+              {isEn ? 'Loads' : 'Βάρη'}
             </text>
             <text x="72" y="19" textAnchor="middle" fill="#1e293b" fontSize="8.5" fontWeight="bold">
               m (kg)
             </text>
             <text x="130" y="19" textAnchor="middle" fill="#1e293b" fontSize="8.5" fontWeight="bold">
-              W=Fελ(N)
+              {isEn ? 'W=Fs(N)' : 'W=Fελ(N)'}
             </text>
             <text x="186" y="19" textAnchor="middle" fill="#1e293b" fontSize="8.5" fontWeight="bold">
               Δl (cm)
@@ -864,7 +881,7 @@ const AnimatedHookeWeightsGroupShowcase: React.FC<{
                     fontSize="8.5"
                     fontWeight="bold"
                   >
-                    {isRowVisible ? col.massStr : '—'}
+                    {isRowVisible ? (isEn ? col.massStr.replace(',', '.') : col.massStr) : '—'}
                   </text>
                   <text
                     x="130"
@@ -909,7 +926,7 @@ const AnimatedHookeWeightsGroupShowcase: React.FC<{
                 strokeWidth="1.8"
               />
               <text x="8" y="16" fill="#0f172a" fontSize="10.5" fontWeight="bold" fontStyle="italic">
-                Fελ (N)
+                {isEn ? 'Fs (N)' : 'Fελ (N)'}
               </text>
 
               <line x1="0" y1="112" x2="188" y2="112" stroke="#0f172a" strokeWidth="1.8" />
@@ -939,7 +956,7 @@ const AnimatedHookeWeightsGroupShowcase: React.FC<{
                 ✓
               </text>
               <text x="156" y="18" textAnchor="middle" fill="#15803d" fontSize="8.5" fontWeight="bold">
-                Γραμμή
+                {isEn ? 'Fit Line' : 'Γραμμή'}
               </text>
 
               {/* Ευθεία Νόμου Hooke & Σημεία (0,0), (1,1), (2,2), (3,3) */}
@@ -1420,6 +1437,8 @@ const WebLandingPageImpl: React.FC<LandingPageProps> = ({
   authMode,
   setAuthMode,
 }) => {
+  const { locale } = useI18n();
+  const isEn = locale !== 'el';
   const [activeTab, setActiveTab] = useState<ShowcaseTabId>('sim-forces');
   const [tabProgress, setTabProgress] = useState<number>(0);
   const [isPaused, setIsPaused] = useState<boolean>(false);
@@ -1898,7 +1917,7 @@ const WebLandingPageImpl: React.FC<LandingPageProps> = ({
                         <AnimatedHookeWeightsGroupShowcase className="w-full h-32" />
                       ) : (
                         <img
-                          src={secondaryNotes[0].src}
+                          src={resolveShowcaseAssetSrc(secondaryNotes[0].src, locale)}
                           alt={secondaryNotes[0].shortTitle}
                           {...({ fetchpriority: 'low' } as any)}
                           className="w-full h-32 object-cover bn-fade-zoom-cycle"
@@ -1931,7 +1950,7 @@ const WebLandingPageImpl: React.FC<LandingPageProps> = ({
                         <AnimatedHookeWeightsGroupShowcase className="w-full h-28" />
                       ) : (
                         <img
-                          src={secondaryNotes[1].src}
+                          src={resolveShowcaseAssetSrc(secondaryNotes[1].src, locale)}
                           alt={secondaryNotes[1].shortTitle}
                           {...({ fetchpriority: 'low' } as any)}
                           className="w-full h-28 object-cover bn-ken-burns"
@@ -1992,7 +2011,7 @@ const WebLandingPageImpl: React.FC<LandingPageProps> = ({
                       />
                     ) : (
                       <img
-                        src={activeScienceNote.src}
+                        src={resolveShowcaseAssetSrc(activeScienceNote.src, locale)}
                         alt={activeScienceNote.title}
                         {...({ fetchpriority: 'high' } as any)}
                         className={`w-full max-h-[370px] object-contain mx-auto ${
@@ -2035,7 +2054,7 @@ const WebLandingPageImpl: React.FC<LandingPageProps> = ({
                         <AnimatedHookeWeightsGroupShowcase className="w-full h-32" />
                       ) : (
                         <img
-                          src={secondaryNotes[2].src}
+                          src={resolveShowcaseAssetSrc(secondaryNotes[2].src, locale)}
                           alt={secondaryNotes[2].shortTitle}
                           {...({ fetchpriority: 'low' } as any)}
                           className="w-full h-32 object-cover bn-fade-zoom-cycle"
@@ -2068,7 +2087,7 @@ const WebLandingPageImpl: React.FC<LandingPageProps> = ({
                         <AnimatedHookeWeightsGroupShowcase className="w-full h-28" />
                       ) : (
                         <img
-                          src={secondaryNotes[3].src}
+                          src={resolveShowcaseAssetSrc(secondaryNotes[3].src, locale)}
                           alt={secondaryNotes[3].shortTitle}
                           {...({ fetchpriority: 'low' } as any)}
                           className="w-full h-28 object-cover bn-ken-burns"
@@ -2116,12 +2135,12 @@ const WebLandingPageImpl: React.FC<LandingPageProps> = ({
                       />
                       <rect x="68" y="59" width="14" height="14" fill="#fef08a" stroke="#2563eb" strokeWidth="2.2" />
                       <text x="46" y="51" fill="#1e3a8a" fontSize="10" fontWeight="bold">
-                        ↕ Κορυφή (Πλάτος A)
+                        {isEn ? '↕ Crest (Amplitude A)' : '↕ Κορυφή (Πλάτος A)'}
                       </text>
                     </g>
                     <rect x="188" y="128" width="14" height="14" fill="#ffffff" stroke="#2563eb" strokeWidth="2.2" />
                     <text x="205" y="139" fill="#1e3a8a" fontSize="10" fontWeight="bold">
-                      ↔ Άκρο (λ)
+                      {isEn ? '↔ End (λ)' : '↔ Άκρο (λ)'}
                     </text>
 
                     <line x1="285" y1="25" x2="285" y2="180" stroke="#64748b" strokeWidth="1.6" />
@@ -2136,7 +2155,7 @@ const WebLandingPageImpl: React.FC<LandingPageProps> = ({
                     />
                     <rect x="316" y="130" width="12" height="12" fill="#fef08a" stroke="#dc2626" strokeWidth="2" />
                     <text x="310" y="92" fill="#991b1b" fontSize="10" fontWeight="bold">
-                      Υπερβολή P·V = nRT
+                      {isEn ? 'Hyperbola P·V = nRT' : 'Υπερβολή P·V = nRT'}
                     </text>
                   </svg>
 
@@ -2166,28 +2185,36 @@ const WebLandingPageImpl: React.FC<LandingPageProps> = ({
                       <polygon points="0,24 64,24 64,88 0,88" fill="rgba(220,38,38,0.16)" stroke="#dc2626" strokeWidth="2.4" strokeLinejoin="round" />
                       <polygon points="0,24 20,0 84,0 64,24" fill="rgba(220,38,38,0.10)" stroke="#dc2626" strokeWidth="2.4" strokeLinejoin="round" />
                       <polygon points="64,24 84,0 84,64 64,88" fill="rgba(220,38,38,0.28)" stroke="#dc2626" strokeWidth="2.4" strokeLinejoin="round" />
-                      <text x="4" y="106" fill="#991b1b" fontSize="9.5" fontWeight="bold">3D Κυβόλιθος</text>
+                      <text x="4" y="106" fill="#991b1b" fontSize="9.5" fontWeight="bold">
+                        {isEn ? '3D Cuboid' : '3D Κυβόλιθος'}
+                      </text>
                     </g>
 
                     <g transform="translate(125, 18)">
                       <circle cx="46" cy="46" r="42" fill="rgba(37,99,235,0.14)" stroke="#2563eb" strokeWidth="2.4" />
                       <path d="M 4 46 A 42 14 0 0 0 88 46" fill="none" stroke="#2563eb" strokeWidth="2" strokeDasharray="4 3" />
                       <path d="M 16 46 C 30 18, 40 18, 46 46 C 52 74, 62 74, 76 46" fill="none" stroke="#16a34a" strokeWidth="2.5" />
-                      <text x="6" y="108" fill="#1e3a8a" fontSize="9.5" fontWeight="bold">3D Σφαίρα + Κύμα</text>
+                      <text x="6" y="108" fill="#1e3a8a" fontSize="9.5" fontWeight="bold">
+                        {isEn ? '3D Sphere + Wave' : '3D Σφαίρα + Κύμα'}
+                      </text>
                     </g>
 
                     <g transform="translate(236, 18)">
                       <path d="M 8 16 L 8 80 A 34 11 0 0 0 76 80 L 76 16" fill="rgba(147,51,234,0.16)" stroke="#9333ea" strokeWidth="2.3" />
                       <ellipse cx="42" cy="16" rx="34" ry="11" fill="rgba(147,51,234,0.26)" stroke="#9333ea" strokeWidth="2.3" />
                       <ellipse cx="42" cy="80" rx="34" ry="11" fill="none" stroke="#9333ea" strokeWidth="2" strokeDasharray="4 3" />
-                      <text x="6" y="108" fill="#6b21a8" fontSize="9.5" fontWeight="bold">3D Κύλινδρος</text>
+                      <text x="6" y="108" fill="#6b21a8" fontSize="9.5" fontWeight="bold">
+                        {isEn ? '3D Cylinder' : '3D Κύλινδρος'}
+                      </text>
                     </g>
 
                     <g transform="translate(330, 18)">
                       <polygon points="38,4 6,78 52,88" fill="rgba(234,179,8,0.20)" stroke="#ca8a04" strokeWidth="2.2" strokeLinejoin="round" />
                       <polygon points="38,4 52,88 76,68" fill="rgba(234,179,8,0.34)" stroke="#ca8a04" strokeWidth="2.2" strokeLinejoin="round" />
                       <line x1="6" y1="78" x2="76" y2="68" stroke="#ca8a04" strokeWidth="1.6" strokeDasharray="3 3" />
-                      <text x="8" y="108" fill="#854d0e" fontSize="9.5" fontWeight="bold">3D Πυραμίδα</text>
+                      <text x="8" y="108" fill="#854d0e" fontSize="9.5" fontWeight="bold">
+                        {isEn ? '3D Pyramid' : '3D Πυραμίδα'}
+                      </text>
                     </g>
 
                     <path
@@ -2198,7 +2225,9 @@ const WebLandingPageImpl: React.FC<LandingPageProps> = ({
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     />
-                    <text x="48" y="204" fill="#334155" fontSize="9.5" fontWeight="bold">⚡ Αντιστάτης R</text>
+                    <text x="48" y="204" fill="#334155" fontSize="9.5" fontWeight="bold">
+                      {isEn ? '⚡ Resistor R' : '⚡ Αντιστάτης R'}
+                    </text>
 
                     <path
                       d="M 215 172 L 235 172 C 240 150, 252 150, 250 172 C 248 190, 260 190, 265 172 C 270 150, 282 150, 280 172 C 278 190, 290 190, 295 172 C 300 150, 312 150, 310 172 L 335 172"
@@ -2208,7 +2237,9 @@ const WebLandingPageImpl: React.FC<LandingPageProps> = ({
                       strokeLinecap="round"
                     />
                     <rect x="335" y="156" width="30" height="30" rx="5" fill="rgba(2,132,199,0.2)" stroke="#0284c7" strokeWidth="2.2" />
-                    <text x="242" y="204" fill="#0369a1" fontSize="9.5" fontWeight="bold">🌀 Ελατήριο (F = -kx)</text>
+                    <text x="242" y="204" fill="#0369a1" fontSize="9.5" fontWeight="bold">
+                      {isEn ? '🌀 Spring (F = -kx)' : '🌀 Ελατήριο (F = -kx)'}
+                    </text>
                   </svg>
 
                   <div className="mt-3 flex items-center justify-between text-[11px] font-bold text-slate-600">
@@ -2262,7 +2293,7 @@ const WebLandingPageImpl: React.FC<LandingPageProps> = ({
 
                     <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-[#fffdf9] h-28">
                       <img
-                        src={note.src}
+                        src={resolveShowcaseAssetSrc(note.src, locale)}
                         alt={note.shortTitle}
                         loading="lazy"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
@@ -2340,7 +2371,7 @@ const WebLandingPageImpl: React.FC<LandingPageProps> = ({
                         className="relative rounded-2xl overflow-hidden bg-white border-2 border-slate-200 shadow-2xl p-3"
                       >
                         <img
-                          src={note.src}
+                          src={resolveShowcaseAssetSrc(note.src, locale)}
                           alt={note.title}
                           loading="lazy"
                           className="w-full max-h-[420px] object-contain mx-auto bn-ken-burns"
@@ -2473,7 +2504,7 @@ const WebLandingPageImpl: React.FC<LandingPageProps> = ({
                 />
               ) : (
                 <img
-                  src={zoomedNote.src}
+                  src={resolveShowcaseAssetSrc(zoomedNote.src, locale)}
                   alt={zoomedNote.title}
                   className="max-h-[75vh] w-auto object-contain mx-auto bn-ken-burns"
                 />

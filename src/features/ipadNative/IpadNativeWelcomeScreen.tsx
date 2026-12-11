@@ -4,6 +4,7 @@ import {
   INTRO_HYPE_SLIDES,
   createWelcomeMusicController,
 } from './welcomeIntroReelAndMusic';
+import { useI18n } from '../../i18n/I18nContext';
 import {
   auth,
   db,
@@ -152,6 +153,7 @@ export const IpadNativeWelcomeScreen: React.FC<IpadNativeWelcomeScreenProps> = (
   onEnterApp,
   onGoogleLoginSuccess,
 }) => {
+  const { locale } = useI18n();
   const [stagePhase, setStagePhase] = useState<'intro' | 'video' | 'result'>('intro');
   const [introIdx, setIntroIdx] = useState(0);
   const [clipIdx, setClipIdx] = useState(0);
@@ -349,7 +351,15 @@ export const IpadNativeWelcomeScreen: React.FC<IpadNativeWelcomeScreenProps> = (
     }
   };
 
-  const previewUrl = `/tutorial-videos/${activeClip.slug}/player.html?preview=1&start=${activeClip.startSec}&v=2`;
+  const resolvedClipSlug =
+    locale === 'el'
+      ? activeClip.slug
+      : activeClip.slug === 'kyklos-nerou'
+      ? 'water-cycle-en'
+      : activeClip.slug === 'nomos-hooke'
+      ? 'hookes-law-en'
+      : 'potential-difference-en';
+  const previewUrl = `/tutorial-videos/${resolvedClipSlug}/player.html?preview=1&start=${activeClip.startSec}&v=2`;
 
   return (
     <div
