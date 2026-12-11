@@ -111,9 +111,13 @@ export function translateUiString(
   return elText;
 }
 
-// WeakMaps store original Greek text/attributes so switching EN -> EL restores 100% faithfully with 0 reload.
+// WeakMaps store original Greek text/attributes AND the last string written by i18n,
+// so whenever React dynamically updates a node (e.g. 'Επισκέπτης' -> 'Πλάνο ULTRA'),
+// we detect `val !== lastTranslated` and translate the NEW React value instead of stale cache!
 const originalTextMap = new WeakMap<Text, string>();
+const lastTranslatedTextMap = new WeakMap<Text, string>();
 const originalAttrMap = new WeakMap<Element, Record<string, string>>();
+const lastTranslatedAttrMap = new WeakMap<Element, Record<string, string>>();
 const GREEK_CHAR_RE = /[Α-Ωα-ωΆ-Ώά-ώ]/;
 const TRANSLATABLE_ATTRS = ['title', 'aria-label', 'placeholder'] as const;
 
@@ -149,20 +153,32 @@ function applyLocaleToNode(
     let node: Node | null = walker.currentNode;
     while (node) {
       if (node.nodeType === Node.TEXT_NODE) {
-        const orig = originalTextMap.get(node as Text);
-        if (orig !== undefined && node.nodeValue !== orig) {
-          node.nodeValue = orig;
+        const textNode = node as Text;
+        const lastWritten = lastTranslatedTextMap.get(textNode);
+        const orig = originalTextMap.get(textNode);
+        // Only restore `orig` if the DOM still holds our translated value (haven't been mutated by React since)
+        if (orig !== undefined && (lastWritten === undefined || textNode.nodeValue === lastWritten)) {
+          if (textNode.nodeValue !== orig) {
+            textNode.nodeValue = orig;
+          }
         }
+        lastTranslatedTextMap.delete(textNode);
       } else if (node.nodeType === Node.ELEMENT_NODE) {
         const el = node as Element;
         const origAttrs = originalAttrMap.get(el);
+        const writtenAttrs = lastTranslatedAttrMap.get(el);
         if (origAttrs) {
           for (const attr of TRANSLATABLE_ATTRS) {
-            if (origAttrs[attr] !== undefined && el.getAttribute(attr) !== origAttrs[attr]) {
-              el.setAttribute(attr, origAttrs[attr]);
+            const origVal = origAttrs[attr];
+            const lastVal = writtenAttrs?.[attr];
+            if (origVal !== undefined && (lastVal === undefined || el.getAttribute(attr) === lastVal)) {
+              if (el.getAttribute(attr) !== origVal) {
+                el.setAttribute(attr, origVal);
+              }
             }
           }
         }
+        lastTranslatedAttrMap.delete(el);
       }
       node = walker.nextNode();
     }
@@ -175,17 +191,28 @@ function applyLocaleToNode(
   let node: Node | null = walker.currentNode;
   while (node) {
     if (node.nodeType === Node.TEXT_NODE) {
-      const parent = node.parentElement;
+      const textNode = node as Text;
+      const parent = textNode.parentElement;
       if (parent && !shouldSkipElement(parent)) {
-        const val = node.nodeValue || '';
-        if (GREEK_CHAR_RE.test(val)) {
-          if (!originalTextMap.has(node as Text)) {
-            originalTextMap.set(node as Text, val);
+        const val = textNode.nodeValue || '';
+        const lastWritten = lastTranslatedTextMap.get(textNode);
+        if (lastWritten !== undefined && val !== lastWritten) {
+          // React dynamically mutated this Text node (e.g. 'Επισκέπτης' -> 'Πλάνο ULTRA' or 'Κανένα' -> '100%')
+          if (GREEK_CHAR_RE.test(val)) {
+            originalTextMap.set(textNode, val);
+          } else {
+            originalTextMap.delete(textNode);
+            lastTranslatedTextMap.delete(textNode);
           }
-          const orig = originalTextMap.get(node as Text) || val;
+        } else if (lastWritten === undefined && GREEK_CHAR_RE.test(val)) {
+          originalTextMap.set(textNode, val);
+        }
+        const orig = originalTextMap.get(textNode);
+        if (orig && GREEK_CHAR_RE.test(orig)) {
           const next = translateUiString(orig, locale, undefined, mod);
+          lastTranslatedTextMap.set(textNode, next);
           if (next !== val) {
-            node.nodeValue = next;
+            textNode.nodeValue = next;
           }
         }
       }
@@ -194,16 +221,36 @@ function applyLocaleToNode(
       if (!shouldSkipElement(el)) {
         for (const attr of TRANSLATABLE_ATTRS) {
           const cur = el.getAttribute(attr);
-          if (cur && GREEK_CHAR_RE.test(cur)) {
-            let store = originalAttrMap.get(el);
+          if (!cur) continue;
+          let store = originalAttrMap.get(el);
+          let writtenStore = lastTranslatedAttrMap.get(el);
+          const lastWritten = writtenStore?.[attr];
+          if (lastWritten !== undefined && cur !== lastWritten) {
+            if (GREEK_CHAR_RE.test(cur)) {
+              if (!store) {
+                store = {};
+                originalAttrMap.set(el, store);
+              }
+              store[attr] = cur;
+            } else {
+              if (store) delete store[attr];
+              if (writtenStore) delete writtenStore[attr];
+            }
+          } else if (lastWritten === undefined && GREEK_CHAR_RE.test(cur)) {
             if (!store) {
               store = {};
               originalAttrMap.set(el, store);
             }
-            if (store[attr] === undefined) {
-              store[attr] = cur;
+            store[attr] = cur;
+          }
+          const origAttr = store?.[attr];
+          if (origAttr && GREEK_CHAR_RE.test(origAttr)) {
+            const next = translateUiString(origAttr, locale, undefined, mod);
+            if (!writtenStore) {
+              writtenStore = {};
+              lastTranslatedAttrMap.set(el, writtenStore);
             }
-            const next = translateUiString(store[attr], locale, undefined, mod);
+            writtenStore[attr] = next;
             if (next !== cur) {
               el.setAttribute(attr, next);
             }
