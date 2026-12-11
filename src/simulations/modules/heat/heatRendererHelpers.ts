@@ -13,6 +13,7 @@ import {
   findDippedVesselForThermometer,
   findParentVessel,
 } from './heatPhysicsEngine';
+import { isCanvasGreek, tc } from '../../../i18n/canvasLocale';
 
 // Helper: interpolate between two hex colors
 
@@ -215,8 +216,8 @@ export function getContainersCurveMeta(
   const defaultOuterOutline = isDark ? '#f8fafc' : '#111827';
   const defaultOuterCurve = isDark ? '#e2e8f0' : '#1e293b';
 
-  // Greek capital letters: Α, Β, Γ, Δ, Ε
-  const letters = ['Α', 'Β', 'Γ', 'Δ', 'Ε'];
+  // Greek / Latin capital letters: Α, Β, Γ, Δ, Ε or A, B, C, D, E
+  const letters = isCanvasGreek() ? ['Α', 'Β', 'Γ', 'Δ', 'Ε'] : ['A', 'B', 'C', 'D', 'E'];
   const metaMap = new Map<string, ContainerCurveMeta>();
 
   // Only assign letters and badges if there are 2 or more containers with liquid!
@@ -330,10 +331,11 @@ export function renderWithOffscreenBlurCache(
   const physW = logicalW * dpr;
   const physH = logicalH * dpr;
 
+  const localeCacheKey = `${isCanvasGreek() ? 'el' : 'en'}:${cacheKey}`;
   let entry = offscreenBlurCache.get(cacheId);
   if (
     !entry ||
-    entry.key !== cacheKey ||
+    entry.key !== localeCacheKey ||
     entry.canvas.width !== physW ||
     entry.canvas.height !== physH
   ) {
@@ -352,7 +354,7 @@ export function renderWithOffscreenBlurCache(
     drawFn(offCtx);
     offCtx.restore();
 
-    entry = { canvas, key: cacheKey };
+    entry = { canvas, key: localeCacheKey };
     if (offscreenBlurCache.size > 48 && !offscreenBlurCache.has(cacheId)) {
       const oldestKey = offscreenBlurCache.keys().next().value;
       if (oldestKey) {
@@ -408,9 +410,9 @@ export function getContainerSpoutWorldPos(obj: HeatObject): {
 }
 
 export function getLiquidShortGreekName(liquidType: LiquidType): string {
-  if (liquidType === 'oil') return 'Ελαιόλαδο';
-  if (liquidType === 'milk') return 'Γάλα';
-  return 'Νερό';
+  if (liquidType === 'oil') return tc('Ελαιόλαδο', 'Olive Oil');
+  if (liquidType === 'milk') return tc('Γάλα', 'Milk');
+  return tc('Νερό', 'Water');
 }
 
 export function drawContainerLiquidPillBadge(
@@ -424,7 +426,8 @@ export function drawContainerLiquidPillBadge(
   outlineColor?: string
 ): void {
   const liquidLabel = getLiquidShortGreekName(liquidType);
-  const badgeText = vol > 0 ? `${Math.round(vol)}ml ${liquidLabel}` : '0ml (Άδειο)';
+  const badgeText =
+    vol > 0 ? `${Math.round(vol)}ml ${liquidLabel}` : tc('0ml (Άδειο)', '0ml (Empty)');
 
   ctx.save();
   ctx.font = 'bold 10.5px system-ui, -apple-system, sans-serif';
@@ -730,7 +733,11 @@ export function renderGroupSelectionFrame(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = isDark ? '#f8fafc' : '#1e293b';
-  ctx.fillText(`✨ ${selectedObjects.length} Αντικείμενα`, badgeX, pillY);
+  ctx.fillText(
+    tc(`✨ ${selectedObjects.length} Αντικείμενα`, `✨ ${selectedObjects.length} Items`),
+    badgeX,
+    pillY
+  );
   ctx.restore();
 
   ctx.restore();

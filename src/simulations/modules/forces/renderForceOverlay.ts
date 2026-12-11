@@ -1,4 +1,5 @@
 import { A4_GRID_STEP_PX, type ForceSimConfig, type NotePage } from "../../../types/note";
+import { tc } from "../../../i18n/canvasLocale";
 
 export interface ForceOverlayRenderParams {
   ctx: CanvasRenderingContext2D;
@@ -467,8 +468,8 @@ export function renderForceSimOverlay(params: ForceOverlayRenderParams): void {
         drawSimVector(ox, oy, tx, oy, '#d32f2f', 3.4, fxProg);
         if (fxProg >= 0.995) {
           const fxText = showNums
-            ? `Fx = Fσυν(θ),   Fx = ${fmtVal(cx)} N`
-            : 'Fx = Fσυν(θ)';
+            ? `${tc('Fx = Fσυν(θ)', 'Fx = Fcos(θ)')},   Fx = ${fmtVal(cx)} N`
+            : tc('Fx = Fσυν(θ)', 'Fx = Fcos(θ)');
           const fxLabelX =
             signX >= 0 ? Math.max(ox + X / 2, ox + (showNums ? 82 : 44)) : ox + X / 2;
           drawHaloLabel(
@@ -502,7 +503,7 @@ export function renderForceSimOverlay(params: ForceOverlayRenderParams): void {
           const fyMidY = oy - Y / 2;
           if (showNums) {
             drawHaloLabel(
-              'Fy = Fημ(θ)',
+              tc('Fy = Fημ(θ)', 'Fy = Fsin(θ)'),
               fyLabelX,
               fyMidY - 10,
               '#d32f2f',
@@ -519,7 +520,7 @@ export function renderForceSimOverlay(params: ForceOverlayRenderParams): void {
             );
           } else {
             drawHaloLabel(
-              'Fy = Fημ(θ)',
+              tc('Fy = Fημ(θ)', 'Fy = Fsin(θ)'),
               fyLabelX,
               fyMidY,
               '#d32f2f',
@@ -638,13 +639,17 @@ export function renderForceSimOverlay(params: ForceOverlayRenderParams): void {
         const fyInt = Math.round(cy);
         const calcLines: { text: string; bold?: boolean; color?: string }[] = [
           { text: `F = ${fInt} N,  θ ≈ ${deg.toFixed(0)}°`, bold: true },
-          { text: `Fx = F · συν(${deg.toFixed(0)}°) = ${fInt} · ${(fxInt / fInt).toFixed(2)}` },
+          {
+            text: `Fx = F · ${tc('συν', 'cos')}(${deg.toFixed(0)}°) = ${fInt} · ${(fxInt / fInt).toFixed(2)}`,
+          },
           {
             text: `Fx = ${fxInt} N`,
             bold: true,
             color: '#d32f2f',
           },
-          { text: `Fy = F · ημ(${deg.toFixed(0)}°) = ${fInt} · ${(fyInt / fInt).toFixed(2)}` },
+          {
+            text: `Fy = F · ${tc('ημ', 'sin')}(${deg.toFixed(0)}°) = ${fInt} · ${(fyInt / fInt).toFixed(2)}`,
+          },
           {
             text: `Fy = ${fyInt} N`,
             bold: true,
@@ -659,7 +664,7 @@ export function renderForceSimOverlay(params: ForceOverlayRenderParams): void {
         drawCalcCard(
           Math.min(w - 210, Math.max(ox + Math.max(X, 0) + 46, ox + 178)),
           Math.max(24, oy - 190),
-          '📐 Υπολογισμοί Συνιστωσών',
+          tc('📐 Υπολογισμοί Συνιστωσών', '📐 Component Calculations'),
           calcLines,
           '#ff9800'
         );
@@ -909,7 +914,7 @@ export function renderForceSimOverlay(params: ForceOverlayRenderParams): void {
         ];
         if (isCollinear && dot >= 0) {
           cLines.push(
-            { text: 'Συγγραμμικές Ομόρροπες (θ = 0°):' },
+            { text: tc('Συγγραμμικές Ομόρροπες (θ = 0°):', 'Collinear Same-Dir. (θ = 0°):') },
             { text: 'ΣF = F₁ + F₂' },
             {
               text: `ΣF = ${m1Int} + ${m2Int} = ${mSInt} N`,
@@ -919,7 +924,7 @@ export function renderForceSimOverlay(params: ForceOverlayRenderParams): void {
           );
         } else if (isCollinear && dot < 0) {
           cLines.push(
-            { text: 'Συγγραμμικές Αντίρροπες (θ = 180°):' },
+            { text: tc('Συγγραμμικές Αντίρροπες (θ = 180°):', 'Collinear Opposite (θ = 180°):') },
             { text: 'ΣF = |F₁ - F₂|' },
             {
               text: `ΣF = |${m1Int} - ${m2Int}| = ${mSInt} N`,
@@ -930,8 +935,8 @@ export function renderForceSimOverlay(params: ForceOverlayRenderParams): void {
         } else if (Math.abs(dot) < 0.08) {
           const sqSum = m1Int * m1Int + m2Int * m2Int;
           cLines.push(
-            { text: 'Κάθετες Δυνάμεις (θ = 90°):' },
-            { text: 'ΣF² = F₁² + F₂²  (Πυθαγόρειο)' },
+            { text: tc('Κάθετες Δυνάμεις (θ = 90°):', 'Perpendicular Forces (θ = 90°):') },
+            { text: tc('ΣF² = F₁² + F₂²  (Πυθαγόρειο)', 'ΣF² = F₁² + F₂²  (Pythagorean)') },
             { text: `ΣF = √(${m1Int}² + ${m2Int}²) = √${sqSum}` },
             {
               text: `ΣF = ${mSInt} N`,
@@ -941,8 +946,13 @@ export function renderForceSimOverlay(params: ForceOverlayRenderParams): void {
           );
         } else {
           cLines.push(
-            { text: `Γωνία θ = ${deg}°:` },
-            { text: 'ΣF = √(F₁² + F₂² + 2·F₁·F₂·συνθ)' },
+            { text: tc(`Γωνία θ = ${deg}°:`, `Angle θ = ${deg}°:`) },
+            {
+              text: tc(
+                'ΣF = √(F₁² + F₂² + 2·F₁·F₂·συνθ)',
+                'ΣF = √(F₁² + F₂² + 2·F₁·F₂·cosθ)'
+              ),
+            },
             {
               text: `ΣF = ${mSInt} N`,
               bold: true,
@@ -953,7 +963,7 @@ export function renderForceSimOverlay(params: ForceOverlayRenderParams): void {
         drawCalcCard(
           Math.min(w - 255, Math.max(ox, p1x, p2x, tx) + 34),
           Math.max(24, Math.min(oy, p1y, p2y, ty) - 20),
-          '➕ Υπολογισμός Συνισταμένης',
+          tc('➕ Υπολογισμός Συνισταμένης', '➕ Resultant Calculation'),
           cLines,
           '#8e44ad'
         );
@@ -1102,7 +1112,7 @@ export function renderForceSimOverlay(params: ForceOverlayRenderParams): void {
             '#dc3545',
             3.2,
             getStepProg(4),
-            showNums ? `Bx = ${Bx_N.toFixed(1)} N` : 'Bx'
+            showNums ? `${tc('Bx', 'Wx')} = ${Bx_N.toFixed(1)} N` : tc('Bx', 'Wx')
           );
         }
         if (fSim.anMode === 'B' && curStep >= 5 && by >= 2) {
@@ -1127,7 +1137,7 @@ export function renderForceSimOverlay(params: ForceOverlayRenderParams): void {
             '#dc3545',
             3.2,
             getStepProg(6),
-            showNums ? `By = ${By_N.toFixed(1)} N` : 'By'
+            showNums ? `${tc('By', 'Wy')} = ${By_N.toFixed(1)} N` : tc('By', 'Wy')
           );
         }
 
@@ -1140,7 +1150,7 @@ export function renderForceSimOverlay(params: ForceOverlayRenderParams): void {
             '#dc3545',
             3.6,
             1,
-            showNums ? `B = ${B_N} N` : 'B'
+            showNums ? `${tc('B', 'W')} = ${B_N} N` : tc('B', 'W')
           );
           if (N_mag >= 2) {
             drawSimVector(
@@ -1157,24 +1167,31 @@ export function renderForceSimOverlay(params: ForceOverlayRenderParams): void {
         }
 
         if (fSim.showCalc) {
+          const wSym = tc('B', 'W');
           drawCalcCard(
             Math.min(w - 255, pPeak.x + 28),
             Math.max(24, pPeak.y - 10),
-            `⛰️ Κεκλιμένο (θ = ${deg}°)`,
+            tc(`⛰️ Κεκλιμένο (θ = ${deg}°)`, `⛰️ Inclined Plane (θ = ${deg}°)`),
             [
-              { text: `Βάρος: B = ${B_N.toFixed(1)} N`, bold: true },
               {
-                text: `Bx = B·ημ(${deg}°) = ${Bx_N.toFixed(2)} N`,
+                text: tc(`Βάρος: B = ${B_N.toFixed(1)} N`, `Weight: W = ${B_N.toFixed(1)} N`),
+                bold: true,
+              },
+              {
+                text: `${wSym}x = ${wSym}·${tc('ημ', 'sin')}(${deg}°) = ${Bx_N.toFixed(2)} N`,
                 bold: true,
                 color: '#dc3545',
               },
               {
-                text: `By = B·συν(${deg}°) = ${By_N.toFixed(2)} N`,
+                text: `${wSym}y = ${wSym}·${tc('συν', 'cos')}(${deg}°) = ${By_N.toFixed(2)} N`,
                 bold: true,
                 color: '#dc3545',
               },
               {
-                text: `Κάθετη Αντίδραση: N = By = ${By_N.toFixed(2)} N`,
+                text: tc(
+                  `Κάθετη Αντίδραση: N = By = ${By_N.toFixed(2)} N`,
+                  `Normal Force: N = Wy = ${By_N.toFixed(2)} N`
+                ),
                 bold: true,
                 color: '#0d6efd',
               },
@@ -1238,7 +1255,7 @@ export function renderForceSimOverlay(params: ForceOverlayRenderParams): void {
       ctx.restore();
 
       drawHaloLabel(
-        isDraggingBob && Math.abs(ang) < 0.02 ? '🔒 Θ.Ι.' : 'Θ.Ι.',
+        isDraggingBob && Math.abs(ang) < 0.02 ? tc('🔒 Θ.Ι.', '🔒 Eq.') : tc('Θ.Ι.', 'Eq.'),
         PX,
         PY + L + 28,
         isDraggingBob && Math.abs(ang) < 0.02 ? '#0066ff' : '#64748b',
@@ -1548,7 +1565,7 @@ export function renderForceSimOverlay(params: ForceOverlayRenderParams): void {
             '#dc3545',
             3.2,
             getStepProg(4),
-            showNums ? `Bx = ${(B_N * Math.abs(s)).toFixed(1)} N` : 'Bx'
+            showNums ? `${tc('Bx', 'Wx')} = ${(B_N * Math.abs(s)).toFixed(1)} N` : tc('Bx', 'Wx')
           );
         }
         if (curStep >= 5) {
@@ -1573,7 +1590,7 @@ export function renderForceSimOverlay(params: ForceOverlayRenderParams): void {
             '#dc3545',
             3.2,
             getStepProg(6),
-            showNums ? `By = ${(B_N * c).toFixed(1)} N` : 'By'
+            showNums ? `${tc('By', 'Wy')} = ${(B_N * c).toFixed(1)} N` : tc('By', 'Wy')
           );
         }
       }
@@ -1587,7 +1604,7 @@ export function renderForceSimOverlay(params: ForceOverlayRenderParams): void {
           '#dc3545',
           3.6,
           1,
-          showNums ? `B = ${B_N} N` : 'B'
+          showNums ? `${tc('B', 'W')} = ${B_N} N` : tc('B', 'W')
         );
         const tTipX = bx + tm_vis * Math.cos(ta);
         const tTipY = by + tm_vis * Math.sin(ta);

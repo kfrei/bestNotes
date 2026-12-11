@@ -1444,21 +1444,30 @@ export function createPointerDownSimulations(ctx: createCanvasPointerDownHandler
           activePointerTypeRef.current = null;
           return true;
         }
-        // When writing with pen/highlighter, only hit the left 54px vertical axis (and only if Spring Sim panel is active)
-        // so writing annotations inside a diagram is never blocked. With Lasso/Hand/other tools, the full diagram is draggable!
-        const effectiveHitW = isPenLikeTool
-          ? isSpringPanelOrLivePdf
-            ? Math.min(54, gb.width)
-            : 0
-          : gb.width;
-        if (
-          effectiveHitW > 0 &&
+        // When writing with pen/highlighter, hit either the left 56px vertical axis OR the horizontal axis band
+        // (and only if Spring Sim panel is active) so writing annotations inside a diagram is never blocked.
+        // With Lasso/Hand/other tools, the full diagram is draggable!
+        const inFullGraphBox =
           pt.x >= gb.x &&
-          pt.x <= gb.x + effectiveHitW &&
+          pt.x <= gb.x + gb.width &&
           pt.y >= gb.y &&
-          pt.y <= gb.y + gb.height
-        ) {
-          if (gb.key === 'hooke' && activeTool !== 'lasso') {
+          pt.y <= gb.y + gb.height;
+        const hitSpringVertAxis = pt.x <= gb.x + Math.min(56, gb.width);
+        const horizAxisRefY =
+          gb.key === 'ku' || gb.key === 'hooke'
+            ? gb.y + gb.height - 20
+            : gb.origY ?? gb.y + gb.height / 2;
+        const hitSpringHorizAxis = Math.abs(pt.y - horizAxisRefY) <= 20;
+        const canDragSpringGraph =
+          inFullGraphBox &&
+          (!isPenLikeTool ||
+            (isSpringPanelOrLivePdf && (hitSpringVertAxis || hitSpringHorizAxis)));
+        if (canDragSpringGraph) {
+          if (
+            gb.key === 'hooke' &&
+            activeTool !== 'lasso' &&
+            !(isSpringPanelOrLivePdf && (hitSpringVertAxis || hitSpringHorizAxis))
+          ) {
             continue;
           }
           const curSelectedKeys: ('xt' | 'vt' | 'at' | 'ku' | 'hooke')[] = Array.isArray(selectedSpringGraphKeys)
@@ -1660,17 +1669,18 @@ export function createPointerDownSimulations(ctx: createCanvasPointerDownHandler
 
       for (let gIdx = grHit.graphBoxes.length - 1; gIdx >= 0; gIdx--) {
         const gb = grHit.graphBoxes[gIdx];
-        const effectiveHitW = isPenLikeTool
-          ? isGravityPanelActive
-            ? Math.min(54, gb.width)
-            : 0
-          : gb.width;
-        if (
-          effectiveHitW > 0 &&
+        const inGravBox =
           pt.x >= gb.x &&
-          pt.x <= gb.x + effectiveHitW &&
+          pt.x <= gb.x + gb.width &&
           pt.y >= gb.y &&
-          pt.y <= gb.y + gb.height
+          pt.y <= gb.y + gb.height;
+        const hitGravVertAxis = pt.x <= gb.x + Math.min(56, gb.width);
+        const gravHorizY =
+          gb.key === 'ku' ? gb.y + gb.height - 20 : gb.origY ?? gb.y + gb.height / 2;
+        const hitGravHorizAxis = Math.abs(pt.y - gravHorizY) <= 20;
+        if (
+          inGravBox &&
+          (!isPenLikeTool || (isGravityPanelActive && (hitGravVertAxis || hitGravHorizAxis)))
         ) {
           const curSel: GravityGraphKey[] = Array.isArray(selectedGravityGraphKeys)
             ? selectedGravityGraphKeys

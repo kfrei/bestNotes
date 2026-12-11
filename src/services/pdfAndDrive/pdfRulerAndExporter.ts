@@ -8,6 +8,7 @@ import {
   isDarkPaperColor,
 } from '../../types/note';
 import { ensurePdfPageDataUrl } from '../../utils/pdfAndImageImporter';
+import { tc } from '../../i18n/canvasLocale';
 import {
   buildLivePdfShareUrl,
   isNotebookPublishedAsLivePdf,
@@ -409,8 +410,8 @@ function drawLivePdfBadgeForPdf(
   logicalW: number
 ): { x: number; y: number; w: number; h: number } {
   ctx.save();
-  const titleText = 'Ζωντανή Προσομοίωση';
-  const subText = 'Πάτησε για εκκίνηση';
+  const titleText = tc('Ζωντανή Προσομοίωση', 'Live Simulation');
+  const subText = tc('Πάτησε για εκκίνηση', 'Tap to launch');
   ctx.font = '800 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
   const titleW = ctx.measureText(titleText).width;
   ctx.font = '600 9.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';

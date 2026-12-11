@@ -126,23 +126,69 @@ export function persistHeatSimLive(sim: HeatSimConfig): void {
   }
 }
 
+function sanitizeHeatGraphBounds(
+  g: HeatGraphConfig,
+  pageW = 794,
+  pageH = 1123,
+  anchor?: HeatObject | null,
+  alignToAnchor = false
+): HeatGraphConfig {
+  const gw = g.width || 290;
+  const gh = g.height || 200;
+  let nextX = Number.isFinite(g.x) ? g.x : 220;
+  let nextY = Number.isFinite(g.y) ? g.y : 120;
+
+  if (alignToAnchor && !g.customMoved && anchor) {
+    const rightX = anchor.x + anchor.width + 44;
+    const leftX = anchor.x - gw - 36;
+    if (rightX + gw <= pageW - 14) {
+      nextX = rightX;
+    } else if (leftX >= 14) {
+      nextX = leftX;
+    } else {
+      nextX = Math.max(14, pageW - gw - 16);
+    }
+    nextY = Math.max(28, Math.min(pageH - gh - 20, anchor.y - 16));
+  }
+
+  // Always prevent the header ('✕', title) or axes from spawning/loading clipped off the page!
+  nextX = Math.max(12, Math.min(Math.max(12, pageW - Math.min(gw, 180)), nextX));
+  nextY = Math.max(24, Math.min(Math.max(24, pageH - Math.min(gh, 110)), nextY));
+
+  return {
+    ...g,
+    x: nextX,
+    y: nextY,
+    width: gw,
+    height: gh,
+  };
+}
+
 export function restoreHeatSimFromStorage(simFromPage: HeatSimConfig): HeatSimConfig {
   try {
     const rawBackup = localStorage.getItem(`${HEAT_SIM_BY_ID_PREFIX}${simFromPage.id}`);
     if (rawBackup) {
       const parsed: HeatSimConfig = JSON.parse(rawBackup);
       if (parsed && parsed.id === simFromPage.id && Array.isArray(parsed.objects) && parsed.objects.length > 0) {
+        const safeGraph = sanitizeHeatGraphBounds(parsed.graph || simFromPage.graph);
+        const safeGraphs = parsed.graphs?.map((g) => sanitizeHeatGraphBounds(g));
         return {
           ...parsed,
           id: simFromPage.id,
           isRunning: false,
+          graph: safeGraph,
+          graphs: safeGraphs,
         };
       }
     }
   } catch {
     // ignore
   }
-  return simFromPage;
+  return {
+    ...simFromPage,
+    graph: sanitizeHeatGraphBounds(simFromPage.graph),
+    graphs: simFromPage.graphs?.map((g) => sanitizeHeatGraphBounds(g)),
+  };
 }
 
 function cloneHeatSimFast(src: HeatSimConfig, forcePaused = false): HeatSimConfig {
@@ -210,10 +256,18 @@ export function useHeatSimulation(
     };
   }, []);
 
+  const pageLogicalDims = useMemo(() => {
+    const isLandscape = activePage?.orientation === 'landscape';
+    return { w: isLandscape ? 1123 : 794, h: isLandscape ? 794 : 1123 };
+  }, [activePage?.orientation]);
+  const pageLogicalDimsRef = useRef(pageLogicalDims);
+  pageLogicalDimsRef.current = pageLogicalDims;
+
   // Keep liveSimRef synced when activeHeatSim changes from page or user actions (including Undo / Redo)
   // Zero synchronous JSON.stringify / localStorage writes on page scroll!
   useEffect(() => {
     if (activeHeatSim) {
+      const { w: pw, h: ph } = pageLogicalDimsRef.current;
       if (!liveSimRef.current || liveSimRef.current.id !== activeHeatSim.id) {
         const cloned: HeatSimConfig = {
           ...activeHeatSim,
@@ -225,8 +279,10 @@ export function useHeatSimulation(
             thermometerState: o.thermometerState ? { ...o.thermometerState } : undefined,
             tripodState: o.tripodState ? { ...o.tripodState } : undefined,
           })),
-          graph: { ...activeHeatSim.graph },
-          graphs: activeHeatSim.graphs ? activeHeatSim.graphs.map((g) => ({ ...g })) : undefined,
+          graph: sanitizeHeatGraphBounds({ ...activeHeatSim.graph }, pw, ph),
+          graphs: activeHeatSim.graphs
+            ? activeHeatSim.graphs.map((g) => sanitizeHeatGraphBounds({ ...g }, pw, ph))
+            : undefined,
           history: (activeHeatSim.history || []).slice(),
         };
         liveSimRef.current = cloned;
@@ -236,8 +292,10 @@ export function useHeatSimulation(
       } else {
         liveSimRef.current.name = activeHeatSim.name;
         liveSimRef.current.isRunning = activeHeatSim.isRunning;
-        liveSimRef.current.graph = activeHeatSim.graph;
-        liveSimRef.current.graphs = activeHeatSim.graphs;
+        liveSimRef.current.graph = sanitizeHeatGraphBounds(activeHeatSim.graph, pw, ph);
+        liveSimRef.current.graphs = activeHeatSim.graphs
+          ? activeHeatSim.graphs.map((g) => sanitizeHeatGraphBounds(g, pw, ph))
+          : undefined;
         liveSimRef.current.selectedObjectId = activeHeatSim.selectedObjectId;
         liveSimRef.current.selectedObjectIds = activeHeatSim.selectedObjectIds;
         liveSimRef.current.ambientTemperature = activeHeatSim.ambientTemperature;
@@ -676,15 +734,23 @@ export function useHeatSimulation(
   const toggleGraph = useCallback(() => {
     updateActiveHeatSim((prev: HeatSimConfig) => {
       const cur = liveSimRef.current || prev;
+      const { w: pw, h: ph } = pageLogicalDimsRef.current;
+      const anchor =
+        cur.objects.find(
+          (o) => o.type === 'beaker' || o.type === 'wide-basin' || o.type === 'flask'
+        ) || cur.objects[0] || null;
       const allGraphs = cur.graphs && cur.graphs.length > 0 ? [...cur.graphs] : [{ ...cur.graph }];
       const nextVisible = !cur.graph.visible;
-      allGraphs[0].visible = nextVisible;
+      allGraphs[0] = sanitizeHeatGraphBounds(
+        { ...allGraphs[0], visible: nextVisible },
+        pw,
+        ph,
+        anchor,
+        nextVisible
+      );
       const next = {
         ...cur,
-        graph: {
-          ...cur.graph,
-          visible: nextVisible,
-        },
+        graph: { ...allGraphs[0] },
         graphs: allGraphs,
       };
       liveSimRef.current = next;
@@ -735,8 +801,18 @@ export function useHeatSimulation(
         }
 
         // No open graph: open primary graph and bind to targetContainer
-        allGraphs[0].visible = true;
-        allGraphs[0].boundContainerIds = [targetContainer.id];
+        const { w: pw, h: ph } = pageLogicalDimsRef.current;
+        allGraphs[0] = sanitizeHeatGraphBounds(
+          {
+            ...allGraphs[0],
+            visible: true,
+            boundContainerIds: [targetContainer.id],
+          },
+          pw,
+          ph,
+          targetContainer,
+          true
+        );
         const next = {
           ...cur,
           graph: { ...allGraphs[0] },
@@ -768,17 +844,24 @@ export function useHeatSimulation(
           }
           existing.visible = true;
         } else {
-          // Create new graph window offset by 35px
-          const newGraph: HeatGraphConfig = {
-            id: `graph-${Date.now()}`,
-            visible: true,
-            x: Math.min(window.innerWidth - 380, existing.x + 35),
-            y: Math.min(window.innerHeight - 260, existing.y + 35),
-            width: existing.width || 340,
-            height: existing.height || 220,
-            customMoved: true,
-            boundContainerIds: [target.id],
-          };
+          // Create new graph window offset by 35px within logical page bounds
+          const { w: pw, h: ph } = pageLogicalDimsRef.current;
+          const gw = existing.width || 340;
+          const gh = existing.height || 220;
+          const newGraph: HeatGraphConfig = sanitizeHeatGraphBounds(
+            {
+              id: `graph-${Date.now()}`,
+              visible: true,
+              x: Math.min(pw - gw - 16, existing.x + 35),
+              y: Math.min(ph - gh - 20, existing.y + 35),
+              width: gw,
+              height: gh,
+              customMoved: true,
+              boundContainerIds: [target.id],
+            },
+            pw,
+            ph
+          );
           allGraphs.push(newGraph);
         }
 
@@ -1216,9 +1299,8 @@ export function useHeatSimulation(
           return true;
         }
 
-        // B. Resize handle at bottom-right
+        // B. Resize handle at bottom-right (works with any tool except Eraser/Laser)
         if (
-          !isInkTool &&
           lx >= g.x + g.width - 24 &&
           lx <= g.x + g.width + 4 &&
           ly >= g.y + g.height - 24 &&
@@ -1239,9 +1321,16 @@ export function useHeatSimulation(
           return true;
         }
 
-        // C. Inside Graph Card: Header drag or card click absorption (only when not drawing ink!)
-        if (!isInkTool && lx >= g.x && lx <= g.x + g.width && ly >= g.y && ly <= g.y + g.height) {
-          if (ly <= g.y + 36) {
+        // C. Inside Graph Card:
+        // - With Lasso / Hand / non-ink tools: clicking anywhere inside the card drags the graph!
+        // - With Pen / Highlighter: clicking on the Header, the Vertical θ-axis, or the Horizontal t-axis drags the graph,
+        //   while the inner white plot area remains free for drawing ink annotations if desired.
+        if (lx >= g.x && lx <= g.x + g.width && ly >= g.y && ly <= g.y + g.height) {
+          const hitHeaderOrBorder =
+            ly <= g.y + 52 || lx >= g.x + g.width - 18;
+          const hitVerticalTempAxis = lx <= g.x + 64;
+          const hitHorizontalTimeAxis = ly >= g.y + g.height - 44;
+          if (!isInkTool || hitHeaderOrBorder || hitVerticalTempAxis || hitHorizontalTimeAxis) {
             dragRef.current = {
               objectId: g.id || 'graph',
               targetGraph: g,
@@ -1251,9 +1340,8 @@ export function useHeatSimulation(
               origObjX: g.x,
               origObjY: g.y,
             };
+            return true;
           }
-          // Return true so clicking inside the graph does NOT deselect objects or draw lines
-          return true;
         }
       }
 
@@ -1555,8 +1643,9 @@ export function useHeatSimulation(
             liveSimRef.current.graph.customMoved = true;
           }
         } else {
-          const nextX = (drag.origObjX ?? 0) + dx;
-          const nextY = (drag.origObjY ?? 0) + dy;
+          const { w: pw, h: ph } = pageLogicalDimsRef.current;
+          const nextX = Math.max(8, Math.min(pw - 90, (drag.origObjX ?? 0) + dx));
+          const nextY = Math.max(16, Math.min(ph - 90, (drag.origObjY ?? 0) + dy));
           if (drag.targetGraph) {
             drag.targetGraph.x = nextX;
             drag.targetGraph.y = nextY;

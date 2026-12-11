@@ -1,5 +1,6 @@
 import type { NotePage, SpringSimConfig, StrokeObject } from "../../../types/note";
 import { getEffectivePaperColor, isDarkPaperColor } from "../../../types/note";
+import { isCanvasGreek, tc } from "../../../i18n/canvasLocale";
 
 let hookeRowPulseTarget: { weightsCount: number; startMs: number } | null = null;
 const HOOKE_PULSE_DURATION_MS = 2400;
@@ -711,7 +712,7 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
               forceLineX,
               curMassCy - fElUpward,
               '#e11d48',
-              'Fελ',
+              tc('Fελ', 'Fs'),
               'left'
             );
             drawPhysicsArrow(
@@ -740,7 +741,7 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
                 forceLineX,
                 curMassCy - fElUpward,
                 '#e11d48',
-                'Fελ',
+                tc('Fελ', 'Fs'),
                 bothDownwards ? 'left' : 'right'
               );
             }
@@ -1417,9 +1418,9 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
           ctx.fillStyle = isDarkGrid ? '#e2e8f0' : '#1e293b';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText('Βάρη', colX[0], hdrY + headerH / 2);
+          ctx.fillText(tc('Βάρη', 'Loads'), colX[0], hdrY + headerH / 2);
           ctx.fillText('m (kg)', colX[1], hdrY + headerH / 2);
-          ctx.fillText('W=Fελ(N)', colX[2], hdrY + headerH / 2);
+          ctx.fillText(tc('W=Fελ(N)', 'W=Fs(N)'), colX[2], hdrY + headerH / 2);
           ctx.fillText('Δl (cm)', colX[3], hdrY + headerH / 2);
 
           // Small hollow/filled dot icon in the 5th column header
@@ -1440,7 +1441,10 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText(
-              'Βάλε δείκτη (βελονάκι) σε ελατήριο δίπλα στον χάρακα',
+              tc(
+                'Βάλε δείκτη (βελονάκι) σε ελατήριο δίπλα στον χάρακα',
+                'Place pointer arrow on a spring next to the ruler'
+              ),
               tblX + tblW / 2,
               rowsStartY + rowH / 2
             );
@@ -1486,13 +1490,12 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
                 : isDarkGrid
                 ? '#f1f5f9'
                 : '#334155';
+              const fmtDec = (s: string) => (isCanvasGreek() ? s.replace('.', ',') : s);
               const massKgStr =
-                r.forceN === 0
-                  ? '0'
-                  : (r.forceN / 10).toFixed(1).replace('.', ',');
-              const forceStr = Number(r.forceN.toFixed(1)).toString().replace('.', ',');
+                r.forceN === 0 ? '0' : fmtDec((r.forceN / 10).toFixed(1));
+              const forceStr = fmtDec(Number(r.forceN.toFixed(1)).toString());
               const deltaLCm = Number((r.deltaLMm / 10).toFixed(1));
-              const deltaLCmStr = deltaLCm.toString().replace('.', ',');
+              const deltaLCmStr = fmtDec(deltaLCm.toString());
               ctx.fillText(String(r.weightsCount), colX[0], ry + rowH / 2 + 1);
               ctx.fillText(massKgStr, colX[1], ry + rowH / 2 + 1);
               ctx.fillText(forceStr, colX[2], ry + rowH / 2 + 1);
@@ -1642,10 +1645,10 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
           ctx.font = `italic bold ${titleFontPx}px Georgia, "Times New Roman", serif`;
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
-          ctx.fillText('Fελ (N)', axisLeftX + 7, axisTopY + 4);
+          ctx.fillText(tc('Fελ (N)', 'Fs (N)'), axisLeftX + 7, axisTopY + 4);
           ctx.textAlign = 'right';
           ctx.fillText(
-            signDir < 0 ? 'Δl συσπ. (cm)' : 'Δl (cm)',
+            signDir < 0 ? tc('Δl συσπ. (cm)', 'Δl comp. (cm)') : 'Δl (cm)',
             axisRightX - 2,
             axisBotY - Math.max(10, Math.round(13 * uiScale))
           );
@@ -1710,7 +1713,7 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
             : '#334155';
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
-          ctx.fillText('Γραμμή', cbSqX + cbSize + 4, cbBoxY + cbBoxH / 2 + 0.5);
+          ctx.fillText(tc('Γραμμή', 'Fit Line'), cbSqX + cbSize + 4, cbBoxY + cbBoxH / 2 + 0.5);
           ctx.restore();
 
           hookeDiagramLineCheckboxHit = {

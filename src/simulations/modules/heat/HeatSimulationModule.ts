@@ -70,8 +70,8 @@ export function createDefaultHeatSim(originX: number = 240, originY: number = 32
     elapsedSec: 0,
     graph: {
       visible: false,
-      x: originX + 180,
-      y: originY - 120,
+      x: Math.max(20, Math.min(480, originX + 180)),
+      y: Math.max(24, originY - 40),
       width: 290,
       height: 200,
     },

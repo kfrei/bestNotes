@@ -9,6 +9,7 @@ import {
   getEffectivePaperColor,
   isDarkPaperColor,
 } from '../../types/note';
+import { tc } from '../../i18n/canvasLocale';
 import {
   computeResistorOrSpringPoints,
   distance,
@@ -1236,9 +1237,9 @@ export function drawPageSimulationsSnapshotForPdf(
       ctx.fillStyle = isDarkGrid ? '#e2e8f0' : '#1e293b';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('Βάρη', colX[0], hdrY + headerH / 2);
+      ctx.fillText(tc('Βάρη', 'Loads'), colX[0], hdrY + headerH / 2);
       ctx.fillText('m (kg)', colX[1], hdrY + headerH / 2);
-      ctx.fillText('W=Fελ(N)', colX[2], hdrY + headerH / 2);
+      ctx.fillText(tc('W=Fελ(N)', 'W=Fs(N)'), colX[2], hdrY + headerH / 2);
       ctx.fillText('Δl (cm)', colX[3], hdrY + headerH / 2);
 
       ctx.beginPath();
@@ -1251,7 +1252,10 @@ export function drawPageSimulationsSnapshotForPdf(
         ctx.font = `italic ${Math.max(8, Math.round(9.2 * uiScale))}px system-ui, -apple-system, sans-serif`;
         ctx.fillStyle = isDarkGrid ? '#94a3b8' : '#64748b';
         ctx.fillText(
-          'Βάλε δείκτη (βελονάκι) σε ελατήριο δίπλα στον χάρακα',
+          tc(
+            'Βάλε δείκτη (βελονάκι) σε ελατήριο δίπλα στον χάρακα',
+            'Place pointer arrow on a spring next to the ruler'
+          ),
           tblX + tblW / 2,
           rowsStartY + rowH / 2
         );
@@ -1394,7 +1398,7 @@ export function drawPageSimulationsSnapshotForPdf(
       ctx.fillStyle = isLineDrawn ? '#15803d' : isDarkGrid ? '#e2e8f0' : '#334155';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText('Γραμμή', cbSqX + cbSize + 4, cbBoxY + cbBoxH / 2 + 0.5);
+      ctx.fillText(tc('Γραμμή', 'Fit Line'), cbSqX + cbSize + 4, cbBoxY + cbBoxH / 2 + 0.5);
       ctx.restore();
 
       const plottedRows = recordedRows.filter((r) => r.plotted);
@@ -1650,7 +1654,7 @@ export function drawPageSimulationsSnapshotForPdf(
         ctx.restore();
 
         drawHaloLabel(
-          'Θ.Ι.',
+          tc('Θ.Ι.', 'Eq.'),
           PX,
           PY + L + 28,
           '#64748b',

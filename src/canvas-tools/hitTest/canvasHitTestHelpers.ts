@@ -1243,8 +1243,13 @@ export function createIsClientPointOnSelectableOrLasso(fnCtx: createIsClientPoin
       // Allow 1-finger touch on interactive Heat Simulation objects ONLY when Sim panel is open on Heat (or Live PDF mode)
       const curHeatSim = (heatSim as any).getLiveSim ? (heatSim as any).getLiveSim() : heatSim.activeHeatSim;
       if (curHeatSim && ptX > -90000 && ((showSimulationPanel && simActiveCategory === 'heat') || isLivePdfMode)) {
-        if (curHeatSim.graph?.visible) {
-          const g = curHeatSim.graph;
+        const visibleHeatGraphs =
+          curHeatSim.graphs && curHeatSim.graphs.length > 0
+            ? curHeatSim.graphs.filter((g: any) => g?.visible)
+            : curHeatSim.graph?.visible
+            ? [curHeatSim.graph]
+            : [];
+        for (const g of visibleHeatGraphs) {
           if (ptX >= g.x - 8 && ptX <= g.x + g.width + 8 && ptY >= g.y - 8 && ptY <= g.y + g.height + 8) {
             return true;
           }

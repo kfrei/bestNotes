@@ -1,6 +1,7 @@
 import type React from "react";
 import { NotePage, StrokeObject, TextObject, getPageLogicalHeight, getPageLogicalWidth } from "../../types/note";
 import { distance, getCubicSegmentControlPoints } from "../../utils/geometryAndAlgorithms";
+import { tc } from "../../i18n/canvasLocale";
 
 export interface createFindNearestStrokeEndpointCtx {
 
@@ -1362,8 +1363,8 @@ export function createDrawOneToOneSnapOverlay(fnCtx: createDrawOneToOneSnapOverl
     const label = isCompactShape
       ? '1:1'
       : kind === 'circle'
-      ? '◯ Κύκλος (1:1)'
-      : '□ Τετράγωνο (1:1)';
+      ? tc('◯ Κύκλος (1:1)', '◯ Circle (1:1)')
+      : tc('□ Τετράγωνο (1:1)', '□ Square (1:1)');
     const tw = aCtx.measureText(label).width;
     const padX = isCompactShape ? 6 : 8;
     const pillH = isCompactShape ? 17 : 20;

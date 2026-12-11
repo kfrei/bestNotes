@@ -6,6 +6,7 @@ import {
   getTutorialVideoLocale,
   LOCALE_STORAGE_KEY,
 } from './types';
+import { registerCanvasDictTranslator, syncCanvasLocale } from './canvasLocale';
 
 export interface LocaleDictionaryModule {
   dict: Readonly<Record<string, string>>;
@@ -110,6 +111,8 @@ export function translateUiString(
 
   return elText;
 }
+
+registerCanvasDictTranslator((elText, loc) => translateUiString(elText, loc));
 
 // WeakMaps store original Greek text/attributes AND the last string written by i18n,
 // so whenever React dynamically updates a node (e.g. 'Επισκέπτης' -> 'Πλάνο ULTRA'),
@@ -293,6 +296,9 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
     void ensureLocaleLoaded(locale).then((mod) => {
       if (!cancelled) {
         setActiveMod(mod);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('eb-locale-change', { detail: { locale } }));
+        }
       }
     });
     return () => {
@@ -301,6 +307,7 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [locale]);
 
   useEffect(() => {
+    syncCanvasLocale(locale);
     if (typeof document === 'undefined') return;
     document.documentElement.lang = locale;
     document.title =

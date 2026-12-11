@@ -22,6 +22,7 @@ import {
   getTimeAxisConfig,
   type ContainerCurveMeta,
 } from './heatRendererHelpers';
+import { tc } from '../../../i18n/canvasLocale';
 
 export function renderThermalGraph(
   ctx: CanvasRenderingContext2D,
@@ -68,11 +69,15 @@ export function renderThermalGraph(
   ctx.stroke();
   ctx.restore();
 
-  // Header Title - Clean Greek θ - t title
+  // Header Title
   ctx.font = 'bold 11px system-ui, sans-serif';
   ctx.fillStyle = isDark ? '#f8fafc' : '#234978';
   ctx.textAlign = 'left';
-  ctx.fillText('Διάγραμμα Θερμοκρασίας - Χρόνου (θ - t)', gx + 16, gy + 19);
+  ctx.fillText(
+    tc('Διάγραμμα Θερμοκρασίας - Χρόνου (θ - t)', 'Temperature – Time Graph (θ – t)'),
+    gx + 16,
+    gy + 19
+  );
 
   // Plot Area with ample margin so title and axes never collide!
   const plotX = gx + 46;
@@ -241,7 +246,11 @@ export function renderThermalGraph(
     ctx.fillStyle = isDark ? 'rgba(148, 163, 184, 0.48)' : 'rgba(100, 116, 139, 0.48)';
     ctx.font = '500 8px system-ui, sans-serif';
     ctx.textAlign = 'right';
-    ctx.fillText(`θπεριβάλλοντος = ${ambient.toFixed(1)}°C`, plotX + plotW - 4, eqY + 10);
+    ctx.fillText(
+      tc(`θπεριβάλλοντος = ${ambient.toFixed(1)}°C`, `θambient = ${ambient.toFixed(1)}°C`),
+      plotX + plotW - 4,
+      eqY + 10
+    );
     ctx.restore();
 
     let legendX = plotX + 32;
@@ -273,7 +282,11 @@ export function renderThermalGraph(
       const color = meta?.color ?? (idx === 0 ? '#1e293b' : '#7c3aed');
       const liquidType = container?.containerState?.liquidType ?? meta?.liquidType ?? 'water';
       const liquidLabel =
-        liquidType === 'oil' ? 'Λάδι' : liquidType === 'milk' ? 'Γάλα' : 'Νερό';
+        liquidType === 'oil'
+          ? tc('Λάδι', 'Oil')
+          : liquidType === 'milk'
+          ? tc('Γάλα', 'Milk')
+          : tc('Νερό', 'Water');
       const currentTemp = container?.containerState?.temperature ?? 20;
 
       // Draw Curve Line (decimated to <= 150 points for O(1) rendering speed on long 15+ min runs)

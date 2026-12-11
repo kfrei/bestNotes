@@ -8,6 +8,7 @@ import {
   inferReactionFromCanvasAtoms,
   validateAndCorrectChemicalEquation,
 } from "../../../utils/periodicTableData";
+import { tc, tCanvasDict } from "../../../i18n/canvasLocale";
 
 export interface AtomOverlayRenderParams {
   ctx: CanvasRenderingContext2D;
@@ -314,9 +315,13 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
           const aoChipsText = oxModal.items
             .map((it) => `${it.label}: ${it.aoText}${it.detail ? ` (${it.detail})` : ''}`)
             .join('   •   ');
-          const line1Text = `Αριθμοί Οξείδωσης (${oxModal.suggestedPretty}):  ${aoChipsText}   ⇒   ${oxModal.sumEquationText} ✓`;
+          const line1Text = `${tc('Αριθμοί Οξείδωσης', 'Oxidation States')} (${oxModal.suggestedPretty}):  ${aoChipsText}   ⇒   ${oxModal.sumEquationText} ✓`;
+          const compNameLoc = tCanvasDict(oxModal.compoundNameEl);
           const line2Text = oxModal.hadInitialError
-            ? `⚠️ Αρχική ένωση: ${oxModal.initialWrongPretty || oxModal.inputPretty} (Λάθος Α.Ο.)   ➔   ✅ Προτεινόμενη Ένωση: ${oxModal.suggestedPretty} (${oxModal.compoundNameEl})`
+            ? tc(
+                `⚠️ Αρχική ένωση: ${oxModal.initialWrongPretty || oxModal.inputPretty} (Λάθος Α.Ο.)   ➔   ✅ Προτεινόμενη Ένωση: ${oxModal.suggestedPretty} (${oxModal.compoundNameEl})`,
+                `⚠️ Initial: ${oxModal.initialWrongPretty || oxModal.inputPretty} (Invalid O.S.)   ➔   ✅ Suggested: ${oxModal.suggestedPretty} (${compNameLoc})`
+              )
             : '';
           const alts = oxModal.alternativeCompounds || [];
           const hasAlts = alts.length > 1;
@@ -325,8 +330,9 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
           ctx.font = 'bold 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
           const w1 = ctx.measureText(line1Text).width;
           const w2 = line2Text ? ctx.measureText(line2Text).width : 0;
+          const aoPrefixShort = tc('Α.Ο.', 'O.S.');
           const altRowW = hasAlts
-            ? 130 + alts.reduce((acc, a) => acc + ctx.measureText(`Α.Ο. +${a.posAO} ⇒ ${a.formulaPretty}`).width + 26, 0)
+            ? 130 + alts.reduce((acc, a) => acc + ctx.measureText(`${aoPrefixShort} +${a.posAO} ⇒ ${a.formulaPretty}`).width + 26, 0)
             : 0;
           const modalW = Math.max(scaledCardW, Math.max(w1, w2, altRowW) + 28);
           const numLines = 1 + (line2Text ? 1 : 0) + (hasAlts ? 1 : 0);
@@ -360,7 +366,7 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
 
           if (hasAlts) {
             const altCenterY = my + (line2Text ? 49 : 30);
-            const prefixStr = 'Επιλογή Α.Ο.: ';
+            const prefixStr = tc('Επιλογή Α.Ο.: ', 'Select O.S.: ');
             ctx.font = 'bold 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
             const prefixW = ctx.measureText(prefixStr).width;
             const pillWidths = alts.map(
@@ -405,11 +411,14 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
           }
           ctx.restore();
         } else if (chemVal.hasCorrections && activeCorrForSim) {
-          const corrBannerText = `Διόρθωση: ${
+          const rawReason =
             activeCorrForSim.reason ||
             chemVal.explanationNotes[0] ||
-            'Συμπληρώθηκαν οι σωστοί δείκτες & συντελεστές'
-          }`;
+            tc(
+              'Συμπληρώθηκαν οι σωστοί δείκτες & συντελεστές',
+              'Balanced subscripts & coefficients'
+            );
+          const corrBannerText = `${tc('Διόρθωση', 'Correction')}: ${tCanvasDict(rawReason)}`;
           ctx.save();
           ctx.font = 'bold 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
           const bw = Math.max(scaledCardW, ctx.measureText(corrBannerText).width + 24);
@@ -522,7 +531,10 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
                     action: `click-chem-correction:${
                       sg.reason ||
                       chemVal.explanationNotes[0] ||
-                      'Συμπληρώθηκαν οι σωστοί δείκτες & συντελεστές'
+                      tc(
+                        'Συμπληρώθηκαν οι σωστοί δείκτες & συντελεστές',
+                        'Balanced subscripts & coefficients'
+                      )
                     }`,
                     x1: scaledCardX + (innerX - 1) * rScale,
                     y1: scaledCardY + 10 * rScale,
@@ -547,7 +559,10 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
                   action: `click-chem-correction:${
                     sg.reason ||
                     chemVal.explanationNotes[0] ||
-                    'Συμπληρώθηκαν οι σωστοί δείκτες & συντελεστές'
+                    tc(
+                      'Συμπληρώθηκαν οι σωστοί δείκτες & συντελεστές',
+                      'Balanced subscripts & coefficients'
+                    )
                   }`,
                   x1: scaledCardX + (innerX - 1) * rScale,
                   y1: scaledCardY + 10 * rScale,
@@ -708,7 +723,7 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
         // Όταν υπάρχουν >=2 ορατά 2D άτομα δίπλα-δίπλα στον καμβά, εμφάνισε διακριτικό κουμπί για εμφάνιση της Αντίδρασης!
         drawAtomPillButton(
           aSim.id,
-          '🧪 Αντίδραση (➔)',
+          tc('🧪 Αντίδραση (➔)', '🧪 Reaction (➔)'),
           'toggle-reaction-eq',
           Math.max(16, simCenterX - 75),
           topBarY + 6,
@@ -1072,7 +1087,7 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
         const zStr = String(el.z);
         const symOnlyText = el.symbol;
         const isSingleAtomView = aSim.atoms.length === 1;
-        const nameSuffix = isSingleAtomView ? ` , ${el.nameEl}` : '';
+        const nameSuffix = isSingleAtomView ? ` , ${tCanvasDict(el.nameEl)}` : '';
 
         ctx.save();
         ctx.font = 'bold 9px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
@@ -1363,7 +1378,10 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
             ctx.fillStyle = '#15803d';
             ctx.textAlign = 'center';
             ctx.fillText(
-              `Ετεροπολικός Δεσμός (Μεταφορά ${bond.count} e⁻)`,
+              tc(
+                `Ετεροπολικός Δεσμός (Μεταφορά ${bond.count} e⁻)`,
+                `Ionic Bond (Transfer of ${bond.count} e⁻)`
+              ),
               midX,
               midY
             );
@@ -1472,10 +1490,10 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
           if (allBonds.length === 1 && aSim.showBondLabel) {
             const bondLabel =
               bond.count === 1
-                ? 'Απλός Ομοιοπολικός Δεσμός'
+                ? tc('Απλός Ομοιοπολικός Δεσμός', 'Single Covalent Bond')
                 : bond.count === 2
-                ? 'Διπλός Ομοιοπολικός Δεσμός'
-                : 'Τριπλός Ομοιοπολικός Δεσμός';
+                ? tc('Διπλός Ομοιοπολικός Δεσμός', 'Double Covalent Bond')
+                : tc('Τριπλός Ομοιοπολικός Δεσμός', 'Triple Covalent Bond');
             ctx.save();
             ctx.font = 'bold 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
             ctx.fillStyle = '#0369a1';
@@ -1497,10 +1515,16 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
         const totalSharedPairs = allBonds.reduce((acc, b) => acc + b.count, 0);
         const summaryLabel =
           firstKind === 'ionic'
-            ? `${allBonds.length} Ετεροπολικοί Δεσμοί`
+            ? tc(`${allBonds.length} Ετεροπολικοί Δεσμοί`, `${allBonds.length} Ionic Bonds`)
             : firstCount === 2
-            ? `${allBonds.length} Διπλοί Ομοιοπολικοί Δεσμοί (${totalSharedPairs} κοινά ζεύγη e⁻)`
-            : `${allBonds.length} Απλοί Ομοιοπολικοί Δεσμοί (${totalSharedPairs} κοινά ζεύγη e⁻)`;
+            ? tc(
+                `${allBonds.length} Διπλοί Ομοιοπολικοί Δεσμοί (${totalSharedPairs} κοινά ζεύγη e⁻)`,
+                `${allBonds.length} Double Covalent Bonds (${totalSharedPairs} shared e⁻ pairs)`
+              )
+            : tc(
+                `${allBonds.length} Απλοί Ομοιοπολικοί Δεσμοί (${totalSharedPairs} κοινά ζεύγη e⁻)`,
+                `${allBonds.length} Single Covalent Bonds (${totalSharedPairs} shared e⁻ pairs)`
+              );
         const atomsCenterX = Number.isFinite(minSimX) ? (minSimX + maxSimX) / 2 : simCenterX;
         ctx.save();
         ctx.font = 'bold 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
@@ -1530,7 +1554,11 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
             ctx.font = 'bold 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
             ctx.fillStyle = '#15803d';
             ctx.textAlign = 'center';
-            ctx.fillText('⚡ Άφησε εδώ για Χημικό Δεσμό', cand.x, cand.y - candR - 14);
+            ctx.fillText(
+              tc('⚡ Άφησε εδώ για Χημικό Δεσμό', '⚡ Drop here for Chemical Bond'),
+              cand.x,
+              cand.y - candR - 14
+            );
             ctx.restore();
           }
         }
@@ -1685,13 +1713,13 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
         ctx.fillStyle = '#334155';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(`🧊 ${mol3D.nameEl}`, boxX + 14, boxY + 18);
+        ctx.fillText(`🧊 ${tCanvasDict(mol3D.nameEl)}`, boxX + 14, boxY + 18);
         ctx.restore();
 
         // Toggle Χρωματικού Νέφους Φορτίου δ⁺/δ⁻ (αριστερά) + Κουμπί Κλεισίματος (✕) (πάνω δεξιά)
         drawAtomPillButton(
           aSim.id,
-          showCloud ? '☁️ Νέφος ON' : '☁️ Νέφος OFF',
+          showCloud ? tc('☁️ Νέφος ON', '☁️ Cloud ON') : tc('☁️ Νέφος OFF', '☁️ Cloud OFF'),
           'toggle-charge-cloud',
           boxX + boxW - 158,
           boxY + 8,
@@ -2309,7 +2337,7 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
         ctx.font = 'bold 10px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
         ctx.fillStyle = '#334155';
         ctx.textAlign = 'left';
-        ctx.fillText('Κατανομή Φορτίου:', legX + 8, legY + 16);
+        ctx.fillText(tc('Κατανομή Φορτίου:', 'Charge Distribution:'), legX + 8, legY + 16);
 
         // Κόκκινο δ⁻
         ctx.fillStyle = '#ef4444';
@@ -2318,7 +2346,7 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
         ctx.fill();
         ctx.fillStyle = '#991b1b';
         ctx.font = 'bold 9.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-        ctx.fillText('δ⁻ Πυκνό νέφος e⁻', legX + 24, legY + 34);
+        ctx.fillText(tc('δ⁻ Πυκνό νέφος e⁻', 'δ⁻ Dense e⁻ cloud'), legX + 24, legY + 34);
 
         // Μπλε δ⁺
         ctx.fillStyle = '#0284c7';
@@ -2326,7 +2354,7 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
         ctx.arc(legX + 14, legY + 52, 5, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#075985';
-        ctx.fillText('δ⁺ Έλλειμμα e⁻', legX + 24, legY + 52);
+        ctx.fillText(tc('δ⁺ Έλλειμμα e⁻', 'δ⁺ e⁻ deficit'), legX + 24, legY + 52);
         ctx.restore();
 
         // Κάτω μπάρα: ΜΟΝΟ αν είναι Ισχυρά Πολικό Μόριο / Μη Πολικό Μόριο / Πολικό Μόριο (χωρίς μ, γωνίες ή VSEPR)
@@ -2334,7 +2362,7 @@ export function renderAtomSimOverlay(params: AtomOverlayRenderParams): void {
         ctx.font = 'bold 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
         ctx.fillStyle = '#334155';
         ctx.textAlign = 'center';
-        ctx.fillText(mol3D.polarityLabel, boxX + boxW / 2, boxY + boxH - 14);
+        ctx.fillText(tCanvasDict(mol3D.polarityLabel), boxX + boxW / 2, boxY + boxH - 14);
         ctx.restore();
       }
     }

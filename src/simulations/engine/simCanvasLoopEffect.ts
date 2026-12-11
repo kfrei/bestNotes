@@ -8,6 +8,7 @@ import { renderForceSimOverlay } from "../modules/forces/renderForceOverlay";
 import { isHookeGraphDotPulseActive, renderSpringSimOverlay } from "../modules/springs/renderSpringOverlay";
 import { isHookeMultiSpringPage } from "../../features/livePdf/hookeLivePdfLock";
 import type { AtomSimConfig, NotePage, Notebook } from "../../types/note";
+import { tc } from "../../i18n/canvasLocale";
 
 export interface runSimCanvasLoopEffectCtx {
   activePageLiveForSimRef: React.MutableRefObject<NotePage>;
@@ -1016,7 +1017,7 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
         ctx.font = 'bold 13px system-ui, -apple-system, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('✓ Αποδοχή', pillX + pillW / 2, pillY + pillH / 2 + 0.5);
+        ctx.fillText(tc('✓ Αποδοχή', '✓ Accept'), pillX + pillW / 2, pillY + pillH / 2 + 0.5);
         ctx.restore();
 
         // Red Cancel Pill ("✕ Ακύρωση") — 0 shadowBlur for 60fps Retina speed
@@ -1038,7 +1039,7 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
         ctx.font = 'bold 13px system-ui, -apple-system, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('✕ Ακύρωση', cancelPillX + cancelPillW / 2, pillY + pillH / 2 + 0.5);
+        ctx.fillText(tc('✕ Ακύρωση', '✕ Cancel'), cancelPillX + cancelPillW / 2, pillY + pillH / 2 + 0.5);
         ctx.restore();
 
         ctx.restore();
@@ -1563,7 +1564,7 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
             curRightX -= 6;
           }
           if (playKind === 'spring-play') {
-            const resetLabel = '↺ Επαναφορά';
+            const resetLabel = tc('↺ Επαναφορά', '↺ Reset');
             const resetW = ctx.measureText(resetLabel).width + 16;
             curRightX -= resetW;
             drawUniformLiveBtn(
@@ -1586,7 +1587,9 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
           }
 
           if (typeof extraSwitchState === 'boolean') {
-            const swLabel = extraSwitchState ? 'Διακόπτης ON' : 'Διακόπτης OFF';
+            const swLabel = extraSwitchState
+              ? tc('Διακόπτης ON', 'Switch ON')
+              : tc('Διακόπτης OFF', 'Switch OFF');
             const swW = ctx.measureText(swLabel).width + 18;
             curRightX -= swW;
             drawUniformLiveBtn(
@@ -1611,10 +1614,10 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
             const flowDisabled = extraSwitchState === false;
             const flowOn = !flowDisabled && extraFlowState.showElectrons;
             const flowLabel = !flowOn
-              ? 'Φορτία OFF'
+              ? tc('Φορτία OFF', 'Charges OFF')
               : extraFlowState.flowDirection === 'electrons'
-              ? 'e⁻ Ηλεκτρόνια'
-              : 'Συμβατική Φορά';
+              ? tc('e⁻ Ηλεκτρόνια', 'e⁻ Electrons')
+              : tc('Συμβατική Φορά', 'Conventional');
             const flowW = ctx.measureText(flowLabel).width + 18;
             curRightX -= flowW + 6;
             const flowBg = flowDisabled
@@ -1688,7 +1691,7 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
               cMinY - 24,
               cMaxX - cMinX + 48,
               cMaxY - cMinY + 48,
-              '⚡ Κύκλωμα',
+              tc('⚡ Κύκλωμα', '⚡ Circuit'),
               isSimulating,
               'circuit-play',
               activeSim.id,
@@ -1737,7 +1740,7 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
             rawBy,
             bw,
             bh,
-            springCount > 1 ? '🌀 Νόμος Hooke' : '🌀 Ελατήριο',
+            springCount > 1 ? tc('🌀 Νόμος Hooke', "🌀 Hooke's Law") : tc('🌀 Ελατήριο', '🌀 Spring'),
             isSpringSimulating && !isSpringPaused,
             'spring-play',
             activeSpringSim.id
@@ -1755,7 +1758,7 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
               Math.max(18, oy - 28),
               L * 2 + 56,
               L + 84,
-              '⏱️ Εκκρεμές (Drag & Drop)',
+              tc('⏱️ Εκκρεμές (Drag & Drop)', '⏱️ Pendulum (Drag & Drop)'),
               !activeForceSim.isPaused,
               'force-play',
               activeForceSim.id
@@ -1767,10 +1770,10 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
               400,
               320,
               activeForceSim.mode === 'synthesis'
-                ? '🎯 Σύνθεση Δυνάμεων'
+                ? tc('🎯 Σύνθεση Δυνάμεων', '🎯 Force Addition')
                 : activeForceSim.mode === 'incline'
-                ? '📐 Κεκλιμένο Επίπεδο'
-                : '🎯 Ανάλυση Δύναμης (Drag Κορυφή)',
+                ? tc('📐 Κεκλιμένο Επίπεδο', '📐 Inclined Plane')
+                : tc('🎯 Ανάλυση Δύναμης (Drag Κορυφή)', '🎯 Force Components (Drag Tip)'),
               true,
               'force-play',
               activeForceSim.id
@@ -1802,7 +1805,7 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
               by,
               bw,
               bh,
-              '⚛️ Άτομο & Χημεία',
+              tc('⚛️ Άτομο & Χημεία', '⚛️ Atom & Chemistry'),
               aSim.isRotating !== false,
               'atom-play',
               aSim.id
@@ -1832,7 +1835,7 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
                 minHY - 16,
                 maxHX - minHX + 32,
                 maxHY - minHY + 32,
-                '🔥 Θερμότητα & Θερμοδυναμική',
+                tc('🔥 Θερμότητα & Θερμοδυναμική', '🔥 Heat & Thermodynamics'),
                 hSim.isRunning,
                 'force-play',
                 hSim.id
@@ -1875,12 +1878,13 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
       );
       if (willContinueSimRaf) {
         const activeLabels: string[] = [];
-        if (anyCircuitActivelyFlowing) activeLabels.push('⚡ Κύκλωμα');
-        if (isSpringSimulating && !isSpringPaused) activeLabels.push('🌀 Ελατήριο');
-        if (activeForceSim && activeForceSim.mode === 'pendulum' && !activeForceSim.isPaused) activeLabels.push('🕰️ Εκκρεμές');
-        if (anyAtomRotating) activeLabels.push('⚛️ 3D Μόριο');
-        if (isSharedHeatVisuallyActive) activeLabels.push('🔥 Θερμότητα');
-        if (activeLabels.length === 0) activeLabels.push('✨ Μετάβαση');
+        if (anyCircuitActivelyFlowing) activeLabels.push(tc('⚡ Κύκλωμα', '⚡ Circuit'));
+        if (isSpringSimulating && !isSpringPaused) activeLabels.push(tc('🌀 Ελατήριο', '🌀 Spring'));
+        if (activeForceSim && activeForceSim.mode === 'pendulum' && !activeForceSim.isPaused)
+          activeLabels.push(tc('🕰️ Εκκρεμές', '🕰️ Pendulum'));
+        if (anyAtomRotating) activeLabels.push(tc('⚛️ 3D Μόριο', '⚛️ 3D Molecule'));
+        if (isSharedHeatVisuallyActive) activeLabels.push(tc('🔥 Θερμότητα', '🔥 Heat'));
+        if (activeLabels.length === 0) activeLabels.push(tc('✨ Μετάβαση', '✨ Transition'));
         recordSimFrameSample(performance.now() - simFrameStartMs, true, activeLabels);
         rafId = window.requestAnimationFrame(renderSimFrame);
       } else {
@@ -1895,8 +1899,14 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
         rafId = window.requestAnimationFrame(renderSimFrame);
       }
     };
+    const handleCanvasLocaleChange = () => {
+      effectCtx.renderStaticSceneRef?.current?.();
+      wakeSimCanvasImplRef.current?.();
+    };
+    window.addEventListener('eb-locale-change', handleCanvasLocaleChange);
     rafId = window.requestAnimationFrame(renderSimFrame);
     return () => {
+      window.removeEventListener('eb-locale-change', handleCanvasLocaleChange);
       wakeSimCanvasImplRef.current = null;
       window.cancelAnimationFrame(rafId);
       markSimLoopStopped();

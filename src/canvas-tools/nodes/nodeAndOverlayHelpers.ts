@@ -4,6 +4,7 @@ import { HeatSimConfig, createHeatObjectFromRecognition, renderHeatSimulation } 
 import { computeFreehandKeyNodeIndices, convertOpenStrokeToBezierSplinePoints, createPhysicsStencilStrokes, distance, eraseStrokeByCircle, getCubicSegmentControlPoints, recognizeAndSnapShape, recomputeAutoSmoothHandles } from "../../utils/geometryAndAlgorithms";
 import { getMonotonicIsoTimestamp } from "../../services/storage";
 import type { ParallelSnapGuide } from "../../canvas-tools/geometry/computeParallelNodeSnap";
+import { tc, tCanvasDict } from "../../i18n/canvasLocale";
 
 export interface createRenderLiveOverlayStrokeCtx {
   activePage: NotePage;
@@ -1073,7 +1074,7 @@ export function createDrawParallelSnapGuidesOverlay(fnCtx: createDrawParallelSna
         const mx = (g.symmetryAxis[0].x + g.symmetryAxis[1].x) / 2;
         const my = (g.symmetryAxis[0].y + g.symmetryAxis[1].y) / 2;
         aCtx.font = 'bold 11px sans-serif';
-        const label = g.badgeLabel || '⚖️ Συμμετρικό';
+        const label = g.badgeLabel ? tCanvasDict(g.badgeLabel) : tc('⚖️ Συμμετρικό', '⚖️ Symmetric');
         const tw = aCtx.measureText(label).width;
         aCtx.fillStyle = 'rgba(255, 255, 255, 0.94)';
         aCtx.strokeStyle = '#7c3aed';

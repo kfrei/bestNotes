@@ -22,6 +22,7 @@ import {
   renderWithOffscreenBlurCache,
 } from './heatRendererHelpers';
 import { drawFlameIcon } from './heatContainersRenderer';
+import { tc } from '../../../i18n/canvasLocale';
 
 export function renderLiquidBody(
   ctx: CanvasRenderingContext2D,
@@ -464,23 +465,23 @@ export function renderBurner(
     const isNoticeActive = noticeTimeLeft > 0;
 
     if (isNoticeActive || isHovered) {
-      let labelText = 'Σβηστό';
+      let labelText = tc('Σβηστό', 'Off');
       let themeColor = isDark ? '#94a3b8' : '#64748b';
       let borderColor = 'rgba(148, 163, 184, 0.4)';
 
       if (isOn) {
         const int = state?.intensity;
         if (int === 'low' || int === 'safety') {
-          labelText = 'Χαμηλή';
+          labelText = tc('Χαμηλή', 'Low');
           themeColor = isDark ? '#fbbf24' : '#d97706';
           borderColor = 'rgba(245, 158, 11, 0.45)';
         } else if (int === 'high' || int === 'roaring') {
-          labelText = 'Υψηλή';
+          labelText = tc('Υψηλή', 'High');
           themeColor = isDark ? '#fb7185' : '#e11d48';
           borderColor = 'rgba(225, 29, 72, 0.45)';
         } else {
           // medium / normal
-          labelText = 'Μεσαία';
+          labelText = tc('Μεσαία', 'Medium');
           themeColor = isDark ? '#fb923c' : '#ea580c';
           borderColor = 'rgba(234, 88, 12, 0.45)';
         }
