@@ -4,14 +4,14 @@ import { useI18n } from './I18nContext';
 import { LOCALE_OPTIONS } from './types';
 
 interface LanguageSwitcherProps {
-  /** Compact variant for Editor top bar, default for Landing Page & Library header */
+  /** Compact variant for Landing/Library, dark variant for Editor top bar */
   variant?: 'default' | 'compact' | 'dark';
   className?: string;
 }
 
 /**
- * Two-Tier Liquid Glass Language Switcher (ΕΛ | EN) with lightly-rounded rectangular corners.
- * Prepared for future DE / FR locales.
+ * Single-button Two-Tier Liquid Glass Language Switcher (🌐 ΕΛ / 🌐 EN).
+ * Shows ONLY the active language alongside the Globe icon; clicking cycles through available languages.
  */
 export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({
   variant = 'default',
@@ -19,68 +19,50 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({
 }) => {
   const { locale, setLocale } = useI18n();
   const activeOptions = LOCALE_OPTIONS.filter((o) => o.available);
+  const currentIdx = Math.max(
+    0,
+    activeOptions.findIndex((o) => o.code === locale)
+  );
+  const currentOpt = activeOptions[currentIdx] || activeOptions[0];
+  const nextOpt = activeOptions[(currentIdx + 1) % activeOptions.length] || activeOptions[0];
+
+  const handleCycleLanguage = () => {
+    setLocale(nextOpt.code);
+  };
+
+  const tooltip = `${currentOpt.nativeLabel} → ${nextOpt.nativeLabel}`;
 
   if (variant === 'dark') {
     return (
-      <div
-        className={`inline-flex items-center gap-0.5 rounded-lg bg-white/10 border border-white/15 p-0.5 select-none ${className}`}
-        role="group"
-        aria-label="Language"
+      <button
+        type="button"
+        onClick={handleCycleLanguage}
+        title={tooltip}
+        aria-label={tooltip}
         data-no-i18n="true"
+        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#263961] hover:bg-[#31487a] text-[11px] font-semibold text-sky-100 hover:text-white transition select-none cursor-pointer ${className}`}
       >
-        <Globe className="w-3.5 h-3.5 text-slate-300 ml-1 mr-0.5 shrink-0" />
-        {activeOptions.map((opt) => {
-          const isActive = locale === opt.code;
-          return (
-            <button
-              key={opt.code}
-              type="button"
-              onClick={() => setLocale(opt.code)}
-              title={opt.nativeLabel}
-              className={`px-1.5 py-0.5 rounded-[5px] text-[11px] font-semibold tracking-wide transition cursor-pointer ${
-                isActive
-                  ? 'bg-white text-[#1b2a4a] shadow-sm'
-                  : 'text-slate-200 hover:bg-white/15 hover:text-white'
-              }`}
-            >
-              {opt.shortLabel}
-            </button>
-          );
-        })}
-      </div>
+        <Globe className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+        <span>{currentOpt.shortLabel}</span>
+      </button>
     );
   }
 
   return (
-    <div
-      className={`inline-flex items-center gap-0.5 rounded-lg bg-[#fdfbf7]/75 backdrop-blur-md border border-[#dfd8cb] shadow-[inset_0_1px_0_rgba(255,255,255,0.92)] p-0.5 select-none ${className}`}
-      role="group"
-      aria-label="Language"
+    <button
+      type="button"
+      onClick={handleCycleLanguage}
+      title={tooltip}
+      aria-label={tooltip}
       data-no-i18n="true"
+      className={`inline-flex items-center gap-1.5 rounded-lg bg-[#fdfbf7]/80 hover:bg-[#efeadd]/90 backdrop-blur-md border border-[#dfd8cb] shadow-[inset_0_1px_0_rgba(255,255,255,0.92)] text-[#1b2a4a] font-semibold tracking-wide transition select-none cursor-pointer ${
+        variant === 'compact' ? 'px-2.5 py-1.5 text-[11.5px]' : 'px-3 py-1.5 text-[12px]'
+      } ${className}`}
     >
       <Globe
-        className={`${variant === 'compact' ? 'w-3 h-3 ml-1' : 'w-3.5 h-3.5 ml-1.5'} text-[#234978]/80 mr-0.5 shrink-0`}
+        className={`${variant === 'compact' ? 'w-3.5 h-3.5' : 'w-4 h-4'} text-[#234978] shrink-0`}
       />
-      {activeOptions.map((opt) => {
-        const isActive = locale === opt.code;
-        return (
-          <button
-            key={opt.code}
-            type="button"
-            onClick={() => setLocale(opt.code)}
-            title={opt.nativeLabel}
-            className={`${
-              variant === 'compact' ? 'px-1.5 py-0.5 text-[10.5px]' : 'px-2 py-1 text-[11.5px]'
-            } rounded-[5px] font-semibold tracking-wide transition cursor-pointer ${
-              isActive
-                ? 'bg-[#1b2a4a] text-white shadow-sm'
-                : 'text-[#334155] hover:bg-[#ece7dc] hover:text-[#1b2a4a]'
-            }`}
-          >
-            {opt.shortLabel}
-          </button>
-        );
-      })}
-    </div>
+      <span>{currentOpt.shortLabel}</span>
+    </button>
   );
 };
