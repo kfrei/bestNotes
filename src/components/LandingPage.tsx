@@ -19,7 +19,6 @@ import {
   FileText,
   FolderOpen,
   LogOut,
-  User as UserIcon,
   X,
   Move,
   ZoomIn,
@@ -1715,15 +1714,6 @@ const WebLandingPageImpl: React.FC<LandingPageProps> = ({
                 Σημειώσεις
               </button>
             </nav>
-            {currentUser && (
-              <div className="hidden sm:flex items-center gap-2 px-3 h-9 rounded-full bg-slate-100 text-xs font-semibold text-slate-700">
-                <UserIcon className="w-3.5 h-3.5 text-[#0066ff]" />
-                <span className="max-w-[150px] truncate">
-                  {currentUser.displayName || currentUser.email || 'Χρήστης'}
-                </span>
-              </div>
-            )}
-
             {currentUser ? (
               <button
                 type="button"
@@ -1758,7 +1748,9 @@ const WebLandingPageImpl: React.FC<LandingPageProps> = ({
               onClick={onEnterApp}
               className="min-w-[102px] h-9 px-3.5 rounded-xl bg-[#46c8f5] hover:bg-[#2bb8eb] text-slate-950 text-xs sm:text-[13px] font-bold flex items-center justify-center gap-1.5 shadow-2xs transition cursor-pointer"
             >
-              <span>Έναρξη</span>
+              <span data-no-i18n="true">
+                {currentUser ? (isEn ? 'Enter' : 'Είσοδος') : isEn ? 'Start' : 'Έναρξη'}
+              </span>
               <ChevronRight className="w-4 h-4" />
             </button>
 
