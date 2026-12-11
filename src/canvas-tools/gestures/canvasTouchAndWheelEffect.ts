@@ -119,13 +119,9 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
       return out;
     };
 
-    // Nonlinear Finger-Speed Gain Curve:
-    // - Slow finger (<= 0.22 px/ms) -> 1.0x exact 1:1 slow scroll
-    // - Normal-to-fast finger (> 0.22 px/ms) -> up to 4.2x effortless accelerated scroll!
-    const computeFingerSpeedGain = (speedPxPerMs: number): number => {
-      if (speedPxPerMs <= 0.22) return 1.0;
-      return 1.0 + Math.min(3.2, Math.pow((speedPxPerMs - 0.22) * 1.75, 1.12));
-    };
+    // True native iPadOS 1:1 finger tracking (no artificial 4.2x runaway multiplier)
+    // so the page stays locked naturally under your finger and decelerates smoothly on release.
+    const computeFingerSpeedGain = (_speedPxPerMs: number): number => 1.0;
 
     const initPinchFromTouches = (t1: Touch, t2: Touch, touchCount: number) => {
       outsidePanDragRef.current = null;
@@ -358,11 +354,9 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
           const panGain = isPureTwoFingerVertPan ? computeFingerSpeedGain(Math.abs(instVy)) : 1.0;
           const boostedVy = instVy * panGain;
           if (Math.abs(stepMidY) < 1.5 && rawDt < 18 && Math.abs(st.velocityY) > 0.35) {
-            st.velocityY *= 0.9;
-          } else if (Math.abs(boostedVy) >= Math.abs(st.velocityY)) {
-            st.velocityY = st.velocityY * 0.32 + boostedVy * 0.68;
+            st.velocityY *= 0.88;
           } else {
-            st.velocityY = st.velocityY * 0.5 + boostedVy * 0.5;
+            st.velocityY = st.velocityY * 0.45 + boostedVy * 0.55;
           }
           st.accumBoostY += stepMidY * (panGain - 1.0);
           st.lastMoveTime = now;
@@ -453,11 +447,9 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
             const boostedVy = instVy * gain;
             // Protect flick momentum from 120Hz finger lift-off micro-jitter (|stepDy| < 1.5px in < 18ms)
             if (Math.abs(stepDy) < 1.5 && rawDt < 18 && Math.abs(drag.velocityY) > 0.35) {
-              drag.velocityY *= 0.9;
-            } else if (Math.abs(boostedVy) >= Math.abs(drag.velocityY)) {
-              drag.velocityY = drag.velocityY * 0.32 + boostedVy * 0.68;
+              drag.velocityY *= 0.88;
             } else {
-              drag.velocityY = drag.velocityY * 0.5 + boostedVy * 0.5;
+              drag.velocityY = drag.velocityY * 0.45 + boostedVy * 0.55;
             }
             drag.lastMoveTime = now;
           } else {
