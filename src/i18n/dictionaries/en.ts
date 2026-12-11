@@ -145,6 +145,7 @@ const EN_BASE_DICT: Readonly<Record<string, string>> = {
     'Sketch one or two force vectors, an inclined plane, or a pendulum and watch them come alive! Drag vector tips freely with magnetic snapping to integer values (e.g. 6 N, 8 N, 10 N) and display step-by-step calculations.',
   'Δομή Ατόμου & Χημεία': 'Atomic Structure & Chemistry',
   '⚛️ Άτομο & Χημεία': '⚛️ Atom & Chemistry',
+  'Άτομο & Χημεία': 'Atom & Chemistry',
   '⚛️ Δομή Ατόμου & ChemOCR': '⚛️ Atomic Structure & ChemOCR',
   'Δομή Ατόμου (Bohr), Περιοδικός Πίνακας, Δεσμοί & ChemOCR Αντιδράσεων':
     'Bohr Atomic Model, Periodic Table, Chemical Bonds & Reaction ChemOCR',

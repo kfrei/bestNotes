@@ -25,6 +25,8 @@ import {
   ZoomIn,
   RotateCcw,
   Film,
+  Zap,
+  Atom,
 } from 'lucide-react';
 import type { TutorialVideoId } from '../features/tutorials/tutorialVideosCatalog';
 import { LanguageSwitcher } from '../i18n/LanguageSwitcher';
@@ -259,14 +261,52 @@ const SCIENCE_NOTES: ScienceNoteAsset[] = [
   ...STATIC_SCIENCE_NOTES,
 ];
 
-const SHOWCASE_TABS: { id: ShowcaseTabId; label: string; badge?: string }[] = [
-  { id: 'sim-forces', label: '🎯 Δυνάμεις', badge: 'LIVE' },
-  { id: 'sim-springs', label: '🌀 Ελατήρια', badge: 'LIVE' },
-  { id: 'sim-circuits', label: '⚡ Κυκλώματα', badge: 'LIVE' },
-  { id: 'sim-atoms', label: '⚛️ Άτομο & Χημεία', badge: 'LIVE' },
-  { id: 'layers-groups', label: 'Layers & Groups', badge: 'PRO' },
-  { id: 'sine-3d', label: 'Ημίτονα & 3D', badge: 'PRO' },
+const SHOWCASE_TABS: { id: ShowcaseTabId; label: string }[] = [
+  { id: 'sim-forces', label: 'Δυνάμεις' },
+  { id: 'sim-springs', label: 'Ελατήρια' },
+  { id: 'sim-circuits', label: 'Κυκλώματα' },
+  { id: 'sim-atoms', label: 'Άτομο & Χημεία' },
+  { id: 'layers-groups', label: 'Layers & Groups' },
+  { id: 'sine-3d', label: 'Ημίτονα & 3D' },
 ];
+
+const renderShowcaseTabIcon = (id: ShowcaseTabId, isSelected: boolean) => {
+  const cls = `w-[18px] h-[18px] shrink-0 transition-colors ${
+    isSelected ? 'text-[#1b2a4a]' : 'text-slate-500'
+  }`;
+  switch (id) {
+    case 'sim-forces':
+      return (
+        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M5 19V5" />
+          <path d="M5 19h14" />
+          <path d="M5 19L17 7" />
+          <path d="M12.5 7H17v4.5" />
+        </svg>
+      );
+    case 'sim-springs':
+      return (
+        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M7 3h10" />
+          <path d="M12 3v2.5l4 2-8 3 8 3-8 3 4 2V21" />
+        </svg>
+      );
+    case 'sim-circuits':
+      return <Zap className={cls} strokeWidth={2} />;
+    case 'sim-atoms':
+      return <Atom className={cls} strokeWidth={2} />;
+    case 'layers-groups':
+      return <Layers className={cls} strokeWidth={2} />;
+    case 'sine-3d':
+    default:
+      return (
+        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M2 12c2.2-6 4.8-6 7 0s4.8 6 7 0 4.2-6 6 0" />
+          <path d="M2 12h20" strokeOpacity="0.32" strokeDasharray="2.5 2.5" strokeWidth="1.5" />
+        </svg>
+      );
+  }
+};
 
 /* ============================================================================
    INTERACTIVE DRAGGABLE CARD WRAPPER (Mouse & Touch Dragging with Reset)
@@ -1817,18 +1857,14 @@ const WebLandingPageImpl: React.FC<LandingPageProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => handleSelectTab(tab.id)}
-                  className={`relative flex items-center justify-center gap-1.5 px-2.5 py-3.5 rounded-t-2xl text-xs sm:text-[12.5px] transition cursor-pointer overflow-hidden border border-b-0 ${
+                  className={`relative flex items-center justify-center gap-2 px-3 py-3.5 rounded-t-2xl text-xs sm:text-[13px] transition cursor-pointer overflow-hidden border border-b-0 ${
                     isSelected
                       ? 'bg-[#efefef] text-slate-950 font-extrabold border-slate-300 shadow-xs scale-[1.02]'
                       : 'bg-white text-slate-500 hover:text-slate-800 hover:bg-slate-50 border-slate-200/80 font-semibold'
                   }`}
                 >
+                  {renderShowcaseTabIcon(tab.id, isSelected)}
                   <span className="truncate">{tab.label}</span>
-                  {tab.badge && (
-                    <span className="px-1.5 py-0.2 rounded-full bg-[#0066ff] text-white text-[9px] font-extrabold uppercase tracking-wider shrink-0">
-                      {tab.badge}
-                    </span>
-                  )}
                   {isSelected && (
                     <div className="absolute bottom-0 left-0 right-0 h-[3.5px] bg-slate-300/70">
                       <div
