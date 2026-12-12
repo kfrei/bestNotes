@@ -36,7 +36,7 @@ export const TUTORIAL_VIDEOS_CATALOG: readonly TutorialVideoEntry[] = [
     sizeLabel: '~0,67 MB',
     description:
       'Τίτλος με διαβάθμιση χρώματος, κύκλωμα με μπαταρία & λαμπτήρα, πραγματική και συμβατική φορά ρεύματος, ανάγλυφη σκιά γραμμάτων και διαδραστικό Live PDF μαθητή.',
-    playerUrl: '/tutorial-videos/diafora-dynamikou/player.html?embed=1&v=5',
+    playerUrl: '/tutorial-videos/diafora-dynamikou/player.html?embed=1&v=6',
     thumbUrl: '/tutorial-videos/diafora-dynamikou/thumb.jpg',
     thumbWideUrl: '/tutorial-videos/diafora-dynamikou/thumb-wide.jpg?v=2',
   },
@@ -52,7 +52,7 @@ export const TUTORIAL_VIDEOS_CATALOG: readonly TutorialVideoEntry[] = [
     sizeLabel: '~0,51 MB',
     description:
       'Πώς τοποθετούμε εικόνες στο ένα επίπεδο, γράφουμε τίτλο και κείμενο με «Πένα» στο άλλο, και κρύβουμε ή κλειδώνουμε κάθε Layer ανεξάρτητα.',
-    playerUrl: '/tutorial-videos/kyklos-nerou/player.html?embed=1&v=3',
+    playerUrl: '/tutorial-videos/kyklos-nerou/player.html?embed=1&v=4',
     thumbUrl: '/tutorial-videos/kyklos-nerou/thumb.jpg',
     thumbWideUrl: '/tutorial-videos/kyklos-nerou/thumb-wide.jpg?v=2',
   },
@@ -68,7 +68,7 @@ export const TUTORIAL_VIDEOS_CATALOG: readonly TutorialVideoEntry[] = [
     sizeLabel: '~0,56 MB',
     description:
       'Ζωντανή προσομοίωση ελατηρίων με μαγνητικά βαρίδια, μέτρηση επιμήκυνσης με χάρακα, αυτόματο διάγραμμα Fελ–Δl και αναγνώριση εξίσωσης.',
-    playerUrl: '/tutorial-videos/nomos-hooke/player.html?embed=1&v=4',
+    playerUrl: '/tutorial-videos/nomos-hooke/player.html?embed=1&v=5',
     thumbUrl: '/tutorial-videos/nomos-hooke/thumb.jpg',
     thumbWideUrl: '/tutorial-videos/nomos-hooke/thumb-wide.jpg?v=2',
   },
@@ -103,7 +103,7 @@ export const TUTORIAL_VIDEOS_EN_OVERRIDES: Readonly<
     sizeLabel: '~0.45 MB',
     description:
       'Gradient title frame, battery & bulb circuit, real electron flow vs. conventional current, soft text shadow, and interactive Student Live PDF.',
-    playerUrl: '/tutorial-videos/potential-difference-en/player.html?embed=1&v=2',
+    playerUrl: '/tutorial-videos/potential-difference-en/player.html?embed=1&v=3',
     thumbUrl: '/tutorial-videos/potential-difference-en/thumb.jpg?v=2',
     thumbWideUrl: '/tutorial-videos/potential-difference-en/thumb-wide.jpg?v=2',
   },
@@ -116,7 +116,7 @@ export const TUTORIAL_VIDEOS_EN_OVERRIDES: Readonly<
     sizeLabel: '~0.45 MB',
     description:
       'Place illustrations on one layer, write titles and notes in Pen font on another, and hide or lock each layer independently.',
-    playerUrl: '/tutorial-videos/water-cycle-en/player.html?embed=1&v=1',
+    playerUrl: '/tutorial-videos/water-cycle-en/player.html?embed=1&v=2',
     thumbUrl: '/tutorial-videos/water-cycle-en/thumb.jpg?v=1',
     thumbWideUrl: '/tutorial-videos/water-cycle-en/thumb-wide.jpg?v=1',
   },
@@ -129,7 +129,7 @@ export const TUTORIAL_VIDEOS_EN_OVERRIDES: Readonly<
     sizeLabel: '~0.49 MB',
     description:
       'Live spring simulation with magnetic weights, ruler measurement, automatic F–Δl graph, and handwritten equation recognition.',
-    playerUrl: '/tutorial-videos/hookes-law-en/player.html?embed=1&v=1',
+    playerUrl: '/tutorial-videos/hookes-law-en/player.html?embed=1&v=2',
     thumbUrl: '/tutorial-videos/hookes-law-en/thumb.jpg?v=1',
     thumbWideUrl: '/tutorial-videos/hookes-law-en/thumb-wide.jpg?v=1',
   },

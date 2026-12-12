@@ -937,13 +937,48 @@
         }
       }
 
-      async function initAudioEngine() {
-        if (audioCtx && audioReady) return;
+      // iOS / iPadOS Safari & Chrome (WebKit) synchronous audio-session + AudioContext unlocker.
+      // Must be invoked synchronously inside a user-gesture stack (BEFORE any `await`),
+      // and plays a 1-sample silent <audio playsinline> WAV + sets navigator.audioSession='playback'
+      // so audio plays audibly even when the iPhone/iPad Silent/Ringer switch is ON.
+      let iosSessionAudioEl = null;
+      let iosSessionUnlocked = false;
+      function unlockIosAudioSessionSync() {
+        try {
+          if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+            navigator.audioSession.type = 'playback';
+          }
+        } catch (_) {}
+        if (iosSessionUnlocked) return;
+        try {
+          if (!iosSessionAudioEl) {
+            iosSessionAudioEl = document.createElement('audio');
+            iosSessionAudioEl.setAttribute('playsinline', '');
+            iosSessionAudioEl.setAttribute('webkit-playsinline', '');
+            iosSessionAudioEl.preload = 'auto';
+            iosSessionAudioEl.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+          }
+          const p = iosSessionAudioEl.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => { iosSessionUnlocked = true; }).catch(() => {});
+          } else {
+            iosSessionUnlocked = true;
+          }
+        } catch (_) {}
+      }
+
+      function ensureAudioContextSync() {
         const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return;
+        if (!AC) return null;
         if (!audioCtx) {
           audioCtx = new AC();
-          mediaStreamDest = audioCtx.createMediaStreamDestination();
+          try {
+            if (typeof audioCtx.createMediaStreamDestination === 'function') {
+              mediaStreamDest = audioCtx.createMediaStreamDestination();
+            }
+          } catch (_) {
+            mediaStreamDest = null;
+          }
 
           voiceGainNode = audioCtx.createGain();
           musicGainNode = audioCtx.createGain();
@@ -951,12 +986,62 @@
           musicGainNode.gain.value = musicEnabled ? 1.0 : 0.0;
 
           voiceGainNode.connect(audioCtx.destination);
-          voiceGainNode.connect(mediaStreamDest);
           musicGainNode.connect(audioCtx.destination);
-          musicGainNode.connect(mediaStreamDest);
+          if (mediaStreamDest) {
+            try { voiceGainNode.connect(mediaStreamDest); } catch (_) {}
+            try { musicGainNode.connect(mediaStreamDest); } catch (_) {}
+          }
 
           musicMasterBuffer = synthesizeNeutralMusicAndSfx(audioCtx.sampleRate);
         }
+        return audioCtx;
+      }
+
+      function unlockAudioSync() {
+        unlockIosAudioSessionSync();
+        const ctx = ensureAudioContextSync();
+        if (!ctx) return null;
+        if (ctx.state !== 'running') {
+          try {
+            const p = ctx.resume();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          } catch (_) {}
+        }
+        try {
+          const silent = ctx.createBuffer(1, 1, ctx.sampleRate || 24000);
+          const src = ctx.createBufferSource();
+          src.buffer = silent;
+          src.connect(ctx.destination);
+          src.start(0);
+        } catch (_) {}
+        return ctx;
+      }
+
+      const __isSilentPreviewUrl = new URLSearchParams(window.location.search).get('preview') === '1';
+      function onAnyUserGestureUnlock() {
+        if (__isSilentPreviewUrl) return;
+        const ctx = unlockAudioSync();
+        if (ctx && isPlaying && audioReady && !audioPlaying) {
+          if (ctx.state === 'running') {
+            startAudioAt(currentT);
+          } else {
+            try {
+              ctx.resume().then(() => {
+                if (isPlaying && audioReady && !audioPlaying && ctx.state === 'running') {
+                  startAudioAt(currentT);
+                }
+              }).catch(() => {});
+            } catch (_) {}
+          }
+        }
+      }
+      document.addEventListener('touchstart', onAnyUserGestureUnlock, { capture: true, passive: true });
+      document.addEventListener('pointerdown', onAnyUserGestureUnlock, { capture: true, passive: true });
+      document.addEventListener('click', onAnyUserGestureUnlock, { capture: true, passive: true });
+
+      async function initAudioEngine() {
+        if (audioCtx && audioReady) return;
+        if (!ensureAudioContextSync()) return;
 
         updateStreamBadge();
         // Fetch ONLY Scene 1 (~48 KB) before starting playback -> instant <80ms start!
@@ -3986,8 +4071,10 @@
       }
 
       async function ensureAudioUnlockedAndStart(offsetSec) {
+        // CRITICAL for iOS/iPadOS Safari & Chrome: unlock synchronously BEFORE any `await`!
+        unlockAudioSync();
         await initAudioEngine();
-        if (audioCtx && audioCtx.state === 'suspended') {
+        if (audioCtx && audioCtx.state !== 'running') {
           try { await audioCtx.resume(); } catch (_) {}
         }
         unlockOverlay.classList.add('hidden');
