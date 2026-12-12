@@ -6,6 +6,12 @@ import {
   GEMINI_CLOUD_PROXY_SENTINEL,
   readStoredUserByokGeminiKey,
 } from '../../services/ai/geminiClientProxy';
+import { loadLibraryCatalogs } from '../../data/lazyLibraryCatalogs';
+import {
+  getLocalizedStemVectorUrl,
+  hasBakedGreekRasterText,
+} from '../../i18n/manifests/greekBakedRasterAssets';
+import { normalizeGreekSearchText } from '../../utils/search/greekSmartNotebookSearch';
 
 export type InfographicStyle = 'studio' | 'ink' | 'vintage';
 
@@ -27,8 +33,129 @@ export interface GeneratedInfographicResult {
 interface RawInfographicExample {
   heading?: string;
   caption?: string;
+  libraryAssetId?: string;
   svgMarkup?: string;
   labels?: Array<{ text?: string; rx?: number; ry?: number; color?: string }>;
+}
+
+interface MatchedLibraryAsset {
+  id: string;
+  title: string;
+  url: string;
+  isVector: boolean;
+}
+
+const STOP_WORDS = new Set([
+  'ο', 'η', 'το', 'οι', 'τα', 'του', 'της', 'των', 'τον', 'την', 'τους', 'τις',
+  'και', 'κι', 'με', 'σε', 'απο', 'για', 'που', 'στη', 'στο', 'στην', 'στον', 'στα', 'στις', 'στους',
+  'ενα', 'μια', 'ενας', '1ος', '2ος', '3ος', 'α', 'β', 'γ',
+  'the', 'a', 'an', 'of', 'and', 'in', 'on', 'to', 'for', 'with', 'from', 'by', 'is', 'are', '1st', '2nd', '3rd',
+]);
+
+async function findMatchingLibraryAssetsForTopic(
+  title: string,
+  locale: 'el' | 'en'
+): Promise<MatchedLibraryAsset[]> {
+  try {
+    const { scienceCatalog } = await loadLibraryCatalogs();
+    const normTitle = normalizeGreekSearchText(title);
+    const rawTokens = normTitle
+      .split(/[\s,.;:!?()\-–—/]+/)
+      .map((t) => t.trim())
+      .filter((t) => t.length >= 2 && !STOP_WORDS.has(t));
+
+    if (rawTokens.length === 0) return [];
+
+    // Generate short stems (first 4-5 chars) so Greek inflections match reliably (e.g. βάσεις <-> βάση <-> βασικό)
+    const tokenStems = rawTokens.map((tok) => ({
+      full: tok,
+      stem: tok.length >= 5 ? tok.slice(0, tok.length - 2) : tok.length === 4 ? tok.slice(0, 3) : tok,
+    }));
+
+    const scored: Array<{ asset: MatchedLibraryAsset; score: number }> = [];
+
+    for (const item of scienceCatalog) {
+      if (!item.url) continue;
+      if (locale !== 'el' && hasBakedGreekRasterText(item.url)) continue;
+
+      const normItemTitle = normalizeGreekSearchText(item.title || '');
+      const normChapter = normalizeGreekSearchText(item.chapterTitle || '');
+      const normEng = normalizeGreekSearchText(item.englishKey || '');
+      const normTags = (item.tags || []).map((t) => normalizeGreekSearchText(t));
+
+      let score = 0;
+      for (const { full, stem } of tokenStems) {
+        if (normItemTitle.includes(full) || normEng.includes(full)) {
+          score += 12;
+        } else if (stem.length >= 3 && (normItemTitle.includes(stem) || normEng.includes(stem))) {
+          score += 7;
+        }
+
+        if (normTags.some((tg) => tg === full || tg.includes(full))) {
+          score += 9;
+        } else if (stem.length >= 3 && normTags.some((tg) => tg.includes(stem))) {
+          score += 5;
+        }
+
+        if (normChapter.includes(full)) {
+          score += 4;
+        } else if (stem.length >= 3 && normChapter.includes(stem)) {
+          score += 2;
+        }
+      }
+
+      if (score >= 7) {
+        const isVector = item.url.endsWith('.svg');
+        if (isVector) score += 4; // Prefer crisp native vector SVGs
+        scored.push({
+          score,
+          asset: {
+            id: item.id,
+            title: item.title,
+            url: getLocalizedStemVectorUrl(item.url, locale),
+            isVector,
+          },
+        });
+      }
+    }
+
+    scored.sort((a, b) => b.score - a.score);
+    const seenUrls = new Set<string>();
+    const out: MatchedLibraryAsset[] = [];
+    for (const entry of scored) {
+      if (seenUrls.has(entry.asset.url)) continue;
+      seenUrls.add(entry.asset.url);
+      out.push(entry.asset);
+      if (out.length >= 8) break;
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+function probeImageNaturalDimensions(
+  url: string
+): Promise<{ width: number; height: number }> {
+  return new Promise((resolve) => {
+    if (typeof Image === 'undefined') {
+      resolve({ width: 260, height: 150 });
+      return;
+    }
+    const img = new Image();
+    const timer = window.setTimeout(() => resolve({ width: 260, height: 150 }), 2500);
+    img.onload = () => {
+      window.clearTimeout(timer);
+      const w = img.naturalWidth || img.width || 260;
+      const h = img.naturalHeight || img.height || 150;
+      resolve({ width: w, height: h });
+    };
+    img.onerror = () => {
+      window.clearTimeout(timer);
+      resolve({ width: 260, height: 150 });
+    };
+    img.src = url;
+  });
 }
 
 interface RawInfographicPlan {
@@ -189,7 +316,8 @@ const STYLE_PALETTES: Record<InfographicStyle, StylePalette> = {
 function buildInfographicPrompt(
   title: string,
   style: InfographicStyle,
-  locale: 'el' | 'en'
+  locale: 'el' | 'en',
+  libraryAssets: MatchedLibraryAsset[]
 ): string {
   const langRule =
     locale === 'el'
@@ -214,10 +342,17 @@ function buildInfographicPrompt(
 - Use soft pastel fills ("#dbeafe", "#fed7aa", "#dcfce7", "#fef3c7") and clear accent arrows ("#2563eb" blue, "#dc2626" red, "#059669" green).
 - Keep shapes crisp, uncluttered, and easy to read on warm cream grid paper.`;
 
+  const librarySection =
+    libraryAssets.length > 0
+      ? `\nAVAILABLE CURATED LIBRARY ILLUSTRATIONS (STRONGLY PREFERRED — MUCH HIGHER QUALITY THAN RAW SVG!):
+${libraryAssets.map((a) => `- id: "${a.id}" | title: "${a.title}"`).join('\n')}
+RULE: Whenever any of the above library illustrations fit the topic, PICK 2 DISTINCT "libraryAssetId" values from this list, set "svgMarkup": "" and "labels": [], and write "heading" and "caption" to clearly explain those exact illustrations! Only write custom "svgMarkup" if NONE of the library items fit an example.\n`
+      : '';
+
   return `You are an expert STEM & Humanities visual educator creating a clean, 1-page editable educational infographic for the topic: "${title}".
 
 ${langRule}
-
+${librarySection}
 Return ONLY valid JSON (no markdown fences, no commentary) matching this exact schema:
 {
   "title": "Clean concise topic title",
@@ -227,19 +362,19 @@ Return ONLY valid JSON (no markdown fences, no commentary) matching this exact s
   "examples": [
     {
       "heading": "Short example 1 title (3-6 words)",
-      "caption": "1 short crisp sentence explaining what the sketch shows (max 95 chars)",
-      "svgMarkup": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 150'>...</svg>",
+      "caption": "1 short crisp sentence explaining what the illustration shows (max 95 chars)",
+      "libraryAssetId": "Optional exact id from AVAILABLE CURATED LIBRARY ILLUSTRATIONS above (or empty string)",
+      "svgMarkup": "Leave empty if libraryAssetId is set; otherwise <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 150'>...</svg>",
       "labels": [
-        { "text": "Short label (1-2 words, e.g. u = σταθ. or F)", "rx": 0.72, "ry": 0.25, "color": "#2563eb" }
+        { "text": "Short label (only if svgMarkup is used)", "rx": 0.72, "ry": 0.25, "color": "#2563eb" }
       ]
     },
     {
       "heading": "Short example 2 title (3-6 words)",
-      "caption": "1 short crisp sentence explaining what the sketch shows (max 95 chars)",
-      "svgMarkup": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 150'>...</svg>",
-      "labels": [
-        { "text": "Short label (1-2 words)", "rx": 0.65, "ry": 0.22, "color": "#dc2626" }
-      ]
+      "caption": "1 short crisp sentence explaining what the illustration shows (max 95 chars)",
+      "libraryAssetId": "Optional exact id from AVAILABLE CURATED LIBRARY ILLUSTRATIONS above (or empty string)",
+      "svgMarkup": "Leave empty if libraryAssetId is set; otherwise <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 150'>...</svg>",
+      "labels": []
     }
   ],
   "keyPoints": [
@@ -334,7 +469,7 @@ function wrapTextLines(text: string, maxCharsPerLine: number): string {
   return lines.join('\n');
 }
 
-function buildCanvasObjectsFromPlan(
+async function buildCanvasObjectsFromPlan(
   plan: RawInfographicPlan,
   args: {
     fallbackTitle: string;
@@ -345,10 +480,11 @@ function buildCanvasObjectsFromPlan(
     startY: number;
     includeTitleBanner: boolean;
     overrideFontFamily?: TextFontStyle;
+    libraryAssetMap: Map<string, MatchedLibraryAsset>;
     layerId: string;
     baseZOrder: number;
   }
-): { strokes: StrokeObject[]; texts: TextObject[]; images: ImageObject[] } {
+): Promise<{ strokes: StrokeObject[]; texts: TextObject[]; images: ImageObject[] }> {
   const {
     fallbackTitle,
     style,
@@ -357,6 +493,7 @@ function buildCanvasObjectsFromPlan(
     pageHeight,
     includeTitleBanner,
     overrideFontFamily,
+    libraryAssetMap,
     layerId,
     baseZOrder,
   } = args;
@@ -500,14 +637,25 @@ function buildCanvasObjectsFromPlan(
 
   cursorY += defCardH + 20;
 
-  // 3. Two Visual Example Cards Side-by-Side (with Editable SVG Sketches + Editable Overlay Labels!)
+  // 3. Two Visual Example Cards Side-by-Side (Library Illustrations FIRST, with crisp SVG fallback!)
   const examples = Array.isArray(plan.examples) ? plan.examples.slice(0, 2) : [];
   if (examples.length > 0) {
     const colGap = 18;
     const colW = Math.floor((contentW - colGap) / 2);
-    const sketchW = Math.min(colW - 28, 286);
-    const sketchH = Math.round((sketchW * 150) / 260);
-    const exCardH = sketchH + 92;
+    const maxSketchW = Math.min(colW - 24, 304);
+    const maxSketchH = 176;
+    const exCardH = maxSketchH + 92;
+
+    // Pre-probe natural aspect ratios for any chosen library illustrations in parallel
+    const probedDims = await Promise.all(
+      examples.map(async (ex) => {
+        const libAsset = ex.libraryAssetId ? libraryAssetMap.get(ex.libraryAssetId.trim()) : undefined;
+        if (libAsset) {
+          return probeImageNaturalDimensions(libAsset.url);
+        }
+        return { width: 260, height: 150 };
+      })
+    );
 
     examples.forEach((ex, idx) => {
       const cardX = marginX + idx * (colW + colGap);
@@ -541,57 +689,79 @@ function buildCanvasObjectsFromPlan(
         zOrder: textZ++,
       });
 
-      const imgX = Math.round(cardX + (colW - sketchW) / 2);
-      const imgY = cursorY + 38;
-      const svgDataUrl = sanitizeSvgToDataUrl(ex.svgMarkup || '');
-      if (svgDataUrl) {
+      const libAsset = ex.libraryAssetId ? libraryAssetMap.get(ex.libraryAssetId.trim()) : undefined;
+      const nat = probedDims[idx] || { width: 260, height: 150 };
+      const scale = Math.min(maxSketchW / Math.max(1, nat.width), maxSketchH / Math.max(1, nat.height));
+      const drawW = Math.max(80, Math.round(nat.width * scale));
+      const drawH = Math.max(60, Math.round(nat.height * scale));
+      const imgX = Math.round(cardX + (colW - drawW) / 2);
+      const imgY = Math.round(cursorY + 38 + (maxSketchH - drawH) / 2);
+
+      if (libAsset) {
         images.push({
           id: `info-ex-img-${idx}-${uid}`,
           x: imgX,
           y: imgY,
-          width: sketchW,
-          height: sketchH,
-          naturalWidth: 260,
-          naturalHeight: 150,
-          dataUrl: svgDataUrl,
-          originalDataUrl: svgDataUrl,
+          width: drawW,
+          height: drawH,
+          naturalWidth: nat.width,
+          naturalHeight: nat.height,
+          dataUrl: libAsset.url,
+          originalDataUrl: libAsset.url,
           layerId,
           zOrder: imageZ++,
         });
-      }
-
-      // Independent editable text labels positioned over/beside the sketch
-      if (Array.isArray(ex.labels)) {
-        ex.labels.slice(0, 2).forEach((lbl, lIdx) => {
-          const tStr = (lbl.text || '').trim();
-          if (!tStr) return;
-          const rx = typeof lbl.rx === 'number' ? Math.max(0.04, Math.min(0.84, lbl.rx)) : 0.72;
-          const ry = typeof lbl.ry === 'number' ? Math.max(0.1, Math.min(0.82, lbl.ry)) : 0.22;
-          texts.push({
-            id: `info-ex-lbl-${idx}-${lIdx}-${uid}`,
-            x: Math.round(imgX + rx * sketchW),
-            y: Math.round(imgY + ry * sketchH),
-            text: tStr,
-            color:
-              style === 'ink'
-                ? '#1b2a4a'
-                : style === 'vintage'
-                ? '#7c4d2b'
-                : lbl.color || pal.accentText,
-            fontSize: 15,
-            bold: true,
-            fontFamily: resolvedFontFamily,
+      } else {
+        const svgDataUrl = sanitizeSvgToDataUrl(ex.svgMarkup || '');
+        if (svgDataUrl) {
+          images.push({
+            id: `info-ex-img-${idx}-${uid}`,
+            x: imgX,
+            y: imgY,
+            width: drawW,
+            height: drawH,
+            naturalWidth: 260,
+            naturalHeight: 150,
+            dataUrl: svgDataUrl,
+            originalDataUrl: svgDataUrl,
             layerId,
-            zOrder: textZ++,
+            zOrder: imageZ++,
           });
-        });
+        }
+
+        // Independent editable text labels positioned over/beside custom SVG sketches
+        if (Array.isArray(ex.labels)) {
+          ex.labels.slice(0, 2).forEach((lbl, lIdx) => {
+            const tStr = (lbl.text || '').trim();
+            if (!tStr) return;
+            const rx = typeof lbl.rx === 'number' ? Math.max(0.04, Math.min(0.84, lbl.rx)) : 0.72;
+            const ry = typeof lbl.ry === 'number' ? Math.max(0.1, Math.min(0.82, lbl.ry)) : 0.22;
+            texts.push({
+              id: `info-ex-lbl-${idx}-${lIdx}-${uid}`,
+              x: Math.round(imgX + rx * drawW),
+              y: Math.round(imgY + ry * drawH),
+              text: tStr,
+              color:
+                style === 'ink'
+                  ? '#1b2a4a'
+                  : style === 'vintage'
+                  ? '#7c4d2b'
+                  : lbl.color || pal.accentText,
+              fontSize: 15,
+              bold: true,
+              fontFamily: resolvedFontFamily,
+              layerId,
+              zOrder: textZ++,
+            });
+          });
+        }
       }
 
       const capWrapped = wrapTextLines(ex.caption || '', Math.floor((colW - 28) / 8.8));
       texts.push({
         id: `info-ex-cap-${idx}-${uid}`,
         x: cardX + 14,
-        y: imgY + sketchH + 6,
+        y: cursorY + 38 + maxSketchH + 6,
         boxWidth: colW - 28,
         text: capWrapped,
         color: pal.bodyText,
@@ -715,7 +885,10 @@ export async function generateEditableInfographicObjects(args: {
   layerId: string;
   baseZOrder: number;
 }): Promise<GeneratedInfographicResult | null> {
-  const prompt = buildInfographicPrompt(args.title, args.style, args.locale);
+  // 1. Check our built-in curated Library (STEM Vectors + Curriculum Mind Maps) FIRST (0ms, 0 tokens!)
+  const matchedLibraryAssets = await findMatchingLibraryAssetsForTopic(args.title, args.locale);
+  const libraryAssetMap = new Map(matchedLibraryAssets.map((a) => [a.id, a]));
+  const prompt = buildInfographicPrompt(args.title, args.style, args.locale, matchedLibraryAssets);
 
   const byokKey = readStoredUserByokGeminiKey();
   const apiKeys = byokKey ? [byokKey, GEMINI_CLOUD_PROXY_SENTINEL] : [GEMINI_CLOUD_PROXY_SENTINEL];
@@ -789,7 +962,7 @@ export async function generateEditableInfographicObjects(args: {
             continue;
           }
 
-          const built = buildCanvasObjectsFromPlan(parsed, {
+          const built = await buildCanvasObjectsFromPlan(parsed, {
             fallbackTitle: args.title,
             style: args.style,
             locale: args.locale,
@@ -798,6 +971,7 @@ export async function generateEditableInfographicObjects(args: {
             startY: args.startY,
             includeTitleBanner: args.includeTitleBanner,
             overrideFontFamily: args.overrideFontFamily,
+            libraryAssetMap,
             layerId: args.layerId,
             baseZOrder: args.baseZOrder,
           });
