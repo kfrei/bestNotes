@@ -423,10 +423,38 @@ function makeRectStroke(
   layerId: string,
   zOrder: number,
   shapeType: 'rectangle' | 'title-box' = 'rectangle',
-  width = 2
+  width = 2,
+  cornerRadius = 10
 ): StrokeObject {
   const x2 = x + w;
   const y2 = y + h;
+  if (shapeType === 'title-box' || cornerRadius <= 0) {
+    return {
+      id,
+      tool: 'pen',
+      color: strokeColor,
+      width,
+      opacity: 1,
+      layerId,
+      isShape: true,
+      shapeType,
+      fillStyle: shapeType === 'title-box' ? 'gradient' : 'solid',
+      fillColor,
+      fillTransparency,
+      zOrder,
+      points: [
+        { x, y, pressure: 0.5, smooth: false, twist: 999 },
+        { x: x2, y, pressure: 0.5, smooth: false },
+        { x: x2, y: y2, pressure: 0.5, smooth: false },
+        { x, y: y2, pressure: 0.5, smooth: false },
+        { x, y, pressure: 0.5, smooth: false, twist: 999 },
+      ],
+    };
+  }
+
+  // Smooth lightly-rounded rectangle using exact cubic Bézier quarter-circle corners
+  const r = Math.min(cornerRadius, w * 0.25, h * 0.45);
+  const k = Math.round(r * 0.55228475 * 100) / 100;
   return {
     id,
     tool: 'pen',
@@ -435,17 +463,21 @@ function makeRectStroke(
     opacity: 1,
     layerId,
     isShape: true,
-    shapeType,
-    fillStyle: shapeType === 'title-box' ? 'gradient' : 'solid',
+    shapeType: 'polygon',
+    fillStyle: 'solid',
     fillColor,
     fillTransparency,
     zOrder,
     points: [
-      { x, y, pressure: 0.5, smooth: false, twist: 999 },
-      { x: x2, y, pressure: 0.5, smooth: false },
-      { x: x2, y: y2, pressure: 0.5, smooth: false },
-      { x, y: y2, pressure: 0.5, smooth: false },
-      { x, y, pressure: 0.5, smooth: false, twist: 999 },
+      { x: x + r, y, pressure: 0.5, smooth: false, inDx: -k, inDy: 0, twist: 999 },
+      { x: x2 - r, y, pressure: 0.5, smooth: false, outDx: k, outDy: 0 },
+      { x: x2, y: y + r, pressure: 0.5, smooth: false, inDx: 0, inDy: -k },
+      { x: x2, y: y2 - r, pressure: 0.5, smooth: false, outDx: 0, outDy: k },
+      { x: x2 - r, y: y2, pressure: 0.5, smooth: false, inDx: k, inDy: 0 },
+      { x: x + r, y: y2, pressure: 0.5, smooth: false, outDx: -k, outDy: 0 },
+      { x, y: y2 - r, pressure: 0.5, smooth: false, inDx: 0, inDy: k },
+      { x, y: y + r, pressure: 0.5, smooth: false, outDx: 0, outDy: -k },
+      { x: x + r, y, pressure: 0.5, smooth: false, inDx: -k, inDy: 0, twist: 999 },
     ],
   };
 }
@@ -499,7 +531,11 @@ async function buildCanvasObjectsFromPlan(
   } = args;
 
   const pal = STYLE_PALETTES[style];
-  const resolvedFontFamily: TextFontStyle = overrideFontFamily || pal.fontFamily;
+  const rawTitleFont: TextFontStyle = overrideFontFamily || pal.fontFamily;
+  // Normalize 'calligraphic-bold' -> 'calligraphic' for body copy so ONLY headings/titles are bold
+  const resolvedBodyFontFamily: TextFontStyle =
+    rawTitleFont === 'calligraphic-bold' ? 'calligraphic' : rawTitleFont;
+  const resolvedHeadingFontFamily: TextFontStyle = rawTitleFont;
   const uid = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
   const strokes: StrokeObject[] = [];
   const texts: TextObject[] = [];
@@ -542,7 +578,7 @@ async function buildCanvasObjectsFromPlan(
       fontSize: 26,
       bold: true,
       textAlign: 'center',
-      fontFamily: resolvedFontFamily,
+      fontFamily: resolvedHeadingFontFamily,
       layerId,
       zOrder: textZ++,
     });
@@ -594,7 +630,8 @@ async function buildCanvasObjectsFromPlan(
     text: defWrapped,
     color: pal.bodyText,
     fontSize: 18,
-    fontFamily: resolvedFontFamily,
+    bold: false,
+    fontFamily: resolvedBodyFontFamily,
     layerId,
     zOrder: textZ++,
   });
@@ -684,7 +721,7 @@ async function buildCanvasObjectsFromPlan(
         color: pal.accentText,
         fontSize: 16,
         bold: true,
-        fontFamily: resolvedFontFamily,
+        fontFamily: resolvedHeadingFontFamily,
         layerId,
         zOrder: textZ++,
       });
@@ -749,7 +786,7 @@ async function buildCanvasObjectsFromPlan(
                   : lbl.color || pal.accentText,
               fontSize: 15,
               bold: true,
-              fontFamily: resolvedFontFamily,
+              fontFamily: resolvedHeadingFontFamily,
               layerId,
               zOrder: textZ++,
             });
@@ -766,8 +803,9 @@ async function buildCanvasObjectsFromPlan(
         text: capWrapped,
         color: pal.bodyText,
         fontSize: 15,
+        bold: false,
         textAlign: 'center',
-        fontFamily: resolvedFontFamily,
+        fontFamily: resolvedBodyFontFamily,
         layerId,
         zOrder: textZ++,
       });
@@ -809,7 +847,7 @@ async function buildCanvasObjectsFromPlan(
         color: pal.accentText,
         fontSize: 15,
         bold: true,
-        fontFamily: resolvedFontFamily,
+        fontFamily: resolvedHeadingFontFamily,
         layerId,
         zOrder: textZ++,
       });
@@ -821,7 +859,8 @@ async function buildCanvasObjectsFromPlan(
         text: wrapTextLines(kp.body || '', Math.floor((kpW - 24) / 8.4)),
         color: pal.bodyText,
         fontSize: 15,
-        fontFamily: resolvedFontFamily,
+        bold: false,
+        fontFamily: resolvedBodyFontFamily,
         layerId,
         zOrder: textZ++,
       });
@@ -859,8 +898,8 @@ async function buildCanvasObjectsFromPlan(
       text: tWrapped,
       color: pal.takeawayText,
       fontSize: 16,
-      bold: true,
-      fontFamily: resolvedFontFamily,
+      bold: false,
+      fontFamily: resolvedBodyFontFamily,
       layerId,
       zOrder: textZ++,
     });
