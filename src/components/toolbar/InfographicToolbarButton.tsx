@@ -11,6 +11,7 @@ import {
   matchNativeSimulationForTopic,
   type GeneratedAiAnimation,
 } from '../../stem-engines/ai/aiAnimationGenerator';
+import { buildPresetAnimationForVariant } from '../../stem-engines/ai/presetAnimationsLibrary';
 import {
   loadFavoriteAiAnimations,
   removeFavoriteAiAnimationById,
@@ -197,20 +198,19 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
     setIsOpen((v) => !v);
   };
 
-  const handleOpenNativeSim = () => {
+  const handleInsertPresetAnimation = () => {
     if (!nativeMatch) return;
     const chosenVariant =
       nativeMatch.variants.find((v) => v.id === selectedVariantId) || nativeMatch.variants[0];
-    const targetCategory = chosenVariant?.category || nativeMatch.category;
-    setSimActiveCategory?.(targetCategory);
-    setShowSimulationPanel?.(true);
-    setIsOpen(false);
-    const vLabel = chosenVariant ? (isEl ? chosenVariant.labelEl : chosenVariant.labelEn) : '';
-    showToast(
-      isEl
-        ? `⚡ Άνοιξε η έτοιμη προσομοίωση: ${vLabel || nativeMatch.nameEl}`
-        : `⚡ Opened native simulation: ${vLabel || nativeMatch.nameEn}`
-    );
+    const preset = chosenVariant
+      ? buildPresetAnimationForVariant(chosenVariant.id, isEl ? 'el' : 'en')
+      : null;
+    if (preset) {
+      insertAnimationOnActivePage(preset);
+      setIsOpen(false);
+    } else {
+      handleGenerateAnimation();
+    }
   };
 
   const insertAnimationOnActivePage = useCallback(
@@ -681,11 +681,15 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
 
                     <button
                       type="button"
-                      onClick={handleOpenNativeSim}
+                      onClick={handleInsertPresetAnimation}
                       className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition cursor-pointer shadow-xs"
                     >
                       <Play className="w-3.5 h-3.5" />
-                      <span>{isEl ? 'Άνοιγμα Native Sim (120Hz)' : 'Open Native Sim (120Hz)'}</span>
+                      <span>
+                        {isEl
+                          ? 'Εισαγωγή Έτοιμου Animation (0 tokens)'
+                          : 'Insert Instant Animation (0 tokens)'}
+                      </span>
                     </button>
                   </div>
                 ) : !customTitle.trim() ? (

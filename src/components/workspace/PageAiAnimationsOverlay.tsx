@@ -16,6 +16,7 @@ interface SinglePageAiAnimationCardProps {
   pW: number;
   pH: number;
   isCurrentActive: boolean;
+  isReadOnlyLivePdf: boolean;
   isFavorite: boolean;
   zoomRef: React.MutableRefObject<number>;
   onToggleFavorite: (anim: AiAnimationObject) => void;
@@ -29,6 +30,7 @@ const SinglePageAiAnimationCard: React.FC<SinglePageAiAnimationCardProps> = ({
   pW,
   pH,
   isCurrentActive,
+  isReadOnlyLivePdf,
   isFavorite,
   zoomRef,
   onToggleFavorite,
@@ -132,6 +134,7 @@ const SinglePageAiAnimationCard: React.FC<SinglePageAiAnimationCardProps> = ({
       {/* Crystal Two-Tier Liquid Glass Header */}
       <div
         onPointerDown={(ev) => {
+          if (isReadOnlyLivePdf) return;
           if ((ev.target as HTMLElement).closest('button')) return;
           ev.stopPropagation();
           dragRef.current = {
@@ -148,7 +151,9 @@ const SinglePageAiAnimationCard: React.FC<SinglePageAiAnimationCardProps> = ({
           background:
             'linear-gradient(180deg, rgba(255,255,255,0.58) 0%, rgba(241,245,252,0.30) 100%)',
         }}
-        className="flex items-center justify-between gap-2 px-2.5 py-1.5 backdrop-blur-2xl backdrop-saturate-[210%] border-b border-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.96),0_4px_16px_-8px_rgba(27,42,74,0.14)] cursor-grab active:cursor-grabbing select-none"
+        className={`flex items-center justify-between gap-2 px-2.5 py-1.5 backdrop-blur-2xl backdrop-saturate-[210%] border-b border-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.96),0_4px_16px_-8px_rgba(27,42,74,0.14)] select-none ${
+          isReadOnlyLivePdf ? '' : 'cursor-grab active:cursor-grabbing'
+        }`}
       >
         <div
           style={{
@@ -157,68 +162,70 @@ const SinglePageAiAnimationCard: React.FC<SinglePageAiAnimationCardProps> = ({
           }}
           className="flex items-center gap-1.5 min-w-0 px-2 py-0.5 rounded-lg backdrop-blur-md border border-white/90 shadow-[0_2px_8px_-4px_rgba(27,42,74,0.14),inset_0_1px_0_rgba(255,255,255,0.96)]"
         >
-          <GripHorizontal className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          {!isReadOnlyLivePdf && <GripHorizontal className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
           <Sparkles className="w-3.5 h-3.5 text-[#234978] shrink-0" />
           <span className="text-[11.5px] font-bold text-[#1b2a4a] truncate">{anim.title}</span>
           <span className="px-1.5 py-0.5 rounded-[5px] text-[9.5px] font-bold bg-sky-50/85 text-sky-800 border border-sky-200/80 shrink-0">
-            AI Animation
+            {isReadOnlyLivePdf ? (isEl ? 'Διαδραστικό' : 'Interactive') : 'AI Animation'}
           </span>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={() => onToggleFavorite(anim)}
-            style={{
-              background: isFavorite
-                ? 'rgba(255, 241, 242, 0.86)'
-                : 'linear-gradient(180deg, rgba(255,255,255,0.74) 0%, rgba(248,250,252,0.48) 100%)',
-            }}
-            className={`p-1.5 rounded-lg backdrop-blur-md border shadow-[0_2px_8px_-4px_rgba(27,42,74,0.14),inset_0_1px_0_rgba(255,255,255,0.96)] transition cursor-pointer ${
-              isFavorite
-                ? 'border-rose-200 text-rose-600'
-                : 'border-white/90 text-slate-500 hover:text-rose-500'
-            }`}
-            title={
-              isFavorite
-                ? isEl
-                  ? 'Αφαίρεση από τα Αγαπημένα Animations'
-                  : 'Remove from Favorite Animations'
-                : isEl
-                ? 'Αποθήκευση στα Αγαπημένα Animations'
-                : 'Save to Favorite Animations'
-            }
-          >
-            <Heart className={`w-3.5 h-3.5 ${isFavorite ? 'fill-rose-500 text-rose-500' : ''}`} />
-          </button>
+        {!isReadOnlyLivePdf && (
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => onToggleFavorite(anim)}
+              style={{
+                background: isFavorite
+                  ? 'rgba(255, 241, 242, 0.86)'
+                  : 'linear-gradient(180deg, rgba(255,255,255,0.74) 0%, rgba(248,250,252,0.48) 100%)',
+              }}
+              className={`p-1.5 rounded-lg backdrop-blur-md border shadow-[0_2px_8px_-4px_rgba(27,42,74,0.14),inset_0_1px_0_rgba(255,255,255,0.96)] transition cursor-pointer ${
+                isFavorite
+                  ? 'border-rose-200 text-rose-600'
+                  : 'border-white/90 text-slate-500 hover:text-rose-500'
+              }`}
+              title={
+                isFavorite
+                  ? isEl
+                    ? 'Αφαίρεση από τα Αγαπημένα Animations'
+                    : 'Remove from Favorite Animations'
+                  : isEl
+                  ? 'Αποθήκευση στα Αγαπημένα Animations'
+                  : 'Save to Favorite Animations'
+              }
+            >
+              <Heart className={`w-3.5 h-3.5 ${isFavorite ? 'fill-rose-500 text-rose-500' : ''}`} />
+            </button>
 
-          <button
-            type="button"
-            onClick={() => iframeRef.current?.contentWindow?.postMessage({ type: 'EB_CAPTURE_FRAME' }, '*')}
-            style={{
-              background:
-                'linear-gradient(180deg, rgba(255,255,255,0.74) 0%, rgba(248,250,252,0.48) 100%)',
-            }}
-            className="flex items-center gap-1 px-2 py-1 rounded-lg backdrop-blur-md border border-white/90 shadow-[0_2px_8px_-4px_rgba(27,42,74,0.14),inset_0_1px_0_rgba(255,255,255,0.96)] text-[11px] font-semibold text-[#1b2a4a] hover:bg-white/90 transition cursor-pointer"
-            title={isEl ? 'Εισαγωγή διάφανου στιγμιότυπου ως εικόνα' : 'Insert transparent snapshot as image'}
-          >
-            <Camera className="w-3.5 h-3.5 text-[#234978]" />
-            <span>{isEl ? 'Στιγμιότυπο' : 'Snapshot'}</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => iframeRef.current?.contentWindow?.postMessage({ type: 'EB_CAPTURE_FRAME' }, '*')}
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(255,255,255,0.74) 0%, rgba(248,250,252,0.48) 100%)',
+              }}
+              className="flex items-center gap-1 px-2 py-1 rounded-lg backdrop-blur-md border border-white/90 shadow-[0_2px_8px_-4px_rgba(27,42,74,0.14),inset_0_1px_0_rgba(255,255,255,0.96)] text-[11px] font-semibold text-[#1b2a4a] hover:bg-white/90 transition cursor-pointer"
+              title={isEl ? 'Εισαγωγή διάφανου στιγμιότυπου ως εικόνα' : 'Insert transparent snapshot as image'}
+            >
+              <Camera className="w-3.5 h-3.5 text-[#234978]" />
+              <span>{isEl ? 'Στιγμιότυπο' : 'Snapshot'}</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => onDelete(anim.id)}
-            style={{
-              background:
-                'linear-gradient(180deg, rgba(255,255,255,0.74) 0%, rgba(248,250,252,0.48) 100%)',
-            }}
-            className="p-1.5 rounded-lg backdrop-blur-md border border-white/90 shadow-[0_2px_8px_-4px_rgba(27,42,74,0.14),inset_0_1px_0_rgba(255,255,255,0.96)] text-slate-500 hover:text-red-600 hover:bg-red-50/90 transition cursor-pointer"
-            title={isEl ? 'Αφαίρεση από τη σελίδα (1-κλικ Undo)' : 'Remove from page (1-click Undo)'}
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => onDelete(anim.id)}
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(255,255,255,0.74) 0%, rgba(248,250,252,0.48) 100%)',
+              }}
+              className="p-1.5 rounded-lg backdrop-blur-md border border-white/90 shadow-[0_2px_8px_-4px_rgba(27,42,74,0.14),inset_0_1px_0_rgba(255,255,255,0.96)] text-slate-500 hover:text-red-600 hover:bg-red-50/90 transition cursor-pointer"
+              title={isEl ? 'Αφαίρεση από τη σελίδα (1-κλικ Undo)' : 'Remove from page (1-click Undo)'}
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Fully Transparent Interactive Canvas Iframe */}
@@ -232,27 +239,29 @@ const SinglePageAiAnimationCard: React.FC<SinglePageAiAnimationCardProps> = ({
           className="w-full h-full border-0 block bg-transparent"
         />
 
-        {/* Bottom-Right Resize Handle */}
-        <div
-          onPointerDown={(ev) => {
-            ev.stopPropagation();
-            dragRef.current = {
-              mode: 'resize',
-              startX: ev.clientX,
-              startY: ev.clientY,
-              origX: anim.x,
-              origY: anim.y,
-              origW: anim.width,
-              origH: anim.height,
-            };
-          }}
-          className="absolute right-0 bottom-0 w-5 h-5 cursor-nwse-resize z-10"
-          title={isEl ? 'Αλλαγή μεγέθους' : 'Resize'}
-        >
-          <svg viewBox="0 0 16 16" className="w-full h-full text-slate-500/75">
-            <path d="M11 15 L15 11 M7 15 L15 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-          </svg>
-        </div>
+        {/* Bottom-Right Resize Handle (Teacher / Editor mode only) */}
+        {!isReadOnlyLivePdf && (
+          <div
+            onPointerDown={(ev) => {
+              ev.stopPropagation();
+              dragRef.current = {
+                mode: 'resize',
+                startX: ev.clientX,
+                startY: ev.clientY,
+                origX: anim.x,
+                origY: anim.y,
+                origW: anim.width,
+                origH: anim.height,
+              };
+            }}
+            className="absolute right-0 bottom-0 w-5 h-5 cursor-nwse-resize z-10"
+            title={isEl ? 'Αλλαγή μεγέθους' : 'Resize'}
+          >
+            <svg viewBox="0 0 16 16" className="w-full h-full text-slate-500/75">
+              <path d="M11 15 L15 11 M7 15 L15 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            </svg>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -290,6 +299,7 @@ export const PageAiAnimationsOverlay: React.FC<PageAiAnimationsOverlayProps> = (
     activeLayerId,
     activeNotebook,
     getNextPageZOrder,
+    isLivePdfMode,
     markNotebookMetaDirty,
     renderStaticSceneRef,
     setNotebooks,
@@ -414,6 +424,7 @@ export const PageAiAnimationsOverlay: React.FC<PageAiAnimationsOverlayProps> = (
           pW={pW}
           pH={pH}
           isCurrentActive={isCurrentActive}
+          isReadOnlyLivePdf={Boolean(isLivePdfMode)}
           isFavorite={Boolean(
             findFavoriteAnimationMatch(favorites, {
               title: anim.title,

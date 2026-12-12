@@ -191,7 +191,7 @@ function escapeHtmlAttr(str: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function buildSandboxedAnimationHtml(
+export function buildSandboxedAnimationHtml(
   plan: RawAiAnimationPlan,
   fallbackTitle: string,
   locale: 'el' | 'en'
