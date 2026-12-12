@@ -135,52 +135,52 @@ interface StylePalette {
 const STYLE_PALETTES: Record<InfographicStyle, StylePalette> = {
   studio: {
     titleStroke: '#2563eb',
-    titleFill: '#dbeafe',
+    titleFill: '#2563eb',
     titleText: '#1d4ed8',
-    cardStroke: '#94a3b8',
-    cardFill: '#ffffff',
-    cardTransparency: 18,
+    cardStroke: '#64748b',
+    cardFill: '#93c5fd',
+    cardTransparency: 93, // 93% transparent -> 7% airy soft-blue tint over warm paper
     accentText: '#1d4ed8',
     bodyText: '#1b2a4a',
-    formulaStroke: '#60a5fa',
-    formulaFill: '#eff6ff',
+    formulaStroke: '#2563eb',
+    formulaFill: '#2563eb',
     formulaText: '#1e3a8a',
-    takeawayStroke: '#eab308',
-    takeawayFill: '#fef9c3',
-    takeawayText: '#713f12',
+    takeawayStroke: '#d97706',
+    takeawayFill: '#f59e0b',
+    takeawayText: '#78350f',
     fontFamily: 'marker',
   },
   ink: {
     titleStroke: '#1b2a4a',
-    titleFill: '#f1f5f9',
+    titleFill: '#1b2a4a',
     titleText: '#1b2a4a',
-    cardStroke: '#475569',
-    cardFill: '#ffffff',
-    cardTransparency: 12,
+    cardStroke: '#334155',
+    cardFill: '#cbd5e1',
+    cardTransparency: 96, // 96% transparent -> ultra-clean notebook outline
     accentText: '#1b2a4a',
-    bodyText: '#1e293b',
+    bodyText: '#0f172a',
     formulaStroke: '#334155',
-    formulaFill: '#f1f5f9',
+    formulaFill: '#64748b',
     formulaText: '#0f172a',
     takeawayStroke: '#334155',
-    takeawayFill: '#f8fafc',
-    takeawayText: '#1e293b',
+    takeawayFill: '#64748b',
+    takeawayText: '#0f172a',
     fontFamily: 'niki',
   },
   vintage: {
     titleStroke: '#7c4d2b',
-    titleFill: '#efe3c8',
+    titleFill: '#9c6644',
     titleText: '#4a2c16',
-    cardStroke: '#9c6644',
-    cardFill: '#faf3e4',
-    cardTransparency: 14,
+    cardStroke: '#8c5a32',
+    cardFill: '#c89f72',
+    cardTransparency: 89, // 89% transparent -> 11% warm antique parchment wash
     accentText: '#6f4518',
-    bodyText: '#4a2c16',
+    bodyText: '#3e2311',
     formulaStroke: '#8c5a32',
-    formulaFill: '#f3e7cf',
+    formulaFill: '#b08968',
     formulaText: '#4a2c16',
     takeawayStroke: '#8c5a32',
-    takeawayFill: '#efe0c2',
+    takeawayFill: '#c89f72',
     takeawayText: '#4a2c16',
     fontFamily: 'calligraphic',
   },
@@ -250,10 +250,10 @@ Return ONLY valid JSON (no markdown fences, no commentary) matching this exact s
   "takeaway": "1 memorable summary sentence starting with 💡 (max 115 chars)"
 }
 
-CRITICAL SVG RULES:
-1. Provide EXACTLY 2 distinct visual examples in "examples", each with a rich, recognizable, well-proportioned <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 150">...</svg> illustration (10-25 clean SVG primitives: paths, circles, lines, polygons).
-2. DO NOT put <text> elements inside "svgMarkup"! Keep all text labels outside the SVG in the "labels" array (1-2 short labels per sketch, with normalized rx, ry in 0.08..0.88) so the user can edit every label directly on the canvas!
-3. Transparent background (do NOT draw a full white background rect).
+CRITICAL SVG ILLUSTRATION RULES:
+1. Provide EXACTLY 2 distinct, rich, textbook-quality visual examples in "examples", each with a recognizable, detailed <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 150">...</svg> illustration (22–50 clean SVG primitives: curved <path> silhouettes, glass reflections, liquid meniscuses, rising bubbles, molecular/particle dots, directional arrows with triangular arrowheads, surface textures — NEVER draw lazy abstract circles or 4-line boxes!).
+2. DO NOT put <text> elements inside "svgMarkup"! Keep all text labels outside the SVG in the "labels" array (1–2 very short labels per sketch, placed in clear open space near the edges rx in 0.72..0.88 or 0.04..0.18, ry in 0.12..0.78 so they never cover the drawing) so the user can edit every label directly on the canvas!
+3. Keep the illustration well-centered inside x=24..236, y=14..136 with a transparent background (NO full background rect).
 4. ${svgStyleInstructions}`;
 }
 
@@ -367,7 +367,9 @@ function buildCanvasObjectsFromPlan(
   const strokes: StrokeObject[] = [];
   const texts: TextObject[] = [];
   const images: ImageObject[] = [];
-  let z = baseZOrder;
+  let strokeZ = baseZOrder;
+  let imageZ = baseZOrder + 30;
+  let textZ = baseZOrder + 60;
 
   const marginX = 42;
   const contentW = Math.max(520, pageWidth - marginX * 2);
@@ -386,11 +388,11 @@ function buildCanvasObjectsFromPlan(
         bannerH,
         pal.titleStroke,
         pal.titleFill,
-        style === 'ink' ? 14 : 26,
+        style === 'ink' ? 92 : 84,
         layerId,
-        z++,
+        strokeZ++,
         'title-box',
-        2.4
+        2.2
       )
     );
     texts.push({
@@ -405,6 +407,7 @@ function buildCanvasObjectsFromPlan(
       textAlign: 'center',
       fontFamily: resolvedFontFamily,
       layerId,
+      zOrder: textZ++,
     });
     cursorY += bannerH + 22;
   }
@@ -429,9 +432,9 @@ function buildCanvasObjectsFromPlan(
       pal.cardFill,
       pal.cardTransparency,
       layerId,
-      z++,
+      strokeZ++,
       'rectangle',
-      1.8
+      1.6
     )
   );
   texts.push({
@@ -444,6 +447,7 @@ function buildCanvasObjectsFromPlan(
     bold: true,
     fontFamily: 'sans',
     layerId,
+    zOrder: textZ++,
   });
   texts.push({
     id: `info-def-body-${uid}`,
@@ -452,9 +456,10 @@ function buildCanvasObjectsFromPlan(
     boxWidth: contentW - 36,
     text: defWrapped,
     color: pal.bodyText,
-    fontSize: 17,
-    fontFamily: pal.fontFamily,
+    fontSize: 18,
+    fontFamily: resolvedFontFamily,
     layerId,
+    zOrder: textZ++,
   });
 
   if (hasFormula) {
@@ -470,9 +475,9 @@ function buildCanvasObjectsFromPlan(
         34,
         pal.formulaStroke,
         pal.formulaFill,
-        10,
+        86,
         layerId,
-        z++,
+        strokeZ++,
         'rectangle',
         1.6
       )
@@ -489,6 +494,7 @@ function buildCanvasObjectsFromPlan(
       textAlign: 'center',
       fontFamily: 'sans',
       layerId,
+      zOrder: textZ++,
     });
   }
 
@@ -516,9 +522,9 @@ function buildCanvasObjectsFromPlan(
           pal.cardFill,
           pal.cardTransparency,
           layerId,
-          z++,
+          strokeZ++,
           'rectangle',
-          1.8
+          1.6
         )
       );
       texts.push({
@@ -528,14 +534,15 @@ function buildCanvasObjectsFromPlan(
         boxWidth: colW - 28,
         text: `${idx + 1}. ${(ex.heading || '').trim()}`,
         color: pal.accentText,
-        fontSize: 15,
+        fontSize: 16,
         bold: true,
         fontFamily: resolvedFontFamily,
         layerId,
+        zOrder: textZ++,
       });
 
       const imgX = Math.round(cardX + (colW - sketchW) / 2);
-      const imgY = cursorY + 36;
+      const imgY = cursorY + 38;
       const svgDataUrl = sanitizeSvgToDataUrl(ex.svgMarkup || '');
       if (svgDataUrl) {
         images.push({
@@ -549,17 +556,17 @@ function buildCanvasObjectsFromPlan(
           dataUrl: svgDataUrl,
           originalDataUrl: svgDataUrl,
           layerId,
-          zOrder: z++,
+          zOrder: imageZ++,
         });
       }
 
       // Independent editable text labels positioned over/beside the sketch
       if (Array.isArray(ex.labels)) {
-        ex.labels.slice(0, 3).forEach((lbl, lIdx) => {
+        ex.labels.slice(0, 2).forEach((lbl, lIdx) => {
           const tStr = (lbl.text || '').trim();
           if (!tStr) return;
-          const rx = typeof lbl.rx === 'number' ? Math.max(0.04, Math.min(0.84, lbl.rx)) : 0.6;
-          const ry = typeof lbl.ry === 'number' ? Math.max(0.04, Math.min(0.84, lbl.ry)) : 0.2;
+          const rx = typeof lbl.rx === 'number' ? Math.max(0.04, Math.min(0.84, lbl.rx)) : 0.72;
+          const ry = typeof lbl.ry === 'number' ? Math.max(0.1, Math.min(0.82, lbl.ry)) : 0.22;
           texts.push({
             id: `info-ex-lbl-${idx}-${lIdx}-${uid}`,
             x: Math.round(imgX + rx * sketchW),
@@ -571,15 +578,16 @@ function buildCanvasObjectsFromPlan(
                 : style === 'vintage'
                 ? '#7c4d2b'
                 : lbl.color || pal.accentText,
-            fontSize: 14,
+            fontSize: 15,
             bold: true,
             fontFamily: resolvedFontFamily,
             layerId,
+            zOrder: textZ++,
           });
         });
       }
 
-      const capWrapped = wrapTextLines(ex.caption || '', Math.floor((colW - 28) / 8.5));
+      const capWrapped = wrapTextLines(ex.caption || '', Math.floor((colW - 28) / 8.8));
       texts.push({
         id: `info-ex-cap-${idx}-${uid}`,
         x: cardX + 14,
@@ -587,10 +595,11 @@ function buildCanvasObjectsFromPlan(
         boxWidth: colW - 28,
         text: capWrapped,
         color: pal.bodyText,
-        fontSize: 14,
+        fontSize: 15,
         textAlign: 'center',
         fontFamily: resolvedFontFamily,
         layerId,
+        zOrder: textZ++,
       });
     });
 
@@ -616,7 +625,7 @@ function buildCanvasObjectsFromPlan(
           pal.cardFill,
           pal.cardTransparency,
           layerId,
-          z++,
+          strokeZ++,
           'rectangle',
           1.5
         )
@@ -628,21 +637,23 @@ function buildCanvasObjectsFromPlan(
         boxWidth: kpW - 24,
         text: `• ${(kp.heading || '').trim()}`,
         color: pal.accentText,
-        fontSize: 14,
+        fontSize: 15,
         bold: true,
         fontFamily: resolvedFontFamily,
         layerId,
+        zOrder: textZ++,
       });
       texts.push({
         id: `info-kp-body-${idx}-${uid}`,
         x: kx + 12,
         y: cursorY + 34,
         boxWidth: kpW - 24,
-        text: wrapTextLines(kp.body || '', Math.floor((kpW - 24) / 8.2)),
+        text: wrapTextLines(kp.body || '', Math.floor((kpW - 24) / 8.4)),
         color: pal.bodyText,
-        fontSize: 14,
+        fontSize: 15,
         fontFamily: resolvedFontFamily,
         layerId,
+        zOrder: textZ++,
       });
     });
     cursorY += kpH + 18;
@@ -663,11 +674,11 @@ function buildCanvasObjectsFromPlan(
         tH,
         pal.takeawayStroke,
         pal.takeawayFill,
-        14,
+        85,
         layerId,
-        z++,
+        strokeZ++,
         'rectangle',
-        1.9
+        1.8
       )
     );
     texts.push({
@@ -681,6 +692,7 @@ function buildCanvasObjectsFromPlan(
       bold: true,
       fontFamily: resolvedFontFamily,
       layerId,
+      zOrder: textZ++,
     });
   }
 
