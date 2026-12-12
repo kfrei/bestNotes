@@ -265,11 +265,20 @@ export function createCanDeleteStrokeNode(fnCtx: createCanDeleteStrokeNodeCtx) {
     }
     if (
       s.shapeType === 'rectangle' ||
+      s.shapeType === 'square' ||
       s.shapeType === 'parallelogram' ||
       s.shapeType === 'trapezoid' ||
-      s.shapeType === 'triangle'
+      s.shapeType === 'triangle' ||
+      s.shapeType === 'rhombus' ||
+      s.shapeType === 'diamond' ||
+      s.shapeType === 'pentagon' ||
+      s.shapeType === 'hexagon' ||
+      s.shapeType === 'star' ||
+      s.shapeType === 'polygon'
     ) {
-      const uniqueVerts = s.points.length - 1;
+      const hasClosingDup =
+        s.points.length >= 2 && distance(s.points[0], s.points[s.points.length - 1]) <= 2;
+      const uniqueVerts = hasClosingDup ? s.points.length - 1 : s.points.length;
       return uniqueVerts > 3;
     }
     if (s.shapeType === 'circle' || s.shapeType === 'ellipse') {

@@ -1473,7 +1473,10 @@ export function createHandleDeleteSingleNode(fnCtx: createHandleDeleteSingleNode
       target.shapeType === 'star' ||
       target.shapeType === 'polygon';
     if (isClosedPoly) {
-      const uniqueVerts = target.points.length - 1;
+      const hasClosingDup =
+        target.points.length >= 2 &&
+        distance(target.points[0], target.points[target.points.length - 1]) <= 2;
+      const uniqueVerts = hasClosingDup ? target.points.length - 1 : target.points.length;
       if (uniqueVerts <= 3) {
         showToast('⚠️ Ένα κλειστό πολύγωνο χρειάζεται τουλάχιστον 3 κόμβους!');
         return;
@@ -1485,7 +1488,12 @@ export function createHandleDeleteSingleNode(fnCtx: createHandleDeleteSingleNode
           strokes: page.strokes.map((s) => {
             if (s.id !== strokeId) return s;
             const wasWelded = s.points[0]?.twist === 999;
-            const ring = s.points.slice(0, -1).filter((_, idx) => idx !== nodeIdx);
+            const hasDup =
+              s.points.length >= 2 &&
+              distance(s.points[0], s.points[s.points.length - 1]) <= 2;
+            const origRing = hasDup ? s.points.slice(0, -1) : [...s.points];
+            const delIdx = ((nodeIdx % origRing.length) + origRing.length) % origRing.length;
+            const ring = origRing.filter((_, idx) => idx !== delIdx).map((p) => ({ ...p }));
             if (wasWelded && ring.length > 0) {
               ring[0] = { ...ring[0], twist: 999 };
             }
