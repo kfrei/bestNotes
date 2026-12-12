@@ -474,6 +474,9 @@ export function buildSandboxedAnimationHtml(
       });
 
       function loop(now) {
+        if (Math.abs(canvas.clientWidth - W) > 1 || Math.abs(canvas.clientHeight - H) > 1) {
+          resize();
+        }
         const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
         lastTs = now;
         if (playing) t += dt;

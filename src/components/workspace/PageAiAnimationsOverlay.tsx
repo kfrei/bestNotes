@@ -234,7 +234,14 @@ const SinglePageAiAnimationCard: React.FC<SinglePageAiAnimationCardProps> = ({
           ref={iframeRef}
           title={anim.title}
           sandbox="allow-scripts"
-          srcDoc={anim.htmlDoc}
+          srcDoc={
+            anim.htmlDoc.includes('Math.abs(canvas.clientWidth - W)')
+              ? anim.htmlDoc
+              : anim.htmlDoc.replace(
+                  'function loop(now) {',
+                  'function loop(now) { if (canvas.clientWidth > 10 && canvas.clientHeight > 10 && (Math.abs(canvas.clientWidth - W) > 1 || Math.abs(canvas.clientHeight - H) > 1)) { resize(); }'
+                )
+          }
           style={{ background: 'transparent', pointerEvents: liveBox ? 'none' : 'auto' }}
           className="w-full h-full border-0 block bg-transparent"
         />
