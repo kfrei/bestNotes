@@ -158,12 +158,20 @@ function probeImageNaturalDimensions(
   });
 }
 
+interface RawInfographicSpotlight {
+  heading?: string;
+  libraryAssetId?: string;
+  svgMarkup?: string;
+  bullets?: string[];
+}
+
 interface RawInfographicPlan {
   title?: string;
   definitionLabel?: string;
   definitionText?: string;
   formula?: string;
   examples?: RawInfographicExample[];
+  spotlight?: RawInfographicSpotlight;
   keyPoints?: Array<{ heading?: string; body?: string }>;
   takeaway?: string;
 }
@@ -346,10 +354,10 @@ function buildInfographicPrompt(
     libraryAssets.length > 0
       ? `\nAVAILABLE CURATED LIBRARY ILLUSTRATIONS (STRONGLY PREFERRED — MUCH HIGHER QUALITY THAN RAW SVG!):
 ${libraryAssets.map((a) => `- id: "${a.id}" | title: "${a.title}"`).join('\n')}
-RULE: Whenever any of the above library illustrations fit the topic, PICK 2 DISTINCT "libraryAssetId" values from this list, set "svgMarkup": "" and "labels": [], and write "heading" and "caption" to clearly explain those exact illustrations! Only write custom "svgMarkup" if NONE of the library items fit an example.\n`
+RULE: Whenever any of the above library illustrations fit the topic, PICK UP TO 3 DISTINCT "libraryAssetId" values (2 for "examples" and 1 for "spotlight"), set "svgMarkup": "" and "labels": [], and write "heading", "caption", and "bullets" to clearly explain those exact illustrations! Only write custom "svgMarkup" if NONE of the library items fit.\n`
       : '';
 
-  return `You are an expert STEM & Humanities visual educator creating a clean, 1-page editable educational infographic for the topic: "${title}".
+  return `You are an expert STEM & Humanities visual educator creating a rich, well-balanced, 1-page editable A4 educational infographic for the topic: "${title}".
 
 ${langRule}
 ${librarySection}
@@ -357,12 +365,12 @@ Return ONLY valid JSON (no markdown fences, no commentary) matching this exact s
 {
   "title": "Clean concise topic title",
   "definitionLabel": "Short uppercase section label (e.g. ΟΡΙΣΜΟΣ or DEFINITION)",
-  "definitionText": "2 short crisp sentences explaining the core concept clearly (max 210 chars)",
+  "definitionText": "2-3 clear, informative sentences explaining the core concept (max 250 chars)",
   "formula": "Optional key formula or core rule in plain Unicode (e.g. ΣF = 0 ⇔ u = σταθερή, or empty string if non-STEM)",
   "examples": [
     {
       "heading": "Short example 1 title (3-6 words)",
-      "caption": "1 short crisp sentence explaining what the illustration shows (max 95 chars)",
+      "caption": "1-2 short crisp sentences explaining what the illustration shows (max 110 chars)",
       "libraryAssetId": "Optional exact id from AVAILABLE CURATED LIBRARY ILLUSTRATIONS above (or empty string)",
       "svgMarkup": "Leave empty if libraryAssetId is set; otherwise <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 150'>...</svg>",
       "labels": [
@@ -371,18 +379,28 @@ Return ONLY valid JSON (no markdown fences, no commentary) matching this exact s
     },
     {
       "heading": "Short example 2 title (3-6 words)",
-      "caption": "1 short crisp sentence explaining what the illustration shows (max 95 chars)",
+      "caption": "1-2 short crisp sentences explaining what the illustration shows (max 110 chars)",
       "libraryAssetId": "Optional exact id from AVAILABLE CURATED LIBRARY ILLUSTRATIONS above (or empty string)",
       "svgMarkup": "Leave empty if libraryAssetId is set; otherwise <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 150'>...</svg>",
       "labels": []
     }
   ],
+  "spotlight": {
+    "heading": "3rd section title (e.g. Κλίμακα pH & Δείκτες or In Practice / Experiment — 3-6 words)",
+    "libraryAssetId": "Optional 3rd distinct exact id from AVAILABLE CURATED LIBRARY ILLUSTRATIONS above (or empty string)",
+    "svgMarkup": "Leave empty if libraryAssetId is set; otherwise <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 150'>...</svg>",
+    "bullets": [
+      "Short crisp fact 1 (max 78 chars)",
+      "Short crisp fact 2 (max 78 chars)",
+      "Short crisp fact 3 (max 78 chars)"
+    ]
+  },
   "keyPoints": [
-    { "heading": "Short point 1 (2-4 words)", "body": "1 crisp line (max 85 chars)" },
-    { "heading": "Short point 2 (2-4 words)", "body": "1 crisp line (max 85 chars)" },
-    { "heading": "Short point 3 (2-4 words)", "body": "1 crisp line (max 85 chars)" }
+    { "heading": "Short point 1 (2-4 words)", "body": "1-2 crisp lines (max 92 chars)" },
+    { "heading": "Short point 2 (2-4 words)", "body": "1-2 crisp lines (max 92 chars)" },
+    { "heading": "Short point 3 (2-4 words)", "body": "1-2 crisp lines (max 92 chars)" }
   ],
-  "takeaway": "1 memorable summary sentence starting with 💡 (max 115 chars)"
+  "takeaway": "1 memorable summary sentence starting with 💡 (max 125 chars)"
 }
 
 CRITICAL SVG ILLUSTRATION RULES:
@@ -672,16 +690,17 @@ async function buildCanvasObjectsFromPlan(
     });
   }
 
-  cursorY += defCardH + 20;
+  cursorY += defCardH + 24;
 
   // 3. Two Visual Example Cards Side-by-Side (Library Illustrations FIRST, with crisp SVG fallback!)
   const examples = Array.isArray(plan.examples) ? plan.examples.slice(0, 2) : [];
+  const isTallPortraitPage = pageHeight >= 960;
   if (examples.length > 0) {
-    const colGap = 18;
+    const colGap = 20;
     const colW = Math.floor((contentW - colGap) / 2);
-    const maxSketchW = Math.min(colW - 24, 304);
-    const maxSketchH = 176;
-    const exCardH = maxSketchH + 92;
+    const maxSketchW = Math.min(colW - 24, 308);
+    const maxSketchH = isTallPortraitPage ? 190 : 158;
+    const exCardH = maxSketchH + 96;
 
     // Pre-probe natural aspect ratios for any chosen library illustrations in parallel
     const probedDims = await Promise.all(
@@ -811,15 +830,119 @@ async function buildCanvasObjectsFromPlan(
       });
     });
 
-    cursorY += exCardH + 20;
+    cursorY += exCardH + 24;
   }
 
-  // 4. Key Points Row (up to 3 compact cards if vertical space allows)
+  // 3B. Spotlight Section (3rd Visual Illustration + 3 Crisp Bullets) on portrait A4 pages so the full page fills gracefully!
+  const spotlight = plan.spotlight;
+  const hasSpotlightContent =
+    spotlight &&
+    ((spotlight.bullets && spotlight.bullets.length > 0) ||
+      spotlight.libraryAssetId ||
+      spotlight.svgMarkup);
+  if (hasSpotlightContent && cursorY + 215 <= pageHeight - 190) {
+    const spotH = 196;
+    strokes.push(
+      makeRectStroke(
+        `info-spot-card-${uid}`,
+        marginX,
+        cursorY,
+        contentW,
+        spotH,
+        pal.cardStroke,
+        pal.cardFill,
+        pal.cardTransparency,
+        layerId,
+        strokeZ++,
+        'rectangle',
+        1.6
+      )
+    );
+
+    const spotLibAsset = spotlight.libraryAssetId
+      ? libraryAssetMap.get(spotlight.libraryAssetId.trim())
+      : undefined;
+    const spotSvgUrl = !spotLibAsset ? sanitizeSvgToDataUrl(spotlight.svgMarkup || '') : null;
+    const hasSpotImg = Boolean(spotLibAsset || spotSvgUrl);
+    const spotImgMaxW = 246;
+    const spotImgMaxH = spotH - 28;
+
+    if (hasSpotImg) {
+      const nat = spotLibAsset
+        ? await probeImageNaturalDimensions(spotLibAsset.url)
+        : { width: 260, height: 150 };
+      const sc = Math.min(spotImgMaxW / Math.max(1, nat.width), spotImgMaxH / Math.max(1, nat.height));
+      const dw = Math.max(84, Math.round(nat.width * sc));
+      const dh = Math.max(64, Math.round(nat.height * sc));
+      const sx = Math.round(marginX + 16 + (spotImgMaxW - dw) / 2);
+      const sy = Math.round(cursorY + (spotH - dh) / 2);
+      const imgUrl = spotLibAsset ? spotLibAsset.url : spotSvgUrl!;
+      images.push({
+        id: `info-spot-img-${uid}`,
+        x: sx,
+        y: sy,
+        width: dw,
+        height: dh,
+        naturalWidth: nat.width,
+        naturalHeight: nat.height,
+        dataUrl: imgUrl,
+        originalDataUrl: imgUrl,
+        layerId,
+        zOrder: imageZ++,
+      });
+    }
+
+    const textColX = hasSpotImg ? marginX + spotImgMaxW + 32 : marginX + 18;
+    const textColW = marginX + contentW - textColX - 18;
+    const spotHeading = (spotlight.heading || '').trim();
+    if (spotHeading) {
+      texts.push({
+        id: `info-spot-head-${uid}`,
+        x: textColX,
+        y: cursorY + 14,
+        boxWidth: textColW,
+        text: spotHeading,
+        color: pal.accentText,
+        fontSize: 16,
+        bold: true,
+        fontFamily: resolvedHeadingFontFamily,
+        layerId,
+        zOrder: textZ++,
+      });
+    }
+
+    const bullets = Array.isArray(spotlight.bullets) ? spotlight.bullets.slice(0, 3) : [];
+    let bY = cursorY + (spotHeading ? 44 : 18);
+    bullets.forEach((bTxt, bIdx) => {
+      const cleanB = (bTxt || '').trim();
+      if (!cleanB) return;
+      const wrappedB = wrapTextLines(`• ${cleanB}`, Math.floor(textColW / 8.8));
+      const bLines = Math.max(1, wrappedB.split('\n').length);
+      texts.push({
+        id: `info-spot-b-${bIdx}-${uid}`,
+        x: textColX,
+        y: bY,
+        boxWidth: textColW,
+        text: wrappedB,
+        color: pal.bodyText,
+        fontSize: 15,
+        bold: false,
+        fontFamily: resolvedBodyFontFamily,
+        layerId,
+        zOrder: textZ++,
+      });
+      bY += bLines * 22 + 8;
+    });
+
+    cursorY += spotH + 24;
+  }
+
+  // 4. Key Points Row (up to 3 compact cards with generous airy spacing)
   const keyPoints = Array.isArray(plan.keyPoints) ? plan.keyPoints.slice(0, 3) : [];
-  if (keyPoints.length > 0 && cursorY + 135 < pageHeight - 72) {
-    const gap = 14;
+  if (keyPoints.length > 0 && cursorY + 124 <= pageHeight - 76) {
+    const gap = 16;
     const kpW = Math.floor((contentW - gap * (keyPoints.length - 1)) / keyPoints.length);
-    const kpH = 104;
+    const kpH = 114;
     keyPoints.forEach((kp, idx) => {
       const kx = marginX + idx * (kpW + gap);
       strokes.push(
@@ -865,7 +988,7 @@ async function buildCanvasObjectsFromPlan(
         zOrder: textZ++,
       });
     });
-    cursorY += kpH + 18;
+    cursorY += kpH + 24;
   }
 
   // 5. Key Takeaway Callout Banner at bottom
@@ -873,7 +996,7 @@ async function buildCanvasObjectsFromPlan(
   if (takeawayStr && cursorY + 48 <= pageHeight - 18) {
     const tWrapped = wrapTextLines(takeawayStr, Math.floor((contentW - 36) / 9.2));
     const tLines = Math.max(1, tWrapped.split('\n').length);
-    const tH = Math.max(46, 20 + tLines * 22);
+    const tH = Math.max(50, 22 + tLines * 22);
     strokes.push(
       makeRectStroke(
         `info-takeaway-box-${uid}`,
