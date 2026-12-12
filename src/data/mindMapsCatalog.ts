@@ -25348,7 +25348,7 @@ export const MIND_MAPS_CATALOG: MindMapLibraryItem[] = [
   },
   {
     "id": "mm-827",
-    "url": "/mind_maps/premium_pdf/premium_acids_safety_goggles_gloves.webp",
+    "url": "/mind_maps/premium_pdf/premium_acids_safety_goggles_gloves.webp?v=2",
     "subject": "Χημεία",
     "grade": "Γ' Γυμνασίου",
     "chapter": "Εν. 1",
@@ -26029,7 +26029,7 @@ export const MIND_MAPS_CATALOG: MindMapLibraryItem[] = [
   },
   {
     "id": "mm-842",
-    "url": "/mind_maps/premium_pdf/premium_bases_safety_washing_hands_faucet.webp",
+    "url": "/mind_maps/premium_pdf/premium_bases_safety_washing_hands_faucet.webp?v=2",
     "subject": "Χημεία",
     "grade": "Γ' Γυμνασίου",
     "chapter": "Εν. 1",
@@ -27046,7 +27046,7 @@ export const MIND_MAPS_CATALOG: MindMapLibraryItem[] = [
   },
   {
     "id": "mm-864",
-    "url": "/mind_maps/premium_pdf/premium_amino_enzyme_substrate_catalysis.webp",
+    "url": "/mind_maps/premium_pdf/premium_amino_enzyme_substrate_catalysis.webp?v=2",
     "subject": "Βιολογία",
     "grade": "Α' Λυκείου",
     "chapter": "Εν. 2",
@@ -29237,7 +29237,7 @@ export const MIND_MAPS_CATALOG: MindMapLibraryItem[] = [
   },
   {
     "id": "mm-909",
-    "url": "/mind_maps/premium_pdf/premium_tissues_connective_bone_blood_fat.webp",
+    "url": "/mind_maps/premium_pdf/premium_tissues_connective_bone_blood_fat.webp?v=2",
     "subject": "Βιολογία",
     "grade": "Α' Λυκείου",
     "chapter": "1.3",
@@ -29526,7 +29526,7 @@ export const MIND_MAPS_CATALOG: MindMapLibraryItem[] = [
   },
   {
     "id": "mm-914",
-    "url": "/mind_maps/premium_pdf/premium_tissues_skin_regeneration_vs_neuron.webp",
+    "url": "/mind_maps/premium_pdf/premium_tissues_skin_regeneration_vs_neuron.webp?v=2",
     "subject": "Βιολογία",
     "grade": "Α' Λυκείου",
     "chapter": "1.3",
@@ -31035,7 +31035,7 @@ export const MIND_MAPS_CATALOG: MindMapLibraryItem[] = [
   },
   {
     "id": "mm-941",
-    "url": "/mind_maps/premium_pdf/premium_systems_3gears_mechanism.webp",
+    "url": "/mind_maps/premium_pdf/premium_systems_3gears_mechanism.webp?v=2",
     "subject": "Βιολογία",
     "grade": "Α' Λυκείου",
     "chapter": "1.3",
@@ -31927,7 +31927,7 @@ export const MIND_MAPS_CATALOG: MindMapLibraryItem[] = [
   },
   {
     "id": "mm-961",
-    "url": "/mind_maps/premium_pdf/premium_eco_natural_disturbances_fire_flood.webp",
+    "url": "/mind_maps/premium_pdf/premium_eco_natural_disturbances_fire_flood.webp?v=2",
     "subject": "Βιολογία",
     "grade": "Γ' Γυμνασίου",
     "chapter": "2.4",
@@ -31968,7 +31968,7 @@ export const MIND_MAPS_CATALOG: MindMapLibraryItem[] = [
   },
   {
     "id": "mm-962",
-    "url": "/mind_maps/premium_pdf/premium_eco_human_disturbances_pollution.webp",
+    "url": "/mind_maps/premium_pdf/premium_eco_human_disturbances_pollution.webp?v=2",
     "subject": "Βιολογία",
     "grade": "Γ' Γυμνασίου",
     "chapter": "2.4",
@@ -34643,7 +34643,7 @@ export const MIND_MAPS_CATALOG: MindMapLibraryItem[] = [
   },
   {
     "id": "mm-1018",
-    "url": "/mind_maps/premium_pdf/premium_atm_effects_straw_lungs_cooker_house.webp",
+    "url": "/mind_maps/premium_pdf/premium_atm_effects_straw_lungs_cooker_house.webp?v=2",
     "subject": "Φυσική",
     "grade": "Β' Γυμνασίου",
     "chapter": "2.3",

@@ -2748,7 +2748,7 @@ export const CURATED_STICKERS_CATALOG: StickerCatalogItem[] = [
   },
   {
     id: 'col-premium-acids-safety-goggles-gloves',
-    iconifyId: 'local-png:/mind_maps/premium_pdf/premium_acids_safety_goggles_gloves.webp',
+    iconifyId: 'local-png:/mind_maps/premium_pdf/premium_acids_safety_goggles_gloves.webp?v=2',
     title: "Κανόνες Ασφαλείας στο Χημικό Εργαστήριο — Προστατευτικά Γυαλιά & Γάντια",
     category: "Σχολικά & Εργαστήριο",
     colorStyle: 'multicolor',
@@ -2868,7 +2868,7 @@ export const CURATED_STICKERS_CATALOG: StickerCatalogItem[] = [
   },
   {
     id: 'col-premium-bases-safety-washing-hands-faucet',
-    iconifyId: 'local-png:/mind_maps/premium_pdf/premium_bases_safety_washing_hands_faucet.webp',
+    iconifyId: 'local-png:/mind_maps/premium_pdf/premium_bases_safety_washing_hands_faucet.webp?v=2',
     title: "Προφυλάξεις στις Βάσεις — Γυαλιά, Γάντια & Άμεσο Ξέπλυμα με Άφθονο Νερό",
     category: "Σχολικά & Εργαστήριο",
     colorStyle: 'multicolor',
@@ -3044,7 +3044,7 @@ export const CURATED_STICKERS_CATALOG: StickerCatalogItem[] = [
   },
   {
     id: 'col-premium-amino-enzyme-substrate-catalysis',
-    iconifyId: 'local-png:/mind_maps/premium_pdf/premium_amino_enzyme_substrate_catalysis.webp',
+    iconifyId: 'local-png:/mind_maps/premium_pdf/premium_amino_enzyme_substrate_catalysis.webp?v=2',
     title: "Καταλυτική Λειτουργία Πρωτεϊνών — Ένζυμο & Υπόστρωμα (E + S → ES → E + P)",
     category: "Σχολικά & Εργαστήριο",
     colorStyle: 'multicolor',
@@ -3404,7 +3404,7 @@ export const CURATED_STICKERS_CATALOG: StickerCatalogItem[] = [
   },
   {
     id: 'col-premium-tissues-connective-bone-blood-fat',
-    iconifyId: 'local-png:/mind_maps/premium_pdf/premium_tissues_connective_bone_blood_fat.webp',
+    iconifyId: 'local-png:/mind_maps/premium_pdf/premium_tissues_connective_bone_blood_fat.webp?v=2',
     title: "Είδη Συνδετικού Ιστού: Οστίτης Ιστός (Οστό), Αίμα & Λιπώδης Ιστός",
     category: "Σχολικά & Εργαστήριο",
     colorStyle: 'multicolor',
@@ -3444,7 +3444,7 @@ export const CURATED_STICKERS_CATALOG: StickerCatalogItem[] = [
   },
   {
     id: 'col-premium-tissues-skin-regeneration-vs-neuron',
-    iconifyId: 'local-png:/mind_maps/premium_pdf/premium_tissues_skin_regeneration_vs_neuron.webp',
+    iconifyId: 'local-png:/mind_maps/premium_pdf/premium_tissues_skin_regeneration_vs_neuron.webp?v=2',
     title: "Ικανότητα Αναγέννησης Ιστών: Διαρκής Ανανέωση Επιδερμίδας vs Περιορισμένη Αναγέννηση Νευρώνων",
     category: "Σχολικά & Εργαστήριο",
     colorStyle: 'multicolor',
@@ -3660,7 +3660,7 @@ export const CURATED_STICKERS_CATALOG: StickerCatalogItem[] = [
   },
   {
     id: 'col-premium-systems-3gears-mechanism',
-    iconifyId: 'local-png:/mind_maps/premium_pdf/premium_systems_3gears_mechanism.webp',
+    iconifyId: 'local-png:/mind_maps/premium_pdf/premium_systems_3gears_mechanism.webp?v=2',
     title: "Συστήματα Οργάνων σε Αρμονική Συνεργασία (Συμπλεκόμενα Γρανάζια Λειτουργιών)",
     category: "Σχολικά & Εργαστήριο",
     colorStyle: 'multicolor',
@@ -3820,7 +3820,7 @@ export const CURATED_STICKERS_CATALOG: StickerCatalogItem[] = [
   },
   {
     id: 'col-premium-eco-natural-disturbances-fire-flood',
-    iconifyId: 'local-png:/mind_maps/premium_pdf/premium_eco_natural_disturbances_fire_flood.webp',
+    iconifyId: 'local-png:/mind_maps/premium_pdf/premium_eco_natural_disturbances_fire_flood.webp?v=2',
     title: "Φυσικές Διαταραχές της Οικολογικής Ισορροπίας (Δασικές Πυρκαγιές & Πλημμύρες)",
     category: "Σχολικά & Εργαστήριο",
     colorStyle: 'multicolor',
@@ -3828,7 +3828,7 @@ export const CURATED_STICKERS_CATALOG: StickerCatalogItem[] = [
   },
   {
     id: 'col-premium-eco-human-disturbances-pollution',
-    iconifyId: 'local-png:/mind_maps/premium_pdf/premium_eco_human_disturbances_pollution.webp',
+    iconifyId: 'local-png:/mind_maps/premium_pdf/premium_eco_human_disturbances_pollution.webp?v=2',
     title: "Ανθρωπογενείς Διαταραχές Οικοσυστημάτων (Ρύπανση, Αποψίλωση Δασών & Υπεραλίευση)",
     category: "Σχολικά & Εργαστήριο",
     colorStyle: 'multicolor',
@@ -4276,7 +4276,7 @@ export const CURATED_STICKERS_CATALOG: StickerCatalogItem[] = [
   },
   {
     id: 'col-premium-atm-effects-straw-lungs-cooker-house',
-    iconifyId: 'local-png:/mind_maps/premium_pdf/premium_atm_effects_straw_lungs_cooker_house.webp',
+    iconifyId: 'local-png:/mind_maps/premium_pdf/premium_atm_effects_straw_lungs_cooker_house.webp?v=2',
     title: "Εφαρμογές & Επιδράσεις της Ατμοσφαιρικής Πίεσης: Καλαμάκι Ροφήματος, Αναπνοή στους Πνεύμονες, Χύτρα Ταχύτητας & Κτίρια",
     category: "Σχολικά & Εργαστήριο",
     colorStyle: 'multicolor',
