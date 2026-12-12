@@ -12,15 +12,12 @@ import {
   type GeneratedAiAnimation,
 } from '../../stem-engines/ai/aiAnimationGenerator';
 import {
-  findFavoriteAnimationMatch,
   loadFavoriteAiAnimations,
   removeFavoriteAiAnimationById,
-  toggleFavoriteAiAnimation,
   type SavedFavoriteAiAnimation,
 } from '../../stem-engines/ai/favoriteAiAnimationsStore';
-import { AiAnimationFloatingWindow } from '../panels/AiAnimationFloatingWindow';
 import { getActiveCanvasLocale } from '../../i18n/canvasLocale';
-import { getPageLogicalHeight, getPageLogicalWidth, type NotePage } from '../../types/note';
+import { getPageLogicalHeight, getPageLogicalWidth, type AiAnimationObject, type NotePage } from '../../types/note';
 import type { EditorTopToolbarCtx } from './EditorTopToolbar';
 
 const STYLE_OPTIONS: Array<{
@@ -103,7 +100,6 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
   const [customTitle, setCustomTitle] = useState('');
   const [selectedVariantId, setSelectedVariantId] = useState<string>('');
   const [isGenerating, setIsGenerating] = useState(false);
-  const [activeAnimation, setActiveAnimation] = useState<GeneratedAiAnimation | null>(null);
   const [favoriteAnimations, setFavoriteAnimations] = useState<SavedFavoriteAiAnimation[]>(() =>
     loadFavoriteAiAnimations()
   );
@@ -145,10 +141,12 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
     }
   }, [nativeMatch, selectedVariantId]);
 
-  // Auto-close floating AI Animation when switching notebooks or pages (0 RAF idle invariant)
+  // Keep Favorites list live-synced when toggled from any page animation card
   useEffect(() => {
-    setActiveAnimation(null);
-  }, [activeNotebook?.id, activePageIndex]);
+    const syncFavs = () => setFavoriteAnimations(loadFavoriteAiAnimations());
+    window.addEventListener('eb-fav-animations-changed', syncFavs);
+    return () => window.removeEventListener('eb-fav-animations-changed', syncFavs);
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -215,6 +213,62 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
     );
   };
 
+  const insertAnimationOnActivePage = useCallback(
+    (anim: GeneratedAiAnimation) => {
+      if (!activePage) return;
+      const pW = getPageLogicalWidth(activePage);
+      const pH = getPageLogicalHeight(activePage);
+      const existingCount = (activePage.aiAnimations || []).length;
+      const w = Math.min(620, Math.max(360, pW - 64));
+      const h = 390;
+      const offset = (existingCount % 3) * 26;
+      const x = Math.round(Math.max(16, Math.min(pW - w - 16, (pW - w) / 2 + offset)));
+      const baseTop = analysis.titleBottomY > 40 ? analysis.titleBottomY + 28 : Math.round((pH - h) / 2);
+      const y = Math.round(Math.max(24, Math.min(pH - h - 24, baseTop + offset)));
+      const layerId = activeLayerId || activePage.layers?.[0]?.id || 'layer-1';
+      const zOrder = getNextPageZOrder ? getNextPageZOrder(activePage) : 120;
+
+      const newObj: AiAnimationObject = {
+        id: `ai-anim-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+        x,
+        y,
+        width: w,
+        height: h,
+        title: anim.title,
+        subtitle: anim.subtitle,
+        htmlDoc: anim.htmlDoc,
+        modelUsed: anim.modelUsed,
+        layerId,
+        zOrder,
+        createdAt: new Date().toISOString(),
+      };
+
+      if (suppressNextUndoRecordRef) suppressNextUndoRecordRef.current = false;
+      updateActivePage(
+        (page) => ({
+          ...page,
+          aiAnimations: [...(page.aiAnimations || []), newObj],
+        }),
+        true
+      );
+      showToast(
+        isEl
+          ? `✨ Το Animation «${anim.title}» προστέθηκε στη σελίδα! (Αποθηκεύεται αυτόματα)`
+          : `✨ Animation "${anim.title}" added to page! (Auto-saved)`
+      );
+    },
+    [
+      activeLayerId,
+      activePage,
+      analysis.titleBottomY,
+      getNextPageZOrder,
+      isEl,
+      showToast,
+      suppressNextUndoRecordRef,
+      updateActivePage,
+    ]
+  );
+
   const handleGenerateAnimation = async (overrideTopic?: string) => {
     const topicTitle = (overrideTopic ?? customTitle ?? analysis.titleText).trim();
     if (!topicTitle || isGenerating) return;
@@ -241,7 +295,7 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
         );
         return;
       }
-      setActiveAnimation(result);
+      insertAnimationOnActivePage(result);
       setIsOpen(false);
     } catch (err: any) {
       const msg = String(err?.message || '');
@@ -262,78 +316,6 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
       setIsGenerating(false);
     }
   };
-
-  const handleToggleFavoriteAnimation = useCallback(() => {
-    if (!activeAnimation) return;
-    const { favorites, isNowFavorite } = toggleFavoriteAiAnimation(activeAnimation);
-    setFavoriteAnimations(favorites);
-    showToast(
-      isNowFavorite
-        ? isEl
-          ? '❤️ Αποθηκεύτηκε στα Αγαπημένα Animations!'
-          : '❤️ Saved to Favorite Animations!'
-        : isEl
-        ? 'Αφαιρέθηκε από τα Αγαπημένα Animations.'
-        : 'Removed from Favorite Animations.'
-    );
-  }, [activeAnimation, isEl, showToast]);
-
-  const handleCaptureAnimationSnapshot = useCallback(
-    (dataUrl: string, natW: number, natH: number) => {
-      if (!dataUrl || !activePage) return;
-      const pW = getPageLogicalWidth(activePage);
-      const pH = getPageLogicalHeight(activePage);
-      const targetW = Math.min(460, Math.round(pW * 0.62));
-      const targetH = Math.max(140, Math.round((natH / Math.max(1, natW)) * targetW));
-      const x = Math.round((pW - targetW) / 2);
-      const y = Math.min(Math.max(120, Math.round(analysis.titleBottomY + 28)), Math.max(80, pH - targetH - 48));
-      const layerId = activeLayerId || activePage.layers?.[0]?.id || 'layer-1';
-      const zOrder = getNextPageZOrder ? getNextPageZOrder(activePage) : 120;
-
-      if (suppressNextUndoRecordRef) suppressNextUndoRecordRef.current = false;
-      updateActivePage(
-        (page) => ({
-          ...page,
-          images: [
-            ...(page.images || []),
-            {
-              id: `ai-anim-snap-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-              x,
-              y,
-              width: targetW,
-              height: targetH,
-              naturalWidth: natW,
-              naturalHeight: natH,
-              dataUrl,
-              originalDataUrl: dataUrl,
-              layerId,
-              zOrder,
-            },
-          ],
-        }),
-        true
-      );
-      staticPageRenderCacheRef?.current?.clear();
-      queueMicrotask(() => renderStaticSceneRef?.current?.(true));
-      showToast(
-        isEl
-          ? '📷 Το στιγμιότυπο προστέθηκε στη σελίδα! (1-κλικ Undo διαθέσιμο)'
-          : '📷 Snapshot inserted on page! (1-click Undo ready)'
-      );
-    },
-    [
-      activeLayerId,
-      activePage,
-      analysis.titleBottomY,
-      getNextPageZOrder,
-      isEl,
-      renderStaticSceneRef,
-      showToast,
-      staticPageRenderCacheRef,
-      suppressNextUndoRecordRef,
-      updateActivePage,
-    ]
-  );
 
   const handleGenerate = async () => {
     const topicTitle = (customTitle || analysis.titleText).trim();
@@ -488,7 +470,7 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
         data-popover-trigger="infographic"
         onClick={handleTogglePopover}
         className={`p-1.5 xl:p-2 rounded-lg transition cursor-pointer ${
-          isOpen || isGenerating || activeAnimation
+          isOpen || isGenerating
             ? 'bg-[#234978] text-white shadow-xs'
             : hasSelectedText
             ? 'text-[#234978] hover:bg-[#ece7dc]'
@@ -745,7 +727,7 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
                           <button
                             type="button"
                             onClick={() => {
-                              setActiveAnimation(fav);
+                              insertAnimationOnActivePage(fav);
                               setIsOpen(false);
                             }}
                             className="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer"
@@ -761,6 +743,7 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
                             onClick={(ev) => {
                               ev.stopPropagation();
                               setFavoriteAnimations(removeFavoriteAiAnimationById(fav.id));
+                              window.dispatchEvent(new CustomEvent('eb-fav-animations-changed'));
                             }}
                             className="p-0.5 rounded hover:bg-red-50 text-slate-400 hover:text-red-500 transition cursor-pointer shrink-0"
                             title={isEl ? 'Διαγραφή από τα Αγαπημένα' : 'Remove from Favorites'}
@@ -804,19 +787,6 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
           </div>,
           document.body
         )}
-
-      {activeAnimation && (
-        <AiAnimationFloatingWindow
-          animation={activeAnimation}
-          locale={isEl ? 'el' : 'en'}
-          isFavorite={Boolean(findFavoriteAnimationMatch(favoriteAnimations, activeAnimation))}
-          isRegenerating={isGenerating}
-          onToggleFavorite={handleToggleFavoriteAnimation}
-          onRegenerate={() => handleGenerateAnimation(activeAnimation.title)}
-          onCaptureSnapshot={handleCaptureAnimationSnapshot}
-          onClose={() => setActiveAnimation(null)}
-        />
-      )}
     </>
   );
 };

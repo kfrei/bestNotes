@@ -258,13 +258,13 @@ function buildSandboxedAnimationHtml(
       right: 12px;
       bottom: 8px;
       font-size: 11.5px;
-      color: #334155;
-      background: rgba(253, 251, 247, 0.68);
-      backdrop-filter: blur(12px) saturate(160%);
-      -webkit-backdrop-filter: blur(12px) saturate(160%);
-      border: 1px solid rgba(255, 255, 255, 0.85);
-      box-shadow: 0 4px 14px -6px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-      border-radius: 8px;
+      color: #1e293b;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.58) 0%, rgba(244, 247, 252, 0.34) 100%);
+      backdrop-filter: blur(18px) saturate(200%);
+      -webkit-backdrop-filter: blur(18px) saturate(200%);
+      border: 1px solid rgba(255, 255, 255, 0.88);
+      box-shadow: 0 6px 18px -8px rgba(27, 42, 74, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+      border-radius: 9px;
       padding: 4px 10px;
       pointer-events: none;
       white-space: nowrap;
@@ -279,45 +279,48 @@ function buildSandboxedAnimationHtml(
       justify-content: space-between;
       gap: 8px;
       padding: 8px 12px;
-      background: rgba(247, 245, 240, 0.46);
-      backdrop-filter: blur(20px) saturate(180%);
-      -webkit-backdrop-filter: blur(20px) saturate(180%);
-      border-top: 1px solid rgba(255, 255, 255, 0.68);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.52) 0%, rgba(241, 245, 252, 0.28) 100%);
+      backdrop-filter: blur(24px) saturate(210%);
+      -webkit-backdrop-filter: blur(24px) saturate(210%);
+      border-top: 1px solid rgba(255, 255, 255, 0.82);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 -4px 18px -10px rgba(27, 42, 74, 0.12);
       font-size: 12px;
     }
     .btn-group { display: flex; align-items: center; gap: 6px; }
     button {
-      border: 1px solid rgba(255, 255, 255, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.92);
       border-radius: 8px;
       padding: 4px 10px;
       font-size: 11.5px;
       font-weight: 700;
       cursor: pointer;
-      background: rgba(253, 251, 247, 0.74);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      box-shadow: 0 2px 8px -4px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(248, 250, 252, 0.48) 100%);
+      backdrop-filter: blur(14px) saturate(180%);
+      -webkit-backdrop-filter: blur(14px) saturate(180%);
+      box-shadow: 0 3px 10px -4px rgba(27, 42, 74, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.96);
       color: #1b2a4a;
-      transition: background 0.15s;
+      transition: background 0.15s, transform 0.1s;
     }
     button.primary {
-      background: rgba(27, 42, 74, 0.92);
-      border-color: rgba(27, 42, 74, 0.95);
+      background: linear-gradient(180deg, rgba(35, 73, 120, 0.92) 0%, rgba(27, 42, 74, 0.95) 100%);
+      border-color: rgba(255, 255, 255, 0.35);
+      box-shadow: 0 4px 12px -4px rgba(27, 42, 74, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.32);
       color: #ffffff;
     }
     button.primary:hover { background: #234978; }
-    button:hover:not(.primary) { background: rgba(253, 251, 247, 0.94); }
+    button:hover:not(.primary) { background: rgba(255, 255, 255, 0.88); }
     .sliders {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 10px;
-      padding: 3px 9px;
+      padding: 4px 10px;
       border-radius: 8px;
-      background: rgba(253, 251, 247, 0.66);
-      border: 1px solid rgba(255, 255, 255, 0.85);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.66) 0%, rgba(248, 250, 252, 0.42) 100%);
+      backdrop-filter: blur(14px) saturate(180%);
+      -webkit-backdrop-filter: blur(14px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.90);
+      box-shadow: 0 3px 10px -5px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.96);
     }
     label { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 11.5px; }
     input[type="range"] { width: 88px; accent-color: #234978; cursor: pointer; }
@@ -445,6 +448,9 @@ function buildSandboxedAnimationHtml(
         } else if (data.type === 'EB_PAUSE_ANIM') {
           playing = false;
           playBtn.textContent = cfg.playLabel;
+        } else if (data.type === 'EB_RESUME_ANIM') {
+          playing = true;
+          playBtn.textContent = cfg.pauseLabel;
         }
       });
 

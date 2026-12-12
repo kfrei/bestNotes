@@ -453,6 +453,21 @@ export interface SavedAngleMark {
   armB: SavedAngleArmRef;
 }
 
+export interface AiAnimationObject {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  title: string;
+  subtitle?: string;
+  htmlDoc: string;
+  modelUsed?: string;
+  layerId?: string;
+  zOrder?: number;
+  createdAt?: string;
+}
+
 export interface NotePage {
   id: string;
   title: string;
@@ -472,6 +487,7 @@ export interface NotePage {
   texts: TextObject[];
   images: ImageObject[];
   tapes: TapeObject[];
+  aiAnimations?: AiAnimationObject[];
   circuitSims?: CircuitSimConfig[];
   activeCircuitSimId?: string;
   springSims?: SpringSimConfig[];
