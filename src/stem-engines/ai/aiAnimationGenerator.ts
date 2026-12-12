@@ -171,14 +171,16 @@ Return ONLY valid JSON (no markdown fences, no commentary) matching this exact s
 }
 
 CRITICAL DESIGN & CODE RULES:
-1. Background is ALREADY Warm Studio cream grid paper (#fcfaf4) — DO NOT fill an opaque white/black background rect! Draw directly on the transparent canvas so the grid paper shows through cleanly.
-2. Use crisp textbook colors: deep navy ink (#1b2a4a) for outlines/labels, cobalt blue (#2563eb), coral red (#dc2626), emerald (#059669), warm amber (#d97706), and soft pastel fills (#dbeafe, #fed7aa, #dcfce7, #fef08a).
-3. Make the animation GENUINELY EDUCATIONAL, LIVELY, and INTERACTIVE:
-   - Changing params.p1 (and params.p2 if present) MUST visibly change the physics/speed/frequency/intensity/count in real time!
-   - Include clean, legible 12-13px bold labels (ctx.font = 'bold 12px sans-serif') and directional arrows or live numerical readouts (e.g. frequency, temperature, stage name, equation).
-   - Keep all drawing comfortably inside x = 24..W-24, y = 26..H-20 so nothing is ever clipped.
-4. Keep initCode and drawCode 100% pure synchronous Canvas 2D JavaScript (no DOM access, no fetch, no alert, no eval, no external images). Use safe standard Canvas 2D methods only (avoid relying on exotic APIs; wrap everything cleanly).
-5. Provide 1 or 2 meaningful controls (max 2).`;
+1. Background is ALREADY transparent over Warm Studio grid paper — DO NOT fill an opaque white/black background rect! Draw directly on the transparent canvas.
+2. CLEAN VISUAL-FIRST CANVAS (NO CLUTTERED TEXT INSIDE THE ANIMATION!):
+   - NEVER draw big titles, headers, multi-line readouts, equations, or paragraphs inside the canvas (the UI ALREADY shows the title at the top and the explanation in the bottom subtitle bar!).
+   - Keep the canvas 95% pure visual animation. At most 2–4 tiny, crisp 1-word labels (e.g. "Δεσμός", "Κοιλία", "O₂", "H₂O", "F") using small 11px font (ctx.font = '600 11px sans-serif') placed ONLY in empty whitespace — NEVER overlapping the curves, particles, or shapes!
+3. Use crisp textbook colors: deep navy ink (#1b2a4a) for outlines, cobalt blue (#2563eb), coral red (#dc2626), emerald (#059669), warm amber (#d97706), and soft pastel fills (#dbeafe, #fed7aa, #dcfce7, #fef08a).
+4. Make the animation GENUINELY EDUCATIONAL, SMOOTH, and INTERACTIVE:
+   - Changing params.p1 (and params.p2 if present) MUST visibly change the physics/speed/frequency/harmonics/intensity in real time!
+   - Keep all drawing comfortably inside x = 28..W-28, y = 24..H-42 (leave bottom 42px clear for the floating subtitle bar!) so nothing is ever clipped.
+5. Keep initCode and drawCode 100% pure synchronous Canvas 2D JavaScript (no DOM access, no fetch, no alert, no eval, no external images).
+6. Provide 1 or 2 meaningful controls (max 2).`;
 }
 
 function escapeHtmlAttr(str: string): string {
@@ -400,14 +402,31 @@ function buildSandboxedAnimationHtml(
       function resize() {
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const rect = canvas.getBoundingClientRect();
-        W = Math.max(260, rect.width);
-        H = Math.max(180, rect.height);
+        if (rect.width < 10 || rect.height < 10) return;
+        W = rect.width;
+        H = rect.height;
         canvas.width = Math.round(W * dpr);
         canvas.height = Math.round(H * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
       window.addEventListener('resize', resize);
+      if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(resize).observe(canvas.parentElement || canvas);
+      }
       resize();
+
+      // Enforce clean, crisp, non-oversized typography inside the canvas (max 11.5px, never stretched)
+      const origFillText = ctx.fillText.bind(ctx);
+      ctx.fillText = function(text, x, y, maxWidth) {
+        const str = String(text ?? '');
+        // Clamp any oversized font to crisp 11.5px sans-serif
+        const m = String(ctx.font || '').match(/(\d+(?:\.\d+)?)px/);
+        if (m && parseFloat(m[1]) > 12) {
+          ctx.font = '600 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        }
+        if (maxWidth !== undefined) origFillText(str, x, y, maxWidth);
+        else origFillText(str, x, y);
+      };
 
       let initFn = null;
       let drawFn = null;
@@ -515,7 +534,7 @@ export async function generateInteractiveAiAnimation(args: {
               operationId: opId,
               contents: [{ parts: [{ text: prompt }] }],
               generationConfig: {
-                temperature: 0.35,
+                temperature: 0.2,
                 responseMimeType: 'application/json',
               },
             });
@@ -538,7 +557,7 @@ export async function generateInteractiveAiAnimation(args: {
                 body: JSON.stringify({
                   contents: [{ parts: [{ text: prompt }] }],
                   generationConfig: {
-                    temperature: 0.35,
+                    temperature: 0.2,
                     responseMimeType: 'application/json',
                   },
                 }),
