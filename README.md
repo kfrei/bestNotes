@@ -1,14 +1,15 @@
-# 📝 BestNotes / ExplainBoards — `v1.2.6` (`englishAdded`)
+# 📝 BestNotes / ExplainBoards — `v1.2.7` (`aiAnimationInfographicBeta`)
 
 > **Live Web App:** [**https://explainboards.web.app**](https://explainboards.web.app)  
 > **Πολιτική Απορρήτου & Όροι Χρήσης:** [`/privacy`](https://explainboards.web.app/privacy) • [`/terms`](https://explainboards.web.app/terms)  
-> **Τρέχουσα Έκδοση:** **`v1.2.6`** (`package.json v1.1.11` — 11 Δεκεμβρίου 2026)
+> **Τρέχουσα Έκδοση:** **`v1.2.7`** (`package.json v1.1.12` — 12 Δεκεμβρίου 2026)
 
 ## 📌 Σύνοψη Έργου (Executive Summary)
 
 Το **BestNotes / ExplainBoards** είναι μια δίγλωσση (**EL / EN**) πλατφόρμα χειρόγραφων σημειώσεων & ζωντανής διδασκαλίας STEM για **Web (PWA)** και **Native iPadOS (Capacitor + Apple Pencil Pro)**, σχεδιασμένη με αισθητική **Warm Studio & Two-Tier Liquid Glass**:
 
 - **120Hz Χειρόγραφη Σημειωματάριο & Γραφιστικά Εργαλεία:** Apple Pencil Pro (πίεση, κλίση, twist, palm rejection), custom ελληνικές χειρόγραφες OpenType γραμματοσειρές (**Καλλιγραφική**, **Πένα**, **Νίκη**, **Ακριβή**, **Fun**, **Diary** — Regular & Bold), κόμβοι ακριβείας Bézier (`1000%` zoom, πλήρης υποστήριξη σε κύκλους/ελλείψεις & Boolean πολύγωνα), Illustrator-grade Boolean Pathfinder/Slice με ελάχιστους κόμβους Bézier, `Lasso Crop` (Απλό, Κύκλος, Μαγνητικό), `Transparent BG` με Auto-Crop, `Αγαπημένα` με 120Hz Drag & Drop, 2-Page Max-Fit Spread, native 1:1 iPad scroll, και on-demand PDF (`150+` σελίδες).
+- **AI Editable Infographic & Διαδραστικά AI Animations (`v1.2.7 Beta`):** 1-κλικ δημιουργία πλήρως επεξεργάσιμων 1-σελίδων A4 Infographics (3 στυλ: Σημειώσεων, Μονόχρωμο, Vintage Da Vinci, Library-first STEM εικόνες, κληρονομιά γραμματοσειράς τίτλου) & **Υβριδικά Διαδραστικά Animations** (0-token έτοιμα ExplainBoards presets + Gemini Canvas Animations με διάφανο φόντο, Crystal Two-Tier Liquid Glass μπάρες, μόνιμη αποθήκευση `NotePage.aiAnimations`, **❤️ Αγαπημένα Animations** & αναπαραγωγή στο **Live PDF** μαθητή).
 - **Πλήρης Διεθνοποίηση (EL / EN) με 0 KB Επιβάρυνση στα Ελληνικά:** Lazy-loaded αγγλικά λεξικά (`src/i18n/`), `99.9%` AST-verified κάλυψη σε Landing Page (GIFs/αφίσες/SVGs), Βιβλιοθήκη, Editor, Modals, Συλλογή Εικόνων (`224` STEM SVGs + 3D stickmen), όλα τα 6 on-canvas Simulation HUDs, τα 10 Δημόσια Σημειωματάρια (`showcaseNotebooks.en.ts`) και τα 3 Αγγλικά (en-US) Προοδευτικά Βίντεο Οδηγιών.
 - **6 Ζωντανές Προσομοιώσεις STEM με `0.00 ms / 0 RAF` σε παύση:** **Μηχανική (`GravityLab`)**, **Ελατήρια (Hooke & Α.Α.Τ.)**, **Δυνάμεις / Εκκρεμές / Κεκλιμένο**, **Κυκλώματα (Kirchhoff MNA)**, **Θερμότητα & Αλλαγές Φάσης**, **Άτομο / Χημικές Αντιδράσεις & 3D Μόρια** — με **διάφανα διαγράμματα ανά σελίδα** και **βήμα-βήμα αναπαραγωγή (`◀ / ▶` ανά `0,01–0,10 s`)**.
 - **AI / OCR, Live PDF Μαθητή & Live TV / HDMI `16:9`:** 7-model Gemini Cloud Proxy (`europe-west1` + App Check) για ελληνικό `textOCR`, KaTeX `Math`, `ChemOCR` & Ψευδογλώσσα ΑΕΠΠ, 1-κλικ read-only **`Live PDF`** για μαθητές (`?live=...`), και zero-lag **`16:9` HDMI / AirServer / WebRTC Live TV** με καθρεφτισμό προσομοιώσεων.
@@ -16,7 +17,20 @@
 
 ---
 
-### ✨ Νέες Βελτιώσεις (`v1.2.6` — 11 Δεκεμβρίου 2026 — `englishAdded` / `pkg v1.1.11`): Πλήρης Διεθνοποίηση EL/EN (App, Landing, 10 Showcase Σημειώσεις, Συλλογή & 3 Αγγλικά Βίντεο), Γραμματοσειρά «Ακριβή», Ελάχιστοι Bézier Κόμβοι Boolean, Copy/Paste Ακριβείας, Max-Fit 2-Page Spread & Native 1:1 iPad Scroll
+### ✨ Νέες Βελτιώσεις (`v1.2.7` — 12 Δεκεμβρίου 2026 — `aiAnimationInfographicBeta` / `pkg v1.1.12`): AI Editable Infographic, Διαδραστικά AI & Preset Animations (με Αποθήκευση στη Σελίδα, Αγαπημένα & Live PDF), Διόρθωση 9 Κομμένων Εικόνων Βιβλιοθήκης, Διαγραφή Κόμβων Boolean & Απομόνωση Διαγραμμάτων Μηχανικής
+* **AI Editable 1-Page A4 Infographic (`src/stem-engines/ai/aiInfographicGenerator.ts`, `src/components/toolbar/InfographicToolbarButton.tsx`):**
+  * Δημιουργία 100% επεξεργάσιμου Infographic (native `StrokeObject`, `TextObject`, `ImageObject`, 1-κλικ Undo) σε 3 στυλ (**Σημειώσεων**, **Μονόχρωμο**, **Vintage Da Vinci**), με έξυπνη ανίχνευση κενής vs γεμάτης σελίδας, κληρονομιά γραμματοσειράς από τον τίτλο (συμπεριλαμβανομένου του `ΟΡΙΣΜΟΣ`), bold μόνο στους τίτλους, στρογγυλεμένες γωνίες (`10px`), άνετα περιθώρια πλήρους Α4, Library-first αντιστοίχιση εικονογραφήσεων (`STEM_VECTORS_CATALOG` + `MIND_MAPS_CATALOG`), και αυστηρό ελληνικό Unicode guard (απόρριψη Greeklish + προτεραιότητα πλήρων Flash μοντέλων).
+* **Υβριδικά Διαδραστικά AI & Preset Animations (`src/stem-engines/ai/aiAnimationGenerator.ts`, `presetAnimationsLibrary.ts`, `favoriteAiAnimationsStore.ts`, `src/components/workspace/PageAiAnimationsOverlay.tsx`):**
+  * **Ενιαίο Dropdown Κουμπί ✨ (`Infographic | Animation`)**: 0-token έτοιμα ExplainBoards-style animations (Κατακόρυφο/Οριζόντιο Ελατήριο, Απλό Εκκρεμές, Βρασμός/Τήξη με ποτήρι ζέσεως & θερμόμετρο, Κύκλωμα Ohm, Τροχιά) + Gemini Generative Canvas Animations για οποιοδήποτε θέμα (*Στάσιμο Κύμα*, *Κύκλος Νερού*, *Οξείδωση* κ.λπ.) με visual-first κανόνα (όχι μεγάλα κείμενα μέσα στον καμβά, 11.5px font cap, `ResizeObserver` 1:1, `temperature: 0.2`).
+  * **Μόνιμη Κατηγορία Αντικειμένων `NotePage.aiAnimations` + Crystal Two-Tier Liquid Glass + Live PDF**: Κάθε animation αποθηκεύεται στη σελίδα (Firestore + IDB + Mac ↔ iPad sync), έχει 100% διάφανο φόντο, drag/resize, διάφανο **📷 Στιγμιότυπο**, **❤️ Αγαπημένα Animations** με 1-κλικ επαναφορά (`0 tokens`), και **παίζει διαδραστικά στο Live PDF του μαθητή** (read-only).
+* **Διόρθωση Βιβλιοθήκης & Editor Bugs (`public/mind_maps/premium_pdf/`, `boundsAndDiagramHelpers.ts`, `nodeAndOverlayHelpers.ts`, `App.tsx`):**
+  * Αντικατάσταση **9 κομμένων εικόνων** της βιβλιοθήκης (`premium_bases_safety_washing_hands_faucet`, `premium_acids_safety_goggles_gloves`, `enzyme_catalysis`, `connective_tissue`, `3gears`, `atm_effects`, `skin_vs_neuron`, `eco_human_pollution`, `eco_fire_flood`) με ολόκληρες διαφανείς WebP εκδόσεις (`?v=2` cache-bust).
+  * Ενεργοποίηση διαγραφής κόμβων (`🗑️`) σε όλα τα Boolean combined `polygon` σχήματα & κλειστά πολύγωνα.
+  * Οριστική απομόνωση `gravityGraphs` ανά σελίδα (frame-0 guard) ώστε να μη διαρρέουν διαγράμματα Μηχανικής σε νέες σελίδες.
+
+---
+
+### ✨ Προηγούμενες Βελτιώσεις (`v1.2.6` — 11 Δεκεμβρίου 2026 — `englishAdded` / `pkg v1.1.11`): Πλήρης Διεθνοποίηση EL/EN (App, Landing, 10 Showcase Σημειώσεις, Συλλογή & 3 Αγγλικά Βίντεο), Γραμματοσειρά «Ακριβή», Ελάχιστοι Bézier Κόμβοι Boolean, Copy/Paste Ακριβείας, Max-Fit 2-Page Spread & Native 1:1 iPad Scroll
 * **Πλήρης Διεθνοποίηση EL / EN (`src/i18n/`, `scripts/audit-i18n.mjs`, `public/showcase/en/`, `public/tutorial-videos/*/en/`):**
   * **Αρθρωτή & Lazy Αρχιτεκτονική Γλωσσών:** Προσθήκη `I18nContext`, `LanguageSwitcher` (1-κλικ `GR / EN` με υδρόγειο τέρμα δεξιά) και lazy-loaded αγγλικών πακέτων (`0 KB` επιβάρυνση στα Ελληνικά), με ελεγκτή κάλυψης `npm run i18n:audit` (`99.9%` AST-verified κάλυψη σε όλα τα UI αρχεία, Modals, Periodic Table, OCR menus, Stopwatch, & on-canvas Simulation HUDs).
   * **Landing Page (EN + UI Polish):** Αγγλικές εκδόσεις όλων των 4 animated simulation GIFs, των 5 στατικών αφισών μαθημάτων (`public/showcase/en/`) και των inline SVGs, αφαίρεση `LIVE`/`PRO` badges με ομοιόμορφα 18px μονόχρωμα εικονίδια στα showcase tabs, και καθαρό κουμπί **`Είσοδος` / `Enter`** (χωρίς όνομα) όταν ο χρήστης είναι ήδη συνδεδεμένος.
