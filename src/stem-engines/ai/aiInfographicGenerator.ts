@@ -329,7 +329,7 @@ function buildInfographicPrompt(
 ): string {
   const langRule =
     locale === 'el'
-      ? 'Write ALL text fields in natural, concise, school-friendly GREEK (Ελληνικά). Never include Greek accents/tonos on ALL-CAPS labels (e.g. ΟΡΙΣΜΟΣ, ΠΑΡΑΔΕΙΓΜΑΤΑ).'
+      ? 'CRITICAL LANGUAGE RULE: Write ALL text fields in natural, school-friendly GREEK using ONLY native Greek Unicode letters (Α-Ω, α-ω, ά, έ, ή, ί, ό, ύ, ώ). NEVER write Greeklish / Latin transliteration (NEVER write "ORISMOS", "Oi vaseis", "profulaxeis" — ALWAYS write "ΟΡΙΣΜΟΣ", "Οι βάσεις", "Προφυλάξεις")! Strip Greek accents/tonos ONLY on ALL-CAPS section labels (e.g. ΟΡΙΣΜΟΣ).'
       : 'Write ALL text fields in natural, concise, school-friendly ENGLISH.';
 
   const svgStyleInstructions =
@@ -698,9 +698,9 @@ async function buildCanvasObjectsFromPlan(
   if (examples.length > 0) {
     const colGap = 20;
     const colW = Math.floor((contentW - colGap) / 2);
-    const maxSketchW = Math.min(colW - 24, 308);
-    const maxSketchH = isTallPortraitPage ? 190 : 158;
-    const exCardH = maxSketchH + 96;
+    const maxSketchW = Math.min(colW - 24, 304);
+    const maxSketchH = isTallPortraitPage ? 178 : 154;
+    const exCardH = maxSketchH + 106;
 
     // Pre-probe natural aspect ratios for any chosen library illustrations in parallel
     const probedDims = await Promise.all(
@@ -1122,6 +1122,14 @@ export async function generateEditableInfographicObjects(args: {
           const parsed = JSON.parse(cleaned) as RawInfographicPlan;
           if (!parsed || (!parsed.definitionText && (!parsed.examples || parsed.examples.length === 0))) {
             continue;
+          }
+          // Reject Greeklish / Latin-transliterated responses when Greek locale is requested!
+          if (args.locale === 'el') {
+            const sampleGreek = `${parsed.definitionText || ''} ${parsed.takeaway || ''}`;
+            const greekChars = (sampleGreek.match(/[Α-Ωα-ωάέήίόύώΆΈΉΊΌΎΏ]/g) || []).length;
+            if (greekChars < 12) {
+              continue;
+            }
           }
 
           const built = await buildCanvasObjectsFromPlan(parsed, {
