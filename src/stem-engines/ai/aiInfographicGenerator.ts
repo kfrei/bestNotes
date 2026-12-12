@@ -603,14 +603,17 @@ async function buildCanvasObjectsFromPlan(
     cursorY += bannerH + 22;
   }
 
-  // 2. Definition + Formula Card (Full-width compact top card)
+  const isTallPortraitPage = pageHeight >= 960;
+  const sectionGap = isTallPortraitPage ? 32 : 22;
+
+  // 2. Definition + Formula Card (Full-width airy top card)
   const defLabel = (plan.definitionLabel || (locale === 'el' ? 'ΟΡΙΣΜΟΣ' : 'DEFINITION'))
     .trim()
     .toUpperCase();
-  const defWrapped = wrapTextLines(plan.definitionText || '', Math.floor((contentW - 44) / 9.2));
+  const defWrapped = wrapTextLines(plan.definitionText || '', Math.floor((contentW - 48) / 9.2));
   const defLineCount = Math.max(1, defWrapped.split('\n').length);
   const hasFormula = Boolean((plan.formula || '').trim());
-  const defCardH = Math.max(96, 36 + defLineCount * 24 + (hasFormula ? 48 : 14));
+  const defCardH = Math.max(108, 46 + defLineCount * 25 + (hasFormula ? 56 : 18));
 
   strokes.push(
     makeRectStroke(
@@ -630,8 +633,8 @@ async function buildCanvasObjectsFromPlan(
   );
   texts.push({
     id: `info-def-lbl-${uid}`,
-    x: marginX + 18,
-    y: cursorY + 11,
+    x: marginX + 20,
+    y: cursorY + 14,
     text: defLabel,
     color: pal.accentText,
     fontSize: 13,
@@ -642,9 +645,9 @@ async function buildCanvasObjectsFromPlan(
   });
   texts.push({
     id: `info-def-body-${uid}`,
-    x: marginX + 18,
-    y: cursorY + 32,
-    boxWidth: contentW - 36,
+    x: marginX + 20,
+    y: cursorY + 38,
+    boxWidth: contentW - 40,
     text: defWrapped,
     color: pal.bodyText,
     fontSize: 18,
@@ -657,7 +660,7 @@ async function buildCanvasObjectsFromPlan(
   if (hasFormula) {
     const fW = Math.min(contentW - 64, Math.max(240, (plan.formula!.trim().length + 6) * 11));
     const fX = Math.round(marginX + (contentW - fW) / 2);
-    const fY = cursorY + defCardH - 44;
+    const fY = cursorY + defCardH - 48;
     strokes.push(
       makeRectStroke(
         `info-formula-box-${uid}`,
@@ -690,17 +693,16 @@ async function buildCanvasObjectsFromPlan(
     });
   }
 
-  cursorY += defCardH + 24;
+  cursorY += defCardH + sectionGap;
 
   // 3. Two Visual Example Cards Side-by-Side (Library Illustrations FIRST, with crisp SVG fallback!)
   const examples = Array.isArray(plan.examples) ? plan.examples.slice(0, 2) : [];
-  const isTallPortraitPage = pageHeight >= 960;
   if (examples.length > 0) {
-    const colGap = 20;
+    const colGap = 24;
     const colW = Math.floor((contentW - colGap) / 2);
-    const maxSketchW = Math.min(colW - 24, 304);
-    const maxSketchH = isTallPortraitPage ? 178 : 154;
-    const exCardH = maxSketchH + 106;
+    const maxSketchW = Math.min(colW - 32, 300);
+    const maxSketchH = isTallPortraitPage ? 186 : 154;
+    const exCardH = maxSketchH + 120;
 
     // Pre-probe natural aspect ratios for any chosen library illustrations in parallel
     const probedDims = await Promise.all(
@@ -733,9 +735,9 @@ async function buildCanvasObjectsFromPlan(
       );
       texts.push({
         id: `info-ex-head-${idx}-${uid}`,
-        x: cardX + 14,
-        y: cursorY + 10,
-        boxWidth: colW - 28,
+        x: cardX + 18,
+        y: cursorY + 14,
+        boxWidth: colW - 36,
         text: `${idx + 1}. ${(ex.heading || '').trim()}`,
         color: pal.accentText,
         fontSize: 16,
@@ -751,7 +753,7 @@ async function buildCanvasObjectsFromPlan(
       const drawW = Math.max(80, Math.round(nat.width * scale));
       const drawH = Math.max(60, Math.round(nat.height * scale));
       const imgX = Math.round(cardX + (colW - drawW) / 2);
-      const imgY = Math.round(cursorY + 38 + (maxSketchH - drawH) / 2);
+      const imgY = Math.round(cursorY + 44 + (maxSketchH - drawH) / 2);
 
       if (libAsset) {
         images.push({
@@ -813,12 +815,12 @@ async function buildCanvasObjectsFromPlan(
         }
       }
 
-      const capWrapped = wrapTextLines(ex.caption || '', Math.floor((colW - 28) / 8.8));
+      const capWrapped = wrapTextLines(ex.caption || '', Math.floor((colW - 36) / 8.8));
       texts.push({
         id: `info-ex-cap-${idx}-${uid}`,
-        x: cardX + 14,
-        y: cursorY + 38 + maxSketchH + 6,
-        boxWidth: colW - 28,
+        x: cardX + 18,
+        y: cursorY + 44 + maxSketchH + 10,
+        boxWidth: colW - 36,
         text: capWrapped,
         color: pal.bodyText,
         fontSize: 15,
@@ -830,7 +832,7 @@ async function buildCanvasObjectsFromPlan(
       });
     });
 
-    cursorY += exCardH + 24;
+    cursorY += exCardH + sectionGap;
   }
 
   // 3B. Spotlight Section (3rd Visual Illustration + 3 Crisp Bullets) on portrait A4 pages so the full page fills gracefully!
@@ -841,7 +843,26 @@ async function buildCanvasObjectsFromPlan(
       spotlight.libraryAssetId ||
       spotlight.svgMarkup);
   if (hasSpotlightContent && cursorY + 215 <= pageHeight - 190) {
-    const spotH = 196;
+    const spotLibAsset = spotlight.libraryAssetId
+      ? libraryAssetMap.get(spotlight.libraryAssetId.trim())
+      : undefined;
+    const spotSvgUrl = !spotLibAsset ? sanitizeSvgToDataUrl(spotlight.svgMarkup || '') : null;
+    const hasSpotImg = Boolean(spotLibAsset || spotSvgUrl);
+    const spotImgMaxW = 246;
+    const textColX = hasSpotImg ? marginX + spotImgMaxW + 36 : marginX + 20;
+    const textColW = marginX + contentW - textColX - 20;
+    const spotHeading = (spotlight.heading || '').trim();
+    const bullets = Array.isArray(spotlight.bullets) ? spotlight.bullets.slice(0, 3) : [];
+    const wrappedBullets = bullets
+      .map((bTxt) => (bTxt || '').trim())
+      .filter(Boolean)
+      .map((cleanB) => wrapTextLines(`• ${cleanB}`, Math.floor(textColW / 8.8)));
+    const totalBulletsH = wrappedBullets.reduce(
+      (sum, wb) => sum + Math.max(1, wb.split('\n').length) * 23 + 11,
+      0
+    );
+    const spotH = Math.max(214, (spotHeading ? 52 : 24) + totalBulletsH + 14);
+
     strokes.push(
       makeRectStroke(
         `info-spot-card-${uid}`,
@@ -859,14 +880,7 @@ async function buildCanvasObjectsFromPlan(
       )
     );
 
-    const spotLibAsset = spotlight.libraryAssetId
-      ? libraryAssetMap.get(spotlight.libraryAssetId.trim())
-      : undefined;
-    const spotSvgUrl = !spotLibAsset ? sanitizeSvgToDataUrl(spotlight.svgMarkup || '') : null;
-    const hasSpotImg = Boolean(spotLibAsset || spotSvgUrl);
-    const spotImgMaxW = 246;
-    const spotImgMaxH = spotH - 28;
-
+    const spotImgMaxH = spotH - 36;
     if (hasSpotImg) {
       const nat = spotLibAsset
         ? await probeImageNaturalDimensions(spotLibAsset.url)
@@ -874,7 +888,7 @@ async function buildCanvasObjectsFromPlan(
       const sc = Math.min(spotImgMaxW / Math.max(1, nat.width), spotImgMaxH / Math.max(1, nat.height));
       const dw = Math.max(84, Math.round(nat.width * sc));
       const dh = Math.max(64, Math.round(nat.height * sc));
-      const sx = Math.round(marginX + 16 + (spotImgMaxW - dw) / 2);
+      const sx = Math.round(marginX + 18 + (spotImgMaxW - dw) / 2);
       const sy = Math.round(cursorY + (spotH - dh) / 2);
       const imgUrl = spotLibAsset ? spotLibAsset.url : spotSvgUrl!;
       images.push({
@@ -892,14 +906,11 @@ async function buildCanvasObjectsFromPlan(
       });
     }
 
-    const textColX = hasSpotImg ? marginX + spotImgMaxW + 32 : marginX + 18;
-    const textColW = marginX + contentW - textColX - 18;
-    const spotHeading = (spotlight.heading || '').trim();
     if (spotHeading) {
       texts.push({
         id: `info-spot-head-${uid}`,
         x: textColX,
-        y: cursorY + 14,
+        y: cursorY + 18,
         boxWidth: textColW,
         text: spotHeading,
         color: pal.accentText,
@@ -911,12 +922,8 @@ async function buildCanvasObjectsFromPlan(
       });
     }
 
-    const bullets = Array.isArray(spotlight.bullets) ? spotlight.bullets.slice(0, 3) : [];
-    let bY = cursorY + (spotHeading ? 44 : 18);
-    bullets.forEach((bTxt, bIdx) => {
-      const cleanB = (bTxt || '').trim();
-      if (!cleanB) return;
-      const wrappedB = wrapTextLines(`• ${cleanB}`, Math.floor(textColW / 8.8));
+    let bY = cursorY + (spotHeading ? 50 : 22);
+    wrappedBullets.forEach((wrappedB, bIdx) => {
       const bLines = Math.max(1, wrappedB.split('\n').length);
       texts.push({
         id: `info-spot-b-${bIdx}-${uid}`,
@@ -931,18 +938,25 @@ async function buildCanvasObjectsFromPlan(
         layerId,
         zOrder: textZ++,
       });
-      bY += bLines * 22 + 8;
+      bY += bLines * 23 + 11;
     });
 
-    cursorY += spotH + 24;
+    cursorY += spotH + sectionGap;
   }
 
   // 4. Key Points Row (up to 3 compact cards with generous airy spacing)
   const keyPoints = Array.isArray(plan.keyPoints) ? plan.keyPoints.slice(0, 3) : [];
-  if (keyPoints.length > 0 && cursorY + 124 <= pageHeight - 76) {
-    const gap = 16;
+  if (keyPoints.length > 0 && cursorY + 124 <= pageHeight - 72) {
+    const gap = 20;
     const kpW = Math.floor((contentW - gap * (keyPoints.length - 1)) / keyPoints.length);
-    const kpH = 114;
+    const wrappedKpBodies = keyPoints.map((kp) =>
+      wrapTextLines(kp.body || '', Math.floor((kpW - 32) / 8.5))
+    );
+    const maxKpLines = wrappedKpBodies.reduce(
+      (mx, wb) => Math.max(mx, Math.max(1, wb.split('\n').length)),
+      2
+    );
+    const kpH = Math.max(128, 44 + maxKpLines * 23 + 16);
     keyPoints.forEach((kp, idx) => {
       const kx = marginX + idx * (kpW + gap);
       strokes.push(
@@ -963,9 +977,9 @@ async function buildCanvasObjectsFromPlan(
       );
       texts.push({
         id: `info-kp-head-${idx}-${uid}`,
-        x: kx + 12,
-        y: cursorY + 10,
-        boxWidth: kpW - 24,
+        x: kx + 16,
+        y: cursorY + 14,
+        boxWidth: kpW - 32,
         text: `• ${(kp.heading || '').trim()}`,
         color: pal.accentText,
         fontSize: 15,
@@ -976,10 +990,10 @@ async function buildCanvasObjectsFromPlan(
       });
       texts.push({
         id: `info-kp-body-${idx}-${uid}`,
-        x: kx + 12,
-        y: cursorY + 34,
-        boxWidth: kpW - 24,
-        text: wrapTextLines(kp.body || '', Math.floor((kpW - 24) / 8.4)),
+        x: kx + 16,
+        y: cursorY + 40,
+        boxWidth: kpW - 32,
+        text: wrappedKpBodies[idx],
         color: pal.bodyText,
         fontSize: 15,
         bold: false,
@@ -988,15 +1002,15 @@ async function buildCanvasObjectsFromPlan(
         zOrder: textZ++,
       });
     });
-    cursorY += kpH + 24;
+    cursorY += kpH + sectionGap;
   }
 
   // 5. Key Takeaway Callout Banner at bottom
   const takeawayStr = (plan.takeaway || '').trim();
-  if (takeawayStr && cursorY + 48 <= pageHeight - 18) {
-    const tWrapped = wrapTextLines(takeawayStr, Math.floor((contentW - 36) / 9.2));
+  if (takeawayStr && cursorY + 48 <= pageHeight - 16) {
+    const tWrapped = wrapTextLines(takeawayStr, Math.floor((contentW - 40) / 9.2));
     const tLines = Math.max(1, tWrapped.split('\n').length);
-    const tH = Math.max(50, 22 + tLines * 22);
+    const tH = Math.max(58, 28 + tLines * 24);
     strokes.push(
       makeRectStroke(
         `info-takeaway-box-${uid}`,
@@ -1015,9 +1029,9 @@ async function buildCanvasObjectsFromPlan(
     );
     texts.push({
       id: `info-takeaway-txt-${uid}`,
-      x: marginX + 16,
-      y: cursorY + 11,
-      boxWidth: contentW - 32,
+      x: marginX + 20,
+      y: cursorY + 14,
+      boxWidth: contentW - 40,
       text: tWrapped,
       color: pal.takeawayText,
       fontSize: 16,
@@ -1060,9 +1074,9 @@ export async function generateEditableInfographicObjects(args: {
     'gemini-3.8-flash',
     'gemini-3.6-flash',
     'gemini-3-flash-preview',
+    'gemini-2.5-flash',
     'gemini-3.5-flash-lite',
     'gemini-3.1-flash-lite',
-    'gemini-2.5-flash',
   ];
 
   const opId = beginLogicalGeminiOperation('infographic');
