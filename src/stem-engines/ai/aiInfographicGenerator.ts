@@ -634,12 +634,12 @@ async function buildCanvasObjectsFromPlan(
   texts.push({
     id: `info-def-lbl-${uid}`,
     x: marginX + 20,
-    y: cursorY + 14,
+    y: cursorY + 12,
     text: defLabel,
     color: pal.accentText,
-    fontSize: 13,
+    fontSize: 15,
     bold: true,
-    fontFamily: 'sans',
+    fontFamily: resolvedHeadingFontFamily,
     layerId,
     zOrder: textZ++,
   });
