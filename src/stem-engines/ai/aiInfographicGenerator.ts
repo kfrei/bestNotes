@@ -13,6 +13,7 @@ export interface InfographicPageAnalysis {
   isEmptyPage: boolean;
   titleText: string;
   titleBottomY: number;
+  titleFontFamily?: TextFontStyle;
   selectedTitleTextIds: string[];
 }
 
@@ -108,6 +109,7 @@ export function analyzePageOccupancyForInfographic(
     isEmptyPage,
     titleText,
     titleBottomY: Math.min(340, Math.max(96, Math.round(titleBottomY))),
+    titleFontFamily: selectedTexts[0]?.fontFamily,
     selectedTitleTextIds: selectedTexts.map((t) => t.id),
   };
 }
@@ -342,6 +344,7 @@ function buildCanvasObjectsFromPlan(
     pageHeight: number;
     startY: number;
     includeTitleBanner: boolean;
+    overrideFontFamily?: TextFontStyle;
     layerId: string;
     baseZOrder: number;
   }
@@ -353,11 +356,13 @@ function buildCanvasObjectsFromPlan(
     pageWidth,
     pageHeight,
     includeTitleBanner,
+    overrideFontFamily,
     layerId,
     baseZOrder,
   } = args;
 
   const pal = STYLE_PALETTES[style];
+  const resolvedFontFamily: TextFontStyle = overrideFontFamily || pal.fontFamily;
   const uid = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
   const strokes: StrokeObject[] = [];
   const texts: TextObject[] = [];
@@ -398,7 +403,7 @@ function buildCanvasObjectsFromPlan(
       fontSize: 26,
       bold: true,
       textAlign: 'center',
-      fontFamily: pal.fontFamily,
+      fontFamily: resolvedFontFamily,
       layerId,
     });
     cursorY += bannerH + 22;
@@ -525,7 +530,7 @@ function buildCanvasObjectsFromPlan(
         color: pal.accentText,
         fontSize: 15,
         bold: true,
-        fontFamily: pal.fontFamily,
+        fontFamily: resolvedFontFamily,
         layerId,
       });
 
@@ -568,7 +573,7 @@ function buildCanvasObjectsFromPlan(
                 : lbl.color || pal.accentText,
             fontSize: 14,
             bold: true,
-            fontFamily: pal.fontFamily,
+            fontFamily: resolvedFontFamily,
             layerId,
           });
         });
@@ -584,7 +589,7 @@ function buildCanvasObjectsFromPlan(
         color: pal.bodyText,
         fontSize: 14,
         textAlign: 'center',
-        fontFamily: pal.fontFamily,
+        fontFamily: resolvedFontFamily,
         layerId,
       });
     });
@@ -625,7 +630,7 @@ function buildCanvasObjectsFromPlan(
         color: pal.accentText,
         fontSize: 14,
         bold: true,
-        fontFamily: pal.fontFamily,
+        fontFamily: resolvedFontFamily,
         layerId,
       });
       texts.push({
@@ -636,7 +641,7 @@ function buildCanvasObjectsFromPlan(
         text: wrapTextLines(kp.body || '', Math.floor((kpW - 24) / 8.2)),
         color: pal.bodyText,
         fontSize: 14,
-        fontFamily: pal.fontFamily,
+        fontFamily: resolvedFontFamily,
         layerId,
       });
     });
@@ -674,7 +679,7 @@ function buildCanvasObjectsFromPlan(
       color: pal.takeawayText,
       fontSize: 16,
       bold: true,
-      fontFamily: pal.fontFamily,
+      fontFamily: resolvedFontFamily,
       layerId,
     });
   }
@@ -694,6 +699,7 @@ export async function generateEditableInfographicObjects(args: {
   pageHeight: number;
   startY: number;
   includeTitleBanner: boolean;
+  overrideFontFamily?: TextFontStyle;
   layerId: string;
   baseZOrder: number;
 }): Promise<GeneratedInfographicResult | null> {
@@ -779,6 +785,7 @@ export async function generateEditableInfographicObjects(args: {
             pageHeight: args.pageHeight,
             startY: args.startY,
             includeTitleBanner: args.includeTitleBanner,
+            overrideFontFamily: args.overrideFontFamily,
             layerId: args.layerId,
             baseZOrder: args.baseZOrder,
           });

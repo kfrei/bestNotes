@@ -180,6 +180,7 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
         pageHeight: pH,
         startY: analysis.titleBottomY + 22,
         includeTitleBanner: placeOnNewPage,
+        overrideFontFamily: analysis.titleFontFamily,
         layerId: targetLayerId,
         baseZOrder: baseZ,
       });
