@@ -18,6 +18,7 @@ import { ToolbarStylePopovers } from "./ToolbarStylePopovers";
 import { TextFormatSubBar } from "./TextFormatSubBar";
 import { ShapesObjectsSubBar } from "./ShapesObjectsSubBar";
 import { LassoSelectionSubBar } from "./LassoSelectionSubBar";
+import { InfographicToolbarButton } from "./InfographicToolbarButton";
 export interface EditorTopToolbarCtx {
   activePage: NotePage;
   selectedStrokeIds: string[];
@@ -640,6 +641,9 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                   >
                     <Layers className="w-4 h-4" />
                   </button>
+
+                  {/* AI Editable Infographic Generator (enabled when a text/title is selected) */}
+                  <InfographicToolbarButton ctx={ctx} />
 
                   {/* Simulation Mode Button (Gear with Play Icon inside) right next to Layers! */}
                   <button
