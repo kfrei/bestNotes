@@ -1,11 +1,17 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Loader2, Sparkles } from 'lucide-react';
+import { LayoutGrid, Loader2, Play, Sparkles, Zap } from 'lucide-react';
 import {
   analyzePageOccupancyForInfographic,
   generateEditableInfographicObjects,
   type InfographicStyle,
 } from '../../stem-engines/ai/aiInfographicGenerator';
+import {
+  generateInteractiveAiAnimation,
+  matchNativeSimulationForTopic,
+  type GeneratedAiAnimation,
+} from '../../stem-engines/ai/aiAnimationGenerator';
+import { AiAnimationFloatingWindow } from '../panels/AiAnimationFloatingWindow';
 import { getActiveCanvasLocale } from '../../i18n/canvasLocale';
 import { getPageLogicalHeight, getPageLogicalWidth, type NotePage } from '../../types/note';
 import type { EditorTopToolbarCtx } from './EditorTopToolbar';
@@ -72,7 +78,9 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
     setShowColorPopover,
     setShowLayersPanel,
     setShowShapeLibraryPanel,
+    setShowSimulationPanel,
     setShowWidthPopover,
+    setSimActiveCategory,
     showToast,
     staticPageRenderCacheRef,
     suppressNextUndoRecordRef,
@@ -83,9 +91,12 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
   } = ctx;
 
   const [isOpen, setIsOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<'infographic' | 'animation'>('infographic');
   const [selectedStyle, setSelectedStyle] = useState<InfographicStyle>('studio');
   const [customTitle, setCustomTitle] = useState('');
+  const [selectedVariantId, setSelectedVariantId] = useState<string>('');
   const [isGenerating, setIsGenerating] = useState(false);
+  const [activeAnimation, setActiveAnimation] = useState<GeneratedAiAnimation | null>(null);
   const [popoverPos, setPopoverPos] = useState<{ top: number; left: number }>({ top: 96, left: 200 });
 
   const btnRef = useRef<HTMLButtonElement | null>(null);
@@ -107,6 +118,27 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
   );
 
   const hasSelectedText = analysis.titleText.length > 0;
+  const effectiveTopic = (customTitle || analysis.titleText).trim();
+
+  const nativeMatch = useMemo(
+    () => matchNativeSimulationForTopic(effectiveTopic, isEl ? 'el' : 'en'),
+    [effectiveTopic, isEl]
+  );
+
+  useEffect(() => {
+    if (nativeMatch && nativeMatch.variants.length > 0) {
+      if (!nativeMatch.variants.some((v) => v.id === selectedVariantId)) {
+        setSelectedVariantId(nativeMatch.variants[0].id);
+      }
+    } else {
+      setSelectedVariantId('');
+    }
+  }, [nativeMatch, selectedVariantId]);
+
+  // Auto-close floating AI Animation when switching notebooks or pages (0 RAF idle invariant)
+  useEffect(() => {
+    setActiveAnimation(null);
+  }, [activeNotebook?.id, activePageIndex]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -138,20 +170,14 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
       setIsOpen((v) => !v);
       return;
     }
-    if (!hasSelectedText) {
-      showToast(
-        isEl
-          ? 'ℹ️ Επίλεξε πρώτα ένα κείμενο/τίτλο στη σελίδα για δημιουργία Infographic!'
-          : 'ℹ️ Select a text/title on the page first to generate an Infographic!'
-      );
-      return;
-    }
 
     if (!isOpen) {
-      setCustomTitle(analysis.titleText);
+      if (analysis.titleText) {
+        setCustomTitle(analysis.titleText);
+      }
       const rect = btnRef.current?.getBoundingClientRect();
       if (rect) {
-        const popW = 276;
+        const popW = 296;
         const left = Math.max(12, Math.min(window.innerWidth - popW - 12, rect.left + rect.width / 2 - popW / 2));
         setPopoverPos({ top: rect.bottom + 10, left });
       }
@@ -162,6 +188,127 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
     }
     setIsOpen((v) => !v);
   };
+
+  const handleOpenNativeSim = () => {
+    if (!nativeMatch) return;
+    const chosenVariant =
+      nativeMatch.variants.find((v) => v.id === selectedVariantId) || nativeMatch.variants[0];
+    const targetCategory = chosenVariant?.category || nativeMatch.category;
+    setSimActiveCategory?.(targetCategory);
+    setShowSimulationPanel?.(true);
+    setIsOpen(false);
+    const vLabel = chosenVariant ? (isEl ? chosenVariant.labelEl : chosenVariant.labelEn) : '';
+    showToast(
+      isEl
+        ? `⚡ Άνοιξε η έτοιμη προσομοίωση: ${vLabel || nativeMatch.nameEl}`
+        : `⚡ Opened native simulation: ${vLabel || nativeMatch.nameEn}`
+    );
+  };
+
+  const handleGenerateAnimation = async (overrideTopic?: string) => {
+    const topicTitle = (overrideTopic ?? customTitle ?? analysis.titleText).trim();
+    if (!topicTitle || isGenerating) return;
+
+    const chosenVariant = nativeMatch?.variants.find((v) => v.id === selectedVariantId);
+    const variantLabel = chosenVariant
+      ? isEl
+        ? chosenVariant.labelEl
+        : chosenVariant.labelEn
+      : undefined;
+
+    setIsGenerating(true);
+    try {
+      const result = await generateInteractiveAiAnimation({
+        title: topicTitle,
+        variantLabel,
+        locale: isEl ? 'el' : 'en',
+      });
+      if (!result) {
+        showToast(
+          isEl
+            ? '⚠️ Δεν ήταν δυνατή η δημιουργία του Animation αυτή τη στιγμή. Δοκίμασε ξανά!'
+            : '⚠️ Could not generate the Animation right now. Please try again!'
+        );
+        return;
+      }
+      setActiveAnimation(result);
+      setIsOpen(false);
+    } catch (err: any) {
+      const msg = String(err?.message || '');
+      if (msg.includes('QUOTA_AI_DAILY') || msg.includes('QUOTA_AI_WEEKLY')) {
+        showToast(
+          isEl
+            ? '⚠️ Έφτασες το όριο AI του πλάνου σου για σήμερα.'
+            : '⚠️ You reached your plan AI quota for today.'
+        );
+      } else {
+        showToast(
+          isEl
+            ? '⚠️ Σφάλμα κατά τη δημιουργία του Animation.'
+            : '⚠️ Error generating the Animation.'
+        );
+      }
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleCaptureAnimationSnapshot = useCallback(
+    (dataUrl: string, natW: number, natH: number) => {
+      if (!dataUrl || !activePage) return;
+      const pW = getPageLogicalWidth(activePage);
+      const pH = getPageLogicalHeight(activePage);
+      const targetW = Math.min(460, Math.round(pW * 0.62));
+      const targetH = Math.max(140, Math.round((natH / Math.max(1, natW)) * targetW));
+      const x = Math.round((pW - targetW) / 2);
+      const y = Math.min(Math.max(120, Math.round(analysis.titleBottomY + 28)), Math.max(80, pH - targetH - 48));
+      const layerId = activeLayerId || activePage.layers?.[0]?.id || 'layer-1';
+      const zOrder = getNextPageZOrder ? getNextPageZOrder(activePage) : 120;
+
+      if (suppressNextUndoRecordRef) suppressNextUndoRecordRef.current = false;
+      updateActivePage(
+        (page) => ({
+          ...page,
+          images: [
+            ...(page.images || []),
+            {
+              id: `ai-anim-snap-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+              x,
+              y,
+              width: targetW,
+              height: targetH,
+              naturalWidth: natW,
+              naturalHeight: natH,
+              dataUrl,
+              originalDataUrl: dataUrl,
+              layerId,
+              zOrder,
+            },
+          ],
+        }),
+        true
+      );
+      staticPageRenderCacheRef?.current?.clear();
+      queueMicrotask(() => renderStaticSceneRef?.current?.(true));
+      showToast(
+        isEl
+          ? '📷 Το στιγμιότυπο προστέθηκε στη σελίδα! (1-κλικ Undo διαθέσιμο)'
+          : '📷 Snapshot inserted on page! (1-click Undo ready)'
+      );
+    },
+    [
+      activeLayerId,
+      activePage,
+      analysis.titleBottomY,
+      getNextPageZOrder,
+      isEl,
+      renderStaticSceneRef,
+      showToast,
+      staticPageRenderCacheRef,
+      suppressNextUndoRecordRef,
+      updateActivePage,
+    ]
+  );
 
   const handleGenerate = async () => {
     const topicTitle = (customTitle || analysis.titleText).trim();
@@ -315,23 +462,19 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
         type="button"
         data-popover-trigger="infographic"
         onClick={handleTogglePopover}
-        className={`p-1.5 xl:p-2 rounded-lg transition ${
-          isOpen || isGenerating
-            ? 'bg-[#234978] text-white shadow-xs cursor-pointer'
+        className={`p-1.5 xl:p-2 rounded-lg transition cursor-pointer ${
+          isOpen || isGenerating || activeAnimation
+            ? 'bg-[#234978] text-white shadow-xs'
             : hasSelectedText
-            ? 'text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978] cursor-pointer'
-            : 'text-[#475569]/40 cursor-not-allowed'
+            ? 'text-[#234978] hover:bg-[#ece7dc]'
+            : 'text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978]'
         }`}
         title={
-          hasSelectedText
-            ? isEl
-              ? 'Δημιουργία Editable Infographic από τον επιλεγμένο τίτλο'
-              : 'Generate Editable Infographic from selected title'
-            : isEl
-            ? 'Επίλεξε πρώτα ένα κείμενο/τίτλο για δημιουργία Infographic'
-            : 'Select a text/title first to generate an Infographic'
+          isEl
+            ? 'AI Infographic & Διαδραστικό Animation'
+            : 'AI Infographic & Interactive Animation'
         }
-        aria-label={isEl ? 'Δημιουργία Infographic' : 'Generate Infographic'}
+        aria-label={isEl ? 'AI Infographic & Animation' : 'AI Infographic & Animation'}
       >
         {isGenerating ? (
           <Loader2 className="w-4 h-4 animate-spin" />
@@ -346,28 +489,58 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
           <div
             ref={popoverRef}
             style={{ top: popoverPos.top, left: popoverPos.left }}
-            className="fixed z-[120] w-[276px] rounded-xl bg-[#fdfbf7]/92 backdrop-blur-2xl border border-white/85 shadow-[0_14px_38px_-10px_rgba(27,42,74,0.24),inset_0_1px_0_rgba(255,255,255,0.92)] p-3 text-[#1b2a4a]"
+            className="fixed z-[120] w-[296px] rounded-xl bg-[#fdfbf7]/92 backdrop-blur-2xl border border-white/85 shadow-[0_14px_38px_-10px_rgba(27,42,74,0.24),inset_0_1px_0_rgba(255,255,255,0.92)] p-3 text-[#1b2a4a]"
           >
-            <div className="flex items-center justify-between gap-2 mb-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-[#1b2a4a]">
-                <Sparkles className="w-3.5 h-3.5 text-[#234978]" />
-                <span>{isEl ? 'AI Infographic (Editable)' : 'AI Infographic (Editable)'}</span>
-              </div>
-              <span
-                className={`px-1.5 py-0.5 rounded-[5px] text-[10px] font-semibold ${
-                  analysis.isEmptyPage
-                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80'
-                    : 'bg-amber-50 text-amber-800 border border-amber-200/80'
+            {/* 2-Tab Dropdown Switcher: Infographic | Animation */}
+            <div className="grid grid-cols-2 gap-1 p-1 mb-2.5 rounded-lg bg-[#ece7dc]/70 border border-[#dfd8cb]/80">
+              <button
+                type="button"
+                onClick={() => setActiveTab('infographic')}
+                className={`flex items-center justify-center gap-1.5 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
+                  activeTab === 'infographic'
+                    ? 'bg-[#1b2a4a] text-white shadow-xs'
+                    : 'text-[#475569] hover:text-[#1b2a4a]'
                 }`}
               >
-                {analysis.isEmptyPage
-                  ? isEl
-                    ? 'Σε αυτή τη σελίδα'
-                    : 'On this page'
-                  : isEl
-                  ? '+ Νέα σελίδα'
-                  : '+ New page'}
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span>Infographic</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('animation')}
+                className={`flex items-center justify-center gap-1.5 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
+                  activeTab === 'animation'
+                    ? 'bg-[#1b2a4a] text-white shadow-xs'
+                    : 'text-[#475569] hover:text-[#1b2a4a]'
+                }`}
+              >
+                <Play className="w-3.5 h-3.5" />
+                <span>Animation</span>
+              </button>
+            </div>
+
+            {/* Topic Input Row */}
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <span className="text-[10px] font-bold tracking-wider text-slate-500">
+                {isEl ? 'ΘΕΜΑ / ΤΙΤΛΟΣ' : 'TOPIC / TITLE'}
               </span>
+              {activeTab === 'infographic' && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-[5px] text-[10px] font-semibold ${
+                    analysis.isEmptyPage
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80'
+                      : 'bg-amber-50 text-amber-800 border border-amber-200/80'
+                  }`}
+                >
+                  {analysis.isEmptyPage
+                    ? isEl
+                      ? 'Σε αυτή τη σελίδα'
+                      : 'On this page'
+                    : isEl
+                    ? '+ Νέα σελίδα'
+                    : '+ New page'}
+                </span>
+              )}
             </div>
 
             <div className="mb-2.5">
@@ -375,74 +548,204 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
                 type="text"
                 value={customTitle}
                 onChange={(e) => setCustomTitle(e.target.value)}
-                placeholder={isEl ? 'Θέμα / Τίτλος...' : 'Topic / Title...'}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && customTitle.trim() && !isGenerating) {
+                    if (activeTab === 'infographic') handleGenerate();
+                    else handleGenerateAnimation();
+                  }
+                }}
+                placeholder={
+                  activeTab === 'infographic'
+                    ? isEl
+                      ? 'π.χ. Βάσεις, 1ος Νόμος Νεύτωνα...'
+                      : 'e.g. Bases, Newton’s 1st Law...'
+                    : isEl
+                    ? 'π.χ. Στάσιμο Κύμα, Ταλάντωση, Βρασμός...'
+                    : 'e.g. Standing Wave, Oscillation, Boiling...'
+                }
                 disabled={isGenerating}
                 className="w-full px-2.5 py-1.5 rounded-lg bg-white/85 border border-[#dfd8cb] text-xs font-semibold text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
               />
             </div>
 
-            <div className="text-[10px] font-bold tracking-wider text-slate-500 mb-1.5">
-              {isEl ? 'ΣΤΥΛ ΣΚΙΤΣΩΝ & ΚΑΡΤΩΝ' : 'SKETCH & CARD STYLE'}
-            </div>
+            {activeTab === 'infographic' ? (
+              <>
+                <div className="text-[10px] font-bold tracking-wider text-slate-500 mb-1.5">
+                  {isEl ? 'ΣΤΥΛ ΣΚΙΤΣΩΝ & ΚΑΡΤΩΝ' : 'SKETCH & CARD STYLE'}
+                </div>
 
-            <div className="space-y-1.5 mb-3">
-              {STYLE_OPTIONS.map((opt) => {
-                const active = selectedStyle === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    disabled={isGenerating}
-                    onClick={() => setSelectedStyle(opt.id)}
-                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border text-left transition cursor-pointer ${
-                      active
-                        ? 'bg-[#234978]/10 border-[#234978] shadow-xs'
-                        : 'bg-white/65 border-[#dfd8cb]/80 hover:bg-white/90'
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-[#1b2a4a] leading-tight">
-                        {isEl ? opt.labelEl : opt.labelEn}
-                      </div>
-                      <div className="text-[10.5px] text-slate-500 leading-tight mt-0.5 truncate">
-                        {isEl ? opt.descEl : opt.descEn}
-                      </div>
+                <div className="space-y-1.5 mb-3">
+                  {STYLE_OPTIONS.map((opt) => {
+                    const active = selectedStyle === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        disabled={isGenerating}
+                        onClick={() => setSelectedStyle(opt.id)}
+                        className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border text-left transition cursor-pointer ${
+                          active
+                            ? 'bg-[#234978]/10 border-[#234978] shadow-xs'
+                            : 'bg-white/65 border-[#dfd8cb]/80 hover:bg-white/90'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-[#1b2a4a] leading-tight">
+                            {isEl ? opt.labelEl : opt.labelEn}
+                          </div>
+                          <div className="text-[10.5px] text-slate-500 leading-tight mt-0.5 truncate">
+                            {isEl ? opt.descEl : opt.descEn}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          {opt.swatches.map((hex, i) => (
+                            <span
+                              key={i}
+                              className="w-3 h-3 rounded-[3px] border border-black/15"
+                              style={{ backgroundColor: hex }}
+                            />
+                          ))}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={isGenerating || !customTitle.trim()}
+                  onClick={handleGenerate}
+                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#1b2a4a] hover:bg-[#234978] disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer shadow-xs"
+                >
+                  {isGenerating ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>{isEl ? 'Δημιουργία...' : 'Generating...'}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>{isEl ? 'Δημιουργία Infographic' : 'Create Infographic'}</span>
+                    </>
+                  )}
+                </button>
+              </>
+            ) : (
+              <>
+                {/* Native 120Hz Simulation Match + Clarifying Variant Chips */}
+                {nativeMatch ? (
+                  <div className="mb-3 p-2.5 rounded-lg bg-emerald-50/75 border border-emerald-200/90 space-y-2">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="flex items-center gap-1 text-[11px] font-bold text-emerald-800">
+                        <Zap className="w-3.5 h-3.5 shrink-0" />
+                        <span>{isEl ? 'Έτοιμη Προσομοίωση!' : 'Native Sim Available!'}</span>
+                      </span>
+                      <span className="text-[10px] font-semibold text-emerald-700 truncate">
+                        {isEl ? nativeMatch.nameEl : nativeMatch.nameEn}
+                      </span>
                     </div>
-                    <div className="flex items-center gap-0.5 shrink-0">
-                      {opt.swatches.map((hex, i) => (
-                        <span
-                          key={i}
-                          className="w-3 h-3 rounded-[3px] border border-black/15"
-                          style={{ backgroundColor: hex }}
-                        />
+
+                    {nativeMatch.variants.length > 0 && (
+                      <div>
+                        <div className="text-[10px] font-semibold text-emerald-900/80 mb-1">
+                          {isEl ? 'Επίλεξε διάταξη:' : 'Choose setup:'}
+                        </div>
+                        <div className="flex flex-wrap gap-1">
+                          {nativeMatch.variants.map((v) => {
+                            const active = selectedVariantId === v.id;
+                            return (
+                              <button
+                                key={v.id}
+                                type="button"
+                                onClick={() => setSelectedVariantId(v.id)}
+                                className={`px-2 py-1 rounded-[5px] text-[10.5px] font-semibold border transition cursor-pointer ${
+                                  active
+                                    ? 'bg-[#1b2a4a] text-white border-[#1b2a4a]'
+                                    : 'bg-white/90 text-[#1b2a4a] border-emerald-200 hover:bg-white'
+                                }`}
+                              >
+                                {isEl ? v.labelEl : v.labelEn}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={handleOpenNativeSim}
+                      className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition cursor-pointer shadow-xs"
+                    >
+                      <Play className="w-3.5 h-3.5" />
+                      <span>{isEl ? 'Άνοιγμα Native Sim (120Hz)' : 'Open Native Sim (120Hz)'}</span>
+                    </button>
+                  </div>
+                ) : !customTitle.trim() ? (
+                  <div className="mb-3">
+                    <div className="text-[10px] font-bold tracking-wider text-slate-500 mb-1.5">
+                      {isEl ? 'ΓΡΗΓΟΡΕΣ ΙΔΕΕΣ' : 'QUICK IDEAS'}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(isEl
+                        ? ['Στάσιμο Κύμα', 'Κύκλος Νερού', 'Οξείδωση', 'Ταλάντωση']
+                        : ['Standing Wave', 'Water Cycle', 'Oxidation', 'Oscillation']
+                      ).map((idea) => (
+                        <button
+                          key={idea}
+                          type="button"
+                          onClick={() => setCustomTitle(idea)}
+                          className="px-2 py-1 rounded-[5px] bg-white/80 hover:bg-white border border-[#dfd8cb] text-[11px] font-semibold text-[#1b2a4a] transition cursor-pointer"
+                        >
+                          {idea}
+                        </button>
                       ))}
                     </div>
-                  </button>
-                );
-              })}
-            </div>
+                  </div>
+                ) : null}
 
-            <button
-              type="button"
-              disabled={isGenerating || !customTitle.trim()}
-              onClick={handleGenerate}
-              className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#1b2a4a] hover:bg-[#234978] disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer shadow-xs"
-            >
-              {isGenerating ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>{isEl ? 'Δημιουργία...' : 'Generating...'}</span>
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>{isEl ? 'Δημιουργία Infographic' : 'Create Infographic'}</span>
-                </>
-              )}
-            </button>
+                <button
+                  type="button"
+                  disabled={isGenerating || !customTitle.trim()}
+                  onClick={() => handleGenerateAnimation()}
+                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#1b2a4a] hover:bg-[#234978] disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer shadow-xs"
+                >
+                  {isGenerating ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>{isEl ? 'Δημιουργία Animation...' : 'Creating Animation...'}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>
+                        {nativeMatch
+                          ? isEl
+                            ? 'Ή Δημιουργία AI Animation'
+                            : 'Or Create AI Animation'
+                          : isEl
+                          ? 'Δημιουργία AI Animation'
+                          : 'Create AI Animation'}
+                      </span>
+                    </>
+                  )}
+                </button>
+              </>
+            )}
           </div>,
           document.body
         )}
+
+      {activeAnimation && (
+        <AiAnimationFloatingWindow
+          animation={activeAnimation}
+          locale={isEl ? 'el' : 'en'}
+          isRegenerating={isGenerating}
+          onRegenerate={() => handleGenerateAnimation(activeAnimation.title)}
+          onCaptureSnapshot={handleCaptureAnimationSnapshot}
+          onClose={() => setActiveAnimation(null)}
+        />
+      )}
     </>
   );
 };
