@@ -110,27 +110,34 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
 
   useEffect(() => {
     if (!isOpen) return;
-    const onPointerDown = (ev: PointerEvent) => {
+    const onOutsidePress = (ev: Event) => {
       const t = ev.target as Node | null;
       if (!t) return;
       if (btnRef.current?.contains(t) || popoverRef.current?.contains(t)) return;
-      if (!isGenerating) setIsOpen(false);
+      setIsOpen(false);
     };
     const onKeyDown = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape' && !isGenerating) {
+      if (ev.key === 'Escape') {
         setIsOpen(false);
       }
     };
-    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('pointerdown', onOutsidePress, true);
+    window.addEventListener('mousedown', onOutsidePress, true);
+    window.addEventListener('touchstart', onOutsidePress, true);
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('pointerdown', onOutsidePress, true);
+      window.removeEventListener('mousedown', onOutsidePress, true);
+      window.removeEventListener('touchstart', onOutsidePress, true);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [isOpen, isGenerating]);
+  }, [isOpen]);
 
   const handleTogglePopover = () => {
-    if (isGenerating) return;
+    if (isGenerating) {
+      setIsOpen((v) => !v);
+      return;
+    }
     if (!hasSelectedText) {
       showToast(
         isEl
