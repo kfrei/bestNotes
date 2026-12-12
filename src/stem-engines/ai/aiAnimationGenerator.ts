@@ -235,7 +235,7 @@ function buildSandboxedAnimationHtml(
       height: 100%;
       overflow: hidden;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background-color: #fcfaf4;
+      background: transparent !important;
       color: #1b2a4a;
       display: flex;
       flex-direction: column;
@@ -244,16 +244,13 @@ function buildSandboxedAnimationHtml(
       flex: 1 1 auto;
       position: relative;
       min-height: 0;
-      background-color: #fcfaf4;
-      background-image:
-        linear-gradient(to right, rgba(180, 175, 165, 0.24) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(180, 175, 165, 0.24) 1px, transparent 1px);
-      background-size: 22px 22px;
+      background: transparent;
     }
     canvas {
       width: 100%;
       height: 100%;
       display: block;
+      background: transparent;
     }
     .subtitle {
       position: absolute;
@@ -261,11 +258,14 @@ function buildSandboxedAnimationHtml(
       right: 12px;
       bottom: 8px;
       font-size: 11.5px;
-      color: #475569;
-      background: rgba(253, 251, 247, 0.86);
-      border: 1px solid rgba(215, 208, 195, 0.8);
-      border-radius: 7px;
-      padding: 4px 9px;
+      color: #334155;
+      background: rgba(253, 251, 247, 0.68);
+      backdrop-filter: blur(12px) saturate(160%);
+      -webkit-backdrop-filter: blur(12px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 4px 14px -6px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      border-radius: 8px;
+      padding: 4px 10px;
       pointer-events: none;
       white-space: nowrap;
       overflow: hidden;
@@ -279,30 +279,46 @@ function buildSandboxedAnimationHtml(
       justify-content: space-between;
       gap: 8px;
       padding: 8px 12px;
-      background: rgba(253, 251, 247, 0.94);
-      border-top: 1px solid #dfd8cb;
+      background: rgba(247, 245, 240, 0.46);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border-top: 1px solid rgba(255, 255, 255, 0.68);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
       font-size: 12px;
     }
     .btn-group { display: flex; align-items: center; gap: 6px; }
     button {
-      border: 1px solid #d5cebf;
-      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.88);
+      border-radius: 8px;
       padding: 4px 10px;
       font-size: 11.5px;
       font-weight: 700;
       cursor: pointer;
-      background: #ffffff;
+      background: rgba(253, 251, 247, 0.74);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 2px 8px -4px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
       color: #1b2a4a;
       transition: background 0.15s;
     }
     button.primary {
-      background: #1b2a4a;
-      border-color: #1b2a4a;
+      background: rgba(27, 42, 74, 0.92);
+      border-color: rgba(27, 42, 74, 0.95);
       color: #ffffff;
     }
     button.primary:hover { background: #234978; }
-    button:hover:not(.primary) { background: #f3eee4; }
-    .sliders { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    button:hover:not(.primary) { background: rgba(253, 251, 247, 0.94); }
+    .sliders {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 3px 9px;
+      border-radius: 8px;
+      background: rgba(253, 251, 247, 0.66);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
     label { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 11.5px; }
     input[type="range"] { width: 88px; accent-color: #234978; cursor: pointer; }
     .val { font-family: ui-monospace, monospace; font-weight: 700; color: #234978; min-width: 34px; }
@@ -422,15 +438,8 @@ function buildSandboxedAnimationHtml(
         if (!data || typeof data !== 'object') return;
         if (data.type === 'EB_CAPTURE_FRAME') {
           try {
-            // Render onto an offscreen canvas with subtle Warm Studio paper tint so the snapshot looks crisp on the notebook page
-            const off = document.createElement('canvas');
-            off.width = canvas.width;
-            off.height = canvas.height;
-            const octx = off.getContext('2d');
-            octx.fillStyle = '#fcfaf4';
-            octx.fillRect(0, 0, off.width, off.height);
-            octx.drawImage(canvas, 0, 0);
-            const dataUrl = off.toDataURL('image/png');
+            // Export pure transparent PNG so the snapshot blends seamlessly onto any notebook paper!
+            const dataUrl = canvas.toDataURL('image/png');
             window.parent.postMessage({ type: 'EB_CAPTURED_FRAME', dataUrl, width: W, height: H }, '*');
           } catch (e) {}
         } else if (data.type === 'EB_PAUSE_ANIM') {

@@ -1,12 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Camera, GripHorizontal, Loader2, RefreshCw, Sparkles, X } from 'lucide-react';
+import { Camera, GripHorizontal, Heart, Loader2, RefreshCw, Sparkles, X } from 'lucide-react';
 import type { GeneratedAiAnimation } from '../../stem-engines/ai/aiAnimationGenerator';
 
 export interface AiAnimationFloatingWindowProps {
   animation: GeneratedAiAnimation;
   locale: 'el' | 'en';
+  isFavorite: boolean;
   isRegenerating: boolean;
+  onToggleFavorite: () => void;
   onRegenerate: () => void;
   onCaptureSnapshot: (dataUrl: string, width: number, height: number) => void;
   onClose: () => void;
@@ -15,7 +17,9 @@ export interface AiAnimationFloatingWindowProps {
 export const AiAnimationFloatingWindow: React.FC<AiAnimationFloatingWindowProps> = ({
   animation,
   locale,
+  isFavorite,
   isRegenerating,
+  onToggleFavorite,
   onRegenerate,
   onCaptureSnapshot,
   onClose,
@@ -96,21 +100,21 @@ export const AiAnimationFloatingWindow: React.FC<AiAnimationFloatingWindowProps>
   return createPortal(
     <div
       style={{ left: pos.x, top: pos.y, width: size.w, height: size.h }}
-      className="fixed z-[115] flex flex-col rounded-2xl overflow-hidden bg-[#fdfbf7]/92 backdrop-blur-2xl border border-white/85 shadow-[0_18px_48px_-12px_rgba(27,42,74,0.28),inset_0_1px_0_rgba(255,255,255,0.92)] text-[#1b2a4a]"
+      className="fixed z-[115] flex flex-col rounded-2xl overflow-hidden bg-transparent border border-white/75 ring-1 ring-[#1b2a4a]/10 shadow-[0_18px_48px_-14px_rgba(27,42,74,0.22)] text-[#1b2a4a]"
     >
-      {/* Draggable Header */}
+      {/* Draggable Two-Tier Warm Liquid Glass Header */}
       <div
         onPointerDown={(ev) => {
           if ((ev.target as HTMLElement).closest('button')) return;
           dragRef.current = { startX: ev.clientX, startY: ev.clientY, origX: pos.x, origY: pos.y };
         }}
-        className="flex items-center justify-between gap-2 px-3 py-2 bg-[#f7f5f0]/80 border-b border-[#dfd8cb] cursor-grab active:cursor-grabbing select-none"
+        className="flex items-center justify-between gap-2 px-3 py-2 bg-[#f7f5f0]/46 backdrop-blur-xl backdrop-saturate-180 border-b border-white/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.88)] cursor-grab active:cursor-grabbing select-none"
       >
-        <div className="flex items-center gap-2 min-w-0">
-          <GripHorizontal className="w-4 h-4 text-slate-400 shrink-0" />
+        <div className="flex items-center gap-2 min-w-0 px-2 py-0.5 rounded-lg bg-[#fdfbf7]/68 backdrop-blur-md border border-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.92)]">
+          <GripHorizontal className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           <Sparkles className="w-3.5 h-3.5 text-[#234978] shrink-0" />
           <span className="text-xs font-bold text-[#1b2a4a] truncate">{animation.title}</span>
-          <span className="hidden sm:inline-block px-1.5 py-0.5 rounded-[5px] text-[10px] font-bold bg-sky-50 text-sky-800 border border-sky-200/80 shrink-0">
+          <span className="hidden sm:inline-block px-1.5 py-0.5 rounded-[5px] text-[10px] font-bold bg-sky-50/90 text-sky-800 border border-sky-200/80 shrink-0">
             AI Animation
           </span>
         </div>
@@ -118,9 +122,30 @@ export const AiAnimationFloatingWindow: React.FC<AiAnimationFloatingWindowProps>
         <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
+            onClick={onToggleFavorite}
+            className={`p-1.5 rounded-lg backdrop-blur-md border shadow-[inset_0_1px_0_rgba(255,255,255,0.92)] transition cursor-pointer ${
+              isFavorite
+                ? 'bg-rose-50/88 border-rose-200 text-rose-600'
+                : 'bg-[#fdfbf7]/72 hover:bg-[#fdfbf7]/92 border-white/85 text-slate-500 hover:text-rose-500'
+            }`}
+            title={
+              isFavorite
+                ? isEl
+                  ? 'Αφαίρεση από τα Αγαπημένα Animations'
+                  : 'Remove from Favorite Animations'
+                : isEl
+                ? 'Αποθήκευση στα Αγαπημένα Animations'
+                : 'Save to Favorite Animations'
+            }
+          >
+            <Heart className={`w-3.5 h-3.5 ${isFavorite ? 'fill-rose-500 text-rose-500' : ''}`} />
+          </button>
+
+          <button
+            type="button"
             onClick={() => iframeRef.current?.contentWindow?.postMessage({ type: 'EB_CAPTURE_FRAME' }, '*')}
-            className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/85 hover:bg-[#ece7dc] border border-[#dfd8cb] text-[11px] font-semibold text-[#1b2a4a] transition cursor-pointer"
-            title={isEl ? 'Εισαγωγή στιγμιότυπου ως εικόνα στη σελίδα' : 'Insert snapshot as image on page'}
+            className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[#fdfbf7]/72 hover:bg-[#fdfbf7]/92 backdrop-blur-md border border-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.92)] text-[11px] font-semibold text-[#1b2a4a] transition cursor-pointer"
+            title={isEl ? 'Εισαγωγή διάφανου στιγμιότυπου στη σελίδα' : 'Insert transparent snapshot on page'}
           >
             <Camera className="w-3.5 h-3.5 text-[#234978]" />
             <span className="hidden sm:inline">{isEl ? 'Στη σελίδα' : 'Snapshot'}</span>
@@ -130,7 +155,7 @@ export const AiAnimationFloatingWindow: React.FC<AiAnimationFloatingWindowProps>
             type="button"
             disabled={isRegenerating}
             onClick={onRegenerate}
-            className="p-1.5 rounded-lg bg-white/85 hover:bg-[#ece7dc] border border-[#dfd8cb] text-[#1b2a4a] disabled:opacity-50 transition cursor-pointer"
+            className="p-1.5 rounded-lg bg-[#fdfbf7]/72 hover:bg-[#fdfbf7]/92 backdrop-blur-md border border-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.92)] text-[#1b2a4a] disabled:opacity-50 transition cursor-pointer"
             title={isEl ? 'Επαναδημιουργία animation' : 'Regenerate animation'}
           >
             {isRegenerating ? (
@@ -143,7 +168,7 @@ export const AiAnimationFloatingWindow: React.FC<AiAnimationFloatingWindowProps>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-red-50 text-slate-500 hover:text-red-600 transition cursor-pointer"
+            className="p-1.5 rounded-lg bg-[#fdfbf7]/72 hover:bg-red-50/90 backdrop-blur-md border border-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.92)] text-slate-500 hover:text-red-600 transition cursor-pointer"
             title={isEl ? 'Κλείσιμο' : 'Close'}
           >
             <X className="w-4 h-4" />
@@ -151,14 +176,15 @@ export const AiAnimationFloatingWindow: React.FC<AiAnimationFloatingWindowProps>
         </div>
       </div>
 
-      {/* Sandboxed Interactive Canvas Iframe */}
-      <div className="relative flex-1 min-h-0 bg-[#fcfaf4]">
+      {/* Fully Transparent Sandboxed Interactive Canvas Iframe */}
+      <div className="relative flex-1 min-h-0 bg-transparent">
         <iframe
           ref={iframeRef}
           title={animation.title}
           sandbox="allow-scripts"
           srcDoc={animation.htmlDoc}
-          className="w-full h-full border-0 block"
+          style={{ background: 'transparent' }}
+          className="w-full h-full border-0 block bg-transparent"
         />
 
         {/* Bottom-Right Resize Handle */}

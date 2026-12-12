@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { LayoutGrid, Loader2, Play, Sparkles, Zap } from 'lucide-react';
+import { Heart, LayoutGrid, Loader2, Play, Sparkles, X, Zap } from 'lucide-react';
 import {
   analyzePageOccupancyForInfographic,
   generateEditableInfographicObjects,
@@ -11,6 +11,13 @@ import {
   matchNativeSimulationForTopic,
   type GeneratedAiAnimation,
 } from '../../stem-engines/ai/aiAnimationGenerator';
+import {
+  findFavoriteAnimationMatch,
+  loadFavoriteAiAnimations,
+  removeFavoriteAiAnimationById,
+  toggleFavoriteAiAnimation,
+  type SavedFavoriteAiAnimation,
+} from '../../stem-engines/ai/favoriteAiAnimationsStore';
 import { AiAnimationFloatingWindow } from '../panels/AiAnimationFloatingWindow';
 import { getActiveCanvasLocale } from '../../i18n/canvasLocale';
 import { getPageLogicalHeight, getPageLogicalWidth, type NotePage } from '../../types/note';
@@ -97,6 +104,9 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
   const [selectedVariantId, setSelectedVariantId] = useState<string>('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [activeAnimation, setActiveAnimation] = useState<GeneratedAiAnimation | null>(null);
+  const [favoriteAnimations, setFavoriteAnimations] = useState<SavedFavoriteAiAnimation[]>(() =>
+    loadFavoriteAiAnimations()
+  );
   const [popoverPos, setPopoverPos] = useState<{ top: number; left: number }>({ top: 96, left: 200 });
 
   const btnRef = useRef<HTMLButtonElement | null>(null);
@@ -252,6 +262,21 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
       setIsGenerating(false);
     }
   };
+
+  const handleToggleFavoriteAnimation = useCallback(() => {
+    if (!activeAnimation) return;
+    const { favorites, isNowFavorite } = toggleFavoriteAiAnimation(activeAnimation);
+    setFavoriteAnimations(favorites);
+    showToast(
+      isNowFavorite
+        ? isEl
+          ? '❤️ Αποθηκεύτηκε στα Αγαπημένα Animations!'
+          : '❤️ Saved to Favorite Animations!'
+        : isEl
+        ? 'Αφαιρέθηκε από τα Αγαπημένα Animations.'
+        : 'Removed from Favorite Animations.'
+    );
+  }, [activeAnimation, isEl, showToast]);
 
   const handleCaptureAnimationSnapshot = useCallback(
     (dataUrl: string, natW: number, natH: number) => {
@@ -704,6 +729,50 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
                   </div>
                 ) : null}
 
+                {/* Saved Favorite Animations (0-token instant launch!) */}
+                {favoriteAnimations.length > 0 && (
+                  <div className="mb-3">
+                    <div className="flex items-center gap-1 text-[10px] font-bold tracking-wider text-slate-500 mb-1.5">
+                      <Heart className="w-3 h-3 fill-rose-500 text-rose-500" />
+                      <span>{isEl ? 'ΑΓΑΠΗΜΕΝΑ ANIMATIONS' : 'FAVORITE ANIMATIONS'}</span>
+                    </div>
+                    <div className="max-h-[120px] overflow-y-auto space-y-1 pr-0.5">
+                      {favoriteAnimations.map((fav) => (
+                        <div
+                          key={fav.id}
+                          className="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg bg-white/75 hover:bg-white border border-[#dfd8cb]/90 transition"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveAnimation(fav);
+                              setIsOpen(false);
+                            }}
+                            className="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer"
+                            title={fav.subtitle || fav.title}
+                          >
+                            <Play className="w-3 h-3 text-[#234978] shrink-0" />
+                            <span className="text-[11.5px] font-semibold text-[#1b2a4a] truncate">
+                              {fav.title}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(ev) => {
+                              ev.stopPropagation();
+                              setFavoriteAnimations(removeFavoriteAiAnimationById(fav.id));
+                            }}
+                            className="p-0.5 rounded hover:bg-red-50 text-slate-400 hover:text-red-500 transition cursor-pointer shrink-0"
+                            title={isEl ? 'Διαγραφή από τα Αγαπημένα' : 'Remove from Favorites'}
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <button
                   type="button"
                   disabled={isGenerating || !customTitle.trim()}
@@ -740,7 +809,9 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
         <AiAnimationFloatingWindow
           animation={activeAnimation}
           locale={isEl ? 'el' : 'en'}
+          isFavorite={Boolean(findFavoriteAnimationMatch(favoriteAnimations, activeAnimation))}
           isRegenerating={isGenerating}
+          onToggleFavorite={handleToggleFavoriteAnimation}
           onRegenerate={() => handleGenerateAnimation(activeAnimation.title)}
           onCaptureSnapshot={handleCaptureAnimationSnapshot}
           onClose={() => setActiveAnimation(null)}
