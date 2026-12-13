@@ -1168,24 +1168,17 @@ export const YouTubeVideoBlockView: React.FC<YouTubeVideoBlockViewProps> = ({
               </div>
             </button>
           ) : (
-            <>
-              <iframe
-                title={block.title || 'YouTube Video'}
-                src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(
-                  resolved.videoId
-                )}?autoplay=1&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3`}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                sandbox="allow-scripts allow-same-origin allow-presentation"
-                allowFullScreen
-                style={{ pointerEvents: isDraggingOrResizing ? 'none' : 'auto' }}
-                className="w-full h-full border-0 block"
-              />
-              {/* Click shield over YouTube's top title/channel outbound link */}
-              <div
-                className="absolute top-0 left-0 right-0 h-11 z-10 pointer-events-auto"
-                onClick={(e) => e.stopPropagation()}
-              />
-            </>
+            <iframe
+              title={block.title || 'YouTube Video'}
+              src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(
+                resolved.videoId
+              )}?autoplay=1&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3&hl=${locale}&cc_lang_pref=${locale}`}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              sandbox="allow-scripts allow-same-origin allow-presentation"
+              allowFullScreen
+              style={{ pointerEvents: isDraggingOrResizing ? 'none' : 'auto' }}
+              className="w-full h-full border-0 block"
+            />
           )}
         </div>
       ) : resolved.embedUrl ? (
