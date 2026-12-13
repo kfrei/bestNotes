@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
-  Calendar,
   Check,
   ClipboardList,
   Copy,
@@ -10,13 +9,11 @@ import {
   FileText,
   Folder,
   Globe,
-  HardDrive,
   Heart,
   Plus,
   Search,
   Share2,
   Trash2,
-  User,
   X,
 } from 'lucide-react';
 import type { Notebook } from '../../types/note';
@@ -549,7 +546,7 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3">
           {filteredItems.map((item) => {
             const meta = KIND_META[item.kind];
             const KindIcon = meta.icon;
@@ -561,28 +558,28 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
               <div
                 key={item.id}
                 onClick={() => setPreviewItem(item)}
-                className="group rounded-2xl bg-white border border-slate-200/90 hover:border-[#b9c4ce] shadow-xs hover:shadow-md transition-all p-3.5 flex gap-3.5 items-stretch cursor-pointer"
+                className="group relative rounded-2xl bg-white border border-slate-200/85 hover:border-[#b9c4ce] shadow-2xs hover:shadow-md transition-all p-2.5 flex items-center gap-2.5 cursor-pointer"
               >
-                {/* Left Miniature Thumbnail (matching user's Library card) */}
-                <div className="relative w-[84px] shrink-0">
+                {/* Compact Miniature Thumbnail (matching RecentlyOpenedStrip proportions) */}
+                <div className="relative w-[56px] h-[76px] shrink-0">
                   {item.kind === 'folder' && (
-                    <div className="absolute -top-1 left-1.5 right-1.5 h-2 rounded-t-md bg-[#dfd8cb] border border-b-0 border-[#cfc8ba]" />
+                    <div className="absolute -top-1 left-1.5 right-1.5 h-1.5 rounded-t-sm bg-[#dfd8cb] border border-b-0 border-[#cfc8ba]" />
                   )}
-                  <div className="relative h-full min-h-[112px] rounded-xl border border-slate-200/90 bg-[#fdfbf7] overflow-hidden flex shadow-2xs">
-                    <div style={{ backgroundColor: item.spineColor }} className="w-2.5 shrink-0" />
+                  <div className="relative w-full h-full rounded-lg border border-slate-200/90 bg-[#fdfbf7] overflow-hidden flex shadow-2xs">
+                    <div style={{ backgroundColor: item.spineColor }} className="w-2 shrink-0" />
                     <div
-                      className="flex-1 p-1.5 flex flex-col justify-between"
+                      className="flex-1 p-1 flex flex-col justify-between"
                       style={{
                         backgroundImage:
-                          'linear-gradient(to right, rgba(207,200,186,0.28) 1px, transparent 1px), linear-gradient(to bottom, rgba(207,200,186,0.28) 1px, transparent 1px)',
-                        backgroundSize: '10px 10px',
+                          'linear-gradient(to right, rgba(207,200,186,0.32) 1px, transparent 1px), linear-gradient(to bottom, rgba(207,200,186,0.32) 1px, transparent 1px)',
+                        backgroundSize: '8px 8px',
                       }}
                     >
-                      <div className="space-y-1">
-                        {item.previewLines.slice(0, 3).map((line, i) => (
+                      <div className="space-y-0.5">
+                        {item.previewLines.slice(0, 2).map((line, i) => (
                           <div
                             key={i}
-                            className={`text-[8.5px] leading-tight truncate ${
+                            className={`text-[7.5px] leading-tight truncate ${
                               i === 0 ? 'font-extrabold text-[#1b2a4a]' : 'font-semibold text-[#5c768d]'
                             }`}
                           >
@@ -590,7 +587,7 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
                           </div>
                         ))}
                       </div>
-                      <div className="text-[8.5px] font-bold text-[#4a6278] bg-[#ece9e1]/90 rounded px-1 py-0.5 text-center truncate">
+                      <div className="text-[7.5px] font-bold text-[#4a6278] bg-[#ece9e1]/90 rounded px-0.5 py-0.2 text-center truncate">
                         {item.kind === 'folder'
                           ? `${item.noteCount || 1} ${isEl ? 'αρχ.' : 'files'}`
                           : `${item.pageCount} ${isEl ? 'σελ.' : 'pg.'}`}
@@ -599,33 +596,33 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
                   </div>
                 </div>
 
-                {/* Right Metadata Column */}
-                <div className="flex-1 min-w-0 flex flex-col justify-between gap-2">
-                  <div className="space-y-1.5">
-                    {/* Top Row: Type Badge + Favorite + Admin Delete */}
-                    <div className="flex items-center justify-between gap-1.5">
+                {/* Right Compact Metadata Column */}
+                <div className="flex-1 min-w-0 flex flex-col justify-between min-h-[76px] py-0.5">
+                  <div className="space-y-1">
+                    {/* Top Pill Row: Type Badge + Favorite + Hover Admin Delete */}
+                    <div className="flex items-center justify-between gap-1">
                       <span
-                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] border text-[9.5px] font-extrabold tracking-wide ${meta.badgeCls}`}
+                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] border text-[9px] font-extrabold tracking-wide truncate ${meta.badgeCls}`}
                       >
-                        <KindIcon className="w-3 h-3 shrink-0" />
-                        <span>
+                        <KindIcon className="w-2.5 h-2.5 shrink-0" />
+                        <span className="truncate">
                           {isEl ? meta.el : meta.en}
                           {item.kind === 'folder' && item.noteCount ? ` · ${item.noteCount}` : ''}
                         </span>
                       </span>
 
-                      <div className="flex items-center gap-1 shrink-0">
+                      <div className="flex items-center gap-0.5 shrink-0">
                         <button
                           type="button"
                           onClick={(e) => handleToggleFav(e, item.id)}
-                          className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border text-[10.5px] font-bold transition cursor-pointer ${
+                          className={`inline-flex items-center gap-0.5 px-1 py-0.5 rounded-[5px] text-[10px] font-bold transition cursor-pointer ${
                             isFav
-                              ? 'bg-[#f8ecee] border-[#d9a5ae] text-[#7f1d2d]'
-                              : 'bg-[#fdfbf7] border-[#e2ddd3] text-[#5c768d] hover:text-[#7f1d2d]'
+                              ? 'text-[#7f1d2d] bg-[#f8ecee]'
+                              : 'text-slate-400 hover:text-[#7f1d2d] hover:bg-[#f8ecee]/60'
                           }`}
-                          title={isEl ? 'Προσθήκη στα Αγαπημένα' : 'Toggle favorite'}
+                          title={isEl ? 'Αγαπημένο' : 'Favorite'}
                         >
-                          <Heart className={`w-3 h-3 ${isFav ? 'fill-current' : ''}`} />
+                          <Heart className={`w-2.5 h-2.5 ${isFav ? 'fill-current' : ''}`} />
                           <span>{displayLikes}</span>
                         </button>
 
@@ -633,69 +630,41 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
                           <button
                             type="button"
                             onClick={(e) => handleDeleteItem(e, item.id)}
-                            className="p-1 rounded-md text-slate-400 hover:text-[#7f1d2d] hover:bg-[#f8ecee] transition cursor-pointer"
+                            className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-slate-400 hover:text-[#7f1d2d] transition cursor-pointer"
                             title={isEl ? 'Διαγραφή (Admin)' : 'Delete (Admin)'}
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-3 h-3" />
                           </button>
                         )}
                       </div>
                     </div>
 
-                    {/* Title */}
-                    <h3 className="text-[13.5px] font-extrabold text-[#1b2a4a] leading-snug line-clamp-2 group-hover:text-[#234978] transition-colors">
+                    {/* Clean 2-Line Title */}
+                    <h3 className="text-[12.5px] font-bold text-[#1b2a4a] leading-snug line-clamp-2 group-hover:text-[#234978] transition-colors">
                       {item.title}
                     </h3>
-
-                    {/* Author & School */}
-                    <div className="flex items-center gap-1 text-[11px] font-semibold text-[#5c768d] truncate">
-                      <User className="w-3 h-3 shrink-0 opacity-75" />
-                      <span className="truncate">
-                        {item.authorName}
-                        {item.authorSchool ? ` · ${item.authorSchool}` : ''}
-                      </span>
-                    </div>
-
-                    {/* Tags */}
-                    <div className="flex flex-wrap gap-1">
-                      {item.tags.slice(0, 4).map((t) => (
-                        <span
-                          key={t}
-                          className="px-1.5 py-0.2 rounded-[4px] bg-[#f4f1ea] text-[#4a6278] text-[10px] font-bold"
-                        >
-                          #{t.replace(/^#/, '')}
-                        </span>
-                      ))}
-                    </div>
                   </div>
 
-                  {/* Bottom Meta Row: Size, Date & Quick Clone */}
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[10.5px] text-slate-500 font-semibold">
-                    <div className="flex items-center gap-2 min-w-0 truncate">
-                      <span className="inline-flex items-center gap-0.5 shrink-0">
-                        <HardDrive className="w-3 h-3 opacity-70" />
-                        {item.sizeKb} KB
-                      </span>
-                      <span className="inline-flex items-center gap-0.5 truncate">
-                        <Calendar className="w-3 h-3 opacity-70 shrink-0" />
-                        {formatCommunityDate(item.createdAt, locale)}
-                      </span>
-                    </div>
-
+                  {/* Bottom Subtle Row: Size, Date, First Tag & Quick Clone */}
+                  <div className="flex items-center justify-between gap-1.5 text-[10px] text-slate-400 font-semibold pt-1">
+                    <span className="truncate">
+                      {item.sizeKb} KB · {formatCommunityDate(item.createdAt, locale)}
+                    </span>
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         handleCloneToLibrary(item);
                       }}
-                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-bold transition cursor-pointer shrink-0 ${
+                      className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] text-[9.5px] font-bold transition cursor-pointer shrink-0 ${
                         isCloned
-                          ? 'bg-[#e8f5ee] text-[#236b47] border border-[#9bcbb1]'
-                          : 'bg-[#1b2a4a] hover:bg-[#234978] text-white'
+                          ? 'bg-[#e8f5ee] text-[#236b47]'
+                          : 'bg-[#f4f1ea] hover:bg-[#1b2a4a] text-[#4a6278] hover:text-white'
                       }`}
+                      title={isEl ? 'Αντιγραφή στη Βιβλιοθήκη μου' : 'Copy to My Library'}
                     >
-                      {isCloned ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                      <span>{isCloned ? (isEl ? 'Ελήφθη' : 'Saved') : isEl ? 'Λήψη' : 'Copy'}</span>
+                      {isCloned ? <Check className="w-2.5 h-2.5" /> : <Copy className="w-2.5 h-2.5" />}
+                      <span>{isCloned ? (isEl ? 'OK' : 'OK') : isEl ? 'Λήψη' : 'Copy'}</span>
                     </button>
                   </div>
                 </div>
