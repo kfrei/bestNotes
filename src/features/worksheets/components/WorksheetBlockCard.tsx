@@ -37,6 +37,8 @@ export interface WorksheetBlockCardProps {
   onChangeStudentTableValues: (tableId: string, next: StudentTableLiveValues) => void;
   pW: number;
   pH: number;
+  pageIdx: number;
+  totalPages: number;
   locale: 'el' | 'en';
   isStudentMode: boolean;
   zoomRef: React.MutableRefObject<number>;
@@ -44,6 +46,12 @@ export interface WorksheetBlockCardProps {
   onDeleteBlock: (blockId: string) => void;
   onDuplicateBlock?: (block: WorksheetBlockObject) => void;
   onFavoriteBlock?: (block: WorksheetBlockObject) => void;
+  onMoveBlockToPage?: (
+    block: WorksheetBlockObject,
+    targetPageIdx: number,
+    landingX: number,
+    direction: 'prev' | 'next'
+  ) => void;
 }
 
 export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
@@ -54,6 +62,8 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
   onChangeStudentTableValues,
   pW,
   pH,
+  pageIdx,
+  totalPages,
   locale,
   isStudentMode,
   zoomRef,
@@ -61,11 +71,13 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
   onDeleteBlock,
   onDuplicateBlock,
   onFavoriteBlock,
+  onMoveBlockToPage,
 }) => {
   const isEl = locale === 'el';
   const [copiedFlash, setCopiedFlash] = useState(false);
   const [favFlash, setFavFlash] = useState(false);
   const [showStylePopover, setShowStylePopover] = useState(false);
+  const [crossPageDir, setCrossPageDir] = useState<'prev' | 'next' | null>(null);
   const [liveBox, setLiveBox] = useState<{
     x: number;
     y: number;
@@ -123,7 +135,19 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
         const visW = st.origW * st.origScale;
         const visH = st.origRenderedH * st.origScale;
         const nx = Math.round(Math.max(8, Math.min(pW - visW - 8, st.origX + dx)));
-        const ny = Math.round(Math.max(8, Math.min(pH - visH - 8, st.origY + dy)));
+        const rawY = st.origY + dy;
+        const canGoPrev = pageIdx > 0 && Boolean(onMoveBlockToPage);
+        const canGoNext = pageIdx < totalPages - 1 && Boolean(onMoveBlockToPage);
+        const minY = canGoPrev ? -96 : 8;
+        const maxY = canGoNext ? pH - visH + 96 : pH - visH - 8;
+        const ny = Math.round(Math.max(minY, Math.min(maxY, rawY)));
+        const nextDir: 'prev' | 'next' | null =
+          canGoPrev && rawY < -28
+            ? 'prev'
+            : canGoNext && rawY + visH > pH + 28
+            ? 'next'
+            : null;
+        setCrossPageDir(nextDir);
         setLiveBox({ x: nx, y: ny, w: st.origW, h: st.origH, scale: st.origScale });
       } else if (st.mode === 'scale') {
         const origVisW = Math.max(120, st.origW * st.origScale);
@@ -146,13 +170,25 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
       const st = dragRef.current;
       if (!st) return;
       dragRef.current = null;
+      const visH = st.origRenderedH * st.origScale;
+      setCrossPageDir(null);
       setLiveBox((cur) => {
         if (cur) {
+          if (st.mode === 'drag' && onMoveBlockToPage) {
+            if (pageIdx > 0 && cur.y < -28) {
+              onMoveBlockToPage(block, pageIdx - 1, cur.x, 'prev');
+              return null;
+            }
+            if (pageIdx < totalPages - 1 && cur.y + visH > pH + 28) {
+              onMoveBlockToPage(block, pageIdx + 1, cur.x, 'next');
+              return null;
+            }
+          }
           onUpdateBlock(
             {
               ...block,
               x: cur.x,
-              y: cur.y,
+              y: Math.max(8, Math.min(pH - visH - 8, cur.y)),
               width: cur.w,
               height: cur.h,
               scale: cur.scale === 1 ? undefined : cur.scale,
@@ -171,7 +207,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
     };
-  }, [block, onUpdateBlock, pH, pW, zoomRef]);
+  }, [block, onMoveBlockToPage, onUpdateBlock, pH, pW, pageIdx, totalPages, zoomRef]);
 
   const triggerFeedbackAudioAndAnim = (ok: number, total: number) => {
     setScoreSummary({ ok, total });
@@ -1117,6 +1153,23 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
           : ''
       }`}
     >
+      {/* Cross-page drag drop indicator */}
+      {crossPageDir && (
+        <div
+          className={`absolute left-1/2 -translate-x-1/2 z-40 px-2.5 py-1 rounded-lg bg-[#1b2a4a] text-white text-[11px] font-bold shadow-md whitespace-nowrap pointer-events-none ${
+            crossPageDir === 'prev' ? '-top-8' : '-bottom-8'
+          }`}
+        >
+          {crossPageDir === 'prev'
+            ? isEl
+              ? `↑ Άφησε για μεταφορά στη Σελίδα ${pageIdx}`
+              : `↑ Drop to move to Page ${pageIdx}`
+            : isEl
+            ? `↓ Άφησε για μεταφορά στη Σελίδα ${pageIdx + 2}`
+            : `↓ Drop to move to Page ${pageIdx + 2}`}
+        </div>
+      )}
+
       {/* Top Contextual Bar: Teacher Drag/Edit or Clean Minimal Tag for Student */}
       <div
         onPointerDown={(ev) => {

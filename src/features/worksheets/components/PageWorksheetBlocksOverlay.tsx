@@ -160,6 +160,58 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
     );
   };
 
+  const handleMoveBlockToPage = (
+    src: WorksheetBlockObject,
+    targetPageIdx: number,
+    landingX: number,
+    direction: 'prev' | 'next'
+  ) => {
+    if (!activeNotebook || !setNotebooks) return;
+    const targetPage = activeNotebook.pages?.[targetPageIdx];
+    if (!targetPage || targetPage.id === pageObj.id) return;
+
+    const targetY = direction === 'next' ? 48 : Math.max(48, pH - Math.max(160, src.height) - 48);
+    const movedBlock: WorksheetBlockObject = {
+      ...src,
+      x: Math.round(Math.max(12, Math.min(pW - src.width - 12, landingX))),
+      y: Math.round(targetY),
+    };
+
+    userEditedInSessionRef?.current?.add(activeNotebook.id);
+    markNotebookMetaDirty?.(activeNotebook.id);
+    setNotebooks((prev: any[]) =>
+      prev.map((nb) =>
+        nb.id === activeNotebook.id
+          ? {
+              ...nb,
+              updatedAt: new Date().toISOString(),
+              pages: nb.pages.map((p: NotePage) => {
+                if (p.id === pageObj.id) {
+                  return {
+                    ...p,
+                    worksheetBlocks: (p.worksheetBlocks || []).filter((b) => b.id !== src.id),
+                  };
+                }
+                if (p.id === targetPage.id) {
+                  return {
+                    ...p,
+                    worksheetBlocks: [...(p.worksheetBlocks || []), movedBlock],
+                  };
+                }
+                return p;
+              }),
+            }
+          : nb
+      )
+    );
+    scrollToPageIndex?.(targetPageIdx);
+    showToast?.(
+      locale === 'el'
+        ? `📄 Μεταφέρθηκε στη Σελίδα ${targetPageIdx + 1}.`
+        : `📄 Moved to Page ${targetPageIdx + 1}.`
+    );
+  };
+
   return (
     <>
       {shouldRenderNav && (
@@ -180,6 +232,8 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
           onChangeStudentTableValues={handleChangeStudentTableValues}
           pW={pW}
           pH={pH}
+          pageIdx={pageIdx}
+          totalPages={activeNotebook?.pages?.length || 1}
           locale={locale}
           isStudentMode={isStudentMode}
           zoomRef={zoomRef}
@@ -187,6 +241,7 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
           onDeleteBlock={handleDeleteBlock}
           onDuplicateBlock={handleDuplicateBlock}
           onFavoriteBlock={handleFavoriteBlock}
+          onMoveBlockToPage={handleMoveBlockToPage}
         />
       ))}
     </>
