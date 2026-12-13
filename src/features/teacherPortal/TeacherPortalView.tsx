@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
+import type { Notebook } from '../../types/note';
+import { isNotebookPublishedAsLivePdf } from '../livePdf/livePdfCloudService';
 import {
   ArrowLeft,
   BookOpen,
@@ -37,12 +39,16 @@ export type TeacherPortalTab = 'overview' | 'worksheets' | 'students' | 'profile
 
 export interface TeacherPortalViewProps {
   currentUser: User | null;
+  teacherWorksheets?: Notebook[];
+  onOpenWorksheetNotebook?: (nb: Notebook) => void;
   onBackToLibrary: () => void;
   showToast?: (msg: string) => void;
 }
 
 export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
   currentUser,
+  teacherWorksheets = [],
+  onOpenWorksheetNotebook,
   onBackToLibrary,
   showToast,
 }) => {
@@ -163,23 +169,66 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
     });
   }, [submissions, classFilter, searchQuery]);
 
-  // Group submissions by Worksheet
+  // Merge ALL teacher-created worksheets with incoming student submissions (grouped by slug/id)
   const worksheetsSummary = useMemo(() => {
     const map = new Map<
       string,
       {
         slug: string;
         title: string;
+        notebook?: Notebook;
+        pageCount: number;
+        stepsCount: number;
+        isPublishedLive: boolean;
         submissions: WorksheetSubmission[];
         submittedCount: number;
         avgPct: number;
         lastUpdated: string;
       }
     >();
+
+    const q = searchQuery.trim().toLowerCase();
+
+    // 1. Seed every worksheet notebook created by the teacher so it ALWAYS appears
+    for (const nb of teacherWorksheets) {
+      const slug = nb.livePdfSlug || nb.id;
+      const stepsCount = nb.pages.reduce(
+        (sum, p) =>
+          sum +
+          (p.worksheetBlocks || []).filter(
+            (b) => b.kind !== 'section-header' && b.kind !== 'youtube-video'
+          ).length,
+        0
+      );
+      map.set(slug, {
+        slug,
+        title: nb.title || 'Φύλλο Εργασίας',
+        notebook: nb,
+        pageCount: nb.pages.length,
+        stepsCount,
+        isPublishedLive: isNotebookPublishedAsLivePdf(nb),
+        submissions: [],
+        submittedCount: 0,
+        avgPct: 0,
+        lastUpdated: nb.updatedAt || '',
+      });
+    }
+
+    // 2. Attach filtered student submissions (matching by livePdfSlug OR notebook.id)
     for (const s of filteredSubmissions) {
-      const cur = map.get(s.worksheetSlug) || {
-        slug: s.worksheetSlug,
+      let key = s.worksheetSlug;
+      if (!map.has(key)) {
+        const matchedNb = teacherWorksheets.find(
+          (nb) => nb.id === s.worksheetSlug || nb.livePdfSlug === s.worksheetSlug
+        );
+        if (matchedNb) key = matchedNb.livePdfSlug || matchedNb.id;
+      }
+      const cur = map.get(key) || {
+        slug: key,
         title: s.worksheetTitle,
+        pageCount: 1,
+        stepsCount: s.totalGradable || 0,
+        isPublishedLive: true,
         submissions: [],
         submittedCount: 0,
         avgPct: 0,
@@ -188,9 +237,21 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
       cur.submissions.push(s);
       if (s.submitted) cur.submittedCount++;
       if ((s.updatedAt || '') > (cur.lastUpdated || '')) cur.lastUpdated = s.updatedAt;
-      map.set(s.worksheetSlug, cur);
+      map.set(key, cur);
     }
-    const list = Array.from(map.values());
+
+    let list = Array.from(map.values());
+    if (q) {
+      list = list.filter(
+        (w) =>
+          w.title.toLowerCase().includes(q) ||
+          w.submissions.some(
+            (s) =>
+              s.studentCode.toLowerCase().includes(q) ||
+              (s.classSectionNorm || '').toLowerCase().includes(q)
+          )
+      );
+    }
     list.forEach((w) => {
       const pcts = w.submissions
         .filter((s) => s.totalGradable > 0)
@@ -198,7 +259,7 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
       w.avgPct = pcts.length > 0 ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) : 0;
     });
     return list.sort((a, b) => (b.lastUpdated || '').localeCompare(a.lastUpdated || ''));
-  }, [filteredSubmissions]);
+  }, [teacherWorksheets, filteredSubmissions, searchQuery]);
 
   // Group submissions by Student (`classNorm::studentNorm`)
   const studentsSummary = useMemo(() => {
@@ -691,8 +752,31 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
                   </button>
                 </div>
 
-                {/* Matrix Table: Students x Steps */}
-                {(() => {
+                {selectedWorksheet.submissions.length === 0 ? (
+                  <div className="ipados-liquid-glass bg-[#fdfbf7]/90 border border-white/90 rounded-2xl p-8 text-center text-xs text-[#64748b] space-y-2">
+                    <p className="font-extrabold text-[#1b2a4a]">
+                      Δεν υπάρχουν ακόμα υποβολές μαθητών για το «{selectedWorksheet.title}».
+                    </p>
+                    <p>
+                      Δημοσίευσέ το ως <strong>Ζωντανό Φύλλο Εργασίας (Live PDF)</strong> και μοιράσου το link με τους μαθητές σου (Κωδικός Καθηγητή:{' '}
+                      <code className="px-1.5 py-0.5 rounded bg-[#eef3f8] text-[#1b2a4a] font-bold">
+                        {profile?.nickname || '—'}
+                      </code>
+                      ).
+                    </p>
+                    {selectedWorksheet.notebook && onOpenWorksheetNotebook && (
+                      <div className="pt-1">
+                        <button
+                          type="button"
+                          onClick={() => onOpenWorksheetNotebook(selectedWorksheet.notebook!)}
+                          className="px-3.5 py-1.5 rounded-lg bg-[#1b2a4a] hover:bg-[#234978] text-white text-xs font-bold cursor-pointer"
+                        >
+                          Άνοιγμα Φύλλου στον Editor →
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : (() => {
                   const stepNumbers = Array.from(
                     new Set(
                       selectedWorksheet.submissions.flatMap((s) =>
@@ -826,26 +910,60 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 {worksheetsSummary.map((ws) => (
-                  <button
+                  <div
                     key={ws.slug}
-                    type="button"
                     onClick={() => setSelectedWorksheetSlug(ws.slug)}
-                    className="text-left ipados-liquid-glass bg-[#fdfbf7]/88 hover:bg-white border border-[#dfd8cb] hover:border-[#234978] rounded-2xl p-4 shadow-xs transition cursor-pointer space-y-2.5"
+                    className="text-left ipados-liquid-glass bg-[#fdfbf7]/88 hover:bg-white border border-[#dfd8cb] hover:border-[#234978] rounded-2xl p-4 shadow-xs transition cursor-pointer space-y-2.5 flex flex-col justify-between"
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="px-2 py-0.5 rounded-[5px] bg-[#eef3f8] text-[#1b2a4a] text-[10px] font-black uppercase">
-                        ΦΥΛΛΟ ΕΡΓΑΣΙΑΣ
-                      </span>
-                      <span className="text-[11px] font-extrabold text-[#166534] tabular-nums">
-                        Μ.Ο. {ws.avgPct}%
-                      </span>
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-1.5">
+                          <span className="px-2 py-0.5 rounded-[5px] bg-[#eef3f8] text-[#1b2a4a] text-[10px] font-black uppercase">
+                            ΦΥΛΛΟ ΕΡΓΑΣΙΑΣ
+                          </span>
+                          {ws.isPublishedLive ? (
+                            <span className="px-1.5 py-0.5 rounded-[5px] bg-emerald-50 border border-emerald-200 text-[#166534] text-[9.5px] font-bold">
+                              Live PDF
+                            </span>
+                          ) : (
+                            <span className="px-1.5 py-0.5 rounded-[5px] bg-[#f3efe6] border border-[#dfd8cb] text-[#64748b] text-[9.5px] font-bold">
+                              Πρόχειρο
+                            </span>
+                          )}
+                        </div>
+                        {ws.submissions.length > 0 && (
+                          <span className="text-[11px] font-extrabold text-[#166534] tabular-nums">
+                            Μ.Ο. {ws.avgPct}%
+                          </span>
+                        )}
+                      </div>
+                      <h4 className="text-sm font-black text-[#1b2a4a] line-clamp-2">{ws.title}</h4>
+                      <p className="text-[11px] text-[#5a7691] font-medium">
+                        {ws.pageCount} {ws.pageCount === 1 ? 'σελίδα' : 'σελίδες'} · {ws.stepsCount}{' '}
+                        {ws.stepsCount === 1 ? 'δραστηριότητα' : 'δραστηριότητες'}
+                      </p>
                     </div>
-                    <h4 className="text-sm font-black text-[#1b2a4a] line-clamp-2">{ws.title}</h4>
-                    <div className="flex items-center justify-between text-[11px] font-semibold text-[#5a7691] pt-1 border-t border-[#ece6db]">
-                      <span>{ws.submissions.length} μαθητές</span>
-                      <span>{ws.submittedCount} υποβολές →</span>
+                    <div className="flex items-center justify-between text-[11px] font-semibold text-[#5a7691] pt-2 border-t border-[#ece6db]">
+                      <span>
+                        {ws.submissions.length} μαθητές · {ws.submittedCount} υποβολές
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {ws.notebook && onOpenWorksheetNotebook && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpenWorksheetNotebook(ws.notebook!);
+                            }}
+                            className="px-2 py-0.5 rounded-[5px] bg-[#efebe3] hover:bg-[#e2dcd0] text-[#1b2a4a] text-[10.5px] font-bold transition cursor-pointer"
+                          >
+                            Άνοιγμα
+                          </button>
+                        )}
+                        <span className="font-bold text-[#234978]">Αποτελέσματα →</span>
+                      </div>
                     </div>
-                  </button>
+                  </div>
                 ))}
               </div>
             )}

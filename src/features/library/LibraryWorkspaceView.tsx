@@ -319,6 +319,22 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
       >
         <LazyTeacherPortalView
           currentUser={currentUser}
+          teacherWorksheets={notebooks.filter(
+            (n) =>
+              !isShowcaseNotebook(n) &&
+              !n.id.startsWith('sandbox-') &&
+              n.pages.some((p) => (p.worksheetBlocks?.length || 0) > 0)
+          )}
+          onOpenWorksheetNotebook={(nb) => {
+            setShowTeacherPortal(false);
+            if (!openNotebookIds.includes(nb.id)) setOpenNotebookIds((p: any) => [...p, nb.id]);
+            setActiveNotebookId(nb.id);
+            setActivePageIndex(0);
+            activeDrawingPageIndexRef.current = 0;
+            panRef.current = { x: 0, y: 0 };
+            setPan({ x: 0, y: 0 });
+            setViewMode('editor');
+          }}
           onBackToLibrary={() => setShowTeacherPortal(false)}
           showToast={showToast}
         />
