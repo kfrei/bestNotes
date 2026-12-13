@@ -1188,7 +1188,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
         width: `${boxW}px`,
         transform: boxScale !== 1 ? `scale(${boxScale})` : undefined,
         transformOrigin: 'top left',
-        zIndex: 27,
+        zIndex: showStylePopover ? 90 : 27,
         background: 'transparent',
       }}
       className={`rounded-xl pointer-events-auto ${
@@ -1316,7 +1316,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
             origScale: block.scale ?? 1,
           };
         }}
-        className={`flex items-center justify-between gap-2 mb-2 select-none ${
+        className={`relative z-30 flex items-center justify-between gap-2 mb-2 select-none ${
           isStudentMode && block.kind === 'section-header'
             ? ''
             : 'px-2 py-1 rounded-lg ipados-liquid-glass bg-[#fdfbf7]/84 backdrop-blur-md border border-white/85 shadow-[0_3px_12px_-5px_rgba(27,42,74,0.14),inset_0_1px_0_rgba(255,255,255,0.94)]'

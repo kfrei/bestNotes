@@ -97,7 +97,7 @@ export const WorksheetTypographyPopover: React.FC<WorksheetTypographyPopoverProp
   return (
     <div
       onPointerDown={(e) => e.stopPropagation()}
-      className="absolute right-0 top-8 z-40 w-[236px] rounded-xl ipados-liquid-glass bg-[#fdfbf7]/92 backdrop-blur-xl border border-white/85 shadow-[0_12px_32px_-10px_rgba(27,42,74,0.22),inset_0_1px_0_rgba(255,255,255,0.95)] p-2.5 space-y-2.5 text-[#1b2a4a]"
+      className="absolute right-0 top-8 z-[120] w-[236px] rounded-xl ipados-liquid-glass bg-[#fdfbf7]/96 backdrop-blur-2xl border border-white/90 shadow-[0_14px_36px_-8px_rgba(27,42,74,0.26),inset_0_1px_0_rgba(255,255,255,0.96)] p-2.5 space-y-2.5 text-[#1b2a4a]"
     >
       {/* Font Family */}
       <div className="space-y-1">
