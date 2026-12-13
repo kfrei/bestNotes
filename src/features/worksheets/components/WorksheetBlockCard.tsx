@@ -59,6 +59,7 @@ export interface WorksheetBlockCardProps {
     landingX: number,
     direction: 'prev' | 'next'
   ) => void;
+  onAlignmentGuidesChange?: (guides: { v: number[]; h: number[] }) => void;
 }
 
 export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
@@ -80,6 +81,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
   onCutBlock,
   onFavoriteBlock,
   onMoveBlockToPage,
+  onAlignmentGuidesChange,
 }) => {
   const isEl = locale === 'el';
   const [copiedFlash, setCopiedFlash] = useState(false);
@@ -152,13 +154,64 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
       if (st.mode === 'drag') {
         const visW = st.origW * st.origScale;
         const visH = st.origRenderedH * st.origScale;
-        const nx = Math.round(Math.max(8, Math.min(pW - visW - 8, st.origX + dx)));
+        let nx = Math.round(Math.max(8, Math.min(pW - visW - 8, st.origX + dx)));
         const rawY = st.origY + dy;
         const canGoPrev = pageIdx > 0 && Boolean(onMoveBlockToPage);
         const canGoNext = pageIdx < totalPages - 1 && Boolean(onMoveBlockToPage);
         const minY = canGoPrev ? -96 : 8;
         const maxY = canGoNext ? pH - visH + 96 : pH - visH - 8;
-        const ny = Math.round(Math.max(minY, Math.min(maxY, rawY)));
+        let ny = Math.round(Math.max(minY, Math.min(maxY, rawY)));
+
+        // Magnetic red smart alignment guides against sibling worksheet blocks & page center
+        const SNAP = 6;
+        const vGuides: number[] = [];
+        const hGuides: number[] = [];
+        const vTargets: number[] = [Math.round(pW / 2)];
+        const hTargets: number[] = [];
+        allPageBlocks.forEach((ob) => {
+          if (ob.id === block.id) return;
+          const os = ob.scale ?? 1;
+          const ow = ob.width * os;
+          const oh = ob.height * os;
+          vTargets.push(Math.round(ob.x), Math.round(ob.x + ow / 2), Math.round(ob.x + ow));
+          hTargets.push(Math.round(ob.y), Math.round(ob.y + oh / 2), Math.round(ob.y + oh));
+        });
+
+        let bestVDiff = SNAP + 1;
+        let bestVSnapX: number | null = null;
+        let bestVLine: number | null = null;
+        for (const t of vTargets) {
+          const dLeft = Math.abs(nx - t);
+          if (dLeft < bestVDiff) { bestVDiff = dLeft; bestVSnapX = t; bestVLine = t; }
+          const dCenter = Math.abs(nx + visW / 2 - t);
+          if (dCenter < bestVDiff) { bestVDiff = dCenter; bestVSnapX = Math.round(t - visW / 2); bestVLine = t; }
+          const dRight = Math.abs(nx + visW - t);
+          if (dRight < bestVDiff) { bestVDiff = dRight; bestVSnapX = Math.round(t - visW); bestVLine = t; }
+        }
+        if (bestVSnapX !== null && bestVLine !== null) {
+          nx = Math.max(8, Math.min(pW - visW - 8, bestVSnapX));
+          vGuides.push(bestVLine);
+        }
+
+        let bestHDiff = SNAP + 1;
+        let bestHSnapY: number | null = null;
+        let bestHLine: number | null = null;
+        if (ny >= 8 && ny <= pH - visH - 8) {
+          for (const t of hTargets) {
+            const dTop = Math.abs(ny - t);
+            if (dTop < bestHDiff) { bestHDiff = dTop; bestHSnapY = t; bestHLine = t; }
+            const dMid = Math.abs(ny + visH / 2 - t);
+            if (dMid < bestHDiff) { bestHDiff = dMid; bestHSnapY = Math.round(t - visH / 2); bestHLine = t; }
+            const dBot = Math.abs(ny + visH - t);
+            if (dBot < bestHDiff) { bestHDiff = dBot; bestHSnapY = Math.round(t - visH); bestHLine = t; }
+          }
+          if (bestHSnapY !== null && bestHLine !== null) {
+            ny = Math.max(8, Math.min(pH - visH - 8, bestHSnapY));
+            hGuides.push(bestHLine);
+          }
+        }
+        onAlignmentGuidesChange?.({ v: vGuides, h: hGuides });
+
         const nextDir: 'prev' | 'next' | null =
           canGoPrev && rawY < -28
             ? 'prev'
@@ -168,6 +221,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
         setCrossPageDir(nextDir);
         setLiveBox({ x: nx, y: ny, w: st.origW, h: st.origH, scale: st.origScale });
       } else if (st.mode === 'scale') {
+        onAlignmentGuidesChange?.({ v: [], h: [] });
         const origVisW = Math.max(120, st.origW * st.origScale);
         const origVisH = Math.max(80, st.origRenderedH * st.origScale);
         const ratioX = (origVisW + dx) / origVisW;
@@ -180,7 +234,26 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
         setLiveBox({ x: st.origX, y: st.origY, w: st.origW, h: st.origH, scale: nextScale });
       } else {
         const maxW = (pW - st.origX - 8) / Math.max(0.65, st.origScale);
-        const nw = Math.round(Math.max(280, Math.min(maxW, st.origW + dx / st.origScale)));
+        let nw = Math.round(Math.max(280, Math.min(maxW, st.origW + dx / st.origScale)));
+        const curRight = st.origX + nw * st.origScale;
+        const vGuides: number[] = [];
+        const SNAP = 6;
+        let bestDiff = SNAP + 1;
+        let snapRight: number | null = null;
+        allPageBlocks.forEach((ob) => {
+          if (ob.id === block.id) return;
+          const or = Math.round(ob.x + ob.width * (ob.scale ?? 1));
+          const diff = Math.abs(curRight - or);
+          if (diff < bestDiff) {
+            bestDiff = diff;
+            snapRight = or;
+          }
+        });
+        if (snapRight !== null) {
+          nw = Math.round(Math.max(280, Math.min(maxW, (snapRight - st.origX) / st.origScale)));
+          vGuides.push(snapRight);
+        }
+        onAlignmentGuidesChange?.({ v: vGuides, h: [] });
         setLiveBox({ x: st.origX, y: st.origY, w: nw, h: st.origH, scale: st.origScale });
       }
     };
@@ -190,6 +263,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
       dragRef.current = null;
       const visH = st.origRenderedH * st.origScale;
       setCrossPageDir(null);
+      onAlignmentGuidesChange?.({ v: [], h: [] });
       setLiveBox((cur) => {
         if (cur) {
           if (st.mode === 'drag' && onMoveBlockToPage) {
@@ -225,7 +299,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
     };
-  }, [block, onMoveBlockToPage, onUpdateBlock, pH, pW, pageIdx, totalPages, zoomRef]);
+  }, [allPageBlocks, block, onAlignmentGuidesChange, onMoveBlockToPage, onUpdateBlock, pH, pW, pageIdx, totalPages, zoomRef]);
 
   const triggerFeedbackAudioAndAnim = (ok: number, total: number) => {
     setScoreSummary({ ok, total });

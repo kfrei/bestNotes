@@ -47,6 +47,10 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
   const blocks = pageObj.worksheetBlocks || [];
   const [studentPreview, setStudentPreview] = useState<boolean>(() => getWorksheetStudentPreviewMode());
   const [studentTablesMap, setStudentTablesMap] = useState<StudentTablesLiveMap>({});
+  const [alignmentGuides, setAlignmentGuides] = useState<{ v: number[]; h: number[] }>({
+    v: [],
+    h: [],
+  });
 
   const handleChangeStudentTableValues = (tableId: string, next: StudentTableLiveValues) => {
     setStudentTablesMap((prev) => ({ ...prev, [tableId]: next }));
@@ -228,6 +232,41 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
 
   return (
     <>
+      {(alignmentGuides.v.length > 0 || alignmentGuides.h.length > 0) && (
+        <svg
+          width={pW}
+          height={pH}
+          viewBox={`0 0 ${pW} ${pH}`}
+          className="absolute inset-0 pointer-events-none z-[85]"
+        >
+          {alignmentGuides.v.map((xPos, i) => (
+            <line
+              key={`v-${i}`}
+              x1={xPos}
+              y1={0}
+              x2={xPos}
+              y2={pH}
+              stroke="#ef4444"
+              strokeWidth="1"
+              strokeDasharray="4 3"
+              opacity="0.88"
+            />
+          ))}
+          {alignmentGuides.h.map((yPos, i) => (
+            <line
+              key={`h-${i}`}
+              x1={0}
+              y1={yPos}
+              x2={pW}
+              y2={yPos}
+              stroke="#ef4444"
+              strokeWidth="1"
+              strokeDasharray="4 3"
+              opacity="0.88"
+            />
+          ))}
+        </svg>
+      )}
       {blocks.map((block) => (
         <WorksheetBlockCard
           key={block.id}
@@ -249,6 +288,7 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
           onCutBlock={handleCutBlock}
           onFavoriteBlock={handleFavoriteBlock}
           onMoveBlockToPage={handleMoveBlockToPage}
+          onAlignmentGuidesChange={setAlignmentGuides}
         />
       ))}
     </>
