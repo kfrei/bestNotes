@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Bold } from 'lucide-react';
 import type { WorksheetFontKey } from '../types';
 
@@ -93,11 +93,35 @@ export const WorksheetTypographyPopover: React.FC<WorksheetTypographyPopoverProp
   onClose,
 }) => {
   const isEl = locale === 'el';
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const onPointerDownOutside = (e: PointerEvent) => {
+      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
+        onClose();
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('pointerdown', onPointerDownOutside, true);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDownOutside, true);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [onClose]);
 
   return (
     <div
+      ref={popoverRef}
       onPointerDown={(e) => e.stopPropagation()}
-      className="absolute right-0 top-8 z-[120] w-[236px] rounded-xl ipados-liquid-glass bg-[#fdfbf7]/96 backdrop-blur-2xl border border-white/90 shadow-[0_14px_36px_-8px_rgba(27,42,74,0.26),inset_0_1px_0_rgba(255,255,255,0.96)] p-2.5 space-y-2.5 text-[#1b2a4a]"
+      style={{
+        backgroundColor: 'rgba(253, 251, 247, 0.94)',
+        backdropFilter: 'blur(28px) saturate(190%)',
+        WebkitBackdropFilter: 'blur(28px) saturate(190%)',
+      }}
+      className="absolute right-0 top-7 z-[120] w-[236px] rounded-xl border border-[#dfd8cb] shadow-[0_16px_38px_-8px_rgba(27,42,74,0.28),inset_0_1px_0_rgba(255,255,255,0.98)] p-2.5 space-y-2.5 text-[#1b2a4a]"
     >
       {/* Font Family */}
       <div className="space-y-1">
