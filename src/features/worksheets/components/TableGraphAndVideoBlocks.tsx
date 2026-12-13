@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Link2, Lock, Plus, Unlock, Video, X } from 'lucide-react';
+import { Link2, Lock, Plus, Trash2, Unlock, Video, X } from 'lucide-react';
 import {
   extractYouTubeVideoId,
   type DataTableWorksheetBlock,
@@ -182,7 +182,7 @@ export const DataTableBlockView: React.FC<DataTableBlockViewProps> = ({
                           className="text-[#5c768d] hover:text-[#7f1d2d] cursor-pointer shrink-0"
                           title={isEl ? 'Διαγραφή στήλης' : 'Delete column'}
                         >
-                          <X className="w-3 h-3" />
+                          <Trash2 className="w-3 h-3" />
                         </button>
                       )}
                     </div>
@@ -313,7 +313,7 @@ export const DataTableBlockView: React.FC<DataTableBlockViewProps> = ({
                         className="text-[#5c768d] hover:text-[#7f1d2d] cursor-pointer"
                         title={isEl ? 'Διαγραφή γραμμής' : 'Delete row'}
                       >
-                        <X className="w-3 h-3" />
+                        <Trash2 className="w-3 h-3" />
                       </button>
                     )}
                   </td>
