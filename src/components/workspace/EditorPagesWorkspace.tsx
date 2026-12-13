@@ -68,6 +68,7 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
     activeTool,
     adjustTextSpansOnEdit,
     applyColorToSelection,
+    applyPaperTransformDirect,
     applyStyleToTextRange,
     applyTextDragMove,
     canDeleteStrokeNode,
@@ -90,6 +91,7 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
     getActiveRangeForText,
     getDefaultTextLineHeight,
     getEffectiveRulerGeometry,
+    getPageTopOffset,
     getEffectiveTextBold,
     getEffectiveTextFontFamily,
     getEffectiveTextShadow,
@@ -150,6 +152,7 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
     pageControlsVisible,
     pageWidth,
     pan,
+    panRef,
     paperTransformElRef,
     pendingCaretSelectionRef,
     pinchStateRef,
@@ -1324,6 +1327,15 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                   pages={activeNotebook.pages}
                   isLivePdfMode={Boolean(isLivePdfMode)}
                   onJumpToPage={scrollToPageIndex}
+                  smoothScrollDeps={{
+                    applyPaperTransformDirect,
+                    cancelScrollMomentum,
+                    panRef,
+                    zoomRef,
+                    getPageTopOffset,
+                    setActivePageIndex,
+                    activeDrawingPageIndexRef,
+                  }}
                 />
               </React.Suspense>
             )}

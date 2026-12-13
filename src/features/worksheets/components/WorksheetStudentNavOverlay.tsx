@@ -15,6 +15,11 @@ import {
   WORKSHEET_PREVIEW_EVENT,
   getWorksheetStudentPreviewMode,
 } from './PageWorksheetBlocksOverlay';
+import {
+  cancelWorksheetSmoothGlide,
+  smoothGlideToWorksheetBlock,
+  type SmoothWorksheetScrollDeps,
+} from '../worksheetSmoothScroll';
 
 const NAV_POS_KEY = 'explainboards_ws_student_nav_pos_v1';
 const NAV_COLLAPSED_KEY = 'explainboards_ws_student_nav_collapsed_v1';
@@ -33,6 +38,7 @@ export interface WorksheetStudentNavOverlayProps {
   locale: 'el' | 'en';
   isLivePdfMode: boolean;
   onJumpToPage?: (pageIdx: number) => void;
+  smoothScrollDeps?: SmoothWorksheetScrollDeps;
 }
 
 export const WorksheetStudentNavOverlay: React.FC<WorksheetStudentNavOverlayProps> = ({
@@ -40,6 +46,7 @@ export const WorksheetStudentNavOverlay: React.FC<WorksheetStudentNavOverlayProp
   locale,
   isLivePdfMode,
   onJumpToPage,
+  smoothScrollDeps,
 }) => {
   const isEl = locale === 'el';
   const [statusMap, setStatusMap] = useState<Record<string, WorksheetBlockCheckStatus>>(() =>
@@ -96,42 +103,48 @@ export const WorksheetStudentNavOverlay: React.FC<WorksheetStudentNavOverlayProp
     return subscribeWorksheetStatus(() => setStatusMap(getWorksheetBlockStatusMap()));
   }, []);
 
+  const validIdSetRef = useRef<Set<string>>(new Set());
+  validIdSetRef.current = new Set(index.allItems.map((it) => it.blockId));
+
+  const syncVisibleBlockFromViewport = (forceDuringGlide = false) => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    if (!forceDuringGlide && Date.now() < manualSelectUntilRef.current) return;
+    const nodes = document.querySelectorAll<HTMLElement>('[data-worksheet-block-id]');
+    if (nodes.length === 0) return;
+
+    const winH = window.innerHeight || 800;
+    const targetY = Math.round(winH * 0.28);
+    let bestId: string | null = null;
+    let bestScore = Infinity;
+
+    nodes.forEach((el) => {
+      const bid = el.getAttribute('data-worksheet-block-id');
+      if (!bid || !validIdSetRef.current.has(bid)) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) return;
+      const inView = rect.bottom > 84 && rect.top < winH - 40;
+      const dist = Math.abs(rect.top - targetY);
+      const score = inView ? dist : dist + 10000;
+      if (score < bestScore) {
+        bestScore = score;
+        bestId = bid;
+      }
+    });
+
+    if (bestId) {
+      setActiveBlockId((prev) => (prev === bestId ? prev : bestId));
+    }
+  };
+
   // Zero-idle-cost Scroll-Spy: highlights whichever worksheet block is currently in view
   useEffect(() => {
     if (typeof window === 'undefined' || index.allItems.length === 0) return;
-    const validIds = new Set(index.allItems.map((it) => it.blockId));
     let rafId = 0;
     let settleTimer: ReturnType<typeof setTimeout> | null = null;
 
     const computeBestVisibleBlock = () => {
       rafId = 0;
-      if (Date.now() < manualSelectUntilRef.current) return;
-      const nodes = document.querySelectorAll<HTMLElement>('[data-worksheet-block-id]');
-      if (nodes.length === 0) return;
-
-      const winH = window.innerHeight || 800;
-      const targetY = Math.round(winH * 0.26);
-      let bestId: string | null = null;
-      let bestScore = Infinity;
-
-      nodes.forEach((el) => {
-        const bid = el.getAttribute('data-worksheet-block-id');
-        if (!bid || !validIds.has(bid)) return;
-        const rect = el.getBoundingClientRect();
-        if (rect.width === 0 && rect.height === 0) return;
-        // Prefer elements intersecting the visible viewport
-        const inView = rect.bottom > 84 && rect.top < winH - 40;
-        const dist = Math.abs(rect.top - targetY);
-        const score = inView ? dist : dist + 10000;
-        if (score < bestScore) {
-          bestScore = score;
-          bestId = bid;
-        }
-      });
-
-      if (bestId) {
-        setActiveBlockId((prev) => (prev === bestId ? prev : bestId));
-      }
+      syncVisibleBlockFromViewport(false);
     };
 
     const scheduleSpy = () => {
@@ -149,6 +162,7 @@ export const WorksheetStudentNavOverlay: React.FC<WorksheetStudentNavOverlayProp
     window.addEventListener('pointerup', scheduleSpy, { passive: true });
 
     return () => {
+      cancelWorksheetSmoothGlide();
       if (rafId) window.cancelAnimationFrame(rafId);
       if (settleTimer) clearTimeout(settleTimer);
       window.removeEventListener('wheel', scheduleSpy);
@@ -177,7 +191,22 @@ export const WorksheetStudentNavOverlay: React.FC<WorksheetStudentNavOverlayProp
   const correctCount = gradableItems.filter((it) => statusMap[it.blockId] === 'correct').length;
   const totalGradable = gradableItems.length;
 
-  const handleSelect = (blockId: string, pageIdx: number) => {
+  const handleSelect = (blockId: string, pageIdx: number, blockY = 0) => {
+    if (smoothScrollDeps) {
+      manualSelectUntilRef.current = Date.now() + 900;
+      smoothGlideToWorksheetBlock(smoothScrollDeps, {
+        blockId,
+        pageIdx,
+        blockY,
+        isLivePdfMode,
+        onFrame: () => syncVisibleBlockFromViewport(true),
+        onDone: () => {
+          manualSelectUntilRef.current = Date.now() + 260;
+          setActiveBlockId(blockId);
+        },
+      });
+      return;
+    }
     manualSelectUntilRef.current = Date.now() + 500;
     setActiveBlockId(blockId);
     onJumpToPage?.(pageIdx);
@@ -281,7 +310,7 @@ export const WorksheetStudentNavOverlay: React.FC<WorksheetStudentNavOverlayProp
                     <button
                       key={it.blockId}
                       type="button"
-                      onClick={() => handleSelect(it.blockId, it.pageIdx)}
+                      onClick={() => handleSelect(it.blockId, it.pageIdx, it.y)}
                       title={`${it.number ? `#${it.number} · ` : ''}${it.label}`}
                       className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-[5px] border text-[11px] font-bold transition cursor-pointer shrink-0 ${pillCls}`}
                     >
@@ -425,7 +454,7 @@ export const WorksheetStudentNavOverlay: React.FC<WorksheetStudentNavOverlayProp
                 <button
                   key={it.blockId}
                   type="button"
-                  onClick={() => handleSelect(it.blockId, it.pageIdx)}
+                  onClick={() => handleSelect(it.blockId, it.pageIdx, it.y)}
                   className={`w-full flex items-center gap-1.5 px-1.5 py-1 rounded-lg text-left text-[11px] transition cursor-pointer ${
                     isAct
                       ? 'bg-[#1b2a4a] text-white font-bold shadow-xs'
@@ -475,12 +504,14 @@ export interface WorkspaceWorksheetStudentNavProps {
   pages: NotePage[];
   isLivePdfMode: boolean;
   onJumpToPage?: (pageIdx: number) => void;
+  smoothScrollDeps?: SmoothWorksheetScrollDeps;
 }
 
 export const WorkspaceWorksheetStudentNav: React.FC<WorkspaceWorksheetStudentNavProps> = ({
   pages,
   isLivePdfMode,
   onJumpToPage,
+  smoothScrollDeps,
 }) => {
   const [studentPreview, setStudentPreview] = useState<boolean>(() => getWorksheetStudentPreviewMode());
 
@@ -508,6 +539,7 @@ export const WorkspaceWorksheetStudentNav: React.FC<WorkspaceWorksheetStudentNav
       locale={locale}
       isLivePdfMode={isLivePdfMode}
       onJumpToPage={onJumpToPage}
+      smoothScrollDeps={smoothScrollDeps}
     />
   );
 };
