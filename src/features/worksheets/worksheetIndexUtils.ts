@@ -102,11 +102,8 @@ export function computeNotebookWorksheetIndex(
       }
 
       const sec = ensureSection(defaultSectionTitle, 'sec-default');
-      const isNumbered = b.kind !== 'youtube-video';
-      const num = isNumbered ? ++seq : null;
-      if (num !== null) {
-        numberByBlockId[b.id] = num;
-      }
+      const num = ++seq;
+      numberByBlockId[b.id] = num;
 
       const item: WorksheetIndexedItem = {
         blockId: b.id,

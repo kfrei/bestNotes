@@ -101,9 +101,9 @@ export const WorksheetStudentNavOverlay: React.FC<WorksheetStudentNavOverlayProp
 
   if (index.allItems.length === 0 || typeof document === 'undefined') return null;
 
-  const correctCount = index.allItems.filter(
-    (it) => it.number !== null && statusMap[it.blockId] === 'correct'
-  ).length;
+  const gradableItems = index.allItems.filter((it) => it.kind !== 'youtube-video');
+  const correctCount = gradableItems.filter((it) => statusMap[it.blockId] === 'correct').length;
+  const totalGradable = gradableItems.length;
 
   const handleSelect = (blockId: string, pageIdx: number) => {
     setActiveBlockId(blockId);
@@ -181,9 +181,9 @@ export const WorksheetStudentNavOverlay: React.FC<WorksheetStudentNavOverlayProp
           ))}
         </div>
 
-        {index.totalNumbered > 0 && (
+        {totalGradable > 0 && (
           <span className="px-1.5 py-0.5 rounded-[5px] bg-[#dfe7ef] text-[#1b2a4a] text-[10px] font-bold shrink-0">
-            {correctCount}/{index.totalNumbered} ✓
+            {correctCount}/{totalGradable} ✓
           </span>
         )}
 
@@ -269,9 +269,9 @@ export const WorksheetStudentNavOverlay: React.FC<WorksheetStudentNavOverlayProp
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
-          {index.totalNumbered > 0 && (
+          {totalGradable > 0 && (
             <span className="px-1.5 py-0.5 rounded-[5px] bg-[#dfe7ef] text-[#1b2a4a] text-[10px] font-bold">
-              {correctCount}/{index.totalNumbered} ✓
+              {correctCount}/{totalGradable} ✓
             </span>
           )}
           <button
