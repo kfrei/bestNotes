@@ -7,6 +7,7 @@ import { loadFirebase, type User } from '../../../services/firebaseLazy';
 import type { Notebook } from '../../../types/note';
 import type { UserProfileStats, AdminAggregateMetrics } from '../types';
 import { computeTotalNotebooksSizeBytes as unifiedComputeTotalNotebooksSizeBytes } from '../../../utils/notebookStorageSize';
+import type { AccountRole } from '../../community/accountRoleStore';
 
 export const ADMIN_EMAIL = 'freiderikoskostas@gmail.com';
 
@@ -119,6 +120,7 @@ export function buildUserProfileFromUser(
   const resolvedPhotoURL =
     (typeof user.photoURL === 'string' && user.photoURL.trim()) || providerPhotoURL;
 
+  const isAdminAccount = (user.email || '').trim().toLowerCase() === ADMIN_EMAIL.toLowerCase();
   const profile: UserProfileStats = {
     uid,
     email: user.email || '',
@@ -130,6 +132,7 @@ export function buildUserProfileFromUser(
     totalActiveSeconds: Math.max(60, Number(totalSeconds) || 60),
     activeDaysCount: Math.max(1, Number(activeDaysCount) || 1),
     avgDailyMinutes: Math.max(1, Number(avgDailyMinutes) || 1),
+    ...(isAdminAccount ? { accountRole: 'teacher' as const } : {}),
     updatedAt: nowIso,
   };
 
@@ -245,9 +248,74 @@ export async function fetchAdminUsersList(
     console.debug('[Admin] scanning users collection skipped:', err);
   }
 
-  return Array.from(userMap.values()).sort((a, b) =>
+  const sortedUsers = Array.from(userMap.values()).sort((a, b) =>
     (b.lastSeenAt || b.updatedAt || '').localeCompare(a.lastSeenAt || a.updatedAt || '')
   );
+
+  // 4. Auto-backfill all existing users without an explicit accountRole as 'teacher' in Firestore
+  const isCurrentAdmin =
+    (currentUser?.email || '').trim().toLowerCase() === ADMIN_EMAIL.toLowerCase();
+  if (isCurrentAdmin) {
+    const missingRoleUsers = sortedUsers.filter((u) => !u.accountRole);
+    if (missingRoleUsers.length > 0) {
+      await Promise.allSettled(
+        missingRoleUsers.map(async (u) => {
+          await assignUserAccountRoleInFirestore(u, 'teacher');
+          u.accountRole = 'teacher';
+        })
+      );
+    }
+  }
+
+  return sortedUsers;
+}
+
+/**
+ * Admin: Assigns or updates `accountRole` ('teacher' | 'student') in Firestore `user_profiles/{uid}`.
+ * Safely seeds required schema fields if a legacy user doc did not exist in `user_profiles` yet.
+ */
+export async function assignUserAccountRoleInFirestore(
+  targetUser: UserProfileStats,
+  role: AccountRole
+): Promise<void> {
+  if (!targetUser?.uid) return;
+  const { db, doc, getDoc, setDoc } = await loadFirebase();
+  const docRef = doc(db, 'user_profiles', targetUser.uid);
+  const nowIso = new Date().toISOString();
+  const existing = await getDoc(docRef);
+  if (existing.exists()) {
+    await setDoc(
+      docRef,
+      {
+        accountRole: role,
+        updatedAt: nowIso,
+      },
+      { merge: true }
+    );
+  } else {
+    const safeEmail =
+      (targetUser.email && targetUser.email.trim()) ||
+      `${targetUser.uid}@explainboards.app`;
+    await setDoc(
+      docRef,
+      {
+        uid: targetUser.uid,
+        email: safeEmail.slice(0, 320),
+        displayName: (targetUser.displayName || 'Χρήστης').slice(0, 256),
+        ...(targetUser.photoURL ? { photoURL: targetUser.photoURL.slice(0, 2048) } : {}),
+        createdAt: targetUser.createdAt || nowIso,
+        lastSeenAt: targetUser.lastSeenAt || nowIso,
+        notebooksCount: Number(targetUser.notebooksCount) || 0,
+        totalSizeBytes: Number(targetUser.totalSizeBytes) || 0,
+        totalActiveSeconds: Number(targetUser.totalActiveSeconds) || 120,
+        activeDaysCount: Number(targetUser.activeDaysCount) || 1,
+        avgDailyMinutes: Number(targetUser.avgDailyMinutes) || 2,
+        accountRole: role,
+        updatedAt: nowIso,
+      },
+      { merge: true }
+    );
+  }
 }
 
 /**

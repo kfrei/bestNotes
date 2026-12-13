@@ -38,6 +38,7 @@ import {
   computeAdminMetrics,
   formatBytes,
   formatMinutesLabel,
+  assignUserAccountRoleInFirestore,
 } from './services/userStatsService';
 import { fetchDailyTrafficHistory } from './services/trafficService';
 import { AdminSidebar } from './components/AdminSidebar';
@@ -123,6 +124,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     await updateUserPlanIdInCloud(targetUser, nextPlanId);
     setUsers((prev) =>
       prev.map((u) => (u.uid === targetUser.uid ? { ...u, planId: nextPlanId } : u))
+    );
+  };
+
+  const handleChangeUserRole = async (
+    targetUser: UserProfileStats,
+    nextRole: 'teacher' | 'student'
+  ) => {
+    await assignUserAccountRoleInFirestore(targetUser, nextRole);
+    setUsers((prev) =>
+      prev.map((u) => (u.uid === targetUser.uid ? { ...u, accountRole: nextRole } : u))
     );
   };
 
@@ -481,6 +492,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 users={users}
                 plans={plans}
                 onChangeUserPlan={handleChangeUserPlan}
+                onChangeUserRole={handleChangeUserRole}
                 onRefresh={loadData}
                 isRefreshing={isLoading}
               />
@@ -545,6 +557,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               users={users}
               plans={plans}
               onChangeUserPlan={handleChangeUserPlan}
+              onChangeUserRole={handleChangeUserRole}
               onRefresh={loadData}
               isRefreshing={isLoading}
             />

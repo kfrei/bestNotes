@@ -17,6 +17,7 @@ export interface UserProfileStats {
   avgDailyMinutes: number;    // (totalActiveSeconds / 60) / activeDaysCount
   updatedAt: string;       // ISO timestamp
   planId?: string;         // 'free' | 'plus' | 'ultra' | custom plan id
+  accountRole?: 'teacher' | 'student';
   aiDayKey?: string;       // YYYY-MM-DD
   aiDayCount?: number;     // AI calls used on aiDayKey
   aiWeekKey?: string;      // YYYY-Www

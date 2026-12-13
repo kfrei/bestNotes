@@ -10,6 +10,7 @@ import {
   UserCheck,
   RefreshCw,
   Crown,
+  GraduationCap,
 } from 'lucide-react';
 import type { UserProfileStats } from '../types';
 import type { SubscriptionPlan } from '../../plans/types';
@@ -19,16 +20,18 @@ export interface AdminUsersTableProps {
   users: UserProfileStats[];
   plans?: SubscriptionPlan[];
   onChangeUserPlan?: (user: UserProfileStats, nextPlanId: string) => Promise<void>;
+  onChangeUserRole?: (user: UserProfileStats, nextRole: 'teacher' | 'student') => Promise<void>;
   onRefresh: () => void;
   isRefreshing?: boolean;
 }
 
-type SortField = 'displayName' | 'planId' | 'createdAt' | 'notebooksCount' | 'totalSizeBytes' | 'avgDailyMinutes' | 'lastSeenAt';
+type SortField = 'displayName' | 'accountRole' | 'planId' | 'createdAt' | 'notebooksCount' | 'totalSizeBytes' | 'avgDailyMinutes' | 'lastSeenAt';
 
 export const AdminUsersTable: React.FC<AdminUsersTableProps> = ({
   users,
   plans = [],
   onChangeUserPlan,
+  onChangeUserRole,
   onRefresh,
   isRefreshing,
 }) => {
@@ -36,6 +39,7 @@ export const AdminUsersTable: React.FC<AdminUsersTableProps> = ({
   const [sortField, setSortField] = useState<SortField>('lastSeenAt');
   const [sortAsc, setSortAsc] = useState<boolean>(false);
   const [updatingPlanUid, setUpdatingPlanUid] = useState<string | null>(null);
+  const [updatingRoleUid, setUpdatingRoleUid] = useState<string | null>(null);
   const [planStatusMsg, setPlanStatusMsg] = useState<string | null>(null);
 
   const filteredAndSortedUsers = useMemo(() => {
@@ -57,13 +61,17 @@ export const AdminUsersTable: React.FC<AdminUsersTableProps> = ({
           ? a.email === ADMIN_EMAIL
             ? 'ultra'
             : a.planId || 'free'
-          : a[sortField];
+          : sortField === 'accountRole'
+            ? a.accountRole || 'teacher'
+            : a[sortField];
       let valB: any =
         sortField === 'planId'
           ? b.email === ADMIN_EMAIL
             ? 'ultra'
             : b.planId || 'free'
-          : b[sortField];
+          : sortField === 'accountRole'
+            ? b.accountRole || 'teacher'
+            : b[sortField];
 
       if (typeof valA === 'string') {
         const cmp = valA.localeCompare(valB, 'el');
@@ -93,6 +101,7 @@ export const AdminUsersTable: React.FC<AdminUsersTableProps> = ({
       'UID',
       'Ονοματεπώνυμο',
       'Email',
+      'Ρόλος',
       'Πλάνο',
       'Ημ/νία Εγγραφής',
       'Τελευταία Σύνδεση',
@@ -106,6 +115,7 @@ export const AdminUsersTable: React.FC<AdminUsersTableProps> = ({
       `"${u.uid}"`,
       `"${u.displayName || ''}"`,
       `"${u.email || ''}"`,
+      `"${u.accountRole === 'student' ? 'Μαθητής' : 'Καθηγητής'}"`,
       `"${u.email === ADMIN_EMAIL ? 'ULTRA' : (u.planId || 'free').toUpperCase()}"`,
       `"${u.createdAt || ''}"`,
       `"${u.lastSeenAt || ''}"`,
@@ -188,6 +198,17 @@ export const AdminUsersTable: React.FC<AdminUsersTableProps> = ({
                 <th className="py-3 px-4">
                   <button
                     type="button"
+                    onClick={() => toggleSort('accountRole')}
+                    className="flex items-center gap-1 hover:text-[#1b2a4a] cursor-pointer"
+                  >
+                    <GraduationCap className="w-3 h-3" />
+                    <span>Ρόλος</span>
+                    <ArrowUpDown className="w-3 h-3" />
+                  </button>
+                </th>
+                <th className="py-3 px-4">
+                  <button
+                    type="button"
                     onClick={() => toggleSort('planId')}
                     className="flex items-center gap-1 hover:text-[#1b2a4a] cursor-pointer"
                   >
@@ -251,7 +272,7 @@ export const AdminUsersTable: React.FC<AdminUsersTableProps> = ({
             <tbody className="divide-y divide-[#dfd8cb]/60">
               {filteredAndSortedUsers.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-500 font-semibold">
+                  <td colSpan={8} className="py-8 text-center text-slate-500 font-semibold">
                     Δεν βρέθηκαν χρήστες που να ταιριάζουν με την αναζήτηση.
                   </td>
                 </tr>
@@ -327,6 +348,48 @@ export const AdminUsersTable: React.FC<AdminUsersTableProps> = ({
                               )}
                             </p>
                           </div>
+                        </div>
+                      </td>
+
+                      {/* Account Role Selector (Καθηγητής / Μαθητής) */}
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
+                          <select
+                            aria-label={`Ρόλος χρήστη ${u.displayName || u.email}`}
+                            value={u.accountRole === 'student' ? 'student' : 'teacher'}
+                            disabled={updatingRoleUid === u.uid || !onChangeUserRole}
+                            onChange={async (e) => {
+                              if (!onChangeUserRole) return;
+                              const nextRole = e.target.value === 'student' ? 'student' : 'teacher';
+                              setUpdatingRoleUid(u.uid);
+                              setPlanStatusMsg(null);
+                              try {
+                                await onChangeUserRole(u, nextRole);
+                                setPlanStatusMsg(
+                                  `✅ Ο ρόλος του χρήστη «${u.displayName || u.email}» αποθηκεύτηκε ως ${
+                                    nextRole === 'teacher' ? 'Καθηγητής' : 'Μαθητής'
+                                  }.`
+                                );
+                              } catch (err: any) {
+                                setPlanStatusMsg(
+                                  `⚠️ Σφάλμα αλλαγής ρόλου: ${err?.message || 'Δοκίμασε ξανά.'}`
+                                );
+                              } finally {
+                                setUpdatingRoleUid(null);
+                              }
+                            }}
+                            className={`px-2.5 py-1 rounded-lg border text-[11px] font-extrabold focus:outline-none cursor-pointer disabled:opacity-50 ${
+                              u.accountRole === 'student'
+                                ? 'bg-[#f5f2eb] border-[#d6cfc2] text-[#4b6075]'
+                                : 'bg-[#eef3f8] border-[#c8d6e5] text-[#1b2a4a]'
+                            }`}
+                          >
+                            <option value="teacher">Καθηγητής</option>
+                            <option value="student">Μαθητής</option>
+                          </select>
+                          {updatingRoleUid === u.uid && (
+                            <RefreshCw className="w-3 h-3 animate-spin text-[#1b2a4a]" />
+                          )}
                         </div>
                       </td>
 
