@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   CheckSquare,
   ClipboardList,
+  GripVertical,
   LineChart,
   ListChecks,
   Share2,
@@ -33,6 +34,9 @@ export interface WorksheetLeftDockProps {
   onClose: () => void;
 }
 
+const DOCK_POS_STORAGE_KEY = 'explainboards_worksheet_dock_pos_v1';
+const DOCK_WIDTH = 228;
+
 export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClose }) => {
   const {
     activeLayerId,
@@ -48,6 +52,45 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
 
   const [studentPreview, setStudentPreview] = useState<boolean>(() => getWorksheetStudentPreviewMode());
   const [muted, setMuted] = useState<boolean>(() => isWorksheetSoundMuted());
+  const [dockPos, setDockPos] = useState<{ x: number; y: number }>(() => {
+    if (typeof window === 'undefined') return { x: 16, y: 104 };
+    try {
+      const saved = localStorage.getItem(DOCK_POS_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (typeof parsed?.x === 'number' && typeof parsed?.y === 'number') {
+          return {
+            x: Math.max(8, Math.min(window.innerWidth - DOCK_WIDTH - 8, parsed.x)),
+            y: Math.max(76, Math.min(window.innerHeight - 160, parsed.y)),
+          };
+        }
+      }
+    } catch {
+      // ignore
+    }
+    // Default docked cleanly on the RIGHT side (just like Sim!) to maximize canvas writing room
+    return { x: Math.max(12, window.innerWidth - DOCK_WIDTH - 14), y: 104 };
+  });
+
+  const dragRef = useRef<{
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+    lastPos?: { x: number; y: number };
+  } | null>(null);
+
+  // Keep right-docked panel inside viewport on window resize
+  useEffect(() => {
+    const onResize = () => {
+      setDockPos((prev) => ({
+        x: Math.max(8, Math.min(window.innerWidth - DOCK_WIDTH - 8, prev.x)),
+        y: Math.max(76, Math.min(window.innerHeight - 160, prev.y)),
+      }));
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   // Reset student preview back to teacher edit mode when closing the dock
   useEffect(() => {
@@ -114,26 +157,62 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
   return createPortal(
     <aside
       style={{
+        left: `${dockPos.x}px`,
+        top: `${dockPos.y}px`,
+        width: `${DOCK_WIDTH}px`,
         background:
-          'linear-gradient(180deg, rgba(247, 245, 240, 0.56) 0%, rgba(238, 242, 246, 0.44) 100%)',
+          'linear-gradient(180deg, rgba(247, 245, 240, 0.58) 0%, rgba(238, 242, 246, 0.46) 100%)',
       }}
-      className="fixed left-3 top-[104px] z-[112] w-[212px] rounded-2xl p-2.5 backdrop-blur-2xl backdrop-saturate-[190%] border border-white/85 shadow-[0_14px_38px_-12px_rgba(27,42,74,0.22),inset_0_1px_0_rgba(255,255,255,0.95)] text-[#1b2a4a] flex flex-col gap-2.5 select-none"
+      className="fixed z-[112] rounded-2xl p-2.5 backdrop-blur-2xl backdrop-saturate-[190%] border border-white/85 shadow-[0_14px_38px_-12px_rgba(27,42,74,0.22),inset_0_1px_0_rgba(255,255,255,0.95)] text-[#1b2a4a] flex flex-col gap-2.5 select-none"
     >
-      {/* Header */}
-      <div className="flex items-center justify-between gap-1.5 px-1">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <ClipboardList className="w-4 h-4 text-[#4a6278] shrink-0" />
-          <span className="text-xs font-bold truncate">
+      {/* Draggable Header (docked right by default like Sim, draggable anywhere!) */}
+      <div
+        onPointerDown={(e) => {
+          if ((e.target as HTMLElement).closest('button')) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          dragRef.current = { startX: e.clientX, startY: e.clientY, origX: dockPos.x, origY: dockPos.y };
+        }}
+        onPointerMove={(e) => {
+          const d = dragRef.current;
+          if (!d) return;
+          const nx = Math.max(8, Math.min(window.innerWidth - DOCK_WIDTH - 8, d.origX + (e.clientX - d.startX)));
+          const ny = Math.max(76, Math.min(window.innerHeight - 160, d.origY + (e.clientY - d.startY)));
+          const next = { x: Math.round(nx), y: Math.round(ny) };
+          d.lastPos = next;
+          setDockPos(next);
+        }}
+        onPointerUp={() => {
+          const last = dragRef.current?.lastPos;
+          dragRef.current = null;
+          if (last) {
+            try {
+              localStorage.setItem(DOCK_POS_STORAGE_KEY, JSON.stringify(last));
+            } catch {
+              // ignore
+            }
+          }
+        }}
+        onPointerCancel={() => {
+          dragRef.current = null;
+        }}
+        style={{ touchAction: 'none' }}
+        className="flex items-center justify-between gap-1 px-0.5 cursor-grab active:cursor-grabbing"
+        title={isEl ? 'Σύρε από εδώ για μετακίνηση' : 'Drag here to move'}
+      >
+        <div className="flex items-center gap-1 min-w-0">
+          <GripVertical className="w-3.5 h-3.5 text-[#5c768d]/70 shrink-0" />
+          <ClipboardList className="w-3.5 h-3.5 text-[#4a6278] shrink-0" />
+          <span className="text-[11.5px] font-bold whitespace-nowrap">
             {isEl ? 'Φύλλο Εργασίας' : 'Worksheet'}
           </span>
-          <span className="px-1.5 py-0.5 rounded-[5px] text-[9px] font-bold bg-[#4a6278]/12 text-[#4a6278] border border-[#4a6278]/25 shrink-0">
+          <span className="px-1 py-0.5 rounded-[5px] text-[8.5px] font-bold bg-[#4a6278]/12 text-[#4a6278] border border-[#4a6278]/25 shrink-0">
             BETA
           </span>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="p-1 rounded-lg hover:bg-white/75 text-[#5c768d] hover:text-[#1b2a4a] transition cursor-pointer"
+          className="p-1 rounded-lg hover:bg-white/75 text-[#5c768d] hover:text-[#1b2a4a] transition cursor-pointer shrink-0"
           title={isEl ? 'Κλείσιμο' : 'Close'}
         >
           <X className="w-3.5 h-3.5" />
