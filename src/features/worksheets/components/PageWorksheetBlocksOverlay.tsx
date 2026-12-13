@@ -51,6 +51,7 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
     v: [],
     h: [],
   });
+  const [studentYOffsets, setStudentYOffsets] = useState<Record<string, number>>({});
 
   const handleChangeStudentTableValues = (tableId: string, next: StudentTableLiveValues) => {
     setStudentTablesMap((prev) => ({ ...prev, [tableId]: next }));
@@ -84,6 +85,57 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
     () => computeNotebookWorksheetIndex(activeNotebook?.pages || [pageObj], locale),
     [activeNotebook?.pages, locale, pageObj]
   );
+
+  // Automatic Student Mode anti-overlap: if a student card expands (e.g. Check footer, large font, extra rows),
+  // gently push overlapping lower cards down visually without altering the teacher's saved coordinates.
+  useEffect(() => {
+    if (!isStudentMode || blocks.length < 2) {
+      setStudentYOffsets((prev) => (Object.keys(prev).length === 0 ? prev : {}));
+      return;
+    }
+    const recompute = () => {
+      const sorted = [...blocks].sort((a, b) => a.y - b.y || a.x - b.x);
+      const placed: Array<{ id: string; x: number; w: number; bottom: number }> = [];
+      const nextOffsets: Record<string, number> = {};
+      const MIN_GAP = 16;
+
+      for (const b of sorted) {
+        const el = document.querySelector<HTMLElement>(`[data-worksheet-block-id="${b.id}"]`);
+        const scale = b.scale ?? 1;
+        const w = b.width * scale;
+        const measuredH = el ? el.offsetHeight * scale : b.height * scale;
+        let effTop = b.y;
+        for (const prev of placed) {
+          const xOverlaps = prev.x < b.x + w - 12 && prev.x + prev.w > b.x + 12;
+          if (xOverlaps && prev.bottom + MIN_GAP > effTop) {
+            effTop = prev.bottom + MIN_GAP;
+          }
+        }
+        const delta = Math.round(effTop - b.y);
+        if (delta > 0) nextOffsets[b.id] = delta;
+        placed.push({ id: b.id, x: b.x, w, bottom: effTop + measuredH });
+      }
+
+      setStudentYOffsets((prev) => {
+        const prevKeys = Object.keys(prev);
+        const nextKeys = Object.keys(nextOffsets);
+        if (
+          prevKeys.length === nextKeys.length &&
+          nextKeys.every((k) => prev[k] === nextOffsets[k])
+        ) {
+          return prev;
+        }
+        return nextOffsets;
+      });
+    };
+
+    const rafId = window.requestAnimationFrame(recompute);
+    const tId = window.setTimeout(recompute, 180);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(tId);
+    };
+  }, [blocks, isStudentMode, studentTablesMap]);
 
   if (blocks.length === 0) return null;
 
@@ -289,6 +341,7 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
           onFavoriteBlock={handleFavoriteBlock}
           onMoveBlockToPage={handleMoveBlockToPage}
           onAlignmentGuidesChange={setAlignmentGuides}
+          studentYOffset={studentYOffsets[block.id] || 0}
         />
       ))}
     </>

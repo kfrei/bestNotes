@@ -60,6 +60,7 @@ export interface WorksheetBlockCardProps {
     direction: 'prev' | 'next'
   ) => void;
   onAlignmentGuidesChange?: (guides: { v: number[]; h: number[] }) => void;
+  studentYOffset?: number;
 }
 
 export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
@@ -82,6 +83,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
   onFavoriteBlock,
   onMoveBlockToPage,
   onAlignmentGuidesChange,
+  studentYOffset = 0,
 }) => {
   const isEl = locale === 'el';
   const [copiedFlash, setCopiedFlash] = useState(false);
@@ -1258,7 +1260,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
       style={{
         position: 'absolute',
         left: `${boxX}px`,
-        top: `${boxY}px`,
+        top: `${boxY + (isStudentMode ? studentYOffset : 0)}px`,
         width: `${boxW}px`,
         transform: boxScale !== 1 ? `scale(${boxScale})` : undefined,
         transformOrigin: 'top left',
@@ -1360,7 +1362,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
         <div
           className={
             isTimelineStudentCard
-              ? `rounded-xl bg-[#fdfbf7]/92 backdrop-blur-xs border shadow-[0_4px_18px_-8px_rgba(27,42,74,0.12)] p-3 transition-colors duration-300 ${
+              ? `rounded-xl bg-[#fdfbf7]/92 backdrop-blur-xs border shadow-[0_4px_18px_-8px_rgba(27,42,74,0.12)] px-3 py-2.5 transition-colors duration-300 ${
                   effectiveStatus === 'correct'
                     ? 'border-[#9bcbb1]'
                     : effectiveStatus === 'wrong'
