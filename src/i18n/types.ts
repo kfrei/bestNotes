@@ -32,15 +32,9 @@ export function detectInitialLocale(): AppLocale {
   try {
     const saved = window.localStorage.getItem(LOCALE_STORAGE_KEY);
     if (saved === 'el' || saved === 'en' || saved === 'de' || saved === 'fr') {
-      return ACTIVE_LOCALES.includes(saved) ? saved : 'en';
+      return ACTIVE_LOCALES.includes(saved) ? saved : 'el';
     }
-    const navLang = (
-      (navigator.languages && navigator.languages[0]) ||
-      navigator.language ||
-      'el'
-    ).toLowerCase();
-    if (navLang.startsWith('el')) return 'el';
-    return 'en';
+    return 'el';
   } catch {
     return 'el';
   }
