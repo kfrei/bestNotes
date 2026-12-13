@@ -146,6 +146,8 @@ export interface StudentUploadWorksheetBlock extends WorksheetBlockBase {
   allowFile: boolean;
   allowText: boolean;
   allowLink: boolean;
+  allowVoice?: boolean;
+  allowSketch?: boolean;
 }
 
 export interface SectionHeaderWorksheetBlock extends WorksheetBlockBase {
@@ -490,6 +492,8 @@ export function createDefaultStudentUploadBlock(
     allowFile: true,
     allowText: true,
     allowLink: true,
+    allowVoice: true,
+    allowSketch: true,
     layerId,
     zOrder,
     createdAt: new Date().toISOString(),

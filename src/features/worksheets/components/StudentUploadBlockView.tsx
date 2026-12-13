@@ -6,7 +6,9 @@ import {
   FileText,
   ImagePlus,
   Link2,
+  Mic,
   Pencil,
+  PenTool,
   Trash2,
   Type,
   Upload,
@@ -16,6 +18,7 @@ import { resolveWorksheetFontStyle } from './WorksheetTypographyPopover';
 import { playWorksheetCorrectChime } from '../worksheetAudioFeedback';
 import { setWorksheetBlockStatus } from '../worksheetIndexUtils';
 import { AutoGrowTextarea } from './AutoGrowTextarea';
+import { StudentMiniSketchPad, StudentVoiceRecorder } from './StudentVoiceAndSketchInputs';
 
 export interface StudentUploadResponseState {
   text: string;
@@ -23,6 +26,9 @@ export interface StudentUploadResponseState {
   imageDataUrl?: string;
   fileName?: string;
   fileSizeKb?: number;
+  audioUrl?: string;
+  audioDurationSec?: number;
+  sketchDataUrl?: string;
   submitted: boolean;
 }
 
@@ -78,7 +84,9 @@ export const StudentUploadBlockView: React.FC<StudentUploadBlockViewProps> = ({
     link: '',
     submitted: false,
   });
-  const [activeTab, setActiveTab] = useState<'none' | 'text' | 'link'>(() =>
+  const allowVoice = block.allowVoice !== false;
+  const allowSketch = block.allowSketch !== false;
+  const [activeTab, setActiveTab] = useState<'none' | 'text' | 'link' | 'voice' | 'sketch'>(() =>
     block.allowText ? 'text' : block.allowLink ? 'link' : 'none'
   );
   const [isDragOver, setIsDragOver] = useState(false);
@@ -118,19 +126,27 @@ export const StudentUploadBlockView: React.FC<StudentUploadBlockViewProps> = ({
   };
 
   const hasAnyContent = Boolean(
-    response.text.trim() || response.link.trim() || response.imageDataUrl || response.fileName
+    response.text.trim() ||
+      response.link.trim() ||
+      response.imageDataUrl ||
+      response.fileName ||
+      response.audioUrl ||
+      response.sketchDataUrl
   );
 
   if (!isStudentMode) {
     const toggles: Array<{
-      key: 'allowCamera' | 'allowFile' | 'allowText' | 'allowLink';
+      key: 'allowCamera' | 'allowFile' | 'allowText' | 'allowLink' | 'allowVoice' | 'allowSketch';
+      active: boolean;
       icon: React.ReactNode;
       label: string;
     }> = [
-      { key: 'allowCamera', icon: <Camera className="w-3 h-3" />, label: isEl ? 'Κάμερα / Scan' : 'Camera / Scan' },
-      { key: 'allowFile', icon: <ImagePlus className="w-3 h-3" />, label: isEl ? 'Φωτό / PDF' : 'Photo / PDF' },
-      { key: 'allowText', icon: <Type className="w-3 h-3" />, label: isEl ? 'Κείμενο' : 'Text' },
-      { key: 'allowLink', icon: <Link2 className="w-3 h-3" />, label: 'Link' },
+      { key: 'allowCamera', active: block.allowCamera, icon: <Camera className="w-3 h-3" />, label: isEl ? 'Κάμερα / Scan' : 'Camera / Scan' },
+      { key: 'allowFile', active: block.allowFile, icon: <ImagePlus className="w-3 h-3" />, label: isEl ? 'Φωτό / PDF' : 'Photo / PDF' },
+      { key: 'allowText', active: block.allowText, icon: <Type className="w-3 h-3" />, label: isEl ? 'Κείμενο' : 'Text' },
+      { key: 'allowLink', active: block.allowLink, icon: <Link2 className="w-3 h-3" />, label: 'Link' },
+      { key: 'allowVoice', active: allowVoice, icon: <Mic className="w-3 h-3" />, label: isEl ? 'Φωνή (60")' : 'Voice (60s)' },
+      { key: 'allowSketch', active: allowSketch, icon: <PenTool className="w-3 h-3" />, label: isEl ? 'Χειρόγραφο' : 'Sketch' },
     ];
 
     return (
@@ -157,7 +173,7 @@ export const StudentUploadBlockView: React.FC<StudentUploadBlockViewProps> = ({
             {isEl ? 'Επιτρέπονται:' : 'Allowed:'}
           </span>
           {toggles.map((t) => {
-            const active = block[t.key];
+            const active = t.active;
             return (
               <button
                 key={t.key}
@@ -316,6 +332,34 @@ export const StudentUploadBlockView: React.FC<StudentUploadBlockViewProps> = ({
               <span>Link</span>
             </button>
           )}
+          {allowVoice && (
+            <button
+              type="button"
+              onClick={() => setActiveTab((t) => (t === 'voice' ? 'none' : 'voice'))}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border font-bold transition cursor-pointer ${
+                activeTab === 'voice' || response.audioUrl
+                  ? 'bg-[#dfe7ef] border-[#4a6278] text-[#1b2a4a]'
+                  : 'bg-[#fdfbf7] hover:bg-white border-[#cfc8ba] text-[#4a6278]'
+              }`}
+            >
+              <Mic className="w-3.5 h-3.5" />
+              <span>{isEl ? 'Φωνή' : 'Voice'}</span>
+            </button>
+          )}
+          {allowSketch && (
+            <button
+              type="button"
+              onClick={() => setActiveTab((t) => (t === 'sketch' ? 'none' : 'sketch'))}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border font-bold transition cursor-pointer ${
+                activeTab === 'sketch' || response.sketchDataUrl
+                  ? 'bg-[#dfe7ef] border-[#4a6278] text-[#1b2a4a]'
+                  : 'bg-[#fdfbf7] hover:bg-white border-[#cfc8ba] text-[#4a6278]'
+              }`}
+            >
+              <PenTool className="w-3.5 h-3.5" />
+              <span>{isEl ? 'Χειρόγραφο' : 'Sketch'}</span>
+            </button>
+          )}
         </div>
 
         {/* Uploaded / Scanned Image or PDF Preview */}
@@ -405,6 +449,46 @@ export const StudentUploadBlockView: React.FC<StudentUploadBlockViewProps> = ({
               </a>
             )}
           </div>
+        )}
+
+        {/* Voice Recording (up to 60s) */}
+        {allowVoice && (activeTab === 'voice' || Boolean(response.audioUrl)) && (
+          <StudentVoiceRecorder
+            locale={locale}
+            audioUrl={response.audioUrl}
+            durationSec={response.audioDurationSec}
+            onRecorded={(url, dur) =>
+              setResponse((prev) => ({
+                ...prev,
+                audioUrl: url,
+                audioDurationSec: dur,
+                submitted: false,
+              }))
+            }
+            onClear={() => {
+              if (response.audioUrl) URL.revokeObjectURL(response.audioUrl);
+              setResponse((prev) => ({
+                ...prev,
+                audioUrl: undefined,
+                audioDurationSec: undefined,
+                submitted: false,
+              }));
+            }}
+          />
+        )}
+
+        {/* Mini Handwriting / Sketch Pad (Apple Pencil / touch / mouse) */}
+        {allowSketch && (activeTab === 'sketch' || Boolean(response.sketchDataUrl)) && (
+          <StudentMiniSketchPad
+            locale={locale}
+            onChangeSketchDataUrl={(dataUrl) =>
+              setResponse((prev) => ({
+                ...prev,
+                sketchDataUrl: dataUrl,
+                submitted: false,
+              }))
+            }
+          />
         )}
       </div>
 
