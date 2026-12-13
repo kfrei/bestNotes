@@ -1,4 +1,5 @@
 export type WorksheetBlockKind =
+  | 'section-header'
   | 'data-table'
   | 'graph'
   | 'youtube-video'
@@ -147,7 +148,13 @@ export interface StudentUploadWorksheetBlock extends WorksheetBlockBase {
   allowLink: boolean;
 }
 
+export interface SectionHeaderWorksheetBlock extends WorksheetBlockBase {
+  kind: 'section-header';
+  subtitle?: string;
+}
+
 export type WorksheetBlockObject =
+  | SectionHeaderWorksheetBlock
   | DataTableWorksheetBlock
   | GraphWorksheetBlock
   | YouTubeVideoWorksheetBlock
@@ -483,6 +490,32 @@ export function createDefaultStudentUploadBlock(
     allowFile: true,
     allowText: true,
     allowLink: true,
+    layerId,
+    zOrder,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+export function createDefaultSectionHeaderBlock(
+  locale: 'el' | 'en',
+  x: number,
+  y: number,
+  layerId?: string,
+  zOrder?: number
+): SectionHeaderWorksheetBlock {
+  const isEl = locale === 'el';
+  return {
+    id: makeUid('ws-sec'),
+    version: 1,
+    kind: 'section-header',
+    x,
+    y,
+    width: 640,
+    height: 54,
+    title: isEl ? 'Εισαγωγή' : 'Introduction',
+    subtitle: '',
+    points: 0,
+    locale,
     layerId,
     zOrder,
     createdAt: new Date().toISOString(),

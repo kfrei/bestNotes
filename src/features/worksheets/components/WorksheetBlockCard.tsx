@@ -27,9 +27,11 @@ import {
 } from './WorksheetTypographyPopover';
 import { StudentUploadBlockView } from './StudentUploadBlockView';
 import { AutoGrowTextarea } from './AutoGrowTextarea';
+import { setWorksheetBlockStatus } from '../worksheetIndexUtils';
 
 export interface WorksheetBlockCardProps {
   block: WorksheetBlockObject;
+  autoNumber?: number;
   allPageBlocks: WorksheetBlockObject[];
   studentTablesMap: StudentTablesLiveMap;
   onChangeStudentTableValues: (tableId: string, next: StudentTableLiveValues) => void;
@@ -46,6 +48,7 @@ export interface WorksheetBlockCardProps {
 
 export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
   block,
+  autoNumber,
   allPageBlocks,
   studentTablesMap,
   onChangeStudentTableValues,
@@ -174,12 +177,15 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
     setScoreSummary({ ok, total });
     setChecked(true);
     if (total > 0 && ok === total) {
+      setWorksheetBlockStatus(block.id, 'correct');
       playWorksheetPerfectFanfare();
       setAnimFeedback('perfect');
     } else if (ok > 0) {
+      setWorksheetBlockStatus(block.id, 'wrong');
       playWorksheetCorrectChime();
       setAnimFeedback('none');
     } else {
+      setWorksheetBlockStatus(block.id, 'wrong');
       playWorksheetWrongTone();
       setAnimFeedback('wrong');
     }
@@ -190,6 +196,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
     setChecked(false);
     setScoreSummary(null);
     setAnimFeedback('none');
+    setWorksheetBlockStatus(block.id, 'pending');
     setTableUserY({});
     setStudentExtraRows([]);
     setDraggedPts({});
@@ -358,7 +365,9 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
   const boxScale = liveBox ? liveBox.scale : block.scale ?? 1;
 
   const kindTag =
-    block.kind === 'data-table'
+    block.kind === 'section-header'
+      ? isEl ? 'ΕΝΟΤΗΤΑ' : 'SECTION'
+      : block.kind === 'data-table'
       ? isEl ? 'ΠΙΝΑΚΑΣ ΤΙΜΩΝ' : 'DATA TABLE'
       : block.kind === 'graph'
       ? isEl ? 'ΔΙΑΓΡΑΜΜΑ' : 'GRAPH'
@@ -1132,9 +1141,19 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
       >
         <div className="flex items-center gap-1.5 min-w-0">
           {!isStudentMode && <GripHorizontal className="w-3.5 h-3.5 text-[#5c768d] shrink-0" />}
-          <span className="px-1.5 py-0.5 rounded-[5px] text-[10px] font-bold bg-[#ece9e1]/88 text-[#465668] border border-[#c9c3b6] shrink-0">
-            {kindTag}
-          </span>
+          {autoNumber !== undefined && (
+            <span
+              className="min-w-[20px] h-5 px-1 rounded-[5px] bg-[#1b2a4a] text-white text-[10.5px] font-extrabold flex items-center justify-center shrink-0 shadow-xs"
+              title={isEl ? `Αυτόματη αρίθμηση #${autoNumber}` : `Auto-number #${autoNumber}`}
+            >
+              {autoNumber}
+            </span>
+          )}
+          {!(isStudentMode && block.kind === 'section-header') && (
+            <span className="px-1.5 py-0.5 rounded-[5px] text-[10px] font-bold bg-[#ece9e1]/88 text-[#465668] border border-[#c9c3b6] shrink-0">
+              {kindTag}
+            </span>
+          )}
           {animFeedback === 'perfect' && (
             <span className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] text-[10px] font-bold bg-[#e8f5ee] text-[#236b47] border border-[#9bcbb1] animate-bounce">
               <Sparkles className="w-3 h-3" />
@@ -1245,6 +1264,37 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
       </div>
 
       {/* Block Body */}
+      {block.kind === 'section-header' && (
+        <div className="flex items-center gap-2.5">
+          {!isStudentMode ? (
+            <div className="group/ed relative min-w-[150px] max-w-[300px]">
+              <input
+                type="text"
+                value={block.title}
+                onChange={(e) => onUpdateBlock({ ...block, title: e.target.value }, false)}
+                placeholder={isEl ? 'Όνομα ενότητας (π.χ. Πείραμα)' : 'Section name (e.g. Experiment)'}
+                style={{
+                  ...resolveWorksheetFontStyle(block.fontFamily, block.isBold !== false),
+                  color: block.titleColor || '#1b2a4a',
+                }}
+                className="w-full pl-2.5 pr-6 py-1 rounded-md bg-[#dfe7ef]/75 border border-[#a9bac9] text-xs font-bold focus:outline-none focus:border-[#234978]"
+              />
+              <Pencil className="w-3 h-3 text-[#5c768d] absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
+            </div>
+          ) : (
+            <span
+              style={{
+                ...resolveWorksheetFontStyle(block.fontFamily, block.isBold !== false),
+                backgroundColor: block.titleColor || '#1b2a4a',
+              }}
+              className="px-2.5 py-1 rounded-md text-white text-xs tracking-wide shrink-0 shadow-xs"
+            >
+              {block.title}
+            </span>
+          )}
+          <div className="flex-1 h-[1.5px] bg-[#4a6278]/30 rounded" />
+        </div>
+      )}
       {block.kind === 'data-table' && (
         <DataTableBlockView
           block={block}
@@ -1293,8 +1343,11 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
         />
       )}
 
-      {/* Student Check & Feedback Footer (not shown on passive YouTube or self-submitted Upload blocks) */}
-      {isStudentMode && block.kind !== 'youtube-video' && block.kind !== 'student-upload' && (
+      {/* Student Check & Feedback Footer (not shown on passive YouTube, Section Header, or self-submitted Upload blocks) */}
+      {isStudentMode &&
+        block.kind !== 'youtube-video' &&
+        block.kind !== 'student-upload' &&
+        block.kind !== 'section-header' && (
         <div className="flex items-center justify-between gap-2 mt-2.5 pt-1.5 border-t border-[#dfd8cb]/70">
           <div className="flex items-center gap-1.5">
             {scoreSummary ? (

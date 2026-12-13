@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  Bookmark,
   CheckSquare,
   ClipboardList,
   ClipboardPaste,
@@ -23,6 +24,7 @@ import {
   createDefaultDataTableBlock,
   createDefaultGraphBlock,
   createDefaultMultipleChoiceBlock,
+  createDefaultSectionHeaderBlock,
   createDefaultStudentUploadBlock,
   createDefaultTableGraphBlock,
   createDefaultTrueFalseBlock,
@@ -228,7 +230,9 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
     const zOrder = getNextPageZOrder ? getNextPageZOrder(activePage) : 130;
 
     let newBlock: WorksheetBlockObject;
-    if (kind === 'data-table') {
+    if (kind === 'section-header') {
+      newBlock = createDefaultSectionHeaderBlock(locale, Math.max(36, Math.round(pW * 0.06)), y, layerId, zOrder);
+    } else if (kind === 'data-table') {
       newBlock = createDefaultDataTableBlock(locale, Math.max(36, Math.round(pW * 0.06)), y, layerId, zOrder);
     } else if (kind === 'graph') {
       const latestTable = [...existing]
@@ -364,6 +368,22 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
         <div className="text-[10px] font-bold tracking-wider text-[#5c768d] px-1">
           {isEl ? 'ΕΙΣΑΓΩΓΗ ΣΤΗ ΣΕΛΙΔΑ' : 'INSERT ON PAGE'}
         </div>
+
+        <button
+          type="button"
+          onClick={() => handleInsertBlock('section-header')}
+          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#dfe7ef]/75 hover:bg-[#dfe7ef] border border-[#a9bac9] text-left transition cursor-pointer"
+        >
+          <Bookmark className="w-4 h-4 text-[#1b2a4a] shrink-0" />
+          <div className="min-w-0">
+            <div className="text-[11.5px] font-bold leading-tight text-[#1b2a4a] truncate">
+              {isEl ? 'Επικεφαλίδα Ενότητας' : 'Section Header'}
+            </div>
+            <div className="text-[10px] text-[#4a6278] leading-tight truncate">
+              {isEl ? 'Εισαγωγή, Πείραμα, κ.λπ.' : 'Intro, Experiment, etc.'}
+            </div>
+          </div>
+        </button>
 
         <button
           type="button"

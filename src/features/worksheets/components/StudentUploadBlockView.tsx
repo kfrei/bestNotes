@@ -14,6 +14,7 @@ import {
 import type { StudentUploadWorksheetBlock } from '../types';
 import { resolveWorksheetFontStyle } from './WorksheetTypographyPopover';
 import { playWorksheetCorrectChime } from '../worksheetAudioFeedback';
+import { setWorksheetBlockStatus } from '../worksheetIndexUtils';
 import { AutoGrowTextarea } from './AutoGrowTextarea';
 
 export interface StudentUploadResponseState {
@@ -424,6 +425,7 @@ export const StudentUploadBlockView: React.FC<StudentUploadBlockViewProps> = ({
           disabled={!hasAnyContent}
           onClick={() => {
             setResponse((prev) => ({ ...prev, submitted: true }));
+            setWorksheetBlockStatus(block.id, 'correct');
             playWorksheetCorrectChime();
           }}
           className="px-2.5 py-1 rounded-lg bg-[#1b2a4a] hover:bg-[#234978] disabled:opacity-40 text-white text-[11px] font-bold transition cursor-pointer disabled:cursor-not-allowed"

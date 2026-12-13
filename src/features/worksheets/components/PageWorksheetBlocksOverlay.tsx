@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { NotePage } from '../../../types/note';
 import type { WorksheetBlockObject } from '../types';
 import { getActiveCanvasLocale } from '../../../i18n/canvasLocale';
@@ -10,6 +10,8 @@ import {
   copyWorksheetBlockToClipboard,
   saveFavoriteWorksheetBlock,
 } from '../favoriteWorksheetBlocksStore';
+import { computeNotebookWorksheetIndex } from '../worksheetIndexUtils';
+import { WorksheetStudentNavOverlay } from './WorksheetStudentNavOverlay';
 
 export const WORKSHEET_PREVIEW_EVENT = 'eb-worksheet-preview-mode';
 
@@ -38,6 +40,7 @@ export interface PageWorksheetBlocksOverlayProps {
 export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProps> = ({
   ctx,
   pageObj,
+  pageIdx,
   isCurrentActive,
   pW,
   pH,
@@ -59,13 +62,12 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
     return () => window.removeEventListener(WORKSHEET_PREVIEW_EVENT, onToggle);
   }, []);
 
-  if (blocks.length === 0) return null;
-
   const locale = getActiveCanvasLocale() === 'el' ? 'el' : 'en';
   const {
     activeNotebook,
     isLivePdfMode,
     markNotebookMetaDirty,
+    scrollToPageIndex,
     setNotebooks,
     showToast,
     suppressNextUndoRecordRef,
@@ -75,6 +77,13 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
   } = ctx;
 
   const isStudentMode = Boolean(isLivePdfMode) || studentPreview;
+  const notebookIndex = useMemo(
+    () => computeNotebookWorksheetIndex(activeNotebook?.pages || [pageObj], locale),
+    [activeNotebook?.pages, locale, pageObj]
+  );
+
+  const shouldRenderNav = isStudentMode && pageIdx === 0 && notebookIndex.allItems.length > 0;
+  if (blocks.length === 0 && !shouldRenderNav) return null;
 
   const updateThisPage = (updater: (page: NotePage) => NotePage, recordUndo: boolean) => {
     if (isCurrentActive && updateActivePage) {
@@ -153,10 +162,19 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
 
   return (
     <>
+      {shouldRenderNav && (
+        <WorksheetStudentNavOverlay
+          index={notebookIndex}
+          locale={locale}
+          isLivePdfMode={Boolean(isLivePdfMode)}
+          onJumpToPage={scrollToPageIndex}
+        />
+      )}
       {blocks.map((block) => (
         <WorksheetBlockCard
           key={block.id}
           block={block}
+          autoNumber={notebookIndex.numberByBlockId[block.id]}
           allPageBlocks={blocks}
           studentTablesMap={studentTablesMap}
           onChangeStudentTableValues={handleChangeStudentTableValues}
