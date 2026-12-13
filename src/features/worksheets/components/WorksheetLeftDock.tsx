@@ -11,6 +11,7 @@ import {
   ListChecks,
   Puzzle,
   Share2,
+  Sparkles,
   Table2,
   Trash2,
   Type,
@@ -36,6 +37,7 @@ import {
   type WorksheetBlockObject,
 } from '../types';
 import { isWorksheetSoundMuted, setWorksheetSoundMuted } from '../worksheetAudioFeedback';
+import { buildHookeDemoWorksheetPages } from '../hookeDemoWorksheetBuilder';
 import {
   cloneWorksheetBlockForInsert,
   deriveWorksheetBlockLabel,
@@ -181,6 +183,37 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
   const handleTogglePreview = (nextStudent: boolean) => {
     setStudentPreview(nextStudent);
     setWorksheetStudentPreviewMode(nextStudent);
+  };
+
+  const handleLoadHookeDemo = () => {
+    const nb = ctx.activeNotebook;
+    if (!nb || !ctx.setNotebooks) return;
+    const demoPages = buildHookeDemoWorksheetPages(nb.pages || [], locale);
+    ctx.userEditedInSessionRef?.current?.add(nb.id);
+    ctx.markNotebookMetaDirty?.(nb.id);
+    ctx.setNotebooks((prev: any[]) =>
+      prev.map((item) =>
+        item.id === nb.id
+          ? {
+              ...item,
+              title:
+                !item.title || item.title.startsWith('Σημείωση') || item.title.startsWith('Note')
+                  ? isEl
+                    ? 'Νόμος του Hooke — Φύλλο Εργασίας'
+                    : "Hooke's Law — Interactive Worksheet"
+                  : item.title,
+              updatedAt: new Date().toISOString(),
+              pages: demoPages,
+            }
+          : item
+      )
+    );
+    ctx.setActivePageIndex?.(0);
+    showToast?.(
+      isEl
+        ? '✨ Φορτώθηκε το πλήρες Demo «Νόμος του Hooke» (3 σελίδες με όλα τα αντικείμενα, Sim, YouTube, PhET & GeoGebra)!'
+        : "✨ Loaded full Hooke's Law Demo Worksheet (3 pages with all blocks, Sim, YouTube, PhET & GeoGebra)!"
+    );
   };
 
   const handleToggleMute = () => {
@@ -587,8 +620,23 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
         </div>
       )}
 
-      {/* Footer: Sound Toggle & Live PDF Student Share */}
-      <div className="pt-2 border-t border-[#dfd8cb]/80 flex items-center gap-1.5">
+      {/* Footer: 1-Click Hooke Demo + Sound Toggle & Live PDF Student Share */}
+      <div className="pt-2 border-t border-[#dfd8cb]/80 space-y-1.5">
+        <button
+          type="button"
+          onClick={handleLoadHookeDemo}
+          className="w-full flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-[#dfe7ef]/85 hover:bg-[#d1dee9] border border-[#a9bac9] text-[#1b2a4a] text-[11px] font-bold transition cursor-pointer"
+          title={
+            isEl
+              ? 'Δημιουργία έτοιμου 3-σέλιδου demo φύλλου για τον Νόμο του Hooke με όλα τα αντικείμενα'
+              : "Load ready-made 3-page Hooke's Law demo worksheet using every block type"
+          }
+        >
+          <Sparkles className="w-3.5 h-3.5 text-[#234978] shrink-0" />
+          <span className="truncate">{isEl ? 'Demo: Νόμος του Hooke' : "Demo: Hooke's Law"}</span>
+        </button>
+
+        <div className="flex items-center gap-1.5">
         <button
           type="button"
           onClick={handleToggleMute}
@@ -616,6 +664,7 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
           <Share2 className="w-3.5 h-3.5" />
           <span className="truncate">{isEl ? 'Διανομή (Live PDF)' : 'Share (Live PDF)'}</span>
         </button>
+        </div>
       </div>
     </aside>,
     document.body
