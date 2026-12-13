@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
   ChevronDown,
   ChevronRight,
@@ -93,6 +93,23 @@ export const LibraryFolderTreeSidebar: React.FC<LibraryFolderTreeSidebarProps> =
   onClearThumbHover,
 }) => {
   const [expandedPaths, setExpandedPaths] = useState<Set<string>>(() => new Set(['__ROOT__']));
+
+  // Ensure that whenever the sidebar mounts/remounts (e.g. returning from Teacher Portal or Community Hub)
+  // while `isOpen` is false, it starts cleanly collapsed without waiting for parent App.tsx layout effect.
+  useLayoutEffect(() => {
+    const el = asideRef?.current;
+    if (!el) return;
+    if (!isOpen) {
+      el.style.transition = 'none';
+      el.style.visibility = 'hidden';
+      el.style.transform = 'translate3d(-100%, 0, 0)';
+    } else {
+      el.style.transition = 'none';
+      el.style.visibility = 'visible';
+      el.style.transform = 'translate3d(0px, 0, 0)';
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Auto-expand ancestors of the currently opened folder so the user always sees where they are
   useEffect(() => {

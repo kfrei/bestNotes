@@ -210,6 +210,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
     const onReturnToLibraryRoot = () => {
       setShowTeacherPortal(false);
       setShowCommunityHub(false);
+      setShowLibraryTreeSidebar(false);
     };
     window.addEventListener('eb-open-teacher-portal', onOpenTeacher);
     window.addEventListener('eb-return-to-library-root', onReturnToLibraryRoot);
@@ -347,7 +348,10 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
             setPan({ x: 0, y: 0 });
             setViewMode('editor');
           }}
-          onBackToLibrary={() => setShowTeacherPortal(false)}
+          onBackToLibrary={() => {
+            setShowLibraryTreeSidebar(false);
+            setShowTeacherPortal(false);
+          }}
           showToast={showToast}
         />
       </React.Suspense>
