@@ -151,7 +151,7 @@ export const DataTableBlockView: React.FC<DataTableBlockViewProps> = ({
                   {isStudentMode ? (
                     <span>{colName}</span>
                   ) : (
-                    <div className="group/ed relative flex items-center justify-center gap-1">
+                    <div className="group/ed relative flex items-center justify-center gap-1 [&:has([data-del-col]:hover)_input]:text-[#7f1d2d]">
                       <input
                         type="text"
                         value={colName}
@@ -170,6 +170,7 @@ export const DataTableBlockView: React.FC<DataTableBlockViewProps> = ({
                       {block.columns.length > 2 && (
                         <button
                           type="button"
+                          data-del-col="true"
                           onClick={() =>
                             onUpdateBlock(
                               {
@@ -200,7 +201,10 @@ export const DataTableBlockView: React.FC<DataTableBlockViewProps> = ({
           </thead>
           <tbody>
             {block.rows.map((r) => (
-              <tr key={r.id}>
+              <tr
+                key={r.id}
+                className="transition-colors [&:has([data-del-row]:hover)_input]:text-[#7f1d2d] [&:has([data-del-row]:hover)_input]:border-[#7f1d2d]/45 [&:has([data-del-row]:hover)_td]:bg-[#7f1d2d]/[0.06]"
+              >
                 {block.columns.map((_, cIdx) => {
                   const cell = r.cells[cIdx] || { value: '', locked: false };
                   const cellKey = `${r.id}:${cIdx}`;
@@ -311,6 +315,7 @@ export const DataTableBlockView: React.FC<DataTableBlockViewProps> = ({
                     {block.rows.length > 1 && (
                       <button
                         type="button"
+                        data-del-row="true"
                         onClick={() =>
                           onUpdateBlock(
                             { ...block, rows: block.rows.filter((row) => row.id !== r.id) },
