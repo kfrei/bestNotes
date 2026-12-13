@@ -26,6 +26,7 @@ import {
   resolveWorksheetFontStyle,
 } from './WorksheetTypographyPopover';
 import { StudentUploadBlockView } from './StudentUploadBlockView';
+import { AutoGrowTextarea } from './AutoGrowTextarea';
 
 export interface WorksheetBlockCardProps {
   block: WorksheetBlockObject;
@@ -777,16 +778,15 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
       <div className="space-y-2">
         {!isStudentMode ? (
           <div className="group/ed relative">
-            <input
-              type="text"
+            <AutoGrowTextarea
               value={b.prompt}
               onChange={(e) => onUpdateBlock({ ...b, prompt: e.target.value }, false)}
               style={promptStyle}
-              className={`w-full pl-2 pr-6 py-1 rounded-md bg-[#fdfbf7]/80 border border-[#cfc8ba] ${
+              className={`block w-full pl-2 pr-6 py-1 rounded-md bg-[#fdfbf7]/80 border border-[#cfc8ba] ${
                 isHandFont ? 'text-[15px]' : 'text-xs'
               } hover:border-[#4a6278]/70 focus:outline-none focus:border-[#234978] transition-colors`}
             />
-            <Pencil className="w-3 h-3 text-[#5c768d] absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
+            <Pencil className="w-3 h-3 text-[#5c768d] absolute right-2 top-2 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
           </div>
         ) : (
           <div
@@ -825,8 +825,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
                   >
                     {isCorrect && <Check className="w-3 h-3" />}
                   </button>
-                  <input
-                    type="text"
+                  <AutoGrowTextarea
                     value={opt.text}
                     onChange={(e) =>
                       onUpdateBlock(
@@ -838,7 +837,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
                       )
                     }
                     style={answerFontStyle}
-                    className={`flex-1 min-w-0 bg-transparent ${
+                    className={`block flex-1 min-w-0 bg-transparent ${
                       isHandFont ? 'text-[14.5px]' : 'text-xs'
                     } text-[#1b2a4a] focus:outline-none`}
                   />
@@ -881,16 +880,15 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
       <div className="space-y-2">
         {!isStudentMode ? (
           <div className="group/ed relative">
-            <input
-              type="text"
+            <AutoGrowTextarea
               value={b.statement}
               onChange={(e) => onUpdateBlock({ ...b, statement: e.target.value }, false)}
               style={stmtStyle}
-              className={`w-full pl-2 pr-6 py-1 rounded-md bg-[#fdfbf7]/80 border border-[#cfc8ba] ${
+              className={`block w-full pl-2 pr-6 py-1 rounded-md bg-[#fdfbf7]/80 border border-[#cfc8ba] ${
                 isHandFont ? 'text-[15px]' : 'text-xs'
               } hover:border-[#4a6278]/70 focus:outline-none focus:border-[#234978] transition-colors`}
             />
-            <Pencil className="w-3 h-3 text-[#5c768d] absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
+            <Pencil className="w-3 h-3 text-[#5c768d] absolute right-2 top-2 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
           </div>
         ) : (
           <div
@@ -950,11 +948,11 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
               : 'Wrap any word in [brackets] to turn it into a drag-and-drop blank:'}
           </div>
           <div className="group/ed relative">
-            <textarea
-              rows={2}
+            <AutoGrowTextarea
+              minRows={2}
               value={b.template}
               onChange={(e) => onUpdateBlock({ ...b, template: e.target.value }, false)}
-              className="w-full pl-2 pr-6 py-1 rounded-md bg-[#fdfbf7]/85 border border-[#cfc8ba] text-xs font-medium text-[#1b2a4a] hover:border-[#4a6278]/70 focus:outline-none focus:border-[#234978] transition-colors"
+              className="block w-full pl-2 pr-6 py-1 rounded-md bg-[#fdfbf7]/85 border border-[#cfc8ba] text-xs font-medium text-[#1b2a4a] hover:border-[#4a6278]/70 focus:outline-none focus:border-[#234978] transition-colors"
             />
             <Pencil className="w-3 h-3 text-[#5c768d] absolute right-2 top-2 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
           </div>

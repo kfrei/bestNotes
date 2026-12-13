@@ -14,6 +14,7 @@ import {
 import type { StudentUploadWorksheetBlock } from '../types';
 import { resolveWorksheetFontStyle } from './WorksheetTypographyPopover';
 import { playWorksheetCorrectChime } from '../worksheetAudioFeedback';
+import { AutoGrowTextarea } from './AutoGrowTextarea';
 
 export interface StudentUploadResponseState {
   text: string;
@@ -134,8 +135,7 @@ export const StudentUploadBlockView: React.FC<StudentUploadBlockViewProps> = ({
     return (
       <div className="space-y-2" style={bodyFontStyle}>
         <div className="group/ed relative">
-          <input
-            type="text"
+          <AutoGrowTextarea
             value={block.prompt}
             onChange={(e) => onUpdateBlock({ ...block, prompt: e.target.value }, false)}
             placeholder={
@@ -144,11 +144,11 @@ export const StudentUploadBlockView: React.FC<StudentUploadBlockViewProps> = ({
                 : 'Instructions for student (e.g. Upload a photo of your work)...'
             }
             style={promptStyle}
-            className={`w-full pl-2 pr-6 py-1 rounded-md bg-[#fdfbf7]/85 border border-[#cfc8ba] ${
+            className={`block w-full pl-2 pr-6 py-1 rounded-md bg-[#fdfbf7]/85 border border-[#cfc8ba] ${
               isHandFont ? 'text-[15px]' : 'text-xs'
             } hover:border-[#4a6278]/70 focus:outline-none focus:border-[#234978] transition-colors`}
           />
-          <Pencil className="w-3 h-3 text-[#5c768d] absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
+          <Pencil className="w-3 h-3 text-[#5c768d] absolute right-2 top-2 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
         </div>
 
         <div className="flex flex-wrap items-center gap-1 text-[10.5px]">
