@@ -85,12 +85,50 @@ export const StudentLivePdfHeader: React.FC<StudentLivePdfHeaderProps> = ({
             <span className="hidden xs:inline sm:inline">LIVE PDF</span>
             <span className="xs:hidden sm:hidden">LIVE</span>
           </span>
-          <h1 className="text-xs sm:text-sm font-bold text-white truncate min-w-0">
+          <h1 className="text-xs sm:text-sm font-bold text-white truncate min-w-0 max-w-[190px] sm:max-w-[280px] lg:max-w-[340px]">
             {notebook.title || 'Διαδραστικό Φύλλο'}
           </h1>
-          <span className="hidden xl:inline text-[11px] text-sky-200/85 font-medium truncate">
-            • Πειραματίσου με ελατήρια, βαρίδια, διακόπτες &amp; όργανα μέτρησης
-          </span>
+
+          {/* Teacher Preview Actions docked directly inside top bar next to title (hidden for external students) */}
+          {!isExternalStudentViewer && (
+            <div className="flex items-center gap-1 sm:gap-1.5 pl-1 sm:pl-2 ml-0.5 border-l border-white/15 shrink-0">
+              <button
+                type="button"
+                disabled={isPublishingLink}
+                onClick={onPublishAndCopyLink}
+                className="flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg bg-[#2e5b96] hover:bg-[#386bad] disabled:opacity-60 text-white text-[11px] sm:text-xs font-bold border border-white/15 shadow-2xs transition cursor-pointer shrink-0"
+                title="Δημοσίευση / Ενημέρωση Live PDF στο Cloud και αντιγραφή συνδέσμου μαθητή (?live=...)"
+              >
+                {isPublishingLink ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
+                ) : (
+                  <Link2 className="w-3.5 h-3.5 text-sky-200 shrink-0" />
+                )}
+                <span className="hidden md:inline">Αντιγραφή Link</span>
+              </button>
+
+              {isPublished && onUnpublishLivePdf && !notebook.isShowcase && (
+                <button
+                  type="button"
+                  onClick={onUnpublishLivePdf}
+                  className="flex items-center justify-center p-1 sm:px-2 sm:py-1 rounded-lg bg-rose-950/55 hover:bg-rose-900/75 border border-rose-300/25 text-rose-200 hover:text-white text-xs font-semibold transition cursor-pointer shrink-0"
+                  title="Κατάργηση του δημόσιου συνδέσμου Live PDF για αυτή τη σημείωση"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={onExitTeacherPreview}
+                className="flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg bg-[#fdfbf7]/92 hover:bg-white border border-white/80 text-[#1b2a4a] text-[11px] sm:text-xs font-bold shadow-2xs transition cursor-pointer shrink-0"
+                title="Έξοδος από την Προβολή Μαθητή και επιστροφή στα εργαλεία επεξεργασίας"
+              >
+                <Pencil className="w-3.5 h-3.5 text-[#234978] shrink-0" />
+                <span className="hidden sm:inline">Επιστροφή</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Right: Pure Student Interactive Controls (Zero Drawing/Destructive Tools!) */}
@@ -180,67 +218,6 @@ export const StudentLivePdfHeader: React.FC<StudentLivePdfHeaderProps> = ({
           </div>
         </div>
       </header>
-
-      {/* =====================================================================
-          2. FLOATING TEACHER PREVIEW CAPSULE (NEVER shown to external students!)
-         ===================================================================== */}
-      {!isExternalStudentViewer && (
-        <div
-          data-ui-panel="true"
-          style={{ zIndex: 100005 }}
-          className={`fixed left-2 sm:left-3.5 max-w-[calc(100vw-1rem)] sm:max-w-[calc(100vw-1.75rem)] overflow-x-auto ipados-liquid-glass bg-[#fdfbf7]/95 backdrop-blur-2xl border border-[#dfd8cb] rounded-xl shadow-[0_14px_34px_-10px_rgba(27,42,74,0.22)] px-2 sm:px-2.5 py-1.5 sm:py-2 flex items-center gap-1.5 whitespace-nowrap text-[#1b2a4a] ${
-            notebook.pages.some((p) => (p.worksheetBlocks?.length || 0) > 0)
-              ? 'bottom-3.5 sm:bottom-4'
-              : 'top-[50px] sm:top-[54px]'
-          }`}
-        >
-          <button
-            type="button"
-            disabled={isPublishingLink}
-            onClick={onPublishAndCopyLink}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#234978] hover:bg-[#1b2a4a] disabled:opacity-60 text-white text-xs font-bold shadow-xs transition cursor-pointer shrink-0"
-            title="Δημοσίευση / Ενημέρωση Live PDF στο Cloud και αντιγραφή συνδέσμου μαθητή (?live=...)"
-          >
-            {isPublishingLink ? (
-              <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
-            ) : (
-              <Link2 className="w-3.5 h-3.5 text-sky-200 shrink-0" />
-            )}
-            <span>Αντιγραφή Link</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onDownloadClassicPdf}
-            className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#f3efe6] hover:bg-[#e8e2d5] border border-[#dfd8cb] text-[#1b2a4a] text-xs font-semibold transition cursor-pointer shrink-0"
-            title="Λήψη κλασικού στατικού αρχείου .pdf"
-          >
-            <FileText className="w-3.5 h-3.5 text-[#234978]" />
-            <span>.pdf</span>
-          </button>
-
-          {isPublished && onUnpublishLivePdf && !notebook.isShowcase && (
-            <button
-              type="button"
-              onClick={onUnpublishLivePdf}
-              className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#fdf6f6] hover:bg-[#fae8e8] border border-[#f3d4d4] text-[#b91c1c] text-xs font-semibold transition cursor-pointer shrink-0"
-              title="Κατάργηση του δημόσιου συνδέσμου Live PDF για αυτή τη σημείωση"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={onExitTeacherPreview}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#efebe3] hover:bg-[#e2dcd0] border border-[#cfc6b4] text-[#1b2a4a] text-xs font-bold transition cursor-pointer shrink-0"
-            title="Έξοδος από την Προβολή Μαθητή και επιστροφή στα εργαλεία επεξεργασίας"
-          >
-            <Pencil className="w-3.5 h-3.5 text-[#234978]" />
-            <span>Επιστροφή</span>
-          </button>
-        </div>
-      )}
     </>
   );
 };
