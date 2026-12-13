@@ -1063,7 +1063,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
       >
         <div className="flex items-center gap-1.5 min-w-0">
           {!isStudentMode && <GripHorizontal className="w-3.5 h-3.5 text-[#5c768d] shrink-0" />}
-          <span className="px-1.5 py-0.5 rounded-[5px] text-[10px] font-bold bg-[#4a6278]/12 text-[#4a6278] border border-[#4a6278]/25 shrink-0">
+          <span className="px-1.5 py-0.5 rounded-[5px] text-[10px] font-bold bg-[#ece9e1]/88 text-[#465668] border border-[#c9c3b6] shrink-0">
             {kindTag}
           </span>
           {animFeedback === 'perfect' && (

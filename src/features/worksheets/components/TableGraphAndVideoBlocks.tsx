@@ -146,7 +146,7 @@ export const DataTableBlockView: React.FC<DataTableBlockViewProps> = ({
               {block.columns.map((colName, cIdx) => (
                 <th
                   key={`col-${cIdx}`}
-                  className="py-1 px-1.5 border border-[#b9c4ce] bg-[#4a6278]/12 font-bold text-[#1b2a4a]"
+                  className="py-1 px-1.5 border border-[#a9bac9] bg-[#dfe7ef]/90 font-bold text-[#1b2a4a]"
                 >
                   {isStudentMode ? (
                     <span>{colName}</span>
@@ -195,7 +195,7 @@ export const DataTableBlockView: React.FC<DataTableBlockViewProps> = ({
                 </th>
               ))}
               {!isStudentMode && (
-                <th className="w-6 py-1 px-1 border border-[#b9c4ce] bg-[#4a6278]/12 text-[#5c768d]" />
+                <th className="w-6 py-1 px-1 border border-[#a9bac9] bg-[#dfe7ef]/90 text-[#5c768d]" />
               )}
             </tr>
           </thead>
