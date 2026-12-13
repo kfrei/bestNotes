@@ -212,7 +212,7 @@ export const WorksheetStudentNavOverlay: React.FC<WorksheetStudentNavOverlayProp
   // --- OPTION A: Draggable Left Liquid Glass Index Panel ---
   return createPortal(
     <aside
-      aria-label={isEl ? 'Περιεχόμενα Φύλλου Εργασίας' : 'Worksheet Contents'}
+      aria-label={isEl ? 'Ενότητες Φύλλου Εργασίας' : 'Worksheet Sections'}
       onPointerDown={(e) => e.stopPropagation()}
       style={{
         position: 'fixed',
@@ -271,7 +271,7 @@ export const WorksheetStudentNavOverlay: React.FC<WorksheetStudentNavOverlayProp
           <GripVertical className="w-3.5 h-3.5 text-[#5c768d]/70 shrink-0" />
           <ListOrdered className="w-3.5 h-3.5 text-[#1b2a4a] shrink-0" />
           <span className="text-[11.5px] font-bold truncate">
-            {isEl ? 'Περιεχόμενα' : 'Contents'}
+            {isEl ? 'Ενότητες' : 'Sections'}
           </span>
         </div>
 
