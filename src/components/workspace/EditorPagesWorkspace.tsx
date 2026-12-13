@@ -23,6 +23,10 @@ import type { Notebook, NotePage } from "../../types/note";
 import { PageTextBoxesOverlay } from "./PageTextBoxesOverlay";
 import { PageAiAnimationsOverlay } from "./PageAiAnimationsOverlay";
 import { PageSelectionAndStudioOverlays } from "./PageSelectionAndStudioOverlays";
+
+const LazyPageWorksheetBlocksOverlay = React.lazy(
+  () => import("../../features/worksheets/components/PageWorksheetBlocksOverlay")
+);
 export interface EditorPagesWorkspaceCtx {
   activeNotebook: Notebook;
   activePage: NotePage;
@@ -953,6 +957,11 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
 
                     <PageTextBoxesOverlay ctx={ctx} pageObj={pageObj} pageIdx={pageIdx} isCurrentActive={isCurrentActive} pW={pW} pH={pH} />
                     <PageAiAnimationsOverlay ctx={ctx} pageObj={pageObj} pageIdx={pageIdx} isCurrentActive={isCurrentActive} pW={pW} pH={pH} />
+                    {pageObj.worksheetBlocks && pageObj.worksheetBlocks.length > 0 && (
+                      <React.Suspense fallback={null}>
+                        <LazyPageWorksheetBlocksOverlay ctx={ctx} pageObj={pageObj} pageIdx={pageIdx} isCurrentActive={isCurrentActive} pW={pW} pH={pH} />
+                      </React.Suspense>
+                    )}
 
                     {/* Layer 2.2: 2x Retina Static Canvas for Strokes & Shapes positioned in front of Text Boxes — mounted ONLY on pages that actually have Text Boxes (saves 20.13 MB VRAM/page!) */}
                     {Boolean(pageObj.texts && pageObj.texts.length > 0) && (

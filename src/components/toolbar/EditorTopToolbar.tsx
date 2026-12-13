@@ -19,6 +19,7 @@ import { TextFormatSubBar } from "./TextFormatSubBar";
 import { ShapesObjectsSubBar } from "./ShapesObjectsSubBar";
 import { LassoSelectionSubBar } from "./LassoSelectionSubBar";
 import { InfographicToolbarButton } from "./InfographicToolbarButton";
+import { WorksheetToolbarButton } from "../../features/worksheets/components/WorksheetToolbarButton";
 export interface EditorTopToolbarCtx {
   activePage: NotePage;
   selectedStrokeIds: string[];
@@ -720,6 +721,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                       <span className="w-2 h-2 rounded-full bg-[#34d399]" />
                     )}
                   </button>
+                  <WorksheetToolbarButton ctx={ctx} />
                 </>
               )}
               </div>

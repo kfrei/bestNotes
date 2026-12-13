@@ -1,0 +1,134 @@
+import React, { useEffect, useState } from 'react';
+import type { NotePage } from '../../../types/note';
+import type { WorksheetBlockObject } from '../types';
+import { getActiveCanvasLocale } from '../../../i18n/canvasLocale';
+import type { EditorPagesWorkspaceCtx } from '../../../components/workspace/EditorPagesWorkspace';
+import { WorksheetBlockCard } from './WorksheetBlockCard';
+
+export const WORKSHEET_PREVIEW_EVENT = 'eb-worksheet-preview-mode';
+
+let currentTeacherStudentPreview = false;
+
+export function setWorksheetStudentPreviewMode(enabled: boolean): void {
+  currentTeacherStudentPreview = enabled;
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(WORKSHEET_PREVIEW_EVENT, { detail: { enabled } }));
+  }
+}
+
+export function getWorksheetStudentPreviewMode(): boolean {
+  return currentTeacherStudentPreview;
+}
+
+export interface PageWorksheetBlocksOverlayProps {
+  ctx: EditorPagesWorkspaceCtx;
+  pageObj: NotePage;
+  pageIdx: number;
+  isCurrentActive: boolean;
+  pW: number;
+  pH: number;
+}
+
+export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProps> = ({
+  ctx,
+  pageObj,
+  isCurrentActive,
+  pW,
+  pH,
+}) => {
+  const blocks = pageObj.worksheetBlocks || [];
+  const [studentPreview, setStudentPreview] = useState<boolean>(() => getWorksheetStudentPreviewMode());
+
+  useEffect(() => {
+    const onToggle = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ enabled?: boolean }>).detail;
+      setStudentPreview(Boolean(detail?.enabled));
+    };
+    window.addEventListener(WORKSHEET_PREVIEW_EVENT, onToggle);
+    return () => window.removeEventListener(WORKSHEET_PREVIEW_EVENT, onToggle);
+  }, []);
+
+  if (blocks.length === 0) return null;
+
+  const locale = getActiveCanvasLocale() === 'el' ? 'el' : 'en';
+  const {
+    activeNotebook,
+    isLivePdfMode,
+    markNotebookMetaDirty,
+    setNotebooks,
+    showToast,
+    suppressNextUndoRecordRef,
+    updateActivePage,
+    userEditedInSessionRef,
+    zoomRef,
+  } = ctx;
+
+  const isStudentMode = Boolean(isLivePdfMode) || studentPreview;
+
+  const updateThisPage = (updater: (page: NotePage) => NotePage, recordUndo: boolean) => {
+    if (isCurrentActive && updateActivePage) {
+      if (recordUndo && suppressNextUndoRecordRef) suppressNextUndoRecordRef.current = false;
+      updateActivePage(updater, recordUndo);
+      return;
+    }
+    if (!activeNotebook || !setNotebooks) return;
+    userEditedInSessionRef?.current?.add(activeNotebook.id);
+    markNotebookMetaDirty?.(activeNotebook.id);
+    setNotebooks((prev: any[]) =>
+      prev.map((nb) =>
+        nb.id === activeNotebook.id
+          ? {
+              ...nb,
+              updatedAt: new Date().toISOString(),
+              pages: nb.pages.map((p: NotePage) => (p.id === pageObj.id ? updater(p) : p)),
+            }
+          : nb
+      )
+    );
+  };
+
+  const handleUpdateBlock = (next: WorksheetBlockObject, recordUndo: boolean) => {
+    updateThisPage(
+      (p) => ({
+        ...p,
+        worksheetBlocks: (p.worksheetBlocks || []).map((b) => (b.id === next.id ? next : b)),
+      }),
+      recordUndo
+    );
+  };
+
+  const handleDeleteBlock = (blockId: string) => {
+    updateThisPage(
+      (p) => ({
+        ...p,
+        worksheetBlocks: (p.worksheetBlocks || []).filter((b) => b.id !== blockId),
+      }),
+      true
+    );
+    showToast?.(
+      locale === 'el'
+        ? '🗑️ Το αντικείμενο Φύλλου Εργασίας αφαιρέθηκε (1-κλικ Undo).'
+        : '🗑️ Worksheet block removed (1-click Undo).'
+    );
+  };
+
+  return (
+    <>
+      {blocks.map((block) => (
+        <WorksheetBlockCard
+          key={block.id}
+          block={block}
+          pW={pW}
+          pH={pH}
+          locale={locale}
+          isStudentMode={isStudentMode}
+          zoomRef={zoomRef}
+          onUpdateBlock={handleUpdateBlock}
+          onDeleteBlock={handleDeleteBlock}
+        />
+      ))}
+    </>
+  );
+};
+
+export default PageWorksheetBlocksOverlay;

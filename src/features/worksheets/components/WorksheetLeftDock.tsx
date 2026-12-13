@@ -1,0 +1,275 @@
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  CheckSquare,
+  ClipboardList,
+  LineChart,
+  ListChecks,
+  Share2,
+  Type,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
+import {
+  createDefaultClozeBlock,
+  createDefaultMultipleChoiceBlock,
+  createDefaultTableGraphBlock,
+  createDefaultTrueFalseBlock,
+  type WorksheetBlockKind,
+  type WorksheetBlockObject,
+} from '../types';
+import { isWorksheetSoundMuted, setWorksheetSoundMuted } from '../worksheetAudioFeedback';
+import {
+  getWorksheetStudentPreviewMode,
+  setWorksheetStudentPreviewMode,
+} from './PageWorksheetBlocksOverlay';
+import { getActiveCanvasLocale } from '../../../i18n/canvasLocale';
+import { getPageLogicalHeight, getPageLogicalWidth } from '../../../types/note';
+import type { EditorTopToolbarCtx } from '../../../components/toolbar/EditorTopToolbar';
+
+export interface WorksheetLeftDockProps {
+  ctx: EditorTopToolbarCtx;
+  onClose: () => void;
+}
+
+export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClose }) => {
+  const {
+    activeLayerId,
+    activePage,
+    getNextPageZOrder,
+    showToast,
+    suppressNextUndoRecordRef,
+    updateActivePage,
+  } = ctx;
+
+  const locale = getActiveCanvasLocale() === 'el' ? 'el' : 'en';
+  const isEl = locale === 'el';
+
+  const [studentPreview, setStudentPreview] = useState<boolean>(() => getWorksheetStudentPreviewMode());
+  const [muted, setMuted] = useState<boolean>(() => isWorksheetSoundMuted());
+
+  // Reset student preview back to teacher edit mode when closing the dock
+  useEffect(() => {
+    return () => {
+      setWorksheetStudentPreviewMode(false);
+    };
+  }, []);
+
+  const handleTogglePreview = (nextStudent: boolean) => {
+    setStudentPreview(nextStudent);
+    setWorksheetStudentPreviewMode(nextStudent);
+  };
+
+  const handleToggleMute = () => {
+    const next = !muted;
+    setMuted(next);
+    setWorksheetSoundMuted(next);
+  };
+
+  const handleInsertBlock = (kind: WorksheetBlockKind) => {
+    if (!activePage || !updateActivePage) return;
+    // Switch back to Teacher mode if user inserts a new block while previewing Student mode
+    if (studentPreview) {
+      handleTogglePreview(false);
+    }
+
+    const pW = getPageLogicalWidth(activePage);
+    const pH = getPageLogicalHeight(activePage);
+    const existing = activePage.worksheetBlocks || [];
+    const offset = (existing.length % 4) * 36;
+    const x = Math.round(Math.max(36, Math.min(pW - 580, (pW - 560) / 2)));
+    const y = Math.round(Math.max(96, Math.min(pH - 260, 140 + existing.length * 165 + (offset % 40))));
+    const layerId = activeLayerId || activePage.layers?.[0]?.id || 'layer-1';
+    const zOrder = getNextPageZOrder ? getNextPageZOrder(activePage) : 130;
+
+    let newBlock: WorksheetBlockObject;
+    if (kind === 'table-graph') {
+      newBlock = createDefaultTableGraphBlock(locale, x, y, layerId, zOrder);
+    } else if (kind === 'multiple-choice') {
+      newBlock = createDefaultMultipleChoiceBlock(locale, x, y, layerId, zOrder);
+    } else if (kind === 'true-false') {
+      newBlock = createDefaultTrueFalseBlock(locale, x, y, layerId, zOrder);
+    } else {
+      newBlock = createDefaultClozeBlock(locale, x, y, layerId, zOrder);
+    }
+
+    if (suppressNextUndoRecordRef) suppressNextUndoRecordRef.current = false;
+    updateActivePage(
+      (page) => ({
+        ...page,
+        worksheetBlocks: [...(page.worksheetBlocks || []), newBlock],
+      }),
+      true
+    );
+    showToast?.(
+      isEl
+        ? '✓ Προστέθηκε αντικείμενο Φύλλου Εργασίας! (1-κλικ Undo)'
+        : '✓ Worksheet block added! (1-click Undo)'
+    );
+  };
+
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
+    <aside
+      style={{
+        background:
+          'linear-gradient(180deg, rgba(247, 245, 240, 0.56) 0%, rgba(238, 242, 246, 0.44) 100%)',
+      }}
+      className="fixed left-3 top-[104px] z-[112] w-[212px] rounded-2xl p-2.5 backdrop-blur-2xl backdrop-saturate-[190%] border border-white/85 shadow-[0_14px_38px_-12px_rgba(27,42,74,0.22),inset_0_1px_0_rgba(255,255,255,0.95)] text-[#1b2a4a] flex flex-col gap-2.5 select-none"
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between gap-1.5 px-1">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <ClipboardList className="w-4 h-4 text-[#4a6278] shrink-0" />
+          <span className="text-xs font-bold truncate">
+            {isEl ? 'Φύλλο Εργασίας' : 'Worksheet'}
+          </span>
+          <span className="px-1.5 py-0.5 rounded-[5px] text-[9px] font-bold bg-[#4a6278]/12 text-[#4a6278] border border-[#4a6278]/25 shrink-0">
+            BETA
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="p-1 rounded-lg hover:bg-white/75 text-[#5c768d] hover:text-[#1b2a4a] transition cursor-pointer"
+          title={isEl ? 'Κλείσιμο' : 'Close'}
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      {/* Mode Switcher: Teacher Edit vs Student Fill Preview */}
+      <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[#e6e1d7]/75 border border-[#d8d1c4]">
+        <button
+          type="button"
+          onClick={() => handleTogglePreview(false)}
+          className={`py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${
+            !studentPreview
+              ? 'bg-[#1b2a4a] text-white shadow-xs'
+              : 'text-[#4a6278] hover:text-[#1b2a4a]'
+          }`}
+        >
+          {isEl ? 'Καθηγητής' : 'Teacher'}
+        </button>
+        <button
+          type="button"
+          onClick={() => handleTogglePreview(true)}
+          className={`py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${
+            studentPreview
+              ? 'bg-[#1b2a4a] text-white shadow-xs'
+              : 'text-[#4a6278] hover:text-[#1b2a4a]'
+          }`}
+        >
+          {isEl ? 'Μαθητής' : 'Student'}
+        </button>
+      </div>
+
+      {/* Insert Interactive Blocks */}
+      <div className="space-y-1.5">
+        <div className="text-[10px] font-bold tracking-wider text-[#5c768d] px-1">
+          {isEl ? 'ΕΙΣΑΓΩΓΗ ΣΤΗ ΣΕΛΙΔΑ' : 'INSERT ON PAGE'}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => handleInsertBlock('table-graph')}
+          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg bg-[#fdfbf7]/80 hover:bg-white border border-[#dfd8cb] shadow-[0_2px_8px_-4px_rgba(27,42,74,0.12),inset_0_1px_0_rgba(255,255,255,0.94)] text-left transition cursor-pointer"
+        >
+          <LineChart className="w-4 h-4 text-[#1b2a4a] shrink-0" />
+          <div className="min-w-0">
+            <div className="text-[11.5px] font-bold leading-tight text-[#1b2a4a] truncate">
+              {isEl ? 'Πίνακας & Διάγραμμα' : 'Table & Graph'}
+            </div>
+            <div className="text-[10px] text-[#5c768d] leading-tight truncate">
+              {isEl ? 'Συνδεδεμένες τιμές / Drag' : 'Linked values / Drag'}
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleInsertBlock('multiple-choice')}
+          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg bg-[#fdfbf7]/80 hover:bg-white border border-[#dfd8cb] shadow-[0_2px_8px_-4px_rgba(27,42,74,0.12),inset_0_1px_0_rgba(255,255,255,0.94)] text-left transition cursor-pointer"
+        >
+          <ListChecks className="w-4 h-4 text-[#1b2a4a] shrink-0" />
+          <div className="min-w-0">
+            <div className="text-[11.5px] font-bold leading-tight text-[#1b2a4a] truncate">
+              {isEl ? 'Πολλαπλής Επιλογής' : 'Multiple Choice'}
+            </div>
+            <div className="text-[10px] text-[#5c768d] leading-tight truncate">
+              {isEl ? 'Αυτόματη βαθμολόγηση' : 'Auto-graded choices'}
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleInsertBlock('true-false')}
+          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg bg-[#fdfbf7]/80 hover:bg-white border border-[#dfd8cb] shadow-[0_2px_8px_-4px_rgba(27,42,74,0.12),inset_0_1px_0_rgba(255,255,255,0.94)] text-left transition cursor-pointer"
+        >
+          <CheckSquare className="w-4 h-4 text-[#1b2a4a] shrink-0" />
+          <div className="min-w-0">
+            <div className="text-[11.5px] font-bold leading-tight text-[#1b2a4a] truncate">
+              {isEl ? 'Σωστό / Λάθος' : 'True / False'}
+            </div>
+            <div className="text-[10px] text-[#5c768d] leading-tight truncate">
+              {isEl ? 'Έλεγχος δήλωσης' : 'Quick statement check'}
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleInsertBlock('cloze-drag')}
+          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg bg-[#fdfbf7]/80 hover:bg-white border border-[#dfd8cb] shadow-[0_2px_8px_-4px_rgba(27,42,74,0.12),inset_0_1px_0_rgba(255,255,255,0.94)] text-left transition cursor-pointer"
+        >
+          <Type className="w-4 h-4 text-[#1b2a4a] shrink-0" />
+          <div className="min-w-0">
+            <div className="text-[11.5px] font-bold leading-tight text-[#1b2a4a] truncate">
+              {isEl ? 'Συμπλήρωση Κενού' : 'Fill in the Blanks'}
+            </div>
+            <div className="text-[10px] text-[#5c768d] leading-tight truncate">
+              {isEl ? 'Drag & Drop λέξεων' : 'Drag & Drop words'}
+            </div>
+          </div>
+        </button>
+      </div>
+
+      {/* Footer: Sound Toggle & Live PDF Student Share */}
+      <div className="pt-2 border-t border-[#dfd8cb]/80 flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={handleToggleMute}
+          className="p-1.5 rounded-lg bg-[#fdfbf7]/80 hover:bg-white border border-[#dfd8cb] text-[#4a6278] transition cursor-pointer shrink-0"
+          title={
+            muted
+              ? isEl ? 'Ενεργοποίηση ήχων ελέγχου' : 'Unmute feedback sounds'
+              : isEl ? 'Σίγαση ήχων ελέγχου' : 'Mute feedback sounds'
+          }
+        >
+          {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            showToast?.(
+              isEl
+                ? '📤 Μοιράσου το σημειωματάριο ως Live PDF — οι μαθητές βλέπουν αυτόματα τα διαδραστικά blocks!'
+                : '📤 Share the notebook as Live PDF — students automatically see the interactive blocks!'
+            );
+          }}
+          className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-[#4a6278] hover:bg-[#3b5064] text-white text-[11px] font-bold transition cursor-pointer shadow-xs"
+        >
+          <Share2 className="w-3.5 h-3.5" />
+          <span className="truncate">{isEl ? 'Διανομή (Live PDF)' : 'Share (Live PDF)'}</span>
+        </button>
+      </div>
+    </aside>,
+    document.body
+  );
+};
+
+export default WorksheetLeftDock;

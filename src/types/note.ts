@@ -2,6 +2,8 @@ import type { HeatSimConfig, HeatObject } from '../simulations/modules/heat/type
 import type { GravityGraphsConfig, GravityGraphOriginMode } from '../simulations/modules/gravity/types';
 export type { HeatSimConfig, HeatObject, GravityGraphsConfig, GravityGraphOriginMode };
 
+import type { WorksheetBlockObject } from '../features/worksheets/types';
+
 export type ToolType =
   | 'pen'
   | 'pencil'
@@ -488,6 +490,7 @@ export interface NotePage {
   images: ImageObject[];
   tapes: TapeObject[];
   aiAnimations?: AiAnimationObject[];
+  worksheetBlocks?: WorksheetBlockObject[];
   circuitSims?: CircuitSimConfig[];
   activeCircuitSimId?: string;
   springSims?: SpringSimConfig[];

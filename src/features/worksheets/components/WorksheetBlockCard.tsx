@@ -1,0 +1,1013 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, GripHorizontal, Lock, Plus, RotateCcw, Sparkles, Trash2, Unlock } from 'lucide-react';
+import {
+  parseClozeTemplate,
+  type ClozeDragWorksheetBlock,
+  type MultipleChoiceWorksheetBlock,
+  type TableGraphWorksheetBlock,
+  type TrueFalseWorksheetBlock,
+  type WorksheetBlockObject,
+} from '../types';
+import {
+  playWorksheetCorrectChime,
+  playWorksheetPerfectFanfare,
+  playWorksheetWrongTone,
+} from '../worksheetAudioFeedback';
+
+export interface WorksheetBlockCardProps {
+  block: WorksheetBlockObject;
+  pW: number;
+  pH: number;
+  locale: 'el' | 'en';
+  isStudentMode: boolean;
+  zoomRef: React.MutableRefObject<number>;
+  onUpdateBlock: (next: WorksheetBlockObject, recordUndo: boolean) => void;
+  onDeleteBlock: (blockId: string) => void;
+}
+
+export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
+  block,
+  pW,
+  pH,
+  locale,
+  isStudentMode,
+  zoomRef,
+  onUpdateBlock,
+  onDeleteBlock,
+}) => {
+  const isEl = locale === 'el';
+  const [liveBox, setLiveBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [checked, setChecked] = useState(false);
+  const [animFeedback, setAnimFeedback] = useState<'none' | 'perfect' | 'wrong'>('none');
+  const [scoreSummary, setScoreSummary] = useState<{ ok: number; total: number } | null>(null);
+
+  // Student answers state per block kind
+  const [tableUserY, setTableUserY] = useState<Record<string, string>>({});
+  const [studentExtraRows, setStudentExtraRows] = useState<Array<{ id: string; x: string; y: string }>>([]);
+  const [draggedPts, setDraggedPts] = useState<Record<string, { px: number; py: number }>>({});
+  const [draggingRowId, setDraggingRowId] = useState<string | null>(null);
+
+  const [selectedMcId, setSelectedMcId] = useState<string | null>(null);
+  const [selectedTf, setSelectedTf] = useState<boolean | null>(null);
+
+  const [clozeAnswers, setClozeAnswers] = useState<Record<number, string>>({});
+  const [selectedClozeWord, setSelectedClozeWord] = useState<string | null>(null);
+
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const dragRef = useRef<{
+    mode: 'drag' | 'resize';
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+    origW: number;
+    origH: number;
+  } | null>(null);
+
+  // Reset student check state when toggling Teacher <-> Student mode
+  useEffect(() => {
+    setChecked(false);
+    setScoreSummary(null);
+    setAnimFeedback('none');
+  }, [isStudentMode]);
+
+  // Pointer drag / resize in logical page coordinates
+  useEffect(() => {
+    const onMove = (ev: PointerEvent) => {
+      const st = dragRef.current;
+      if (!st) return;
+      const z = Math.max(0.25, zoomRef?.current || 1);
+      const dx = (ev.clientX - st.startX) / z;
+      const dy = (ev.clientY - st.startY) / z;
+      if (st.mode === 'drag') {
+        const nx = Math.round(Math.max(8, Math.min(pW - st.origW - 8, st.origX + dx)));
+        const ny = Math.round(Math.max(8, Math.min(pH - st.origH - 8, st.origY + dy)));
+        setLiveBox({ x: nx, y: ny, w: st.origW, h: st.origH });
+      } else {
+        const nw = Math.round(Math.max(320, Math.min(pW - st.origX - 8, st.origW + dx)));
+        const nh = Math.round(Math.max(120, Math.min(pH - st.origY - 8, st.origH + dy)));
+        setLiveBox({ x: st.origX, y: st.origY, w: nw, h: nh });
+      }
+    };
+    const onUp = () => {
+      const st = dragRef.current;
+      if (!st) return;
+      dragRef.current = null;
+      setLiveBox((cur) => {
+        if (cur) {
+          onUpdateBlock({ ...block, x: cur.x, y: cur.y, width: cur.w, height: cur.h }, false);
+        }
+        return null;
+      });
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+  }, [block, onUpdateBlock, pH, pW, zoomRef]);
+
+  const triggerFeedbackAudioAndAnim = (ok: number, total: number) => {
+    setScoreSummary({ ok, total });
+    setChecked(true);
+    if (total > 0 && ok === total) {
+      playWorksheetPerfectFanfare();
+      setAnimFeedback('perfect');
+    } else if (ok > 0) {
+      playWorksheetCorrectChime();
+      setAnimFeedback('none');
+    } else {
+      playWorksheetWrongTone();
+      setAnimFeedback('wrong');
+    }
+    window.setTimeout(() => setAnimFeedback('none'), 900);
+  };
+
+  const handleResetStudent = () => {
+    setChecked(false);
+    setScoreSummary(null);
+    setAnimFeedback('none');
+    setTableUserY({});
+    setStudentExtraRows([]);
+    setDraggedPts({});
+    setSelectedMcId(null);
+    setSelectedTf(null);
+    setClozeAnswers({});
+    setSelectedClozeWord(null);
+  };
+
+  const handleCheck = () => {
+    if (block.kind === 'multiple-choice') {
+      const ok = selectedMcId === block.correctOptionId ? 1 : 0;
+      triggerFeedbackAudioAndAnim(ok, 1);
+      return;
+    }
+    if (block.kind === 'true-false') {
+      const ok = selectedTf === block.correctAnswer ? 1 : 0;
+      triggerFeedbackAudioAndAnim(ok, 1);
+      return;
+    }
+    if (block.kind === 'cloze-drag') {
+      const tokens = parseClozeTemplate(block.template);
+      const blanks = tokens.filter((t): t is { type: 'blank'; index: number; expected: string } => t.type === 'blank');
+      let ok = 0;
+      blanks.forEach((b) => {
+        if ((clozeAnswers[b.index] || '').trim() === b.expected) ok++;
+      });
+      triggerFeedbackAudioAndAnim(ok, blanks.length);
+      return;
+    }
+    if (block.kind === 'table-graph') {
+      const editableRows = block.rows.filter((r) => !r.locked);
+      const tol = Math.max(0.01, (block.tolerancePct || 5) / 100);
+      let ok = 0;
+      if (block.graphMode === 'student-drag') {
+        editableRows.forEach((r) => {
+          const pt = draggedPts[r.id] || { px: r.x, py: Math.round(block.yMax * 0.25) };
+          const xOk = Math.abs(pt.px - r.x) <= Math.max(0.25, block.xMax * tol);
+          const yOk = Math.abs(pt.py - r.yExpected) <= Math.max(1, block.yMax * tol);
+          if (xOk && yOk) ok++;
+        });
+      } else {
+        editableRows.forEach((r) => {
+          const raw = tableUserY[r.id];
+          if (raw === undefined || raw === '') return;
+          const val = Number(raw);
+          const allowed = Math.max(0.5, Math.abs(r.yExpected) * tol);
+          if (!Number.isNaN(val) && Math.abs(val - r.yExpected) <= allowed) ok++;
+        });
+      }
+      triggerFeedbackAudioAndAnim(ok, editableRows.length);
+    }
+  };
+
+  // --- Cloze word bank memo ---
+  const clozeData = useMemo(() => {
+    if (block.kind !== 'cloze-drag') return null;
+    const tokens = parseClozeTemplate(block.template);
+    const expectedWords = tokens
+      .filter((t): t is { type: 'blank'; index: number; expected: string } => t.type === 'blank')
+      .map((b) => b.expected);
+    const allWords = Array.from(new Set([...expectedWords, ...(block.distractors || []).filter(Boolean)]));
+    // Deterministic shuffle based on block id so it doesn't jump on re-render
+    const seed = block.id.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+    const shuffled = [...allWords].sort((a, b) => {
+      const ha = (a.charCodeAt(0) * 31 + seed) % 97;
+      const hb = (b.charCodeAt(0) * 31 + seed) % 97;
+      return ha - hb;
+    });
+    return { tokens, shuffled };
+  }, [block]);
+
+  const boxX = liveBox ? liveBox.x : block.x;
+  const boxY = liveBox ? liveBox.y : block.y;
+  const boxW = liveBox ? liveBox.w : block.width;
+
+  const kindTag =
+    block.kind === 'table-graph'
+      ? isEl ? 'ΠΙΝΑΚΑΣ & ΔΙΑΓΡΑΜΜΑ' : 'TABLE & GRAPH'
+      : block.kind === 'multiple-choice'
+      ? isEl ? 'ΠΟΛΛΑΠΛΗΣ ΕΠΙΛΟΓΗΣ' : 'MULTIPLE CHOICE'
+      : block.kind === 'true-false'
+      ? isEl ? 'ΣΩΣΤΟ / ΛΑΘΟΣ' : 'TRUE / FALSE'
+      : isEl ? 'ΣΥΜΠΛΗΡΩΣΗ ΚΕΝΟΥ' : 'FILL IN THE BLANKS';
+
+  // --- TABLE & GRAPH RENDERER ---
+  const renderTableGraph = (b: TableGraphWorksheetBlock) => {
+    const ox = 34, oy = 132, gw = 204, gh = 110;
+    const xMax = Math.max(1, b.xMax || 4);
+    const yMax = Math.max(1, b.yMax || 40);
+    const sx = (x: number) => ox + (Math.max(0, Math.min(xMax * 1.05, x)) / (xMax * 1.05)) * gw;
+    const sy = (y: number) => oy - (Math.max(0, Math.min(yMax * 1.05, y)) / (yMax * 1.05)) * gh;
+    const snapStepX = xMax <= 6 ? 0.5 : 1;
+    const snapStepY = yMax <= 10 ? 1 : yMax <= 50 ? 5 : 10;
+    const invX = (px: number) =>
+      Math.max(0, Math.min(xMax, Math.round((((px - ox) / gw) * (xMax * 1.05)) / snapStepX) * snapStepX));
+    const invY = (py: number) =>
+      Math.max(0, Math.min(yMax, Math.round((((oy - py) / gh) * (yMax * 1.05)) / snapStepY) * snapStepY));
+
+    const tol = Math.max(0.01, (b.tolerancePct || 5) / 100);
+
+    const plotPoints: Array<{
+      id: string;
+      px: number;
+      py: number;
+      fixed: boolean;
+      isOk?: boolean;
+      isBad?: boolean;
+    }> = [];
+
+    b.rows.forEach((r) => {
+      if (!isStudentMode) {
+        plotPoints.push({ id: r.id, px: r.x, py: r.yExpected, fixed: true });
+      } else if (b.graphMode === 'student-drag') {
+        const cur = r.locked
+          ? { px: r.x, py: r.yExpected }
+          : draggedPts[r.id] || { px: r.x, py: Math.round(yMax * 0.25) };
+        const xOk = Math.abs(cur.px - r.x) <= Math.max(0.25, xMax * tol);
+        const yOk = Math.abs(cur.py - r.yExpected) <= Math.max(1, yMax * tol);
+        plotPoints.push({
+          id: r.id,
+          px: cur.px,
+          py: cur.py,
+          fixed: Boolean(r.locked),
+          isOk: checked && !r.locked && xOk && yOk,
+          isBad: checked && !r.locked && !(xOk && yOk),
+        });
+      } else {
+        const val = r.locked ? r.yExpected : tableUserY[r.id] !== undefined && tableUserY[r.id] !== '' ? Number(tableUserY[r.id]) : null;
+        if (val !== null && !Number.isNaN(val)) {
+          const allowed = Math.max(0.5, Math.abs(r.yExpected) * tol);
+          const ok = Math.abs(val - r.yExpected) <= allowed;
+          plotPoints.push({
+            id: r.id,
+            px: r.x,
+            py: val,
+            fixed: Boolean(r.locked),
+            isOk: checked && !r.locked && ok,
+            isBad: checked && !r.locked && !ok,
+          });
+        }
+      }
+    });
+
+    if (isStudentMode) {
+      studentExtraRows.forEach((er) => {
+        const ex = Number(er.x), ey = Number(er.y);
+        if (er.x !== '' && er.y !== '' && !Number.isNaN(ex) && !Number.isNaN(ey)) {
+          plotPoints.push({ id: er.id, px: ex, py: ey, fixed: false });
+        }
+      });
+    }
+
+    const sortedPts = [...plotPoints].sort((a, c) => a.px - c.px);
+    const pathD =
+      sortedPts.length >= 2
+        ? sortedPts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${sx(p.px).toFixed(1)} ${sy(p.py).toFixed(1)}`).join(' ')
+        : '';
+
+    const xTicks = [1, 2, 3, 4].map((i) => Math.round((xMax / 4) * i * 10) / 10);
+    const yTicks = [1, 2, 3, 4].map((i) => Math.round((yMax / 4) * i * 10) / 10);
+
+    return (
+      <div className="space-y-2">
+        {!isStudentMode ? (
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <input
+              type="text"
+              value={b.title}
+              onChange={(e) => onUpdateBlock({ ...b, title: e.target.value }, false)}
+              className="flex-1 min-w-[140px] px-2 py-0.5 rounded-md bg-[#fdfbf7]/80 border border-[#cfc8ba] text-xs font-bold text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
+            />
+            <button
+              type="button"
+              onClick={() =>
+                onUpdateBlock(
+                  { ...b, graphMode: b.graphMode === 'student-drag' ? 'auto-plot' : 'student-drag' },
+                  true
+                )
+              }
+              className="px-2 py-0.5 rounded-md bg-[#fdfbf7]/85 border border-[#b9c4ce] text-[#4a6278] font-bold hover:bg-white cursor-pointer"
+            >
+              {b.graphMode === 'student-drag'
+                ? isEl ? 'Λειτουργία: Drag Σημείων' : 'Mode: Drag Points'
+                : isEl ? 'Λειτουργία: Αυτόματο Διάγραμμα' : 'Mode: Auto-Plot'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const last = b.rows[b.rows.length - 1];
+                const nx = last ? last.x + 1 : 1;
+                const ny = last ? last.yExpected + 10 : 10;
+                onUpdateBlock(
+                  {
+                    ...b,
+                    xMax: Math.max(b.xMax, nx),
+                    yMax: Math.max(b.yMax, ny),
+                    rows: [...b.rows, { id: `r-${Date.now().toString(36)}`, x: nx, yExpected: ny, locked: false }],
+                  },
+                  true
+                );
+              }}
+              className="flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-[#fdfbf7]/85 border border-[#b9c4ce] text-[#1b2a4a] font-bold hover:bg-white cursor-pointer"
+            >
+              <Plus className="w-3 h-3" />
+              <span>{isEl ? 'Γραμμή' : 'Row'}</span>
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold text-[#1b2a4a]">{b.title}</span>
+            {b.allowStudentAddRow && (
+              <button
+                type="button"
+                onClick={() =>
+                  setStudentExtraRows((prev) => [
+                    ...prev,
+                    { id: `ex-${Date.now().toString(36)}`, x: '', y: '' },
+                  ])
+                }
+                className="flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-[#fdfbf7]/85 border border-[#b9c4ce] text-[11px] font-bold text-[#4a6278] hover:bg-white cursor-pointer"
+              >
+                <Plus className="w-3 h-3" />
+                <span>{isEl ? 'Νέα τιμή' : 'New value'}</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+          {/* Transparent-friendly Table (only cells have subtle warm glass) */}
+          <table className="w-full text-xs border-collapse">
+            <thead>
+              <tr>
+                <th className="py-1 px-1.5 border border-[#b9c4ce] bg-[#4a6278]/12 font-bold text-[#1b2a4a]">
+                  {isStudentMode ? (
+                    b.xLabel
+                  ) : (
+                    <input
+                      value={b.xLabel}
+                      onChange={(e) => onUpdateBlock({ ...b, xLabel: e.target.value }, false)}
+                      className="w-16 text-center bg-transparent font-bold focus:outline-none"
+                    />
+                  )}
+                </th>
+                <th className="py-1 px-1.5 border border-[#b9c4ce] bg-[#4a6278]/12 font-bold text-[#1b2a4a]">
+                  {isStudentMode ? (
+                    b.yLabel
+                  ) : (
+                    <input
+                      value={b.yLabel}
+                      onChange={(e) => onUpdateBlock({ ...b, yLabel: e.target.value }, false)}
+                      className="w-16 text-center bg-transparent font-bold focus:outline-none"
+                    />
+                  )}
+                </th>
+                {(!isStudentMode || b.graphMode === 'student-drag') && (
+                  <th className="py-1 px-1 border border-[#b9c4ce] bg-[#4a6278]/12 font-bold text-[#4a6278] text-[10.5px]">
+                    {!isStudentMode ? (isEl ? 'Κλειδ.' : 'Lock') : isEl ? 'Σημείο' : 'Point'}
+                  </th>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {b.rows.map((r) => {
+                const pt = plotPoints.find((p) => p.id === r.id);
+                const isOk = Boolean(pt?.isOk);
+                const isBad = Boolean(pt?.isBad);
+                return (
+                  <tr key={r.id}>
+                    <td className="py-1 px-1.5 text-center border border-[#cfc8ba] bg-[#fdfbf7]/60 font-semibold">
+                      {!isStudentMode ? (
+                        <input
+                          type="number"
+                          value={r.x}
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            onUpdateBlock(
+                              {
+                                ...b,
+                                xMax: Math.max(b.xMax, val || 1),
+                                rows: b.rows.map((row) => (row.id === r.id ? { ...row, x: val } : row)),
+                              },
+                              false
+                            );
+                          }}
+                          className="w-12 text-center bg-white/75 rounded border border-[#cfc8ba] text-xs font-semibold"
+                        />
+                      ) : (
+                        r.x
+                      )}
+                    </td>
+                    <td className="py-1 px-1.5 text-center border border-[#cfc8ba] bg-[#fdfbf7]/55">
+                      {!isStudentMode ? (
+                        <input
+                          type="number"
+                          value={r.yExpected}
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            onUpdateBlock(
+                              {
+                                ...b,
+                                yMax: Math.max(b.yMax, val || 10),
+                                rows: b.rows.map((row) => (row.id === r.id ? { ...row, yExpected: val } : row)),
+                              },
+                              false
+                            );
+                          }}
+                          className="w-14 text-center bg-white/75 rounded border border-[#cfc8ba] text-xs font-semibold"
+                        />
+                      ) : r.locked || b.graphMode === 'student-drag' ? (
+                        <span className="font-semibold text-[#1b2a4a]">{r.yExpected}</span>
+                      ) : (
+                        <input
+                          type="number"
+                          placeholder="?"
+                          value={tableUserY[r.id] ?? ''}
+                          onChange={(e) => {
+                            setTableUserY((prev) => ({ ...prev, [r.id]: e.target.value }));
+                            setChecked(false);
+                          }}
+                          className={`w-14 text-center py-0.5 px-1 rounded-md border text-xs font-bold focus:outline-none ${
+                            isOk
+                              ? 'bg-[#e8f5ee] border-[#236b47] text-[#236b47]'
+                              : isBad
+                              ? 'bg-[#f8ecee] border-[#7f1d2d] text-[#7f1d2d]'
+                              : 'bg-white/85 border-[#4a6278]/45 text-[#1b2a4a]'
+                          }`}
+                        />
+                      )}
+                    </td>
+                    {!isStudentMode ? (
+                      <td className="py-1 px-1 text-center border border-[#cfc8ba] bg-[#fdfbf7]/55">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateBlock(
+                              {
+                                ...b,
+                                rows: b.rows.map((row) =>
+                                  row.id === r.id ? { ...row, locked: !row.locked } : row
+                                ),
+                              },
+                              true
+                            )
+                          }
+                          className="p-0.5 rounded hover:bg-[#e6e1d7] text-[#4a6278] cursor-pointer"
+                          title={r.locked ? (isEl ? 'Κλειδωμένη (βοηθητική) τιμή' : 'Locked hint') : isEl ? 'Προς συμπλήρωση' : 'Student fills'}
+                        >
+                          {r.locked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5 opacity-60" />}
+                        </button>
+                      </td>
+                    ) : b.graphMode === 'student-drag' ? (
+                      <td
+                        className={`py-1 px-1 text-center text-[11px] font-bold border border-[#cfc8ba] ${
+                          isOk
+                            ? 'bg-[#e8f5ee] text-[#236b47]'
+                            : isBad
+                            ? 'bg-[#f8ecee] text-[#7f1d2d]'
+                            : 'bg-[#fdfbf7]/55 text-[#4a6278]'
+                        }`}
+                      >
+                        ({pt?.px ?? r.x}, {pt?.py ?? '?'})
+                      </td>
+                    ) : null}
+                  </tr>
+                );
+              })}
+
+              {isStudentMode &&
+                studentExtraRows.map((er) => (
+                  <tr key={er.id}>
+                    <td className="py-1 px-1 text-center border border-[#cfc8ba] bg-[#fdfbf7]/60">
+                      <input
+                        type="number"
+                        placeholder="x"
+                        value={er.x}
+                        onChange={(e) =>
+                          setStudentExtraRows((prev) =>
+                            prev.map((row) => (row.id === er.id ? { ...row, x: e.target.value } : row))
+                          )
+                        }
+                        className="w-12 text-center bg-white/85 rounded border border-[#b9c4ce] text-xs font-semibold"
+                      />
+                    </td>
+                    <td className="py-1 px-1 text-center border border-[#cfc8ba] bg-[#fdfbf7]/60">
+                      <input
+                        type="number"
+                        placeholder="y"
+                        value={er.y}
+                        onChange={(e) =>
+                          setStudentExtraRows((prev) =>
+                            prev.map((row) => (row.id === er.id ? { ...row, y: e.target.value } : row))
+                          )
+                        }
+                        className="w-14 text-center bg-white/85 rounded border border-[#b9c4ce] text-xs font-semibold"
+                      />
+                    </td>
+                    {b.graphMode === 'student-drag' && (
+                      <td className="py-1 px-1 text-center text-[10px] text-[#5c768d] border border-[#cfc8ba] bg-[#fdfbf7]/55">
+                        +
+                      </td>
+                    )}
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+
+          {/* Transparent Interactive SVG Graph directly over grid paper */}
+          <svg
+            ref={svgRef}
+            viewBox="0 0 260 154"
+            className="w-full h-[148px] block select-none touch-none bg-transparent"
+            onPointerMove={(e) => {
+              if (!draggingRowId || !svgRef.current) return;
+              const rect = svgRef.current.getBoundingClientRect();
+              const vx = ((e.clientX - rect.left) / rect.width) * 260;
+              const vy = ((e.clientY - rect.top) / rect.height) * 154;
+              setDraggedPts((prev) => ({ ...prev, [draggingRowId]: { px: invX(vx), py: invY(vy) } }));
+              setChecked(false);
+            }}
+            onPointerUp={() => setDraggingRowId(null)}
+            onPointerCancel={() => setDraggingRowId(null)}
+          >
+            <line x1={ox} y1={oy} x2={ox + gw + 10} y2={oy} stroke="#4a6278" strokeWidth="1.6" />
+            <line x1={ox} y1={oy} x2={ox} y2={oy - gh - 10} stroke="#4a6278" strokeWidth="1.6" />
+            <text x={ox + gw + 2} y={oy + 14} fontSize="10" fontWeight="700" fill="#4a6278">
+              {b.xLabel}
+            </text>
+            <text x={ox - 26} y={oy - gh - 4} fontSize="10" fontWeight="700" fill="#4a6278">
+              {b.yLabel}
+            </text>
+            {xTicks.map((gx) => (
+              <g key={`gx-${gx}`}>
+                <line x1={sx(gx)} y1={oy} x2={sx(gx)} y2={oy - gh} stroke="#b9c4ce" strokeOpacity="0.55" strokeDasharray="3 3" />
+                <text x={sx(gx) - 4} y={oy + 13} fontSize="9.5" fill="#5c768d">
+                  {gx}
+                </text>
+              </g>
+            ))}
+            {yTicks.map((gy) => (
+              <g key={`gy-${gy}`}>
+                <line x1={ox} y1={sy(gy)} x2={ox + gw} y2={sy(gy)} stroke="#b9c4ce" strokeOpacity="0.55" strokeDasharray="3 3" />
+                <text x={ox - 24} y={sy(gy) + 3.5} fontSize="9.5" fill="#5c768d">
+                  {gy}
+                </text>
+              </g>
+            ))}
+            {pathD && <path d={pathD} fill="none" stroke="#234978" strokeWidth="2.1" strokeOpacity="0.78" />}
+            {plotPoints.map((p) => {
+              const canDrag = isStudentMode && b.graphMode === 'student-drag' && !p.fixed;
+              const fill = p.isOk ? '#236b47' : p.isBad ? '#7f1d2d' : p.fixed ? '#4a6278' : '#234978';
+              return (
+                <g
+                  key={p.id}
+                  style={{ cursor: canDrag ? 'grab' : 'default' }}
+                  onPointerDown={(e) => {
+                    if (!canDrag) return;
+                    e.stopPropagation();
+                    e.preventDefault();
+                    setDraggingRowId(p.id);
+                    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+                  }}
+                >
+                  <circle cx={sx(p.px)} cy={sy(p.py)} r={12} fill="transparent" />
+                  <circle cx={sx(p.px)} cy={sy(p.py)} r={canDrag ? 6.2 : 4.8} fill={fill} stroke="#fcfaf4" strokeWidth="1.8" />
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+      </div>
+    );
+  };
+
+  // --- MULTIPLE CHOICE RENDERER ---
+  const renderMultipleChoice = (b: MultipleChoiceWorksheetBlock) => (
+    <div className="space-y-2">
+      {!isStudentMode ? (
+        <input
+          type="text"
+          value={b.prompt}
+          onChange={(e) => onUpdateBlock({ ...b, prompt: e.target.value }, false)}
+          className="w-full px-2 py-1 rounded-md bg-[#fdfbf7]/80 border border-[#cfc8ba] text-xs font-bold text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
+        />
+      ) : (
+        <div className="text-[13px] font-bold text-[#1b2a4a]">{b.prompt}</div>
+      )}
+
+      <div className="grid grid-cols-2 gap-1.5 text-xs">
+        {b.options.map((opt) => {
+          const isCorrect = opt.id === b.correctOptionId;
+          const isSel = selectedMcId === opt.id;
+          let cls = 'bg-[#fdfbf7]/68 border-[#cfc8ba] text-[#1b2a4a] hover:bg-white/90';
+          if (!isStudentMode && isCorrect) {
+            cls = 'bg-[#e8f5ee]/90 border-[#236b47] text-[#236b47]';
+          } else if (isStudentMode && checked && isSel && isCorrect) {
+            cls = 'bg-[#e8f5ee]/95 border-[#236b47] text-[#236b47]';
+          } else if (isStudentMode && checked && isSel && !isCorrect) {
+            cls = 'bg-[#f8ecee]/95 border-[#7f1d2d] text-[#7f1d2d]';
+          } else if (isStudentMode && isSel) {
+            cls = 'bg-[#1b2a4a] border-[#1b2a4a] text-white';
+          }
+
+          if (!isStudentMode) {
+            return (
+              <div key={opt.id} className={`flex items-center gap-1 px-2 py-1 rounded-lg border ${cls}`}>
+                <button
+                  type="button"
+                  onClick={() => onUpdateBlock({ ...b, correctOptionId: opt.id }, true)}
+                  className={`w-4 h-4 rounded-[4px] flex items-center justify-center border shrink-0 cursor-pointer ${
+                    isCorrect ? 'bg-[#236b47] border-[#236b47] text-white' : 'border-[#b9c4ce] bg-white'
+                  }`}
+                  title={isEl ? 'Ορισμός ως σωστή απάντηση' : 'Mark as correct answer'}
+                >
+                  {isCorrect && <Check className="w-3 h-3" />}
+                </button>
+                <input
+                  type="text"
+                  value={opt.text}
+                  onChange={(e) =>
+                    onUpdateBlock(
+                      {
+                        ...b,
+                        options: b.options.map((o) => (o.id === opt.id ? { ...o, text: e.target.value } : o)),
+                      },
+                      false
+                    )
+                  }
+                  className="flex-1 min-w-0 bg-transparent text-xs font-semibold focus:outline-none"
+                />
+              </div>
+            );
+          }
+
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => {
+                setSelectedMcId(opt.id);
+                setChecked(false);
+              }}
+              className={`px-2.5 py-1.5 rounded-lg border font-semibold text-left transition cursor-pointer ${cls}`}
+            >
+              {opt.text}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  // --- TRUE / FALSE RENDERER ---
+  const renderTrueFalse = (b: TrueFalseWorksheetBlock) => (
+    <div className="space-y-2">
+      {!isStudentMode ? (
+        <input
+          type="text"
+          value={b.statement}
+          onChange={(e) => onUpdateBlock({ ...b, statement: e.target.value }, false)}
+          className="w-full px-2 py-1 rounded-md bg-[#fdfbf7]/80 border border-[#cfc8ba] text-xs font-bold text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
+        />
+      ) : (
+        <div className="text-[13px] font-bold text-[#1b2a4a]">{b.statement}</div>
+      )}
+
+      <div className="grid grid-cols-2 gap-2 text-xs">
+        {[true, false].map((val) => {
+          const isCorrect = val === b.correctAnswer;
+          const isSel = selectedTf === val;
+          let cls = 'bg-[#fdfbf7]/68 border-[#cfc8ba] text-[#1b2a4a] hover:bg-white/90';
+          if (!isStudentMode && isCorrect) {
+            cls = 'bg-[#e8f5ee]/90 border-[#236b47] text-[#236b47]';
+          } else if (isStudentMode && checked && isSel && isCorrect) {
+            cls = 'bg-[#e8f5ee]/95 border-[#236b47] text-[#236b47]';
+          } else if (isStudentMode && checked && isSel && !isCorrect) {
+            cls = 'bg-[#f8ecee]/95 border-[#7f1d2d] text-[#7f1d2d]';
+          } else if (isStudentMode && isSel) {
+            cls = 'bg-[#1b2a4a] border-[#1b2a4a] text-white';
+          }
+          return (
+            <button
+              key={String(val)}
+              type="button"
+              onClick={() => {
+                if (!isStudentMode) {
+                  onUpdateBlock({ ...b, correctAnswer: val }, true);
+                } else {
+                  setSelectedTf(val);
+                  setChecked(false);
+                }
+              }}
+              className={`py-1.5 px-3 rounded-lg border font-bold transition cursor-pointer ${cls}`}
+            >
+              {val ? (isEl ? '✓ Σωστό' : '✓ True') : isEl ? '✕ Λάθος' : '✕ False'}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  // --- CLOZE DRAG & DROP RENDERER ---
+  const renderClozeDrag = (b: ClozeDragWorksheetBlock) => {
+    if (!isStudentMode) {
+      return (
+        <div className="space-y-1.5 text-xs">
+          <div className="text-[10.5px] font-semibold text-[#5c768d]">
+            {isEl
+              ? 'Βάλε σε [αγκύλες] κάθε λέξη που θέλεις να γίνει κενό:'
+              : 'Wrap any word in [brackets] to turn it into a drag-and-drop blank:'}
+          </div>
+          <textarea
+            rows={2}
+            value={b.template}
+            onChange={(e) => onUpdateBlock({ ...b, template: e.target.value }, false)}
+            className="w-full px-2 py-1 rounded-md bg-[#fdfbf7]/85 border border-[#cfc8ba] text-xs font-medium text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
+          />
+          <div className="flex items-center gap-1.5">
+            <span className="text-[10.5px] font-semibold text-[#5c768d] shrink-0">
+              {isEl ? 'Παγίδες (με κόμμα):' : 'Distractors (comma):'}
+            </span>
+            <input
+              type="text"
+              value={(b.distractors || []).join(', ')}
+              onChange={(e) =>
+                onUpdateBlock(
+                  {
+                    ...b,
+                    distractors: e.target.value
+                      .split(',')
+                      .map((s) => s.trim())
+                      .filter(Boolean),
+                  },
+                  false
+                )
+              }
+              className="flex-1 px-2 py-0.5 rounded-md bg-[#fdfbf7]/85 border border-[#cfc8ba] text-xs text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
+            />
+          </div>
+        </div>
+      );
+    }
+
+    const usedWords = new Set(Object.values(clozeAnswers).filter(Boolean));
+    return (
+      <div className="space-y-2.5">
+        <div className="text-[13px] leading-8 font-medium text-[#1b2a4a]">
+          {clozeData?.tokens.map((tok, i) => {
+            if (tok.type === 'text') return <React.Fragment key={i}>{tok.text}</React.Fragment>;
+            const val = clozeAnswers[tok.index] || '';
+            const isOk = checked && val === tok.expected;
+            const isBad = checked && val !== '' && val !== tok.expected;
+            return (
+              <span
+                key={`bl-${tok.index}`}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const word = e.dataTransfer.getData('text/plain');
+                  if (!word) return;
+                  setClozeAnswers((prev) => {
+                    const next = { ...prev };
+                    Object.keys(next).forEach((k) => {
+                      if (next[Number(k)] === word) delete next[Number(k)];
+                    });
+                    next[tok.index] = word;
+                    return next;
+                  });
+                  setChecked(false);
+                }}
+                onClick={() => {
+                  if (selectedClozeWord) {
+                    setClozeAnswers((prev) => {
+                      const next = { ...prev };
+                      Object.keys(next).forEach((k) => {
+                        if (next[Number(k)] === selectedClozeWord) delete next[Number(k)];
+                      });
+                      next[tok.index] = selectedClozeWord;
+                      return next;
+                    });
+                    setSelectedClozeWord(null);
+                    setChecked(false);
+                  } else if (val) {
+                    setClozeAnswers((prev) => {
+                      const next = { ...prev };
+                      delete next[tok.index];
+                      return next;
+                    });
+                    setChecked(false);
+                  }
+                }}
+                className={`inline-flex items-center justify-center min-w-[84px] h-[26px] mx-1 px-2 rounded-lg border text-xs font-bold align-middle transition cursor-pointer ${
+                  isOk
+                    ? 'bg-[#e8f5ee] border-[#236b47] text-[#236b47]'
+                    : isBad
+                    ? 'bg-[#f8ecee] border-[#7f1d2d] text-[#7f1d2d]'
+                    : val
+                    ? 'bg-[#eef2f5] border-[#4a6278] text-[#1b2a4a]'
+                    : 'bg-[#fdfbf7]/65 border-dashed border-[#4a6278]/55 text-[#5c768d]'
+                }`}
+              >
+                {val || '.........'}
+              </span>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {clozeData?.shuffled.map((w) => {
+            if (usedWords.has(w)) return null;
+            const isSel = selectedClozeWord === w;
+            return (
+              <button
+                key={w}
+                type="button"
+                draggable
+                onDragStart={(e) => e.dataTransfer.setData('text/plain', w)}
+                onClick={() => setSelectedClozeWord(isSel ? null : w)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition cursor-grab active:cursor-grabbing ${
+                  isSel
+                    ? 'bg-[#1b2a4a] text-white border-[#1b2a4a]'
+                    : 'bg-[#fdfbf7]/85 border-[#b9c4ce] text-[#1b2a4a] hover:bg-white hover:border-[#4a6278]'
+                }`}
+              >
+                {w}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div
+      data-worksheet-block-id={block.id}
+      onPointerDown={(ev) => ev.stopPropagation()}
+      style={{
+        position: 'absolute',
+        left: `${boxX}px`,
+        top: `${boxY}px`,
+        width: `${boxW}px`,
+        zIndex: 27,
+        background: 'transparent',
+      }}
+      className={`rounded-xl p-2.5 pointer-events-auto transition-transform ${
+        animFeedback === 'perfect'
+          ? 'ring-2 ring-[#236b47]/65 scale-[1.01]'
+          : animFeedback === 'wrong'
+          ? 'ring-2 ring-[#7f1d2d]/55'
+          : !isStudentMode
+          ? 'border border-dashed border-[#4a6278]/40 hover:border-[#234978]/70'
+          : ''
+      }`}
+    >
+      {/* Top Contextual Bar: Teacher Drag/Edit or Clean Minimal Tag for Student */}
+      <div
+        onPointerDown={(ev) => {
+          if (isStudentMode) return;
+          if ((ev.target as HTMLElement).closest('button, input')) return;
+          ev.stopPropagation();
+          dragRef.current = {
+            mode: 'drag',
+            startX: ev.clientX,
+            startY: ev.clientY,
+            origX: block.x,
+            origY: block.y,
+            origW: block.width,
+            origH: block.height,
+          };
+        }}
+        className={`flex items-center justify-between gap-2 mb-2 select-none ${
+          isStudentMode ? '' : 'cursor-grab active:cursor-grabbing'
+        }`}
+      >
+        <div className="flex items-center gap-1.5 min-w-0">
+          {!isStudentMode && <GripHorizontal className="w-3.5 h-3.5 text-[#5c768d] shrink-0" />}
+          <span className="px-1.5 py-0.5 rounded-[5px] text-[10px] font-bold bg-[#4a6278]/12 text-[#4a6278] border border-[#4a6278]/25 shrink-0">
+            {kindTag}
+          </span>
+          {animFeedback === 'perfect' && (
+            <span className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] text-[10px] font-bold bg-[#e8f5ee] text-[#236b47] border border-[#9bcbb1] animate-bounce">
+              <Sparkles className="w-3 h-3" />
+              <span>100%</span>
+            </span>
+          )}
+        </div>
+
+        {!isStudentMode && (
+          <button
+            type="button"
+            onClick={() => onDeleteBlock(block.id)}
+            className="p-1 rounded-lg bg-[#fdfbf7]/80 hover:bg-[#f8ecee] border border-[#cfc8ba] text-[#5c768d] hover:text-[#7f1d2d] transition cursor-pointer"
+            title={isEl ? 'Διαγραφή block (1-κλικ Undo)' : 'Delete block (1-click Undo)'}
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </div>
+
+      {/* Block Body */}
+      {block.kind === 'table-graph' && renderTableGraph(block)}
+      {block.kind === 'multiple-choice' && renderMultipleChoice(block)}
+      {block.kind === 'true-false' && renderTrueFalse(block)}
+      {block.kind === 'cloze-drag' && renderClozeDrag(block)}
+
+      {/* Student Check & Feedback Footer */}
+      {isStudentMode && (
+        <div className="flex items-center justify-between gap-2 mt-2.5 pt-1.5 border-t border-[#dfd8cb]/70">
+          <div className="flex items-center gap-1.5">
+            {scoreSummary ? (
+              <span
+                className={`px-2 py-0.5 rounded-[5px] text-[11px] font-bold border ${
+                  scoreSummary.ok === scoreSummary.total
+                    ? 'bg-[#e8f5ee] text-[#236b47] border-[#9bcbb1]'
+                    : 'bg-[#f8ecee] text-[#7f1d2d] border-[#d49ea7]'
+                }`}
+              >
+                {scoreSummary.ok === scoreSummary.total
+                  ? isEl ? `✓ Άριστα! (${scoreSummary.ok}/${scoreSummary.total})` : `✓ Perfect! (${scoreSummary.ok}/${scoreSummary.total})`
+                  : isEl ? `${scoreSummary.ok}/${scoreSummary.total} σωστά` : `${scoreSummary.ok}/${scoreSummary.total} correct`}
+              </span>
+            ) : (
+              <span className="text-[11px] text-[#5c768d]">
+                {block.kind === 'table-graph' && block.graphMode === 'student-drag'
+                  ? isEl ? 'Σύρε τα σημεία (•) πάνω στους άξονες' : 'Drag points (•) onto the axes'
+                  : block.kind === 'cloze-drag'
+                  ? isEl ? 'Σύρε ή πάτα τις λέξεις στα κενά' : 'Drag or tap words into blanks'
+                  : ''}
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleResetStudent}
+              className="p-1.5 rounded-lg bg-[#fdfbf7]/80 hover:bg-white border border-[#cfc8ba] text-[#4a6278] transition cursor-pointer"
+              title={isEl ? 'Επαναφορά' : 'Reset'}
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleCheck}
+              className="px-2.5 py-1 rounded-lg bg-[#1b2a4a] hover:bg-[#234978] text-white text-[11.5px] font-bold transition cursor-pointer shadow-xs"
+            >
+              {isEl ? '✓ Έλεγχος' : '✓ Check'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Teacher Bottom-Right Resize Handle */}
+      {!isStudentMode && (
+        <div
+          onPointerDown={(ev) => {
+            ev.stopPropagation();
+            dragRef.current = {
+              mode: 'resize',
+              startX: ev.clientX,
+              startY: ev.clientY,
+              origX: block.x,
+              origY: block.y,
+              origW: block.width,
+              origH: block.height,
+            };
+          }}
+          className="absolute right-0 bottom-0 w-4 h-4 cursor-ew-resize z-10"
+          title={isEl ? 'Αλλαγή πλάτους' : 'Resize width'}
+        >
+          <svg viewBox="0 0 16 16" className="w-full h-full text-[#5c768d]/70">
+            <path d="M11 15 L15 11 M7 15 L15 7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+        </div>
+      )}
+    </div>
+  );
+};
