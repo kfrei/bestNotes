@@ -254,6 +254,7 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                 setActiveLibraryFolder(null);
                 setShowLibraryFavoritesOnly(false);
                 setViewMode('library');
+                window.dispatchEvent(new CustomEvent('eb-return-to-library-root'));
               }
             }}
             className={`flex items-center justify-center p-1.5 rounded-lg hover:bg-white/10 transition cursor-pointer ${

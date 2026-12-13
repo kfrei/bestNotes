@@ -203,8 +203,16 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
       setShowCommunityHub(false);
       setShowTeacherPortal(true);
     };
+    const onReturnToLibraryRoot = () => {
+      setShowTeacherPortal(false);
+      setShowCommunityHub(false);
+    };
     window.addEventListener('eb-open-teacher-portal', onOpenTeacher);
-    return () => window.removeEventListener('eb-open-teacher-portal', onOpenTeacher);
+    window.addEventListener('eb-return-to-library-root', onReturnToLibraryRoot);
+    return () => {
+      window.removeEventListener('eb-open-teacher-portal', onOpenTeacher);
+      window.removeEventListener('eb-return-to-library-root', onReturnToLibraryRoot);
+    };
   }, []);
 
   const openCommunityPublishForNotebook = useCallback((nbId: string) => {
