@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Copy, GripHorizontal, Heart, Lock, Plus, RotateCcw, Sparkles, Trash2, Unlock } from 'lucide-react';
+import { Check, Copy, GripHorizontal, Heart, Lock, Pencil, Plus, RotateCcw, Sparkles, Trash2, Unlock } from 'lucide-react';
 import {
   parseClozeTemplate,
   type ClozeDragWorksheetBlock,
@@ -758,12 +758,15 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
   const renderMultipleChoice = (b: MultipleChoiceWorksheetBlock) => (
     <div className="space-y-2">
       {!isStudentMode ? (
-        <input
-          type="text"
-          value={b.prompt}
-          onChange={(e) => onUpdateBlock({ ...b, prompt: e.target.value }, false)}
-          className="w-full px-2 py-1 rounded-md bg-[#fdfbf7]/80 border border-[#cfc8ba] text-xs font-bold text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
-        />
+        <div className="group/ed relative">
+          <input
+            type="text"
+            value={b.prompt}
+            onChange={(e) => onUpdateBlock({ ...b, prompt: e.target.value }, false)}
+            className="w-full pl-2 pr-6 py-1 rounded-md bg-[#fdfbf7]/80 border border-[#cfc8ba] text-xs font-bold text-[#1b2a4a] hover:border-[#4a6278]/70 focus:outline-none focus:border-[#234978] transition-colors"
+          />
+          <Pencil className="w-3 h-3 text-[#5c768d] absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
+        </div>
       ) : (
         <div className="text-[13px] font-bold text-[#1b2a4a]">{b.prompt}</div>
       )}
@@ -785,7 +788,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
 
           if (!isStudentMode) {
             return (
-              <div key={opt.id} className={`flex items-center gap-1 px-2 py-1 rounded-lg border ${cls}`}>
+              <div key={opt.id} className={`group/ed flex items-center gap-1 px-2 py-1 rounded-lg border transition-colors ${cls}`}>
                 <button
                   type="button"
                   onClick={() => onUpdateBlock({ ...b, correctOptionId: opt.id }, true)}
@@ -810,6 +813,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
                   }
                   className="flex-1 min-w-0 bg-transparent text-xs font-semibold focus:outline-none"
                 />
+                <Pencil className="w-2.5 h-2.5 text-[#5c768d] shrink-0 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
               </div>
             );
           }
@@ -836,12 +840,15 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
   const renderTrueFalse = (b: TrueFalseWorksheetBlock) => (
     <div className="space-y-2">
       {!isStudentMode ? (
-        <input
-          type="text"
-          value={b.statement}
-          onChange={(e) => onUpdateBlock({ ...b, statement: e.target.value }, false)}
-          className="w-full px-2 py-1 rounded-md bg-[#fdfbf7]/80 border border-[#cfc8ba] text-xs font-bold text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
-        />
+        <div className="group/ed relative">
+          <input
+            type="text"
+            value={b.statement}
+            onChange={(e) => onUpdateBlock({ ...b, statement: e.target.value }, false)}
+            className="w-full pl-2 pr-6 py-1 rounded-md bg-[#fdfbf7]/80 border border-[#cfc8ba] text-xs font-bold text-[#1b2a4a] hover:border-[#4a6278]/70 focus:outline-none focus:border-[#234978] transition-colors"
+          />
+          <Pencil className="w-3 h-3 text-[#5c768d] absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
+        </div>
       ) : (
         <div className="text-[13px] font-bold text-[#1b2a4a]">{b.statement}</div>
       )}
@@ -892,33 +899,39 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
               ? 'Βάλε σε [αγκύλες] κάθε λέξη που θέλεις να γίνει κενό:'
               : 'Wrap any word in [brackets] to turn it into a drag-and-drop blank:'}
           </div>
-          <textarea
-            rows={2}
-            value={b.template}
-            onChange={(e) => onUpdateBlock({ ...b, template: e.target.value }, false)}
-            className="w-full px-2 py-1 rounded-md bg-[#fdfbf7]/85 border border-[#cfc8ba] text-xs font-medium text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
-          />
+          <div className="group/ed relative">
+            <textarea
+              rows={2}
+              value={b.template}
+              onChange={(e) => onUpdateBlock({ ...b, template: e.target.value }, false)}
+              className="w-full pl-2 pr-6 py-1 rounded-md bg-[#fdfbf7]/85 border border-[#cfc8ba] text-xs font-medium text-[#1b2a4a] hover:border-[#4a6278]/70 focus:outline-none focus:border-[#234978] transition-colors"
+            />
+            <Pencil className="w-3 h-3 text-[#5c768d] absolute right-2 top-2 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
+          </div>
           <div className="flex items-center gap-1.5">
             <span className="text-[10.5px] font-semibold text-[#5c768d] shrink-0">
               {isEl ? 'Παγίδες (με κόμμα):' : 'Distractors (comma):'}
             </span>
-            <input
-              type="text"
-              value={(b.distractors || []).join(', ')}
-              onChange={(e) =>
-                onUpdateBlock(
-                  {
-                    ...b,
-                    distractors: e.target.value
-                      .split(',')
-                      .map((s) => s.trim())
-                      .filter(Boolean),
-                  },
-                  false
-                )
-              }
-              className="flex-1 px-2 py-0.5 rounded-md bg-[#fdfbf7]/85 border border-[#cfc8ba] text-xs text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
-            />
+            <div className="group/ed relative flex-1">
+              <input
+                type="text"
+                value={(b.distractors || []).join(', ')}
+                onChange={(e) =>
+                  onUpdateBlock(
+                    {
+                      ...b,
+                      distractors: e.target.value
+                        .split(',')
+                        .map((s) => s.trim())
+                        .filter(Boolean),
+                    },
+                    false
+                  )
+                }
+                className="w-full pl-2 pr-6 py-0.5 rounded-md bg-[#fdfbf7]/85 border border-[#cfc8ba] text-xs text-[#1b2a4a] hover:border-[#4a6278]/70 focus:outline-none focus:border-[#234978] transition-colors"
+              />
+              <Pencil className="w-2.5 h-2.5 text-[#5c768d] absolute right-1.5 top-1/2 -translate-y-1/2 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
+            </div>
           </div>
         </div>
       );

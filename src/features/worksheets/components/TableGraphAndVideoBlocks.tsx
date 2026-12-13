@@ -1044,17 +1044,20 @@ export const YouTubeVideoBlockView: React.FC<YouTubeVideoBlockViewProps> = ({
     <div className="space-y-2 flex flex-col flex-1 min-h-0">
       {!isStudentMode && (
         <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-          <input
-            type="text"
-            value={block.youtubeUrl}
-            onChange={(e) => {
-              const raw = e.target.value;
-              const vid = extractYouTubeVideoId(raw);
-              onUpdateBlock({ ...block, youtubeUrl: raw, videoId: vid }, false);
-            }}
-            placeholder={isEl ? 'Επικόλληση YouTube link (π.χ. https://youtu.be/...)' : 'Paste YouTube URL (e.g. https://youtu.be/...)'}
-            className="flex-1 min-w-[160px] px-2 py-1 rounded-md bg-[#fdfbf7]/90 border border-[#b9c4ce] text-xs font-medium text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
-          />
+          <div className="group/ed relative flex-1 min-w-[160px]">
+            <input
+              type="text"
+              value={block.youtubeUrl}
+              onChange={(e) => {
+                const raw = e.target.value;
+                const vid = extractYouTubeVideoId(raw);
+                onUpdateBlock({ ...block, youtubeUrl: raw, videoId: vid }, false);
+              }}
+              placeholder={isEl ? 'Επικόλληση YouTube link (π.χ. https://youtu.be/...)' : 'Paste YouTube URL (e.g. https://youtu.be/...)'}
+              className="w-full pl-2 pr-6 py-1 rounded-md bg-[#fdfbf7]/90 border border-[#b9c4ce] text-xs font-medium text-[#1b2a4a] hover:border-[#4a6278]/70 focus:outline-none focus:border-[#234978] transition-colors"
+            />
+            <Pencil className="w-3 h-3 text-[#5c768d] absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
+          </div>
         </div>
       )}
 
