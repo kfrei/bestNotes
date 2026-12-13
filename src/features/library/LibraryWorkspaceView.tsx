@@ -445,9 +445,9 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
               const query = librarySearchQuery.trim();
               const totalFavoritesCount =
                 Array.from(folderMap.values()).filter((f) => f.favorite).length +
-                notebooks.filter((nb) => nb.favorite).length;
-              const totalLivePdfCount = notebooks.filter((nb) =>
-                isNotebookPublishedAsLivePdf(nb)
+                notebooks.filter((nb) => !nb.id.startsWith('sandbox-') && nb.favorite).length;
+              const totalLivePdfCount = notebooks.filter(
+                (nb) => !nb.id.startsWith('sandbox-') && isNotebookPublishedAsLivePdf(nb)
               ).length;
 
               // Collect all unique tags across notebooks (filtered by active folder or its subfolders if inside one)
@@ -473,6 +473,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
 
               // Collect filter chips (subjects + explicit #tags) across notebooks in the current Library scope
               const scopeNotebooksForChips = notebooks.filter((nb) => {
+                if (nb.id.startsWith('sandbox-')) return false;
                 if (isLivePdfCollectionActive && !isNotebookPublishedAsLivePdf(nb)) return false;
                 if (showLibraryFavoritesOnly && !nb.favorite) return false;
                 if (isLivePdfCollectionActive || !currentFolderPath) return true;
