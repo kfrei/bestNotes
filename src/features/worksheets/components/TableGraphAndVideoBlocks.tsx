@@ -569,19 +569,25 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
             )}
           </div>
 
-          {/* Row 2: Editable Axis Labels & Max Scale Values */}
+          {/* Row 2: Editable Axis Labels (Title & Units) & Max Scale Values */}
           <div className="grid grid-cols-4 gap-1 text-[10.5px]">
-            <label className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba]">
-              <span className="font-bold text-[#5c768d]">X:</span>
+            <label
+              className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba]"
+              title={isEl ? 'Οριζόντιος άξονας (τίτλος & μονάδα)' : 'Horizontal axis (title & unit)'}
+            >
               <input
                 type="text"
                 disabled={Boolean(linkedTable)}
+                placeholder={isEl ? 'Άξονας (μονάδα)' : 'Axis (unit)'}
                 value={effectiveXLabel}
                 onChange={(e) => onUpdateBlock({ ...block, xLabel: e.target.value }, false)}
                 className="w-full bg-transparent font-bold text-[#1b2a4a] focus:outline-none disabled:opacity-70"
               />
             </label>
-            <label className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba]">
+            <label
+              className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba]"
+              title={isEl ? 'Μέγιστη τιμή οριζόντιου άξονα' : 'Horizontal axis max value'}
+            >
               <span className="font-bold text-[#5c768d]">max</span>
               <input
                 type="number"
@@ -590,17 +596,23 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
                 className="w-full bg-transparent font-bold text-[#1b2a4a] focus:outline-none"
               />
             </label>
-            <label className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba]">
-              <span className="font-bold text-[#5c768d]">Y:</span>
+            <label
+              className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba]"
+              title={isEl ? 'Κατακόρυφος άξονας (τίτλος & μονάδα)' : 'Vertical axis (title & unit)'}
+            >
               <input
                 type="text"
                 disabled={Boolean(linkedTable)}
+                placeholder={isEl ? 'Άξονας (μονάδα)' : 'Axis (unit)'}
                 value={effectiveYLabel}
                 onChange={(e) => onUpdateBlock({ ...block, yLabel: e.target.value }, false)}
                 className="w-full bg-transparent font-bold text-[#1b2a4a] focus:outline-none disabled:opacity-70"
               />
             </label>
-            <label className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba]">
+            <label
+              className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba]"
+              title={isEl ? 'Μέγιστη τιμή κατακόρυφου άξονα' : 'Vertical axis max value'}
+            >
               <span className="font-bold text-[#5c768d]">max</span>
               <input
                 type="number"
