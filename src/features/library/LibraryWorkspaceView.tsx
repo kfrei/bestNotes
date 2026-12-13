@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ACIDS_NOTEBOOK_ID, BASES_NOTEBOOK_ID, CELL_BIOLOGY_NOTEBOOK_ID, CONDUCTORS_CURRENT_NOTEBOOK_ID, DAVINCI_NOTEBOOK_ID, EINSTEIN_NOTEBOOK_ID, ELECTRICAL_RESISTANCE_NOTEBOOK_ID, ELECTRIC_CIRCUIT_NOTEBOOK_ID, PHOTOSYNTHESIS_NOTEBOOK_ID, VOLCANO_NOTEBOOK_ID, WATER_CHEMISTRY_NOTEBOOK_ID, WATER_PHASES_NOTEBOOK_ID, WATER_PHASE_CHANGES_NOTEBOOK_ID, WEIGHT_NOTEBOOK_ID } from "../../data/seedIds";
-import { ArrowUpDown, Check, ChevronDown, ChevronRight, Copy, Download, Eye, FileText, Folder, FolderInput, FolderPlus, Globe, GraduationCap, Home, LayoutGrid, Link2, List, PanelLeft, PanelLeftClose, Pen, Play, Plus, RefreshCw, RotateCcw, Search, Settings, Share2, Sparkles, Star, Tag, Trash2, Upload, X } from "lucide-react";
+import { ArrowUpDown, Check, ChevronDown, ChevronRight, ClipboardList, Copy, Download, Eye, FileText, Folder, FolderInput, FolderPlus, Globe, GraduationCap, Home, LayoutGrid, Link2, List, PanelLeft, PanelLeftClose, Pen, Play, Plus, RefreshCw, RotateCcw, Search, Settings, Share2, Sparkles, Star, Tag, Trash2, Upload, X } from "lucide-react";
 import { buildShowcaseShareUrl, copyShareUrlToClipboard } from "../share/deepLinkSharing";
 import {
   LIVE_PDF_LIBRARY_FOLDER_KEY,
@@ -12,7 +12,11 @@ import { DEFAULT_SHOWCASE_FOLDER_COLOR, DEFAULT_SHOWCASE_FOLDER_ICON, DEFAULT_SH
 import type { PublicShowcaseMeta } from "../../services/storage";
 import { FolderEditModal, LibraryDeleteModal, RecentlyOpenedStrip } from "./";
 import { LibraryAmbientArcDial } from "../../components/LibraryAmbientArcDial";
-import { LibraryFolderTreeSidebar } from "./components/LibraryFolderTreeSidebar";
+import {
+  LibraryFolderTreeSidebar,
+  WORKSHEETS_LIBRARY_FOLDER_KEY,
+  isWorksheetNotebookForLibrary,
+} from "./components/LibraryFolderTreeSidebar";
 import { TutorialVideosStrip } from "./components/TutorialVideosStrip";
 import { VideoBookmarkBadge } from "./components/VideoBookmarkBadge";
 import { LivePdfBookmarkBadge } from "./components/LivePdfBookmarkBadge";
@@ -368,7 +372,11 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
 
               const isLivePdfCollectionActive =
                 activeLibraryFolder === LIVE_PDF_LIBRARY_FOLDER_KEY;
-              const currentFolderPath = isLivePdfCollectionActive
+              const isWorksheetsCollectionActive =
+                activeLibraryFolder === WORKSHEETS_LIBRARY_FOLDER_KEY;
+              const isVirtualCollectionActive =
+                isLivePdfCollectionActive || isWorksheetsCollectionActive;
+              const currentFolderPath = isVirtualCollectionActive
                 ? ''
                 : normalizeFolderPath(activeLibraryFolder || '');
 
@@ -530,8 +538,9 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
               const scopeNotebooksForChips = notebooks.filter((nb) => {
                 if (nb.id.startsWith('sandbox-')) return false;
                 if (isLivePdfCollectionActive && !isNotebookPublishedAsLivePdf(nb)) return false;
+                if (isWorksheetsCollectionActive && !isWorksheetNotebookForLibrary(nb)) return false;
                 if (showLibraryFavoritesOnly && !nb.favorite) return false;
-                if (isLivePdfCollectionActive || !currentFolderPath) return true;
+                if (isVirtualCollectionActive || !currentFolderPath) return true;
                 const nbF = normalizeFolderPath(nb.folder || '');
                 return nbF === currentFolderPath || nbF.startsWith(`${currentFolderPath}/`);
               });
@@ -546,7 +555,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
               // Filter & Sort Folders (shows direct child folders of currentFolderPath, or matching folders when searching / filtering by Favorites)
               const visibleFolders = Array.from(folderMap.values())
                 .filter((f) => {
-                  if (isLivePdfCollectionActive) {
+                  if (isVirtualCollectionActive) {
                     return false;
                   }
                   if (effSubjectFilter !== 'all' && currentFolderPath === '' && !query) {
@@ -594,6 +603,9 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                   if (isLivePdfCollectionActive && !isNotebookPublishedAsLivePdf(nb)) {
                     return false;
                   }
+                  if (isWorksheetsCollectionActive && !isWorksheetNotebookForLibrary(nb)) {
+                    return false;
+                  }
                   if (showLibraryFavoritesOnly && !nb.favorite) {
                     return false;
                   }
@@ -604,7 +616,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                     return false;
                   }
                   const nbF = normalizeFolderPath(nb.folder || '');
-                  if (!showLibraryFavoritesOnly && !isLivePdfCollectionActive) {
+                  if (!showLibraryFavoritesOnly && !isVirtualCollectionActive) {
                     if (currentFolderPath !== '' && nbF !== currentFolderPath) {
                       if ((!query && effSubjectFilter === 'all') || !nbF.startsWith(`${currentFolderPath}/`)) {
                         return false;
@@ -648,7 +660,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
 
               const recentlyOpenedNotebooks =
                 currentFolderPath === '' &&
-                !isLivePdfCollectionActive &&
+                !isVirtualCollectionActive &&
                 !query &&
                 !showLibraryFavoritesOnly &&
                 effSubjectFilter === 'all' &&
@@ -711,7 +723,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                   : personalNotebooksLoadedCount >= 5;
               const shouldShowRecentLoadingSkeleton =
                 currentFolderPath === '' &&
-                !isLivePdfCollectionActive &&
+                !isVirtualCollectionActive &&
                 !query &&
                 !showLibraryFavoritesOnly &&
                 effSubjectFilter === 'all' &&
@@ -1657,6 +1669,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                     notebooks={notebooks}
                     currentFolderPath={currentFolderPath}
                     isLivePdfCollectionActive={isLivePdfCollectionActive}
+                    isWorksheetsCollectionActive={isWorksheetsCollectionActive}
                     draggingLibraryNbId={draggingLibraryNbId}
                     dragOverFolderName={dragOverFolderName}
                     isDragCopyMode={Boolean(libraryTouchDrag?.isCopyMode)}
@@ -1812,6 +1825,15 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                             <span className="flex items-center gap-1.5 text-xl font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-lg">
                               <Globe className="w-4 h-4 text-emerald-600 shrink-0" />
                               <span>Live PDF</span>
+                            </span>
+                          </>
+                        )}
+                        {isWorksheetsCollectionActive && (
+                          <>
+                            <ChevronRight className="w-5 h-5 text-slate-400 shrink-0" />
+                            <span className="flex items-center gap-1.5 text-xl font-bold text-[#1b2a4a] bg-[#eef3f8] border border-[#c8d6e5] px-2.5 py-0.5 rounded-lg">
+                              <ClipboardList className="w-4 h-4 text-[#234978] shrink-0" />
+                              <span>Φύλλα Εργασίας</span>
                             </span>
                           </>
                         )}
@@ -2551,7 +2573,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
 
                   {/* Collapsible Tutorial Videos Strip directly before Recently Opened (Home Screen) */}
                   {currentFolderPath === '' &&
-                    !isLivePdfCollectionActive &&
+                    !isVirtualCollectionActive &&
                     !query &&
                     !showLibraryFavoritesOnly &&
                     effSubjectFilter === 'all' && (

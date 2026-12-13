@@ -4,6 +4,7 @@ import {
   ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
+  ClipboardList,
   Folder,
   FolderOpen,
   GripVertical,
@@ -17,6 +18,16 @@ import {
   LIVE_PDF_LIBRARY_FOLDER_KEY,
   isNotebookPublishedAsLivePdf,
 } from '../../livePdf/livePdfCloudService';
+
+export const WORKSHEETS_LIBRARY_FOLDER_KEY = '__worksheets__';
+
+export function isWorksheetNotebookForLibrary(nb: Notebook): boolean {
+  return (
+    !nb.id.startsWith('sandbox-') &&
+    Array.isArray(nb.pages) &&
+    nb.pages.some((p) => Array.isArray(p.worksheetBlocks) && p.worksheetBlocks.length > 0)
+  );
+}
 
 export interface LibraryTreeFolderEntry {
   path: string;
@@ -39,6 +50,7 @@ export interface LibraryFolderTreeSidebarProps {
   notebooks: Notebook[];
   currentFolderPath: string;
   isLivePdfCollectionActive?: boolean;
+  isWorksheetsCollectionActive?: boolean;
   draggingLibraryNbId: string | null;
   dragOverFolderName: string | null;
   isDragCopyMode: boolean;
@@ -67,6 +79,7 @@ export const LibraryFolderTreeSidebar: React.FC<LibraryFolderTreeSidebarProps> =
   notebooks,
   currentFolderPath,
   isLivePdfCollectionActive = false,
+  isWorksheetsCollectionActive = false,
   draggingLibraryNbId,
   dragOverFolderName,
   isDragCopyMode,
@@ -175,12 +188,18 @@ export const LibraryFolderTreeSidebar: React.FC<LibraryFolderTreeSidebarProps> =
   const rootNotes = notesByFolder.get('') || [];
   const rootFolders = childrenByParent.get('') || [];
   const livePdfNotes = useMemo(
-    () => notebooks.filter((nb) => isNotebookPublishedAsLivePdf(nb)),
+    () => notebooks.filter((nb) => !nb.id.startsWith('sandbox-') && isNotebookPublishedAsLivePdf(nb)),
+    [notebooks]
+  );
+  const worksheetNotes = useMemo(
+    () => notebooks.filter((nb) => isWorksheetNotebookForLibrary(nb)),
     [notebooks]
   );
   const isRootExpanded = expandedPaths.has('__ROOT__');
   const isLivePdfExpanded = expandedPaths.has(LIVE_PDF_LIBRARY_FOLDER_KEY);
-  const isRootActive = !currentFolderPath && !isLivePdfCollectionActive;
+  const isWorksheetsExpanded = expandedPaths.has(WORKSHEETS_LIBRARY_FOLDER_KEY);
+  const isRootActive =
+    !currentFolderPath && !isLivePdfCollectionActive && !isWorksheetsCollectionActive;
   const isRootDropHover = dragOverFolderName === '__ROOT__' && Boolean(draggingLibraryNbId);
 
   const renderNoteRow = (nb: Notebook, depth: number) => {
@@ -459,6 +478,65 @@ export const LibraryFolderTreeSidebar: React.FC<LibraryFolderTreeSidebarProps> =
                     {isLivePdfExpanded && (
                       <div className="mt-0.5 space-y-0.5">
                         {livePdfNotes.map((nb) => renderNoteRow(nb, 2))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Smart Collection: Φύλλα Εργασίας */}
+                {worksheetNotes.length > 0 && (
+                  <div>
+                    <div
+                      onClick={() =>
+                        onSelectFolder(
+                          isWorksheetsCollectionActive ? null : WORKSHEETS_LIBRARY_FOLDER_KEY
+                        )
+                      }
+                      style={{ paddingLeft: '20px' }}
+                      className={`group flex items-center gap-1.5 pr-2 py-1.5 rounded-xl text-[12.5px] cursor-pointer transition-all select-none ${
+                        isWorksheetsCollectionActive
+                          ? 'bg-[#1b2a4a]/12 text-[#1b2a4a] font-bold ring-1 ring-[#1b2a4a]/25'
+                          : 'text-[#1b2a4a] hover:bg-[#eef3f8]/90 font-semibold'
+                      }`}
+                      title="Συλλογή Φύλλων Εργασίας: Προβολή όλων των διαδραστικών φύλλων εργασίας"
+                    >
+                      <button
+                        type="button"
+                        data-no-card-drag="true"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleExpand(WORKSHEETS_LIBRARY_FOLDER_KEY);
+                        }}
+                        className="w-5 h-5 flex items-center justify-center rounded-md hover:bg-black/5 text-slate-500 shrink-0 transition-colors"
+                        aria-label={
+                          isWorksheetsExpanded
+                            ? 'Σύμπτυξη Φύλλων Εργασίας'
+                            : 'Ανάπτυξη Φύλλων Εργασίας'
+                        }
+                      >
+                        {isWorksheetsExpanded ? (
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                      <span className="inline-flex items-center justify-center w-4 h-4 rounded-[4px] bg-[#1b2a4a] text-white shrink-0 shadow-2xs">
+                        <ClipboardList className="w-2.5 h-2.5" />
+                      </span>
+                      <span className="truncate flex-1 leading-tight">Φύλλα Εργασίας</span>
+                      <span
+                        className={`text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded-md shrink-0 ${
+                          isWorksheetsCollectionActive
+                            ? 'bg-[#1b2a4a] text-white'
+                            : 'bg-[#eef3f8] text-[#1b2a4a]'
+                        }`}
+                      >
+                        {worksheetNotes.length}
+                      </span>
+                    </div>
+                    {isWorksheetsExpanded && (
+                      <div className="mt-0.5 space-y-0.5">
+                        {worksheetNotes.map((nb) => renderNoteRow(nb, 2))}
                       </div>
                     )}
                   </div>
