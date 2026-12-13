@@ -89,10 +89,74 @@ export const WorksheetStudentNavOverlay: React.FC<WorksheetStudentNavOverlayProp
     origY: number;
     lastPos?: { x: number; y: number };
   } | null>(null);
+  const manualSelectUntilRef = useRef<number>(0);
 
   useEffect(() => {
     return subscribeWorksheetStatus(() => setStatusMap(getWorksheetBlockStatusMap()));
   }, []);
+
+  // Zero-idle-cost Scroll-Spy: highlights whichever worksheet block is currently in view
+  useEffect(() => {
+    if (typeof window === 'undefined' || index.allItems.length === 0) return;
+    const validIds = new Set(index.allItems.map((it) => it.blockId));
+    let rafId = 0;
+    let settleTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const computeBestVisibleBlock = () => {
+      rafId = 0;
+      if (Date.now() < manualSelectUntilRef.current) return;
+      const nodes = document.querySelectorAll<HTMLElement>('[data-worksheet-block-id]');
+      if (nodes.length === 0) return;
+
+      const winH = window.innerHeight || 800;
+      const targetY = Math.round(winH * 0.26);
+      let bestId: string | null = null;
+      let bestScore = Infinity;
+
+      nodes.forEach((el) => {
+        const bid = el.getAttribute('data-worksheet-block-id');
+        if (!bid || !validIds.has(bid)) return;
+        const rect = el.getBoundingClientRect();
+        if (rect.width === 0 && rect.height === 0) return;
+        // Prefer elements intersecting the visible viewport
+        const inView = rect.bottom > 84 && rect.top < winH - 40;
+        const dist = Math.abs(rect.top - targetY);
+        const score = inView ? dist : dist + 10000;
+        if (score < bestScore) {
+          bestScore = score;
+          bestId = bid;
+        }
+      });
+
+      if (bestId) {
+        setActiveBlockId((prev) => (prev === bestId ? prev : bestId));
+      }
+    };
+
+    const scheduleSpy = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(computeBestVisibleBlock);
+      }
+      if (settleTimer) clearTimeout(settleTimer);
+      settleTimer = setTimeout(computeBestVisibleBlock, 220);
+    };
+
+    window.addEventListener('wheel', scheduleSpy, { passive: true });
+    window.addEventListener('scroll', scheduleSpy, { passive: true, capture: true });
+    window.addEventListener('touchmove', scheduleSpy, { passive: true });
+    window.addEventListener('touchend', scheduleSpy, { passive: true });
+    window.addEventListener('pointerup', scheduleSpy, { passive: true });
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      if (settleTimer) clearTimeout(settleTimer);
+      window.removeEventListener('wheel', scheduleSpy);
+      window.removeEventListener('scroll', scheduleSpy, { capture: true } as EventListenerOptions);
+      window.removeEventListener('touchmove', scheduleSpy);
+      window.removeEventListener('touchend', scheduleSpy);
+      window.removeEventListener('pointerup', scheduleSpy);
+    };
+  }, [index.allItems]);
 
   useEffect(() => {
     const onResize = () => {
@@ -113,6 +177,7 @@ export const WorksheetStudentNavOverlay: React.FC<WorksheetStudentNavOverlayProp
   const totalGradable = gradableItems.length;
 
   const handleSelect = (blockId: string, pageIdx: number) => {
+    manualSelectUntilRef.current = Date.now() + 500;
     setActiveBlockId(blockId);
     onJumpToPage?.(pageIdx);
     window.requestAnimationFrame(() => scrollToWorksheetBlock(blockId));
