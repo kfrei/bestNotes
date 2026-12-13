@@ -11,7 +11,6 @@ import {
   saveFavoriteWorksheetBlock,
 } from '../favoriteWorksheetBlocksStore';
 import { computeNotebookWorksheetIndex } from '../worksheetIndexUtils';
-import { WorksheetStudentNavOverlay } from './WorksheetStudentNavOverlay';
 
 export const WORKSHEET_PREVIEW_EVENT = 'eb-worksheet-preview-mode';
 
@@ -82,8 +81,7 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
     [activeNotebook?.pages, locale, pageObj]
   );
 
-  const shouldRenderNav = isStudentMode && pageIdx === 0 && notebookIndex.allItems.length > 0;
-  if (blocks.length === 0 && !shouldRenderNav) return null;
+  if (blocks.length === 0) return null;
 
   const updateThisPage = (updater: (page: NotePage) => NotePage, recordUndo: boolean) => {
     if (isCurrentActive && updateActivePage) {
@@ -230,14 +228,6 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
 
   return (
     <>
-      {shouldRenderNav && (
-        <WorksheetStudentNavOverlay
-          index={notebookIndex}
-          locale={locale}
-          isLivePdfMode={Boolean(isLivePdfMode)}
-          onJumpToPage={scrollToPageIndex}
-        />
-      )}
       {blocks.map((block) => (
         <WorksheetBlockCard
           key={block.id}

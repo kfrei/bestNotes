@@ -1,13 +1,20 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { GripVertical, ListOrdered, PanelLeft, PanelTop, Play } from 'lucide-react';
+import type { NotePage } from '../../../types/note';
+import { getActiveCanvasLocale } from '../../../i18n/canvasLocale';
 import {
+  computeNotebookWorksheetIndex,
   getWorksheetBlockStatusMap,
   scrollToWorksheetBlock,
   subscribeWorksheetStatus,
   type NotebookWorksheetIndex,
   type WorksheetBlockCheckStatus,
 } from '../worksheetIndexUtils';
+import {
+  WORKSHEET_PREVIEW_EVENT,
+  getWorksheetStudentPreviewMode,
+} from './PageWorksheetBlocksOverlay';
 
 const NAV_POS_KEY = 'explainboards_ws_student_nav_pos_v1';
 const NAV_COLLAPSED_KEY = 'explainboards_ws_student_nav_collapsed_v1';
@@ -342,3 +349,50 @@ export const WorksheetStudentNavOverlay: React.FC<WorksheetStudentNavOverlayProp
     document.body
   );
 };
+
+/**
+ * Viewport-pinned wrapper mounted once in EditorPagesWorkspace (outside virtualized pages)
+ * so the Student Navigation menu stays permanently sticky/fixed while scrolling across all pages.
+ */
+export interface WorkspaceWorksheetStudentNavProps {
+  pages: NotePage[];
+  isLivePdfMode: boolean;
+  onJumpToPage?: (pageIdx: number) => void;
+}
+
+export const WorkspaceWorksheetStudentNav: React.FC<WorkspaceWorksheetStudentNavProps> = ({
+  pages,
+  isLivePdfMode,
+  onJumpToPage,
+}) => {
+  const [studentPreview, setStudentPreview] = useState<boolean>(() => getWorksheetStudentPreviewMode());
+
+  useEffect(() => {
+    const onToggle = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ enabled?: boolean }>).detail;
+      setStudentPreview(Boolean(detail?.enabled));
+    };
+    window.addEventListener(WORKSHEET_PREVIEW_EVENT, onToggle);
+    return () => window.removeEventListener(WORKSHEET_PREVIEW_EVENT, onToggle);
+  }, []);
+
+  const locale = getActiveCanvasLocale() === 'el' ? 'el' : 'en';
+  const isStudentMode = Boolean(isLivePdfMode) || studentPreview;
+  const notebookIndex = useMemo(
+    () => computeNotebookWorksheetIndex(pages, locale),
+    [pages, locale]
+  );
+
+  if (!isStudentMode || notebookIndex.allItems.length === 0) return null;
+
+  return (
+    <WorksheetStudentNavOverlay
+      index={notebookIndex}
+      locale={locale}
+      isLivePdfMode={isLivePdfMode}
+      onJumpToPage={onJumpToPage}
+    />
+  );
+};
+
+export default WorkspaceWorksheetStudentNav;

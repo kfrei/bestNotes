@@ -27,6 +27,9 @@ import { PageSelectionAndStudioOverlays } from "./PageSelectionAndStudioOverlays
 const LazyPageWorksheetBlocksOverlay = React.lazy(
   () => import("../../features/worksheets/components/PageWorksheetBlocksOverlay")
 );
+const LazyWorkspaceWorksheetStudentNav = React.lazy(
+  () => import("../../features/worksheets/components/WorksheetStudentNavOverlay")
+);
 export interface EditorPagesWorkspaceCtx {
   activeNotebook: Notebook;
   activePage: NotePage;
@@ -1309,6 +1312,17 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                 </div>
               );
             })()}
+
+            {/* Sticky viewport-level Student Navigation for Digital Worksheets (persists across all pages while scrolling) */}
+            {activeNotebook.pages.some((p) => (p.worksheetBlocks?.length || 0) > 0) && (
+              <React.Suspense fallback={null}>
+                <LazyWorkspaceWorksheetStudentNav
+                  pages={activeNotebook.pages}
+                  isLivePdfMode={Boolean(isLivePdfMode)}
+                  onJumpToPage={scrollToPageIndex}
+                />
+              </React.Suspense>
+            )}
 
             {/* Goodnotes Fast Right-Edge Page Scrubber for Multi-Page PDFs (5+ pages) */}
             {!isCleanProjectorMode && activeNotebook.pages.length > 4 && (
