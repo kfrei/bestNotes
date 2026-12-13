@@ -64,8 +64,8 @@ export const DataTableBlockView: React.FC<DataTableBlockViewProps> = ({
             type="text"
             value={block.title}
             onChange={(e) => onUpdateBlock({ ...block, title: e.target.value }, false)}
-            placeholder={isEl ? 'Τίτλος πίνακα...' : 'Table title...'}
-            className="flex-1 min-w-[110px] px-2 py-0.5 rounded-md bg-[#fdfbf7]/85 border border-[#cfc8ba] text-xs font-bold text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
+            placeholder={isEl ? 'Τίτλος' : 'Title'}
+            className="flex-1 min-w-[110px] px-2 py-0.5 rounded-md bg-[#fdfbf7]/85 border border-[#cfc8ba] text-xs font-bold text-[#1b2a4a] placeholder:text-[#5c768d]/75 focus:outline-none focus:border-[#234978]"
           />
           <button
             type="button"
@@ -545,7 +545,9 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
                 <option value="">{isEl ? 'Ανεξάρτητο διάγραμμα' : 'Standalone graph'}</option>
                 {pageTables.map((t, idx) => (
                   <option key={t.id} value={t.id}>
-                    {isEl ? `Πίνακας #${idx + 1}: ${t.title}` : `Table #${idx + 1}: ${t.title}`}
+                    {isEl
+                      ? `Πίνακας #${idx + 1}${t.title.trim() ? `: ${t.title.trim()}` : ''}`
+                      : `Table #${idx + 1}${t.title.trim() ? `: ${t.title.trim()}` : ''}`}
                   </option>
                 ))}
               </select>

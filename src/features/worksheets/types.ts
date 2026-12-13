@@ -200,7 +200,6 @@ export function createDefaultDataTableBlock(
   layerId?: string,
   zOrder?: number
 ): DataTableWorksheetBlock {
-  const isEl = locale === 'el';
   return {
     id: makeUid('ws-tbl'),
     version: 1,
@@ -209,7 +208,7 @@ export function createDefaultDataTableBlock(
     y,
     width: 340,
     height: 230,
-    title: isEl ? 'Πίνακας Τιμών' : 'Data Table',
+    title: '',
     points: 2,
     locale,
     columns: ['x (m)', 'F (N)'],
