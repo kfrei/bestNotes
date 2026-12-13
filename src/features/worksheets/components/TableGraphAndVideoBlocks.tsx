@@ -652,7 +652,7 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
                 )}
               </label>
               <label
-                className="group/ed flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba] hover:border-[#4a6278]/70 transition-colors"
+                className="group/ed flex items-center gap-0.5 pl-1.5 pr-0.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba] hover:border-[#4a6278]/70 transition-colors"
                 title={isEl ? 'Μέγιστη τιμή οριζόντιου άξονα' : 'Horizontal axis max value'}
               >
                 <span className="font-bold text-[#5c768d]">max</span>
@@ -668,7 +668,7 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
                 />
               </label>
               <label
-                className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba] hover:border-[#4a6278]/70 transition-colors"
+                className="flex items-center gap-0.5 pl-1.5 pr-0.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba] hover:border-[#4a6278]/70 transition-colors"
                 title={isEl ? 'Προαιρετικό βήμα οριζόντιου άξονα (κενό = αυτόματο)' : 'Optional horizontal step (empty = auto)'}
               >
                 <span className="font-bold text-[#5c768d]">{isEl ? 'βήμα' : 'step'}</span>
@@ -713,7 +713,7 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
                 )}
               </label>
               <label
-                className="group/ed flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba] hover:border-[#4a6278]/70 transition-colors"
+                className="group/ed flex items-center gap-0.5 pl-1.5 pr-0.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba] hover:border-[#4a6278]/70 transition-colors"
                 title={isEl ? 'Μέγιστη τιμή κατακόρυφου άξονα' : 'Vertical axis max value'}
               >
                 <span className="font-bold text-[#5c768d]">max</span>
@@ -729,7 +729,7 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
                 />
               </label>
               <label
-                className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba] hover:border-[#4a6278]/70 transition-colors"
+                className="flex items-center gap-0.5 pl-1.5 pr-0.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba] hover:border-[#4a6278]/70 transition-colors"
                 title={isEl ? 'Προαιρετικό βήμα κατακόρυφου άξονα (κενό = αυτόματο)' : 'Optional vertical step (empty = auto)'}
               >
                 <span className="font-bold text-[#5c768d]">{isEl ? 'βήμα' : 'step'}</span>
