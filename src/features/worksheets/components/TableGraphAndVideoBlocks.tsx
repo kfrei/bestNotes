@@ -741,14 +741,42 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
       <svg
         ref={svgRef}
         viewBox="0 0 272 168"
-        className="w-full h-[168px] block select-none touch-none bg-transparent"
+        className={`w-full h-[168px] block select-none touch-none bg-transparent ${
+          !isStudentMode && !linkedTable ? 'cursor-crosshair' : ''
+        }`}
+        onPointerDown={(e) => {
+          // Teacher clicking on empty grid of a standalone graph adds a new point
+          if (isStudentMode || linkedTable || !svgRef.current) return;
+          if ((e.target as Element)?.closest?.('[data-graph-pt="true"]')) return;
+          const rect = svgRef.current.getBoundingClientRect();
+          const vx = ((e.clientX - rect.left) / rect.width) * 272;
+          const vy = ((e.clientY - rect.top) / rect.height) * 168;
+          if (vx < ox - 4 || vx > ox + gw + 8 || vy > oy + 4 || vy < oy - gh - 8) return;
+          e.stopPropagation();
+          const nx = invX(vx);
+          const ny = invY(vy);
+          const nextPts = [
+            ...(block.standalonePoints || []),
+            { id: `sp-${Date.now().toString(36)}`, x: nx, y: ny, locked: false },
+          ];
+          onUpdateBlock({ ...block, standalonePoints: nextPts }, true);
+        }}
         onPointerMove={(e) => {
           if (!draggingId || !svgRef.current) return;
           const rect = svgRef.current.getBoundingClientRect();
           const vx = ((e.clientX - rect.left) / rect.width) * 272;
           const vy = ((e.clientY - rect.top) / rect.height) * 168;
-          onChangeDraggedPts({ ...draggedPts, [draggingId]: { px: invX(vx), py: invY(vy) } });
-          onClearChecked();
+          const nx = invX(vx);
+          const ny = invY(vy);
+          if (!isStudentMode && !linkedTable) {
+            const nextPts = (block.standalonePoints || []).map((sp) =>
+              sp.id === draggingId ? { ...sp, x: nx, y: ny } : sp
+            );
+            onUpdateBlock({ ...block, standalonePoints: nextPts }, false);
+          } else {
+            onChangeDraggedPts({ ...draggedPts, [draggingId]: { px: nx, py: ny } });
+            onClearChecked();
+          }
         }}
         onPointerUp={() => setDraggingId(null)}
         onPointerCancel={() => setDraggingId(null)}
@@ -779,12 +807,30 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
         ))}
         {pathD && <path d={pathD} fill="none" stroke="#234978" strokeWidth="2.2" strokeOpacity="0.82" />}
         {plotPoints.map((p) => {
-          const canDrag = isStudentMode && (block.graphMode === 'student-drag' || !linkedTable) && !p.fixed;
-          const fill = p.isOk ? '#236b47' : p.isBad ? '#7f1d2d' : p.fixed ? '#4a6278' : '#234978';
+          const isTeacherStandalone = !isStudentMode && !linkedTable;
+          const canDrag =
+            isTeacherStandalone ||
+            (isStudentMode && (block.graphMode === 'student-drag' || !linkedTable) && !p.fixed);
+          const isStandaloneLocked =
+            isTeacherStandalone &&
+            Boolean((block.standalonePoints || []).find((sp) => sp.id === p.id)?.locked);
+          const fill = p.isOk
+            ? '#236b47'
+            : p.isBad
+            ? '#7f1d2d'
+            : isTeacherStandalone
+            ? isStandaloneLocked
+              ? '#4a6278'
+              : '#234978'
+            : p.fixed
+            ? '#4a6278'
+            : '#234978';
+          const isActiveDrag = draggingId === p.id;
           return (
             <g
               key={p.id}
-              style={{ cursor: canDrag ? 'grab' : 'default' }}
+              data-graph-pt="true"
+              style={{ cursor: canDrag ? (isActiveDrag ? 'grabbing' : 'grab') : 'default' }}
               onPointerDown={(e) => {
                 if (!canDrag) return;
                 e.stopPropagation();
@@ -792,13 +838,120 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
                 setDraggingId(p.id);
                 (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
               }}
+              onDoubleClick={(e) => {
+                if (!isTeacherStandalone) return;
+                e.stopPropagation();
+                onUpdateBlock(
+                  {
+                    ...block,
+                    standalonePoints: (block.standalonePoints || []).filter((sp) => sp.id !== p.id),
+                  },
+                  true
+                );
+              }}
             >
               <circle cx={sx(p.px)} cy={sy(p.py)} r={12} fill="transparent" />
-              <circle cx={sx(p.px)} cy={sy(p.py)} r={canDrag ? 6.2 : 4.8} fill={fill} stroke="#fcfaf4" strokeWidth="1.8" />
+              <circle
+                cx={sx(p.px)}
+                cy={sy(p.py)}
+                r={canDrag ? (isActiveDrag ? 7 : 6.2) : 4.8}
+                fill={fill}
+                stroke="#fcfaf4"
+                strokeWidth="1.8"
+              />
+              {isActiveDrag && (
+                <text
+                  x={Math.min(ox + gw - 16, Math.max(ox + 16, sx(p.px)))}
+                  y={Math.max(14, sy(p.py) - 11)}
+                  textAnchor="middle"
+                  fontSize="9.5"
+                  fontWeight="700"
+                  fill="#1b2a4a"
+                >
+                  ({p.px}, {p.py})
+                </text>
+              )}
             </g>
           );
         })}
       </svg>
+
+      {/* Teacher helper bar for managing points */}
+      {!isStudentMode && (
+        linkedTable ? (
+          <div className="text-[10px] font-semibold text-[#5c768d]">
+            {isEl
+              ? 'Τα σημεία συγχρονίζονται αυτόματα από τον συνδεδεμένο πίνακα.'
+              : 'Points sync automatically from the linked table.'}
+          </div>
+        ) : (
+          <div className="space-y-1">
+            <div className="text-[10px] font-semibold text-[#5c768d]">
+              {isEl
+                ? 'Κλικ στο πλέγμα: + Σημείο · Σύρε: Μετακίνηση · Διπλό κλικ ή ×: Διαγραφή'
+                : 'Click grid: + Point · Drag: Move · Double-click or ×: Delete'}
+            </div>
+            {(block.standalonePoints || []).length > 0 && (
+              <div className="flex flex-wrap items-center gap-1">
+                {(block.standalonePoints || []).map((sp) => (
+                  <span
+                    key={sp.id}
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#fdfbf7]/85 border border-[#cfc8ba] text-[10px] font-bold text-[#1b2a4a]"
+                  >
+                    <span>
+                      ({sp.x}, {sp.y})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateBlock(
+                          {
+                            ...block,
+                            standalonePoints: (block.standalonePoints || []).map((item) =>
+                              item.id === sp.id ? { ...item, locked: !item.locked } : item
+                            ),
+                          },
+                          true
+                        )
+                      }
+                      className={`cursor-pointer ${
+                        sp.locked ? 'text-[#234978]' : 'text-[#5c768d]/60 hover:text-[#1b2a4a]'
+                      }`}
+                      title={
+                        sp.locked
+                          ? isEl
+                            ? 'Σταθερό βοηθητικό σημείο (κλικ για ξεκλείδωμα)'
+                            : 'Fixed hint point (click to unlock)'
+                          : isEl
+                          ? 'Σημείο που σύρει ο μαθητής (κλικ για κλείδωμα)'
+                          : 'Student-draggable point (click to lock)'
+                      }
+                    >
+                      {sp.locked ? <Lock className="w-2.5 h-2.5" /> : <Unlock className="w-2.5 h-2.5" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateBlock(
+                          {
+                            ...block,
+                            standalonePoints: (block.standalonePoints || []).filter((item) => item.id !== sp.id),
+                          },
+                          true
+                        )
+                      }
+                      className="text-[#5c768d] hover:text-[#7f1d2d] cursor-pointer"
+                      title={isEl ? 'Διαγραφή σημείου' : 'Delete point'}
+                    >
+                      <X className="w-2.5 h-2.5" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )
+      )}
     </div>
   );
 };
