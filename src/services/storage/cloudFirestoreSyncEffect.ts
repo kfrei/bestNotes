@@ -713,8 +713,8 @@ export function runCloudFirestoreSyncEffect(ctx: runCloudFirestoreSyncEffectCtx)
         if (!isFromCache) {
           const currentLocalMap = new Map<string, Notebook>();
           for (const rawLocalNb of notebooksRef.current) {
-            // Showcase notebooks live in `public_showcase_notebooks`, never in `users/{uid}/notebooks`
-            if (isShowcaseNotebook(rawLocalNb)) continue;
+            // Showcase & ephemeral Community sandbox notebooks never sync to `users/{uid}/notebooks`
+            if (isShowcaseNotebook(rawLocalNb) || rawLocalNb.id.startsWith('sandbox-')) continue;
             const { nb: localNb } = repairNotebookPagesAndMetrisiMazas(rawLocalNb);
             currentLocalMap.set(localNb.id, localNb);
           }

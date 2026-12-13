@@ -6,8 +6,12 @@ import type { EditorTopToolbarCtx } from '../../../components/toolbar/EditorTopT
 const LazyWorksheetLeftDock = lazy(() => import('./WorksheetLeftDock'));
 const DOCK_OPEN_SESSION_KEY = 'explainboards_worksheet_dock_open_v1';
 
+const isWorksheetNotebook = (nb?: { pages?: Array<{ worksheetBlocks?: unknown[] }> } | null): boolean =>
+  Boolean(nb?.pages?.some((p) => Array.isArray(p.worksheetBlocks) && p.worksheetBlocks.length > 0));
+
 export const WorksheetToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }) => {
   const [isOpen, setIsOpen] = useState<boolean>(() => {
+    if (isWorksheetNotebook(ctx.activeNotebook)) return true;
     if (typeof window === 'undefined') return false;
     try {
       return sessionStorage.getItem(DOCK_OPEN_SESSION_KEY) === '1';
@@ -28,11 +32,11 @@ export const WorksheetToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = ({
     }
   }, [isOpen]);
 
-  // Close dock only when actively switching to a different notebook (not on refresh mount)
+  // Auto-open left Worksheet dock when switching to a Worksheet notebook; close when switching to a regular note
   useEffect(() => {
     const curId = ctx.activeNotebook?.id;
     if (prevNbIdRef.current && curId && prevNbIdRef.current !== curId) {
-      setIsOpen(false);
+      setIsOpen(isWorksheetNotebook(ctx.activeNotebook));
     }
     prevNbIdRef.current = curId;
   }, [ctx.activeNotebook?.id]);

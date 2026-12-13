@@ -59,7 +59,10 @@ export function saveLibraryShelfCache(uid: string, nbs: Notebook[]): void {
   if (!uid || !Array.isArray(nbs) || nbs.length === 0) return;
   try {
     const valid = nbs.filter(
-      (n) => !isShowcaseNotebook(n) && !(n.id === 'nb-blank-1' && getNotebookContentScore(n) === 0)
+      (n) =>
+        !isShowcaseNotebook(n) &&
+        !n.id.startsWith('sandbox-') &&
+        !(n.id === 'nb-blank-1' && getNotebookContentScore(n) === 0)
     );
     if (valid.length === 0) return;
 
@@ -191,7 +194,7 @@ export function saveNotebooksToLocalAndIdb(
   nbs: Notebook[],
   options?: { incrementalOnly?: boolean }
 ): void {
-  const personalNbs = nbs.filter((n) => !isShowcaseNotebook(n));
+  const personalNbs = nbs.filter((n) => !isShowcaseNotebook(n) && !n.id.startsWith('sandbox-'));
   void saveNotebooksToIndexedDB(uid, personalNbs);
   if (!options?.incrementalOnly || consumeLibraryShelfDirtyNeed(personalNbs)) {
     saveLibraryShelfCache(uid, personalNbs);

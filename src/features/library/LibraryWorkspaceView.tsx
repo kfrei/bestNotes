@@ -532,6 +532,9 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
               // Filter & Sort Notes (Greek Smart Search: accent/case/inflection-insensitive across title, folder, #tags & page texts)
               const visibleNotebooks = notebooks
                 .filter((nb) => {
+                  if (nb.id.startsWith('sandbox-')) {
+                    return false;
+                  }
                   if (isLivePdfCollectionActive && !isNotebookPublishedAsLivePdf(nb)) {
                     return false;
                   }
@@ -596,6 +599,9 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                 notebooks.length > 0
                   ? notebooks
                       .filter((nb) => {
+                        if (nb.id.startsWith('sandbox-')) {
+                          return false;
+                        }
                         // Never show empty placeholder blank notebook in Recently Opened
                         if (nb.id === 'nb-blank-1' && getNotebookContentScore(nb) === 0) {
                           return false;
@@ -696,7 +702,9 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                 if (!isAdminUser && isShowcaseNotebook(nb) && !openNotebookIds.includes(nb.id)) {
                   restoreShowcaseNotebookToMaster(nb.id);
                 }
-                recordNotebookOpened(nb.id);
+                if (!nb.id.startsWith('sandbox-')) {
+                  recordNotebookOpened(nb.id);
+                }
                 if (!openNotebookIds.includes(nb.id)) setOpenNotebookIds((p: any) => [...p, nb.id]);
                 setActiveNotebookId(nb.id);
                 setActivePageIndex(0);
@@ -2162,7 +2170,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                       }
                     >
                       <LazyCommunityHubView
-                        notebooks={notebooks.filter((n) => !isShowcaseNotebook(n))}
+                        notebooks={notebooks.filter((n) => !isShowcaseNotebook(n) && !n.id.startsWith('sandbox-'))}
                         showcaseNotebooks={notebooks.filter((n) => isShowcaseNotebook(n))}
                         showcaseFolderName={showcaseFolderName}
                         availableFolders={Array.from(
@@ -2187,7 +2195,16 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                           setCommunityPublishNbId(null);
                         }}
                         onOpenSandboxNotebook={(nb) => {
-                          enterStudentLivePdfView?.(nb);
+                          const nextList = [
+                            nb,
+                            ...(notebooksRef.current || []).filter((n) => !n.id.startsWith('sandbox-')),
+                          ];
+                          notebooksRef.current = nextList;
+                          setNotebooks(nextList);
+                          openNotebookDirectly?.(nb);
+                          showToast?.(
+                            '👁️ Προεπισκόπηση Κοινότητας — δοκίμασε ελεύθερα! Για αποθήκευση στη Βιβλιοθήκη σου πάτησε «Λήψη».'
+                          );
                         }}
                         onOpenShowcaseNotebook={(nbId) => {
                           const target = notebooks.find((n) => n.id === nbId);

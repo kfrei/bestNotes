@@ -110,6 +110,9 @@ export function runAppEffect_8(fnCtx: Record<string, any> & {
       let anyUnsynced = false;
       for (const nb of notebooks) {
         try {
+          if (nb.id.startsWith('sandbox-')) {
+            continue;
+          }
           if (isShowcaseNotebook(nb) && !isAdminUserRef.current) {
             continue;
           }

@@ -367,6 +367,11 @@ export function useLivePdfController(params: UseLivePdfControllerParams) {
       isLivePdfModeRef.current = true;
       setIsLivePdfMode(true);
 
+      if (explicitNb && !notebooksRef.current.some((n) => n.id === explicitNb.id)) {
+        const nextList = [explicitNb, ...notebooksRef.current];
+        notebooksRef.current = nextList;
+        setNotebooks(nextList);
+      }
       setOpenNotebookIds((prev) => (prev.includes(targetNb.id) ? prev : [...prev, targetNb.id]));
       if (targetNb.id !== activeNotebook.id) {
         activeNotebookLiveRef.current = targetNb;
