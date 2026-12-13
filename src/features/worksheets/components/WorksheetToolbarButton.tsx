@@ -1,18 +1,40 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { ClipboardList } from 'lucide-react';
 import { getActiveCanvasLocale } from '../../../i18n/canvasLocale';
 import type { EditorTopToolbarCtx } from '../../../components/toolbar/EditorTopToolbar';
 
 const LazyWorksheetLeftDock = lazy(() => import('./WorksheetLeftDock'));
+const DOCK_OPEN_SESSION_KEY = 'explainboards_worksheet_dock_open_v1';
 
 export const WorksheetToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }) => {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return sessionStorage.getItem(DOCK_OPEN_SESSION_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
   const locale = getActiveCanvasLocale() === 'el' ? 'el' : 'en';
   const isEl = locale === 'el';
+  const prevNbIdRef = useRef<string | undefined>(ctx.activeNotebook?.id);
 
-  // Close dock when switching notebooks
+  // Persist open state across browser refreshes in the same tab
   useEffect(() => {
-    setIsOpen(false);
+    try {
+      sessionStorage.setItem(DOCK_OPEN_SESSION_KEY, isOpen ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  }, [isOpen]);
+
+  // Close dock only when actively switching to a different notebook (not on refresh mount)
+  useEffect(() => {
+    const curId = ctx.activeNotebook?.id;
+    if (prevNbIdRef.current && curId && prevNbIdRef.current !== curId) {
+      setIsOpen(false);
+    }
+    prevNbIdRef.current = curId;
   }, [ctx.activeNotebook?.id]);
 
   return (
