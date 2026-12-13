@@ -50,6 +50,9 @@ export function deriveWorksheetBlockLabel(block: WorksheetBlockObject, locale: '
   if (block.kind === 'student-upload') {
     return (block.prompt || (isEl ? 'Ανέβασμα / Απάντηση' : 'Upload / Response')).slice(0, 42);
   }
+  if (block.kind === 'hypothesis-puzzle') {
+    return (block.sentence || (isEl ? 'Υπόθεση (Puzzle)' : 'Hypothesis Puzzle')).slice(0, 42);
+  }
   if (block.kind === 'section-header') {
     return (block.title || (isEl ? 'Ενότητα' : 'Section')).slice(0, 42);
   }

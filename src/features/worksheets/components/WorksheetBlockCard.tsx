@@ -26,6 +26,7 @@ import {
   resolveWorksheetFontStyle,
 } from './WorksheetTypographyPopover';
 import { StudentUploadBlockView } from './StudentUploadBlockView';
+import { HypothesisPuzzleBlockView } from './HypothesisPuzzleBlockView';
 import { AutoGrowTextarea } from './AutoGrowTextarea';
 import { setWorksheetBlockStatus } from '../worksheetIndexUtils';
 
@@ -419,6 +420,8 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
       ? isEl ? 'ΣΩΣΤΟ / ΛΑΘΟΣ' : 'TRUE / FALSE'
       : block.kind === 'student-upload'
       ? isEl ? 'ΑΝΕΒΑΣΜΑ / ΑΠΑΝΤΗΣΗ' : 'UPLOAD / RESPONSE'
+      : block.kind === 'hypothesis-puzzle'
+      ? isEl ? 'ΥΠΟΘΕΣΗ (PUZZLE)' : 'HYPOTHESIS PUZZLE'
       : isEl ? 'ΣΥΜΠΛΗΡΩΣΗ ΚΕΝΟΥ' : 'FILL IN THE BLANKS';
 
   // --- TABLE & GRAPH RENDERER ---
@@ -1433,11 +1436,20 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
           onUpdateBlock={(next, rec) => onUpdateBlock(next, rec)}
         />
       )}
+      {block.kind === 'hypothesis-puzzle' && (
+        <HypothesisPuzzleBlockView
+          block={block}
+          locale={locale}
+          isStudentMode={isStudentMode}
+          onUpdateBlock={(next, rec) => onUpdateBlock(next, rec)}
+        />
+      )}
 
-      {/* Student Check & Feedback Footer (not shown on passive YouTube, Section Header, or self-submitted Upload blocks) */}
+      {/* Student Check & Feedback Footer (not shown on self-contained blocks) */}
       {isStudentMode &&
         block.kind !== 'youtube-video' &&
         block.kind !== 'student-upload' &&
+        block.kind !== 'hypothesis-puzzle' &&
         block.kind !== 'section-header' && (
         <div className="flex items-center justify-between gap-2 mt-2.5 pt-1.5 border-t border-[#dfd8cb]/70">
           <div className="flex items-center gap-1.5">

@@ -7,6 +7,7 @@ export type WorksheetBlockKind =
   | 'multiple-choice'
   | 'true-false'
   | 'cloze-drag'
+  | 'hypothesis-puzzle'
   | 'student-upload';
 
 export interface WorksheetTableCell {
@@ -139,6 +140,24 @@ export interface ClozeDragWorksheetBlock extends WorksheetBlockBase {
   distractors: string[];
 }
 
+export type HypothesisPieceRole = 'fixed' | 'verb' | 'variable';
+
+export interface HypothesisPuzzlePiece {
+  id: string;
+  text: string;
+  role: HypothesisPieceRole;
+}
+
+export interface HypothesisPuzzleWorksheetBlock extends WorksheetBlockBase {
+  kind: 'hypothesis-puzzle';
+  sentence: string;
+  pieces: HypothesisPuzzlePiece[];
+  verbAlternatives: string[];
+  variableAlternatives: string[];
+  /** 'check' = auto-grade ✓/✕; 'open' = record student hypothesis before experiment */
+  gradingMode: 'check' | 'open';
+}
+
 export interface StudentUploadWorksheetBlock extends WorksheetBlockBase {
   kind: 'student-upload';
   prompt: string;
@@ -164,6 +183,7 @@ export type WorksheetBlockObject =
   | MultipleChoiceWorksheetBlock
   | TrueFalseWorksheetBlock
   | ClozeDragWorksheetBlock
+  | HypothesisPuzzleWorksheetBlock
   | StudentUploadWorksheetBlock;
 
 /** Extract 11-char YouTube video ID from watch, youtu.be, shorts, or embed URLs */
@@ -617,6 +637,145 @@ export function createDefaultSectionHeaderBlock(
     subtitle: '',
     points: 0,
     locale,
+    layerId,
+    zOrder,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+const HYPOTHESIS_ARTICLES = new Set([
+  'ο', 'η', 'το', 'οι', 'τα', 'τον', 'την', 'του', 'της', 'των', 'τους', 'τις',
+  'ένας', 'μία', 'μια', 'ένα', 'the', 'a', 'an',
+]);
+
+const HYPOTHESIS_FIXED_WORDS = new Set([
+  'όταν', 'οταν', 'αν', 'εάν', 'εαν', 'τότε', 'τοτε', 'και', 'επειδή', 'επειδη',
+  'καθώς', 'καθως', 'ενώ', 'ενω', 'άρα', 'αρα', 'σε', 'με', 'από', 'απο', 'για',
+  'when', 'if', 'then', 'and', 'because', 'as', 'while', 'so', 'in', 'with',
+]);
+
+const HYPOTHESIS_VERB_WORDS = new Set([
+  'αυξάνεται', 'αυξανεται', 'αυξάνει', 'αυξανει', 'μειώνεται', 'μειωνεται', 'μειώνει', 'μειωνει',
+  'διπλασιάζεται', 'διπλασιαζεται', 'υποδιπλασιάζεται', 'υποδιπλασιαζεται', 'τριπλασιάζεται',
+  'μένει', 'μενει', 'παραμένει', 'παραμενει', 'είναι', 'ειναι', 'γίνεται', 'γινεται',
+  'μεγαλώνει', 'μικραίνει', 'ανεβαίνει', 'κατεβαίνει', 'σταματά', 'επιταχύνεται', 'επιβραδύνεται',
+  'increases', 'increase', 'decreases', 'decrease', 'doubles', 'halves', 'stays', 'remains',
+  'rises', 'drops', 'grows', 'shrinks', 'accelerates', 'slows',
+]);
+
+/**
+ * Smartly split a teacher's hypothesis sentence into interlocking puzzle pieces,
+ * keeping Greek/English articles attached to their nouns and auto-classifying
+ * connectors (fixed), change verbs (verb), and physical quantities (variable).
+ */
+export function splitSentenceIntoHypothesisPieces(sentence: string): HypothesisPuzzlePiece[] {
+  const cleaned = (sentence || '').trim().replace(/\s+/g, ' ');
+  if (!cleaned) return [];
+
+  // Split by spaces while preserving leading comma attached to connectors like ", τότε"
+  const rawTokens = cleaned.split(' ').filter(Boolean);
+  const grouped: string[] = [];
+
+  for (let i = 0; i < rawTokens.length; i++) {
+    let tok = rawTokens[i];
+    // Move trailing comma onto next connector if next word is "τότε" / "then"
+    const hasTrailingComma = tok.endsWith(',');
+    const cleanTok = hasTrailingComma ? tok.slice(0, -1) : tok;
+    const lower = cleanTok.toLowerCase();
+
+    // Group article + following noun (e.g. "η" + "πίεση" -> "η πίεση")
+    if (HYPOTHESIS_ARTICLES.has(lower) && !hasTrailingComma && i + 1 < rawTokens.length) {
+      let nextTok = rawTokens[i + 1];
+      const nextComma = nextTok.endsWith(',');
+      if (nextComma) nextTok = nextTok.slice(0, -1);
+      grouped.push(`${cleanTok} ${nextTok}`);
+      if (nextComma) grouped.push(',');
+      i++;
+      continue;
+    }
+
+    // Group "μένει σταθερή/σταθερός/σταθερό" or "stays constant"
+    if (
+      (lower === 'μένει' || lower === 'παραμένει' || lower === 'stays' || lower === 'remains') &&
+      i + 1 < rawTokens.length
+    ) {
+      const nextRaw = rawTokens[i + 1];
+      const nextLow = nextRaw.replace(/[.,;]/g, '').toLowerCase();
+      if (
+        nextLow.startsWith('σταθερ') ||
+        nextLow === 'constant' ||
+        nextLow === 'unchanged' ||
+        nextLow === 'same'
+      ) {
+        grouped.push(`${cleanTok} ${nextRaw.replace(/[.,;]+$/, '')}`);
+        i++;
+        continue;
+      }
+    }
+
+    grouped.push(cleanTok.replace(/\.+$/, ''));
+    if (hasTrailingComma) grouped.push(',');
+  }
+
+  // Merge standalone "," with the next connector token (e.g. "," + "τότε" -> ", τότε")
+  const merged: string[] = [];
+  for (let i = 0; i < grouped.length; i++) {
+    if (grouped[i] === ',' && i + 1 < grouped.length) {
+      merged.push(`, ${grouped[i + 1]}`);
+      i++;
+    } else if (grouped[i] !== ',') {
+      merged.push(grouped[i]);
+    }
+  }
+
+  return merged.map((text, idx) => {
+    const bare = text.replace(/^,\s*/, '').replace(/[.,;!?]+$/, '').trim().toLowerCase();
+    const firstWord = bare.split(' ')[0];
+    let role: HypothesisPieceRole = 'variable';
+    if (HYPOTHESIS_FIXED_WORDS.has(bare) || HYPOTHESIS_FIXED_WORDS.has(firstWord)) {
+      role = 'fixed';
+    } else if (HYPOTHESIS_VERB_WORDS.has(bare) || HYPOTHESIS_VERB_WORDS.has(firstWord)) {
+      role = 'verb';
+    } else if (bare.split(' ').length === 1 && bare.length <= 2) {
+      role = 'fixed';
+    }
+    return {
+      id: `hp-${idx}-${Date.now().toString(36).slice(-3)}`,
+      text,
+      role,
+    };
+  });
+}
+
+export function createDefaultHypothesisPuzzleBlock(
+  locale: 'el' | 'en',
+  x: number,
+  y: number,
+  layerId?: string,
+  zOrder?: number
+): HypothesisPuzzleWorksheetBlock {
+  const isEl = locale === 'el';
+  const sentence = isEl
+    ? 'Όταν αυξάνεται η πίεση, τότε αυξάνεται η θερμοκρασία'
+    : 'When the pressure increases, then the temperature increases';
+  return {
+    id: makeUid('ws-hyp'),
+    version: 1,
+    kind: 'hypothesis-puzzle',
+    x,
+    y,
+    width: 600,
+    height: 220,
+    title: isEl ? 'Υπόθεση' : 'Hypothesis',
+    points: 2,
+    locale,
+    sentence,
+    pieces: splitSentenceIntoHypothesisPieces(sentence),
+    verbAlternatives: isEl
+      ? ['μειώνεται', 'μένει σταθερή']
+      : ['decreases', 'stays constant'],
+    variableAlternatives: isEl ? ['ο όγκος'] : ['the volume'],
+    gradingMode: 'check',
     layerId,
     zOrder,
     createdAt: new Date().toISOString(),
