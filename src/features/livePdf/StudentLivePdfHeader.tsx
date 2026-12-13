@@ -95,6 +95,18 @@ export const StudentLivePdfHeader: React.FC<StudentLivePdfHeaderProps> = ({
 
         {/* Right: Pure Student Interactive Controls (Zero Drawing/Destructive Tools!) */}
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          {/* Download independent multi-page PDF directly from Student Preview */}
+          <button
+            type="button"
+            onClick={onDownloadClassicPdf}
+            className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-lg bg-[#263961] hover:bg-[#31487a] text-sky-100 hover:text-white border border-white/15 text-xs font-semibold transition cursor-pointer"
+            title="Λήψη φύλλου σε PDF (ανεξάρτητες σελίδες με μικρογραφίες βίντεο & προσομοιώσεων)"
+          >
+            <FileText className="w-3.5 h-3.5 shrink-0 text-sky-200" />
+            <span className="hidden sm:inline">Λήψη PDF</span>
+            <span className="sm:hidden">.pdf</span>
+          </button>
+
           {/* Interactive Draggable Ruler Toggle (hidden on pure electrical circuit pages) */}
           {showRulerButton && (
             <button

@@ -632,6 +632,16 @@ export async function exportNotebookToPdfBlob(
       }
     }
 
+    // Render Digital Worksheet blocks (tables, graphs, quizzes, puzzle, YouTube thumbnails & PhET/GeoGebra cards) + AI Animations
+    if ((page.worksheetBlocks?.length || 0) > 0 || (page.aiAnimations?.length || 0) > 0) {
+      try {
+        const { drawPageWorksheetBlocksForPdf } = await import('../../features/worksheets/worksheetPdfRenderer');
+        await drawPageWorksheetBlocksForPdf(ctx, page, notebook, visibleLayerIds);
+      } catch {
+        // ignore worksheet PDF render error
+      }
+    }
+
     // Draw clickable "Ζωντανή Προσομοίωση" button-tag top-right on Page 1 when Live PDF is published
     let pageBadgeBox: { x: number; y: number; w: number; h: number } | null = null;
     if (pageIdx === 0 && livePdfShareUrl) {
