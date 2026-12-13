@@ -469,6 +469,11 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
 
   if (linkedTable) {
     const liveTbl = studentTablesMap[linkedTable.id] || { cellValues: {}, extraRows: [] };
+    const allRowsLocked =
+      linkedTable.rows.length > 0 &&
+      linkedTable.rows.every(
+        (row) => (row.cells[xCol]?.locked ?? true) && (row.cells[yCol]?.locked ?? false)
+      );
     linkedTable.rows.forEach((r) => {
       const cX = r.cells[xCol] || { value: '', locked: true };
       const cY = r.cells[yCol] || { value: '', locked: false };
@@ -479,7 +484,9 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
       if (!isStudentMode) {
         plotPoints.push({ id: r.id, px: expX, py: expY, fixed: true });
       } else if (block.graphMode === 'student-drag') {
-        const isLockedPt = cX.locked && cY.locked;
+        // If all rows in the table are locked (a fully given table for the student to plot),
+        // let the student drag every point on the graph!
+        const isLockedPt = allRowsLocked ? false : cX.locked && cY.locked;
         const cur = isLockedPt
           ? { px: expX, py: expY }
           : draggedPts[r.id] || { px: expX, py: Math.round(yMax * 0.25) };
@@ -836,7 +843,7 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
                 e.stopPropagation();
                 e.preventDefault();
                 setDraggingId(p.id);
-                (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+                svgRef.current?.setPointerCapture?.(e.pointerId);
               }}
               onDoubleClick={(e) => {
                 if (!isTeacherStandalone) return;
@@ -880,9 +887,13 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
       {!isStudentMode && (
         linkedTable ? (
           <div className="text-[10px] font-semibold text-[#5c768d]">
-            {isEl
-              ? 'Τα σημεία συγχρονίζονται αυτόματα από τον συνδεδεμένο πίνακα.'
-              : 'Points sync automatically from the linked table.'}
+            {block.graphMode === 'student-drag'
+              ? isEl
+                ? 'Στη λειτουργία «Μαθητής» τα σημεία σύρονται πάνω στο διάγραμμα.'
+                : 'In "Student" mode, points become draggable on the graph.'
+              : isEl
+              ? 'Στη λειτουργία «Μαθητής» σχεδιάζεται αυτόματα από τον πίνακα.'
+              : 'In "Student" mode, points plot automatically from the table.'}
           </div>
         ) : (
           <div className="space-y-1">
