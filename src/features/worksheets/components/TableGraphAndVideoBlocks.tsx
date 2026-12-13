@@ -626,7 +626,7 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
           {/* Row 2: Editable Axis Labels (Title & Units), Max & Optional Step */}
           <div className="space-y-1 text-[10.5px]">
             {/* Horizontal Axis */}
-            <div className="grid grid-cols-[1.2fr_0.9fr_0.95fr] gap-1">
+            <div className="grid grid-cols-[100px_76px_88px] gap-1.5">
               <label
                 className={`group/ed flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba] ${
                   !linkedTable ? 'hover:border-[#4a6278]/70 transition-colors' : ''
@@ -689,7 +689,7 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
             </div>
 
             {/* Vertical Axis */}
-            <div className="grid grid-cols-[1.2fr_0.9fr_0.95fr] gap-1">
+            <div className="grid grid-cols-[100px_76px_88px] gap-1.5">
               <label
                 className={`group/ed flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba] ${
                   !linkedTable ? 'hover:border-[#4a6278]/70 transition-colors' : ''
