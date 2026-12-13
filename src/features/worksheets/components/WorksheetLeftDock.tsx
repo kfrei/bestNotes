@@ -117,32 +117,51 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
     lastPos?: { x: number; y: number };
   } | null>(null);
 
-  // Smart exact shift: ONLY shift the A4 workspace by the exact overlap amount when the dock is
-  // resting on the left side and would otherwise cover the page — never add excess left whitespace!
+  // Smart exact shift: when the dock sits on the left side, shift the centered page right
+  // by the exact amount needed to clear the dock (up to hugging the right edge with 12px margin),
+  // leaving zero wasted space on the right and never adding excess left whitespace.
   useEffect(() => {
     const applyExactShift = () => {
       const wsEl = document.querySelector('[data-editor-workspace="true"]') as HTMLElement | null;
       if (!wsEl) return;
       wsEl.style.transition = 'padding-left 180ms ease';
-      if (window.innerWidth < 880 || dockPos.x > 160) {
+      if (window.innerWidth < 760 || dockPos.x > 160) {
         wsEl.style.paddingLeft = '';
         return;
       }
       const wsW = wsEl.clientWidth || window.innerWidth;
-      const pageW = activePage ? getPageLogicalWidth(activePage) * (ctx.zoomRef?.current || 1) : 794;
-      const naturalLeftMargin = Math.max(0, (wsW - pageW) / 2);
-      const dockRightEdge = dockPos.x + DOCK_WIDTH + 16;
-      const overlap = Math.max(0, dockRightEdge - naturalLeftMargin);
+      const firstChild = wsEl.firstElementChild as HTMLElement | null;
+      const measuredW = firstChild ? firstChild.getBoundingClientRect().width : 0;
+      const fallbackW = activePage
+        ? getPageLogicalWidth(activePage) * (ctx.zoomRef?.current || 1)
+        : 794;
+      const renderedPageW = measuredW > 120 ? measuredW : fallbackW;
+
+      const naturalMargin = Math.max(0, (wsW - renderedPageW) / 2);
+      const dockRightEdge = dockPos.x + DOCK_WIDTH + 12;
+      const desiredShift = Math.max(0, dockRightEdge - naturalMargin);
+      // Allow shifting right all the way until the page hugs the right edge (12px margin)
+      const maxShift = Math.max(0, naturalMargin - 12);
+      const shift = Math.min(desiredShift, maxShift);
       // In a justify-center flex container, paddingLeft shifts the centered child by paddingLeft / 2
-      const neededPadding = overlap > 0 ? Math.min(dockRightEdge, Math.round(overlap * 2)) : 0;
+      const neededPadding = shift > 1 ? Math.round(shift * 2) : 0;
       wsEl.style.paddingLeft = neededPadding > 0 ? `${neededPadding}px` : '';
     };
     applyExactShift();
+    const rafId = window.requestAnimationFrame(applyExactShift);
+    const wsEl = document.querySelector('[data-editor-workspace="true"]') as HTMLElement | null;
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(applyExactShift) : null;
+    if (ro && wsEl) {
+      ro.observe(wsEl);
+      if (wsEl.firstElementChild) ro.observe(wsEl.firstElementChild);
+    }
     window.addEventListener('resize', applyExactShift);
     return () => {
+      window.cancelAnimationFrame(rafId);
+      ro?.disconnect();
       window.removeEventListener('resize', applyExactShift);
     };
-  }, [activePage, ctx.zoomRef, dockPos.x]);
+  }, [activePage, ctx.zoom, ctx.zoomRef, dockPos.x]);
 
   // Clean up workspace padding and student preview mode on unmount
   useEffect(() => {
