@@ -407,10 +407,13 @@ function drawRulerAndPointersForPdf(
 
 function drawLivePdfBadgeForPdf(
   ctx: CanvasRenderingContext2D,
-  logicalW: number
+  logicalW: number,
+  isWorksheet = false
 ): { x: number; y: number; w: number; h: number } {
   ctx.save();
-  const titleText = tc('Ζωντανή Προσομοίωση', 'Live Simulation');
+  const titleText = isWorksheet
+    ? tc('Ζωντανό Φύλλο Εργασίας', 'Live Worksheet')
+    : tc('Ζωντανή Προσομοίωση', 'Live Simulation');
   const subText = tc('Πάτησε για εκκίνηση', 'Tap to launch');
   ctx.font = '800 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
   const titleW = ctx.measureText(titleText).width;
@@ -632,7 +635,8 @@ export async function exportNotebookToPdfBlob(
     // Draw clickable "Ζωντανή Προσομοίωση" button-tag top-right on Page 1 when Live PDF is published
     let pageBadgeBox: { x: number; y: number; w: number; h: number } | null = null;
     if (pageIdx === 0 && livePdfShareUrl) {
-      pageBadgeBox = drawLivePdfBadgeForPdf(ctx, logicalW);
+      const hasWorksheets = notebook.pages.some((p) => (p.worksheetBlocks?.length || 0) > 0);
+      pageBadgeBox = drawLivePdfBadgeForPdf(ctx, logicalW, hasWorksheets);
     }
 
     // Use 0.75 JPEG quality (enables 4:2:0 chroma subsampling in browsers vs 4:4:4 at >0.90),

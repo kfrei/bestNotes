@@ -3,18 +3,21 @@ import { Globe } from 'lucide-react';
 
 export interface LivePdfPageBadgeOverlayProps {
   liveUrl: string;
+  isWorksheet?: boolean;
   onClick: () => void;
 }
 
 /**
- * Compact 2-line soft-green Liquid Glass "Ζωντανή Προσομοίωση" button-tag
+ * Compact 2-line soft-green Liquid Glass "Ζωντανή Προσομοίωση" / "Ζωντανό Φύλλο Εργασίας" button-tag
  * placed top-right on Page 1 of the original notebook whenever a Live PDF link is active.
  * Matches 1:1 the clickable PDF URI badge drawn onto exported `.pdf` files.
  */
 export const LivePdfPageBadgeOverlay: React.FC<LivePdfPageBadgeOverlayProps> = ({
   liveUrl,
+  isWorksheet = false,
   onClick,
 }) => {
+  const badgeLabel = isWorksheet ? 'Ζωντανό Φύλλο Εργασίας' : 'Ζωντανή Προσομοίωση';
   return (
     <button
       type="button"
@@ -35,14 +38,14 @@ export const LivePdfPageBadgeOverlay: React.FC<LivePdfPageBadgeOverlayProps> = (
           '0 3px 10px rgba(15, 23, 42, 0.11), 0 1px 0 rgba(255, 255, 255, 0.95) inset',
       }}
       className="group inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-emerald-300/95 hover:border-emerald-500/80 text-emerald-950 select-none cursor-pointer transition-transform hover:scale-[1.02] active:scale-[0.98]"
-      title={`Ζωντανή Προσομοίωση — Ενεργός σύνδεσμος Live PDF (${liveUrl})`}
+      title={`${badgeLabel} — Ενεργός σύνδεσμος Live PDF (${liveUrl})`}
     >
       <span className="w-6 h-6 rounded-md bg-emerald-600/12 border border-emerald-400/45 flex items-center justify-center shrink-0">
         <Globe className="w-3.5 h-3.5 text-emerald-600" />
       </span>
       <span className="flex flex-col items-start text-left leading-tight pr-1">
         <span className="text-[11px] font-extrabold text-emerald-900 tracking-tight">
-          Ζωντανή Προσομοίωση
+          {badgeLabel}
         </span>
         <span className="text-[9.5px] font-semibold text-emerald-700/85">
           Πάτησε για εκκίνηση

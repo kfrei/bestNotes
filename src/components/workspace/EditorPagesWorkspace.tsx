@@ -737,6 +737,7 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                       isNotebookPublishedAsLivePdf(activeNotebook) && (
                         <LivePdfPageBadgeOverlay
                           liveUrl={buildLivePdfShareUrl(activeNotebook)}
+                          isWorksheet={activeNotebook.pages.some((p) => (p.worksheetBlocks?.length || 0) > 0)}
                           onClick={() => enterStudentLivePdfView(activeNotebook)}
                         />
                       )}
