@@ -1194,8 +1194,10 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
           };
         }}
         className={`flex items-center justify-between gap-2 mb-2 select-none ${
-          isStudentMode ? '' : 'cursor-grab active:cursor-grabbing'
-        }`}
+          isStudentMode && block.kind === 'section-header'
+            ? ''
+            : 'px-2 py-1 rounded-lg ipados-liquid-glass bg-[#fdfbf7]/84 backdrop-blur-md border border-white/85 shadow-[0_3px_12px_-5px_rgba(27,42,74,0.14),inset_0_1px_0_rgba(255,255,255,0.94)]'
+        } ${isStudentMode ? '' : 'cursor-grab active:cursor-grabbing'}`}
       >
         <div className="flex items-center gap-1.5 min-w-0">
           {!isStudentMode && <GripHorizontal className="w-3.5 h-3.5 text-[#5c768d] shrink-0" />}
