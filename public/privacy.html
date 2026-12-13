@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Πολιτική Απορρήτου &amp; Privacy Policy — ExplainBoards / BestNotes</title>
-  <meta name="description" content="Privacy Policy and Google API Services User Data Policy compliance for ExplainBoards / BestNotes." />
+  <title>Πολιτική Απορρήτου &amp; Privacy Policy — ExplainBoards</title>
+  <meta name="description" content="Privacy Policy, GDPR Student Data Minimization, and Google API Services User Data Policy compliance for ExplainBoards." />
   <style>
     :root {
       --bg: #f8fafc;
@@ -28,10 +28,7 @@
       padding: 28px 20px;
       border-bottom: 1px solid rgba(255,255,255,0.1);
     }
-    .wrap {
-      max-width: 880px;
-      margin: 0 auto;
-    }
+    .wrap { max-width: 880px; margin: 0 auto; }
     .top-nav {
       display: flex;
       align-items: center;
@@ -40,31 +37,13 @@
       flex-wrap: wrap;
       margin-bottom: 12px;
     }
-    .brand {
-      font-size: 20px;
-      font-weight: 800;
-      color: #ffffff;
-      text-decoration: none;
-    }
-    .nav-links {
-      display: flex;
-      gap: 14px;
-      flex-wrap: wrap;
-      font-size: 14px;
-    }
-    .nav-links a {
-      color: #cbd5e1;
-      text-decoration: none;
-      font-weight: 600;
-    }
+    .brand { font-size: 20px; font-weight: 800; color: #ffffff; text-decoration: none; }
+    .nav-links { display: flex; gap: 14px; flex-wrap: wrap; font-size: 14px; }
+    .nav-links a { color: #cbd5e1; text-decoration: none; font-weight: 600; }
     .nav-links a:hover { color: #ffffff; text-decoration: underline; }
     h1 { margin: 6px 0 4px; font-size: 28px; line-height: 1.25; }
     .subtitle { margin: 0; color: #cbd5e1; font-size: 14px; }
-    main {
-      max-width: 880px;
-      margin: 28px auto 60px;
-      padding: 0 20px;
-    }
+    main { max-width: 880px; margin: 28px auto 60px; padding: 0 20px; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -84,10 +63,11 @@
     h3 { font-size: 16px; margin: 16px 0 6px; color: #1e293b; }
     p, li { color: var(--muted); font-size: 15px; }
     ul { padding-left: 20px; }
+    li { margin-bottom: 6px; }
     .badge {
       display: inline-block;
       padding: 4px 10px;
-      border-radius: 999px;
+      border-radius: 6px;
       background: #eff6ff;
       color: #1d4ed8;
       font-size: 12px;
@@ -102,6 +82,14 @@
       margin: 16px 0;
     }
     .callout strong { color: #166534; }
+    .callout-blue {
+      background: #f0f6fc;
+      border: 1px solid #bfdbfe;
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin: 16px 0;
+    }
+    .callout-blue strong { color: #1b2a4a; }
     footer {
       text-align: center;
       padding: 24px 20px 44px;
@@ -116,7 +104,7 @@
   <header>
     <div class="wrap">
       <div class="top-nav">
-        <a class="brand" href="/">ExplainBoards / BestNotes</a>
+        <a class="brand" href="/">ExplainBoards</a>
         <div class="nav-links">
           <a href="/">Αρχική / Home</a>
           <a href="/privacy">Πολιτική Απορρήτου / Privacy</a>
@@ -132,54 +120,105 @@
     <!-- ENGLISH SECTION FIRST FOR AUTOMATED & HUMAN GOOGLE OAUTH REVIEWERS -->
     <section class="card" lang="en">
       <span class="badge">English Version</span>
-      <h2>1. Overview</h2>
+      <h2>1. Overview &amp; Non-Commercial Educational Nature</h2>
       <p>
-        <strong>ExplainBoards</strong> (accessible at <code>https://explainboards.web.app</code>) is a digital
-        handwriting, interactive whiteboard, and educational note-taking web application operated by
-        <strong>Konstantinos Freiderikos, Physicist</strong> (<a href="mailto:freiderikoskostas@gmail.com">freiderikoskostas@gmail.com</a>).
-        This Privacy Policy explains what information we collect, how we use it, how we protect Google user data, and
-        your rights.
+        <strong>ExplainBoards</strong> (accessible at <code>https://explainboards.web.app</code>) is a free,
+        non-commercial digital handwriting, interactive STEM whiteboard, and interactive worksheet web application
+        operated by <strong>Konstantinos Freiderikos, Physicist</strong>
+        (<a href="mailto:freiderikoskostas@gmail.com">freiderikoskostas@gmail.com</a>).
+        The application does <strong>not</strong> process payments, does not collect credit card or billing details,
+        and does not display third-party advertisements. This Privacy Policy explains what information we collect,
+        how we protect teacher and student data under the GDPR, how we adhere to Google API policies, and your rights.
       </p>
 
       <h2>2. Information We Collect</h2>
       <ul>
-        <li><strong>Account Information (Google Sign-In / Firebase Authentication):</strong> When you sign in with Google, we receive your name, email address, and profile photo solely to identify your account and isolate your private workspace.</li>
-        <li><strong>User Content (Notebooks &amp; Annotations):</strong> Notes, drawings, pages, folders, and uploaded PDF/image materials that you create inside the app are stored securely in your private Google Cloud Firestore / Firebase workspace.</li>
-        <li><strong>Optional Google Drive Integration:</strong> If you explicitly enable Google Drive backup/sync, the app requests Google Drive API access strictly to export your notebooks as PDF files into the Google Drive folder you select and to keep those exported PDFs updated.</li>
+        <li>
+          <strong>Account Information (Standard Google Sign-In / Firebase Authentication):</strong>
+          When you sign in with Google, ExplainBoards requests only basic profile scopes (<code>email</code> and
+          <code>profile</code>) — receiving your name, email address, and profile photo solely to identify your account
+          and isolate your private workspace. Standard sign-in does <strong>not</strong> request Google Drive access.
+          You may also select your account role (<em>Teacher</em> or <em>Student</em>).
+        </li>
+        <li>
+          <strong>User Content (Notebooks, Worksheets &amp; Annotations):</strong>
+          Notes, drawings, pages, folders, interactive worksheet blocks, and uploaded PDF/image materials that you create
+          are stored securely in your private Google Cloud Firestore / Firebase workspace (and cached locally in your
+          browser's IndexedDB/localStorage for offline continuity).
+        </li>
+        <li>
+          <strong>Teacher Profile &amp; Unique Teacher Nickname (Optional):</strong>
+          Teachers who use the <em>Data Management / Teacher Portal</em> may voluntarily configure a Teacher Profile
+          (first name, last name, specialty, school, class section labels such as A1/B2, and a unique public teacher
+          nickname such as <code>@FreiderikosK</code>) so students can link their worksheet submissions to their teacher.
+        </li>
+        <li>
+          <strong>Interactive Worksheets — Guest Mode vs. Student Submissions (GDPR &amp; Minors Protection):</strong>
+          <div class="callout-blue">
+            <strong>Data Minimization for Students:</strong> Students do <strong>not</strong> need to create an account,
+            provide an email address, or enter their real full name to complete an Interactive Worksheet.
+            <ul>
+              <li><strong>Guest Mode:</strong> Choosing <em>Continue as Guest</em> opens the worksheet immediately with <strong>zero cloud data collection</strong>.</li>
+              <li><strong>Student Mode:</strong> Students enter only their teacher's nickname, a self-chosen student nickname/code (pseudonym recommended), and optionally a class section.</li>
+              <li><strong>Submitted Responses:</strong> Only when the student explicitly submits their work are their answers (multiple-choice, true/false, cloze blanks, data tables, graphs, hypothesis puzzles, text/links, or optional photos/voice notes/handwritten sketches they choose to attach) stored in Firestore under strict access rules: <strong>write-only for students and readable exclusively by their designated teacher</strong>. No other student or user can view a student's answers.</li>
+            </ul>
+          </div>
+        </li>
+        <li>
+          <strong>Teachers' Community (Public Shared Resources):</strong>
+          If a teacher explicitly publishes a notebook or worksheet to the public <em>Community</em>, its title, tags,
+          author display name, and educational content become publicly readable for preview and cloning by other users.
+          Student submissions are <strong>never</strong> included in Community items or Live PDFs.
+        </li>
+        <li>
+          <strong>Optional Google Drive Integration:</strong>
+          Only if you explicitly enable Google Drive PDF backup/synchronization does the app separately request Google
+          Drive API permissions — strictly to export your notebooks as PDF files into the Google Drive folder you select
+          and keep those exported PDFs updated.
+        </li>
       </ul>
 
       <h2>3. Google API Services User Data Policy &amp; Limited Use</h2>
       <div class="callout">
-        <strong>Google API Limited Use Disclosure:</strong> ExplainBoards / BestNotes' use and transfer to any other app
-        of information received from Google APIs will adhere to the
+        <strong>Google API Limited Use Disclosure:</strong> ExplainBoards' use and transfer to any other app of
+        information received from Google APIs will adhere to the
         <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>,
         including the Limited Use requirements.
       </div>
       <ul>
-        <li>We <strong>only</strong> access Google Drive to create, list, or update the notebook PDFs and folders you explicitly choose to synchronize from ExplainBoards / BestNotes.</li>
-        <li>We <strong>never</strong> sell, rent, or transfer Google user data to third parties, data brokers, or advertising networks.</li>
-        <li>We <strong>never</strong> use Google Drive data or Google Account data to serve advertisements.</li>
+        <li>We <strong>only</strong> access Google Drive to create, list, or update the notebook PDFs and folders you explicitly choose to synchronize from ExplainBoards.</li>
+        <li>We <strong>never</strong> sell, rent, or transfer Google user data or student data to third parties, data brokers, or advertising networks.</li>
+        <li>We <strong>never</strong> use Google Drive data, Google Account data, or user notes/submissions to serve advertisements.</li>
         <li>We <strong>never</strong> use Google Workspace APIs or Google user data to develop, improve, or train generalized AI and/or machine learning models.</li>
-        <li>OAuth refresh tokens (when optional scheduled background PDF sync is enabled by the user) are stored encrypted in private server-side Firebase Firestore collections accessible only by authenticated backend Cloud Functions, never exposed to other users.</li>
+        <li>OAuth refresh tokens (when optional scheduled background PDF sync is enabled by the user) are stored in private server-side Firebase Firestore collections accessible only by authenticated backend Cloud Functions, never exposed to other users.</li>
       </ul>
 
-      <h2>4. Data Storage, Security &amp; Retention</h2>
+      <h2>4. Third-Party Embedded Content &amp; Optional AI Tools</h2>
+      <ul>
+        <li><strong>Embedded Educational Resources:</strong> Interactive worksheets may embed third-party educational content such as <em>YouTube</em> videos, <em>PhET Interactive Simulations</em>, or <em>GeoGebra</em> applets. Interacting with embedded frames is governed by the privacy policies of those respective providers.</li>
+        <li><strong>Optional AI / OCR Features:</strong> When a user explicitly invokes handwriting OCR, math/chemistry recognition, or AI educational tools, only the selected excerpt/image is sent via our secure Firebase Cloud Function (<code>europe-west1</code>) to the Google Gemini API to generate the requested output.</li>
+      </ul>
+
+      <h2>5. Data Storage, Security &amp; Retention</h2>
       <p>
-        All data is transmitted over HTTPS/TLS and stored on Google Cloud / Firebase infrastructure with strict
-        per-user Firestore Security Rules so each user can only access their own documents. We retain your data only
-        for as long as your account remains active or until you delete your notebooks or request account deletion.
+        All data is transmitted over HTTPS/TLS and stored on Google Cloud / Firebase infrastructure (with backend
+        functions in <code>europe-west1</code>) protected by strict Firestore Security Rules. Each user can only access
+        their own private documents, and student worksheet submissions can only be read by the teacher whose unique
+        nickname was used. We retain your data only for as long as your account remains active or until you delete your
+        notebooks, submissions, or account.
       </p>
 
-      <h2>5. Revoking Access &amp; Deleting Your Data</h2>
+      <h2>6. Revoking Access &amp; Deleting Your Data (GDPR Rights)</h2>
       <ul>
-        <li><strong>Instant In-App Account Deletion:</strong> You can permanently delete your account and all associated data directly inside the app at any time via the <strong>Profile Menu</strong> (top-right) &rarr; <strong>Delete Account (Διαγραφή Λογαριασμού)</strong>. This immediately and permanently removes your Firebase Authentication account, user profile, all personal notebooks/folders, and published Live PDF links.</li>
-        <li><strong>Revoking Google Access:</strong> You may also revoke ExplainBoards' access to your Google Account and optional Google Drive permissions at any time via <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">Google Account Permissions</a>.</li>
-        <li><strong>Manual Support Request:</strong> You may also request complete deletion of your account and stored data by emailing <a href="mailto:freiderikoskostas@gmail.com">freiderikoskostas@gmail.com</a> (completed within 7 days).</li>
+        <li><strong>Instant In-App Account Deletion:</strong> You can permanently delete your account and all associated data directly inside the app at any time via the <strong>Profile Menu</strong> (top-right) &rarr; <strong>Delete Account (Διαγραφή Λογαριασμού)</strong>. This immediately and permanently removes your Firebase Authentication account, user profile, Teacher Profile &amp; unique nickname, all personal notebooks/worksheets/folders, and published Live PDF links.</li>
+        <li><strong>Deleting Student Submissions:</strong> Teachers or parents/guardians may request deletion of specific student worksheet submissions at any time (and teachers can manage their class data directly from the Teacher Portal).</li>
+        <li><strong>Revoking Google Access:</strong> You may revoke ExplainBoards' access to your Google Account and optional Google Drive permissions at any time via <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">Google Account Permissions</a>.</li>
+        <li><strong>Direct Privacy / Deletion Request:</strong> You may also request access, rectification, or complete deletion of any stored data by emailing <a href="mailto:freiderikoskostas@gmail.com">freiderikoskostas@gmail.com</a> (completed within 7 days).</li>
       </ul>
 
-      <h2>6. Contact</h2>
+      <h2>7. Contact</h2>
       <p>
-        For any privacy questions or data deletion requests, please contact:<br />
+        Data Controller &amp; Privacy Contact:<br />
         <strong>Konstantinos Freiderikos, Physicist</strong> — <a href="mailto:freiderikoskostas@gmail.com">freiderikoskostas@gmail.com</a>
       </p>
     </section>
@@ -187,18 +226,63 @@
     <!-- GREEK SECTION -->
     <section class="card" lang="el">
       <span class="badge">Ελληνική Έκδοση</span>
-      <h2>1. Εισαγωγή</h2>
+      <h2>1. Εισαγωγή &amp; Δωρεάν Μη Εμπορική Χρήση</h2>
       <p>
-        Η εφαρμογή <strong>ExplainBoards</strong> (<code>https://explainboards.web.app</code>) είναι μια διαδικτυακή
-        εφαρμογή ψηφιακών σημειώσεων, χειρόγραφου πίνακα και εκπαιδευτικών προσομοιώσεων που διαχειρίζεται ο
-        <strong>Κωνσταντίνος Φρειδερίκος, Φυσικός</strong> (<a href="mailto:freiderikoskostas@gmail.com">freiderikoskostas@gmail.com</a>).
+        Η εφαρμογή <strong>ExplainBoards</strong> (<code>https://explainboards.web.app</code>) είναι μια
+        <strong>δωρεάν, μη εμπορική</strong> διαδικτυακή πλατφόρμα ψηφιακών σημειώσεων, χειρόγραφου πίνακα,
+        εκπαιδευτικών προσομοιώσεων STEM και διαδραστικών φύλλων εργασίας, την οποία διαχειρίζεται ο
+        <strong>Κωνσταντίνος Φρειδερίκος, Φυσικός</strong>
+        (<a href="mailto:freiderikoskostas@gmail.com">freiderikoskostas@gmail.com</a>).
+        Η εφαρμογή <strong>δεν περιλαμβάνει πληρωμές</strong>, δεν συλλέγει τραπεζικά στοιχεία ή στοιχεία καρτών και δεν
+        προβάλλει διαφημίσεις. Η παρούσα Πολιτική Απορρήτου περιγράφει αναλυτικά ποια δεδομένα συλλέγονται, πώς
+        προστατεύονται τα δεδομένα εκπαιδευτικών και μαθητών σύμφωνα με τον ΓΚΠΔ (GDPR) και ποια είναι τα δικαιώματά σας.
       </p>
 
       <h2>2. Ποια Δεδομένα Συλλέγουμε</h2>
       <ul>
-        <li><strong>Στοιχεία Λογαριασμού (Σύνδεση με Google):</strong> Όνομα, διεύθυνση email και φωτογραφία προφίλ αποκλειστικά για την ταυτοποίηση και την απομόνωση των προσωπικών σας σημειώσεων.</li>
-        <li><strong>Περιεχόμενο Χρήστη:</strong> Τα τετράδια, οι σημειώσεις, οι εικόνες και τα PDF που δημιουργείτε αποθηκεύονται με ασφάλεια στον ιδιωτικό σας χώρο στο Google Firebase / Firestore.</li>
-        <li><strong>Προαιρετικός Συγχρονισμός με Google Drive:</strong> Μόνο εφόσον τον ενεργοποιήσετε εσείς, η εφαρμογή χρησιμοποιεί το Google Drive API αποκλειστικά για την εξαγωγή και ενημέρωση των τετραδίων σας σε μορφή PDF στον φάκελο Drive της επιλογής σας.</li>
+        <li>
+          <strong>Στοιχεία Λογαριασμού (Απλή Σύνδεση με Google / Firebase Authentication):</strong>
+          Κατά την απλή σύνδεση με Google ζητούνται αποκλειστικά βασικά στοιχεία προφίλ (<code>όνομα</code>,
+          <code>email</code> και <code>φωτογραφία προφίλ</code>) για την ταυτοποίηση και απομόνωση του προσωπικού σας
+          χώρου — <strong>χωρίς</strong> πρόσβαση στο Google Drive. Επιπλέον, ο χρήστης μπορεί να επιλέξει ρόλο
+          (<em>Καθηγητής</em> ή <em>Μαθητής</em>).
+        </li>
+        <li>
+          <strong>Περιεχόμενο Χρήστη (Τετράδια, Σημειώσεις &amp; Φύλλα Εργασίας):</strong>
+          Τα τετράδια, οι σημειώσεις, τα διαδραστικά φύλλα εργασίας, οι εικόνες και τα PDF που δημιουργείτε αποθηκεύονται
+          με ασφάλεια στον ιδιωτικό σας χώρο στο Google Firebase / Firestore (και προσωρινά τοπικά στον browser μέσω
+          IndexedDB/localStorage για γρήγορη &amp; offline λειτουργία).
+        </li>
+        <li>
+          <strong>Προφίλ Καθηγητή &amp; Μοναδικό <code>@Nickname</code> (Προαιρετικό):</strong>
+          Οι εκπαιδευτικοί που χρησιμοποιούν το <em>Πάνελ Διαχείρισης Δεδομένων</em> μπορούν προαιρετικά να συμπληρώσουν
+          το Προφίλ Καθηγητή (Επώνυμο, Όνομα, Ειδικότητα, Σχολείο, Τμήματα π.χ. Α1, Β2 και ένα μοναδικό nickname όπως
+          <code>@FreiderikosK</code>), ώστε οι μαθητές να συνδέουν τις απαντήσεις τους στον εκπαιδευτικό τους.
+        </li>
+        <li>
+          <strong>Διαδραστικά Φύλλα Εργασίας — Επισκέπτες, Μαθητές &amp; Προστασία Ανηλίκων (GDPR):</strong>
+          <div class="callout-blue">
+            <strong>Αρχή Ελαχιστοποίησης Δεδομένων (Data Minimization):</strong> Για να λύσει ένας μαθητής ένα Ζωντανό
+            Φύλλο Εργασίας <strong>δεν απαιτείται δημιουργία λογαριασμού, email ή πραγματικό ονοματεπώνυμο</strong>.
+            <ul>
+              <li><strong>Λειτουργία Επισκέπτη:</strong> Επιλέγοντας <em>«Συνέχεια ως Επισκέπτης»</em>, το φύλλο ανοίγει άμεσα <strong>χωρίς καμία αποθήκευση δεδομένων στο cloud</strong>.</li>
+              <li><strong>Λειτουργία Μαθητή:</strong> Ο μαθητής εισάγει μόνο το nickname του καθηγητή του, ένα δικό του ψευδώνυμο/κωδικό μαθητή (συνιστάται χρήση ψευδωνύμου) και προαιρετικά το Τμήμα του.</li>
+              <li><strong>Απαντήσεις &amp; Υποβολές:</strong> Μόνο όταν ο μαθητής πατήσει <em>«Υποβολή»</em> αποθηκεύονται οι απαντήσεις του (πολλαπλή επιλογή, σωστό/λάθος, κενά, πίνακες, διαγράμματα, παζλ υπόθεσης, κείμενο/σύνδεσμοι ή προαιρετικές φωτογραφίες, φωνητικές απαντήσεις και χειρόγραφα που ο ίδιος επιλέγει να επισυνάψει). Η βάση Firestore εφαρμόζει αυστηρούς κανόνες ασφαλείας: <strong>οι υποβολές είναι προσβάσιμες αποκλειστικά από τον συγκεκριμένο καθηγητή</strong> — κανένας άλλος μαθητής ή τρίτος δεν μπορεί να τις δει.</li>
+            </ul>
+          </div>
+        </li>
+        <li>
+          <strong>Κοινότητα Καθηγητών (Δημόσιος Διαμοιρασμός):</strong>
+          Όταν ένας εκπαιδευτικός επιλέγει ρητά να δημοσιεύσει μια σημείωση ή ένα φύλλο εργασίας στην <em>Κοινότητα</em>,
+          ο τίτλος, οι ετικέτες (tags), το όνομα δημιουργού και το εκπαιδευτικό περιεχόμενο γίνονται δημόσια διαθέσιμα
+          για προεπισκόπηση και κλωνοποίηση από άλλους χρήστες. Οι απαντήσεις μαθητών <strong>δεν</strong> περιλαμβάνονται
+          ποτέ σε δημοσιεύσεις Κοινότητας ή Live PDF.
+        </li>
+        <li>
+          <strong>Προαιρετικός Συγχρονισμός με Google Drive:</strong>
+          Μόνο εφόσον τον ενεργοποιήσετε εσείς ξεχωριστά, η εφαρμογή ζητά πρόσβαση στο Google Drive API αποκλειστικά για
+          την εξαγωγή και ενημέρωση των τετραδίων σας σε μορφή PDF στον φάκελο Drive της επιλογής σας.
+        </li>
       </ul>
 
       <h2>3. Πολιτική Δεδομένων Google APIs (Limited Use)</h2>
@@ -208,22 +292,43 @@
         συμπεριλαμβανομένων των απαιτήσεων Περιορισμένης Χρήσης (Limited Use):
       </p>
       <ul>
-        <li>Δεν πωλούμε, δεν ενοικιάζουμε και δεν κοινοποιούμε τα δεδομένα σας σε τρίτους ή διαφημιστικά δίκτυα.</li>
-        <li>Δεν χρησιμοποιούμε δεδομένα από το Google Drive ή τον λογαριασμό σας Google για εκπαίδευση μοντέλων τεχνητής νοημοσύνης (AI/ML).</li>
+        <li>Δεν πωλούμε, δεν ενοικιάζουμε και δεν κοινοποιούμε δεδομένα χρηστών ή μαθητών σε τρίτους ή διαφημιστικά δίκτυα.</li>
+        <li>Δεν χρησιμοποιούμε δεδομένα από το Google Drive, τον λογαριασμό Google ή τα τετράδια/υποβολές για εκπαίδευση μοντέλων τεχνητής νοημοσύνης (AI/ML).</li>
         <li>Τυχόν διακριτικά ανανέωσης (refresh tokens) για προγραμματισμένο συγχρονισμό PDF αποθηκεύονται με αυστηρή πρόσβαση μόνο στον διακομιστή (Firebase Cloud Functions).</li>
       </ul>
 
-      <h2>4. Ανάκληση Πρόσβασης &amp; Διαγραφή Δεδομένων</h2>
+      <h2>4. Ενσωματωμένο Περιεχόμενο Τρίτων &amp; Προαιρετικά Εργαλεία AI / OCR</h2>
       <ul>
-        <li><strong>Άμεση Διαγραφή Λογαριασμού μέσα από την εφαρμογή:</strong> Μπορείτε να διαγράψετε πλήρως και οριστικά τον λογαριασμό σας ανά πάσα στιγμή από το <strong>Μενού Προφίλ</strong> (επάνω δεξιά) &rarr; <strong>«Διαγραφή Λογαριασμού»</strong>. Με την επιβεβαίωση, διαγράφονται άμεσα από το Firebase ο λογαριασμός σύνδεσής σας (Firebase Authentication), το προφίλ χρήστη, όλα τα προσωπικά τετράδια, τα φύλλα εργασίας, οι φάκελοι και οι δημοσιευμένοι σύνδεσμοι Live PDF.</li>
-        <li><strong>Ανάκληση Αδειών Google:</strong> Μπορείτε επίσης να ανακαλέσετε ανά πάσα στιγμή την πρόσβαση της εφαρμογής στον λογαριασμό σας Google από τις <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">Ρυθμίσεις Αδειών Google</a>.</li>
-        <li><strong>Αίτημα μέσω Email:</strong> Εναλλακτικά, μπορείτε να ζητήσετε πλήρη διαγραφή του λογαριασμού και των δεδομένων σας στέλνοντας email στο <a href="mailto:freiderikoskostas@gmail.com">freiderikoskostas@gmail.com</a> (ολοκλήρωση εντός 7 ημερών).</li>
+        <li><strong>Ενσωματωμένοι Εκπαιδευτικοί Πόροι:</strong> Τα διαδραστικά φύλλα εργασίας μπορεί να περιλαμβάνουν ενσωματωμένα βίντεο <em>YouTube</em> ή διαδραστικές προσομοιώσεις <em>PhET</em> / <em>GeoGebra</em>. Η αλληλεπίδραση με αυτά τα ενσωματωμένα πλαίσια διέπεται από τις πολιτικές απορρήτου των αντίστοιχων παρόχων.</li>
+        <li><strong>Προαιρετικές Λειτουργίες AI / OCR:</strong> Όταν ο χρήστης χρησιμοποιεί εργαλεία αναγνώρισης χειρόγραφου (OCR) ή δημιουργίας εκπαιδευτικού υλικού με AI, αποστέλλεται μόνο το επιλεγμένο απόσπασμα μέσω ασφαλούς διακομιστή (<code>europe-west1</code>) στο Google Gemini API αποκλειστικά για την παραγωγή του ζητούμενου αποτελέσματος.</li>
       </ul>
+
+      <h2>5. Αποθήκευση, Ασφάλεια &amp; Χρόνος Διατήρησης</h2>
+      <p>
+        Όλα τα δεδομένα μεταδίδονται κρυπτογραφημένα (HTTPS/TLS) και αποθηκεύονται σε υποδομή Google Cloud / Firebase
+        με αυστηρούς κανόνες ασφαλείας Firestore (Firestore Security Rules), ώστε κάθε χρήστης να έχει πρόσβαση μόνο στα
+        δικά του αρχεία και κάθε καθηγητής μόνο στις υποβολές των δικών του μαθητών. Τα δεδομένα διατηρούνται μόνο όσο
+        παραμένει ενεργός ο λογαριασμός ή μέχρι να ζητηθεί η διαγραφή τους.
+      </p>
+
+      <h2>6. Ανάκληση Πρόσβασης &amp; Διαγραφή Δεδομένων (Δικαιώματα GDPR)</h2>
+      <ul>
+        <li><strong>Άμεση Διαγραφή Λογαριασμού μέσα από την εφαρμογή:</strong> Μπορείτε να διαγράψετε πλήρως και οριστικά τον λογαριασμό σας ανά πάσα στιγμή από το <strong>Μενού Προφίλ</strong> (επάνω δεξιά) &rarr; <strong>«Διαγραφή Λογαριασμού»</strong>. Με την επιβεβαίωση, διαγράφονται άμεσα από το Firebase ο λογαριασμός σύνδεσής σας (Firebase Authentication), το προφίλ χρήστη, το Προφίλ Καθηγητή &amp; το μοναδικό nickname, όλα τα προσωπικά τετράδια, τα φύλλα εργασίας, οι φάκελοι και οι δημοσιευμένοι σύνδεσμοι Live PDF.</li>
+        <li><strong>Διαγραφή Υποβολών Μαθητών:</strong> Εκπαιδευτικοί, μαθητές ή γονείς/κηδεμόνες μπορούν ανά πάσα στιγμή να ζητήσουν τη διαγραφή συγκεκριμένων υποβολών φύλλων εργασίας.</li>
+        <li><strong>Ανάκληση Αδειών Google:</strong> Μπορείτε επίσης να ανακαλέσετε ανά πάσα στιγμή την πρόσβαση της εφαρμογής στον λογαριασμό σας Google από τις <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">Ρυθμίσεις Αδειών Google</a>.</li>
+        <li><strong>Αίτημα Πρόσβασης / Διαγραφής μέσω Email:</strong> Εναλλακτικά, μπορείτε να ασκήσετε οποιοδήποτε δικαίωμα GDPR (πρόσβαση, διόρθωση, πλήρης διαγραφή) στέλνοντας email στο <a href="mailto:freiderikoskostas@gmail.com">freiderikoskostas@gmail.com</a> (ολοκλήρωση εντός 7 ημερών).</li>
+      </ul>
+
+      <h2>7. Επικοινωνία</h2>
+      <p>
+        Υπεύθυνος Επεξεργασίας &amp; Επικοινωνίας:<br />
+        <strong>Κωνσταντίνος Φρειδερίκος, Φυσικός</strong> — <a href="mailto:freiderikoskostas@gmail.com">freiderikoskostas@gmail.com</a>
+      </p>
     </section>
   </main>
 
   <footer>
-    © 2026 ExplainBoards / BestNotes •
+    © 2026 ExplainBoards •
     <a href="/">Αρχική</a> •
     <a href="/privacy">Πολιτική Απορρήτου</a> •
     <a href="/terms">Όροι Χρήσης</a>
