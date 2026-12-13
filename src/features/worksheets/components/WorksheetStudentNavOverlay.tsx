@@ -51,6 +51,7 @@ export const WorksheetStudentNavOverlay: React.FC<WorksheetStudentNavOverlayProp
   const [isNarrow, setIsNarrow] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < 1024 : false
   );
+  const [pageStripBounds, setPageStripBounds] = useState<{ left: number; width: number } | null>(null);
   const [collapsedToTop, setCollapsedToTop] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     try {
@@ -194,25 +195,73 @@ export const WorksheetStudentNavOverlay: React.FC<WorksheetStudentNavOverlayProp
 
   const showTopStrip = collapsedToTop || isNarrow;
 
+  // Dynamically match the top sticky strip width & horizontal position to the rendered page card
+  useEffect(() => {
+    if (!showTopStrip || typeof window === 'undefined') return;
+    const syncBounds = () => {
+      const pageEl = document.querySelector<HTMLElement>('[data-worksheet-block-id]')?.parentElement;
+      if (!pageEl) {
+        setPageStripBounds(null);
+        return;
+      }
+      const rect = pageEl.getBoundingClientRect();
+      if (rect.width < 180) return;
+      const vw = window.innerWidth;
+      const clampedLeft = Math.max(12, Math.round(rect.left));
+      const clampedRight = Math.min(vw - 12, Math.round(rect.right));
+      const width = Math.max(260, clampedRight - clampedLeft);
+      setPageStripBounds((prev) =>
+        prev && prev.left === clampedLeft && prev.width === width
+          ? prev
+          : { left: clampedLeft, width }
+      );
+    };
+    const rafId = window.requestAnimationFrame(syncBounds);
+    const tId = window.setTimeout(syncBounds, 180);
+    window.addEventListener('resize', syncBounds);
+    window.addEventListener('wheel', syncBounds, { passive: true });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(tId);
+      window.removeEventListener('resize', syncBounds);
+      window.removeEventListener('wheel', syncBounds);
+    };
+  }, [showTopStrip, index.allItems.length]);
+
   // --- OPTION B: Sticky Top Horizontal Swipeable Liquid Glass Strip ---
   if (showTopStrip) {
     return createPortal(
       <nav
         aria-label={isEl ? 'Πλοήγηση Φύλλου Εργασίας' : 'Worksheet Navigation'}
         onPointerDown={(e) => e.stopPropagation()}
-        style={{ top: isLivePdfMode ? '58px' : '102px' }}
-        className="fixed left-1/2 -translate-x-1/2 z-[100001] max-w-[calc(100vw-24px)] rounded-xl ipados-liquid-glass bg-[#fdfbf7]/82 backdrop-blur-xl border border-white/85 shadow-[0_8px_26px_-10px_rgba(27,42,74,0.18),inset_0_1px_0_rgba(255,255,255,0.94)] px-2 py-1.5 flex items-center gap-2 text-[#1b2a4a] select-none"
+        style={{
+          top: isLivePdfMode ? '58px' : '102px',
+          ...(pageStripBounds
+            ? {
+                left: `${pageStripBounds.left}px`,
+                width: `${pageStripBounds.width}px`,
+              }
+            : {
+                left: '50%',
+                transform: 'translateX(-50%)',
+                maxWidth: 'calc(100vw - 24px)',
+              }),
+          backgroundColor: 'rgba(253, 251, 247, 0.91)',
+          backdropFilter: 'blur(26px) saturate(190%)',
+          WebkitBackdropFilter: 'blur(26px) saturate(190%)',
+        }}
+        className="fixed z-[100001] rounded-xl border border-[#dfd8cb]/95 shadow-[0_10px_28px_-10px_rgba(27,42,74,0.22),inset_0_1px_0_rgba(255,255,255,0.96)] px-2.5 py-1.5 flex items-center justify-between gap-2 text-[#1b2a4a] select-none"
       >
         <div
           style={{ touchAction: 'pan-x', WebkitOverflowScrolling: 'touch' }}
-          className="flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden overscroll-contain touch-pan-x"
+          className="flex-1 min-w-0 flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden overscroll-contain touch-pan-x"
         >
           {index.sections.map((sec, sIdx) => (
             <React.Fragment key={sec.sectionId}>
               {sIdx > 0 && <span className="text-[#cfc8ba] shrink-0">|</span>}
               <div className="flex items-center gap-1 shrink-0">
                 {index.sections.length > 1 || sec.sectionId !== 'sec-default' ? (
-                  <span className="text-[9.5px] font-bold tracking-wide text-[#5c768d] mr-0.5 shrink-0">
+                  <span className="text-[9.5px] font-extrabold tracking-wide text-[#465668] mr-0.5 shrink-0">
                     {stripGreekTonos(sec.title)}
                   </span>
                 ) : null}
@@ -285,8 +334,11 @@ export const WorksheetStudentNavOverlay: React.FC<WorksheetStudentNavOverlayProp
         top: `${pos.y}px`,
         width: `${NAV_WIDTH}px`,
         zIndex: 100001,
+        backgroundColor: 'rgba(253, 251, 247, 0.91)',
+        backdropFilter: 'blur(26px) saturate(190%)',
+        WebkitBackdropFilter: 'blur(26px) saturate(190%)',
       }}
-      className="rounded-2xl ipados-liquid-glass bg-[#fdfbf7]/84 backdrop-blur-xl border border-white/85 shadow-[0_12px_34px_-10px_rgba(27,42,74,0.20),inset_0_1px_0_rgba(255,255,255,0.94)] p-2.5 flex flex-col gap-2 text-[#1b2a4a] max-h-[calc(100vh-130px)] select-none"
+      className="rounded-2xl border border-[#dfd8cb]/95 shadow-[0_12px_34px_-10px_rgba(27,42,74,0.22),inset_0_1px_0_rgba(255,255,255,0.96)] p-2.5 flex flex-col gap-2 text-[#1b2a4a] max-h-[calc(100vh-130px)] select-none"
     >
       {/* Draggable Header */}
       <div
