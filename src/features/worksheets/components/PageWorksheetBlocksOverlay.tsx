@@ -151,6 +151,22 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
     );
   };
 
+  const handleCutBlock = (src: WorksheetBlockObject) => {
+    copyWorksheetBlockToClipboard(src);
+    updateThisPage(
+      (p) => ({
+        ...p,
+        worksheetBlocks: (p.worksheetBlocks || []).filter((b) => b.id !== src.id),
+      }),
+      true
+    );
+    showToast?.(
+      locale === 'el'
+        ? '✂️ Αποκόπηκε — πάτα «Επικόλληση» σε όποια σελίδα ή τετράδιο θέλεις (1-κλικ Undo).'
+        : '✂️ Cut — click "Paste Block" on any page or notebook (1-click Undo).'
+    );
+  };
+
   const handleFavoriteBlock = (src: WorksheetBlockObject) => {
     saveFavoriteWorksheetBlock(src, locale);
     showToast?.(
@@ -240,6 +256,7 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
           onUpdateBlock={handleUpdateBlock}
           onDeleteBlock={handleDeleteBlock}
           onDuplicateBlock={handleDuplicateBlock}
+          onCutBlock={handleCutBlock}
           onFavoriteBlock={handleFavoriteBlock}
           onMoveBlockToPage={handleMoveBlockToPage}
         />

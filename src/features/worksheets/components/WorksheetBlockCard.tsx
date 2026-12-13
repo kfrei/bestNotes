@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Columns2, Copy, GripHorizontal, Heart, Lock, Pencil, Plus, RotateCcw, Rows3, Sparkles, Trash2, Unlock } from 'lucide-react';
+import { Check, Columns2, Copy, GripHorizontal, Heart, Lock, Pencil, Plus, RotateCcw, Rows3, Scissors, Sparkles, Trash2, Unlock } from 'lucide-react';
 import {
   parseClozeTemplate,
   type ClozeDragWorksheetBlock,
@@ -45,6 +45,7 @@ export interface WorksheetBlockCardProps {
   onUpdateBlock: (next: WorksheetBlockObject, recordUndo: boolean) => void;
   onDeleteBlock: (blockId: string) => void;
   onDuplicateBlock?: (block: WorksheetBlockObject) => void;
+  onCutBlock?: (block: WorksheetBlockObject) => void;
   onFavoriteBlock?: (block: WorksheetBlockObject) => void;
   onMoveBlockToPage?: (
     block: WorksheetBlockObject,
@@ -70,6 +71,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
   onUpdateBlock,
   onDeleteBlock,
   onDuplicateBlock,
+  onCutBlock,
   onFavoriteBlock,
   onMoveBlockToPage,
 }) => {
@@ -1292,6 +1294,20 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
                 }
               >
                 {copiedFlash ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              </button>
+            )}
+            {onCutBlock && (
+              <button
+                type="button"
+                onClick={() => onCutBlock(block)}
+                className="p-1 rounded-lg bg-[#fdfbf7]/80 hover:bg-white border border-[#cfc8ba] text-[#5c768d] hover:text-[#1b2a4a] transition cursor-pointer"
+                title={
+                  isEl
+                    ? 'Αποκοπή (Cut) για μεταφορά με Επικόλληση σε άλλη σελίδα/τετράδιο'
+                    : 'Cut block to paste on another page or notebook'
+                }
+              >
+                <Scissors className="w-3.5 h-3.5" />
               </button>
             )}
             <button
