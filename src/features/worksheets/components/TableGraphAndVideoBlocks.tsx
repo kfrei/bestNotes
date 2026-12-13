@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, Link2, Lock, Pencil, Plus, Trash2, Unlock, Video, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Link2, Lock, Pencil, Play, Plus, Trash2, Unlock, Video, X } from 'lucide-react';
 import {
   extractYouTubeVideoId,
   type DataTableWorksheetBlock,
@@ -1055,6 +1055,7 @@ export const YouTubeVideoBlockView: React.FC<YouTubeVideoBlockViewProps> = ({
   onUpdateBlock,
 }) => {
   const isEl = locale === 'el';
+  const [isPlaying, setIsPlaying] = useState(false);
 
   return (
     <div className="space-y-2 flex flex-col flex-1 min-h-0">
@@ -1067,6 +1068,7 @@ export const YouTubeVideoBlockView: React.FC<YouTubeVideoBlockViewProps> = ({
               onChange={(e) => {
                 const raw = e.target.value;
                 const vid = extractYouTubeVideoId(raw);
+                setIsPlaying(false);
                 onUpdateBlock({ ...block, youtubeUrl: raw, videoId: vid }, false);
               }}
               placeholder={isEl ? 'Επικόλληση YouTube link (π.χ. https://youtu.be/...)' : 'Paste YouTube URL (e.g. https://youtu.be/...)'}
@@ -1078,15 +1080,46 @@ export const YouTubeVideoBlockView: React.FC<YouTubeVideoBlockViewProps> = ({
       )}
 
       {block.videoId ? (
-        <div className="relative w-full aspect-video rounded-xl overflow-hidden border border-[#cfc8ba] bg-[#1b2a4a]/5 shadow-xs">
-          <iframe
-            title={block.title || 'YouTube Video'}
-            src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(block.videoId)}?rel=0`}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-            style={{ pointerEvents: isDraggingOrResizing ? 'none' : 'auto' }}
-            className="w-full h-full border-0 block"
-          />
+        <div className="relative w-full aspect-video rounded-xl overflow-hidden border border-[#cfc8ba] bg-[#1b2a4a]/10 shadow-xs">
+          {!isPlaying ? (
+            <button
+              type="button"
+              onClick={() => setIsPlaying(true)}
+              className="group relative w-full h-full block cursor-pointer focus:outline-none"
+              title={isEl ? 'Αναπαραγωγή μέσα στο φύλλο εργασίας' : 'Play inside worksheet'}
+            >
+              <img
+                src={`https://i.ytimg.com/vi/${encodeURIComponent(block.videoId)}/hqdefault.jpg`}
+                alt={block.title || 'YouTube Video'}
+                className="w-full h-full object-cover"
+                loading="lazy"
+              />
+              <div className="absolute inset-0 bg-[#1b2a4a]/20 group-hover:bg-[#1b2a4a]/10 transition-colors flex items-center justify-center">
+                <span className="w-12 h-12 rounded-full bg-[#1b2a4a]/90 group-hover:bg-[#234978] group-hover:scale-105 text-white flex items-center justify-center shadow-lg border-2 border-white/85 transition">
+                  <Play className="w-5 h-5 fill-current ml-0.5" />
+                </span>
+              </div>
+            </button>
+          ) : (
+            <>
+              <iframe
+                title={block.title || 'YouTube Video'}
+                src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(
+                  block.videoId
+                )}?autoplay=1&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3`}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                sandbox="allow-scripts allow-same-origin allow-presentation"
+                allowFullScreen
+                style={{ pointerEvents: isDraggingOrResizing ? 'none' : 'auto' }}
+                className="w-full h-full border-0 block"
+              />
+              {/* Click shield over YouTube's top title/channel outbound link */}
+              <div
+                className="absolute top-0 left-0 right-0 h-11 z-10 pointer-events-auto"
+                onClick={(e) => e.stopPropagation()}
+              />
+            </>
+          )}
         </div>
       ) : (
         <div className="w-full aspect-video rounded-xl border border-dashed border-[#b9c4ce] bg-[#fdfbf7]/55 flex flex-col items-center justify-center gap-1.5 text-[#5c768d] p-4 text-center">
