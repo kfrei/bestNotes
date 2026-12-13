@@ -26,7 +26,15 @@ import {
   Film,
   Zap,
   Atom,
+  GraduationCap,
+  BookOpen,
 } from 'lucide-react';
+import {
+  getSavedAccountRole,
+  saveUserAccountRoleToFirestore,
+  setSavedAccountRole,
+  type AccountRole,
+} from '../features/community/accountRoleStore';
 import type { TutorialVideoId } from '../features/tutorials/tutorialVideosCatalog';
 import { LanguageSwitcher } from '../i18n/LanguageSwitcher';
 import { useI18n } from '../i18n/I18nContext';
@@ -1126,6 +1134,7 @@ export const AuthModal: React.FC<{
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [accountRole, setAccountRole] = useState<AccountRole>(() => getSavedAccountRole());
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -1161,8 +1170,18 @@ export const AuthModal: React.FC<{
         if (fullName.trim()) {
           await updateProfile(cred.user, { displayName: fullName.trim() });
         }
+        void saveUserAccountRoleToFirestore(
+          {
+            uid: cred.user.uid,
+            email: cred.user.email,
+            displayName: fullName.trim() || cred.user.displayName,
+            photoURL: cred.user.photoURL,
+          },
+          accountRole
+        );
       } else {
-        await signInWithEmailAndPassword(auth, email.trim(), password);
+        const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+        void saveUserAccountRoleToFirestore(cred.user, accountRole);
       }
       onSuccess();
     } catch (err: any) {
@@ -1212,6 +1231,9 @@ export const AuthModal: React.FC<{
             // ignore
           }
         }
+      }
+      if (result.user?.uid) {
+        void saveUserAccountRoleToFirestore(result.user, accountRole);
       }
       onSuccess();
     } catch (err: any) {
@@ -1273,7 +1295,7 @@ export const AuthModal: React.FC<{
         </div>
 
         {/* Mode Switcher Tabs */}
-        <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl mb-5 text-xs font-bold">
+        <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl mb-4 text-xs font-bold">
           <button
             type="button"
             onClick={() => {
@@ -1302,6 +1324,45 @@ export const AuthModal: React.FC<{
           >
             Εγγραφή (Sign Up)
           </button>
+        </div>
+
+        {/* Account Role Selector: Καθηγητής / Μαθητής */}
+        <div className="mb-4">
+          <div className="text-[11px] font-bold text-[#4a6278] mb-1.5">
+            Συνδέομαι ως:
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setAccountRole('teacher');
+                setSavedAccountRole('teacher');
+              }}
+              className={`flex items-center justify-center gap-2 py-2 px-3 rounded-lg border text-xs font-bold transition cursor-pointer ${
+                accountRole === 'teacher'
+                  ? 'bg-[#1b2a4a] border-[#1b2a4a] text-white shadow-xs'
+                  : 'bg-[#fdfbf7] hover:bg-white border-[#cfc8ba] text-[#4a6278] hover:text-[#1b2a4a]'
+              }`}
+            >
+              <BookOpen className="w-4 h-4 shrink-0" />
+              <span>Καθηγητής</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAccountRole('student');
+                setSavedAccountRole('student');
+              }}
+              className={`flex items-center justify-center gap-2 py-2 px-3 rounded-lg border text-xs font-bold transition cursor-pointer ${
+                accountRole === 'student'
+                  ? 'bg-[#1b2a4a] border-[#1b2a4a] text-white shadow-xs'
+                  : 'bg-[#fdfbf7] hover:bg-white border-[#cfc8ba] text-[#4a6278] hover:text-[#1b2a4a]'
+              }`}
+            >
+              <GraduationCap className="w-4 h-4 shrink-0" />
+              <span>Μαθητής</span>
+            </button>
+          </div>
         </div>
 
         {/* Google Sign-In Button */}

@@ -4,6 +4,8 @@ export type CommunityItemKind = 'folder' | 'worksheet' | 'note';
 
 export interface CommunityItem {
   id: string;
+  ownerUid?: string;
+  hasPayload?: boolean;
   kind: CommunityItemKind;
   title: string;
   description: string;

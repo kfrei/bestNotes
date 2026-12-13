@@ -2169,6 +2169,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                             ].filter((f) => Boolean(f) && !isShowcaseFolderPath(f, showcaseFolderName))
                           )
                         )}
+                        currentUserUid={currentUser?.uid || null}
                         currentUserName={
                           currentUser?.displayName ||
                           currentUser?.email?.split('@')[0] ||

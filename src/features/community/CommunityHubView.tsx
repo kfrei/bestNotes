@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -10,6 +10,7 @@ import {
   Folder,
   Globe,
   Heart,
+  Loader2,
   Plus,
   Search,
   Share2,
@@ -27,6 +28,13 @@ import {
   publishCommunityItem,
   toggleCommunityFavorite,
 } from './communityLocalStore';
+import {
+  deleteCommunityItemFromFirestore,
+  fetchCommunityItemPayloadFromFirestore,
+  fetchCommunityItemsFromFirestore,
+  publishCommunityItemToFirestore,
+  updateCommunityItemCounterInFirestore,
+} from './communityFirestoreService';
 import { buildHookeDemoWorksheetPages } from '../worksheets/hookeDemoWorksheetBuilder';
 
 export interface CommunityHubViewProps {
@@ -34,6 +42,7 @@ export interface CommunityHubViewProps {
   showcaseNotebooks: Notebook[];
   showcaseFolderName: string;
   availableFolders: string[];
+  currentUserUid: string | null;
   currentUserName: string;
   isAdmin: boolean;
   initialPublishNotebookId?: string | null;
@@ -88,6 +97,7 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
   showcaseNotebooks,
   showcaseFolderName,
   availableFolders,
+  currentUserUid,
   currentUserName,
   isAdmin,
   initialPublishNotebookId,
@@ -102,6 +112,23 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
   const isEl = locale === 'el';
 
   const [storedItems, setStoredItems] = useState<CommunityItem[]>(() => loadCommunityItems());
+  const [isLoadingCloud, setIsLoadingCloud] = useState<boolean>(true);
+  const [isPublishingCloud, setIsPublishingCloud] = useState<boolean>(false);
+
+  useEffect(() => {
+    let active = true;
+    void fetchCommunityItemsFromFirestore()
+      .then((cloudList) => {
+        if (!active) return;
+        setStoredItems(cloudList);
+      })
+      .finally(() => {
+        if (active) setIsLoadingCloud(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Combine live Public Showcase folder ("Ιδέες") + Community items
   const items = useMemo<CommunityItem[]>(() => {
@@ -232,21 +259,54 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
 
   const handleToggleFav = (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
+    const wasFav = favorites.has(id);
     const next = toggleCommunityFavorite(id);
     setFavorites(new Set(next));
+    const target = items.find((it) => it.id === id);
+    if (target && !target.isDemoSeed && currentUserUid && id !== 'public-showcase-ideas-folder') {
+      const nextLikes = Math.max(0, target.likesCount + (wasFav ? -1 : 1));
+      void updateCommunityItemCounterInFirestore(id, { likesCount: nextLikes });
+    }
   };
 
-  const handleDeleteItem = (e: React.MouseEvent, id: string) => {
+  const handleDeleteItem = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
     if (id === 'public-showcase-ideas-folder') return;
-    const next = deleteCommunityItem(id);
-    setStoredItems(next);
+    const target = items.find((it) => it.id === id);
+    try {
+      if (target && !target.isDemoSeed) {
+        await deleteCommunityItemFromFirestore(id);
+      }
+    } catch (err) {
+      console.warn('[Community] Cloud delete error:', err);
+    }
+    deleteCommunityItem(id);
+    setStoredItems((prev) => prev.filter((c) => c.id !== id));
     if (previewItem?.id === id) setPreviewItem(null);
     showToast?.(isEl ? '🗑️ Αφαιρέθηκε από την Κοινότητα.' : '🗑️ Removed from Community.');
   };
 
+  const resolveItemWithPayload = async (item: CommunityItem): Promise<CommunityItem> => {
+    if (
+      item.hasPayload &&
+      !item.sourceNotebook &&
+      (!item.sourceFolderNotebooks || item.sourceFolderNotebooks.length === 0)
+    ) {
+      const payload = await fetchCommunityItemPayloadFromFirestore(item.id);
+      if (payload) {
+        return {
+          ...item,
+          sourceNotebook: payload.sourceNotebook,
+          sourceFolderNotebooks: payload.sourceFolderNotebooks,
+        };
+      }
+    }
+    return item;
+  };
+
   /** Build an ephemeral sandbox Notebook for Read-Only / Try mode (NEVER saved to Library or Cloud) */
-  const handleOpenSandboxItem = (item: CommunityItem) => {
+  const handleOpenSandboxItem = async (rawItem: CommunityItem) => {
+    const item = await resolveItemWithPayload(rawItem);
     const nowIso = new Date().toISOString();
     if (item.id === 'public-showcase-ideas-folder' && item.sourceFolderNotebooks?.[0]) {
       onOpenShowcaseNotebook?.(item.sourceFolderNotebooks[0].id);
@@ -306,7 +366,8 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
     setPreviewItem(null);
   };
 
-  const handleCloneToLibrary = (item: CommunityItem) => {
+  const handleCloneToLibrary = async (rawItem: CommunityItem) => {
+    const item = await resolveItemWithPayload(rawItem);
     const nowIso = new Date().toISOString();
     const clones: Notebook[] = [];
     let targetFolder: string | undefined;
@@ -412,8 +473,16 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
     setShowPublishModal(true);
   };
 
-  const handleSubmitPublish = (e: React.FormEvent) => {
+  const handleSubmitPublish = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!currentUserUid) {
+      showToast?.(
+        isEl
+          ? '🔒 Συνδέσου στον λογαριασμό σου για να δημοσιεύσεις στην Κοινότητα.'
+          : '🔒 Sign in to publish to the Community.'
+      );
+      return;
+    }
     const parsedTags = pubTagsText
       .split(/[,\s#]+/)
       .map((t) => t.trim().toLowerCase())
@@ -421,6 +490,7 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
       .slice(0, 6);
 
     const nowIso = new Date().toISOString();
+    let newItem: CommunityItem;
 
     if (publishMode === 'folder') {
       const folderNbs = notebooks.filter(
@@ -432,8 +502,10 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
       }
       const totalPages = folderNbs.reduce((acc, n) => acc + (n.pages?.length || 1), 0);
       const totalSize = folderNbs.reduce((acc, n) => acc + estimateNotebookSizeKb(n), 0);
-      const newItem: CommunityItem = {
+      newItem = {
         id: `comm-folder-${Date.now()}`,
+        ownerUid: currentUserUid,
+        hasPayload: true,
         kind: 'folder',
         title: pubTitle.trim() || selectedFolder,
         description:
@@ -457,7 +529,6 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
         sourceFolderName: selectedFolder,
         sourceFolderNotebooks: folderNbs,
       };
-      setStoredItems(publishCommunityItem(newItem));
     } else {
       const nb = notebooks.find((n) => n.id === selectedNotebookId);
       if (!nb) {
@@ -465,8 +536,10 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
         return;
       }
       const kind = detectNotebookKind(nb);
-      const newItem: CommunityItem = {
+      newItem = {
         id: `comm-nb-${Date.now()}`,
+        ownerUid: currentUserUid,
+        hasPayload: true,
         kind,
         title: pubTitle.trim() || nb.title,
         description:
@@ -489,16 +562,30 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
         previewLines: [nb.title, `${nb.pages?.length || 1} ${isEl ? 'σελ.' : 'pg.'}`],
         sourceNotebook: nb,
       };
-      setStoredItems(publishCommunityItem(newItem));
     }
 
-    setShowPublishModal(false);
-    onClearInitialPublish?.();
-    showToast?.(
-      isEl
-        ? '🌐 Δημοσιεύτηκε στην Κοινότητα (τοπική προεπισκόπηση)!'
-        : '🌐 Published to Community (local preview)!'
-    );
+    setIsPublishingCloud(true);
+    try {
+      await publishCommunityItemToFirestore(newItem, currentUserUid);
+      publishCommunityItem(newItem);
+      setStoredItems((prev) => [newItem, ...prev.filter((c) => c.id !== newItem.id)]);
+      setShowPublishModal(false);
+      onClearInitialPublish?.();
+      showToast?.(
+        isEl
+          ? '🌐 Δημοσιεύτηκε δημόσια στην Κοινότητα του ExplainBoards!'
+          : '🌐 Published live to the ExplainBoards Community!'
+      );
+    } catch (err) {
+      console.error('[Community] Publish to Firestore failed:', err);
+      showToast?.(
+        isEl
+          ? '⚠️ Αποτυχία δημοσίευσης στο Cloud. Δοκίμασε ξανά.'
+          : '⚠️ Cloud publish failed. Please try again.'
+      );
+    } finally {
+      setIsPublishingCloud(false);
+    }
   };
 
   return (
@@ -514,11 +601,13 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>{isEl ? 'Πίσω στη Βιβλιοθήκη' : 'Back to Library'}</span>
           </button>
-          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#dfe7ef]/80 border border-[#b9c4ce] text-[11px] font-bold text-[#1b2a4a]">
-            <Globe className="w-3.5 h-3.5 text-[#234978]" />
-            <span>
-              {isEl ? 'Κοινότητα Καθηγητών · Local UI Preview' : 'Teachers Community · Local UI Preview'}
-            </span>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#dfe7ef]/80 border border-[#b9c4ce] text-[11px] font-bold text-[#1b2a4a]">
+            {isLoadingCloud ? (
+              <Loader2 className="w-3.5 h-3.5 text-[#234978] animate-spin" />
+            ) : (
+              <Globe className="w-3.5 h-3.5 text-[#234978]" />
+            )}
+            <span>{isEl ? 'Κοινότητα Καθηγητών' : 'Teachers Community'}</span>
           </span>
         </div>
 
@@ -738,12 +827,15 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
                           <span>{displayLikes}</span>
                         </button>
 
-                        {isAdmin && (
+                        {(isAdmin || (currentUserUid && item.ownerUid === currentUserUid)) &&
+                          item.id !== 'public-showcase-ideas-folder' && (
                           <button
                             type="button"
-                            onClick={(e) => handleDeleteItem(e, item.id)}
+                            onClick={(e) => {
+                              void handleDeleteItem(e, item.id);
+                            }}
                             className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-slate-400 hover:text-[#7f1d2d] transition cursor-pointer"
-                            title={isEl ? 'Διαγραφή (Admin)' : 'Delete (Admin)'}
+                            title={isEl ? 'Διαγραφή από Κοινότητα' : 'Delete from Community'}
                           >
                             <Trash2 className="w-3 h-3" />
                           </button>
@@ -1167,9 +1259,11 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 rounded-lg bg-[#1b2a4a] hover:bg-[#234978] text-white text-xs font-bold shadow-xs cursor-pointer"
+                disabled={isPublishingCloud}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#1b2a4a] hover:bg-[#234978] disabled:opacity-60 text-white text-xs font-bold shadow-xs cursor-pointer"
               >
-                {isEl ? 'Δημοσίευση' : 'Publish'}
+                {isPublishingCloud && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>{isEl ? 'Δημοσίευση' : 'Publish'}</span>
               </button>
             </div>
           </form>

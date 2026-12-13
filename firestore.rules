@@ -22,6 +22,7 @@ rules_version = '2';
 //   - avgDailyMinutes: number (required, >= 0) - calculated average active usage in minutes/day
 //   - updatedAt: string (required, 1..100 chars) - ISO timestamp of profile metric update
 //   - planId: string (optional, 1..64 chars, admin-writable only; non-admin create may omit or set 'free') - assigned subscription plan ID
+//   - accountRole: string (optional, 'teacher' | 'student') - user self-selected workspace role
 //   - aiDayKey: string (optional, 0..16 chars) - current daily AI quota window key (YYYY-MM-DD)
 //   - aiDayCount: int (optional, 0..1000000) - AI calls consumed in current day window
 //   - aiWeekKey: string (optional, 0..16 chars) - current weekly AI quota window key (YYYY-Www)
@@ -160,6 +161,37 @@ rules_version = '2';
 //   - deleted: bool (optional) - soft-deletion tombstone flag
 //   - deviceId: string (optional, 0..256 chars) - originating client device identifier
 //
+// Collection: community_items
+// Document ID: {itemId} (must match data.id, immutable)
+// Fields:
+//   - id: string (required, 1..128 chars, immutable, matches {itemId}) - unique community item identifier
+//   - ownerUid: string (required, 1..128 chars, immutable, == request.auth.uid on create) - publisher UID
+//   - kind: string (required, 'folder' | 'worksheet' | 'note') - shared resource type
+//   - title: string (required, 1..200 chars) - public resource title
+//   - description: string (required, 0..1500 chars) - public resource description
+//   - authorName: string (required, 1..120 chars) - denormalized public author display name
+//   - subject: string (required, 1..80 chars) - academic subject label
+//   - tags: list (required, size <= 10) - search tags list
+//   - pageCount: int (required, 1..5000) - total page count
+//   - sizeKb: int (required, 0..100000) - approximate payload size in KB
+//   - createdAt: string (required, 1..100 chars, immutable) - ISO timestamp of publication
+//   - updatedAt: string (required, 1..100 chars) - ISO timestamp of last update
+//   - likesCount: int (required, 0..1000000) - community likes counter
+//   - downloadsCount: int (required, 0..1000000) - community downloads counter
+//   - spineColor: string (required, 1..40 chars) - UI accent/spine color
+//   - previewLines: list (required, size <= 8) - short preview text lines
+//   - authorSchool: string (optional, 0..160 chars) - optional school/institution label
+//   - noteCount: int (optional, 1..500) - number of notes when kind == 'folder'
+//   - folderNoteTitles: list (optional, size <= 100) - list of note titles inside a shared folder
+//   - sourceFolderName: string (optional, 0..200 chars) - originating folder display name
+//   - hasPayload: bool (optional) - whether serialized payload exists in payload subcollection
+//
+// Subcollection: community_items/{itemId}/payload
+// Document ID: {docId}
+// Fields:
+//   - dataJson: string (required, 0..950000 chars) - serialized community item payload JSON
+//   - updatedAt: string (required, 1..100 chars) - ISO timestamp of last payload update
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -245,6 +277,26 @@ service cloud.firestore {
          request.resource.data[field] <= maxVal);
     }
 
+    // Validate required list field and maximum item count
+    function isValidList(field, maxSize) {
+      return request.resource.data[field] is list &&
+        request.resource.data[field].size() <= maxSize;
+    }
+
+    // Validate optional list field (if present, must be list within maximum item count)
+    function isValidOptionalList(field, maxSize) {
+      return !(field in request.resource.data) ||
+        (request.resource.data[field] is list &&
+         request.resource.data[field].size() <= maxSize);
+    }
+
+    // Check if authenticated user owns the parent community_items/{itemId} document
+    function isCommunityItemOwner(itemId) {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/community_items/$(itemId)) &&
+        get(/databases/$(database)/documents/community_items/$(itemId)).data.ownerUid == request.auth.uid;
+    }
+
     // Validate that immutable fields have not been modified during an update
     function areImmutableFieldsUnchanged(fields) {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
@@ -319,6 +371,7 @@ service cloud.firestore {
           'avgDailyMinutes',
           'updatedAt',
           'planId',
+          'accountRole',
           'aiDayKey',
           'aiDayCount',
           'aiWeekKey',
@@ -352,6 +405,8 @@ service cloud.firestore {
         isValidNumber('avgDailyMinutes') &&
         validStringLength('updatedAt', 1, 100) &&
         isValidOptionalString('planId', 1, 64) &&
+        (!('accountRole' in data) ||
+          (data.accountRole is string && data.accountRole in ['teacher', 'student'])) &&
         isValidOptionalString('aiDayKey', 0, 16) &&
         isValidOptionalIntRange('aiDayCount', 0, 1000000) &&
         isValidOptionalString('aiWeekKey', 0, 16) &&
@@ -550,6 +605,96 @@ service cloud.firestore {
         isValidOptionalString('deviceId', 0, 256);
     }
 
+    function isValidCommunityItem(data, itemId) {
+      return hasOnlyAllowedFields([
+          'id',
+          'ownerUid',
+          'kind',
+          'title',
+          'description',
+          'authorName',
+          'subject',
+          'tags',
+          'pageCount',
+          'sizeKb',
+          'createdAt',
+          'updatedAt',
+          'likesCount',
+          'downloadsCount',
+          'spineColor',
+          'previewLines',
+          'authorSchool',
+          'noteCount',
+          'folderNoteTitles',
+          'sourceFolderName',
+          'hasPayload'
+        ]) &&
+        hasRequiredFields([
+          'id',
+          'ownerUid',
+          'kind',
+          'title',
+          'description',
+          'authorName',
+          'subject',
+          'tags',
+          'pageCount',
+          'sizeKb',
+          'createdAt',
+          'updatedAt',
+          'likesCount',
+          'downloadsCount',
+          'spineColor',
+          'previewLines'
+        ]) &&
+        data.id == itemId &&
+        validStringLength('id', 1, 128) &&
+        validStringLength('ownerUid', 1, 128) &&
+        data.kind is string &&
+        data.kind in ['folder', 'worksheet', 'note'] &&
+        validStringLength('title', 1, 200) &&
+        validStringLength('description', 0, 1500) &&
+        validStringLength('authorName', 1, 120) &&
+        validStringLength('subject', 1, 80) &&
+        isValidList('tags', 10) &&
+        isValidIntRange('pageCount', 1, 5000) &&
+        isValidIntRange('sizeKb', 0, 100000) &&
+        validStringLength('createdAt', 1, 100) &&
+        validStringLength('updatedAt', 1, 100) &&
+        isValidIntRange('likesCount', 0, 1000000) &&
+        isValidIntRange('downloadsCount', 0, 1000000) &&
+        validStringLength('spineColor', 1, 40) &&
+        isValidList('previewLines', 8) &&
+        isValidOptionalString('authorSchool', 0, 160) &&
+        isValidOptionalIntRange('noteCount', 1, 500) &&
+        isValidOptionalList('folderNoteTitles', 100) &&
+        isValidOptionalString('sourceFolderName', 0, 200) &&
+        isValidOptionalBool('hasPayload');
+    }
+
+    function isValidCommunityCounterUpdate(data) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'likesCount',
+          'downloadsCount',
+          'updatedAt'
+        ]) &&
+        isValidIntRange('likesCount', 0, 1000000) &&
+        isValidIntRange('downloadsCount', 0, 1000000) &&
+        validStringLength('updatedAt', 1, 100) &&
+        resource.data.likesCount is int &&
+        resource.data.downloadsCount is int &&
+        math.abs(data.likesCount - resource.data.likesCount) <= 1 &&
+        (data.downloadsCount == resource.data.downloadsCount ||
+         data.downloadsCount == resource.data.downloadsCount + 1);
+    }
+
+    function isValidCommunityPayloadDoc(data) {
+      return data.keys().hasOnly(['dataJson', 'updatedAt']) &&
+        data.keys().hasAll(['dataJson', 'updatedAt']) &&
+        validStringLength('dataJson', 0, 950000) &&
+        validStringLength('updatedAt', 1, 100);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -655,6 +800,29 @@ service cloud.firestore {
         areImmutableFieldsUnchanged(['id', 'ownerUid']);
       allow delete: if isAuthenticated() &&
         (isAdmin() || (resource != null && resource.data.ownerUid == request.auth.uid));
+    }
+
+    // Public Teachers Community shared resources (public read, owner/admin write, authenticated counter updates)
+    match /community_items/{itemId} {
+      allow read: if true;
+      allow create: if isAuthenticated() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        isValidCommunityItem(request.resource.data, itemId);
+      allow update: if isAuthenticated() && (
+        ((isAdmin() || resource.data.ownerUid == request.auth.uid) &&
+          isValidCommunityItem(request.resource.data, itemId) &&
+          areImmutableFieldsUnchanged(['id', 'ownerUid', 'createdAt'])) ||
+        isValidCommunityCounterUpdate(request.resource.data)
+      );
+      allow delete: if isAdmin() ||
+        (isAuthenticated() && resource.data.ownerUid == request.auth.uid);
+
+      match /payload/{docId} {
+        allow read: if true;
+        allow create, update: if (isAdmin() || isCommunityItemOwner(itemId)) &&
+          isValidCommunityPayloadDoc(request.resource.data);
+        allow delete: if isAdmin() || isCommunityItemOwner(itemId);
+      }
     }
 
     // Server-only Google Drive OAuth2 offline refresh tokens (managed exclusively via Firebase Admin SDK in Cloud Functions)
