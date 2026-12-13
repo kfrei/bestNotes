@@ -1691,19 +1691,6 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                           <Home className="w-6 h-6 shrink-0" />
                           <span>Βιβλιοθήκη</span>
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setShowCommunityHub((v) => !v)}
-                          className={`flex items-center gap-1.5 px-3 py-1 rounded-lg border text-sm font-bold transition cursor-pointer focus:outline-none ${
-                            showCommunityHub
-                              ? 'bg-[#1b2a4a] border-[#1b2a4a] text-white shadow-xs'
-                              : 'bg-white/90 hover:bg-white border-slate-300/90 text-[#4a6278] hover:text-[#1b2a4a] shadow-2xs'
-                          }`}
-                          title="Κοινότητα Καθηγητών — Μοιραστείτε φακέλους, σημειώσεις και φύλλα εργασίας"
-                        >
-                          <Globe className="w-4 h-4 shrink-0" />
-                          <span>Κοινότητα</span>
-                        </button>
                         {activeBreadcrumbParts.map((seg, bIdx) => {
                           const crumbPath = activeBreadcrumbParts.slice(0, bIdx + 1).join('/');
                           const crumbMeta = folderMap.get(crumbPath);
@@ -1802,6 +1789,20 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                           </span>
                         </button>
                       )}
+
+                      <button
+                        type="button"
+                        onClick={() => setShowCommunityHub((v) => !v)}
+                        className={`flex-1 sm:flex-initial flex items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 sm:py-2.5 rounded-xl border text-[11.5px] sm:text-[14px] font-semibold whitespace-nowrap shadow-2xs transition cursor-pointer ${
+                          showCommunityHub
+                            ? 'bg-[#1b2a4a] border-[#1b2a4a] text-white'
+                            : 'bg-white hover:bg-[#fdfbf7] border-slate-300/90 text-[#4a6278] hover:text-[#1b2a4a]'
+                        }`}
+                        title="Κοινότητα Καθηγητών — Μοιραστείτε φακέλους, σημειώσεις και φύλλα εργασίας"
+                      >
+                        <Globe className="w-3.5 h-3.5 sm:w-[17px] sm:h-[17px] shrink-0" />
+                        <span>Κοινότητα</span>
+                      </button>
 
                       <button
                         type="button"
