@@ -51,7 +51,8 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
   const [isLoading, setIsLoading] = useState(true);
 
   // Profile editor state
-  const [displayNameDraft, setDisplayNameDraft] = useState('');
+  const [firstNameDraft, setFirstNameDraft] = useState('');
+  const [lastNameDraft, setLastNameDraft] = useState('');
   const [schoolDraft, setSchoolDraft] = useState('');
   const [specialtyDraft, setSpecialtyDraft] = useState('');
   const [nicknameDraft, setNicknameDraft] = useState('');
@@ -79,15 +80,17 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
       setProfile(prof);
       setSubmissions(subs);
       if (prof) {
-        setDisplayNameDraft(prof.displayName || currentUser.displayName || '');
+        const parts = (prof.displayName || currentUser.displayName || '').trim().split(/\s+/).filter(Boolean);
+        setFirstNameDraft(parts[0] || '');
+        setLastNameDraft(parts.slice(1).join(' '));
         setSchoolDraft(prof.school || '');
         setSpecialtyDraft(prof.specialty || '');
         setNicknameDraft(prof.nickname || '');
         setClassesDraftText((prof.classes || []).join(', '));
       } else {
-        setDisplayNameDraft(
-          currentUser.displayName || currentUser.email?.split('@')[0] || ''
-        );
+        const parts = (currentUser.displayName || '').trim().split(/\s+/).filter(Boolean);
+        setFirstNameDraft(parts[0] || '');
+        setLastNameDraft(parts.slice(1).join(' '));
         // First-time teacher: open Profile tab immediately so they can claim their unique nickname
         setActiveTab('profile');
       }
@@ -268,10 +271,11 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
         .split(/[,;\n]+/)
         .map((c) => normalizeClassSection(c))
         .filter(Boolean);
+      const combinedDisplayName = `${firstNameDraft.trim()} ${lastNameDraft.trim()}`.trim();
       const saved = await saveTeacherProfileWithUniqueNickname(
         currentUser.uid,
         {
-          displayName: displayNameDraft,
+          displayName: combinedDisplayName,
           school: schoolDraft,
           specialty: specialtyDraft,
           nickname: nicknameDraft,
@@ -362,6 +366,7 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
     icon: React.ReactNode;
     badge?: number;
   }> = [
+    { id: 'profile', label: 'Προφίλ Καθηγητή', icon: <UserCheck className="w-4 h-4" /> },
     { id: 'overview', label: 'Επισκόπηση', icon: <LayoutDashboard className="w-4 h-4" /> },
     {
       id: 'worksheets',
@@ -375,7 +380,6 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
       icon: <Users className="w-4 h-4" />,
       badge: kpis.uniqueStudents || undefined,
     },
-    { id: 'profile', label: 'Προφίλ Καθηγητή', icon: <UserCheck className="w-4 h-4" /> },
   ];
 
   return (
@@ -1051,17 +1055,33 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div className="space-y-1">
                 <label className="block text-xs font-extrabold text-[#1b2a4a]">
-                  Ονοματεπώνυμο *
+                  Επώνυμο *
                 </label>
                 <input
                   type="text"
                   required
-                  value={displayNameDraft}
-                  onChange={(e) => setDisplayNameDraft(e.target.value)}
-                  placeholder="π.χ. Κωνσταντίνος Φρειδερίκος"
+                  value={lastNameDraft}
+                  onChange={(e) => setLastNameDraft(e.target.value)}
+                  placeholder="π.χ. Φρειδερίκος"
                   className="w-full px-3 py-2 rounded-lg bg-white border border-[#d6cfc2] text-xs font-semibold text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
                 />
               </div>
+              <div className="space-y-1">
+                <label className="block text-xs font-extrabold text-[#1b2a4a]">
+                  Όνομα *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={firstNameDraft}
+                  onChange={(e) => setFirstNameDraft(e.target.value)}
+                  placeholder="π.χ. Κωνσταντίνος"
+                  className="w-full px-3 py-2 rounded-lg bg-white border border-[#d6cfc2] text-xs font-semibold text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div className="space-y-1">
                 <label className="block text-xs font-extrabold text-[#1b2a4a]">Ειδικότητα</label>
                 <input
@@ -1072,17 +1092,16 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
                   className="w-full px-3 py-2 rounded-lg bg-white border border-[#d6cfc2] text-xs font-semibold text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
                 />
               </div>
-            </div>
-
-            <div className="space-y-1">
-              <label className="block text-xs font-extrabold text-[#1b2a4a]">Σχολείο</label>
-              <input
-                type="text"
-                value={schoolDraft}
-                onChange={(e) => setSchoolDraft(e.target.value)}
-                placeholder="π.χ. 1ο Γυμνάσιο ..."
-                className="w-full px-3 py-2 rounded-lg bg-white border border-[#d6cfc2] text-xs font-semibold text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
-              />
+              <div className="space-y-1">
+                <label className="block text-xs font-extrabold text-[#1b2a4a]">Σχολείο</label>
+                <input
+                  type="text"
+                  value={schoolDraft}
+                  onChange={(e) => setSchoolDraft(e.target.value)}
+                  placeholder="π.χ. 1ο Γυμνάσιο ..."
+                  className="w-full px-3 py-2 rounded-lg bg-white border border-[#d6cfc2] text-xs font-semibold text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
+                />
+              </div>
             </div>
 
             <div className="space-y-1">
