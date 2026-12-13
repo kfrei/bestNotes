@@ -28,6 +28,7 @@ import {
 import { StudentUploadBlockView } from './StudentUploadBlockView';
 import { HypothesisPuzzleBlockView } from './HypothesisPuzzleBlockView';
 import { AutoGrowTextarea } from './AutoGrowTextarea';
+import { recordStudentStepAnswer } from '../../teacherPortal/studentSessionStore';
 import {
   getWorksheetBlockStatusMap,
   setWorksheetBlockStatus,
@@ -303,10 +304,64 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
     };
   }, [allPageBlocks, block, onAlignmentGuidesChange, onMoveBlockToPage, onUpdateBlock, pH, pW, pageIdx, totalPages, zoomRef]);
 
+  // Silent live answer recording when Teacher disabled per-block self-check (`allowSelfCheck === false`)
+  useEffect(() => {
+    if (!isStudentMode || block.allowSelfCheck !== false) return;
+    if (block.kind === 'multiple-choice' && selectedMcId) {
+      const chosen = block.options.find((o) => o.id === selectedMcId);
+      recordStudentStepAnswer({
+        blockId: block.id,
+        stepNumber: autoNumber ?? 0,
+        blockTitle: block.title || '',
+        blockKind: block.kind,
+        status: selectedMcId === block.correctOptionId ? 'correct' : 'wrong',
+        answerSummary: chosen?.text || selectedMcId,
+      });
+    } else if (block.kind === 'true-false' && selectedTf !== null) {
+      recordStudentStepAnswer({
+        blockId: block.id,
+        stepNumber: autoNumber ?? 0,
+        blockTitle: block.title || '',
+        blockKind: block.kind,
+        status: selectedTf === block.correctAnswer ? 'correct' : 'wrong',
+        answerSummary: selectedTf ? 'Σωστό' : 'Λάθος',
+      });
+    } else if (block.kind === 'cloze-drag') {
+      const vals = Object.values(clozeAnswers).filter(Boolean);
+      if (vals.length > 0) {
+        const tokens = parseClozeTemplate(block.template);
+        const blanks = tokens.filter(
+          (t): t is { type: 'blank'; index: number; expected: string } => t.type === 'blank'
+        );
+        let ok = 0;
+        blanks.forEach((b) => {
+          if ((clozeAnswers[b.index] || '').trim() === b.expected) ok++;
+        });
+        recordStudentStepAnswer({
+          blockId: block.id,
+          stepNumber: autoNumber ?? 0,
+          blockTitle: block.title || '',
+          blockKind: block.kind,
+          status: blanks.length > 0 && ok === blanks.length ? 'correct' : 'wrong',
+          answerSummary: vals.join(', '),
+        });
+      }
+    }
+  }, [isStudentMode, block, selectedMcId, selectedTf, clozeAnswers, autoNumber]);
+
   const triggerFeedbackAudioAndAnim = (ok: number, total: number) => {
     setScoreSummary({ ok, total });
     setChecked(true);
-    if (total > 0 && ok === total) {
+    const isCorrect = total > 0 && ok === total;
+    recordStudentStepAnswer({
+      blockId: block.id,
+      stepNumber: autoNumber ?? 0,
+      blockTitle: block.title || '',
+      blockKind: block.kind,
+      status: isCorrect ? 'correct' : 'wrong',
+      answerSummary: `${ok}/${total}`,
+    });
+    if (isCorrect) {
       setWorksheetBlockStatus(block.id, 'correct');
       playWorksheetPerfectFanfare();
       setAnimFeedback('perfect');
@@ -1517,6 +1572,41 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
                 Aa
               </button>
             )}
+            {block.kind !== 'section-header' &&
+              block.kind !== 'youtube-video' &&
+              block.kind !== 'student-upload' && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateBlock(
+                      { ...block, allowSelfCheck: block.allowSelfCheck === false ? true : false },
+                      true
+                    )
+                  }
+                  className={`px-1.5 h-[20px] flex items-center justify-center rounded-[5px] border text-[9.5px] font-bold transition cursor-pointer whitespace-nowrap ${
+                    block.allowSelfCheck === false
+                      ? 'bg-[#f3efe6] border-[#cfc8ba] text-[#5a7691] hover:bg-white'
+                      : 'bg-[#eef3f8] border-[#bfd0e2] text-[#1b2a4a] hover:bg-white'
+                  }`}
+                  title={
+                    isEl
+                      ? block.allowSelfCheck === false
+                        ? 'Ο μαθητής ΔΕΝ βλέπει κουμπί Έλεγχος (βαθμολογείται στην υποβολή). Πάτα για ενεργοποίηση.'
+                        : 'Ο μαθητής μπορεί να κάνει Έλεγχο μόνος του. Πάτα για απενεργοποίηση.'
+                      : block.allowSelfCheck === false
+                        ? 'Self-check disabled (graded on submit). Click to enable.'
+                        : 'Student self-check enabled. Click to disable.'
+                  }
+                >
+                  {block.allowSelfCheck === false
+                    ? isEl
+                      ? 'Χωρίς έλεγχο'
+                      : 'No check'
+                    : isEl
+                      ? '✓ Έλεγχος'
+                      : '✓ Check'}
+                </button>
+              )}
             {onFavoriteBlock && (
               <button
                 type="button"
@@ -1714,21 +1804,29 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleResetStudent}
-              className="p-1.5 rounded-lg bg-[#fdfbf7]/80 hover:bg-white border border-[#cfc8ba] text-[#4a6278] transition cursor-pointer"
-              title={isEl ? 'Επαναφορά' : 'Reset'}
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={handleCheck}
-              className="px-2.5 py-1 rounded-lg bg-[#1b2a4a] hover:bg-[#234978] text-white text-[11.5px] font-bold transition cursor-pointer shadow-xs"
-            >
-              {isEl ? '✓ Έλεγχος' : '✓ Check'}
-            </button>
+            {block.allowSelfCheck === false ? (
+              <span className="px-2 py-0.5 rounded-[5px] bg-[#eef3f8] border border-[#c8d6e5] text-[10.5px] font-bold text-[#4a6278]">
+                {isEl ? 'Καταγράφεται στην υποβολή' : 'Recorded on submit'}
+              </span>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={handleResetStudent}
+                  className="p-1.5 rounded-lg bg-[#fdfbf7]/80 hover:bg-white border border-[#cfc8ba] text-[#4a6278] transition cursor-pointer"
+                  title={isEl ? 'Επαναφορά' : 'Reset'}
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCheck}
+                  className="px-2.5 py-1 rounded-lg bg-[#1b2a4a] hover:bg-[#234978] text-white text-[11.5px] font-bold transition cursor-pointer shadow-xs"
+                >
+                  {isEl ? '✓ Έλεγχος' : '✓ Check'}
+                </button>
+              </>
+            )}
           </div>
         </div>
       )}

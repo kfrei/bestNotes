@@ -1,6 +1,6 @@
 import React from "react";
 import { AUTH_FLAG_STORAGE_KEY, AUTH_UID_STORAGE_KEY, SHOWCASE_ID_PREFIX, UI_SESSION_STORAGE_KEY, USER_EDITED_SESSION_STORAGE_KEY, isShowcaseNotebook } from "../../services/storage";
-import { ChevronLeft, ChevronRight, Cloud, Download, ExternalLink, Globe, Home, LogIn, LogOut, Play, Plus, Redo2, RefreshCw, Share2, ShieldCheck, SlidersHorizontal, Square, Trash2, Undo2, User as UserIcon, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ChevronLeft, ChevronRight, Cloud, Download, ExternalLink, Globe, GraduationCap, Home, LogIn, LogOut, Play, Plus, Redo2, RefreshCw, Share2, ShieldCheck, SlidersHorizontal, Square, Trash2, Undo2, User as UserIcon, X, ZoomIn, ZoomOut } from "lucide-react";
 import { isNotebookPublishedAsLivePdf } from "../../features/livePdf/livePdfCloudService";
 import { loadFirebase } from "../../services/firebaseLazy";
 import { isExplainBoardsBrand } from "../../utils/brand";
@@ -667,200 +667,6 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                 <span className="hidden sm:inline">Λήψη</span>
               </button>
 
-              {/* Live TV Interactive Board Sender Control (iPad) / Receiver Mode Button */}
-              <div className="hidden sm:flex relative items-center">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!canUseLiveBroadcast) {
-                      setUpgradeModalContext({
-                        reason: 'live_broadcast',
-                        featureLabel: 'Live Αναμετάδοση (Live TV)',
-                        currentValue: activePlan?.name || 'Επισκέπτης',
-                        limitValue: 'PLUS / ULTRA',
-                      });
-                      return;
-                    }
-                    setShowLiveTvMenu((v: any) => !v);
-                  }}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer focus:outline-none ${
-                    !canUseLiveBroadcast
-                      ? 'bg-[#263961]/55 text-slate-300/60 hover:bg-[#31487a]/75'
-                      : isLiveTvBroadcasting
-                      ? 'bg-emerald-600/35 hover:bg-emerald-600/45 text-emerald-100 border border-emerald-400/45 shadow-2xs'
-                      : 'bg-[#263961] hover:bg-[#31487a] text-slate-200 hover:text-white'
-                  }`}
-                  title={
-                    showLiveTvMenu
-                      ? undefined
-                      : 'Μενού Live 16:9 Μετάδοσης στον Διαδραστικό Πίνακα'
-                  }
-                >
-                  <span className="flex items-center gap-1.5">
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                        !isLiveTvBroadcasting
-                          ? 'bg-slate-400'
-                          : liveTvStatus.connected
-                          ? 'bg-emerald-300 animate-pulse'
-                          : 'bg-amber-300 animate-ping'
-                      }`}
-                    />
-                    <span>
-                      {!isLiveTvBroadcasting
-                        ? 'Live TV'
-                        : liveTvStatus.connected
-                        ? `Live TV${liveTvStatus.latencyMs ? ` • ${liveTvStatus.latencyMs}ms` : ''}`
-                        : 'Live TV...'}
-                    </span>
-                  </span>
-                </button>
-
-                {currentUser && showLiveTvMenu && (
-                  <div
-                    data-ui-panel="true"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    className="absolute right-0 top-full mt-2 z-50 w-72 rounded-2xl ipados-liquid-glass bg-[#fdfbf7]/92 backdrop-blur-2xl text-[#1b2a4a] border border-white/85 ring-1 ring-black/5 shadow-[0_16px_40px_-8px_rgba(0,0,0,0.18)] p-3.5 text-xs"
-                  >
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-2 font-bold text-[12px] text-[#1b2a4a]">
-                        <span
-                          className={`w-2.5 h-2.5 rounded-full ${
-                            !isLiveTvBroadcasting
-                              ? 'bg-slate-400'
-                              : liveTvStatus.connected
-                              ? 'bg-emerald-500 animate-pulse'
-                              : 'bg-amber-400 animate-ping'
-                          }`}
-                        />
-                        <span>
-                          {!isLiveTvBroadcasting
-                            ? 'Live TV 16:9 (Ανενεργό)'
-                            : liveTvStatus.connected
-                            ? `Συνδεδεμένο (${
-                                liveTvStatus.mode === 'webrtc'
-                                  ? `P2P • ${liveTvStatus.latencyMs ?? 10}ms`
-                                  : 'Live Cloud'
-                              })`
-                            : 'Εκπέμπει από το iPad σας...'}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setShowLiveTvMenu(false)}
-                        className="text-slate-400 hover:text-[#1b2a4a] px-1.5 py-0.5 rounded-lg hover:bg-[#efebe3] transition cursor-pointer"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-
-                    <p className="text-[11px] text-[#5c687a] leading-snug mb-3">
-                      Στον Διαδραστικό Πίνακα ανοίξτε το{' '}
-                      <span className="font-bold text-[#234978]">explainboards.web.app</span> και
-                      πατήστε <span className="font-bold text-emerald-700">«Live (Προβολή 16:9)»</span>{' '}
-                      από το Προφίλ.
-                    </p>
-
-                    <div className="flex flex-col gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!isLiveTvBroadcasting) {
-                            setIsLiveTvBroadcasting(true);
-                            setLiveTvJustSynced(false);
-                            showToast(
-                              'Ξεκίνησε η Live TV Εκπομπή! Στον Διαδραστικό πάτα «Live (Προβολή 16:9)» από το Προφίλ.'
-                            );
-                          }
-                        }}
-                        className={`w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border font-bold text-[11px] transition cursor-pointer ${
-                          isLiveTvBroadcasting
-                            ? 'bg-emerald-100/85 border-emerald-300/90 text-emerald-800 shadow-2xs'
-                            : 'bg-[#efebe3] hover:bg-[#e4ded2] border-[#dfd8cb] text-[#1b2a4a]'
-                        }`}
-                      >
-                        {isLiveTvBroadcasting ? (
-                          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                        ) : (
-                          <Play className="w-3.5 h-3.5" />
-                        )}
-                        <span>
-                          {isLiveTvBroadcasting ? 'Μετάδοση Ενεργή' : 'Έναρξη Μετάδοσης TV'}
-                        </span>
-                      </button>
-
-                      {isLiveTvBroadcasting && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (liveTvSenderRef.current && activeNotebook) {
-                              const wsWidth =
-                                workspaceRef.current?.clientWidth || window.innerWidth || 980;
-                              const wsHeight =
-                                workspaceRef.current?.clientHeight || window.innerHeight || 820;
-                              const senderBaseZ = isFullBleedWidth
-                                ? wsWidth / Math.max(200, pageWidth)
-                                : 1;
-                              liveTvSenderRef.current.sendPages({
-                                notebookId: activeNotebook.id || 'nb-tv-live',
-                                notebookTitle: activeNotebook.title || 'Live Σημείωση',
-                                activePageIndex,
-                                pages: activeNotebook.pages,
-                              });
-                              liveTvSenderRef.current.sendViewport({
-                                z: zoomRef.current,
-                                baseZ: senderBaseZ,
-                                px: zoomRef.current * pageWidth > wsWidth ? panRef.current.x : 0,
-                                py: panRef.current.y,
-                                w: wsWidth,
-                                h: wsHeight,
-                                pIdx: activePageIndex,
-                                pW: pageWidth,
-                              });
-                              liveTvSenderRef.current.forceHandshake();
-                              setLiveTvJustSynced(true);
-                              showToast('🔄 Στάλθηκε άμεσος συγχρονισμός στον Διαδραστικό Πίνακα!');
-                            }
-                          }}
-                          className={`w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl border font-bold text-[11px] transition cursor-pointer ${
-                            liveTvJustSynced
-                              ? 'bg-emerald-100/85 border-emerald-300/90 text-emerald-800'
-                              : 'bg-[#efebe3] hover:bg-[#e4ded2] border-[#dfd8cb] text-[#1b2a4a]'
-                          }`}
-                        >
-                          <RefreshCw className="w-3.5 h-3.5" />
-                          <span>
-                            {liveTvJustSynced ? 'Συγχρονίστηκε Τώρα' : 'Άμεσος Συγχρονισμός Τώρα'}
-                          </span>
-                        </button>
-                      )}
-
-                      <button
-                        type="button"
-                        disabled={!isLiveTvBroadcasting}
-                        onClick={() => {
-                          try {
-                            window.sessionStorage.removeItem('bn-live-tv-broadcasting');
-                          } catch {
-                            // ignore
-                          }
-                          liveTvSenderRef.current?.stopBroadcast();
-                          liveTvSenderRef.current = null;
-                          setIsLiveTvBroadcasting(false);
-                          setLiveTvJustSynced(false);
-                          setShowLiveTvMenu(false);
-                          showToast('⏹ Η Live 16:9 Μετάδοση σταμάτησε.');
-                        }}
-                        className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl bg-[#efebe3] hover:bg-[#fae8e8] border border-[#dfd8cb] hover:border-[#f3d4d4] text-[#475569] hover:text-[#b91c1c] disabled:opacity-45 disabled:pointer-events-none font-bold text-[11px] transition cursor-pointer"
-                      >
-                        <Square className="w-3 h-3 fill-current" />
-                        <span>Διακοπή Μετάδοσης TV</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-
               {/* Live PDF Student View Preview & Link Publishing */}
               <button
                 type="button"
@@ -1051,44 +857,19 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                           </button>
                         </div>
                       )}
-                      {canUseLiveBroadcast && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setShowUserDropdown(false);
-                            const docEl = document.documentElement as any;
-                            if (
-                              !document.fullscreenElement &&
-                              !(document as any).webkitFullscreenElement
-                            ) {
-                              if (docEl.requestFullscreen)
-                                void docEl.requestFullscreen().catch(() => {});
-                              else if (docEl.webkitRequestFullscreen)
-                                docEl.webkitRequestFullscreen();
-                            }
-                            isTvReceiverModeRef.current = true;
-                            setIsTvReceiverMode(true);
-                            setIsCleanProjectorMode(true);
-                            setIsFullBleedWidth(true);
-                            setViewMode('editor');
-                          }}
-                          className={`w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer shadow-2xs ${
-                            isTvReceiverMode || isLiveTvBroadcasting
-                              ? 'bg-emerald-100/90 hover:bg-emerald-200/90 border-emerald-300/90 text-emerald-800'
-                              : 'bg-slate-100 hover:bg-slate-200/80 border-slate-300/90 text-slate-700'
-                          }`}
-                          title="Ζωντανή Προβολή 16:9 στον Διαδραστικό Πίνακα (PLUS & ULTRA)"
-                        >
-                          <span
-                            className={`w-2 h-2 rounded-full shrink-0 ${
-                              isTvReceiverMode || isLiveTvBroadcasting
-                                ? 'bg-emerald-500 animate-pulse'
-                                : 'bg-slate-400'
-                            }`}
-                          />
-                          <span>Live (Προβολή 16:9)</span>
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowUserDropdown(false);
+                          setViewMode('library');
+                          window.dispatchEvent(new CustomEvent('eb-open-teacher-portal'));
+                        }}
+                        className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#eef3f8] hover:bg-[#dfe9f4] border border-[#c8d6e5] text-xs font-bold text-[#1b2a4a] transition cursor-pointer shadow-2xs"
+                        title="Διαχείριση Τάξης, Μαθητών & Στατιστικών Φύλλων Εργασίας"
+                      >
+                        <GraduationCap className="w-3.5 h-3.5 text-[#234978] shrink-0" />
+                        <span>Διαχείριση</span>
+                      </button>
                       <button
                         onClick={async () => {
                         setShowUserDropdown(false);

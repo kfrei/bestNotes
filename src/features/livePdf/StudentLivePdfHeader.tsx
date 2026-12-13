@@ -1,19 +1,33 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
   FileText,
   Globe,
+  GraduationCap,
   Link2,
+  Loader2,
   Pencil,
   RefreshCw,
   Ruler,
+  Send,
   Trash2,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 import type { Notebook, NotePage } from '../../types/note';
 import { isNotebookPublishedAsLivePdf } from './livePdfCloudService';
+import {
+  getStudentWorksheetSession,
+  initStudentWorksheetContext,
+  submitCurrentStudentWorksheet,
+  subscribeStudentWorksheetSession,
+} from '../teacherPortal/studentSessionStore';
+
+const LazyStudentWorksheetGateModal = React.lazy(
+  () => import('../teacherPortal/StudentWorksheetGateModal')
+);
 
 export interface StudentLivePdfHeaderProps {
   notebook: Notebook;
@@ -56,6 +70,51 @@ export const StudentLivePdfHeader: React.FC<StudentLivePdfHeaderProps> = ({
   onExitTeacherPreview,
 }) => {
   const isPublished = isNotebookPublishedAsLivePdf(notebook);
+  const isWorksheetNotebook = notebook.pages.some((p) => (p.worksheetBlocks?.length || 0) > 0);
+  const totalGradable = notebook.pages.reduce(
+    (sum, p) =>
+      sum +
+      (p.worksheetBlocks || []).filter(
+        (b) => b.kind !== 'section-header' && b.kind !== 'youtube-video'
+      ).length,
+    0
+  );
+  const [studentSession, setStudentSession] = useState(() => getStudentWorksheetSession());
+  const [showGateModal, setShowGateModal] = useState<boolean>(
+    () => Boolean(isExternalStudentViewer && isWorksheetNotebook && !getStudentWorksheetSession().identity)
+  );
+  const [submitBanner, setSubmitBanner] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isWorksheetNotebook) return;
+    initStudentWorksheetContext({
+      worksheetSlug: notebook.livePdfSlug || notebook.id,
+      worksheetTitle: notebook.title || 'Φύλλο Εργασίας',
+      totalGradable,
+    });
+    return subscribeStudentWorksheetSession(() => {
+      setStudentSession({ ...getStudentWorksheetSession() });
+    });
+  }, [isWorksheetNotebook, notebook.id, notebook.livePdfSlug, notebook.title, totalGradable]);
+
+  const handleSubmitWorksheet = async () => {
+    if (!studentSession.identity || studentSession.identity.mode !== 'student') {
+      setShowGateModal(true);
+      return;
+    }
+    try {
+      const res = await submitCurrentStudentWorksheet();
+      if (res.ok) {
+        setSubmitBanner(
+          `✓ Υποβλήθηκε στον καθηγητή @${studentSession.identity.teacherNickname} (${res.answeredCount} απαντήσεις)`
+        );
+        window.setTimeout(() => setSubmitBanner(null), 5000);
+      }
+    } catch {
+      setSubmitBanner('⚠️ Σφάλμα υποβολής — δοκίμασε ξανά.');
+      window.setTimeout(() => setSubmitBanner(null), 4000);
+    }
+  };
   const showRulerButton = !(
     (activePage.circuitSims?.length || 0) > 0 &&
     (activePage.springSims?.length || 0) === 0 &&
@@ -133,6 +192,61 @@ export const StudentLivePdfHeader: React.FC<StudentLivePdfHeaderProps> = ({
 
         {/* Right: Pure Student Interactive Controls (Zero Drawing/Destructive Tools!) */}
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          {/* Student Identity & Final Worksheet Submission Button */}
+          {isWorksheetNotebook && (
+            <>
+              {studentSession.identity?.mode === 'student' ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setShowGateModal(true)}
+                    className="hidden md:flex items-center gap-1 px-2 py-1 rounded-lg bg-[#263961] hover:bg-[#31487a] border border-white/15 text-[11px] font-bold text-sky-100 cursor-pointer"
+                    title="Αλλαγή στοιχείων μαθητή / καθηγητή"
+                  >
+                    <GraduationCap className="w-3.5 h-3.5 text-sky-200 shrink-0" />
+                    <span className="max-w-[110px] truncate">
+                      {studentSession.identity.studentCode}
+                      {studentSession.identity.classSectionNorm
+                        ? ` · ${studentSession.identity.classSectionNorm}`
+                        : ''}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={studentSession.isSubmitting}
+                    onClick={() => void handleSubmitWorksheet()}
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer shadow-2xs ${
+                      studentSession.submitted
+                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                        : 'bg-[#2e5b96] hover:bg-[#386bad] text-white border border-white/20'
+                    }`}
+                    title="Οριστική υποβολή απαντήσεων στον καθηγητή"
+                  >
+                    {studentSession.isSubmitting ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                    ) : studentSession.submitted ? (
+                      <Check className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <Send className="w-3.5 h-3.5 shrink-0" />
+                    )}
+                    <span>{studentSession.submitted ? 'Υποβλήθηκε' : 'Υποβολή'}</span>
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowGateModal(true)}
+                  className="flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg bg-[#2e5b96] hover:bg-[#386bad] text-white border border-white/20 text-xs font-bold transition cursor-pointer"
+                  title="Σύνδεση ως Μαθητής για αποθήκευση & υποβολή απαντήσεων στον καθηγητή"
+                >
+                  <GraduationCap className="w-3.5 h-3.5 shrink-0 text-sky-200" />
+                  <span className="hidden sm:inline">Υποβολή / Μαθητής</span>
+                  <span className="sm:hidden">Μαθητής</span>
+                </button>
+              )}
+            </>
+          )}
+
           {/* Download independent multi-page PDF directly from Student Preview */}
           <button
             type="button"
@@ -218,6 +332,25 @@ export const StudentLivePdfHeader: React.FC<StudentLivePdfHeaderProps> = ({
           </div>
         </div>
       </header>
+
+      {submitBanner && (
+        <div
+          style={{ zIndex: 100010 }}
+          className="fixed top-14 left-1/2 -translate-x-1/2 px-4 py-2 rounded-xl bg-[#1b2a4a] text-white text-xs font-bold shadow-lg border border-white/15"
+        >
+          {submitBanner}
+        </div>
+      )}
+
+      {showGateModal && isWorksheetNotebook && (
+        <React.Suspense fallback={null}>
+          <LazyStudentWorksheetGateModal
+            worksheetTitle={notebook.title || 'Φύλλο Εργασίας'}
+            publishedOwnerUid={(notebook as any).livePdfOwnerUid || null}
+            onDone={() => setShowGateModal(false)}
+          />
+        </React.Suspense>
+      )}
     </>
   );
 };

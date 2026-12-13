@@ -83,6 +83,8 @@ export interface WorksheetBlockBase {
   /** Color applied ONLY to the title / question prompt (answers remain dark/black) */
   titleColor?: string;
   title: string;
+  /** When false, hides the student's instant "Έλεγχος" button & right/wrong reveal (answers graded on final submission). Defaults to true. */
+  allowSelfCheck?: boolean;
   points: number;
   locale: 'el' | 'en';
   /** Future-proof metadata for Community Block Sharing & Subject Library */

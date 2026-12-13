@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ACIDS_NOTEBOOK_ID, BASES_NOTEBOOK_ID, CELL_BIOLOGY_NOTEBOOK_ID, CONDUCTORS_CURRENT_NOTEBOOK_ID, DAVINCI_NOTEBOOK_ID, EINSTEIN_NOTEBOOK_ID, ELECTRICAL_RESISTANCE_NOTEBOOK_ID, ELECTRIC_CIRCUIT_NOTEBOOK_ID, PHOTOSYNTHESIS_NOTEBOOK_ID, VOLCANO_NOTEBOOK_ID, WATER_CHEMISTRY_NOTEBOOK_ID, WATER_PHASES_NOTEBOOK_ID, WATER_PHASE_CHANGES_NOTEBOOK_ID, WEIGHT_NOTEBOOK_ID } from "../../data/seedIds";
-import { ArrowUpDown, Check, ChevronDown, ChevronRight, Copy, Download, Eye, FileText, Folder, FolderInput, FolderPlus, Globe, Home, LayoutGrid, Link2, List, PanelLeft, PanelLeftClose, Pen, Play, Plus, RefreshCw, RotateCcw, Search, Settings, Share2, Sparkles, Star, Tag, Trash2, Upload, X } from "lucide-react";
+import { ArrowUpDown, Check, ChevronDown, ChevronRight, Copy, Download, Eye, FileText, Folder, FolderInput, FolderPlus, Globe, GraduationCap, Home, LayoutGrid, Link2, List, PanelLeft, PanelLeftClose, Pen, Play, Plus, RefreshCw, RotateCcw, Search, Settings, Share2, Sparkles, Star, Tag, Trash2, Upload, X } from "lucide-react";
 import { buildShowcaseShareUrl, copyShareUrlToClipboard } from "../share/deepLinkSharing";
 import {
   LIVE_PDF_LIBRARY_FOLDER_KEY,
@@ -37,6 +37,9 @@ import {
 
 const LazyCommunityHubView = React.lazy(
   () => import("../community/CommunityHubView")
+);
+const LazyTeacherPortalView = React.lazy(
+  () => import("../teacherPortal/TeacherPortalView")
 );
 export interface LibraryWorkspaceViewCtx {
   notebooks: Notebook[];
@@ -192,7 +195,17 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
   const [libraryTagInputDraft, setLibraryTagInputDraft] = useState<string>("");
   const [showRecycleBinBar, setShowRecycleBinBar] = useState<boolean>(false);
   const [showCommunityHub, setShowCommunityHub] = useState<boolean>(false);
+  const [showTeacherPortal, setShowTeacherPortal] = useState<boolean>(false);
   const [communityPublishNbId, setCommunityPublishNbId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onOpenTeacher = () => {
+      setShowCommunityHub(false);
+      setShowTeacherPortal(true);
+    };
+    window.addEventListener('eb-open-teacher-portal', onOpenTeacher);
+    return () => window.removeEventListener('eb-open-teacher-portal', onOpenTeacher);
+  }, []);
 
   const openCommunityPublishForNotebook = useCallback((nbId: string) => {
     setCommunityPublishNbId(nbId);
@@ -294,6 +307,24 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
       !prev ? null : !nbId || prev.nbId === nbId ? null : prev
     );
   }, []);
+
+  if (showTeacherPortal) {
+    return (
+      <React.Suspense
+        fallback={
+          <div className="min-h-screen w-full bg-[#f7f5f0] flex items-center justify-center text-xs font-bold text-[#5a7691]">
+            Φόρτωση Πάνελ Διαχείρισης Καθηγητή...
+          </div>
+        }
+      >
+        <LazyTeacherPortalView
+          currentUser={currentUser}
+          onBackToLibrary={() => setShowTeacherPortal(false)}
+          showToast={showToast}
+        />
+      </React.Suspense>
+    );
+  }
 
   return (
         <div
@@ -1800,6 +1831,21 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                               ? `Κάδος (${deletedCloudNotebooks.length})`
                               : 'Κάδος'}
                           </span>
+                        </button>
+                      )}
+
+                      {currentUser && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowCommunityHub(false);
+                            setShowTeacherPortal(true);
+                          }}
+                          className="flex-1 sm:flex-initial flex items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 sm:py-2.5 rounded-xl border bg-white hover:bg-[#eef3f8] border-slate-300/90 text-[#1b2a4a] text-[11.5px] sm:text-[14px] font-semibold whitespace-nowrap shadow-2xs transition cursor-pointer"
+                          title="Διαχείριση Τάξης, Μαθητών, Στατιστικών & Κωδικού Καθηγητή"
+                        >
+                          <GraduationCap className="w-3.5 h-3.5 sm:w-[17px] sm:h-[17px] shrink-0 text-[#234978]" />
+                          <span>Διαχείριση</span>
                         </button>
                       )}
 

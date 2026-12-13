@@ -192,6 +192,50 @@ rules_version = '2';
 //   - dataJson: string (required, 0..950000 chars) - serialized community item payload JSON
 //   - updatedAt: string (required, 1..100 chars) - ISO timestamp of last payload update
 //
+// Collection: teacher_profiles
+// Document ID: {userId} (must match authenticated teacher's UID and data.uid, immutable)
+// Fields:
+//   - uid: string (required, 1..128 chars, immutable, matches {userId}) - teacher user identifier
+//   - displayName: string (required, 1..120 chars) - teacher public display name
+//   - school: string (required, 0..160 chars) - school or institution name
+//   - specialty: string (required, 0..120 chars) - teaching specialty / subject
+//   - nickname: string (required, 2..40 chars) - teacher public nickname handle
+//   - nicknameLower: string (required, 2..40 chars) - normalized lowercase nickname
+//   - classes: list (optional, size <= 40) - teacher's available class sections
+//   - updatedAt: string (required, 1..100 chars) - ISO timestamp of last profile update
+//
+// Collection: teacher_nicknames
+// Document ID: {nicknameLower} (must match data.nicknameLower, immutable)
+// Fields:
+//   - nicknameLower: string (required, 2..40 chars, immutable, matches {nicknameLower}) - unique normalized nickname key
+//   - nickname: string (required, 2..40 chars) - original display casing of teacher nickname
+//   - teacherUid: string (required, 1..128 chars, immutable, == request.auth.uid on create) - owning teacher UID
+//   - teacherName: string (required, 1..120 chars) - denormalized public teacher name
+//   - school: string (optional, 0..160 chars) - optional denormalized school label
+//   - specialty: string (optional, 0..120 chars) - optional denormalized specialty label
+//   - updatedAt: string (required, 1..100 chars) - ISO timestamp of last update
+//
+// Collection: worksheet_submissions
+// Document ID: {submissionId} (must match data.id, immutable)
+// Fields:
+//   - id: string (required, 1..180 chars, immutable, matches {submissionId}) - deterministic submission identifier
+//   - teacherUid: string (required, 1..128 chars, immutable) - target teacher UID
+//   - teacherNickname: string (required, 2..40 chars) - teacher nickname used by student
+//   - worksheetSlug: string (required, 1..256 chars, immutable) - Live Worksheet slug
+//   - worksheetTitle: string (required, 1..200 chars) - worksheet display title
+//   - studentCode: string (required, 1..60 chars) - student nickname or code
+//   - studentCodeNorm: string (required, 1..60 chars, immutable) - normalized student identifier
+//   - classSection: string (required, 0..40 chars) - student class section display label
+//   - classSectionNorm: string (required, 0..40 chars) - normalized class section
+//   - answersJson: string (required, 2..120000 chars) - serialized JSON map of step answers, correctness, and attempt counts
+//   - answeredCount: int (required, 0..500) - count of answered gradable steps
+//   - correctCount: int (required, 0..500) - count of correctly answered steps
+//   - totalGradable: int (required, 0..500) - total gradable steps in worksheet
+//   - submitted: bool (required) - whether student finalized submission
+//   - submittedAt: string (optional, 0..100 chars) - ISO timestamp when submitted
+//   - updatedAt: string (required, 1..100 chars) - ISO timestamp of last progress update
+//   - createdAt: string (required, 1..100 chars, immutable) - ISO timestamp of initial creation
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -695,6 +739,122 @@ service cloud.firestore {
         validStringLength('updatedAt', 1, 100);
     }
 
+    function isValidTeacherProfile(data, userId) {
+      return hasOnlyAllowedFields([
+          'uid',
+          'displayName',
+          'school',
+          'specialty',
+          'nickname',
+          'nicknameLower',
+          'classes',
+          'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'uid',
+          'displayName',
+          'school',
+          'specialty',
+          'nickname',
+          'nicknameLower',
+          'updatedAt'
+        ]) &&
+        data.uid == userId &&
+        validStringLength('uid', 1, 128) &&
+        validStringLength('displayName', 1, 120) &&
+        validStringLength('school', 0, 160) &&
+        validStringLength('specialty', 0, 120) &&
+        validStringLength('nickname', 2, 40) &&
+        validStringLength('nicknameLower', 2, 40) &&
+        isValidOptionalList('classes', 40) &&
+        validStringLength('updatedAt', 1, 100);
+    }
+
+    function isValidTeacherNickname(data, nicknameLower) {
+      return hasOnlyAllowedFields([
+          'nicknameLower',
+          'nickname',
+          'teacherUid',
+          'teacherName',
+          'school',
+          'specialty',
+          'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'nicknameLower',
+          'nickname',
+          'teacherUid',
+          'teacherName',
+          'updatedAt'
+        ]) &&
+        data.nicknameLower == nicknameLower &&
+        validStringLength('nicknameLower', 2, 40) &&
+        validStringLength('nickname', 2, 40) &&
+        validStringLength('teacherUid', 1, 128) &&
+        validStringLength('teacherName', 1, 120) &&
+        isValidOptionalString('school', 0, 160) &&
+        isValidOptionalString('specialty', 0, 120) &&
+        validStringLength('updatedAt', 1, 100);
+    }
+
+    function isValidWorksheetSubmission(data, submissionId) {
+      return hasOnlyAllowedFields([
+          'id',
+          'teacherUid',
+          'teacherNickname',
+          'worksheetSlug',
+          'worksheetTitle',
+          'studentCode',
+          'studentCodeNorm',
+          'classSection',
+          'classSectionNorm',
+          'answersJson',
+          'answeredCount',
+          'correctCount',
+          'totalGradable',
+          'submitted',
+          'submittedAt',
+          'updatedAt',
+          'createdAt'
+        ]) &&
+        hasRequiredFields([
+          'id',
+          'teacherUid',
+          'teacherNickname',
+          'worksheetSlug',
+          'worksheetTitle',
+          'studentCode',
+          'studentCodeNorm',
+          'classSection',
+          'classSectionNorm',
+          'answersJson',
+          'answeredCount',
+          'correctCount',
+          'totalGradable',
+          'submitted',
+          'updatedAt',
+          'createdAt'
+        ]) &&
+        data.id == submissionId &&
+        validStringLength('id', 1, 180) &&
+        validStringLength('teacherUid', 1, 128) &&
+        validStringLength('teacherNickname', 2, 40) &&
+        validStringLength('worksheetSlug', 1, 256) &&
+        validStringLength('worksheetTitle', 1, 200) &&
+        validStringLength('studentCode', 1, 60) &&
+        validStringLength('studentCodeNorm', 1, 60) &&
+        validStringLength('classSection', 0, 40) &&
+        validStringLength('classSectionNorm', 0, 40) &&
+        validStringLength('answersJson', 2, 120000) &&
+        isValidIntRange('answeredCount', 0, 500) &&
+        isValidIntRange('correctCount', 0, 500) &&
+        isValidIntRange('totalGradable', 0, 500) &&
+        data.submitted is bool &&
+        isValidOptionalString('submittedAt', 0, 100) &&
+        validStringLength('updatedAt', 1, 100) &&
+        validStringLength('createdAt', 1, 100);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -823,6 +983,50 @@ service cloud.firestore {
           isValidCommunityPayloadDoc(request.resource.data);
         allow delete: if isAdmin() || isCommunityItemOwner(itemId);
       }
+    }
+
+    // Teacher Portal public profiles (public single-doc get for Live Worksheets, admin-only list, owner/admin write)
+    match /teacher_profiles/{userId} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create: if (isOwner(userId) || isAdmin()) &&
+        isValidTeacherProfile(request.resource.data, userId);
+      allow update: if (isOwner(userId) || isAdmin()) &&
+        isValidTeacherProfile(request.resource.data, userId) &&
+        areImmutableFieldsUnchanged(['uid']);
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    // Teacher Portal unique nickname directory (public single-doc get for lookup/uniqueness, admin-only list, owner/admin write)
+    match /teacher_nicknames/{nicknameLower} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create: if isAuthenticated() &&
+        request.resource.data.teacherUid == request.auth.uid &&
+        isValidTeacherNickname(request.resource.data, nicknameLower);
+      allow update: if isAuthenticated() &&
+        (resource.data.teacherUid == request.auth.uid || isAdmin()) &&
+        isValidTeacherNickname(request.resource.data, nicknameLower) &&
+        areImmutableFieldsUnchanged(['teacherUid', 'nicknameLower']);
+      allow delete: if isAuthenticated() &&
+        (resource.data.teacherUid == request.auth.uid || isAdmin());
+    }
+
+    // Student Live Worksheet submissions (unauthenticated student create/update with strict schema & immutable keys; teacher/admin read & delete)
+    match /worksheet_submissions/{submissionId} {
+      allow read: if isAdmin() ||
+        (isAuthenticated() && resource.data.teacherUid == request.auth.uid);
+      allow create: if isValidWorksheetSubmission(request.resource.data, submissionId);
+      allow update: if isValidWorksheetSubmission(request.resource.data, submissionId) &&
+        areImmutableFieldsUnchanged([
+          'id',
+          'teacherUid',
+          'worksheetSlug',
+          'studentCodeNorm',
+          'createdAt'
+        ]);
+      allow delete: if isAdmin() ||
+        (isAuthenticated() && resource.data.teacherUid == request.auth.uid);
     }
 
     // Server-only Google Drive OAuth2 offline refresh tokens (managed exclusively via Firebase Admin SDK in Cloud Functions)
