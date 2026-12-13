@@ -235,7 +235,7 @@ export const WorksheetStudentNavOverlay: React.FC<WorksheetStudentNavOverlayProp
         aria-label={isEl ? 'Πλοήγηση Φύλλου Εργασίας' : 'Worksheet Navigation'}
         onPointerDown={(e) => e.stopPropagation()}
         style={{
-          top: isLivePdfMode ? '112px' : '102px',
+          top: isLivePdfMode ? '56px' : '102px',
           ...(pageStripBounds
             ? {
                 left: `${pageStripBounds.left}px`,

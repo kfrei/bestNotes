@@ -176,7 +176,11 @@ export const StudentLivePdfHeader: React.FC<StudentLivePdfHeaderProps> = ({
         <div
           data-ui-panel="true"
           style={{ zIndex: 100005 }}
-          className="fixed top-[50px] sm:top-[54px] left-2 sm:left-3.5 max-w-[calc(100vw-1rem)] sm:max-w-[calc(100vw-1.75rem)] overflow-x-auto ipados-liquid-glass bg-[#fdfbf7]/95 backdrop-blur-2xl border border-[#dfd8cb] rounded-xl shadow-[0_14px_34px_-10px_rgba(27,42,74,0.22)] px-2 sm:px-2.5 py-1.5 sm:py-2 flex items-center gap-1.5 whitespace-nowrap text-[#1b2a4a]"
+          className={`fixed left-2 sm:left-3.5 max-w-[calc(100vw-1rem)] sm:max-w-[calc(100vw-1.75rem)] overflow-x-auto ipados-liquid-glass bg-[#fdfbf7]/95 backdrop-blur-2xl border border-[#dfd8cb] rounded-xl shadow-[0_14px_34px_-10px_rgba(27,42,74,0.22)] px-2 sm:px-2.5 py-1.5 sm:py-2 flex items-center gap-1.5 whitespace-nowrap text-[#1b2a4a] ${
+            notebook.pages.some((p) => (p.worksheetBlocks?.length || 0) > 0)
+              ? 'bottom-3.5 sm:bottom-4'
+              : 'top-[50px] sm:top-[54px]'
+          }`}
         >
           <button
             type="button"
