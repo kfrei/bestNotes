@@ -1,6 +1,6 @@
 import React from "react";
 import { AUTH_FLAG_STORAGE_KEY, AUTH_UID_STORAGE_KEY, SHOWCASE_ID_PREFIX, UI_SESSION_STORAGE_KEY, USER_EDITED_SESSION_STORAGE_KEY, isShowcaseNotebook } from "../../services/storage";
-import { ChevronLeft, ChevronRight, Cloud, Download, ExternalLink, Globe, Home, LogIn, LogOut, Play, Plus, Redo2, RefreshCw, Share2, ShieldCheck, SlidersHorizontal, Square, Undo2, User as UserIcon, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ChevronLeft, ChevronRight, Cloud, Download, ExternalLink, Globe, Home, LogIn, LogOut, Play, Plus, Redo2, RefreshCw, Share2, ShieldCheck, SlidersHorizontal, Square, Trash2, Undo2, User as UserIcon, X, ZoomIn, ZoomOut } from "lucide-react";
 import { isNotebookPublishedAsLivePdf } from "../../features/livePdf/livePdfCloudService";
 import { loadFirebase } from "../../services/firebaseLazy";
 import { isExplainBoardsBrand } from "../../utils/brand";
@@ -14,6 +14,7 @@ const LazyAdminPerfPill = React.lazy(() =>
 const LazyAdminPerfDropdownButton = React.lazy(() =>
   import("../AdminPerfPill").then((m) => ({ default: m.AdminPerfDropdownButton }))
 );
+const LazyDeleteAccountModal = React.lazy(() => import("../modals/DeleteAccountModal"));
 
 export interface EditorNavHeaderCtx {
   notebooks: Notebook[];
@@ -26,6 +27,7 @@ export interface EditorNavHeaderCtx {
 }
 
 export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) => {
+  const [showDeleteAccountModal, setShowDeleteAccountModal] = React.useState(false);
   const {
     activeDrawingPageIndexRef,
     activeLibraryFolder,
@@ -1115,6 +1117,18 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                       <LogOut className="w-3.5 h-3.5" />
                       <span>Logout (Αποσύνδεση)</span>
                     </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowUserDropdown(false);
+                          setShowDeleteAccountModal(true);
+                        }}
+                        className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-transparent hover:bg-[#fdf2f2] border border-transparent hover:border-[#f5c2c2] text-[11px] font-semibold text-[#881337]/80 hover:text-[#991b1b] transition cursor-pointer"
+                        title="Οριστική διαγραφή του λογαριασμού και όλων των δεδομένων σου από το Firebase"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>Διαγραφή Λογαριασμού</span>
+                      </button>
                       {canUseGoogleDriveSync && (driveAccessToken || driveEmail) && (
                         <button
                           type="button"
@@ -1416,6 +1430,26 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
 
           {viewMode === 'editor' && <LanguageSwitcher variant="dark" />}
         </div>
+
+        {showDeleteAccountModal && currentUser && (
+          <React.Suspense fallback={null}>
+            <LazyDeleteAccountModal
+              user={currentUser}
+              onClose={() => setShowDeleteAccountModal(false)}
+              onAccountDeleted={() => {
+                setShowDeleteAccountModal(false);
+                explicitLandingNavRef.current = true;
+                customFoldersRef.current = [];
+                setCustomFolders([]);
+                setActiveLibraryFolder(null);
+                localDeletedNotebooksRef.current = [];
+                setDeletedCloudNotebooks([]);
+                setViewMode('landing');
+                showToast('🗑️ Ο λογαριασμός και όλα τα δεδομένα σου διαγράφηκαν οριστικά.');
+              }}
+            />
+          </React.Suspense>
+        )}
       </header>
   );
 };
