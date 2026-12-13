@@ -3,11 +3,19 @@ import { Check, GripHorizontal, Lock, Plus, RotateCcw, Sparkles, Trash2, Unlock 
 import {
   parseClozeTemplate,
   type ClozeDragWorksheetBlock,
+  type DataTableWorksheetBlock,
   type MultipleChoiceWorksheetBlock,
   type TableGraphWorksheetBlock,
   type TrueFalseWorksheetBlock,
   type WorksheetBlockObject,
 } from '../types';
+import {
+  DataTableBlockView,
+  GraphBlockView,
+  YouTubeVideoBlockView,
+  type StudentTableLiveValues,
+  type StudentTablesLiveMap,
+} from './TableGraphAndVideoBlocks';
 import {
   playWorksheetCorrectChime,
   playWorksheetPerfectFanfare,
@@ -16,6 +24,9 @@ import {
 
 export interface WorksheetBlockCardProps {
   block: WorksheetBlockObject;
+  allPageBlocks: WorksheetBlockObject[];
+  studentTablesMap: StudentTablesLiveMap;
+  onChangeStudentTableValues: (tableId: string, next: StudentTableLiveValues) => void;
   pW: number;
   pH: number;
   locale: 'el' | 'en';
@@ -27,6 +38,9 @@ export interface WorksheetBlockCardProps {
 
 export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
   block,
+  allPageBlocks,
+  studentTablesMap,
+  onChangeStudentTableValues,
   pW,
   pH,
   locale,
@@ -137,9 +151,99 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
     setSelectedTf(null);
     setClozeAnswers({});
     setSelectedClozeWord(null);
+    if (block.kind === 'data-table') {
+      onChangeStudentTableValues(block.id, { cellValues: {}, extraRows: [] });
+    }
   };
 
   const handleCheck = () => {
+    if (block.kind === 'data-table') {
+      const liveTbl = studentTablesMap[block.id] || { cellValues: {}, extraRows: [] };
+      const tol = Math.max(0.01, (block.tolerancePct || 5) / 100);
+      let ok = 0;
+      let total = 0;
+      block.rows.forEach((r) => {
+        block.columns.forEach((_, ci) => {
+          const cell = r.cells[ci];
+          if (!cell || cell.locked) return;
+          total++;
+          const usr = (liveTbl.cellValues[`${r.id}:${ci}`] || '').trim();
+          const exp = cell.value.trim();
+          if (!usr) return;
+          const expNum = Number(exp.replace(',', '.'));
+          const usrNum = Number(usr.replace(',', '.'));
+          if (!Number.isNaN(expNum) && !Number.isNaN(usrNum)) {
+            if (Math.abs(usrNum - expNum) <= Math.max(0.25, Math.abs(expNum) * tol)) ok++;
+          } else if (exp.toLowerCase() === usr.toLowerCase()) {
+            ok++;
+          }
+        });
+      });
+      triggerFeedbackAudioAndAnim(ok, total);
+      return;
+    }
+    if (block.kind === 'graph') {
+      const tol = Math.max(0.01, (block.tolerancePct || 5) / 100);
+      const xMax = Math.max(1, block.xMax || 4);
+      const yMax = Math.max(1, block.yMax || 40);
+      const linkedTable = block.linkedTableId
+        ? allPageBlocks.find(
+            (b): b is DataTableWorksheetBlock => b.kind === 'data-table' && b.id === block.linkedTableId
+          )
+        : undefined;
+      let ok = 0;
+      let total = 0;
+      if (linkedTable) {
+        const xCol = block.xColIdx ?? 0;
+        const yCol = block.yColIdx ?? 1;
+        const liveTbl = studentTablesMap[linkedTable.id] || { cellValues: {}, extraRows: [] };
+        linkedTable.rows.forEach((r) => {
+          const cX = r.cells[xCol] || { value: '', locked: true };
+          const cY = r.cells[yCol] || { value: '', locked: false };
+          if (cX.locked && cY.locked) return;
+          const expX = Number((cX.value || '').replace(',', '.'));
+          const expY = Number((cY.value || '').replace(',', '.'));
+          if (Number.isNaN(expX) || Number.isNaN(expY)) return;
+          total++;
+          if (block.graphMode === 'student-drag') {
+            const pt = draggedPts[r.id] || { px: expX, py: Math.round(yMax * 0.25) };
+            if (
+              Math.abs(pt.px - expX) <= Math.max(0.25, xMax * tol) &&
+              Math.abs(pt.py - expY) <= Math.max(1, yMax * tol)
+            ) {
+              ok++;
+            }
+          } else {
+            const rawX = cX.locked ? cX.value : liveTbl.cellValues[`${r.id}:${xCol}`] ?? '';
+            const rawY = cY.locked ? cY.value : liveTbl.cellValues[`${r.id}:${yCol}`] ?? '';
+            const ux = Number(rawX.replace(',', '.'));
+            const uy = Number(rawY.replace(',', '.'));
+            if (
+              rawX.trim() !== '' &&
+              rawY.trim() !== '' &&
+              Math.abs(ux - expX) <= Math.max(0.25, xMax * tol) &&
+              Math.abs(uy - expY) <= Math.max(0.5, Math.abs(expY) * tol)
+            ) {
+              ok++;
+            }
+          }
+        });
+      } else {
+        (block.standalonePoints || []).forEach((sp) => {
+          if (sp.locked) return;
+          total++;
+          const pt = draggedPts[sp.id] || { px: sp.x, py: Math.round(yMax * 0.25) };
+          if (
+            Math.abs(pt.px - sp.x) <= Math.max(0.25, xMax * tol) &&
+            Math.abs(pt.py - sp.y) <= Math.max(1, yMax * tol)
+          ) {
+            ok++;
+          }
+        });
+      }
+      triggerFeedbackAudioAndAnim(ok, total);
+      return;
+    }
     if (block.kind === 'multiple-choice') {
       const ok = selectedMcId === block.correctOptionId ? 1 : 0;
       triggerFeedbackAudioAndAnim(ok, 1);
@@ -207,7 +311,13 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
   const boxW = liveBox ? liveBox.w : block.width;
 
   const kindTag =
-    block.kind === 'table-graph'
+    block.kind === 'data-table'
+      ? isEl ? 'ΠΙΝΑΚΑΣ ΤΙΜΩΝ' : 'DATA TABLE'
+      : block.kind === 'graph'
+      ? isEl ? 'ΔΙΑΓΡΑΜΜΑ' : 'GRAPH'
+      : block.kind === 'youtube-video'
+      ? isEl ? 'ΒΙΝΤΕΟ YOUTUBE' : 'YOUTUBE VIDEO'
+      : block.kind === 'table-graph'
       ? isEl ? 'ΠΙΝΑΚΑΣ & ΔΙΑΓΡΑΜΜΑ' : 'TABLE & GRAPH'
       : block.kind === 'multiple-choice'
       ? isEl ? 'ΠΟΛΛΑΠΛΗΣ ΕΠΙΛΟΓΗΣ' : 'MULTIPLE CHOICE'
@@ -933,13 +1043,48 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
       </div>
 
       {/* Block Body */}
+      {block.kind === 'data-table' && (
+        <DataTableBlockView
+          block={block}
+          locale={locale}
+          isStudentMode={isStudentMode}
+          checked={checked}
+          liveValues={studentTablesMap[block.id] || { cellValues: {}, extraRows: [] }}
+          onChangeLiveValues={(next) => onChangeStudentTableValues(block.id, next)}
+          onUpdateBlock={(next, rec) => onUpdateBlock(next, rec)}
+          onClearChecked={() => setChecked(false)}
+        />
+      )}
+      {block.kind === 'graph' && (
+        <GraphBlockView
+          block={block}
+          allPageBlocks={allPageBlocks}
+          studentTablesMap={studentTablesMap}
+          locale={locale}
+          isStudentMode={isStudentMode}
+          checked={checked}
+          draggedPts={draggedPts}
+          onChangeDraggedPts={setDraggedPts}
+          onUpdateBlock={(next, rec) => onUpdateBlock(next, rec)}
+          onClearChecked={() => setChecked(false)}
+        />
+      )}
+      {block.kind === 'youtube-video' && (
+        <YouTubeVideoBlockView
+          block={block}
+          locale={locale}
+          isStudentMode={isStudentMode}
+          isDraggingOrResizing={Boolean(liveBox)}
+          onUpdateBlock={(next, rec) => onUpdateBlock(next, rec)}
+        />
+      )}
       {block.kind === 'table-graph' && renderTableGraph(block)}
       {block.kind === 'multiple-choice' && renderMultipleChoice(block)}
       {block.kind === 'true-false' && renderTrueFalse(block)}
       {block.kind === 'cloze-drag' && renderClozeDrag(block)}
 
-      {/* Student Check & Feedback Footer */}
-      {isStudentMode && (
+      {/* Student Check & Feedback Footer (not shown on passive YouTube video blocks) */}
+      {isStudentMode && block.kind !== 'youtube-video' && (
         <div className="flex items-center justify-between gap-2 mt-2.5 pt-1.5 border-t border-[#dfd8cb]/70">
           <div className="flex items-center gap-1.5">
             {scoreSummary ? (

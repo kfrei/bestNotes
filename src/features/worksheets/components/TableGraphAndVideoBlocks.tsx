@@ -1,0 +1,751 @@
+import React, { useRef, useState } from 'react';
+import { Link2, Lock, Plus, Unlock, Video, X } from 'lucide-react';
+import {
+  extractYouTubeVideoId,
+  type DataTableWorksheetBlock,
+  type GraphWorksheetBlock,
+  type WorksheetBlockObject,
+  type YouTubeVideoWorksheetBlock,
+} from '../types';
+
+export interface StudentTableLiveValues {
+  /** Key: `${rowId}:${colIdx}` -> user typed string */
+  cellValues: Record<string, string>;
+  /** Extra rows added by student via "+ Νέα τιμή" */
+  extraRows: Array<{ id: string; cells: string[] }>;
+}
+
+/** Shared live map (per table block id) so linked Graph blocks plot student table entries in real time */
+export type StudentTablesLiveMap = Record<string, StudentTableLiveValues>;
+
+export interface DataTableBlockViewProps {
+  block: DataTableWorksheetBlock;
+  locale: 'el' | 'en';
+  isStudentMode: boolean;
+  checked: boolean;
+  liveValues: StudentTableLiveValues;
+  onChangeLiveValues: (next: StudentTableLiveValues) => void;
+  onUpdateBlock: (next: DataTableWorksheetBlock, recordUndo: boolean) => void;
+  onClearChecked: () => void;
+}
+
+export const DataTableBlockView: React.FC<DataTableBlockViewProps> = ({
+  block,
+  locale,
+  isStudentMode,
+  checked,
+  liveValues,
+  onChangeLiveValues,
+  onUpdateBlock,
+  onClearChecked,
+}) => {
+  const isEl = locale === 'el';
+  const tol = Math.max(0.01, (block.tolerancePct || 5) / 100);
+
+  const checkCellOk = (expectedStr: string, userStr: string): boolean => {
+    const exp = expectedStr.trim();
+    const usr = (userStr || '').trim();
+    if (!usr) return false;
+    const expNum = Number(exp.replace(',', '.'));
+    const usrNum = Number(usr.replace(',', '.'));
+    if (!Number.isNaN(expNum) && !Number.isNaN(usrNum)) {
+      const allowed = Math.max(0.25, Math.abs(expNum) * tol);
+      return Math.abs(usrNum - expNum) <= allowed;
+    }
+    return exp.toLowerCase() === usr.toLowerCase();
+  };
+
+  return (
+    <div className="space-y-2">
+      {/* Teacher Edit Controls OR Student Header */}
+      {!isStudentMode ? (
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <input
+            type="text"
+            value={block.title}
+            onChange={(e) => onUpdateBlock({ ...block, title: e.target.value }, false)}
+            placeholder={isEl ? 'Τίτλος πίνακα...' : 'Table title...'}
+            className="flex-1 min-w-[110px] px-2 py-0.5 rounded-md bg-[#fdfbf7]/85 border border-[#cfc8ba] text-xs font-bold text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              const colIdx = block.columns.length + 1;
+              onUpdateBlock(
+                {
+                  ...block,
+                  columns: [...block.columns, isEl ? `Στήλη ${colIdx}` : `Col ${colIdx}`],
+                  rows: block.rows.map((r) => ({
+                    ...r,
+                    cells: [...r.cells, { value: '', locked: false }],
+                  })),
+                },
+                true
+              );
+            }}
+            className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[#fdfbf7]/85 border border-[#b9c4ce] text-[#4a6278] font-bold hover:bg-white cursor-pointer"
+          >
+            <Plus className="w-3 h-3" />
+            <span>{isEl ? 'Στήλη' : 'Col'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onUpdateBlock(
+                {
+                  ...block,
+                  rows: [
+                    ...block.rows,
+                    {
+                      id: `r-${Date.now().toString(36)}`,
+                      cells: block.columns.map((_, ci) => ({ value: '', locked: ci === 0 })),
+                    },
+                  ],
+                },
+                true
+              );
+            }}
+            className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[#fdfbf7]/85 border border-[#b9c4ce] text-[#1b2a4a] font-bold hover:bg-white cursor-pointer"
+          >
+            <Plus className="w-3 h-3" />
+            <span>{isEl ? 'Γραμμή' : 'Row'}</span>
+          </button>
+        </div>
+      ) : (
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-bold text-[#1b2a4a]">{block.title}</span>
+          {block.allowStudentAddRow && (
+            <button
+              type="button"
+              onClick={() => {
+                onChangeLiveValues({
+                  ...liveValues,
+                  extraRows: [
+                    ...liveValues.extraRows,
+                    { id: `ex-${Date.now().toString(36)}`, cells: block.columns.map(() => '') },
+                  ],
+                });
+              }}
+              className="flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-[#fdfbf7]/85 border border-[#b9c4ce] text-[11px] font-bold text-[#4a6278] hover:bg-white cursor-pointer"
+            >
+              <Plus className="w-3 h-3" />
+              <span>{isEl ? 'Νέα τιμή' : 'New value'}</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Transparent Table */}
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs border-collapse">
+          <thead>
+            <tr>
+              {block.columns.map((colName, cIdx) => (
+                <th
+                  key={`col-${cIdx}`}
+                  className="py-1 px-1.5 border border-[#b9c4ce] bg-[#4a6278]/12 font-bold text-[#1b2a4a]"
+                >
+                  {isStudentMode ? (
+                    <span>{colName}</span>
+                  ) : (
+                    <div className="flex items-center justify-center gap-1">
+                      <input
+                        type="text"
+                        value={colName}
+                        onChange={(e) =>
+                          onUpdateBlock(
+                            {
+                              ...block,
+                              columns: block.columns.map((c, idx) => (idx === cIdx ? e.target.value : c)),
+                            },
+                            false
+                          )
+                        }
+                        className="w-full min-w-[54px] text-center bg-transparent font-bold text-xs focus:outline-none"
+                      />
+                      {block.columns.length > 2 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateBlock(
+                              {
+                                ...block,
+                                columns: block.columns.filter((_, idx) => idx !== cIdx),
+                                rows: block.rows.map((r) => ({
+                                  ...r,
+                                  cells: r.cells.filter((_, idx) => idx !== cIdx),
+                                })),
+                              },
+                              true
+                            )
+                          }
+                          className="text-[#5c768d] hover:text-[#7f1d2d] cursor-pointer shrink-0"
+                          title={isEl ? 'Διαγραφή στήλης' : 'Delete column'}
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </th>
+              ))}
+              {!isStudentMode && (
+                <th className="w-6 py-1 px-1 border border-[#b9c4ce] bg-[#4a6278]/12 text-[#5c768d]" />
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {block.rows.map((r) => (
+              <tr key={r.id}>
+                {block.columns.map((_, cIdx) => {
+                  const cell = r.cells[cIdx] || { value: '', locked: false };
+                  const cellKey = `${r.id}:${cIdx}`;
+                  const usrVal = liveValues.cellValues[cellKey] ?? '';
+                  const isOk = isStudentMode && checked && !cell.locked && checkCellOk(cell.value, usrVal);
+                  const isBad =
+                    isStudentMode && checked && !cell.locked && !checkCellOk(cell.value, usrVal);
+
+                  return (
+                    <td
+                      key={cellKey}
+                      className="py-1 px-1 text-center border border-[#cfc8ba] bg-[#fdfbf7]/60"
+                    >
+                      {!isStudentMode ? (
+                        <div className="flex items-center justify-center gap-0.5">
+                          <input
+                            type="text"
+                            value={cell.value}
+                            placeholder="—"
+                            onChange={(e) =>
+                              onUpdateBlock(
+                                {
+                                  ...block,
+                                  rows: block.rows.map((row) =>
+                                    row.id === r.id
+                                      ? {
+                                          ...row,
+                                          cells: block.columns.map((__, i) =>
+                                            i === cIdx
+                                              ? { ...(row.cells[i] || { value: '', locked: false }), value: e.target.value }
+                                              : row.cells[i] || { value: '', locked: false }
+                                          ),
+                                        }
+                                      : row
+                                  ),
+                                },
+                                false
+                              )
+                            }
+                            className="w-full min-w-[44px] text-center bg-white/80 rounded border border-[#cfc8ba] px-1 py-0.5 text-xs font-semibold text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateBlock(
+                                {
+                                  ...block,
+                                  rows: block.rows.map((row) =>
+                                    row.id === r.id
+                                      ? {
+                                          ...row,
+                                          cells: block.columns.map((__, i) =>
+                                            i === cIdx
+                                              ? { ...(row.cells[i] || { value: '', locked: false }), locked: !cell.locked }
+                                              : row.cells[i] || { value: '', locked: false }
+                                          ),
+                                        }
+                                      : row
+                                  ),
+                                },
+                                true
+                              )
+                            }
+                            className={`p-0.5 rounded cursor-pointer shrink-0 ${
+                              cell.locked ? 'text-[#4a6278]' : 'text-[#5c768d]/45 hover:text-[#4a6278]'
+                            }`}
+                            title={
+                              cell.locked
+                                ? isEl ? 'Κλειδωμένη (δεδομένη) τιμή' : 'Locked given value'
+                                : isEl ? 'Κενό προς συμπλήρωση από μαθητή' : 'Blank for student'
+                            }
+                          >
+                            {cell.locked ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
+                          </button>
+                        </div>
+                      ) : cell.locked ? (
+                        <span className="font-semibold text-[#1b2a4a]">{cell.value}</span>
+                      ) : (
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          placeholder="?"
+                          value={usrVal}
+                          onChange={(e) => {
+                            onChangeLiveValues({
+                              ...liveValues,
+                              cellValues: { ...liveValues.cellValues, [cellKey]: e.target.value },
+                            });
+                            onClearChecked();
+                          }}
+                          className={`w-full min-w-[48px] text-center py-0.5 px-1 rounded-md border text-xs font-bold focus:outline-none ${
+                            isOk
+                              ? 'bg-[#e8f5ee] border-[#236b47] text-[#236b47]'
+                              : isBad
+                              ? 'bg-[#f8ecee] border-[#7f1d2d] text-[#7f1d2d]'
+                              : 'bg-white/85 border-[#4a6278]/45 text-[#1b2a4a]'
+                          }`}
+                        />
+                      )}
+                    </td>
+                  );
+                })}
+                {!isStudentMode && (
+                  <td className="py-1 px-0.5 text-center border border-[#cfc8ba] bg-[#fdfbf7]/55">
+                    {block.rows.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdateBlock(
+                            { ...block, rows: block.rows.filter((row) => row.id !== r.id) },
+                            true
+                          )
+                        }
+                        className="text-[#5c768d] hover:text-[#7f1d2d] cursor-pointer"
+                        title={isEl ? 'Διαγραφή γραμμής' : 'Delete row'}
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+                  </td>
+                )}
+              </tr>
+            ))}
+
+            {isStudentMode &&
+              liveValues.extraRows.map((er) => (
+                <tr key={er.id}>
+                  {block.columns.map((_, cIdx) => (
+                    <td key={`${er.id}:${cIdx}`} className="py-1 px-1 text-center border border-[#cfc8ba] bg-[#fdfbf7]/60">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="—"
+                        value={er.cells[cIdx] ?? ''}
+                        onChange={(e) => {
+                          onChangeLiveValues({
+                            ...liveValues,
+                            extraRows: liveValues.extraRows.map((row) =>
+                              row.id === er.id
+                                ? {
+                                    ...row,
+                                    cells: block.columns.map((__, i) =>
+                                      i === cIdx ? e.target.value : row.cells[i] ?? ''
+                                    ),
+                                  }
+                                : row
+                            ),
+                          });
+                        }}
+                        className="w-full min-w-[44px] text-center bg-white/85 rounded border border-[#b9c4ce] px-1 py-0.5 text-xs font-semibold text-[#1b2a4a]"
+                      />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
+
+export interface GraphBlockViewProps {
+  block: GraphWorksheetBlock;
+  allPageBlocks: WorksheetBlockObject[];
+  studentTablesMap: StudentTablesLiveMap;
+  locale: 'el' | 'en';
+  isStudentMode: boolean;
+  checked: boolean;
+  draggedPts: Record<string, { px: number; py: number }>;
+  onChangeDraggedPts: (next: Record<string, { px: number; py: number }>) => void;
+  onUpdateBlock: (next: GraphWorksheetBlock, recordUndo: boolean) => void;
+  onClearChecked: () => void;
+}
+
+export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
+  block,
+  allPageBlocks,
+  studentTablesMap,
+  locale,
+  isStudentMode,
+  checked,
+  draggedPts,
+  onChangeDraggedPts,
+  onUpdateBlock,
+  onClearChecked,
+}) => {
+  const isEl = locale === 'el';
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+
+  const pageTables = allPageBlocks.filter(
+    (b): b is DataTableWorksheetBlock => b.kind === 'data-table'
+  );
+  const linkedTable = block.linkedTableId
+    ? pageTables.find((t) => t.id === block.linkedTableId)
+    : undefined;
+
+  const xCol = Math.min(Math.max(0, block.xColIdx ?? 0), Math.max(0, (linkedTable?.columns.length || 2) - 1));
+  const yCol = Math.min(Math.max(0, block.yColIdx ?? 1), Math.max(0, (linkedTable?.columns.length || 2) - 1));
+
+  // Axes automatically follow linked table column titles unless standalone
+  const effectiveXLabel = linkedTable ? linkedTable.columns[xCol] || block.xLabel : block.xLabel;
+  const effectiveYLabel = linkedTable ? linkedTable.columns[yCol] || block.yLabel : block.yLabel;
+
+  const ox = 36, oy = 144, gw = 210, gh = 118;
+  const xMax = Math.max(1, block.xMax || 4);
+  const yMax = Math.max(1, block.yMax || 40);
+  const sx = (x: number) => ox + (Math.max(0, Math.min(xMax * 1.05, x)) / (xMax * 1.05)) * gw;
+  const sy = (y: number) => oy - (Math.max(0, Math.min(yMax * 1.05, y)) / (yMax * 1.05)) * gh;
+  const snapX = xMax <= 6 ? 0.5 : xMax <= 20 ? 1 : Math.round(xMax / 20);
+  const snapY = yMax <= 10 ? 1 : yMax <= 50 ? 5 : Math.round(yMax / 20);
+  const invX = (px: number) =>
+    Math.max(0, Math.min(xMax, Math.round((((px - ox) / gw) * (xMax * 1.05)) / snapX) * snapX));
+  const invY = (py: number) =>
+    Math.max(0, Math.min(yMax, Math.round((((oy - py) / gh) * (yMax * 1.05)) / snapY) * snapY));
+
+  const tol = Math.max(0.01, (block.tolerancePct || 5) / 100);
+
+  // Build points from linkedTable OR standalonePoints
+  const plotPoints: Array<{
+    id: string;
+    px: number;
+    py: number;
+    fixed: boolean;
+    isOk?: boolean;
+    isBad?: boolean;
+  }> = [];
+
+  if (linkedTable) {
+    const liveTbl = studentTablesMap[linkedTable.id] || { cellValues: {}, extraRows: [] };
+    linkedTable.rows.forEach((r) => {
+      const cX = r.cells[xCol] || { value: '', locked: true };
+      const cY = r.cells[yCol] || { value: '', locked: false };
+      const expX = Number((cX.value || '').replace(',', '.'));
+      const expY = Number((cY.value || '').replace(',', '.'));
+      if (Number.isNaN(expX) || Number.isNaN(expY)) return;
+
+      if (!isStudentMode) {
+        plotPoints.push({ id: r.id, px: expX, py: expY, fixed: true });
+      } else if (block.graphMode === 'student-drag') {
+        const isLockedPt = cX.locked && cY.locked;
+        const cur = isLockedPt
+          ? { px: expX, py: expY }
+          : draggedPts[r.id] || { px: expX, py: Math.round(yMax * 0.25) };
+        const xOk = Math.abs(cur.px - expX) <= Math.max(0.25, xMax * tol);
+        const yOk = Math.abs(cur.py - expY) <= Math.max(1, yMax * tol);
+        plotPoints.push({
+          id: r.id,
+          px: cur.px,
+          py: cur.py,
+          fixed: isLockedPt,
+          isOk: checked && !isLockedPt && xOk && yOk,
+          isBad: checked && !isLockedPt && !(xOk && yOk),
+        });
+      } else {
+        // auto-plot from student's live table values
+        const rawX = cX.locked ? cX.value : liveTbl.cellValues[`${r.id}:${xCol}`] ?? '';
+        const rawY = cY.locked ? cY.value : liveTbl.cellValues[`${r.id}:${yCol}`] ?? '';
+        const ux = Number(rawX.replace(',', '.'));
+        const uy = Number(rawY.replace(',', '.'));
+        if (rawX.trim() !== '' && rawY.trim() !== '' && !Number.isNaN(ux) && !Number.isNaN(uy)) {
+          const ok =
+            Math.abs(ux - expX) <= Math.max(0.25, xMax * tol) &&
+            Math.abs(uy - expY) <= Math.max(0.5, Math.abs(expY) * tol);
+          plotPoints.push({
+            id: r.id,
+            px: ux,
+            py: uy,
+            fixed: cX.locked && cY.locked,
+            isOk: checked && !(cX.locked && cY.locked) && ok,
+            isBad: checked && !(cX.locked && cY.locked) && !ok,
+          });
+        }
+      }
+    });
+
+    if (isStudentMode && block.graphMode === 'auto-plot') {
+      liveTbl.extraRows.forEach((er) => {
+        const rx = (er.cells[xCol] || '').trim();
+        const ry = (er.cells[yCol] || '').trim();
+        const ux = Number(rx.replace(',', '.'));
+        const uy = Number(ry.replace(',', '.'));
+        if (rx !== '' && ry !== '' && !Number.isNaN(ux) && !Number.isNaN(uy)) {
+          plotPoints.push({ id: er.id, px: ux, py: uy, fixed: false });
+        }
+      });
+    }
+  } else {
+    (block.standalonePoints || []).forEach((sp) => {
+      if (!isStudentMode) {
+        plotPoints.push({ id: sp.id, px: sp.x, py: sp.y, fixed: true });
+      } else {
+        const cur = sp.locked
+          ? { px: sp.x, py: sp.y }
+          : draggedPts[sp.id] || { px: sp.x, py: Math.round(yMax * 0.25) };
+        const ok =
+          Math.abs(cur.px - sp.x) <= Math.max(0.25, xMax * tol) &&
+          Math.abs(cur.py - sp.y) <= Math.max(1, yMax * tol);
+        plotPoints.push({
+          id: sp.id,
+          px: cur.px,
+          py: cur.py,
+          fixed: Boolean(sp.locked),
+          isOk: checked && !sp.locked && ok,
+          isBad: checked && !sp.locked && !ok,
+        });
+      }
+    });
+  }
+
+  const sortedPts = [...plotPoints].sort((a, b) => a.px - b.px);
+  const pathD =
+    sortedPts.length >= 2
+      ? sortedPts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${sx(p.px).toFixed(1)} ${sy(p.py).toFixed(1)}`).join(' ')
+      : '';
+
+  const xTicks = [1, 2, 3, 4].map((i) => Math.round((xMax / 4) * i * 10) / 10);
+  const yTicks = [1, 2, 3, 4].map((i) => Math.round((yMax / 4) * i * 10) / 10);
+
+  return (
+    <div className="space-y-2">
+      {!isStudentMode ? (
+        <div className="space-y-1.5 text-[11px]">
+          {/* Row 1: Link to Table + Mode */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex items-center gap-1 flex-1 min-w-[130px] px-1.5 py-0.5 rounded-md bg-[#fdfbf7]/85 border border-[#b9c4ce]">
+              <Link2 className="w-3 h-3 text-[#4a6278] shrink-0" />
+              <select
+                value={block.linkedTableId || ''}
+                onChange={(e) => {
+                  const tid = e.target.value || undefined;
+                  const tbl = pageTables.find((t) => t.id === tid);
+                  onUpdateBlock(
+                    {
+                      ...block,
+                      linkedTableId: tid,
+                      xLabel: tbl?.columns?.[0] || block.xLabel,
+                      yLabel: tbl?.columns?.[1] || block.yLabel,
+                    },
+                    true
+                  );
+                }}
+                className="w-full bg-transparent text-[11px] font-bold text-[#1b2a4a] focus:outline-none cursor-pointer"
+              >
+                <option value="">{isEl ? 'Ανεξάρτητο διάγραμμα' : 'Standalone graph'}</option>
+                {pageTables.map((t, idx) => (
+                  <option key={t.id} value={t.id}>
+                    {isEl ? `Πίνακας #${idx + 1}: ${t.title}` : `Table #${idx + 1}: ${t.title}`}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {linkedTable && (
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateBlock(
+                    { ...block, graphMode: block.graphMode === 'auto-plot' ? 'student-drag' : 'auto-plot' },
+                    true
+                  )
+                }
+                className="px-2 py-0.5 rounded-md bg-[#fdfbf7]/85 border border-[#b9c4ce] text-[#4a6278] font-bold hover:bg-white cursor-pointer"
+              >
+                {block.graphMode === 'auto-plot'
+                  ? isEl ? 'Αυτόματο' : 'Auto-Plot'
+                  : isEl ? 'Drag Μαθητή' : 'Student Drag'}
+              </button>
+            )}
+          </div>
+
+          {/* Row 2: Editable Axis Labels & Max Scale Values */}
+          <div className="grid grid-cols-4 gap-1 text-[10.5px]">
+            <label className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba]">
+              <span className="font-bold text-[#5c768d]">X:</span>
+              <input
+                type="text"
+                disabled={Boolean(linkedTable)}
+                value={effectiveXLabel}
+                onChange={(e) => onUpdateBlock({ ...block, xLabel: e.target.value }, false)}
+                className="w-full bg-transparent font-bold text-[#1b2a4a] focus:outline-none disabled:opacity-70"
+              />
+            </label>
+            <label className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba]">
+              <span className="font-bold text-[#5c768d]">max</span>
+              <input
+                type="number"
+                value={block.xMax}
+                onChange={(e) => onUpdateBlock({ ...block, xMax: Math.max(1, Number(e.target.value) || 4) }, false)}
+                className="w-full bg-transparent font-bold text-[#1b2a4a] focus:outline-none"
+              />
+            </label>
+            <label className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba]">
+              <span className="font-bold text-[#5c768d]">Y:</span>
+              <input
+                type="text"
+                disabled={Boolean(linkedTable)}
+                value={effectiveYLabel}
+                onChange={(e) => onUpdateBlock({ ...block, yLabel: e.target.value }, false)}
+                className="w-full bg-transparent font-bold text-[#1b2a4a] focus:outline-none disabled:opacity-70"
+              />
+            </label>
+            <label className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba]">
+              <span className="font-bold text-[#5c768d]">max</span>
+              <input
+                type="number"
+                value={block.yMax}
+                onChange={(e) => onUpdateBlock({ ...block, yMax: Math.max(1, Number(e.target.value) || 40) }, false)}
+                className="w-full bg-transparent font-bold text-[#1b2a4a] focus:outline-none"
+              />
+            </label>
+          </div>
+        </div>
+      ) : (
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-bold text-[#1b2a4a]">{block.title}</span>
+          {linkedTable && (
+            <span className="text-[10px] font-semibold text-[#5c768d]">
+              {block.graphMode === 'auto-plot'
+                ? isEl ? 'Συνδεδεμένο με πίνακα' : 'Linked to table'
+                : isEl ? 'Σύρε τα σημεία (•)' : 'Drag points (•)'}
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* Transparent SVG Axes directly on grid paper */}
+      <svg
+        ref={svgRef}
+        viewBox="0 0 272 168"
+        className="w-full h-[168px] block select-none touch-none bg-transparent"
+        onPointerMove={(e) => {
+          if (!draggingId || !svgRef.current) return;
+          const rect = svgRef.current.getBoundingClientRect();
+          const vx = ((e.clientX - rect.left) / rect.width) * 272;
+          const vy = ((e.clientY - rect.top) / rect.height) * 168;
+          onChangeDraggedPts({ ...draggedPts, [draggingId]: { px: invX(vx), py: invY(vy) } });
+          onClearChecked();
+        }}
+        onPointerUp={() => setDraggingId(null)}
+        onPointerCancel={() => setDraggingId(null)}
+      >
+        <line x1={ox} y1={oy} x2={ox + gw + 12} y2={oy} stroke="#4a6278" strokeWidth="1.6" />
+        <line x1={ox} y1={oy} x2={ox} y2={oy - gh - 12} stroke="#4a6278" strokeWidth="1.6" />
+        <text x={ox + gw + 2} y={oy + 16} fontSize="10.5" fontWeight="700" fill="#4a6278">
+          {effectiveXLabel}
+        </text>
+        <text x={ox - 28} y={oy - gh - 5} fontSize="10.5" fontWeight="700" fill="#4a6278">
+          {effectiveYLabel}
+        </text>
+        {xTicks.map((gx) => (
+          <g key={`gx-${gx}`}>
+            <line x1={sx(gx)} y1={oy} x2={sx(gx)} y2={oy - gh} stroke="#b9c4ce" strokeOpacity="0.55" strokeDasharray="3 3" />
+            <text x={sx(gx) - 4} y={oy + 13} fontSize="9.5" fill="#5c768d">
+              {gx}
+            </text>
+          </g>
+        ))}
+        {yTicks.map((gy) => (
+          <g key={`gy-${gy}`}>
+            <line x1={ox} y1={sy(gy)} x2={ox + gw} y2={sy(gy)} stroke="#b9c4ce" strokeOpacity="0.55" strokeDasharray="3 3" />
+            <text x={ox - 26} y={sy(gy) + 3.5} fontSize="9.5" fill="#5c768d">
+              {gy}
+            </text>
+          </g>
+        ))}
+        {pathD && <path d={pathD} fill="none" stroke="#234978" strokeWidth="2.2" strokeOpacity="0.82" />}
+        {plotPoints.map((p) => {
+          const canDrag = isStudentMode && (block.graphMode === 'student-drag' || !linkedTable) && !p.fixed;
+          const fill = p.isOk ? '#236b47' : p.isBad ? '#7f1d2d' : p.fixed ? '#4a6278' : '#234978';
+          return (
+            <g
+              key={p.id}
+              style={{ cursor: canDrag ? 'grab' : 'default' }}
+              onPointerDown={(e) => {
+                if (!canDrag) return;
+                e.stopPropagation();
+                e.preventDefault();
+                setDraggingId(p.id);
+                (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+              }}
+            >
+              <circle cx={sx(p.px)} cy={sy(p.py)} r={12} fill="transparent" />
+              <circle cx={sx(p.px)} cy={sy(p.py)} r={canDrag ? 6.2 : 4.8} fill={fill} stroke="#fcfaf4" strokeWidth="1.8" />
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+};
+
+export interface YouTubeVideoBlockViewProps {
+  block: YouTubeVideoWorksheetBlock;
+  locale: 'el' | 'en';
+  isStudentMode: boolean;
+  isDraggingOrResizing: boolean;
+  onUpdateBlock: (next: YouTubeVideoWorksheetBlock, recordUndo: boolean) => void;
+}
+
+export const YouTubeVideoBlockView: React.FC<YouTubeVideoBlockViewProps> = ({
+  block,
+  locale,
+  isStudentMode,
+  isDraggingOrResizing,
+  onUpdateBlock,
+}) => {
+  const isEl = locale === 'el';
+
+  return (
+    <div className="space-y-2 flex flex-col flex-1 min-h-0">
+      {!isStudentMode && (
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <input
+            type="text"
+            value={block.youtubeUrl}
+            onChange={(e) => {
+              const raw = e.target.value;
+              const vid = extractYouTubeVideoId(raw);
+              onUpdateBlock({ ...block, youtubeUrl: raw, videoId: vid }, false);
+            }}
+            placeholder={isEl ? 'Επικόλληση YouTube link (π.χ. https://youtu.be/...)' : 'Paste YouTube URL (e.g. https://youtu.be/...)'}
+            className="flex-1 min-w-[160px] px-2 py-1 rounded-md bg-[#fdfbf7]/90 border border-[#b9c4ce] text-xs font-medium text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
+          />
+        </div>
+      )}
+
+      {block.videoId ? (
+        <div className="relative w-full aspect-video rounded-xl overflow-hidden border border-[#cfc8ba] bg-[#1b2a4a]/5 shadow-xs">
+          <iframe
+            title={block.title || 'YouTube Video'}
+            src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(block.videoId)}?rel=0`}
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+            style={{ pointerEvents: isDraggingOrResizing ? 'none' : 'auto' }}
+            className="w-full h-full border-0 block"
+          />
+        </div>
+      ) : (
+        <div className="w-full aspect-video rounded-xl border border-dashed border-[#b9c4ce] bg-[#fdfbf7]/55 flex flex-col items-center justify-center gap-1.5 text-[#5c768d] p-4 text-center">
+          <Video className="w-7 h-7 opacity-70" />
+          <span className="text-xs font-semibold">
+            {isEl
+              ? 'Επικόλλησε ένα YouTube link παραπάνω για ενσωμάτωση βίντεο πειράματος'
+              : 'Paste a YouTube link above to embed an experiment video'}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+};

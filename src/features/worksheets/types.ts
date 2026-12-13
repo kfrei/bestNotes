@@ -1,4 +1,48 @@
-export type WorksheetBlockKind = 'table-graph' | 'multiple-choice' | 'true-false' | 'cloze-drag';
+export type WorksheetBlockKind =
+  | 'data-table'
+  | 'graph'
+  | 'youtube-video'
+  | 'table-graph'
+  | 'multiple-choice'
+  | 'true-false'
+  | 'cloze-drag';
+
+export interface WorksheetTableCell {
+  value: string;
+  /** When true, value is shown as a fixed hint to the student; when false, student must fill it. */
+  locked: boolean;
+}
+
+export interface DataTableWorksheetBlock extends WorksheetBlockBase {
+  kind: 'data-table';
+  columns: string[];
+  rows: Array<{ id: string; cells: WorksheetTableCell[] }>;
+  tolerancePct: number;
+  allowStudentAddRow: boolean;
+}
+
+export interface GraphWorksheetBlock extends WorksheetBlockBase {
+  kind: 'graph';
+  xLabel: string;
+  yLabel: string;
+  xMax: number;
+  yMax: number;
+  /** Optional ID of a DataTableWorksheetBlock on the same page */
+  linkedTableId?: string;
+  xColIdx?: number;
+  yColIdx?: number;
+  /** 'auto-plot': pulls values from linked table; 'student-drag': student plots/drags points on axes */
+  graphMode: 'auto-plot' | 'student-drag';
+  tolerancePct: number;
+  /** Target points when graph is standalone (not linked to a table) */
+  standalonePoints?: Array<{ id: string; x: number; y: number; locked?: boolean }>;
+}
+
+export interface YouTubeVideoWorksheetBlock extends WorksheetBlockBase {
+  kind: 'youtube-video';
+  youtubeUrl: string;
+  videoId: string;
+}
 
 export interface WorksheetTableRow {
   id: string;
@@ -70,10 +114,35 @@ export interface ClozeDragWorksheetBlock extends WorksheetBlockBase {
 }
 
 export type WorksheetBlockObject =
+  | DataTableWorksheetBlock
+  | GraphWorksheetBlock
+  | YouTubeVideoWorksheetBlock
   | TableGraphWorksheetBlock
   | MultipleChoiceWorksheetBlock
   | TrueFalseWorksheetBlock
   | ClozeDragWorksheetBlock;
+
+/** Extract 11-char YouTube video ID from watch, youtu.be, shorts, or embed URLs */
+export function extractYouTubeVideoId(rawUrl: string): string {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return '';
+  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+  try {
+    const u = new URL(trimmed.startsWith('http') ? trimmed : `https://${trimmed}`);
+    if (u.hostname.includes('youtu.be')) {
+      return u.pathname.replace(/^\//, '').slice(0, 11);
+    }
+    const v = u.searchParams.get('v');
+    if (v && v.length >= 11) return v.slice(0, 11);
+    const parts = u.pathname.split('/').filter(Boolean);
+    const embedIdx = parts.findIndex((p) => p === 'embed' || p === 'shorts' || p === 'live');
+    if (embedIdx >= 0 && parts[embedIdx + 1]) return parts[embedIdx + 1].slice(0, 11);
+  } catch {
+    const m = trimmed.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([a-zA-Z0-9_-]{11})/);
+    if (m) return m[1];
+  }
+  return '';
+}
 
 /** Future-proof GDPR-compliant student submission record (Phase 2 Dashboard & School Leaderboards) */
 export interface WorksheetSubmissionRecord {
@@ -122,6 +191,106 @@ export function parseClozeTemplate(template: string): Array<
 
 function makeUid(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+export function createDefaultDataTableBlock(
+  locale: 'el' | 'en',
+  x: number,
+  y: number,
+  layerId?: string,
+  zOrder?: number
+): DataTableWorksheetBlock {
+  const isEl = locale === 'el';
+  return {
+    id: makeUid('ws-tbl'),
+    version: 1,
+    kind: 'data-table',
+    x,
+    y,
+    width: 340,
+    height: 230,
+    title: isEl ? 'Πίνακας Τιμών' : 'Data Table',
+    points: 2,
+    locale,
+    columns: ['x (m)', 'F (N)'],
+    rows: [
+      { id: 'r1', cells: [{ value: '1', locked: true }, { value: '10', locked: true }] },
+      { id: 'r2', cells: [{ value: '2', locked: true }, { value: '20', locked: false }] },
+      { id: 'r3', cells: [{ value: '3', locked: true }, { value: '30', locked: false }] },
+    ],
+    tolerancePct: 5,
+    allowStudentAddRow: true,
+    layerId,
+    zOrder,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+export function createDefaultGraphBlock(
+  locale: 'el' | 'en',
+  x: number,
+  y: number,
+  linkedTable?: DataTableWorksheetBlock,
+  layerId?: string,
+  zOrder?: number
+): GraphWorksheetBlock {
+  const isEl = locale === 'el';
+  return {
+    id: makeUid('ws-grp'),
+    version: 1,
+    kind: 'graph',
+    x,
+    y,
+    width: 340,
+    height: 255,
+    title: isEl ? 'Διάγραμμα' : 'Graph',
+    points: 2,
+    locale,
+    xLabel: linkedTable?.columns?.[0] || 'x (m)',
+    yLabel: linkedTable?.columns?.[1] || 'F (N)',
+    xMax: 4,
+    yMax: 40,
+    linkedTableId: linkedTable?.id,
+    xColIdx: 0,
+    yColIdx: 1,
+    graphMode: linkedTable ? 'auto-plot' : 'student-drag',
+    tolerancePct: 5,
+    standalonePoints: [
+      { id: 'sp1', x: 1, y: 10, locked: true },
+      { id: 'sp2', x: 2, y: 20, locked: false },
+      { id: 'sp3', x: 3, y: 30, locked: false },
+    ],
+    layerId,
+    zOrder,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+export function createDefaultYouTubeBlock(
+  locale: 'el' | 'en',
+  x: number,
+  y: number,
+  layerId?: string,
+  zOrder?: number
+): YouTubeVideoWorksheetBlock {
+  const isEl = locale === 'el';
+  return {
+    id: makeUid('ws-yt'),
+    version: 1,
+    kind: 'youtube-video',
+    x,
+    y,
+    width: 440,
+    height: 290,
+    title: isEl ? 'Βίντεο Πειράματος' : 'Experiment Video',
+    points: 0,
+    locale,
+    youtubeUrl: '',
+    videoId: '',
+    layerId,
+    zOrder,
+    createdAt: new Date().toISOString(),
+  };
 }
 
 export function createDefaultTableGraphBlock(

@@ -6,16 +6,22 @@ import {
   LineChart,
   ListChecks,
   Share2,
+  Table2,
   Type,
+  Video,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
 import {
   createDefaultClozeBlock,
+  createDefaultDataTableBlock,
+  createDefaultGraphBlock,
   createDefaultMultipleChoiceBlock,
   createDefaultTableGraphBlock,
   createDefaultTrueFalseBlock,
+  createDefaultYouTubeBlock,
+  type DataTableWorksheetBlock,
   type WorksheetBlockKind,
   type WorksheetBlockObject,
 } from '../types';
@@ -100,7 +106,18 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
     const zOrder = getNextPageZOrder ? getNextPageZOrder(activePage) : 130;
 
     let newBlock: WorksheetBlockObject;
-    if (kind === 'table-graph') {
+    if (kind === 'data-table') {
+      newBlock = createDefaultDataTableBlock(locale, Math.max(36, Math.round(pW * 0.06)), y, layerId, zOrder);
+    } else if (kind === 'graph') {
+      const latestTable = [...existing]
+        .reverse()
+        .find((b): b is DataTableWorksheetBlock => b.kind === 'data-table');
+      const gx = latestTable ? Math.min(pW - 356, latestTable.x + latestTable.width + 18) : x;
+      const gy = latestTable ? latestTable.y : y;
+      newBlock = createDefaultGraphBlock(locale, gx, gy, latestTable, layerId, zOrder);
+    } else if (kind === 'youtube-video') {
+      newBlock = createDefaultYouTubeBlock(locale, x, y, layerId, zOrder);
+    } else if (kind === 'table-graph') {
       newBlock = createDefaultTableGraphBlock(locale, x, y, layerId, zOrder);
     } else if (kind === 'multiple-choice') {
       newBlock = createDefaultMultipleChoiceBlock(locale, x, y, layerId, zOrder);
@@ -191,16 +208,48 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
 
         <button
           type="button"
-          onClick={() => handleInsertBlock('table-graph')}
-          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg bg-[#fdfbf7]/80 hover:bg-white border border-[#dfd8cb] shadow-[0_2px_8px_-4px_rgba(27,42,74,0.12),inset_0_1px_0_rgba(255,255,255,0.94)] text-left transition cursor-pointer"
+          onClick={() => handleInsertBlock('data-table')}
+          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#fdfbf7]/80 hover:bg-white border border-[#dfd8cb] shadow-[0_2px_8px_-4px_rgba(27,42,74,0.12),inset_0_1px_0_rgba(255,255,255,0.94)] text-left transition cursor-pointer"
+        >
+          <Table2 className="w-4 h-4 text-[#1b2a4a] shrink-0" />
+          <div className="min-w-0">
+            <div className="text-[11.5px] font-bold leading-tight text-[#1b2a4a] truncate">
+              {isEl ? 'Πίνακας Τιμών' : 'Data Table'}
+            </div>
+            <div className="text-[10px] text-[#5c768d] leading-tight truncate">
+              {isEl ? 'Στήλες, τιμές & κενά' : 'Editable columns & cells'}
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleInsertBlock('graph')}
+          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#fdfbf7]/80 hover:bg-white border border-[#dfd8cb] shadow-[0_2px_8px_-4px_rgba(27,42,74,0.12),inset_0_1px_0_rgba(255,255,255,0.94)] text-left transition cursor-pointer"
         >
           <LineChart className="w-4 h-4 text-[#1b2a4a] shrink-0" />
           <div className="min-w-0">
             <div className="text-[11.5px] font-bold leading-tight text-[#1b2a4a] truncate">
-              {isEl ? 'Πίνακας & Διάγραμμα' : 'Table & Graph'}
+              {isEl ? 'Διάγραμμα' : 'Interactive Graph'}
             </div>
             <div className="text-[10px] text-[#5c768d] leading-tight truncate">
-              {isEl ? 'Συνδεδεμένες τιμές / Drag' : 'Linked values / Drag'}
+              {isEl ? 'Σύνδεση με πίνακα / Drag' : 'Link to table / Drag pts'}
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleInsertBlock('youtube-video')}
+          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#fdfbf7]/80 hover:bg-white border border-[#dfd8cb] shadow-[0_2px_8px_-4px_rgba(27,42,74,0.12),inset_0_1px_0_rgba(255,255,255,0.94)] text-left transition cursor-pointer"
+        >
+          <Video className="w-4 h-4 text-[#1b2a4a] shrink-0" />
+          <div className="min-w-0">
+            <div className="text-[11.5px] font-bold leading-tight text-[#1b2a4a] truncate">
+              {isEl ? 'Βίντεο YouTube' : 'YouTube Video'}
+            </div>
+            <div className="text-[10px] text-[#5c768d] leading-tight truncate">
+              {isEl ? 'Ενσωμάτωση από link' : 'Embed from URL'}
             </div>
           </div>
         </button>
@@ -208,7 +257,7 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
         <button
           type="button"
           onClick={() => handleInsertBlock('multiple-choice')}
-          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg bg-[#fdfbf7]/80 hover:bg-white border border-[#dfd8cb] shadow-[0_2px_8px_-4px_rgba(27,42,74,0.12),inset_0_1px_0_rgba(255,255,255,0.94)] text-left transition cursor-pointer"
+          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#fdfbf7]/80 hover:bg-white border border-[#dfd8cb] shadow-[0_2px_8px_-4px_rgba(27,42,74,0.12),inset_0_1px_0_rgba(255,255,255,0.94)] text-left transition cursor-pointer"
         >
           <ListChecks className="w-4 h-4 text-[#1b2a4a] shrink-0" />
           <div className="min-w-0">
@@ -224,7 +273,7 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
         <button
           type="button"
           onClick={() => handleInsertBlock('true-false')}
-          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg bg-[#fdfbf7]/80 hover:bg-white border border-[#dfd8cb] shadow-[0_2px_8px_-4px_rgba(27,42,74,0.12),inset_0_1px_0_rgba(255,255,255,0.94)] text-left transition cursor-pointer"
+          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#fdfbf7]/80 hover:bg-white border border-[#dfd8cb] shadow-[0_2px_8px_-4px_rgba(27,42,74,0.12),inset_0_1px_0_rgba(255,255,255,0.94)] text-left transition cursor-pointer"
         >
           <CheckSquare className="w-4 h-4 text-[#1b2a4a] shrink-0" />
           <div className="min-w-0">
@@ -240,7 +289,7 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
         <button
           type="button"
           onClick={() => handleInsertBlock('cloze-drag')}
-          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg bg-[#fdfbf7]/80 hover:bg-white border border-[#dfd8cb] shadow-[0_2px_8px_-4px_rgba(27,42,74,0.12),inset_0_1px_0_rgba(255,255,255,0.94)] text-left transition cursor-pointer"
+          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#fdfbf7]/80 hover:bg-white border border-[#dfd8cb] shadow-[0_2px_8px_-4px_rgba(27,42,74,0.12),inset_0_1px_0_rgba(255,255,255,0.94)] text-left transition cursor-pointer"
         >
           <Type className="w-4 h-4 text-[#1b2a4a] shrink-0" />
           <div className="min-w-0">

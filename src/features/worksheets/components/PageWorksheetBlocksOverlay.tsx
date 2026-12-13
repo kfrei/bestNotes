@@ -4,6 +4,7 @@ import type { WorksheetBlockObject } from '../types';
 import { getActiveCanvasLocale } from '../../../i18n/canvasLocale';
 import type { EditorPagesWorkspaceCtx } from '../../../components/workspace/EditorPagesWorkspace';
 import { WorksheetBlockCard } from './WorksheetBlockCard';
+import type { StudentTableLiveValues, StudentTablesLiveMap } from './TableGraphAndVideoBlocks';
 
 export const WORKSHEET_PREVIEW_EVENT = 'eb-worksheet-preview-mode';
 
@@ -38,6 +39,11 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
 }) => {
   const blocks = pageObj.worksheetBlocks || [];
   const [studentPreview, setStudentPreview] = useState<boolean>(() => getWorksheetStudentPreviewMode());
+  const [studentTablesMap, setStudentTablesMap] = useState<StudentTablesLiveMap>({});
+
+  const handleChangeStudentTableValues = (tableId: string, next: StudentTableLiveValues) => {
+    setStudentTablesMap((prev) => ({ ...prev, [tableId]: next }));
+  };
 
   useEffect(() => {
     const onToggle = (ev: Event) => {
@@ -118,6 +124,9 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
         <WorksheetBlockCard
           key={block.id}
           block={block}
+          allPageBlocks={blocks}
+          studentTablesMap={studentTablesMap}
+          onChangeStudentTableValues={handleChangeStudentTableValues}
           pW={pW}
           pH={pH}
           locale={locale}
