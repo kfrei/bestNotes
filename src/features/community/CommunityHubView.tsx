@@ -809,10 +809,15 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
                   <span className="px-2 py-0.5 rounded-[5px] bg-[#f4f1ea] text-[#4a6278] text-[10px] font-bold">
                     {previewItem.subject}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5c768d]">
-                    <Eye className="w-3 h-3" />
-                    {isEl ? 'Προεπισκόπηση' : 'Preview'}
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenSandboxItem(previewItem)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#dfe7ef] hover:bg-[#1b2a4a] border border-[#a9bac9] hover:border-[#1b2a4a] text-[#1b2a4a] hover:text-white text-[11px] font-bold shadow-2xs transition cursor-pointer"
+                    title={isEl ? 'Προεπισκόπηση ως επισκέπτης (χωρίς αποθήκευση)' : 'Preview as guest (read-only)'}
+                  >
+                    <Eye className="w-3.5 h-3.5 shrink-0" />
+                    <span>{isEl ? 'Προεπισκόπηση' : 'Preview'}</span>
+                  </button>
                 </div>
                 <h2 className="text-lg font-extrabold leading-snug">{previewItem.title}</h2>
                 <div className="text-xs font-semibold text-[#5c768d]">
@@ -857,25 +862,53 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
                           <FileText className="w-3.5 h-3.5 text-[#4a6278] shrink-0" />
                           <span className="truncate">{t}</span>
                         </span>
-                        {liveNb && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (previewItem.id === 'public-showcase-ideas-folder') {
-                                onOpenShowcaseNotebook?.(liveNb.id);
-                              } else {
-                                onOpenSandboxNotebook?.({
-                                  ...JSON.parse(JSON.stringify(liveNb)),
-                                  id: `sandbox-${Date.now()}`,
-                                });
-                              }
-                              setPreviewItem(null);
-                            }}
-                            className="px-2 py-0.5 rounded-[5px] bg-[#ece9e1] hover:bg-[#1b2a4a] text-[#4a6278] hover:text-white text-[10px] font-bold transition cursor-pointer shrink-0"
-                          >
-                            {isEl ? 'Άνοιγμα' : 'Open'}
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (liveNb && previewItem.id === 'public-showcase-ideas-folder') {
+                              onOpenShowcaseNotebook?.(liveNb.id);
+                            } else if (liveNb) {
+                              onOpenSandboxNotebook?.({
+                                ...JSON.parse(JSON.stringify(liveNb)),
+                                id: `sandbox-${Date.now()}`,
+                              });
+                            } else {
+                              onOpenSandboxNotebook?.({
+                                id: `sandbox-${Date.now()}-${i}`,
+                                title: t,
+                                folder: '',
+                                tags: previewItem.tags,
+                                coverColor: previewItem.spineColor,
+                                updatedAt: previewItem.createdAt,
+                                pages: [
+                                  {
+                                    id: `sandbox-p-${Date.now()}-${i}`,
+                                    title: t,
+                                    template: 'grid',
+                                    strokes: [],
+                                    images: [],
+                                    texts: [],
+                                    tapes: [],
+                                    layers: [
+                                      {
+                                        id: 'layer-1',
+                                        name: isEl ? 'Επίπεδο 1' : 'Layer 1',
+                                        visible: true,
+                                        locked: false,
+                                        opacity: 1,
+                                      },
+                                    ],
+                                  },
+                                ],
+                              });
+                            }
+                            setPreviewItem(null);
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] bg-[#dfe7ef]/85 hover:bg-[#1b2a4a] border border-[#b9c4ce] hover:border-[#1b2a4a] text-[#1b2a4a] hover:text-white text-[10px] font-bold transition cursor-pointer shrink-0"
+                        >
+                          <Eye className="w-3 h-3 shrink-0" />
+                          <span>{isEl ? 'Προεπισκόπηση' : 'Preview'}</span>
+                        </button>
                       </li>
                     );
                   })}
