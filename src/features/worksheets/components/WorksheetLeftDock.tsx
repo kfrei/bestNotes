@@ -3,11 +3,14 @@ import { createPortal } from 'react-dom';
 import {
   CheckSquare,
   ClipboardList,
+  ClipboardPaste,
   GripVertical,
+  Heart,
   LineChart,
   ListChecks,
   Share2,
   Table2,
+  Trash2,
   Type,
   Video,
   Volume2,
@@ -27,6 +30,16 @@ import {
   type WorksheetBlockObject,
 } from '../types';
 import { isWorksheetSoundMuted, setWorksheetSoundMuted } from '../worksheetAudioFeedback';
+import {
+  cloneWorksheetBlockForInsert,
+  deriveWorksheetBlockLabel,
+  getCopiedWorksheetBlock,
+  loadFavoriteWorksheetBlocks,
+  removeFavoriteWorksheetBlock,
+  subscribeCopiedWorksheetBlock,
+  subscribeFavoriteWorksheetBlocks,
+  type FavoriteWorksheetBlockItem,
+} from '../favoriteWorksheetBlocksStore';
 import {
   getWorksheetStudentPreviewMode,
   setWorksheetStudentPreviewMode,
@@ -58,6 +71,25 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
 
   const [studentPreview, setStudentPreview] = useState<boolean>(() => getWorksheetStudentPreviewMode());
   const [muted, setMuted] = useState<boolean>(() => isWorksheetSoundMuted());
+  const [favorites, setFavorites] = useState<FavoriteWorksheetBlockItem[]>(() =>
+    loadFavoriteWorksheetBlocks()
+  );
+  const [copiedBlock, setCopiedBlock] = useState<WorksheetBlockObject | null>(() =>
+    getCopiedWorksheetBlock()
+  );
+
+  useEffect(() => {
+    const unsubFavs = subscribeFavoriteWorksheetBlocks(() =>
+      setFavorites(loadFavoriteWorksheetBlocks())
+    );
+    const unsubClip = subscribeCopiedWorksheetBlock(() =>
+      setCopiedBlock(getCopiedWorksheetBlock())
+    );
+    return () => {
+      unsubFavs();
+      unsubClip();
+    };
+  }, []);
   const [dockPos, setDockPos] = useState<{ x: number; y: number }>(() => {
     if (typeof window === 'undefined') return { x: 12, y: 104 };
     try {
@@ -130,6 +162,32 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
     const next = !muted;
     setMuted(next);
     setWorksheetSoundMuted(next);
+  };
+
+  const handleInsertClonedBlock = (source: WorksheetBlockObject, toastEl: string, toastEn: string) => {
+    if (!activePage || !updateActivePage) return;
+    if (studentPreview) {
+      handleTogglePreview(false);
+    }
+    const pW = getPageLogicalWidth(activePage);
+    const pH = getPageLogicalHeight(activePage);
+    const existing = activePage.worksheetBlocks || [];
+    const offset = (existing.length % 4) * 32;
+    const x = Math.round(Math.max(36, Math.min(pW - source.width - 20, 60 + offset)));
+    const y = Math.round(Math.max(96, Math.min(pH - 220, 140 + existing.length * 145)));
+    const layerId = activeLayerId || activePage.layers?.[0]?.id || 'layer-1';
+    const zOrder = getNextPageZOrder ? getNextPageZOrder(activePage) : 130;
+    const cloned = cloneWorksheetBlockForInsert(source, x, y, existing, layerId, zOrder);
+
+    if (suppressNextUndoRecordRef) suppressNextUndoRecordRef.current = false;
+    updateActivePage(
+      (p) => ({
+        ...p,
+        worksheetBlocks: [...(p.worksheetBlocks || []), cloned],
+      }),
+      true
+    );
+    showToast?.(isEl ? toastEl : toastEn);
   };
 
   const handleInsertBlock = (kind: WorksheetBlockKind) => {
@@ -379,7 +437,76 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
             </div>
           </div>
         </button>
+
+        {/* Paste from Worksheet Clipboard (works across pages & notebooks) */}
+        {copiedBlock && (
+          <button
+            type="button"
+            onClick={() =>
+              handleInsertClonedBlock(
+                copiedBlock,
+                '📋 Έγινε επικόλληση του αντιγραμμένου αντικειμένου.',
+                '📋 Pasted copied worksheet block.'
+              )
+            }
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#e8eef4]/85 hover:bg-[#dce6f0] border border-[#b9c4ce] text-left transition cursor-pointer"
+          >
+            <ClipboardPaste className="w-4 h-4 text-[#234978] shrink-0" />
+            <div className="min-w-0">
+              <div className="text-[11px] font-bold leading-tight text-[#1b2a4a] truncate">
+                {isEl ? 'Επικόλληση' : 'Paste Block'}
+              </div>
+              <div className="text-[10px] text-[#4a6278] leading-tight truncate">
+                {deriveWorksheetBlockLabel(copiedBlock, locale)}
+              </div>
+            </div>
+          </button>
+        )}
       </div>
+
+      {/* Saved Favorite Worksheet Blocks */}
+      {favorites.length > 0 && (
+        <div className="pt-1.5 border-t border-[#dfd8cb]/80 space-y-1">
+          <div className="flex items-center justify-between px-0.5">
+            <span className="flex items-center gap-1 text-[10px] font-bold tracking-wider uppercase text-[#5c768d]">
+              <Heart className="w-3 h-3 text-[#7f1d2d] fill-[#7f1d2d]/20" />
+              {isEl ? 'ΑΓΑΠΗΜΕΝΑ' : 'FAVORITES'}
+            </span>
+            <span className="text-[10px] font-bold text-[#5c768d]">{favorites.length}</span>
+          </div>
+          <div className="max-h-[126px] overflow-y-auto space-y-1 pr-0.5">
+            {favorites.map((fav) => (
+              <div
+                key={fav.id}
+                className="group flex items-center gap-1 rounded-lg bg-[#fdfbf7]/80 hover:bg-white border border-[#dfd8cb] px-2 py-1 transition"
+              >
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleInsertClonedBlock(
+                      fav.block,
+                      `❤️ Εισήχθη «${fav.label}» στη σελίδα.`,
+                      `❤️ Inserted "${fav.label}" onto page.`
+                    )
+                  }
+                  className="flex-1 min-w-0 text-left cursor-pointer"
+                  title={isEl ? 'Κλικ για εισαγωγή στη σελίδα' : 'Click to insert onto page'}
+                >
+                  <div className="text-[11px] font-bold text-[#1b2a4a] truncate">{fav.label}</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => removeFavoriteWorksheetBlock(fav.id)}
+                  className="p-0.5 text-[#5c768d]/60 hover:text-[#7f1d2d] opacity-70 group-hover:opacity-100 transition cursor-pointer shrink-0"
+                  title={isEl ? 'Αφαίρεση από αγαπημένα' : 'Remove from favorites'}
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Footer: Sound Toggle & Live PDF Student Share */}
       <div className="pt-2 border-t border-[#dfd8cb]/80 flex items-center gap-1.5">

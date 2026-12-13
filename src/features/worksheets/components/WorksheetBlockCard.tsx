@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, GripHorizontal, Lock, Plus, RotateCcw, Sparkles, Trash2, Unlock } from 'lucide-react';
+import { Check, Copy, GripHorizontal, Heart, Lock, Plus, RotateCcw, Sparkles, Trash2, Unlock } from 'lucide-react';
 import {
   parseClozeTemplate,
   type ClozeDragWorksheetBlock,
@@ -34,6 +34,8 @@ export interface WorksheetBlockCardProps {
   zoomRef: React.MutableRefObject<number>;
   onUpdateBlock: (next: WorksheetBlockObject, recordUndo: boolean) => void;
   onDeleteBlock: (blockId: string) => void;
+  onDuplicateBlock?: (block: WorksheetBlockObject) => void;
+  onFavoriteBlock?: (block: WorksheetBlockObject) => void;
 }
 
 export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
@@ -48,8 +50,12 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
   zoomRef,
   onUpdateBlock,
   onDeleteBlock,
+  onDuplicateBlock,
+  onFavoriteBlock,
 }) => {
   const isEl = locale === 'el';
+  const [copiedFlash, setCopiedFlash] = useState(false);
+  const [favFlash, setFavFlash] = useState(false);
   const [liveBox, setLiveBox] = useState<{
     x: number;
     y: number;
@@ -1069,14 +1075,56 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
         </div>
 
         {!isStudentMode && (
-          <button
-            type="button"
-            onClick={() => onDeleteBlock(block.id)}
-            className="p-1 rounded-lg bg-[#fdfbf7]/80 hover:bg-[#f8ecee] border border-[#cfc8ba] text-[#5c768d] hover:text-[#7f1d2d] transition cursor-pointer"
-            title={isEl ? 'Διαγραφή block (1-κλικ Undo)' : 'Delete block (1-click Undo)'}
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex items-center gap-1 shrink-0">
+            {onFavoriteBlock && (
+              <button
+                type="button"
+                onClick={() => {
+                  onFavoriteBlock(block);
+                  setFavFlash(true);
+                  window.setTimeout(() => setFavFlash(false), 1200);
+                }}
+                className={`p-1 rounded-lg border transition cursor-pointer ${
+                  favFlash
+                    ? 'bg-[#f8ecee] border-[#d49ea7] text-[#7f1d2d]'
+                    : 'bg-[#fdfbf7]/80 hover:bg-white border-[#cfc8ba] text-[#5c768d] hover:text-[#7f1d2d]'
+                }`}
+                title={isEl ? 'Προσθήκη στα Αγαπημένα Φύλλου' : 'Save to Worksheet Favorites'}
+              >
+                <Heart className={`w-3.5 h-3.5 ${favFlash ? 'fill-current' : ''}`} />
+              </button>
+            )}
+            {onDuplicateBlock && (
+              <button
+                type="button"
+                onClick={() => {
+                  onDuplicateBlock(block);
+                  setCopiedFlash(true);
+                  window.setTimeout(() => setCopiedFlash(false), 1200);
+                }}
+                className={`p-1 rounded-lg border transition cursor-pointer ${
+                  copiedFlash
+                    ? 'bg-[#e8f5ee] border-[#9bcbb1] text-[#236b47]'
+                    : 'bg-[#fdfbf7]/80 hover:bg-white border-[#cfc8ba] text-[#5c768d] hover:text-[#1b2a4a]'
+                }`}
+                title={
+                  isEl
+                    ? 'Αντιγραφή & Διπλότυπο (κρατιέται και για Επικόλληση σε άλλη σελίδα)'
+                    : 'Copy & Duplicate (also saved to clipboard for pasting on other pages)'
+                }
+              >
+                {copiedFlash ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onDeleteBlock(block.id)}
+              className="p-1 rounded-lg bg-[#fdfbf7]/80 hover:bg-[#f8ecee] border border-[#cfc8ba] text-[#5c768d] hover:text-[#7f1d2d] transition cursor-pointer"
+              title={isEl ? 'Διαγραφή block (1-κλικ Undo)' : 'Delete block (1-click Undo)'}
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
         )}
       </div>
 

@@ -5,6 +5,11 @@ import { getActiveCanvasLocale } from '../../../i18n/canvasLocale';
 import type { EditorPagesWorkspaceCtx } from '../../../components/workspace/EditorPagesWorkspace';
 import { WorksheetBlockCard } from './WorksheetBlockCard';
 import type { StudentTableLiveValues, StudentTablesLiveMap } from './TableGraphAndVideoBlocks';
+import {
+  cloneWorksheetBlockForInsert,
+  copyWorksheetBlockToClipboard,
+  saveFavoriteWorksheetBlock,
+} from '../favoriteWorksheetBlocksStore';
 
 export const WORKSHEET_PREVIEW_EVENT = 'eb-worksheet-preview-mode';
 
@@ -118,6 +123,34 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
     );
   };
 
+  const handleDuplicateBlock = (src: WorksheetBlockObject) => {
+    copyWorksheetBlockToClipboard(src);
+    const nx = Math.round(Math.max(12, Math.min(pW - src.width - 12, src.x + 26)));
+    const ny = Math.round(Math.max(12, Math.min(pH - 120, src.y + 26)));
+    const cloned = cloneWorksheetBlockForInsert(src, nx, ny, blocks, src.layerId, (src.zOrder || 130) + 1);
+    updateThisPage(
+      (p) => ({
+        ...p,
+        worksheetBlocks: [...(p.worksheetBlocks || []), cloned],
+      }),
+      true
+    );
+    showToast?.(
+      locale === 'el'
+        ? '📋 Αντιγράφηκε & προστέθηκε διπλότυπο (διαθέσιμο και για Επικόλληση σε άλλη σελίδα).'
+        : '📋 Copied & duplicated (also available to Paste on any page).'
+    );
+  };
+
+  const handleFavoriteBlock = (src: WorksheetBlockObject) => {
+    saveFavoriteWorksheetBlock(src, locale);
+    showToast?.(
+      locale === 'el'
+        ? '❤️ Αποθηκεύτηκε στα Αγαπημένα Φύλλου Εργασίας.'
+        : '❤️ Saved to Worksheet Favorites.'
+    );
+  };
+
   return (
     <>
       {blocks.map((block) => (
@@ -134,6 +167,8 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
           zoomRef={zoomRef}
           onUpdateBlock={handleUpdateBlock}
           onDeleteBlock={handleDeleteBlock}
+          onDuplicateBlock={handleDuplicateBlock}
+          onFavoriteBlock={handleFavoriteBlock}
         />
       ))}
     </>
