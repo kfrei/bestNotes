@@ -1209,6 +1209,28 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
               {kindTag}
             </span>
           )}
+          {block.kind !== 'section-header' && (
+            !isStudentMode ? (
+              <div
+                className="group/ed relative flex-1 min-w-[70px] max-w-[190px]"
+                onPointerDown={(e) => e.stopPropagation()}
+              >
+                <input
+                  type="text"
+                  value={block.title || ''}
+                  onChange={(e) => onUpdateBlock({ ...block, title: e.target.value }, false)}
+                  placeholder={isEl ? 'Τίτλος...' : 'Title...'}
+                  className="w-full pl-1.5 pr-4 py-0.5 rounded bg-transparent hover:bg-[#fdfbf7]/80 focus:bg-[#fdfbf7] border border-transparent hover:border-[#cfc8ba] focus:border-[#234978] text-[11.5px] font-bold text-[#1b2a4a] placeholder:font-medium placeholder:text-[#5c768d]/55 focus:outline-none transition-colors truncate"
+                  title={isEl ? 'Προσαρμοσμένος τίτλος για την πλοήγηση του μαθητή' : 'Custom title shown in Student Navigation'}
+                />
+                <Pencil className="w-2.5 h-2.5 text-[#5c768d] absolute right-1 top-1/2 -translate-y-1/2 opacity-0 group-hover/ed:opacity-75 group-focus-within/ed:opacity-75 transition-opacity pointer-events-none" />
+              </div>
+            ) : block.title?.trim() ? (
+              <span className="text-[11.5px] font-bold text-[#1b2a4a] truncate">
+                {block.title.trim()}
+              </span>
+            ) : null
+          )}
           {animFeedback === 'perfect' && (
             <span className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] text-[10px] font-bold bg-[#e8f5ee] text-[#236b47] border border-[#9bcbb1] animate-bounce">
               <Sparkles className="w-3 h-3" />
