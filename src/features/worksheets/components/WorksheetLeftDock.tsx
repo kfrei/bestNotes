@@ -47,8 +47,9 @@ import {
 import { copyShareUrlToClipboard } from '../../share/deepLinkSharing';
 import {
   cloneWorksheetBlockForInsert,
+  cloneWorksheetBlocksForPaste,
   deriveWorksheetBlockLabel,
-  getCopiedWorksheetBlock,
+  getCopiedWorksheetBlocks,
   loadFavoriteWorksheetBlocks,
   removeFavoriteWorksheetBlock,
   subscribeCopiedWorksheetBlock,
@@ -94,8 +95,8 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
   const [favorites, setFavorites] = useState<FavoriteWorksheetBlockItem[]>(() =>
     loadFavoriteWorksheetBlocks()
   );
-  const [copiedBlock, setCopiedBlock] = useState<WorksheetBlockObject | null>(() =>
-    getCopiedWorksheetBlock()
+  const [copiedBlocks, setCopiedBlocks] = useState<WorksheetBlockObject[]>(() =>
+    getCopiedWorksheetBlocks()
   );
 
   useEffect(() => {
@@ -103,7 +104,7 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
       setFavorites(loadFavoriteWorksheetBlocks())
     );
     const unsubClip = subscribeCopiedWorksheetBlock(() =>
-      setCopiedBlock(getCopiedWorksheetBlock())
+      setCopiedBlocks(getCopiedWorksheetBlocks())
     );
     return () => {
       unsubFavs();
@@ -251,6 +252,37 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
     const next = !muted;
     setMuted(next);
     setWorksheetSoundMuted(next);
+  };
+
+  const handlePasteCopiedBlocks = () => {
+    if (!activePage || !updateActivePage || copiedBlocks.length === 0) return;
+    if (studentPreview) {
+      handleTogglePreview(false);
+    }
+    const pW = getPageLogicalWidth(activePage);
+    const pH = getPageLogicalHeight(activePage);
+    const existing = activePage.worksheetBlocks || [];
+    const layerId = activeLayerId || activePage.layers?.[0]?.id || 'layer-1';
+    const pasted = cloneWorksheetBlocksForPaste(copiedBlocks, existing, pW, pH, layerId);
+    if (pasted.length === 0) return;
+
+    if (suppressNextUndoRecordRef) suppressNextUndoRecordRef.current = false;
+    updateActivePage(
+      (p) => ({
+        ...p,
+        worksheetBlocks: [...(p.worksheetBlocks || []), ...pasted],
+      }),
+      true
+    );
+    showToast?.(
+      pasted.length > 1
+        ? isEl
+          ? `📋 Έγινε επικόλληση ${pasted.length} αντικειμένων.`
+          : `📋 Pasted ${pasted.length} worksheet blocks.`
+        : isEl
+        ? '📋 Έγινε επικόλληση του αντιγραμμένου αντικειμένου.'
+        : '📋 Pasted copied worksheet block.'
+    );
   };
 
   const handleInsertClonedBlock = (source: WorksheetBlockObject, toastEl: string, toastEn: string) => {
@@ -581,26 +613,30 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
           </div>
         </button>
 
-        {/* Paste from Worksheet Clipboard (works across pages & notebooks) */}
-        {copiedBlock && (
+        {/* Paste from Worksheet Clipboard (works across pages & notebooks; supports multi-block groups) */}
+        {copiedBlocks.length > 0 && (
           <button
             type="button"
-            onClick={() =>
-              handleInsertClonedBlock(
-                copiedBlock,
-                '📋 Έγινε επικόλληση του αντιγραμμένου αντικειμένου.',
-                '📋 Pasted copied worksheet block.'
-              )
-            }
+            onClick={handlePasteCopiedBlocks}
             className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#e8eef4]/85 hover:bg-[#dce6f0] border border-[#b9c4ce] text-left transition cursor-pointer"
           >
             <ClipboardPaste className="w-4 h-4 text-[#234978] shrink-0" />
             <div className="min-w-0">
               <div className="text-[11px] font-bold leading-tight text-[#1b2a4a] truncate">
-                {isEl ? 'Επικόλληση' : 'Paste Block'}
+                {copiedBlocks.length > 1
+                  ? isEl
+                    ? `Επικόλληση (${copiedBlocks.length})`
+                    : `Paste (${copiedBlocks.length})`
+                  : isEl
+                  ? 'Επικόλληση'
+                  : 'Paste Block'}
               </div>
               <div className="text-[10px] text-[#4a6278] leading-tight truncate">
-                {deriveWorksheetBlockLabel(copiedBlock, locale)}
+                {copiedBlocks.length > 1
+                  ? isEl
+                    ? `${copiedBlocks.length} αντικείμενα στο πρόχειρο`
+                    : `${copiedBlocks.length} blocks in clipboard`
+                  : deriveWorksheetBlockLabel(copiedBlocks[0], locale)}
               </div>
             </div>
           </button>

@@ -112,26 +112,79 @@ export function subscribeFavoriteWorksheetBlocks(listener: () => void): () => vo
   };
 }
 
-export function copyWorksheetBlockToClipboard(block: WorksheetBlockObject): void {
-  if (typeof window === 'undefined') return;
+export function copyWorksheetBlocksToClipboard(blocks: WorksheetBlockObject[]): void {
+  if (typeof window === 'undefined' || !blocks.length) return;
   try {
-    localStorage.setItem(CLIPBOARD_STORAGE_KEY, JSON.stringify(deepCloneBlock(block)));
+    localStorage.setItem(CLIPBOARD_STORAGE_KEY, JSON.stringify(blocks.map((b) => deepCloneBlock(b))));
     window.dispatchEvent(new CustomEvent(CLIP_EVENT));
   } catch {
     // ignore
   }
 }
 
-export function getCopiedWorksheetBlock(): WorksheetBlockObject | null {
-  if (typeof window === 'undefined') return null;
+export function copyWorksheetBlockToClipboard(block: WorksheetBlockObject): void {
+  copyWorksheetBlocksToClipboard([block]);
+}
+
+export function getCopiedWorksheetBlocks(): WorksheetBlockObject[] {
+  if (typeof window === 'undefined') return [];
   try {
     const raw = localStorage.getItem(CLIPBOARD_STORAGE_KEY);
-    if (!raw) return null;
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' && parsed.kind ? (parsed as WorksheetBlockObject) : null;
+    if (Array.isArray(parsed)) {
+      return parsed.filter((b) => b && typeof b === 'object' && b.kind) as WorksheetBlockObject[];
+    }
+    return parsed && typeof parsed === 'object' && parsed.kind ? [parsed as WorksheetBlockObject] : [];
   } catch {
-    return null;
+    return [];
   }
+}
+
+export function getCopiedWorksheetBlock(): WorksheetBlockObject | null {
+  const list = getCopiedWorksheetBlocks();
+  return list[0] ?? null;
+}
+
+export function cloneWorksheetBlocksForPaste(
+  sources: WorksheetBlockObject[],
+  existingPageBlocks: WorksheetBlockObject[],
+  pW: number,
+  pH: number,
+  layerId?: string
+): WorksheetBlockObject[] {
+  if (sources.length === 0) return [];
+  if (sources.length === 1) {
+    const src = sources[0];
+    const nx = Math.round(Math.max(16, Math.min(pW - src.width - 16, src.x + 24)));
+    const ny = Math.round(Math.max(24, Math.min(pH - 140, src.y + 24)));
+    return [cloneWorksheetBlockForInsert(src, nx, ny, existingPageBlocks, layerId)];
+  }
+  const minX = Math.min(...sources.map((b) => b.x));
+  const minY = Math.min(...sources.map((b) => b.y));
+  const sharedGroupId =
+    sources.every((b) => b.groupId && b.groupId === sources[0].groupId)
+      ? `ws-grp-${Date.now().toString(36)}`
+      : undefined;
+  const maxExistingZ = existingPageBlocks.reduce((m, b) => Math.max(m, b.zOrder || 130), 130);
+
+  return sources.map((src, idx) => {
+    const relX = src.x - minX;
+    const relY = src.y - minY;
+    const nx = Math.round(Math.max(12, Math.min(pW - src.width - 12, minX + 22 + relX)));
+    const ny = Math.round(Math.max(16, Math.min(pH - 120, minY + 22 + relY)));
+    const cloned = cloneWorksheetBlockForInsert(
+      src,
+      nx,
+      ny,
+      existingPageBlocks,
+      layerId,
+      maxExistingZ + idx + 1
+    );
+    if (sharedGroupId) cloned.groupId = sharedGroupId;
+    else cloned.groupId = undefined;
+    return cloned;
+  });
 }
 
 export function subscribeCopiedWorksheetBlock(listener: () => void): () => void {

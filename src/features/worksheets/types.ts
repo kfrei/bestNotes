@@ -94,6 +94,8 @@ export interface WorksheetBlockBase {
   sharedBlockId?: string;
   layerId?: string;
   zOrder?: number;
+  /** Optional shared group identifier so grouped blocks move/select together */
+  groupId?: string;
   createdAt?: string;
 }
 

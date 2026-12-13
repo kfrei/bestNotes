@@ -839,6 +839,38 @@ export function createFinalizeLassoSelection(ctx: createFinalizeLassoSelectionCt
       return;
     }
 
+    // 5b. Digital Worksheet Blocks enclosed or crossed by the Lasso loop
+    const wsBlocks = activePage.worksheetBlocks || [];
+    if (wsBlocks.length > 0 && typeof window !== 'undefined') {
+      const matchedWsIds = wsBlocks
+        .filter((b: any) => {
+          const sc = typeof b.scale === 'number' && Number.isFinite(b.scale) ? b.scale : 1;
+          const bw = (b.width || 300) * sc;
+          const bh = (b.height || 120) * sc;
+          const cx = b.x + bw / 2;
+          const cy = b.y + bh / 2;
+          if (isPointInPolygon({ x: cx, y: cy }, poly)) return true;
+          const corners = [
+            { x: b.x, y: b.y },
+            { x: b.x + bw, y: b.y },
+            { x: b.x + bw, y: b.y + bh },
+            { x: b.x, y: b.y + bh },
+          ];
+          if (corners.some((pt) => isPointInPolygon(pt, poly))) return true;
+          return densePoly.some(
+            (lp) => lp.x >= b.x && lp.x <= b.x + bw && lp.y >= b.y && lp.y <= b.y + bh
+          );
+        })
+        .map((b: any) => b.id);
+      if (matchedWsIds.length > 0) {
+        window.dispatchEvent(
+          new CustomEvent('eb-worksheet-lasso-select', {
+            detail: { pageId: activePage.id, blockIds: matchedWsIds },
+          })
+        );
+      }
+    }
+
     // 5. Heat Simulation Objects enclosed or crossed by the Lasso loop
     const heatObjs = heatSim.activeHeatSim?.objects || [];
     const matchedHeatObjIds = heatObjs

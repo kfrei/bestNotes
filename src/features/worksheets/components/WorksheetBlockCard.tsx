@@ -62,6 +62,9 @@ export interface WorksheetBlockCardProps {
   ) => void;
   onAlignmentGuidesChange?: (guides: { v: number[]; h: number[] }) => void;
   studentYOffset?: number;
+  isSelected?: boolean;
+  onShiftToggleSelect?: (block: WorksheetBlockObject) => void;
+  onGroupDragCommit?: (leadBlock: WorksheetBlockObject, dx: number, dy: number) => void;
 }
 
 export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
@@ -85,6 +88,9 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
   onMoveBlockToPage,
   onAlignmentGuidesChange,
   studentYOffset = 0,
+  isSelected = false,
+  onShiftToggleSelect,
+  onGroupDragCommit,
 }) => {
   const isEl = locale === 'el';
   const [copiedFlash, setCopiedFlash] = useState(false);
@@ -279,11 +285,21 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
               return null;
             }
           }
+          const clampedX = cur.x;
+          const clampedY = Math.max(8, Math.min(pH - visH - 8, cur.y));
+          if (st.mode === 'drag' && (isSelected || block.groupId) && onGroupDragCommit) {
+            const dx = Math.round(clampedX - block.x);
+            const dy = Math.round(clampedY - block.y);
+            if (Math.abs(dx) > 0 || Math.abs(dy) > 0) {
+              onGroupDragCommit(block, dx, dy);
+              return null;
+            }
+          }
           onUpdateBlock(
             {
               ...block,
-              x: cur.x,
-              y: Math.max(8, Math.min(pH - visH - 8, cur.y)),
+              x: clampedX,
+              y: clampedY,
               width: cur.w,
               height: cur.h,
               scale: cur.scale === 1 ? undefined : cur.scale,
@@ -1346,7 +1362,15 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
     <div
       ref={cardRef}
       data-worksheet-block-id={block.id}
-      onPointerDown={(ev) => ev.stopPropagation()}
+      onPointerDown={(ev) => {
+        if (!isStudentMode && ev.shiftKey && onShiftToggleSelect) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          onShiftToggleSelect(block);
+          return;
+        }
+        ev.stopPropagation();
+      }}
       style={{
         position: 'absolute',
         left: `${boxX}px`,
@@ -1354,14 +1378,16 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
         width: `${boxW}px`,
         transform: boxScale !== 1 ? `scale(${boxScale})` : undefined,
         transformOrigin: 'top left',
-        zIndex: showStylePopover ? 90 : 27,
+        zIndex: showStylePopover ? 90 : isSelected ? 35 : 27,
         background: 'transparent',
       }}
       className={`rounded-xl pointer-events-auto ${
         isTimelineStudentCard
           ? 'pl-4 pr-1 py-1'
           : `p-2.5 ${
-              animFeedback === 'perfect'
+              isSelected && !isStudentMode
+                ? 'ring-2 ring-[#234978] bg-[#eef3f8]/25 border border-[#234978]'
+                : animFeedback === 'perfect'
                 ? 'ring-2 ring-[#236b47]/65'
                 : animFeedback === 'wrong'
                 ? 'ring-2 ring-[#7f1d2d]/55'
@@ -1640,8 +1666,8 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
                 }`}
                 title={
                   isEl
-                    ? 'Αντιγραφή & Διπλότυπο (κρατιέται και για Επικόλληση σε άλλη σελίδα)'
-                    : 'Copy & Duplicate (also saved to clipboard for pasting on other pages)'
+                    ? 'Αντιγραφή (Copy) — πάτα Επικόλληση σε όποια σελίδα θέλεις'
+                    : 'Copy block — paste on any page or notebook'
                 }
               >
                 {copiedFlash ? <Check className="w-2.5 h-2.5" /> : <Copy className="w-2.5 h-2.5" />}
