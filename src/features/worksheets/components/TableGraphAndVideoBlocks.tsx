@@ -1059,8 +1059,10 @@ export const YouTubeVideoBlockView: React.FC<YouTubeVideoBlockViewProps> = ({
   const isEl = locale === 'el';
   const [isPlaying, setIsPlaying] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const ytIframeRef = useRef<HTMLIFrameElement | null>(null);
 
   const resolved = resolveSmartEmbedUrl(block.youtubeUrl || block.videoId || '', locale);
+  const useDesktopScaleForYouTube = (block.width || 420) < 520;
 
   useEffect(() => {
     if (!isFullscreen) return;
@@ -1147,7 +1149,14 @@ export const YouTubeVideoBlockView: React.FC<YouTubeVideoBlockViewProps> = ({
       )}
 
       {resolved.provider === 'youtube' && resolved.videoId ? (
-        <div className="relative w-full aspect-video rounded-xl overflow-hidden border border-[#cfc8ba] bg-[#1b2a4a]/10 shadow-xs">
+        <div
+          onMouseLeave={() => {
+            if (ytIframeRef.current && document.activeElement === ytIframeRef.current) {
+              ytIframeRef.current.blur();
+            }
+          }}
+          className="relative w-full aspect-video rounded-xl overflow-hidden border border-[#cfc8ba] bg-[#1b2a4a]/10 shadow-xs"
+        >
           {!isPlaying ? (
             <button
               type="button"
@@ -1169,6 +1178,7 @@ export const YouTubeVideoBlockView: React.FC<YouTubeVideoBlockViewProps> = ({
             </button>
           ) : (
             <iframe
+              ref={ytIframeRef}
               title={block.title || 'YouTube Video'}
               src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(
                 resolved.videoId
@@ -1176,8 +1186,18 @@ export const YouTubeVideoBlockView: React.FC<YouTubeVideoBlockViewProps> = ({
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               sandbox="allow-scripts allow-same-origin allow-presentation"
               allowFullScreen
-              style={{ pointerEvents: isDraggingOrResizing ? 'none' : 'auto' }}
-              className="w-full h-full border-0 block"
+              style={
+                useDesktopScaleForYouTube
+                  ? {
+                      pointerEvents: isDraggingOrResizing ? 'none' : 'auto',
+                      width: '147.06%',
+                      height: '147.06%',
+                      transform: 'scale(0.68)',
+                      transformOrigin: 'top left',
+                    }
+                  : { pointerEvents: isDraggingOrResizing ? 'none' : 'auto' }
+              }
+              className={useDesktopScaleForYouTube ? 'border-0 block' : 'w-full h-full border-0 block'}
             />
           )}
         </div>
