@@ -45,6 +45,9 @@ export function deriveWorksheetBlockLabel(block: WorksheetBlockObject, locale: '
   if (block.kind === 'cloze-drag') {
     return (block.template || (isEl ? 'Συμπλήρωση Κενού' : 'Fill in the Blanks')).slice(0, 42);
   }
+  if (block.kind === 'student-upload') {
+    return (block.prompt || (isEl ? 'Ανέβασμα / Απάντηση' : 'Upload / Response')).slice(0, 42);
+  }
   return isEl ? 'Αντικείμενο Φύλλου' : 'Worksheet Block';
 }
 

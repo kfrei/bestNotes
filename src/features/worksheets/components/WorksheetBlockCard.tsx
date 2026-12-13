@@ -25,6 +25,7 @@ import {
   WorksheetTypographyPopover,
   resolveWorksheetFontStyle,
 } from './WorksheetTypographyPopover';
+import { StudentUploadBlockView } from './StudentUploadBlockView';
 
 export interface WorksheetBlockCardProps {
   block: WorksheetBlockObject;
@@ -368,6 +369,8 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
       ? isEl ? 'ΠΟΛΛΑΠΛΗΣ ΕΠΙΛΟΓΗΣ' : 'MULTIPLE CHOICE'
       : block.kind === 'true-false'
       ? isEl ? 'ΣΩΣΤΟ / ΛΑΘΟΣ' : 'TRUE / FALSE'
+      : block.kind === 'student-upload'
+      ? isEl ? 'ΑΝΕΒΑΣΜΑ / ΑΠΑΝΤΗΣΗ' : 'UPLOAD / RESPONSE'
       : isEl ? 'ΣΥΜΠΛΗΡΩΣΗ ΚΕΝΟΥ' : 'FILL IN THE BLANKS';
 
   // --- TABLE & GRAPH RENDERER ---
@@ -1283,9 +1286,17 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
       {block.kind === 'multiple-choice' && renderMultipleChoice(block)}
       {block.kind === 'true-false' && renderTrueFalse(block)}
       {block.kind === 'cloze-drag' && renderClozeDrag(block)}
+      {block.kind === 'student-upload' && (
+        <StudentUploadBlockView
+          block={block}
+          locale={locale}
+          isStudentMode={isStudentMode}
+          onUpdateBlock={(next, rec) => onUpdateBlock(next, rec)}
+        />
+      )}
 
-      {/* Student Check & Feedback Footer (not shown on passive YouTube video blocks) */}
-      {isStudentMode && block.kind !== 'youtube-video' && (
+      {/* Student Check & Feedback Footer (not shown on passive YouTube or self-submitted Upload blocks) */}
+      {isStudentMode && block.kind !== 'youtube-video' && block.kind !== 'student-upload' && (
         <div className="flex items-center justify-between gap-2 mt-2.5 pt-1.5 border-t border-[#dfd8cb]/70">
           <div className="flex items-center gap-1.5">
             {scoreSummary ? (

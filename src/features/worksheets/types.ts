@@ -5,7 +5,8 @@ export type WorksheetBlockKind =
   | 'table-graph'
   | 'multiple-choice'
   | 'true-false'
-  | 'cloze-drag';
+  | 'cloze-drag'
+  | 'student-upload';
 
 export interface WorksheetTableCell {
   value: string;
@@ -137,6 +138,15 @@ export interface ClozeDragWorksheetBlock extends WorksheetBlockBase {
   distractors: string[];
 }
 
+export interface StudentUploadWorksheetBlock extends WorksheetBlockBase {
+  kind: 'student-upload';
+  prompt: string;
+  allowCamera: boolean;
+  allowFile: boolean;
+  allowText: boolean;
+  allowLink: boolean;
+}
+
 export type WorksheetBlockObject =
   | DataTableWorksheetBlock
   | GraphWorksheetBlock
@@ -144,7 +154,8 @@ export type WorksheetBlockObject =
   | TableGraphWorksheetBlock
   | MultipleChoiceWorksheetBlock
   | TrueFalseWorksheetBlock
-  | ClozeDragWorksheetBlock;
+  | ClozeDragWorksheetBlock
+  | StudentUploadWorksheetBlock;
 
 /** Extract 11-char YouTube video ID from watch, youtu.be, shorts, or embed URLs */
 export function extractYouTubeVideoId(rawUrl: string): string {
@@ -440,6 +451,38 @@ export function createDefaultClozeBlock(
       ? 'Στον νόμο του Hooke, η δύναμη επαναφοράς είναι [ανάλογη] με την [επιμήκυνση] και έχει [αντίθετη] κατεύθυνση.'
       : "In Hooke's law, the restoring force is [proportional] to the [extension] and acts in the [opposite] direction.",
     distractors: isEl ? ['αντιστρόφως ανάλογη'] : ['inversely proportional'],
+    layerId,
+    zOrder,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+export function createDefaultStudentUploadBlock(
+  locale: 'el' | 'en',
+  x: number,
+  y: number,
+  layerId?: string,
+  zOrder?: number
+): StudentUploadWorksheetBlock {
+  const isEl = locale === 'el';
+  return {
+    id: makeUid('ws-upl'),
+    version: 1,
+    kind: 'student-upload',
+    x,
+    y,
+    width: 480,
+    height: 190,
+    title: isEl ? 'Ανέβασμα / Απάντηση' : 'Upload / Response',
+    points: 2,
+    locale,
+    prompt: isEl
+      ? 'Ανέβασε φωτογραφία/σάρωση της λύσης σου, ή γράψε κείμενο / link:'
+      : 'Upload a photo/scan of your work, or add text / a link:',
+    allowCamera: true,
+    allowFile: true,
+    allowText: true,
+    allowLink: true,
     layerId,
     zOrder,
     createdAt: new Date().toISOString(),
