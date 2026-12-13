@@ -1,7 +1,9 @@
-import React, { useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, Link2, Lock, Pencil, Play, Plus, Trash2, Unlock, Video, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ChevronDown, ChevronUp, Globe, Link2, Lock, Maximize2, Minimize2, Pencil, Play, Plus, Trash2, Unlock, Video, X } from 'lucide-react';
 import {
   extractYouTubeVideoId,
+  resolveSmartEmbedUrl,
   type DataTableWorksheetBlock,
   type GraphWorksheetBlock,
   type WorksheetBlockObject,
@@ -1056,6 +1058,67 @@ export const YouTubeVideoBlockView: React.FC<YouTubeVideoBlockViewProps> = ({
 }) => {
   const isEl = locale === 'el';
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const resolved = resolveSmartEmbedUrl(block.youtubeUrl || block.videoId || '', locale);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsFullscreen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isFullscreen]);
+
+  const renderGenericEmbedFrame = (fullscreen: boolean) => (
+    <div
+      className={
+        fullscreen
+          ? 'fixed inset-4 z-[100050] rounded-2xl overflow-hidden border border-white/80 bg-[#fdfbf7] shadow-2xl flex flex-col'
+          : 'relative w-full aspect-[16/10] rounded-xl overflow-hidden border border-[#cfc8ba] bg-white shadow-xs'
+      }
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      {fullscreen && (
+        <div className="flex items-center justify-between px-3 py-2 bg-[#fdfbf7] border-b border-[#dfd8cb] text-xs font-bold text-[#1b2a4a]">
+          <span className="flex items-center gap-1.5">
+            <Globe className="w-3.5 h-3.5 text-[#4a6278]" />
+            <span>{resolved.label || 'Embed'}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setIsFullscreen(false)}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#1b2a4a] hover:bg-[#234978] text-white text-[11px] font-bold cursor-pointer"
+          >
+            <Minimize2 className="w-3.5 h-3.5" />
+            <span>{isEl ? 'Επιστροφή στο Φύλλο' : 'Back to Worksheet'}</span>
+          </button>
+        </div>
+      )}
+      <div className="relative flex-1 w-full h-full">
+        <iframe
+          title={resolved.label || block.title || 'Embedded Content'}
+          src={resolved.embedUrl}
+          sandbox="allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-presentation"
+          allow="fullscreen; accelerometer; autoplay; encrypted-media"
+          allowFullScreen
+          style={{ pointerEvents: isDraggingOrResizing && !fullscreen ? 'none' : 'auto' }}
+          className="w-full h-full border-0 block"
+        />
+        {!fullscreen && (
+          <button
+            type="button"
+            onClick={() => setIsFullscreen(true)}
+            className="absolute top-2 right-2 z-10 p-1.5 rounded-lg bg-[#fdfbf7]/90 hover:bg-white border border-[#cfc8ba] text-[#1b2a4a] shadow-sm transition cursor-pointer"
+            title={isEl ? 'Πλήρης οθόνη' : 'Fullscreen'}
+          >
+            <Maximize2 className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
 
   return (
     <div className="space-y-2 flex flex-col flex-1 min-h-0">
@@ -1071,7 +1134,11 @@ export const YouTubeVideoBlockView: React.FC<YouTubeVideoBlockViewProps> = ({
                 setIsPlaying(false);
                 onUpdateBlock({ ...block, youtubeUrl: raw, videoId: vid }, false);
               }}
-              placeholder={isEl ? 'Επικόλληση YouTube link (π.χ. https://youtu.be/...)' : 'Paste YouTube URL (e.g. https://youtu.be/...)'}
+              placeholder={
+                isEl
+                  ? 'Link YouTube, PhET, GeoGebra, Desmos ή <iframe>...'
+                  : 'Paste YouTube, PhET, GeoGebra, Desmos URL or <iframe>...'
+              }
               className="w-full pl-2 pr-6 py-1 rounded-md bg-[#fdfbf7]/90 border border-[#b9c4ce] text-xs font-medium text-[#1b2a4a] hover:border-[#4a6278]/70 focus:outline-none focus:border-[#234978] transition-colors"
             />
             <Pencil className="w-3 h-3 text-[#5c768d] absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
@@ -1079,7 +1146,7 @@ export const YouTubeVideoBlockView: React.FC<YouTubeVideoBlockViewProps> = ({
         </div>
       )}
 
-      {block.videoId ? (
+      {resolved.provider === 'youtube' && resolved.videoId ? (
         <div className="relative w-full aspect-video rounded-xl overflow-hidden border border-[#cfc8ba] bg-[#1b2a4a]/10 shadow-xs">
           {!isPlaying ? (
             <button
@@ -1089,7 +1156,7 @@ export const YouTubeVideoBlockView: React.FC<YouTubeVideoBlockViewProps> = ({
               title={isEl ? 'Αναπαραγωγή μέσα στο φύλλο εργασίας' : 'Play inside worksheet'}
             >
               <img
-                src={`https://i.ytimg.com/vi/${encodeURIComponent(block.videoId)}/hqdefault.jpg`}
+                src={`https://i.ytimg.com/vi/${encodeURIComponent(resolved.videoId)}/hqdefault.jpg`}
                 alt={block.title || 'YouTube Video'}
                 className="w-full h-full object-cover"
                 loading="lazy"
@@ -1105,7 +1172,7 @@ export const YouTubeVideoBlockView: React.FC<YouTubeVideoBlockViewProps> = ({
               <iframe
                 title={block.title || 'YouTube Video'}
                 src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(
-                  block.videoId
+                  resolved.videoId
                 )}?autoplay=1&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3`}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 sandbox="allow-scripts allow-same-origin allow-presentation"
@@ -1121,13 +1188,25 @@ export const YouTubeVideoBlockView: React.FC<YouTubeVideoBlockViewProps> = ({
             </>
           )}
         </div>
+      ) : resolved.embedUrl ? (
+        <>
+          {renderGenericEmbedFrame(false)}
+          {isFullscreen &&
+            typeof document !== 'undefined' &&
+            createPortal(
+              <div className="fixed inset-0 z-[100049] bg-[#1b2a4a]/45 backdrop-blur-sm">
+                {renderGenericEmbedFrame(true)}
+              </div>,
+              document.body
+            )}
+        </>
       ) : (
         <div className="w-full aspect-video rounded-xl border border-dashed border-[#b9c4ce] bg-[#fdfbf7]/55 flex flex-col items-center justify-center gap-1.5 text-[#5c768d] p-4 text-center">
           <Video className="w-7 h-7 opacity-70" />
           <span className="text-xs font-semibold">
             {isEl
-              ? 'Επικόλλησε ένα YouTube link παραπάνω για ενσωμάτωση βίντεο πειράματος'
-              : 'Paste a YouTube link above to embed an experiment video'}
+              ? 'Επικόλλησε YouTube, PhET, GeoGebra, Desmos ή <iframe> link για άμεση ενσωμάτωση'
+              : 'Paste a YouTube, PhET, GeoGebra, Desmos or <iframe> URL to embed inline'}
           </span>
         </div>
       )}

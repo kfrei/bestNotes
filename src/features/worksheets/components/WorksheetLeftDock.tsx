@@ -425,10 +425,10 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
           <Video className="w-4 h-4 text-[#1b2a4a] shrink-0" />
           <div className="min-w-0">
             <div className="text-[11.5px] font-bold leading-tight text-[#1b2a4a] truncate">
-              {isEl ? 'Βίντεο YouTube' : 'YouTube Video'}
+              {isEl ? 'Βίντεο / Embed' : 'Video / Embed'}
             </div>
             <div className="text-[10px] text-[#5c768d] leading-tight truncate">
-              {isEl ? 'Ενσωμάτωση από link' : 'Embed from URL'}
+              {isEl ? 'YouTube, PhET, GeoGebra' : 'YouTube, PhET, GeoGebra'}
             </div>
           </div>
         </button>

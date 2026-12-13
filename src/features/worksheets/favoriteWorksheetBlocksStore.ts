@@ -1,4 +1,4 @@
-import type { WorksheetBlockKind, WorksheetBlockObject } from './types';
+import { resolveSmartEmbedUrl, type WorksheetBlockKind, type WorksheetBlockObject } from './types';
 
 export interface FavoriteWorksheetBlockItem {
   id: string;
@@ -34,7 +34,9 @@ export function deriveWorksheetBlockLabel(block: WorksheetBlockObject, locale: '
     return `${block.yLabel || 'y'} – ${block.xLabel || 'x'}`.slice(0, 42);
   }
   if (block.kind === 'youtube-video') {
-    return isEl ? 'Βίντεο YouTube' : 'YouTube Video';
+    const res = resolveSmartEmbedUrl(block.youtubeUrl || block.videoId || '', locale);
+    if (res.label) return res.label.slice(0, 42);
+    return isEl ? 'Βίντεο / Embed' : 'Video / Embed';
   }
   if (block.kind === 'multiple-choice') {
     return (block.prompt || (isEl ? 'Πολλαπλής Επιλογής' : 'Multiple Choice')).slice(0, 42);

@@ -372,7 +372,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
       : block.kind === 'graph'
       ? isEl ? 'ΔΙΑΓΡΑΜΜΑ' : 'GRAPH'
       : block.kind === 'youtube-video'
-      ? isEl ? 'ΒΙΝΤΕΟ YOUTUBE' : 'YOUTUBE VIDEO'
+      ? isEl ? 'ΒΙΝΤΕΟ / EMBED' : 'VIDEO / EMBED'
       : block.kind === 'table-graph'
       ? isEl ? 'ΠΙΝΑΚΑΣ & ΔΙΑΓΡΑΜΜΑ' : 'TABLE & GRAPH'
       : block.kind === 'multiple-choice'

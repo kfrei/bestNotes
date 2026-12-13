@@ -188,6 +188,103 @@ export function extractYouTubeVideoId(rawUrl: string): string {
   return '';
 }
 
+export interface SmartEmbedResolution {
+  provider: 'youtube' | 'phet' | 'geogebra' | 'vimeo' | 'embed' | 'none';
+  videoId?: string;
+  embedUrl?: string;
+  label?: string;
+}
+
+/**
+ * Resolve any pasted URL or <iframe src="..."> snippet into a safe inline embed:
+ * supports YouTube, PhET Colorado HTML5 sims, GeoGebra, Vimeo, Desmos, Wordwall, LearningApps, etc.
+ */
+export function resolveSmartEmbedUrl(
+  rawInput: string,
+  locale: 'el' | 'en' = 'el'
+): SmartEmbedResolution {
+  let raw = (rawInput || '').trim();
+  if (!raw) return { provider: 'none' };
+
+  // Extract src="..." if the teacher pasted a full <iframe ...> embed snippet
+  const iframeSrcMatch = raw.match(/<iframe[^>]+src=["']([^"']+)["']/i);
+  if (iframeSrcMatch?.[1]) {
+    raw = iframeSrcMatch[1].trim();
+  }
+
+  // Reject dangerous protocols
+  if (/^(javascript|data|vbscript|file):/i.test(raw)) {
+    return { provider: 'none' };
+  }
+
+  // 1. YouTube
+  const ytId = extractYouTubeVideoId(raw);
+  if (ytId && (raw.includes('youtu') || /^[a-zA-Z0-9_-]{11}$/.test(raw))) {
+    return { provider: 'youtube', videoId: ytId, label: 'YouTube' };
+  }
+
+  const normalized = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  let u: URL;
+  try {
+    u = new URL(normalized);
+  } catch {
+    return { provider: 'none' };
+  }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return { provider: 'none' };
+
+  const host = u.hostname.toLowerCase();
+
+  // 2. PhET Colorado (convert normal sim page URLs to direct HTML5 _all.html?locale=...)
+  if (host.includes('phet.colorado.edu')) {
+    if (u.pathname.includes('/sims/html/')) {
+      return { provider: 'phet', embedUrl: u.toString(), label: 'PhET Simulation' };
+    }
+    const simMatch = u.pathname.match(/\/simulations\/([a-z0-9-]+)/i);
+    if (simMatch?.[1]) {
+      const slug = simMatch[1].toLowerCase();
+      const lang = u.pathname.includes('/el/') ? 'el' : u.pathname.includes('/en/') ? 'en' : locale;
+      return {
+        provider: 'phet',
+        embedUrl: `https://phet.colorado.edu/sims/html/${slug}/latest/${slug}_all.html?locale=${lang}`,
+        label: `PhET: ${slug}`,
+      };
+    }
+    return { provider: 'phet', embedUrl: u.toString(), label: 'PhET' };
+  }
+
+  // 3. GeoGebra
+  if (host.includes('geogebra.org')) {
+    const mMatch = u.pathname.match(/\/(?:m|classic|calculator)\/([a-z0-9]+)/i);
+    if (mMatch?.[1] && !u.pathname.includes('/material/iframe/')) {
+      return {
+        provider: 'geogebra',
+        embedUrl: `https://www.geogebra.org/material/iframe/id/${mMatch[1]}`,
+        label: 'GeoGebra',
+      };
+    }
+    return { provider: 'geogebra', embedUrl: u.toString(), label: 'GeoGebra' };
+  }
+
+  // 4. Vimeo
+  if (host.includes('vimeo.com')) {
+    const vMatch = u.pathname.match(/\/(\d{6,12})/);
+    if (vMatch?.[1]) {
+      return {
+        provider: 'vimeo',
+        embedUrl: `https://player.vimeo.com/video/${vMatch[1]}`,
+        label: 'Vimeo',
+      };
+    }
+  }
+
+  // 5. Any other HTTPS embed (Desmos, Wordwall, LearningApps, Genially, Google Slides, etc.)
+  return {
+    provider: 'embed',
+    embedUrl: u.toString(),
+    label: host.replace(/^www\./, ''),
+  };
+}
+
 /** Future-proof GDPR-compliant student submission record (Phase 2 Dashboard & School Leaderboards) */
 export interface WorksheetSubmissionRecord {
   id: string;
