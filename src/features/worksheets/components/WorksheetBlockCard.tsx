@@ -1132,6 +1132,10 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
       color: b.titleColor || '#1b2a4a',
     };
     const isHandFont = b.fontFamily && b.fontFamily !== 'sans' && b.fontFamily !== 'neohellenic';
+    const totalBlanks = clozeData?.tokens.filter((t) => t.type === 'blank').length || 0;
+    const filledBlanksCount = Object.values(clozeAnswers).filter((v) => Boolean(v && v.trim())).length;
+    const allBlanksFilled = totalBlanks > 0 && filledBlanksCount >= totalBlanks;
+
     return (
       <div className="space-y-2.5">
         <div
@@ -1143,9 +1147,20 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
             const val = clozeAnswers[tok.index] || '';
             const isOk = checked && val === tok.expected;
             const isBad = checked && val !== '' && val !== tok.expected;
+            const removeThisBlank = () => {
+              setClozeAnswers((prev) => {
+                const next = { ...prev };
+                delete next[tok.index];
+                return next;
+              });
+              setChecked(false);
+              setAnimFeedback('none');
+              setWorksheetBlockStatus(block.id, 'pending');
+            };
             return (
               <span
                 key={`bl-${tok.index}`}
+                onPointerDown={(e) => e.stopPropagation()}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => {
                   e.preventDefault();
@@ -1160,8 +1175,11 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
                     return next;
                   });
                   setChecked(false);
+                  setAnimFeedback('none');
+                  setWorksheetBlockStatus(block.id, 'pending');
                 }}
-                onClick={() => {
+                onClick={(e) => {
+                  e.stopPropagation();
                   if (selectedClozeWord) {
                     setClozeAnswers((prev) => {
                       const next = { ...prev };
@@ -1173,32 +1191,48 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
                     });
                     setSelectedClozeWord(null);
                     setChecked(false);
+                    setAnimFeedback('none');
+                    setWorksheetBlockStatus(block.id, 'pending');
                   } else if (val) {
-                    setClozeAnswers((prev) => {
-                      const next = { ...prev };
-                      delete next[tok.index];
-                      return next;
-                    });
-                    setChecked(false);
+                    removeThisBlank();
                   }
                 }}
-                className={`inline-flex items-center justify-center min-w-[84px] h-[26px] mx-1 px-2 rounded-lg border text-xs font-bold align-middle transition cursor-pointer ${
+                title={val ? (isEl ? 'Κλικ για αφαίρεση λέξης' : 'Click to remove word') : undefined}
+                className={`group/clz inline-flex items-center justify-center min-w-[84px] h-[27px] mx-1 px-2 rounded-lg border text-xs font-bold align-middle transition cursor-pointer ${
                   isOk
                     ? 'bg-[#e8f5ee] border-[#236b47] text-[#236b47]'
                     : isBad
                     ? 'bg-[#f8ecee] border-[#7f1d2d] text-[#7f1d2d]'
                     : val
-                    ? 'bg-[#eef2f5] border-[#4a6278] text-[#1b2a4a]'
+                    ? 'bg-[#eef2f5] border-[#4a6278] text-[#1b2a4a] hover:border-[#7f1d2d]/70'
                     : 'bg-[#fdfbf7]/65 border-dashed border-[#4a6278]/55 text-[#5c768d]'
                 }`}
               >
-                {val || '.........'}
+                <span>{val || '.........'}</span>
+                {val && (
+                  <button
+                    type="button"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      removeThisBlank();
+                    }}
+                    className="ml-1.5 inline-flex items-center justify-center w-4 h-4 rounded bg-white/75 border border-[#cfc8ba]/90 text-[#5c768d] group-hover/clz:bg-[#f8ecee] group-hover/clz:border-[#d9a5ae] group-hover/clz:text-[#7f1d2d] text-[10px] leading-none transition-colors cursor-pointer shrink-0"
+                    title={isEl ? 'Αφαίρεση λέξης' : 'Remove word'}
+                  >
+                    ×
+                  </button>
+                )}
               </span>
             );
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div
+          className={`flex flex-wrap items-center gap-1.5 transition-all duration-300 ${
+            allBlanksFilled ? 'opacity-25 grayscale-[35%] hover:opacity-85 hover:grayscale-0' : 'opacity-100'
+          }`}
+        >
           {clozeData?.shuffled.map((w) => {
             if (usedWords.has(w)) return null;
             const isSel = selectedClozeWord === w;
@@ -1207,6 +1241,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
                 key={w}
                 type="button"
                 draggable
+                onPointerDown={(e) => e.stopPropagation()}
                 onDragStart={(e) => e.dataTransfer.setData('text/plain', w)}
                 onClick={() => setSelectedClozeWord(isSel ? null : w)}
                 className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition cursor-grab active:cursor-grabbing ${
