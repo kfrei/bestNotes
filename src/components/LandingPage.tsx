@@ -1196,42 +1196,6 @@ export const AuthModal: React.FC<{
     setLoading(true);
     try {
       const result = await signInWithPopup(auth, googleProvider);
-      const cred = GoogleAuthProvider.credentialFromResult(result);
-      const token = cred?.accessToken;
-      const gEmail = result.user.email || result.user.displayName || '';
-      if (token) {
-        try {
-          const now = Date.now();
-          localStorage.setItem('bestnotes_drive_token_v3', token);
-          localStorage.setItem('bestnotes_drive_token_time_v3', String(now));
-          localStorage.setItem('bestnotes_drive_token_v1', token);
-          localStorage.setItem('bestnotes_drive_token_time_v1', String(now));
-          if (gEmail) localStorage.setItem('bestnotes_drive_email_v1', gEmail);
-          window.dispatchEvent(
-            new CustomEvent('bestnotes-drive-auth', {
-              detail: { accessToken: token, email: gEmail },
-            })
-          );
-        } catch {
-          // ignore
-        }
-        if (result.user?.uid) {
-          try {
-            await setDoc(
-              doc(db, 'users', result.user.uid),
-              {
-                driveEmail: gEmail,
-                driveAccessTokenV3: token,
-                driveTokenIssuedAtV3: Date.now(),
-                updatedAt: new Date().toISOString(),
-              },
-              { merge: true }
-            );
-          } catch {
-            // ignore
-          }
-        }
-      }
       if (result.user?.uid) {
         void saveUserAccountRoleToFirestore(result.user, accountRole);
       }

@@ -111,11 +111,12 @@ export const appCheck: AppCheck | null = (() => {
   }
 })();
 
+// Standard Google Sign-In provider: request ONLY non-sensitive identity scopes (`profile`, `email`)
+// so Google NEVER shows the scary "Unverified App" warning on normal teacher/student sign-in.
+// Google Drive access is requested separately via `googleDriveProvider` ONLY when the user opts into Drive Backup.
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.addScope('profile');
 googleProvider.addScope('email');
-googleProvider.addScope('https://www.googleapis.com/auth/drive');
-googleProvider.addScope('https://www.googleapis.com/auth/drive.file');
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export const googleDriveProvider = new GoogleAuthProvider();
