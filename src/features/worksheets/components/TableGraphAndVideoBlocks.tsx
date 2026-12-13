@@ -1047,7 +1047,10 @@ export const YouTubeVideoBlockView: React.FC<YouTubeVideoBlockViewProps> = ({
   const ytIframeRef = useRef<HTMLIFrameElement | null>(null);
 
   const resolved = resolveSmartEmbedUrl(block.youtubeUrl || block.videoId || '', locale);
-  const useDesktopScaleForYouTube = (block.width || 420) < 520;
+  const blockW = block.width || 420;
+  // YouTube switches from its huge compact/mobile HUD to the sleek auto-hiding Desktop player at >= 600px
+  const ytScale = blockW < 520 ? 0.5 : blockW < 680 ? 0.72 : 1;
+  const ytInvPct = `${(100 / ytScale).toFixed(2)}%`;
 
   useEffect(() => {
     if (!isFullscreen) return;
@@ -1172,17 +1175,17 @@ export const YouTubeVideoBlockView: React.FC<YouTubeVideoBlockViewProps> = ({
               sandbox="allow-scripts allow-same-origin allow-presentation"
               allowFullScreen
               style={
-                useDesktopScaleForYouTube
+                ytScale < 1
                   ? {
                       pointerEvents: isDraggingOrResizing ? 'none' : 'auto',
-                      width: '147.06%',
-                      height: '147.06%',
-                      transform: 'scale(0.68)',
+                      width: ytInvPct,
+                      height: ytInvPct,
+                      transform: `scale(${ytScale})`,
                       transformOrigin: 'top left',
                     }
                   : { pointerEvents: isDraggingOrResizing ? 'none' : 'auto' }
               }
-              className={useDesktopScaleForYouTube ? 'border-0 block' : 'w-full h-full border-0 block'}
+              className={ytScale < 1 ? 'border-0 block' : 'w-full h-full border-0 block'}
             />
           )}
         </div>
