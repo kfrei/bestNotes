@@ -11,6 +11,7 @@ import {
   GraduationCap,
   LayoutDashboard,
   Loader2,
+  Lock,
   RefreshCw,
   Search,
   Trash2,
@@ -1080,6 +1081,25 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
                 />
               </div>
             </div>
+
+            {currentUser?.email && (
+              <div className="space-y-1">
+                <label className="flex items-center gap-1.5 text-xs font-extrabold text-[#1b2a4a]">
+                  <span>Email Λογαριασμού</span>
+                  <span className="text-[10px] font-semibold text-[#5a7691]">(μόνο προβολή)</span>
+                </label>
+                <div className="relative">
+                  <input
+                    type="email"
+                    readOnly
+                    tabIndex={-1}
+                    value={currentUser.email}
+                    className="w-full pl-3 pr-8 py-2 rounded-lg bg-[#f3efe6]/80 border border-[#dfd8cb] text-xs font-semibold text-[#475569] cursor-default select-all focus:outline-none"
+                  />
+                  <Lock className="w-3.5 h-3.5 text-[#64748b] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div className="space-y-1">
