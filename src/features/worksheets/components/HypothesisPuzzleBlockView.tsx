@@ -543,7 +543,13 @@ export const HypothesisPuzzleBlockView: React.FC<HypothesisPuzzleBlockViewProps>
   return (
     <div className="space-y-2.5" style={fontStyle}>
       {/* Assembled Jigsaw Sentence */}
-      <div className="rounded-lg bg-[#fdfbf7]/80 border border-[#dfd8cb] p-2.5">
+      <div
+        className={`rounded-lg border p-2.5 transition-all duration-300 ${
+          allFilled
+            ? 'bg-[#fdfbf7]/94 border-[#b9c4ce] shadow-xs'
+            : 'bg-[#fdfbf7]/80 border-[#dfd8cb]'
+        }`}
+      >
         <div className="flex flex-wrap items-center gap-y-2">
           {pieces.map((p, idx) => {
             if (p.role === 'fixed') {
@@ -620,8 +626,12 @@ export const HypothesisPuzzleBlockView: React.FC<HypothesisPuzzleBlockViewProps>
         </div>
       </div>
 
-      {/* Categorized Jigsaw Piece Bank */}
-      <div className="grid grid-cols-2 gap-2">
+      {/* Categorized Jigsaw Piece Bank — softly dims once all slots are filled so eyes stay focused on the hypothesis */}
+      <div
+        className={`grid grid-cols-2 gap-2 transition-all duration-300 ${
+          allFilled ? 'opacity-25 grayscale-[35%] hover:opacity-85 hover:grayscale-0' : 'opacity-100'
+        }`}
+      >
         {verbBank.length > 0 && (
           <div className="space-y-1">
             <div className="text-[9.5px] font-bold tracking-wider text-[#4a6278]">
