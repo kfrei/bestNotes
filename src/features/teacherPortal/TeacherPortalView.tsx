@@ -456,7 +456,7 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
                 <GraduationCap className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <h1 className="text-sm font-black text-[#1b2a4a] truncate">Διαχείριση Τάξης</h1>
+                <h1 className="text-sm font-black text-[#1b2a4a] truncate">Διαχείριση Δεδομένων</h1>
                 <p className="text-[11px] font-semibold text-[#5a7691] truncate">
                   {profile?.nickname ? `@${profile.nickname}` : 'Πάνελ Καθηγητή'}
                 </p>
