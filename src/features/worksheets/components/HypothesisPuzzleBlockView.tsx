@@ -28,6 +28,7 @@ interface JigsawPieceProps {
   dashed?: boolean;
   clickable?: boolean;
   draggable?: boolean;
+  showRemoveX?: boolean;
   title?: string;
   fontStyle?: React.CSSProperties;
   onClick?: () => void;
@@ -46,6 +47,7 @@ const JigsawPiece: React.FC<JigsawPieceProps> = ({
   dashed = false,
   clickable = false,
   draggable = false,
+  showRemoveX = false,
   title,
   fontStyle,
   onClick,
@@ -59,7 +61,21 @@ const JigsawPiece: React.FC<JigsawPieceProps> = ({
       role={clickable ? 'button' : undefined}
       tabIndex={clickable ? 0 : undefined}
       draggable={draggable}
-      onClick={onClick}
+      onPointerDown={(e) => {
+        if (clickable || draggable) e.stopPropagation();
+      }}
+      onClick={(e) => {
+        if (!onClick) return;
+        e.stopPropagation();
+        onClick();
+      }}
+      onKeyDown={(e) => {
+        if (!clickable || !onClick) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick();
+        }
+      }}
       onDragStart={onDragStart}
       onDragOver={onDragOver}
       onDrop={onDrop}
@@ -68,8 +84,8 @@ const JigsawPiece: React.FC<JigsawPieceProps> = ({
         marginLeft: hasLeftSocket ? '-9px' : '0px',
         filter: 'drop-shadow(0 1px 1.5px rgba(27,42,74,0.10))',
       }}
-      className={`inline-flex items-stretch h-[34px] select-none transition-transform ${
-        clickable ? 'cursor-pointer hover:-translate-y-[1px] active:scale-[0.98]' : ''
+      className={`group/piece relative inline-flex items-stretch h-[34px] select-none transition-transform ${
+        clickable ? 'cursor-pointer hover:z-20 hover:-translate-y-[1px] active:scale-[0.98]' : ''
       }`}
     >
       {/* Left Cap: either rounded outer edge OR curved circular jigsaw socket */}
@@ -116,7 +132,12 @@ const JigsawPiece: React.FC<JigsawPieceProps> = ({
         }}
         className="flex items-center px-2 text-xs font-bold whitespace-nowrap"
       >
-        {text}
+        <span>{text}</span>
+        {showRemoveX && (
+          <span className="ml-1.5 inline-flex items-center justify-center w-4 h-4 rounded bg-white/65 border border-[#cfc8ba]/80 text-[#5c768d] group-hover/piece:bg-[#f8ecee] group-hover/piece:border-[#d9a5ae] group-hover/piece:text-[#7f1d2d] transition-colors shrink-0">
+            <X className="w-2.5 h-2.5" />
+          </span>
+        )}
       </div>
 
       {/* Right Cap: either curved circular jigsaw knob/tab OR rounded outer edge */}
@@ -473,6 +494,14 @@ export const HypothesisPuzzleBlockView: React.FC<HypothesisPuzzleBlockViewProps>
   // --- STUDENT MODE ---
   const interactivePieces = pieces.filter((p) => p.role !== 'fixed');
   const allFilled = interactivePieces.length > 0 && interactivePieces.every((p) => Boolean(studentSlots[p.id]));
+  const hasAnyFilled = Object.keys(studentSlots).length > 0;
+
+  const handleResetStudent = () => {
+    setStudentSlots({});
+    setChecked(false);
+    setFeedbackMsg('none');
+    setWorksheetBlockStatus(block.id, 'pending');
+  };
 
   const placeWordInRole = (role: 'verb' | 'variable', word: string) => {
     const emptySlot = pieces.find((p) => p.role === role && !studentSlots[p.id]);
@@ -558,6 +587,7 @@ export const HypothesisPuzzleBlockView: React.FC<HypothesisPuzzleBlockViewProps>
                 textColor={pal.textColor}
                 dashed={!chosen}
                 clickable={Boolean(chosen)}
+                showRemoveX={Boolean(chosen)}
                 fontStyle={fontStyle}
                 title={chosen ? (isEl ? 'Κλικ για αφαίρεση' : 'Click to remove') : undefined}
                 onClick={() => {
@@ -683,20 +713,19 @@ export const HypothesisPuzzleBlockView: React.FC<HypothesisPuzzleBlockViewProps>
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
-            onClick={() => {
-              setStudentSlots({});
-              setChecked(false);
-              setFeedbackMsg('none');
-              setWorksheetBlockStatus(block.id, 'pending');
-            }}
-            className="p-1.5 rounded-lg bg-[#fdfbf7]/80 hover:bg-white border border-[#cfc8ba] text-[#4a6278] transition cursor-pointer"
-            title={isEl ? 'Επαναφορά' : 'Reset'}
+            disabled={!hasAnyFilled && !checked}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={handleResetStudent}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#fdfbf7]/90 hover:bg-white disabled:opacity-40 border border-[#cfc8ba] text-[#4a6278] hover:text-[#1b2a4a] text-[11px] font-bold transition cursor-pointer disabled:cursor-not-allowed"
+            title={isEl ? 'Επαναφορά στο αρχικό' : 'Reset to initial state'}
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <RotateCcw className="w-3 h-3" />
+            <span>{isEl ? 'Επαναφορά' : 'Reset'}</span>
           </button>
           <button
             type="button"
             disabled={!allFilled}
+            onPointerDown={(e) => e.stopPropagation()}
             onClick={handleCheckOrRecord}
             className="px-2.5 py-1 rounded-lg bg-[#1b2a4a] hover:bg-[#234978] disabled:opacity-40 text-white text-[11px] font-bold transition cursor-pointer disabled:cursor-not-allowed"
           >
