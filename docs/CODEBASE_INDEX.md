@@ -1,6 +1,6 @@
-# 🗺️ BestNotes / ExplainBoards — Master Codebase Index & Χάρτης Ενοτήτων (`v1.2.8` — `worksheet+v0.0.1`)
+# 🗺️ BestNotes / ExplainBoards — Master Codebase Index & Χάρτης Ενοτήτων (`v1.2.8` — `StudentDataCollection`)
 
-> **Έκδοση:** **`v1.2.8`** (`worksheet+v0.0.1` / `package.json v1.1.12` — 13 Δεκεμβρίου 2026)  
+> **Έκδοση:** **`v1.2.8`** (`package.json v1.1.13` — 13 Δεκεμβρίου 2026)  
 > **Συγχρονισμός:** Το ευρετήριο αυτό διατηρείται 100% ταυτόσημο σε [`CODEBASE_INDEX.md`](./CODEBASE_INDEX.md) και [`docs/CODEBASE_INDEX.md`](./docs/CODEBASE_INDEX.md).  
 > **Σύνοψη Αρχιτεκτονικής:** `~200k` γραμμές TypeScript/TSX (`src/` + `functions/src/`, εξαιρουμένων των `src/data/*`), Δίγλωσση EL/EN Lazy i18n αρχιτεκτονική (`src/i18n/`), Wave 6 Modular Architecture (`45+` domain modules), 6 Lazy/Domain STEM Προσομοιώσεις, Offline-First iPadOS Capacitor App + Web PWA, `64` Vitest unit tests.  
 > **Κανόνας Απόδοσης (`Zero-Slowdown Charter`):** Κάθε προσομοίωση/διάγραμμα πρέπει να συμμορφώνεται με το [`docs/SIMULATION_GUIDELINES.md`](./docs/SIMULATION_GUIDELINES.md) (`0.00 ms / 0 RAF` σε παύση, `< 4.0 ms` ενεργό, lazy `simCanvas`, viewport culling, αυτόματο πάγωμα όταν κλείνει το Sim ή αλλάζει σελίδα/σημείωση).  
@@ -119,7 +119,7 @@
 
 ## 🧩 4. Ιστορικό Βασικών Εκδόσεων
 
-- **`v1.2.8 — worksheet+v0.0.1` (13/12/2026):** Πλήρης πλατφόρμα **Διαδραστικών Φύλλων Εργασίας** (`src/features/worksheets/`: 10 τύποι αντικειμένων συμπεριλαμβανομένων Υπόθεση Puzzle blocks, Ανέβασμα/Κάμερα/Φωνητική/Χειρόγραφο, Embed YouTube/PhET/GeoGebra, `allowSelfCheck`, Pure Copy, `Shift+Click` & Λάσο multi-select με **Group/Ungroup/Copy/Cut/Delete**, υβριδική πλοήγηση μαθητή με smooth glide scroll, SVG μικρογραφίες, έξυπνη συλλογή `Φύλλα Εργασίας` & `Λήψη PDF`), **Πάνελ Καθηγητή — Διαχείριση Δεδομένων** (`src/features/teacherPortal/`: Προφίλ Καθηγητή με μοναδικό `@nickname`, είσοδος Μαθητή/Επισκέπτη με προαιρετικό Τμήμα & κανονικοποίηση `α1`→`Α1`, υποβολή απαντήσεων `worksheet_submissions` & στατιστικά ανά Φύλλο/Τμήμα/Μαθητή), **Κοινότητα Καθηγητών** (`src/features/community/`), καθαρό Google Sign-In χωρίς κόκκινη προειδοποίηση & GDPR διαγραφή λογαριασμού (`accountDeletionService.ts`).
+- **`v1.2.8 — StudentDataCollection` (13/12/2026):** Πλήρης πλατφόρμα **Διαδραστικών Φύλλων Εργασίας** (`src/features/worksheets/`: 10 τύποι αντικειμένων συμπεριλαμβανομένων Υπόθεση Puzzle blocks, Ανέβασμα/Κάμερα/Φωνητική/Χειρόγραφο, Embed YouTube/PhET/GeoGebra, `allowSelfCheck`, Pure Copy, `Shift+Click` & Λάσο multi-select με **Group/Ungroup/Copy/Cut/Delete**, υβριδική πλοήγηση μαθητή με smooth glide scroll, SVG μικρογραφίες, έξυπνη συλλογή `Φύλλα Εργασίας` & `Λήψη PDF`), **Πάνελ Καθηγητή — Διαχείριση Δεδομένων** (`src/features/teacherPortal/`: Προφίλ Καθηγητή με μοναδικό `@nickname`, είσοδος Μαθητή/Επισκέπτη με προαιρετικό Τμήμα & κανονικοποίηση `α1`→`Α1`, υποβολή απαντήσεων `worksheet_submissions` & στατιστικά ανά Φύλλο/Τμήμα/Μαθητή), **Κοινότητα Καθηγητών** (`src/features/community/`), καθαρό Google Sign-In χωρίς κόκκινη προειδοποίηση & GDPR διαγραφή λογαριασμού (`accountDeletionService.ts`).
 
 - **`v1.2.7 — aiAnimationInfographicBeta` (12/12/2026):** **AI Editable 1-Page A4 Infographic** (3 στυλ, Library-first STEM εικονογραφήσεις, κληρονομιά γραμματοσειράς τίτλου) & **Υβριδικά Διαδραστικά AI & Preset Animations** (`NotePage.aiAnimations`, Crystal Two-Tier Liquid Glass, ❤️ Αγαπημένα & αναπαραγωγή στο Live PDF μαθητή), αντικατάσταση 9 κομμένων εικόνων βιβλιοθήκης, διαγραφή κόμβων σε Boolean πολύγωνα & απομόνωση διαγραμμάτων Μηχανικής ανά σελίδα.
 

@@ -1,8 +1,8 @@
-# 📝 BestNotes / ExplainBoards — `v1.2.8` (`worksheet+v0.0.1`)
+# 📝 BestNotes / ExplainBoards — `v1.2.8` (`StudentDataCollection`)
 
 > **Live Web App:** [**https://explainboards.web.app**](https://explainboards.web.app)  
 > **Πολιτική Απορρήτου & Όροι Χρήσης:** [`/privacy`](https://explainboards.web.app/privacy) • [`/terms`](https://explainboards.web.app/terms)  
-> **Τρέχουσα Έκδοση:** **`v1.2.8`** (`worksheet+v0.0.1` / `package.json v1.1.12` — 13 Δεκεμβρίου 2026)
+> **Τρέχουσα Έκδοση:** **`v1.2.8`** (`package.json v1.1.13` — 13 Δεκεμβρίου 2026)
 
 ## 📌 Σύνοψη Έργου (Executive Summary)
 
@@ -18,7 +18,7 @@
 
 ---
 
-### ✨ Νέες Βελτιώσεις (`v1.2.8` — 13 Δεκεμβρίου 2026 — `worksheet+v0.0.1` / `pkg v1.1.12`): Διαδραστικά Φύλλα Εργασίας, Πάνελ Καθηγητή (Διαχείριση Δεδομένων & Στατιστικά Απαντήσεων Μαθητών), Κοινότητα Καθηγητών, Εξαγωγή PDF Μαθητή, Καθαρό Google Sign-In & GDPR Διαγραφή Λογαριασμού
+### ✨ Νέες Βελτιώσεις (`v1.2.8` — 13 Δεκεμβρίου 2026 — `StudentDataCollection` / `pkg v1.1.13`): Διαδραστικά Φύλλα Εργασίας, Πάνελ Καθηγητή (Διαχείριση Δεδομένων & Στατιστικά Απαντήσεων Μαθητών), Κοινότητα Καθηγητών, Εξαγωγή PDF Μαθητή, Καθαρό Google Sign-In & GDPR Διαγραφή Λογαριασμού
 * **Διαδραστικά Φύλλα Εργασίας (`src/features/worksheets/`):**
   * **10 Τύποι Αντικειμένων (`WorksheetLeftDock.tsx`, `WorksheetBlockCard.tsx`, `TableGraphAndVideoBlocks.tsx`, `HypothesisPuzzleBlockView.tsx`, `StudentUploadBlockView.tsx`, `StudentVoiceAndSketchInputs.tsx`):** Ενότητα (`section-header`), Πίνακας Τιμών, Διάγραμμα, Συνδυασμένος Πίνακας+Διάγραμμα, Πολλαπλή Επιλογή (κάθετη/πλέγμα διάταξη & auto-grow), Σωστό/Λάθος, Κείμενο με Κενά (Cloze), **Υπόθεση Puzzle** (αυτόματος διαχωρισμός πρότασης καθηγητή σε κουμπωτά puzzle blocks με εναλλακτικά ρήματα/μεταβλητές & αχνό φόντο μόλις συμπληρωθεί), **Ανέβασμα / Απάντηση Μαθητή** (φωτογραφία, κάμερα κινητού, κείμενο, link, **🎙️ φωνητική απάντηση** & **✏️ μικρός καμβάς χειρόγραφου**), και **Ενσωματωμένο YouTube / PhET / GeoGebra** (παίζει απευθείας μέσα στο φύλλο χωρίς έξοδο).
   * **Αυτόματη Αρίθμηση, Υβριδική Πλοήγηση Μαθητή & Έλεγχος ανά Ερώτηση (`worksheetIndexUtils.ts`, `WorksheetStudentNavOverlay.tsx`, `worksheetSmoothScroll.ts`):** Αυτόματη αναπροσαρμογή αρίθμησης (πάνω → κάτω) για όλα τα αντικείμενα, υβριδικό sticky/draggable μενού πλοήγησης με ενότητες & **GPU smooth glide scroll** σε ενδιάμεσες σελίδες, και επιλογή ανά ερώτηση **`✓ Έλεγχος` / `Χωρίς έλεγχο`** (`allowSelfCheck`) ώστε ο καθηγητής να ορίζει αν ο μαθητής βλέπει άμεσα αυτοέλεγχο.
