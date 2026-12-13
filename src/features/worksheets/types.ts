@@ -63,6 +63,8 @@ export interface WorksheetBlockBase {
   y: number;
   width: number;
   height: number;
+  /** Optional proportional visual scale (0.65–1.85) controlled via diagonal corner resize */
+  scale?: number;
   title: string;
   points: number;
   locale: 'el' | 'en';

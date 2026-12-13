@@ -50,7 +50,13 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
   onDeleteBlock,
 }) => {
   const isEl = locale === 'el';
-  const [liveBox, setLiveBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [liveBox, setLiveBox] = useState<{
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    scale: number;
+  } | null>(null);
   const [checked, setChecked] = useState(false);
   const [animFeedback, setAnimFeedback] = useState<'none' | 'perfect' | 'wrong'>('none');
   const [scoreSummary, setScoreSummary] = useState<{ ok: number; total: number } | null>(null);
@@ -67,15 +73,18 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
   const [clozeAnswers, setClozeAnswers] = useState<Record<number, string>>({});
   const [selectedClozeWord, setSelectedClozeWord] = useState<string | null>(null);
 
+  const cardRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const dragRef = useRef<{
-    mode: 'drag' | 'resize';
+    mode: 'drag' | 'scale' | 'resize-w';
     startX: number;
     startY: number;
     origX: number;
     origY: number;
     origW: number;
     origH: number;
+    origRenderedH: number;
+    origScale: number;
   } | null>(null);
 
   // Reset student check state when toggling Teacher <-> Student mode
@@ -94,13 +103,26 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
       const dx = (ev.clientX - st.startX) / z;
       const dy = (ev.clientY - st.startY) / z;
       if (st.mode === 'drag') {
-        const nx = Math.round(Math.max(8, Math.min(pW - st.origW - 8, st.origX + dx)));
-        const ny = Math.round(Math.max(8, Math.min(pH - st.origH - 8, st.origY + dy)));
-        setLiveBox({ x: nx, y: ny, w: st.origW, h: st.origH });
+        const visW = st.origW * st.origScale;
+        const visH = st.origRenderedH * st.origScale;
+        const nx = Math.round(Math.max(8, Math.min(pW - visW - 8, st.origX + dx)));
+        const ny = Math.round(Math.max(8, Math.min(pH - visH - 8, st.origY + dy)));
+        setLiveBox({ x: nx, y: ny, w: st.origW, h: st.origH, scale: st.origScale });
+      } else if (st.mode === 'scale') {
+        const origVisW = Math.max(120, st.origW * st.origScale);
+        const origVisH = Math.max(80, st.origRenderedH * st.origScale);
+        const ratioX = (origVisW + dx) / origVisW;
+        const ratioY = (origVisH + dy) / origVisH;
+        const ratio = (ratioX + ratioY) / 2;
+        const maxScaleW = (pW - st.origX - 8) / Math.max(120, st.origW);
+        const maxScaleH = (pH - st.origY - 8) / Math.max(80, st.origRenderedH);
+        const maxScale = Math.min(1.85, maxScaleW, maxScaleH);
+        const nextScale = Math.round(Math.max(0.65, Math.min(maxScale, st.origScale * ratio)) * 100) / 100;
+        setLiveBox({ x: st.origX, y: st.origY, w: st.origW, h: st.origH, scale: nextScale });
       } else {
-        const nw = Math.round(Math.max(320, Math.min(pW - st.origX - 8, st.origW + dx)));
-        const nh = Math.round(Math.max(120, Math.min(pH - st.origY - 8, st.origH + dy)));
-        setLiveBox({ x: st.origX, y: st.origY, w: nw, h: nh });
+        const maxW = (pW - st.origX - 8) / Math.max(0.65, st.origScale);
+        const nw = Math.round(Math.max(280, Math.min(maxW, st.origW + dx / st.origScale)));
+        setLiveBox({ x: st.origX, y: st.origY, w: nw, h: st.origH, scale: st.origScale });
       }
     };
     const onUp = () => {
@@ -109,7 +131,17 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
       dragRef.current = null;
       setLiveBox((cur) => {
         if (cur) {
-          onUpdateBlock({ ...block, x: cur.x, y: cur.y, width: cur.w, height: cur.h }, false);
+          onUpdateBlock(
+            {
+              ...block,
+              x: cur.x,
+              y: cur.y,
+              width: cur.w,
+              height: cur.h,
+              scale: cur.scale === 1 ? undefined : cur.scale,
+            },
+            false
+          );
         }
         return null;
       });
@@ -309,6 +341,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
   const boxX = liveBox ? liveBox.x : block.x;
   const boxY = liveBox ? liveBox.y : block.y;
   const boxW = liveBox ? liveBox.w : block.width;
+  const boxScale = liveBox ? liveBox.scale : block.scale ?? 1;
 
   const kindTag =
     block.kind === 'data-table'
@@ -977,6 +1010,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
 
   return (
     <div
+      ref={cardRef}
       data-worksheet-block-id={block.id}
       onPointerDown={(ev) => ev.stopPropagation()}
       style={{
@@ -984,12 +1018,14 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
         left: `${boxX}px`,
         top: `${boxY}px`,
         width: `${boxW}px`,
+        transform: boxScale !== 1 ? `scale(${boxScale})` : undefined,
+        transformOrigin: 'top left',
         zIndex: 27,
         background: 'transparent',
       }}
-      className={`rounded-xl p-2.5 pointer-events-auto transition-transform ${
+      className={`rounded-xl p-2.5 pointer-events-auto ${
         animFeedback === 'perfect'
-          ? 'ring-2 ring-[#236b47]/65 scale-[1.01]'
+          ? 'ring-2 ring-[#236b47]/65'
           : animFeedback === 'wrong'
           ? 'ring-2 ring-[#7f1d2d]/55'
           : !isStudentMode
@@ -1011,6 +1047,8 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
             origY: block.y,
             origW: block.width,
             origH: block.height,
+            origRenderedH: cardRef.current?.offsetHeight || block.height,
+            origScale: block.scale ?? 1,
           };
         }}
         className={`flex items-center justify-between gap-2 mb-2 select-none ${
@@ -1130,23 +1168,47 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
         </div>
       )}
 
-      {/* Teacher Bottom-Right Resize Handle */}
+      {/* Teacher Right-Edge Width Resize Handle */}
       {!isStudentMode && (
         <div
           onPointerDown={(ev) => {
             ev.stopPropagation();
             dragRef.current = {
-              mode: 'resize',
+              mode: 'resize-w',
               startX: ev.clientX,
               startY: ev.clientY,
               origX: block.x,
               origY: block.y,
               origW: block.width,
               origH: block.height,
+              origRenderedH: cardRef.current?.offsetHeight || block.height,
+              origScale: block.scale ?? 1,
             };
           }}
-          className="absolute right-0 bottom-0 w-4 h-4 cursor-ew-resize z-10"
+          className="absolute right-0 top-6 bottom-5 w-2 cursor-ew-resize z-10"
           title={isEl ? 'Αλλαγή πλάτους' : 'Resize width'}
+        />
+      )}
+
+      {/* Teacher Bottom-Right Diagonal Proportional Scale Handle */}
+      {!isStudentMode && (
+        <div
+          onPointerDown={(ev) => {
+            ev.stopPropagation();
+            dragRef.current = {
+              mode: 'scale',
+              startX: ev.clientX,
+              startY: ev.clientY,
+              origX: block.x,
+              origY: block.y,
+              origW: block.width,
+              origH: block.height,
+              origRenderedH: cardRef.current?.offsetHeight || block.height,
+              origScale: block.scale ?? 1,
+            };
+          }}
+          className="absolute right-0 bottom-0 w-4 h-4 cursor-nwse-resize z-10"
+          title={isEl ? 'Αναλογική μεγέθυνση / σμίκρυνση' : 'Proportional resize'}
         >
           <svg viewBox="0 0 16 16" className="w-full h-full text-[#5c768d]/70">
             <path d="M11 15 L15 11 M7 15 L15 7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
