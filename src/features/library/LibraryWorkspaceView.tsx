@@ -2158,6 +2158,8 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                     >
                       <LazyCommunityHubView
                         notebooks={notebooks.filter((n) => !isShowcaseNotebook(n))}
+                        showcaseNotebooks={notebooks.filter((n) => isShowcaseNotebook(n))}
+                        showcaseFolderName={showcaseFolderName}
                         availableFolders={Array.from(
                           new Set(
                             [
@@ -2177,6 +2179,13 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                         onClose={() => {
                           setShowCommunityHub(false);
                           setCommunityPublishNbId(null);
+                        }}
+                        onOpenSandboxNotebook={(nb) => {
+                          enterStudentLivePdfView?.(nb);
+                        }}
+                        onOpenShowcaseNotebook={(nbId) => {
+                          const target = notebooks.find((n) => n.id === nbId);
+                          if (target) openNotebookDirectly?.(target);
                         }}
                         onCloneNotebooksToLibrary={handleCloneCommunityNotebooks}
                         showToast={showToast}

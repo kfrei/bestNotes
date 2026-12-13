@@ -31,12 +31,16 @@ import { buildHookeDemoWorksheetPages } from '../worksheets/hookeDemoWorksheetBu
 
 export interface CommunityHubViewProps {
   notebooks: Notebook[];
+  showcaseNotebooks: Notebook[];
+  showcaseFolderName: string;
   availableFolders: string[];
   currentUserName: string;
   isAdmin: boolean;
   initialPublishNotebookId?: string | null;
   onClearInitialPublish?: () => void;
   onClose: () => void;
+  onOpenSandboxNotebook?: (nb: Notebook) => void;
+  onOpenShowcaseNotebook?: (nbId: string) => void;
   onCloneNotebooksToLibrary: (clones: Notebook[], folderName?: string) => void;
   showToast?: (msg: string) => void;
 }
@@ -81,19 +85,65 @@ function detectNotebookKind(nb: Notebook): CommunityItemKind {
 
 export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
   notebooks,
+  showcaseNotebooks,
+  showcaseFolderName,
   availableFolders,
   currentUserName,
   isAdmin,
   initialPublishNotebookId,
   onClearInitialPublish,
   onClose,
+  onOpenSandboxNotebook,
+  onOpenShowcaseNotebook,
   onCloneNotebooksToLibrary,
   showToast,
 }) => {
   const locale = getActiveCanvasLocale() === 'el' ? 'el' : 'en';
   const isEl = locale === 'el';
 
-  const [items, setItems] = useState<CommunityItem[]>(() => loadCommunityItems());
+  const [storedItems, setStoredItems] = useState<CommunityItem[]>(() => loadCommunityItems());
+
+  // Combine live Public Showcase folder ("Ιδέες") + Community items
+  const items = useMemo<CommunityItem[]>(() => {
+    if (!showcaseNotebooks || showcaseNotebooks.length === 0) return storedItems;
+    const totalPages = showcaseNotebooks.reduce((acc, n) => acc + (n.pages?.length || 1), 0);
+    const totalSizeKb = showcaseNotebooks.reduce((acc, n) => acc + estimateNotebookSizeKb(n), 0);
+    const latestIso =
+      showcaseNotebooks
+        .map((n) => n.updatedAt || '')
+        .filter(Boolean)
+        .sort()
+        .reverse()[0] || new Date().toISOString();
+
+    const ideasFolderItem: CommunityItem = {
+      id: 'public-showcase-ideas-folder',
+      kind: 'folder',
+      title: showcaseFolderName || (isEl ? 'Ιδέες' : 'Ideas'),
+      description: isEl
+        ? `Επίσημος δημόσιος φάκελος ιδεών με ${showcaseNotebooks.length} έτοιμα διαδραστικά μαθήματα και προσομοιώσεις. Μπορείς να ανοίξεις και να δοκιμάσεις όποιο θέλεις χωρίς να αποθηκεύονται αλλαγές — ή να το κάνεις κλώνο στη Βιβλιοθήκη σου.`
+        : `Official public ideas folder with ${showcaseNotebooks.length} ready-made interactive lessons & simulations. Try any notebook freely (edits are not saved) or clone to your Library.`,
+      authorName: 'ExplainBoards',
+      authorSchool: isEl ? 'Δημόσια Βιβλιοθήκη' : 'Public Showcase',
+      subject: isEl ? 'Όλα τα Μαθήματα' : 'All Subjects',
+      tags: isEl
+        ? ['ιδέες', 'δημόσιο', 'φυσική', 'χημεία', 'βιολογία']
+        : ['ideas', 'public', 'physics', 'chemistry', 'biology'],
+      pageCount: totalPages,
+      noteCount: showcaseNotebooks.length,
+      folderNoteTitles: showcaseNotebooks.map((n) => n.title),
+      sizeKb: totalSizeKb,
+      createdAt: latestIso,
+      likesCount: 52,
+      downloadsCount: 140,
+      spineColor: '#475569',
+      previewLines: showcaseNotebooks.slice(0, 3).map((n) => n.title),
+      isDemoSeed: true,
+      sourceFolderName: showcaseFolderName || (isEl ? 'Ιδέες' : 'Ideas'),
+      sourceFolderNotebooks: showcaseNotebooks,
+    };
+
+    return [ideasFolderItem, ...storedItems];
+  }, [showcaseNotebooks, showcaseFolderName, storedItems, isEl]);
   const [favorites, setFavorites] = useState<Set<string>>(() => loadCommunityFavorites());
   const [searchQuery, setSearchQuery] = useState('');
   const [kindFilter, setKindFilter] = useState<'all' | CommunityItemKind>('all');
@@ -188,10 +238,72 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
 
   const handleDeleteItem = (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
+    if (id === 'public-showcase-ideas-folder') return;
     const next = deleteCommunityItem(id);
-    setItems(next);
+    setStoredItems(next);
     if (previewItem?.id === id) setPreviewItem(null);
     showToast?.(isEl ? '🗑️ Αφαιρέθηκε από την Κοινότητα.' : '🗑️ Removed from Community.');
+  };
+
+  /** Build an ephemeral sandbox Notebook for Read-Only / Try mode (NEVER saved to Library or Cloud) */
+  const handleOpenSandboxItem = (item: CommunityItem) => {
+    const nowIso = new Date().toISOString();
+    if (item.id === 'public-showcase-ideas-folder' && item.sourceFolderNotebooks?.[0]) {
+      onOpenShowcaseNotebook?.(item.sourceFolderNotebooks[0].id);
+      setPreviewItem(null);
+      return;
+    }
+    if (item.id === 'seed-hooke-worksheet') {
+      const hookeNb: Notebook = {
+        id: `sandbox-hooke-${Date.now()}`,
+        title: item.title,
+        folder: '',
+        tags: item.tags,
+        coverColor: item.spineColor,
+        updatedAt: nowIso,
+        pages: buildHookeDemoWorksheetPages([], locale),
+      };
+      onOpenSandboxNotebook?.(hookeNb);
+      setPreviewItem(null);
+      return;
+    }
+    if (item.sourceNotebook) {
+      onOpenSandboxNotebook?.({
+        ...JSON.parse(JSON.stringify(item.sourceNotebook)),
+        id: `sandbox-${Date.now()}`,
+      });
+      setPreviewItem(null);
+      return;
+    }
+    if (item.sourceFolderNotebooks?.[0]) {
+      onOpenSandboxNotebook?.({
+        ...JSON.parse(JSON.stringify(item.sourceFolderNotebooks[0])),
+        id: `sandbox-${Date.now()}`,
+      });
+      setPreviewItem(null);
+      return;
+    }
+    onOpenSandboxNotebook?.({
+      id: `sandbox-${Date.now()}`,
+      title: item.title,
+      folder: '',
+      tags: item.tags,
+      coverColor: item.spineColor,
+      updatedAt: nowIso,
+      pages: [
+        {
+          id: `sandbox-p-${Date.now()}`,
+          title: item.title,
+          template: 'grid',
+          strokes: [],
+          images: [],
+          texts: [],
+          tapes: [],
+          layers: [{ id: 'layer-1', name: isEl ? 'Επίπεδο 1' : 'Layer 1', visible: true, locked: false, opacity: 1 }],
+        },
+      ],
+    });
+    setPreviewItem(null);
   };
 
   const handleCloneToLibrary = (item: CommunityItem) => {
@@ -345,7 +457,7 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
         sourceFolderName: selectedFolder,
         sourceFolderNotebooks: folderNbs,
       };
-      setItems(publishCommunityItem(newItem));
+      setStoredItems(publishCommunityItem(newItem));
     } else {
       const nb = notebooks.find((n) => n.id === selectedNotebookId);
       if (!nb) {
@@ -377,7 +489,7 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
         previewLines: [nb.title, `${nb.pages?.length || 1} ${isEl ? 'σελ.' : 'pg.'}`],
         sourceNotebook: nb,
       };
-      setItems(publishCommunityItem(newItem));
+      setStoredItems(publishCommunityItem(newItem));
     }
 
     setShowPublishModal(false);
@@ -723,20 +835,50 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
               {previewItem.description}
             </p>
 
+            <div className="rounded-lg bg-[#dfe7ef]/65 border border-[#b9c4ce] px-3 py-1.5 text-[11px] font-semibold text-[#1b2a4a]">
+              {isEl
+                ? '🔒 Δημόσιο υλικό: μπορείς να το ανοίξεις και να το δοκιμάσεις ελεύθερα — οι αλλαγές δεν αποθηκεύονται εκτός αν το κάνεις κλώνο στη Βιβλιοθήκη σου.'
+                : '🔒 Public item: open and test freely — edits are not saved unless you clone it to your Library.'}
+            </div>
+
             {previewItem.kind === 'folder' && previewItem.folderNoteTitles && (
-              <div className="rounded-xl bg-white/85 border border-[#e5dfd3] p-3 space-y-1.5">
+              <div className="rounded-xl bg-white/85 border border-[#e5dfd3] p-3 space-y-1.5 max-h-[180px] overflow-y-auto">
                 <div className="text-[11px] font-extrabold text-[#4a6278]">
                   {isEl
                     ? `Περιεχόμενα Φακέλου (${previewItem.folderNoteTitles.length} σημειώσεις)`
                     : `Folder Contents (${previewItem.folderNoteTitles.length} notes)`}
                 </div>
                 <ul className="space-y-1 text-xs font-semibold text-[#1b2a4a]">
-                  {previewItem.folderNoteTitles.map((t, i) => (
-                    <li key={i} className="flex items-center gap-1.5">
-                      <FileText className="w-3.5 h-3.5 text-[#4a6278] shrink-0" />
-                      <span className="truncate">{t}</span>
-                    </li>
-                  ))}
+                  {previewItem.folderNoteTitles.map((t, i) => {
+                    const liveNb = previewItem.sourceFolderNotebooks?.[i];
+                    return (
+                      <li key={i} className="flex items-center justify-between gap-2">
+                        <span className="flex items-center gap-1.5 min-w-0">
+                          <FileText className="w-3.5 h-3.5 text-[#4a6278] shrink-0" />
+                          <span className="truncate">{t}</span>
+                        </span>
+                        {liveNb && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (previewItem.id === 'public-showcase-ideas-folder') {
+                                onOpenShowcaseNotebook?.(liveNb.id);
+                              } else {
+                                onOpenSandboxNotebook?.({
+                                  ...JSON.parse(JSON.stringify(liveNb)),
+                                  id: `sandbox-${Date.now()}`,
+                                });
+                              }
+                              setPreviewItem(null);
+                            }}
+                            className="px-2 py-0.5 rounded-[5px] bg-[#ece9e1] hover:bg-[#1b2a4a] text-[#4a6278] hover:text-white text-[10px] font-bold transition cursor-pointer shrink-0"
+                          >
+                            {isEl ? 'Άνοιγμα' : 'Open'}
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             )}
@@ -766,17 +908,29 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
                 <span>{isEl ? 'Αγαπημένο' : 'Favorite'}</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  handleCloneToLibrary(previewItem);
-                  setPreviewItem(null);
-                }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1b2a4a] hover:bg-[#234978] text-white text-xs font-bold shadow-xs transition cursor-pointer"
-              >
-                <Copy className="w-3.5 h-3.5" />
-                <span>{isEl ? 'Αντιγραφή στη Βιβλιοθήκη μου' : 'Copy to My Library'}</span>
-              </button>
+              <div className="flex items-center gap-2">
+                {(onOpenSandboxNotebook || onOpenShowcaseNotebook) && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenSandboxItem(previewItem)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-[#ece9e1]/70 border border-[#cfc8ba] text-[#1b2a4a] text-xs font-bold transition cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5 text-[#234978]" />
+                    <span>{isEl ? 'Άνοιγμα / Δοκιμή' : 'Open / Try'}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleCloneToLibrary(previewItem);
+                    setPreviewItem(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1b2a4a] hover:bg-[#234978] text-white text-xs font-bold shadow-xs transition cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>{isEl ? 'Κλώνος στη Βιβλιοθήκη μου' : 'Clone to My Library'}</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>

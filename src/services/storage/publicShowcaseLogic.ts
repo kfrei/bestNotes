@@ -11,10 +11,16 @@ export const PUBLIC_SHOWCASE_META_DOC_ID = 'config';
 export const PUBLIC_SHOWCASE_NOTEBOOKS_COLLECTION = 'public_showcase_notebooks';
 
 export const SHOWCASE_ID_PREFIX = 'showcase-';
-export const DEFAULT_SHOWCASE_FOLDER_NAME = 'Σημειώσεις';
+export const DEFAULT_SHOWCASE_FOLDER_NAME = 'Ιδέες';
 export const DEFAULT_SHOWCASE_FOLDER_COLOR = '#475569';
 export const DEFAULT_SHOWCASE_FOLDER_ICON = 'clipboard';
 export const PUBLIC_SHOWCASE_META_CACHE_KEY = 'bestnotes_public_showcase_meta_v1';
+
+export function resolveDisplayShowcaseFolderName(raw?: string | null): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed || trimmed === 'Σημειώσεις') return DEFAULT_SHOWCASE_FOLDER_NAME;
+  return trimmed;
+}
 
 export function loadCachedPublicShowcaseMeta(): PublicShowcaseMeta | null {
   try {
@@ -25,10 +31,9 @@ export function loadCachedPublicShowcaseMeta(): PublicShowcaseMeta | null {
     if (!parsed || typeof parsed !== 'object') return null;
     return {
       id: 'config',
-      folderName:
-        typeof parsed.folderName === 'string' && parsed.folderName.trim()
-          ? parsed.folderName.trim()
-          : DEFAULT_SHOWCASE_FOLDER_NAME,
+      folderName: resolveDisplayShowcaseFolderName(
+        typeof parsed.folderName === 'string' ? parsed.folderName : ''
+      ),
       folderColor:
         typeof parsed.folderColor === 'string' && parsed.folderColor.trim()
           ? parsed.folderColor.trim()

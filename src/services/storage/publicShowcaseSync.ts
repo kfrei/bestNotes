@@ -18,6 +18,7 @@ import {
   DEFAULT_SHOWCASE_FOLDER_NAME,
   DEFAULT_SHOWCASE_FOLDER_COLOR,
   DEFAULT_SHOWCASE_FOLDER_ICON,
+  resolveDisplayShowcaseFolderName,
   type PublicShowcaseMeta,
   type RawShowcaseFirestoreDoc,
 } from './publicShowcaseLogic';
@@ -317,10 +318,9 @@ export function subscribePublicShowcaseMeta(
         onMeta(
           {
             id: 'config',
-            folderName:
-              typeof d.folderName === 'string' && d.folderName.trim().length > 0
-                ? d.folderName.trim()
-                : DEFAULT_SHOWCASE_FOLDER_NAME,
+            folderName: resolveDisplayShowcaseFolderName(
+              typeof d.folderName === 'string' ? d.folderName : ''
+            ),
             folderColor:
               typeof d.folderColor === 'string' && d.folderColor.trim().length > 0
                 ? d.folderColor.trim()
