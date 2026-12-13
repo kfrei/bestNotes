@@ -7,6 +7,7 @@ import {
   type WorksheetBlockObject,
   type YouTubeVideoWorksheetBlock,
 } from '../types';
+import { resolveWorksheetFontStyle } from './WorksheetTypographyPopover';
 
 export interface StudentTableLiveValues {
   /** Key: `${rowId}:${colIdx}` -> user typed string */
@@ -55,8 +56,13 @@ export const DataTableBlockView: React.FC<DataTableBlockViewProps> = ({
     return exp.toLowerCase() === usr.toLowerCase();
   };
 
+  const titleStyle: React.CSSProperties = {
+    ...resolveWorksheetFontStyle(block.fontFamily, block.isBold !== false),
+    color: block.titleColor || '#1b2a4a',
+  };
+
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" style={resolveWorksheetFontStyle(block.fontFamily, false)}>
       {/* Teacher Edit Controls OR Student Header */}
       {!isStudentMode ? (
         <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
@@ -66,7 +72,8 @@ export const DataTableBlockView: React.FC<DataTableBlockViewProps> = ({
               value={block.title}
               onChange={(e) => onUpdateBlock({ ...block, title: e.target.value }, false)}
               placeholder={isEl ? 'Τίτλος' : 'Title'}
-              className="w-full pl-2 pr-5 py-0.5 rounded-md bg-[#fdfbf7]/85 border border-[#cfc8ba] text-xs font-bold text-[#1b2a4a] placeholder:text-[#5c768d]/75 focus:outline-none focus:border-[#234978] hover:border-[#4a6278]/70 transition-colors"
+              style={titleStyle}
+              className="w-full pl-2 pr-5 py-0.5 rounded-md bg-[#fdfbf7]/85 border border-[#cfc8ba] text-xs placeholder:text-[#5c768d]/75 focus:outline-none focus:border-[#234978] hover:border-[#4a6278]/70 transition-colors"
             />
             <Pencil className="w-2.5 h-2.5 text-[#5c768d] absolute right-1.5 top-1/2 -translate-y-1/2 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
           </div>
@@ -116,7 +123,9 @@ export const DataTableBlockView: React.FC<DataTableBlockViewProps> = ({
         </div>
       ) : (
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-bold text-[#1b2a4a]">{block.title}</span>
+          <span style={titleStyle} className="text-xs">
+            {block.title}
+          </span>
           {block.allowStudentAddRow && (
             <button
               type="button"
@@ -648,8 +657,13 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
       ? sortedPts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${sx(p.px).toFixed(1)} ${sy(p.py).toFixed(1)}`).join(' ')
       : '';
 
+  const titleStyle: React.CSSProperties = {
+    ...resolveWorksheetFontStyle(block.fontFamily, block.isBold !== false),
+    color: block.titleColor || '#1b2a4a',
+  };
+
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" style={resolveWorksheetFontStyle(block.fontFamily, false)}>
       {!isStudentMode ? (
         <div className="space-y-1.5 text-[11px]">
           {/* Row 1: Link to Table + Mode */}
@@ -789,7 +803,9 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
         </div>
       ) : (
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-bold text-[#1b2a4a]">{block.title}</span>
+          <span style={titleStyle} className="text-xs">
+            {block.title}
+          </span>
           {linkedTable && (
             <span className="text-[10px] font-semibold text-[#5c768d]">
               {block.graphMode === 'auto-plot'

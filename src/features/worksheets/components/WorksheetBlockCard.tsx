@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Copy, GripHorizontal, Heart, Lock, Pencil, Plus, RotateCcw, Sparkles, Trash2, Unlock } from 'lucide-react';
+import { Check, Columns2, Copy, GripHorizontal, Heart, Lock, Pencil, Plus, RotateCcw, Rows3, Sparkles, Trash2, Unlock } from 'lucide-react';
 import {
   parseClozeTemplate,
   type ClozeDragWorksheetBlock,
@@ -21,6 +21,10 @@ import {
   playWorksheetPerfectFanfare,
   playWorksheetWrongTone,
 } from '../worksheetAudioFeedback';
+import {
+  WorksheetTypographyPopover,
+  resolveWorksheetFontStyle,
+} from './WorksheetTypographyPopover';
 
 export interface WorksheetBlockCardProps {
   block: WorksheetBlockObject;
@@ -56,6 +60,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
   const isEl = locale === 'el';
   const [copiedFlash, setCopiedFlash] = useState(false);
   const [favFlash, setFavFlash] = useState(false);
+  const [showStylePopover, setShowStylePopover] = useState(false);
   const [liveBox, setLiveBox] = useState<{
     x: number;
     y: number;
@@ -98,6 +103,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
     setChecked(false);
     setScoreSummary(null);
     setAnimFeedback('none');
+    if (isStudentMode) setShowStylePopover(false);
   }, [isStudentMode]);
 
   // Pointer drag / resize in logical page coordinates
@@ -755,139 +761,180 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
   };
 
   // --- MULTIPLE CHOICE RENDERER ---
-  const renderMultipleChoice = (b: MultipleChoiceWorksheetBlock) => (
-    <div className="space-y-2">
-      {!isStudentMode ? (
-        <div className="group/ed relative">
-          <input
-            type="text"
-            value={b.prompt}
-            onChange={(e) => onUpdateBlock({ ...b, prompt: e.target.value }, false)}
-            className="w-full pl-2 pr-6 py-1 rounded-md bg-[#fdfbf7]/80 border border-[#cfc8ba] text-xs font-bold text-[#1b2a4a] hover:border-[#4a6278]/70 focus:outline-none focus:border-[#234978] transition-colors"
-          />
-          <Pencil className="w-3 h-3 text-[#5c768d] absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
-        </div>
-      ) : (
-        <div className="text-[13px] font-bold text-[#1b2a4a]">{b.prompt}</div>
-      )}
+  const renderMultipleChoice = (b: MultipleChoiceWorksheetBlock) => {
+    const isStack = b.layout === 'stack';
+    const titleBold = b.isBold !== false;
+    const promptStyle: React.CSSProperties = {
+      ...resolveWorksheetFontStyle(b.fontFamily, titleBold),
+      color: b.titleColor || '#1b2a4a',
+    };
+    const answerFontStyle = resolveWorksheetFontStyle(b.fontFamily, false);
+    const isHandFont = b.fontFamily && b.fontFamily !== 'sans' && b.fontFamily !== 'neohellenic';
+    return (
+      <div className="space-y-2">
+        {!isStudentMode ? (
+          <div className="group/ed relative">
+            <input
+              type="text"
+              value={b.prompt}
+              onChange={(e) => onUpdateBlock({ ...b, prompt: e.target.value }, false)}
+              style={promptStyle}
+              className={`w-full pl-2 pr-6 py-1 rounded-md bg-[#fdfbf7]/80 border border-[#cfc8ba] ${
+                isHandFont ? 'text-[15px]' : 'text-xs'
+              } hover:border-[#4a6278]/70 focus:outline-none focus:border-[#234978] transition-colors`}
+            />
+            <Pencil className="w-3 h-3 text-[#5c768d] absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
+          </div>
+        ) : (
+          <div
+            style={promptStyle}
+            className={`${isHandFont ? 'text-[16px]' : 'text-[13px]'} whitespace-normal break-words`}
+          >
+            {b.prompt}
+          </div>
+        )}
 
-      <div className="grid grid-cols-2 gap-1.5 text-xs">
-        {b.options.map((opt) => {
-          const isCorrect = opt.id === b.correctOptionId;
-          const isSel = selectedMcId === opt.id;
-          let cls = 'bg-[#fdfbf7]/68 border-[#cfc8ba] text-[#1b2a4a] hover:bg-white/90';
-          if (!isStudentMode && isCorrect) {
-            cls = 'bg-[#e8f5ee]/90 border-[#236b47] text-[#236b47]';
-          } else if (isStudentMode && checked && isSel && isCorrect) {
-            cls = 'bg-[#e8f5ee]/95 border-[#236b47] text-[#236b47]';
-          } else if (isStudentMode && checked && isSel && !isCorrect) {
-            cls = 'bg-[#f8ecee]/95 border-[#7f1d2d] text-[#7f1d2d]';
-          } else if (isStudentMode && isSel) {
-            cls = 'bg-[#1b2a4a] border-[#1b2a4a] text-white';
-          }
+        <div className={`grid ${isStack ? 'grid-cols-1' : 'grid-cols-2'} gap-1.5 text-xs`}>
+          {b.options.map((opt) => {
+            const isCorrect = opt.id === b.correctOptionId;
+            const isSel = selectedMcId === opt.id;
+            let cls = 'bg-[#fdfbf7]/68 border-[#cfc8ba] text-[#1b2a4a] hover:bg-white/90';
+            if (!isStudentMode && isCorrect) {
+              cls = 'bg-[#e8f5ee]/90 border-[#236b47] text-[#236b47]';
+            } else if (isStudentMode && checked && isSel && isCorrect) {
+              cls = 'bg-[#e8f5ee]/95 border-[#236b47] text-[#236b47]';
+            } else if (isStudentMode && checked && isSel && !isCorrect) {
+              cls = 'bg-[#f8ecee]/95 border-[#7f1d2d] text-[#7f1d2d]';
+            } else if (isStudentMode && isSel) {
+              cls = 'bg-[#1b2a4a] border-[#1b2a4a] text-white';
+            }
 
-          if (!isStudentMode) {
+            if (!isStudentMode) {
+              return (
+                <div key={opt.id} className={`group/ed flex items-center gap-1.5 px-2 py-1 rounded-lg border transition-colors ${cls}`}>
+                  <button
+                    type="button"
+                    onClick={() => onUpdateBlock({ ...b, correctOptionId: opt.id }, true)}
+                    className={`w-4 h-4 rounded-[4px] flex items-center justify-center border shrink-0 cursor-pointer ${
+                      isCorrect ? 'bg-[#236b47] border-[#236b47] text-white' : 'border-[#b9c4ce] bg-white'
+                    }`}
+                    title={isEl ? 'Ορισμός ως σωστή απάντηση' : 'Mark as correct answer'}
+                  >
+                    {isCorrect && <Check className="w-3 h-3" />}
+                  </button>
+                  <input
+                    type="text"
+                    value={opt.text}
+                    onChange={(e) =>
+                      onUpdateBlock(
+                        {
+                          ...b,
+                          options: b.options.map((o) => (o.id === opt.id ? { ...o, text: e.target.value } : o)),
+                        },
+                        false
+                      )
+                    }
+                    style={answerFontStyle}
+                    className={`flex-1 min-w-0 bg-transparent ${
+                      isHandFont ? 'text-[14.5px]' : 'text-xs'
+                    } text-[#1b2a4a] focus:outline-none`}
+                  />
+                  <Pencil className="w-2.5 h-2.5 text-[#5c768d] shrink-0 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
+                </div>
+              );
+            }
+
             return (
-              <div key={opt.id} className={`group/ed flex items-center gap-1 px-2 py-1 rounded-lg border transition-colors ${cls}`}>
-                <button
-                  type="button"
-                  onClick={() => onUpdateBlock({ ...b, correctOptionId: opt.id }, true)}
-                  className={`w-4 h-4 rounded-[4px] flex items-center justify-center border shrink-0 cursor-pointer ${
-                    isCorrect ? 'bg-[#236b47] border-[#236b47] text-white' : 'border-[#b9c4ce] bg-white'
-                  }`}
-                  title={isEl ? 'Ορισμός ως σωστή απάντηση' : 'Mark as correct answer'}
-                >
-                  {isCorrect && <Check className="w-3 h-3" />}
-                </button>
-                <input
-                  type="text"
-                  value={opt.text}
-                  onChange={(e) =>
-                    onUpdateBlock(
-                      {
-                        ...b,
-                        options: b.options.map((o) => (o.id === opt.id ? { ...o, text: e.target.value } : o)),
-                      },
-                      false
-                    )
-                  }
-                  className="flex-1 min-w-0 bg-transparent text-xs font-semibold focus:outline-none"
-                />
-                <Pencil className="w-2.5 h-2.5 text-[#5c768d] shrink-0 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
-              </div>
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  setSelectedMcId(opt.id);
+                  setChecked(false);
+                }}
+                style={answerFontStyle}
+                className={`px-2.5 py-1.5 rounded-lg border ${
+                  isHandFont ? 'text-[14.5px]' : 'text-xs'
+                } text-left whitespace-normal break-words transition cursor-pointer ${cls}`}
+              >
+                {opt.text}
+              </button>
             );
-          }
-
-          return (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => {
-                setSelectedMcId(opt.id);
-                setChecked(false);
-              }}
-              className={`px-2.5 py-1.5 rounded-lg border font-semibold text-left transition cursor-pointer ${cls}`}
-            >
-              {opt.text}
-            </button>
-          );
-        })}
+          })}
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   // --- TRUE / FALSE RENDERER ---
-  const renderTrueFalse = (b: TrueFalseWorksheetBlock) => (
-    <div className="space-y-2">
-      {!isStudentMode ? (
-        <div className="group/ed relative">
-          <input
-            type="text"
-            value={b.statement}
-            onChange={(e) => onUpdateBlock({ ...b, statement: e.target.value }, false)}
-            className="w-full pl-2 pr-6 py-1 rounded-md bg-[#fdfbf7]/80 border border-[#cfc8ba] text-xs font-bold text-[#1b2a4a] hover:border-[#4a6278]/70 focus:outline-none focus:border-[#234978] transition-colors"
-          />
-          <Pencil className="w-3 h-3 text-[#5c768d] absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
-        </div>
-      ) : (
-        <div className="text-[13px] font-bold text-[#1b2a4a]">{b.statement}</div>
-      )}
+  const renderTrueFalse = (b: TrueFalseWorksheetBlock) => {
+    const titleBold = b.isBold !== false;
+    const stmtStyle: React.CSSProperties = {
+      ...resolveWorksheetFontStyle(b.fontFamily, titleBold),
+      color: b.titleColor || '#1b2a4a',
+    };
+    const isHandFont = b.fontFamily && b.fontFamily !== 'sans' && b.fontFamily !== 'neohellenic';
+    return (
+      <div className="space-y-2">
+        {!isStudentMode ? (
+          <div className="group/ed relative">
+            <input
+              type="text"
+              value={b.statement}
+              onChange={(e) => onUpdateBlock({ ...b, statement: e.target.value }, false)}
+              style={stmtStyle}
+              className={`w-full pl-2 pr-6 py-1 rounded-md bg-[#fdfbf7]/80 border border-[#cfc8ba] ${
+                isHandFont ? 'text-[15px]' : 'text-xs'
+              } hover:border-[#4a6278]/70 focus:outline-none focus:border-[#234978] transition-colors`}
+            />
+            <Pencil className="w-3 h-3 text-[#5c768d] absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
+          </div>
+        ) : (
+          <div
+            style={stmtStyle}
+            className={`${isHandFont ? 'text-[16px]' : 'text-[13px]'} whitespace-normal break-words`}
+          >
+            {b.statement}
+          </div>
+        )}
 
-      <div className="grid grid-cols-2 gap-2 text-xs">
-        {[true, false].map((val) => {
-          const isCorrect = val === b.correctAnswer;
-          const isSel = selectedTf === val;
-          let cls = 'bg-[#fdfbf7]/68 border-[#cfc8ba] text-[#1b2a4a] hover:bg-white/90';
-          if (!isStudentMode && isCorrect) {
-            cls = 'bg-[#e8f5ee]/90 border-[#236b47] text-[#236b47]';
-          } else if (isStudentMode && checked && isSel && isCorrect) {
-            cls = 'bg-[#e8f5ee]/95 border-[#236b47] text-[#236b47]';
-          } else if (isStudentMode && checked && isSel && !isCorrect) {
-            cls = 'bg-[#f8ecee]/95 border-[#7f1d2d] text-[#7f1d2d]';
-          } else if (isStudentMode && isSel) {
-            cls = 'bg-[#1b2a4a] border-[#1b2a4a] text-white';
-          }
-          return (
-            <button
-              key={String(val)}
-              type="button"
-              onClick={() => {
-                if (!isStudentMode) {
-                  onUpdateBlock({ ...b, correctAnswer: val }, true);
-                } else {
-                  setSelectedTf(val);
-                  setChecked(false);
-                }
-              }}
-              className={`py-1.5 px-3 rounded-lg border font-bold transition cursor-pointer ${cls}`}
-            >
-              {val ? (isEl ? '✓ Σωστό' : '✓ True') : isEl ? '✕ Λάθος' : '✕ False'}
-            </button>
-          );
-        })}
+        <div className="grid grid-cols-2 gap-2 text-xs">
+          {[true, false].map((val) => {
+            const isCorrect = val === b.correctAnswer;
+            const isSel = selectedTf === val;
+            let cls = 'bg-[#fdfbf7]/68 border-[#cfc8ba] text-[#1b2a4a] hover:bg-white/90';
+            if (!isStudentMode && isCorrect) {
+              cls = 'bg-[#e8f5ee]/90 border-[#236b47] text-[#236b47]';
+            } else if (isStudentMode && checked && isSel && isCorrect) {
+              cls = 'bg-[#e8f5ee]/95 border-[#236b47] text-[#236b47]';
+            } else if (isStudentMode && checked && isSel && !isCorrect) {
+              cls = 'bg-[#f8ecee]/95 border-[#7f1d2d] text-[#7f1d2d]';
+            } else if (isStudentMode && isSel) {
+              cls = 'bg-[#1b2a4a] border-[#1b2a4a] text-white';
+            }
+            return (
+              <button
+                key={String(val)}
+                type="button"
+                onClick={() => {
+                  if (!isStudentMode) {
+                    onUpdateBlock({ ...b, correctAnswer: val }, true);
+                  } else {
+                    setSelectedTf(val);
+                    setChecked(false);
+                  }
+                }}
+                style={resolveWorksheetFontStyle(b.fontFamily, false)}
+                className={`py-1.5 px-3 rounded-lg border font-bold transition cursor-pointer ${cls}`}
+              >
+                {val ? (isEl ? '✓ Σωστό' : '✓ True') : isEl ? '✕ Λάθος' : '✕ False'}
+              </button>
+            );
+          })}
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   // --- CLOZE DRAG & DROP RENDERER ---
   const renderClozeDrag = (b: ClozeDragWorksheetBlock) => {
@@ -938,9 +985,17 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
     }
 
     const usedWords = new Set(Object.values(clozeAnswers).filter(Boolean));
+    const clozeTextStyle: React.CSSProperties = {
+      ...resolveWorksheetFontStyle(b.fontFamily, b.isBold === true),
+      color: b.titleColor || '#1b2a4a',
+    };
+    const isHandFont = b.fontFamily && b.fontFamily !== 'sans' && b.fontFamily !== 'neohellenic';
     return (
       <div className="space-y-2.5">
-        <div className="text-[13px] leading-8 font-medium text-[#1b2a4a]">
+        <div
+          style={clozeTextStyle}
+          className={`${isHandFont ? 'text-[16px]' : 'text-[13px]'} leading-8`}
+        >
           {clozeData?.tokens.map((tok, i) => {
             if (tok.type === 'text') return <React.Fragment key={i}>{tok.text}</React.Fragment>;
             const val = clozeAnswers[tok.index] || '';
@@ -1088,7 +1143,44 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
         </div>
 
         {!isStudentMode && (
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="relative flex items-center gap-1 shrink-0">
+            {block.kind === 'multiple-choice' && (
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateBlock(
+                    { ...block, layout: block.layout === 'stack' ? 'grid' : 'stack' },
+                    true
+                  )
+                }
+                className="p-1 rounded-lg bg-[#fdfbf7]/80 hover:bg-white border border-[#cfc8ba] text-[#5c768d] hover:text-[#1b2a4a] transition cursor-pointer"
+                title={
+                  block.layout === 'stack'
+                    ? isEl ? 'Διάταξη 2×2 (δίπλα-δίπλα)' : 'Switch to 2×2 grid layout'
+                    : isEl ? 'Διάταξη 1 στήλης (η μία κάτω από την άλλη)' : 'Switch to 1-column stacked layout'
+                }
+              >
+                {block.layout === 'stack' ? (
+                  <Columns2 className="w-3.5 h-3.5" />
+                ) : (
+                  <Rows3 className="w-3.5 h-3.5" />
+                )}
+              </button>
+            )}
+            {block.kind !== 'youtube-video' && (
+              <button
+                type="button"
+                onClick={() => setShowStylePopover((v) => !v)}
+                className={`px-1.5 h-[24px] rounded-lg border text-[11px] font-bold transition cursor-pointer ${
+                  showStylePopover
+                    ? 'bg-[#1b2a4a] border-[#1b2a4a] text-white'
+                    : 'bg-[#fdfbf7]/80 hover:bg-white border-[#cfc8ba] text-[#4a6278] hover:text-[#1b2a4a]'
+                }`}
+                title={isEl ? 'Γραμματοσειρά, Bold & Χρώμα Τίτλου' : 'Font, Bold & Title Color'}
+              >
+                Aa
+              </button>
+            )}
             {onFavoriteBlock && (
               <button
                 type="button"
@@ -1137,6 +1229,16 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
+            {showStylePopover && (
+              <WorksheetTypographyPopover
+                locale={locale}
+                fontFamily={block.fontFamily}
+                isBold={block.isBold}
+                titleColor={block.titleColor}
+                onChange={(patch) => onUpdateBlock({ ...block, ...patch }, true)}
+                onClose={() => setShowStylePopover(false)}
+              />
+            )}
           </div>
         )}
       </div>

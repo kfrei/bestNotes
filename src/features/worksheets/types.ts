@@ -55,6 +55,14 @@ export interface WorksheetTableRow {
   locked?: boolean;
 }
 
+export type WorksheetFontKey =
+  | 'sans'
+  | 'marker'
+  | 'niki'
+  | 'akrivi'
+  | 'calligraphic'
+  | 'neohellenic';
+
 export interface WorksheetBlockBase {
   id: string;
   version: 1;
@@ -65,6 +73,12 @@ export interface WorksheetBlockBase {
   height: number;
   /** Optional proportional visual scale (0.65–1.85) controlled via diagonal corner resize */
   scale?: number;
+  /** Optional typography applied across the block */
+  fontFamily?: WorksheetFontKey;
+  /** Bold weight toggle (defaults to true for headings/prompts) */
+  isBold?: boolean;
+  /** Color applied ONLY to the title / question prompt (answers remain dark/black) */
+  titleColor?: string;
   title: string;
   points: number;
   locale: 'el' | 'en';
@@ -105,6 +119,8 @@ export interface MultipleChoiceWorksheetBlock extends WorksheetBlockBase {
   prompt: string;
   options: MultipleChoiceOption[];
   correctOptionId: string;
+  /** 'grid' = 2 columns (2x2), 'stack' = 1 column (one below another for long answers) */
+  layout?: 'grid' | 'stack';
 }
 
 export interface TrueFalseWorksheetBlock extends WorksheetBlockBase {
