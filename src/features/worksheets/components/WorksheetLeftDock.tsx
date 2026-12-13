@@ -2,13 +2,17 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Bookmark,
+  Check,
   CheckSquare,
   ClipboardList,
   ClipboardPaste,
+  Copy,
+  ExternalLink,
   GripVertical,
   Heart,
   LineChart,
   ListChecks,
+  Loader2,
   Puzzle,
   Share2,
   Sparkles,
@@ -38,6 +42,11 @@ import {
 } from '../types';
 import { isWorksheetSoundMuted, setWorksheetSoundMuted } from '../worksheetAudioFeedback';
 import { buildHookeDemoWorksheetPages } from '../hookeDemoWorksheetBuilder';
+import {
+  buildLivePdfShareUrl,
+  publishNotebookToLivePdfCloud,
+} from '../../livePdf/livePdfCloudService';
+import { copyShareUrlToClipboard } from '../../share/deepLinkSharing';
 import {
   cloneWorksheetBlockForInsert,
   deriveWorksheetBlockLabel,
@@ -79,6 +88,11 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
 
   const [studentPreview, setStudentPreview] = useState<boolean>(() => getWorksheetStudentPreviewMode());
   const [muted, setMuted] = useState<boolean>(() => isWorksheetSoundMuted());
+  const [isPublishingLive, setIsPublishingLive] = useState(false);
+  const [publishedUrl, setPublishedUrl] = useState<string>(() =>
+    ctx.activeNotebook?.livePdfSlug ? buildLivePdfShareUrl(ctx.activeNotebook) : ''
+  );
+  const [copiedLinkFlash, setCopiedLinkFlash] = useState(false);
   const [favorites, setFavorites] = useState<FavoriteWorksheetBlockItem[]>(() =>
     loadFavoriteWorksheetBlocks()
   );
@@ -183,6 +197,56 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
   const handleTogglePreview = (nextStudent: boolean) => {
     setStudentPreview(nextStudent);
     setWorksheetStudentPreviewMode(nextStudent);
+  };
+
+  const handlePublishWorksheetLivePdf = async () => {
+    const nb = ctx.activeNotebook;
+    if (!nb) return;
+    if (!ctx.currentUser?.uid) {
+      showToast?.(
+        isEl
+          ? '🔐 Συνδέσου πρώτα στον λογαριασμό σου για να δημιουργήσεις link διανομής Live PDF.'
+          : '🔐 Please sign in first to publish a Live PDF student link.'
+      );
+      return;
+    }
+    setIsPublishingLive(true);
+    try {
+      const res = await publishNotebookToLivePdfCloud({
+        ownerUid: ctx.currentUser.uid,
+        notebook: nb,
+        deviceId: ctx.deviceIdRef?.current || 'ws-dock',
+      });
+      setPublishedUrl(res.shareUrl);
+      ctx.setNotebooks?.((prev: any[]) =>
+        prev.map((item) =>
+          item.id === nb.id
+            ? {
+                ...item,
+                livePdfId: res.livePdfId,
+                livePdfSlug: res.livePdfSlug,
+                livePdfPublishedAt: res.livePdfPublishedAt,
+              }
+            : item
+        )
+      );
+      await copyShareUrlToClipboard(res.shareUrl);
+      setCopiedLinkFlash(true);
+      window.setTimeout(() => setCopiedLinkFlash(false), 2000);
+      showToast?.(
+        isEl
+          ? `🔗 Το link Μαθητή δημοσιεύτηκε & αντιγράφηκε: ${res.shareUrl}`
+          : `🔗 Student Live PDF link published & copied: ${res.shareUrl}`
+      );
+    } catch {
+      showToast?.(
+        isEl
+          ? '⚠️ Αδυναμία δημοσίευσης Live PDF αυτή τη στιγμή. Δοκίμασε ξανά.'
+          : '⚠️ Could not publish Live PDF right now. Please try again.'
+      );
+    } finally {
+      setIsPublishingLive(false);
+    }
   };
 
   const handleLoadHookeDemo = () => {
@@ -652,19 +716,54 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
 
         <button
           type="button"
-          onClick={() => {
-            showToast?.(
-              isEl
-                ? '📤 Μοιράσου το σημειωματάριο ως Live PDF — οι μαθητές βλέπουν αυτόματα τα διαδραστικά blocks!'
-                : '📤 Share the notebook as Live PDF — students automatically see the interactive blocks!'
-            );
-          }}
-          className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-[#4a6278] hover:bg-[#3b5064] text-white text-[11px] font-bold transition cursor-pointer shadow-xs"
+          disabled={isPublishingLive}
+          onClick={() => void handlePublishWorksheetLivePdf()}
+          className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-[#4a6278] hover:bg-[#3b5064] disabled:opacity-60 text-white text-[11px] font-bold transition cursor-pointer shadow-xs"
         >
-          <Share2 className="w-3.5 h-3.5" />
-          <span className="truncate">{isEl ? 'Διανομή (Live PDF)' : 'Share (Live PDF)'}</span>
+          {isPublishingLive ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+          ) : (
+            <Share2 className="w-3.5 h-3.5 shrink-0" />
+          )}
+          <span className="truncate">
+            {isPublishingLive
+              ? isEl ? 'Δημοσίευση...' : 'Publishing...'
+              : isEl ? 'Διανομή (Live PDF)' : 'Share (Live PDF)'}
+          </span>
         </button>
         </div>
+
+        {/* Published Student Link Box (Copy or Open in new tab) */}
+        {publishedUrl && (
+          <div className="flex items-center gap-1 px-1.5 py-1 rounded-lg bg-[#fdfbf7]/90 border border-[#b9c4ce] text-[10px]">
+            <span className="flex-1 min-w-0 truncate font-mono text-[#1b2a4a]" title={publishedUrl}>
+              {publishedUrl.replace(/^https?:\/\//, '')}
+            </span>
+            <button
+              type="button"
+              onClick={async () => {
+                await copyShareUrlToClipboard(publishedUrl);
+                setCopiedLinkFlash(true);
+                window.setTimeout(() => setCopiedLinkFlash(false), 1800);
+              }}
+              className={`p-1 rounded transition cursor-pointer shrink-0 ${
+                copiedLinkFlash ? 'text-[#236b47] bg-[#e8f5ee]' : 'text-[#4a6278] hover:bg-white hover:text-[#1b2a4a]'
+              }`}
+              title={isEl ? 'Αντιγραφή συνδέσμου' : 'Copy link'}
+            >
+              {copiedLinkFlash ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+            </button>
+            <a
+              href={publishedUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="p-1 rounded text-[#4a6278] hover:bg-white hover:text-[#1b2a4a] transition shrink-0"
+              title={isEl ? 'Άνοιγμα σε νέα καρτέλα (όψη Μαθητή)' : 'Open in new tab (Student view)'}
+            >
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
+        )}
       </div>
     </aside>,
     document.body

@@ -59,6 +59,8 @@ export function hasInteractiveSimulationsInNotebook(nb: Notebook | null | undefi
     if ((p.forceSims?.length || 0) > 0) return true;
     if ((p.atomSims?.length || 0) > 0) return true;
     if ((p.heatSims?.length || 0) > 0) return true;
+    if ((p.worksheetBlocks?.length || 0) > 0) return true;
+    if ((p.aiAnimations?.length || 0) > 0) return true;
     if (
       (p.strokes || []).some(
         (s) =>
