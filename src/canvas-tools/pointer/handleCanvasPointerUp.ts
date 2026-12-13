@@ -6,6 +6,10 @@ import { sliceShapeWithPath } from "../../utils/shapeSliceOps";
 import { splitWiresAndSyncPageSims, toggleSwitchStrokeGroup } from "../../simulations";
 import { syncSpringSimsAfterMassTransform } from "../../simulations/modules/springs/springSupportGeometry";
 import { trackFeatureUse } from "../../utils/featureUsageTracker";
+import {
+  detectCrossPageDropTarget,
+  transferCanvasObjectsAcrossPages,
+} from "../selection/crossPageTransfer";
 import type { NotePage, Notebook } from "../../types/note";
 
 export interface createCanvasPointerUpHandlerCtx {
@@ -939,6 +943,46 @@ export function createCanvasPointerUpHandler(ctx: createCanvasPointerUpHandlerCt
                   clientY: e.clientY,
                 };
                 focusAndPlaceCaretInTextBox(tappedTxt.id, caretIndex, caretIndex);
+              }
+            }
+          }
+        }
+        // Universal Cross-Page Drag Drop: if user dragged any image, stroke/shape, text, or group
+        // onto another page (previous or next), transfer the entire selection cleanly to that page!
+        if (finishedTf?.mode === 'move' && ctx.notebooksRef && ctx.setNotebooks) {
+          const movedDistCross = dragOrigin
+            ? Math.hypot(finishedTf.startX - dragOrigin.startX, finishedTf.startY - dragOrigin.startY)
+            : 10;
+          if (movedDistCross >= 6) {
+            const crossTarget = detectCrossPageDropTarget(e.clientX, e.clientY, activePageIndex);
+            if (crossTarget) {
+              const effImgIds =
+                selectedImageIds.length > 0
+                  ? selectedImageIds
+                  : selectedImageId
+                  ? [selectedImageId]
+                  : [];
+              const didTransfer = transferCanvasObjectsAcrossPages({
+                activeNotebookId: activeNotebookLiveRef.current.id,
+                sourcePageIdx: activePageIndex,
+                target: crossTarget,
+                strokeIds: selectedStrokeIds,
+                imageIds: effImgIds,
+                textIds: selectedLassoTextIds,
+                getStrokeBounds,
+                notebooksRef: ctx.notebooksRef,
+                setNotebooks: ctx.setNotebooks,
+                activeDrawingPageIndexRef,
+                setActivePageIndex: ctx.setActivePageIndex,
+                userEditedInSessionRef: ctx.userEditedInSessionRef,
+                setIsDirty: ctx.setIsDirty,
+                pushUndoSnapshot: ctx.pushUndoSnapshot,
+                clonePageFast: ctx.clonePageFast,
+                showToast,
+              });
+              if (didTransfer) {
+                renderStaticSceneRef.current();
+                return;
               }
             }
           }

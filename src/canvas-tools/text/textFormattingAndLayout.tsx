@@ -4,6 +4,10 @@ import { parseHexColor } from "..";
 import { convertPlainTextToMathLatex } from "../../utils/geometryAndAlgorithms";
 import { buildAtomNodesAndBondsForTerm, get3DMoleculeModel, normalizeHandwrittenCompoundFormula } from "../../utils/periodicTableData";
 import type { NotePage, Notebook } from "../../types/note";
+import {
+  detectCrossPageDropTarget,
+  transferCanvasObjectsAcrossPages,
+} from "../selection/crossPageTransfer";
 
 export interface createRenderPopStyledWordsCtx {
 
@@ -895,6 +899,30 @@ export function createFinishTextDrag(fnCtx: createFinishTextDragCtx) {
         false
       );
       return;
+    }
+    if (didMove && !resizeHandle && fnCtx.notebooksRef && fnCtx.setNotebooks) {
+      const crossTarget = detectCrossPageDropTarget(tapX, tapY, targetPageIdx);
+      if (crossTarget) {
+        transferCanvasObjectsAcrossPages({
+          activeNotebookId: activeNotebook.id,
+          sourcePageIdx: targetPageIdx,
+          target: crossTarget,
+          strokeIds: [],
+          imageIds: [],
+          textIds: [targetId],
+          getStrokeBounds: fnCtx.getStrokeBounds,
+          notebooksRef: fnCtx.notebooksRef,
+          setNotebooks: fnCtx.setNotebooks,
+          activeDrawingPageIndexRef: fnCtx.activeDrawingPageIndexRef,
+          setActivePageIndex: fnCtx.setActivePageIndex,
+          userEditedInSessionRef: fnCtx.userEditedInSessionRef,
+          setIsDirty: fnCtx.setIsDirty,
+          pushUndoSnapshot: fnCtx.pushUndoSnapshot,
+          clonePageFast: fnCtx.clonePageFast,
+          showToast: fnCtx.showToast,
+        });
+        return;
+      }
     }
     if (!didMove && !hadResizeOrDragBar) {
       const targetPageObj = activeNotebook.pages[targetPageIdx] || activePage;

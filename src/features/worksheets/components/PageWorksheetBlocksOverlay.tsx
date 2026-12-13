@@ -503,12 +503,32 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
     const targetPage = activeNotebook.pages?.[targetPageIdx];
     if (!targetPage || targetPage.id === pageObj.id) return;
 
-    const targetY = direction === 'next' ? 48 : Math.max(48, pH - Math.max(160, src.height) - 48);
-    const movedBlock: WorksheetBlockObject = {
-      ...src,
-      x: Math.round(Math.max(12, Math.min(pW - src.width - 12, landingX))),
-      y: Math.round(targetY),
-    };
+    // Move entire group or multi-selection together when dragging a grouped/selected worksheet block!
+    const groupSiblings = src.groupId
+      ? blocks.filter((b) => b.groupId === src.groupId)
+      : [src];
+    const selectedPool =
+      selectedBlockIds.length > 1 && selectedBlockIds.includes(src.id)
+        ? blocks.filter((b) => selectedBlockIds.includes(b.id) || (src.groupId && b.groupId === src.groupId))
+        : groupSiblings;
+    const movingBlocks = selectedPool.length > 0 ? selectedPool : [src];
+    const movingIds = new Set(movingBlocks.map((b) => b.id));
+
+    const minX = Math.min(...movingBlocks.map((b) => b.x));
+    const minY = Math.min(...movingBlocks.map((b) => b.y));
+    const maxY = Math.max(...movingBlocks.map((b) => b.y + Math.max(120, b.height)));
+    const groupH = Math.max(120, maxY - minY);
+
+    const anchorX = Math.round(Math.max(12, Math.min(pW - src.width - 12, landingX)));
+    const dx = anchorX - src.x;
+    const targetMinY = direction === 'next' ? 48 : Math.max(48, pH - groupH - 48);
+    const dy = targetMinY - minY;
+
+    const movedBlocks: WorksheetBlockObject[] = movingBlocks.map((b) => ({
+      ...b,
+      x: Math.round(Math.max(12, Math.min(pW - b.width - 12, b.x + dx))),
+      y: Math.round(Math.max(24, Math.min(pH - 80, b.y + dy))),
+    }));
 
     userEditedInSessionRef?.current?.add(activeNotebook.id);
     markNotebookMetaDirty?.(activeNotebook.id);
@@ -522,13 +542,13 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
                 if (p.id === pageObj.id) {
                   return {
                     ...p,
-                    worksheetBlocks: (p.worksheetBlocks || []).filter((b) => b.id !== src.id),
+                    worksheetBlocks: (p.worksheetBlocks || []).filter((b) => !movingIds.has(b.id)),
                   };
                 }
                 if (p.id === targetPage.id) {
                   return {
                     ...p,
-                    worksheetBlocks: [...(p.worksheetBlocks || []), movedBlock],
+                    worksheetBlocks: [...(p.worksheetBlocks || []), ...movedBlocks],
                   };
                 }
                 return p;
@@ -537,9 +557,14 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
           : nb
       )
     );
+    setSelectedBlockIds([]);
     scrollToPageIndex?.(targetPageIdx);
     showToast?.(
-      locale === 'el'
+      movingBlocks.length > 1
+        ? locale === 'el'
+          ? `📄 Μεταφέρθηκαν ${movingBlocks.length} αντικείμενα στη Σελίδα ${targetPageIdx + 1}.`
+          : `📄 Moved ${movingBlocks.length} blocks to Page ${targetPageIdx + 1}.`
+        : locale === 'el'
         ? `📄 Μεταφέρθηκε στη Σελίδα ${targetPageIdx + 1}.`
         : `📄 Moved to Page ${targetPageIdx + 1}.`
     );
