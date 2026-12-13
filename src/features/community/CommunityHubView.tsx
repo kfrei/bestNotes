@@ -133,47 +133,11 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
     };
   }, []);
 
-  // Combine live Public Showcase folder ("Ιδέες") + Community items
-  const items = useMemo<CommunityItem[]>(() => {
-    if (!showcaseNotebooks || showcaseNotebooks.length === 0) return storedItems;
-    const totalPages = showcaseNotebooks.reduce((acc, n) => acc + (n.pages?.length || 1), 0);
-    const totalSizeKb = showcaseNotebooks.reduce((acc, n) => acc + estimateNotebookSizeKb(n), 0);
-    const latestIso =
-      showcaseNotebooks
-        .map((n) => n.updatedAt || '')
-        .filter(Boolean)
-        .sort()
-        .reverse()[0] || new Date().toISOString();
-
-    const ideasFolderItem: CommunityItem = {
-      id: 'public-showcase-ideas-folder',
-      kind: 'folder',
-      title: showcaseFolderName || (isEl ? 'Ιδέες' : 'Ideas'),
-      description: isEl
-        ? `Επίσημος δημόσιος φάκελος ιδεών με ${showcaseNotebooks.length} έτοιμα διαδραστικά μαθήματα και προσομοιώσεις. Μπορείς να ανοίξεις και να δοκιμάσεις όποιο θέλεις χωρίς να αποθηκεύονται αλλαγές — ή να το κάνεις κλώνο στη Βιβλιοθήκη σου.`
-        : `Official public ideas folder with ${showcaseNotebooks.length} ready-made interactive lessons & simulations. Try any notebook freely (edits are not saved) or clone to your Library.`,
-      authorName: 'ExplainBoards',
-      authorSchool: isEl ? 'Δημόσια Βιβλιοθήκη' : 'Public Showcase',
-      subject: isEl ? 'Όλα τα Μαθήματα' : 'All Subjects',
-      tags: isEl
-        ? ['ιδέες', 'δημόσιο', 'φυσική', 'χημεία', 'βιολογία']
-        : ['ideas', 'public', 'physics', 'chemistry', 'biology'],
-      pageCount: totalPages,
-      noteCount: showcaseNotebooks.length,
-      folderNoteTitles: showcaseNotebooks.map((n) => n.title),
-      sizeKb: totalSizeKb,
-      createdAt: latestIso,
-      likesCount: 52,
-      downloadsCount: 140,
-      spineColor: '#475569',
-      previewLines: showcaseNotebooks.slice(0, 3).map((n) => n.title),
-      isDemoSeed: true,
-      sourceFolderName: showcaseFolderName || (isEl ? 'Ιδέες' : 'Ideas'),
-      sourceFolderNotebooks: showcaseNotebooks,
-    };
-
-    return [ideasFolderItem, ...storedItems];
-  }, [showcaseNotebooks, showcaseFolderName, storedItems, isEl]);
+  // Community shares Notes & Worksheets only (the public "Ιδέες" folder stays in Library Folders for everyone)
+  const items = useMemo<CommunityItem[]>(
+    () => storedItems.filter((it) => it.kind === 'worksheet' || it.kind === 'note'),
+    [storedItems]
+  );
   const [favorites, setFavorites] = useState<Set<string>>(() => loadCommunityFavorites());
   const [searchQuery, setSearchQuery] = useState('');
   const [kindFilter, setKindFilter] = useState<'all' | CommunityItemKind>('all');
@@ -726,7 +690,6 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
           {(
             [
               { id: 'all', label: isEl ? `Όλα (${kindCounts.all})` : `All (${kindCounts.all})` },
-              { id: 'folder', label: isEl ? `Φάκελοι (${kindCounts.folder})` : `Folders (${kindCounts.folder})` },
               {
                 id: 'worksheet',
                 label: isEl ? `Φύλλα Εργασίας (${kindCounts.worksheet})` : `Worksheets (${kindCounts.worksheet})`,
@@ -1154,81 +1117,31 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
               </button>
             </div>
 
-            {/* Choose Notebook/Worksheet OR Entire Folder */}
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-[#ece9e1]/80 border border-[#dfd8cb]">
-              <button
-                type="button"
-                onClick={() => setPublishMode('notebook')}
-                className={`py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
-                  publishMode === 'notebook'
-                    ? 'bg-[#1b2a4a] text-white shadow-2xs'
-                    : 'text-[#4a6278] hover:text-[#1b2a4a]'
-                }`}
+            {/* Choose Note or Worksheet to publish */}
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-[#4a6278]">
+                {isEl ? 'Επιλογή Σημείωσης ή Φύλλου Εργασίας' : 'Select Note or Worksheet'}
+              </label>
+              <select
+                value={selectedNotebookId}
+                onChange={(e) => {
+                  setSelectedNotebookId(e.target.value);
+                  const found = notebooks.find((n) => n.id === e.target.value);
+                  if (found) {
+                    setPubTitle(found.title);
+                    setPubTagsText((found.tags || []).join(', '));
+                  }
+                }}
+                className="w-full px-2.5 py-2 rounded-lg bg-white border border-[#cfc8ba] text-xs font-semibold text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
               >
-                {isEl ? 'Σημείωση / Φύλλο' : 'Note / Worksheet'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setPublishMode('folder')}
-                className={`py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
-                  publishMode === 'folder'
-                    ? 'bg-[#1b2a4a] text-white shadow-2xs'
-                    : 'text-[#4a6278] hover:text-[#1b2a4a]'
-                }`}
-              >
-                {isEl ? 'Ολόκληρος Φάκελος' : 'Entire Folder'}
-              </button>
+                {notebooks.map((nb) => (
+                  <option key={nb.id} value={nb.id}>
+                    {detectNotebookKind(nb) === 'worksheet' ? '📋 ' : '📄 '}
+                    {nb.title} ({nb.pages?.length || 1} {isEl ? 'σελ.' : 'pg.'})
+                  </option>
+                ))}
+              </select>
             </div>
-
-            {publishMode === 'notebook' ? (
-              <div className="space-y-1">
-                <label className="text-[11px] font-bold text-[#4a6278]">
-                  {isEl ? 'Επιλογή από τη Βιβλιοθήκη σου' : 'Pick from your Library'}
-                </label>
-                <select
-                  value={selectedNotebookId}
-                  onChange={(e) => {
-                    setSelectedNotebookId(e.target.value);
-                    const found = notebooks.find((n) => n.id === e.target.value);
-                    if (found) {
-                      setPubTitle(found.title);
-                      setPubTagsText((found.tags || []).join(', '));
-                    }
-                  }}
-                  className="w-full px-2.5 py-2 rounded-lg bg-white border border-[#cfc8ba] text-xs font-semibold text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
-                >
-                  {notebooks.map((nb) => (
-                    <option key={nb.id} value={nb.id}>
-                      {detectNotebookKind(nb) === 'worksheet' ? '📋 ' : '📄 '}
-                      {nb.title} ({nb.pages?.length || 1} {isEl ? 'σελ.' : 'pg.'})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : (
-              <div className="space-y-1">
-                <label className="text-[11px] font-bold text-[#4a6278]">
-                  {isEl ? 'Επιλογή Φακέλου' : 'Select Folder'}
-                </label>
-                <select
-                  value={selectedFolder}
-                  onChange={(e) => {
-                    setSelectedFolder(e.target.value);
-                    setPubTitle(e.target.value);
-                  }}
-                  className="w-full px-2.5 py-2 rounded-lg bg-white border border-[#cfc8ba] text-xs font-semibold text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
-                >
-                  {availableFolders.length === 0 && (
-                    <option value="">{isEl ? 'Δεν υπάρχουν φάκελοι' : 'No folders available'}</option>
-                  )}
-                  {availableFolders.map((f) => (
-                    <option key={f} value={f}>
-                      📁 {f}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
 
             <div className="space-y-1">
               <label className="text-[11px] font-bold text-[#4a6278]">
