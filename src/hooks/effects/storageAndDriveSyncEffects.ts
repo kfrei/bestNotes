@@ -8,6 +8,7 @@ import { loadGravityEngine } from "../../simulations/modules/gravity/lazyGravity
 import { trackFeatureUse } from "../../utils/featureUsageTracker";
 import type { StrokeObject } from "../../types/note";
 import { readPngDimensionsFromBlob } from "../../canvas-tools/clipboard/copySelectionToSystemClipboard";
+import { ADMIN_EMAIL } from "../../features/admin/services/userStatsService";
 
 
 export function runAppEffect_1(fnCtx: Record<string, any> & {
@@ -462,6 +463,9 @@ export function runAppEffect_12(fnCtx: Record<string, any> & {
     if (!currentUser || !hasLoadedIndexedDbRef.current || !hasCompletedInitialCloudLoadRef.current) {
       return;
     }
+    if ((currentUser.email || '').trim().toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+      return;
+    }
     const seedKey = 'bestnotes_volcano_seeded_v1';
     try {
       const status = localStorage.getItem(seedKey);
@@ -478,10 +482,12 @@ export function runAppEffect_12(fnCtx: Record<string, any> & {
 
     const existingVolcano = notebooks.find(
       (n) =>
-        n.id === VOLCANO_NOTEBOOK_ID ||
-        normalizeGreekSearchText(n.title || '').includes('ηφαιστει')
+        !isShowcaseNotebook(n) &&
+        (n.id === VOLCANO_NOTEBOOK_ID ||
+          normalizeGreekSearchText(n.title || '').includes('ηφαιστει'))
     );
     const waterCycleNb = notebooks.find((n) => {
+      if (isShowcaseNotebook(n)) return false;
       const norm = normalizeGreekSearchText(n.title || '');
       return norm.includes('κυκλ') && norm.includes('νερ');
     });
@@ -537,6 +543,7 @@ export function runAppEffect_12(fnCtx: Record<string, any> & {
         return;
       }
       const wc = curList.find((n) => {
+        if (isShowcaseNotebook(n)) return false;
         const norm = normalizeGreekSearchText(n.title || '');
         return norm.includes('κυκλ') && norm.includes('νερ');
       });
@@ -581,14 +588,11 @@ export function runAppEffect_13(fnCtx: Record<string, any> & {
     if (!currentUser || !hasLoadedIndexedDbRef.current || !hasCompletedInitialCloudLoadRef.current) {
       return;
     }
-    const hasWaterCycle = notebooks.some((n) => {
-      const norm = normalizeGreekSearchText(n.title || '');
-      return norm.includes('κυκλ') && norm.includes('νερ');
-    });
-    if (!hasWaterCycle) {
-      return;
-    }
+    const isAdminAccount =
+      (currentUser.email || '').trim().toLowerCase() === ADMIN_EMAIL.toLowerCase();
+
     const seedSpecs = [
+      { id: VOLCANO_NOTEBOOK_ID, seedKey: 'bestnotes_volcano_seeded_v1' },
       { id: PHOTOSYNTHESIS_NOTEBOOK_ID, seedKey: 'bestnotes_photosynthesis_seeded_v1' },
       { id: ACIDS_NOTEBOOK_ID, seedKey: 'bestnotes_acids_seeded_v1' },
       { id: BASES_NOTEBOOK_ID, seedKey: 'bestnotes_bases_seeded_v1' },
@@ -603,6 +607,47 @@ export function runAppEffect_13(fnCtx: Record<string, any> & {
       { id: ELECTRIC_CIRCUIT_NOTEBOOK_ID, seedKey: 'bestnotes_electric_circuit_seeded_v1' },
       { id: CONDUCTORS_CURRENT_NOTEBOOK_ID, seedKey: 'bestnotes_conductors_current_seeded_v1' },
     ];
+
+    // NEVER auto-seed legacy Admin starter notes into non-Admin accounts!
+    // Self-heal any non-Admin account that was accidentally seeded into `Ιδέες` / `Σημειώσεις` / `Γενικά`.
+    if (!isAdminAccount) {
+      const seedIdSet = new Set(seedSpecs.map((s) => s.id));
+      const polluted = notebooks.filter((n) => {
+        if (isShowcaseNotebook(n) || !seedIdSet.has(n.id)) return false;
+        const f = (n.folder || '').trim();
+        return f === 'Ιδέες' || f === 'Σημειώσεις' || f === 'Γενικά';
+      });
+      if (polluted.length > 0) {
+        const pollutedIds = new Set(polluted.map((p) => p.id));
+        seedSpecs.forEach((s) => {
+          if (pollutedIds.has(s.id)) {
+            try {
+              localStorage.setItem(s.seedKey, 'deleted');
+            } catch {
+              // ignore
+            }
+          }
+        });
+        setNotebooks((prev) => prev.filter((n) => !pollutedIds.has(n.id)));
+        void loadFirebase()
+          .then(({ db, doc, deleteDoc }) =>
+            Promise.allSettled(
+              polluted.map((nb) => deleteDoc(doc(db, 'users', currentUser.uid, 'notebooks', nb.id)))
+            )
+          )
+          .catch(() => {});
+      }
+      return;
+    }
+
+    const hasWaterCycle = notebooks.some((n) => {
+      if (isShowcaseNotebook(n)) return false;
+      const norm = normalizeGreekSearchText(n.title || '');
+      return norm.includes('κυκλ') && norm.includes('νερ');
+    });
+    if (!hasWaterCycle) {
+      return;
+    }
 
     const missingSpecs = seedSpecs.filter((spec) => {
       if (allRemotePrimaryIdsRef.current.has(spec.id)) return false;
@@ -632,6 +677,7 @@ export function runAppEffect_13(fnCtx: Record<string, any> & {
       }
       const curList = notebooksRef.current;
       const wc = curList.find((n) => {
+        if (isShowcaseNotebook(n)) return false;
         const norm = normalizeGreekSearchText(n.title || '');
         return norm.includes('κυκλ') && norm.includes('νερ');
       });
