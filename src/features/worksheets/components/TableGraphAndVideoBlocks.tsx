@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Link2, Lock, Plus, Trash2, Unlock, Video, X } from 'lucide-react';
+import { Link2, Lock, Pencil, Plus, Trash2, Unlock, Video, X } from 'lucide-react';
 import {
   extractYouTubeVideoId,
   type DataTableWorksheetBlock,
@@ -60,13 +60,16 @@ export const DataTableBlockView: React.FC<DataTableBlockViewProps> = ({
       {/* Teacher Edit Controls OR Student Header */}
       {!isStudentMode ? (
         <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-          <input
-            type="text"
-            value={block.title}
-            onChange={(e) => onUpdateBlock({ ...block, title: e.target.value }, false)}
-            placeholder={isEl ? 'Τίτλος' : 'Title'}
-            className="flex-1 min-w-[110px] px-2 py-0.5 rounded-md bg-[#fdfbf7]/85 border border-[#cfc8ba] text-xs font-bold text-[#1b2a4a] placeholder:text-[#5c768d]/75 focus:outline-none focus:border-[#234978]"
-          />
+          <div className="group/ed relative flex-1 min-w-[110px]">
+            <input
+              type="text"
+              value={block.title}
+              onChange={(e) => onUpdateBlock({ ...block, title: e.target.value }, false)}
+              placeholder={isEl ? 'Τίτλος' : 'Title'}
+              className="w-full pl-2 pr-5 py-0.5 rounded-md bg-[#fdfbf7]/85 border border-[#cfc8ba] text-xs font-bold text-[#1b2a4a] placeholder:text-[#5c768d]/75 focus:outline-none focus:border-[#234978] hover:border-[#4a6278]/70 transition-colors"
+            />
+            <Pencil className="w-2.5 h-2.5 text-[#5c768d] absolute right-1.5 top-1/2 -translate-y-1/2 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
+          </div>
           <button
             type="button"
             onClick={() => {
@@ -148,7 +151,7 @@ export const DataTableBlockView: React.FC<DataTableBlockViewProps> = ({
                   {isStudentMode ? (
                     <span>{colName}</span>
                   ) : (
-                    <div className="flex items-center justify-center gap-1">
+                    <div className="group/ed relative flex items-center justify-center gap-1">
                       <input
                         type="text"
                         value={colName}
@@ -161,8 +164,9 @@ export const DataTableBlockView: React.FC<DataTableBlockViewProps> = ({
                             false
                           )
                         }
-                        className="w-full min-w-[54px] text-center bg-transparent font-bold text-xs focus:outline-none"
+                        className="w-full min-w-[54px] text-center bg-transparent font-bold text-xs focus:outline-none hover:bg-white/40 rounded px-3 transition-colors"
                       />
+                      <Pencil className="w-2.5 h-2.5 text-[#5c768d] absolute right-0.5 top-1/2 -translate-y-1/2 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
                       {block.columns.length > 2 && (
                         <button
                           type="button"
@@ -212,32 +216,35 @@ export const DataTableBlockView: React.FC<DataTableBlockViewProps> = ({
                     >
                       {!isStudentMode ? (
                         <div className="flex items-center justify-center gap-0.5">
-                          <input
-                            type="text"
-                            value={cell.value}
-                            placeholder="—"
-                            onChange={(e) =>
-                              onUpdateBlock(
-                                {
-                                  ...block,
-                                  rows: block.rows.map((row) =>
-                                    row.id === r.id
-                                      ? {
-                                          ...row,
-                                          cells: block.columns.map((__, i) =>
-                                            i === cIdx
-                                              ? { ...(row.cells[i] || { value: '', locked: false }), value: e.target.value }
-                                              : row.cells[i] || { value: '', locked: false }
-                                          ),
-                                        }
-                                      : row
-                                  ),
-                                },
-                                false
-                              )
-                            }
-                            className="w-full min-w-[44px] text-center bg-white/80 rounded border border-[#cfc8ba] px-1 py-0.5 text-xs font-semibold text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
-                          />
+                          <div className="group/ed relative flex-1 min-w-[44px]">
+                            <input
+                              type="text"
+                              value={cell.value}
+                              placeholder="—"
+                              onChange={(e) =>
+                                onUpdateBlock(
+                                  {
+                                    ...block,
+                                    rows: block.rows.map((row) =>
+                                      row.id === r.id
+                                        ? {
+                                            ...row,
+                                            cells: block.columns.map((__, i) =>
+                                              i === cIdx
+                                                ? { ...(row.cells[i] || { value: '', locked: false }), value: e.target.value }
+                                                : row.cells[i] || { value: '', locked: false }
+                                            ),
+                                          }
+                                        : row
+                                    ),
+                                  },
+                                  false
+                                )
+                              }
+                              className="w-full text-center bg-white/80 rounded border border-[#cfc8ba] pl-1 pr-3.5 py-0.5 text-xs font-semibold text-[#1b2a4a] hover:border-[#4a6278]/70 focus:outline-none focus:border-[#234978] transition-colors"
+                            />
+                            <Pencil className="w-2.5 h-2.5 text-[#5c768d] absolute right-1 top-1/2 -translate-y-1/2 opacity-0 group-hover/ed:opacity-75 group-focus-within/ed:opacity-75 transition-opacity pointer-events-none" />
+                          </div>
                           <button
                             type="button"
                             onClick={() =>
@@ -621,7 +628,9 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
             {/* Horizontal Axis */}
             <div className="grid grid-cols-[1.2fr_0.9fr_0.95fr] gap-1">
               <label
-                className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba]"
+                className={`group/ed flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba] ${
+                  !linkedTable ? 'hover:border-[#4a6278]/70 transition-colors' : ''
+                }`}
                 title={isEl ? 'Οριζόντιος άξονας (τίτλος & μονάδα)' : 'Horizontal axis (title & unit)'}
               >
                 <span className="text-[#5c768d] font-bold select-none">→</span>
@@ -633,9 +642,12 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
                   onChange={(e) => onUpdateBlock({ ...block, xLabel: e.target.value }, false)}
                   className="w-full min-w-0 bg-transparent font-bold text-[#1b2a4a] focus:outline-none disabled:opacity-70"
                 />
+                {!linkedTable && (
+                  <Pencil className="w-2.5 h-2.5 text-[#5c768d] shrink-0 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
+                )}
               </label>
               <label
-                className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba]"
+                className="group/ed flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba] hover:border-[#4a6278]/70 transition-colors"
                 title={isEl ? 'Μέγιστη τιμή οριζόντιου άξονα' : 'Horizontal axis max value'}
               >
                 <span className="font-bold text-[#5c768d]">max</span>
@@ -649,9 +661,10 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
                   }}
                   className="w-full min-w-0 bg-transparent font-bold text-[#1b2a4a] focus:outline-none"
                 />
+                <Pencil className="w-2.5 h-2.5 text-[#5c768d] shrink-0 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
               </label>
               <label
-                className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba]"
+                className="group/ed flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba] hover:border-[#4a6278]/70 transition-colors"
                 title={isEl ? 'Προαιρετικό βήμα οριζόντιου άξονα (κενό = αυτόματο)' : 'Optional horizontal step (empty = auto)'}
               >
                 <span className="font-bold text-[#5c768d]">{isEl ? 'βήμα' : 'step'}</span>
@@ -671,13 +684,16 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
                   }}
                   className="w-full min-w-0 bg-transparent font-bold text-[#1b2a4a] placeholder:font-medium placeholder:text-[#5c768d]/60 focus:outline-none"
                 />
+                <Pencil className="w-2.5 h-2.5 text-[#5c768d] shrink-0 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
               </label>
             </div>
 
             {/* Vertical Axis */}
             <div className="grid grid-cols-[1.2fr_0.9fr_0.95fr] gap-1">
               <label
-                className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba]"
+                className={`group/ed flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba] ${
+                  !linkedTable ? 'hover:border-[#4a6278]/70 transition-colors' : ''
+                }`}
                 title={isEl ? 'Κατακόρυφος άξονας (τίτλος & μονάδα)' : 'Vertical axis (title & unit)'}
               >
                 <span className="text-[#5c768d] font-bold select-none">↑</span>
@@ -689,9 +705,12 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
                   onChange={(e) => onUpdateBlock({ ...block, yLabel: e.target.value }, false)}
                   className="w-full min-w-0 bg-transparent font-bold text-[#1b2a4a] focus:outline-none disabled:opacity-70"
                 />
+                {!linkedTable && (
+                  <Pencil className="w-2.5 h-2.5 text-[#5c768d] shrink-0 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
+                )}
               </label>
               <label
-                className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba]"
+                className="group/ed flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba] hover:border-[#4a6278]/70 transition-colors"
                 title={isEl ? 'Μέγιστη τιμή κατακόρυφου άξονα' : 'Vertical axis max value'}
               >
                 <span className="font-bold text-[#5c768d]">max</span>
@@ -705,9 +724,10 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
                   }}
                   className="w-full min-w-0 bg-transparent font-bold text-[#1b2a4a] focus:outline-none"
                 />
+                <Pencil className="w-2.5 h-2.5 text-[#5c768d] shrink-0 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
               </label>
               <label
-                className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba]"
+                className="group/ed flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba] hover:border-[#4a6278]/70 transition-colors"
                 title={isEl ? 'Προαιρετικό βήμα κατακόρυφου άξονα (κενό = αυτόματο)' : 'Optional vertical step (empty = auto)'}
               >
                 <span className="font-bold text-[#5c768d]">{isEl ? 'βήμα' : 'step'}</span>
@@ -727,6 +747,7 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
                   }}
                   className="w-full min-w-0 bg-transparent font-bold text-[#1b2a4a] placeholder:font-medium placeholder:text-[#5c768d]/60 focus:outline-none"
                 />
+                <Pencil className="w-2.5 h-2.5 text-[#5c768d] shrink-0 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
               </label>
             </div>
           </div>
