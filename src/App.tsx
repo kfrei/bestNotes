@@ -8276,6 +8276,7 @@ export default function App() {
 
           <div
             ref={workspaceRef}
+            data-editor-workspace="true"
             onClick={() => {
               if (isTvReceiverMode && !isBrowserFullscreen) {
                 const docEl = document.documentElement as any;
