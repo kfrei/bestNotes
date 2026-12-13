@@ -1499,7 +1499,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
             </span>
           )}
           {!(isStudentMode && block.kind === 'section-header') && (
-            <span className="px-1.5 py-0.5 rounded-[5px] text-[10px] font-bold bg-[#ece9e1]/88 text-[#465668] border border-[#c9c3b6] shrink-0">
+            <span className="px-1.5 py-[1px] rounded-[5px] text-[9px] font-bold bg-[#ece9e1]/88 text-[#465668] border border-[#c9c3b6] shrink-0">
               {kindTag}
             </span>
           )}
@@ -1514,13 +1514,13 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
                   value={block.title || ''}
                   onChange={(e) => onUpdateBlock({ ...block, title: e.target.value }, false)}
                   placeholder={isEl ? 'Τίτλος...' : 'Title...'}
-                  className="w-full pl-1.5 pr-4 py-0.5 rounded bg-transparent hover:bg-[#fdfbf7]/80 focus:bg-[#fdfbf7] border border-transparent hover:border-[#cfc8ba] focus:border-[#234978] text-[11.5px] font-bold text-[#1b2a4a] placeholder:font-medium placeholder:text-[#5c768d]/55 focus:outline-none transition-colors truncate"
+                  className="w-full pl-1 pr-3.5 py-0.5 rounded bg-transparent hover:bg-[#fdfbf7]/80 focus:bg-[#fdfbf7] border border-transparent hover:border-[#cfc8ba] focus:border-[#234978] text-[10.5px] font-bold text-[#1b2a4a] placeholder:font-medium placeholder:text-[#5c768d]/55 focus:outline-none transition-colors truncate"
                   title={isEl ? 'Προσαρμοσμένος τίτλος για την πλοήγηση του μαθητή' : 'Custom title shown in Student Navigation'}
                 />
                 <Pencil className="w-2.5 h-2.5 text-[#5c768d] absolute right-1 top-1/2 -translate-y-1/2 opacity-0 group-hover/ed:opacity-75 group-focus-within/ed:opacity-75 transition-opacity pointer-events-none" />
               </div>
             ) : block.title?.trim() ? (
-              <span className="text-[11.5px] font-bold text-[#1b2a4a] truncate">
+              <span className="text-[10.5px] font-bold text-[#1b2a4a] truncate">
                 {block.title.trim()}
               </span>
             ) : null
@@ -1534,7 +1534,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
         </div>
 
         {!isStudentMode && (
-          <div className="absolute -top-4 right-1.5 z-40 flex items-center gap-0.5 px-1 py-0.5 rounded-lg ipados-liquid-glass bg-[#fdfbf7]/92 backdrop-blur-md border border-[#cfc8ba]/90 shadow-[0_3px_10px_-4px_rgba(27,42,74,0.18)] shrink-0">
+          <div className="absolute -top-[24px] right-1 z-40 flex items-center gap-0.5 px-1 py-[2px] rounded-md ipados-liquid-glass bg-[#fdfbf7]/94 backdrop-blur-md border border-[#cfc8ba]/90 shadow-[0_3px_10px_-4px_rgba(27,42,74,0.16)] shrink-0">
             {block.kind === 'multiple-choice' && (
               <button
                 type="button"
@@ -1544,7 +1544,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
                     true
                   )
                 }
-                className="p-0.5 w-[20px] h-[20px] flex items-center justify-center rounded-[5px] bg-white/80 hover:bg-white border border-[#cfc8ba]/80 text-[#5c768d] hover:text-[#1b2a4a] transition cursor-pointer"
+                className="p-0.5 w-[17px] h-[17px] flex items-center justify-center rounded-[4px] bg-white/85 hover:bg-white border border-[#cfc8ba]/80 text-[#5c768d] hover:text-[#1b2a4a] transition cursor-pointer"
                 title={
                   block.layout === 'stack'
                     ? isEl ? 'Διάταξη 2×2 (δίπλα-δίπλα)' : 'Switch to 2×2 grid layout'
@@ -1552,9 +1552,9 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
                 }
               >
                 {block.layout === 'stack' ? (
-                  <Columns2 className="w-3 h-3" />
+                  <Columns2 className="w-2.5 h-2.5" />
                 ) : (
-                  <Rows3 className="w-3 h-3" />
+                  <Rows3 className="w-2.5 h-2.5" />
                 )}
               </button>
             )}
@@ -1562,10 +1562,10 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
               <button
                 type="button"
                 onClick={() => setShowStylePopover((v) => !v)}
-                className={`px-1 h-[20px] rounded-[5px] border text-[10px] font-bold transition cursor-pointer ${
+                className={`px-1 h-[17px] rounded-[4px] border text-[8.5px] font-bold leading-none transition cursor-pointer ${
                   showStylePopover
                     ? 'bg-[#1b2a4a] border-[#1b2a4a] text-white'
-                    : 'bg-white/80 hover:bg-white border-[#cfc8ba]/80 text-[#4a6278] hover:text-[#1b2a4a]'
+                    : 'bg-white/85 hover:bg-white border-[#cfc8ba]/80 text-[#4a6278] hover:text-[#1b2a4a]'
                 }`}
                 title={isEl ? 'Γραμματοσειρά, Bold & Χρώμα Τίτλου' : 'Font, Bold & Title Color'}
               >
@@ -1583,7 +1583,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
                       true
                     )
                   }
-                  className={`px-1.5 h-[20px] flex items-center justify-center rounded-[5px] border text-[9.5px] font-bold transition cursor-pointer whitespace-nowrap ${
+                  className={`px-1 h-[17px] flex items-center justify-center rounded-[4px] border text-[8.5px] font-bold leading-none transition cursor-pointer whitespace-nowrap ${
                     block.allowSelfCheck === false
                       ? 'bg-[#f3efe6] border-[#cfc8ba] text-[#5a7691] hover:bg-white'
                       : 'bg-[#eef3f8] border-[#bfd0e2] text-[#1b2a4a] hover:bg-white'
@@ -1615,14 +1615,14 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
                   setFavFlash(true);
                   window.setTimeout(() => setFavFlash(false), 1200);
                 }}
-                className={`p-0.5 w-[20px] h-[20px] flex items-center justify-center rounded-[5px] border transition cursor-pointer ${
+                className={`p-0.5 w-[17px] h-[17px] flex items-center justify-center rounded-[4px] border transition cursor-pointer ${
                   favFlash
                     ? 'bg-[#f8ecee] border-[#d49ea7] text-[#7f1d2d]'
-                    : 'bg-white/80 hover:bg-white border-[#cfc8ba]/80 text-[#5c768d] hover:text-[#7f1d2d]'
+                    : 'bg-white/85 hover:bg-white border-[#cfc8ba]/80 text-[#5c768d] hover:text-[#7f1d2d]'
                 }`}
                 title={isEl ? 'Προσθήκη στα Αγαπημένα Φύλλου' : 'Save to Worksheet Favorites'}
               >
-                <Heart className={`w-3 h-3 ${favFlash ? 'fill-current' : ''}`} />
+                <Heart className={`w-2.5 h-2.5 ${favFlash ? 'fill-current' : ''}`} />
               </button>
             )}
             {onDuplicateBlock && (
@@ -1633,10 +1633,10 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
                   setCopiedFlash(true);
                   window.setTimeout(() => setCopiedFlash(false), 1200);
                 }}
-                className={`p-0.5 w-[20px] h-[20px] flex items-center justify-center rounded-[5px] border transition cursor-pointer ${
+                className={`p-0.5 w-[17px] h-[17px] flex items-center justify-center rounded-[4px] border transition cursor-pointer ${
                   copiedFlash
                     ? 'bg-[#e8f5ee] border-[#9bcbb1] text-[#236b47]'
-                    : 'bg-white/80 hover:bg-white border-[#cfc8ba]/80 text-[#5c768d] hover:text-[#1b2a4a]'
+                    : 'bg-white/85 hover:bg-white border-[#cfc8ba]/80 text-[#5c768d] hover:text-[#1b2a4a]'
                 }`}
                 title={
                   isEl
@@ -1644,30 +1644,30 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
                     : 'Copy & Duplicate (also saved to clipboard for pasting on other pages)'
                 }
               >
-                {copiedFlash ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                {copiedFlash ? <Check className="w-2.5 h-2.5" /> : <Copy className="w-2.5 h-2.5" />}
               </button>
             )}
             {onCutBlock && (
               <button
                 type="button"
                 onClick={() => onCutBlock(block)}
-                className="p-0.5 w-[20px] h-[20px] flex items-center justify-center rounded-[5px] bg-white/80 hover:bg-white border border-[#cfc8ba]/80 text-[#5c768d] hover:text-[#1b2a4a] transition cursor-pointer"
+                className="p-0.5 w-[17px] h-[17px] flex items-center justify-center rounded-[4px] bg-white/85 hover:bg-white border border-[#cfc8ba]/80 text-[#5c768d] hover:text-[#1b2a4a] transition cursor-pointer"
                 title={
                   isEl
                     ? 'Αποκοπή (Cut) για μεταφορά με Επικόλληση σε άλλη σελίδα/τετράδιο'
                     : 'Cut block to paste on another page or notebook'
                 }
               >
-                <Scissors className="w-3 h-3" />
+                <Scissors className="w-2.5 h-2.5" />
               </button>
             )}
             <button
               type="button"
               onClick={() => onDeleteBlock(block.id)}
-              className="p-0.5 w-[20px] h-[20px] flex items-center justify-center rounded-[5px] bg-white/80 hover:bg-[#f8ecee] border border-[#cfc8ba]/80 text-[#5c768d] hover:text-[#7f1d2d] transition cursor-pointer"
+              className="p-0.5 w-[17px] h-[17px] flex items-center justify-center rounded-[4px] bg-white/85 hover:bg-[#f8ecee] border border-[#cfc8ba]/80 text-[#5c768d] hover:text-[#7f1d2d] transition cursor-pointer"
               title={isEl ? 'Διαγραφή block (1-κλικ Undo)' : 'Delete block (1-click Undo)'}
             >
-              <Trash2 className="w-3 h-3" />
+              <Trash2 className="w-2.5 h-2.5" />
             </button>
             {showStylePopover && (
               <WorksheetTypographyPopover
