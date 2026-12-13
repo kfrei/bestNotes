@@ -30,6 +30,9 @@ const LazyPageWorksheetBlocksOverlay = React.lazy(
 const LazyWorkspaceWorksheetStudentNav = React.lazy(
   () => import("../../features/worksheets/components/WorksheetStudentNavOverlay")
 );
+const LazyCommunityAdminEditPill = React.lazy(
+  () => import("../../features/community/CommunityAdminEditPill")
+);
 export interface EditorPagesWorkspaceCtx {
   activeNotebook: Notebook;
   activePage: NotePage;
@@ -1321,6 +1324,13 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                   isLivePdfMode={Boolean(isLivePdfMode)}
                   onJumpToPage={scrollToPageIndex}
                 />
+              </React.Suspense>
+            )}
+
+            {/* Admin Live Edit Sync Pill for Public Community Items */}
+            {activeNotebook.id.startsWith('community-admin-edit::') && (
+              <React.Suspense fallback={null}>
+                <LazyCommunityAdminEditPill activeNotebook={activeNotebook} />
               </React.Suspense>
             )}
 

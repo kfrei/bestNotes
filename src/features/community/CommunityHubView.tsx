@@ -11,6 +11,7 @@ import {
   Globe,
   Heart,
   Loader2,
+  Pencil,
   Plus,
   Search,
   Share2,
@@ -50,6 +51,7 @@ export interface CommunityHubViewProps {
   onClose: () => void;
   onOpenSandboxNotebook?: (nb: Notebook) => void;
   onOpenShowcaseNotebook?: (nbId: string) => void;
+  onAdminEditCommunityItem?: (item: CommunityItem, resolvedNotebook: Notebook) => void;
   onCloneNotebooksToLibrary: (clones: Notebook[], folderName?: string) => void;
   showToast?: (msg: string) => void;
 }
@@ -105,6 +107,7 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
   onClose,
   onOpenSandboxNotebook,
   onOpenShowcaseNotebook,
+  onAdminEditCommunityItem,
   onCloneNotebooksToLibrary,
   showToast,
 }) => {
@@ -363,6 +366,50 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
         },
       ],
     });
+    setPreviewItem(null);
+  };
+
+  /** Admin: open any Community item (including Hooke demo) directly in the Editor so edits auto-save globally for everyone */
+  const handleAdminEditItem = async (rawItem: CommunityItem) => {
+    if (!isAdmin || !onAdminEditCommunityItem) return;
+    const item = await resolveItemWithPayload(rawItem);
+    const nowIso = new Date().toISOString();
+    let nb: Notebook;
+    if (item.sourceNotebook) {
+      nb = JSON.parse(JSON.stringify(item.sourceNotebook));
+    } else if (item.id === 'seed-hooke-worksheet') {
+      nb = {
+        id: item.id,
+        title: item.title,
+        folder: '',
+        tags: item.tags,
+        coverColor: item.spineColor,
+        updatedAt: nowIso,
+        pages: buildHookeDemoWorksheetPages([], locale),
+      };
+    } else {
+      nb = {
+        id: item.id,
+        title: item.title,
+        folder: '',
+        tags: item.tags,
+        coverColor: item.spineColor,
+        updatedAt: nowIso,
+        pages: [
+          {
+            id: `p-${Date.now()}`,
+            title: item.title,
+            template: 'grid',
+            strokes: [],
+            images: [],
+            texts: [],
+            tapes: [],
+            layers: [{ id: 'layer-1', name: isEl ? 'Επίπεδο 1' : 'Layer 1', visible: true, locked: false, opacity: 1 }],
+          },
+        ],
+      };
+    }
+    onAdminEditCommunityItem(item, nb);
     setPreviewItem(null);
   };
 
@@ -1033,7 +1080,20 @@ export const CommunityHubView: React.FC<CommunityHubViewProps> = ({
                 <span>{isEl ? 'Αγαπημένο' : 'Favorite'}</span>
               </button>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap justify-end">
+                {isAdmin && onAdminEditCommunityItem && previewItem.kind !== 'folder' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void handleAdminEditItem(previewItem);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#236b47] hover:bg-[#1c5739] text-white text-xs font-bold shadow-xs transition cursor-pointer"
+                    title={isEl ? 'Επεξεργασία & αποθήκευση για όλους τους χρήστες (Admin)' : 'Edit & save globally for everyone (Admin)'}
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    <span>{isEl ? 'Επεξεργασία (Admin)' : 'Edit (Admin)'}</span>
+                  </button>
+                )}
                 {(onOpenSandboxNotebook || onOpenShowcaseNotebook) && (
                   <button
                     type="button"

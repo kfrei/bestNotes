@@ -30,6 +30,10 @@ import { LibraryGridView } from "./components/LibraryGridView";
 import { LibraryListView } from "./components/LibraryListView";
 import { LibraryFileGearDropdown } from "./components/LibraryFileGearDropdown";
 import { LanguageSwitcher } from "../../i18n/LanguageSwitcher";
+import {
+  buildCommunityAdminEditNotebookId,
+  registerCommunityAdminEditSession,
+} from "../community/communityAdminSync";
 
 const LazyCommunityHubView = React.lazy(
   () => import("../community/CommunityHubView")
@@ -2188,6 +2192,27 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                         onOpenShowcaseNotebook={(nbId) => {
                           const target = notebooks.find((n) => n.id === nbId);
                           if (target) openNotebookDirectly?.(target);
+                        }}
+                        onAdminEditCommunityItem={(item, resolvedNb) => {
+                          if (!isAdminUser || !currentUser?.uid) return;
+                          const editNbId = buildCommunityAdminEditNotebookId(item.id);
+                          const editNb: Notebook = {
+                            ...resolvedNb,
+                            id: editNbId,
+                            folder: '',
+                            updatedAt: new Date().toISOString(),
+                          };
+                          registerCommunityAdminEditSession(editNbId, item, currentUser.uid);
+                          setNotebooks((prev) => {
+                            const exists = prev.some((n) => n.id === editNbId);
+                            return exists
+                              ? prev.map((n) => (n.id === editNbId ? editNb : n))
+                              : [editNb, ...prev];
+                          });
+                          openNotebookDirectly?.(editNb);
+                          showToast?.(
+                            '🌐 Άνοιξε για επεξεργασία (Admin) — οι αλλαγές αποθηκεύονται αυτόματα για όλους στην Κοινότητα!'
+                          );
                         }}
                         onCloneNotebooksToLibrary={handleCloneCommunityNotebooks}
                         showToast={showToast}
