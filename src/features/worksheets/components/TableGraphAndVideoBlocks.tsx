@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Link2, Lock, Pencil, Plus, Trash2, Unlock, Video, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Link2, Lock, Pencil, Plus, Trash2, Unlock, Video, X } from 'lucide-react';
 import {
   extractYouTubeVideoId,
   type DataTableWorksheetBlock,
@@ -371,6 +371,80 @@ export const DataTableBlockView: React.FC<DataTableBlockViewProps> = ({
   );
 };
 
+/** Flush-right rounded number input with custom ▲/▼ stepper hugging top/bottom/right borders */
+const CompactNumberPill: React.FC<{
+  label: string;
+  value: number | '';
+  placeholder?: string;
+  title: string;
+  stepDelta: number;
+  min?: number;
+  allowEmpty?: boolean;
+  onChange: (next: number | undefined) => void;
+}> = ({ label, value, placeholder, title, stepDelta, min = 0, allowEmpty = false, onChange }) => {
+  const bump = (dir: 1 | -1) => {
+    const cur = typeof value === 'number' && Number.isFinite(value) ? value : 0;
+    const next = Math.round((cur + dir * stepDelta) * 1000) / 1000;
+    if (allowEmpty && next <= 0) {
+      onChange(undefined);
+    } else {
+      onChange(Math.max(min, next));
+    }
+  };
+  return (
+    <label
+      className="flex items-stretch overflow-hidden rounded bg-[#fdfbf7]/85 border border-[#cfc8ba] hover:border-[#4a6278]/70 focus-within:border-[#234978] transition-colors h-[22px]"
+      title={title}
+    >
+      <span className="flex items-center pl-1.5 pr-1 font-bold text-[#5c768d] select-none shrink-0">
+        {label}
+      </span>
+      <input
+        type="number"
+        step="any"
+        min={min}
+        placeholder={placeholder}
+        value={value}
+        onChange={(e) => {
+          const raw = e.target.value.trim();
+          if (raw === '' && allowEmpty) {
+            onChange(undefined);
+            return;
+          }
+          const n = Number(raw);
+          if (Number.isFinite(n) && n > 0) onChange(n);
+          else if (!allowEmpty) onChange(min || 1);
+        }}
+        className="w-full min-w-0 bg-transparent font-bold text-[#1b2a4a] placeholder:font-medium placeholder:text-[#5c768d]/60 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+      />
+      <span className="flex flex-col self-stretch border-l border-[#cfc8ba]/80 bg-[#4a6278]/[0.06] shrink-0 w-[15px]">
+        <button
+          type="button"
+          tabIndex={-1}
+          onClick={(e) => {
+            e.preventDefault();
+            bump(1);
+          }}
+          className="flex-1 flex items-center justify-center text-[#4a6278] hover:bg-[#4a6278]/18 hover:text-[#1b2a4a] transition-colors cursor-pointer border-b border-[#cfc8ba]/60"
+        >
+          <ChevronUp className="w-2.5 h-2.5 stroke-[2.5]" />
+        </button>
+        <button
+          type="button"
+          tabIndex={-1}
+          onClick={(e) => {
+            e.preventDefault();
+            bump(-1);
+          }}
+          className="flex-1 flex items-center justify-center text-[#4a6278] hover:bg-[#4a6278]/18 hover:text-[#1b2a4a] transition-colors cursor-pointer"
+        >
+          <ChevronDown className="w-2.5 h-2.5 stroke-[2.5]" />
+        </button>
+      </span>
+    </label>
+  );
+};
+
 /** Compute clean human-friendly axis ticks (1, 2, 2.5, 5 × 10ⁿ) or honor optional custom step */
 function computeNiceAxisTicks(
   maxVal: number,
@@ -633,7 +707,7 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
             {/* Horizontal Axis */}
             <div className="grid grid-cols-[100px_76px_88px] gap-1.5">
               <label
-                className={`group/ed flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba] ${
+                className={`group/ed flex items-center gap-1 px-1.5 h-[22px] rounded bg-[#fdfbf7]/80 border border-[#cfc8ba] ${
                   !linkedTable ? 'hover:border-[#4a6278]/70 transition-colors' : ''
                 }`}
                 title={isEl ? 'Οριζόντιος άξονας (τίτλος & μονάδα)' : 'Horizontal axis (title & unit)'}
@@ -651,50 +725,30 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
                   <Pencil className="w-2.5 h-2.5 text-[#5c768d] shrink-0 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
                 )}
               </label>
-              <label
-                className="group/ed flex items-center gap-0.5 pl-1.5 pr-0.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba] hover:border-[#4a6278]/70 transition-colors"
+              <CompactNumberPill
+                label="max"
+                value={block.xMax}
                 title={isEl ? 'Μέγιστη τιμή οριζόντιου άξονα' : 'Horizontal axis max value'}
-              >
-                <span className="font-bold text-[#5c768d]">max</span>
-                <input
-                  type="number"
-                  step="any"
-                  value={block.xMax}
-                  onChange={(e) => {
-                    const n = Number(e.target.value);
-                    onUpdateBlock({ ...block, xMax: Number.isFinite(n) && n > 0 ? n : 4 }, false);
-                  }}
-                  className="w-full min-w-0 bg-transparent font-bold text-[#1b2a4a] focus:outline-none"
-                />
-              </label>
-              <label
-                className="flex items-center gap-0.5 pl-1.5 pr-0.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba] hover:border-[#4a6278]/70 transition-colors"
+                stepDelta={block.xMax >= 20 ? 5 : 1}
+                min={1}
+                onChange={(n) => onUpdateBlock({ ...block, xMax: n ?? 4 }, false)}
+              />
+              <CompactNumberPill
+                label={isEl ? 'βήμα' : 'step'}
+                value={block.xStep ?? ''}
+                placeholder="auto"
                 title={isEl ? 'Προαιρετικό βήμα οριζόντιου άξονα (κενό = αυτόματο)' : 'Optional horizontal step (empty = auto)'}
-              >
-                <span className="font-bold text-[#5c768d]">{isEl ? 'βήμα' : 'step'}</span>
-                <input
-                  type="number"
-                  step="any"
-                  min="0"
-                  placeholder="auto"
-                  value={block.xStep ?? ''}
-                  onChange={(e) => {
-                    const raw = e.target.value.trim();
-                    const n = Number(raw);
-                    onUpdateBlock(
-                      { ...block, xStep: raw === '' || !Number.isFinite(n) || n <= 0 ? undefined : n },
-                      false
-                    );
-                  }}
-                  className="w-full min-w-0 bg-transparent font-bold text-[#1b2a4a] placeholder:font-medium placeholder:text-[#5c768d]/60 focus:outline-none"
-                />
-              </label>
+                stepDelta={block.xMax <= 10 ? 0.5 : 1}
+                min={0}
+                allowEmpty
+                onChange={(n) => onUpdateBlock({ ...block, xStep: n }, false)}
+              />
             </div>
 
             {/* Vertical Axis */}
             <div className="grid grid-cols-[100px_76px_88px] gap-1.5">
               <label
-                className={`group/ed flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba] ${
+                className={`group/ed flex items-center gap-1 px-1.5 h-[22px] rounded bg-[#fdfbf7]/80 border border-[#cfc8ba] ${
                   !linkedTable ? 'hover:border-[#4a6278]/70 transition-colors' : ''
                 }`}
                 title={isEl ? 'Κατακόρυφος άξονας (τίτλος & μονάδα)' : 'Vertical axis (title & unit)'}
@@ -712,44 +766,24 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
                   <Pencil className="w-2.5 h-2.5 text-[#5c768d] shrink-0 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
                 )}
               </label>
-              <label
-                className="group/ed flex items-center gap-0.5 pl-1.5 pr-0.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba] hover:border-[#4a6278]/70 transition-colors"
+              <CompactNumberPill
+                label="max"
+                value={block.yMax}
                 title={isEl ? 'Μέγιστη τιμή κατακόρυφου άξονα' : 'Vertical axis max value'}
-              >
-                <span className="font-bold text-[#5c768d]">max</span>
-                <input
-                  type="number"
-                  step="any"
-                  value={block.yMax}
-                  onChange={(e) => {
-                    const n = Number(e.target.value);
-                    onUpdateBlock({ ...block, yMax: Number.isFinite(n) && n > 0 ? n : 40 }, false);
-                  }}
-                  className="w-full min-w-0 bg-transparent font-bold text-[#1b2a4a] focus:outline-none"
-                />
-              </label>
-              <label
-                className="flex items-center gap-0.5 pl-1.5 pr-0.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba] hover:border-[#4a6278]/70 transition-colors"
+                stepDelta={block.yMax >= 20 ? 5 : 1}
+                min={1}
+                onChange={(n) => onUpdateBlock({ ...block, yMax: n ?? 40 }, false)}
+              />
+              <CompactNumberPill
+                label={isEl ? 'βήμα' : 'step'}
+                value={block.yStep ?? ''}
+                placeholder="auto"
                 title={isEl ? 'Προαιρετικό βήμα κατακόρυφου άξονα (κενό = αυτόματο)' : 'Optional vertical step (empty = auto)'}
-              >
-                <span className="font-bold text-[#5c768d]">{isEl ? 'βήμα' : 'step'}</span>
-                <input
-                  type="number"
-                  step="any"
-                  min="0"
-                  placeholder="auto"
-                  value={block.yStep ?? ''}
-                  onChange={(e) => {
-                    const raw = e.target.value.trim();
-                    const n = Number(raw);
-                    onUpdateBlock(
-                      { ...block, yStep: raw === '' || !Number.isFinite(n) || n <= 0 ? undefined : n },
-                      false
-                    );
-                  }}
-                  className="w-full min-w-0 bg-transparent font-bold text-[#1b2a4a] placeholder:font-medium placeholder:text-[#5c768d]/60 focus:outline-none"
-                />
-              </label>
+                stepDelta={block.yMax <= 10 ? 0.5 : 5}
+                min={0}
+                allowEmpty
+                onChange={(n) => onUpdateBlock({ ...block, yStep: n }, false)}
+              />
             </div>
           </div>
         </div>
