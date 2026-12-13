@@ -666,10 +666,9 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
                   }}
                   className="w-full min-w-0 bg-transparent font-bold text-[#1b2a4a] focus:outline-none"
                 />
-                <Pencil className="w-2.5 h-2.5 text-[#5c768d] shrink-0 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
               </label>
               <label
-                className="group/ed flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba] hover:border-[#4a6278]/70 transition-colors"
+                className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba] hover:border-[#4a6278]/70 transition-colors"
                 title={isEl ? 'Προαιρετικό βήμα οριζόντιου άξονα (κενό = αυτόματο)' : 'Optional horizontal step (empty = auto)'}
               >
                 <span className="font-bold text-[#5c768d]">{isEl ? 'βήμα' : 'step'}</span>
@@ -689,7 +688,6 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
                   }}
                   className="w-full min-w-0 bg-transparent font-bold text-[#1b2a4a] placeholder:font-medium placeholder:text-[#5c768d]/60 focus:outline-none"
                 />
-                <Pencil className="w-2.5 h-2.5 text-[#5c768d] shrink-0 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
               </label>
             </div>
 
@@ -729,10 +727,9 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
                   }}
                   className="w-full min-w-0 bg-transparent font-bold text-[#1b2a4a] focus:outline-none"
                 />
-                <Pencil className="w-2.5 h-2.5 text-[#5c768d] shrink-0 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
               </label>
               <label
-                className="group/ed flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba] hover:border-[#4a6278]/70 transition-colors"
+                className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba] hover:border-[#4a6278]/70 transition-colors"
                 title={isEl ? 'Προαιρετικό βήμα κατακόρυφου άξονα (κενό = αυτόματο)' : 'Optional vertical step (empty = auto)'}
               >
                 <span className="font-bold text-[#5c768d]">{isEl ? 'βήμα' : 'step'}</span>
@@ -752,7 +749,6 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
                   }}
                   className="w-full min-w-0 bg-transparent font-bold text-[#1b2a4a] placeholder:font-medium placeholder:text-[#5c768d]/60 focus:outline-none"
                 />
-                <Pencil className="w-2.5 h-2.5 text-[#5c768d] shrink-0 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
               </label>
             </div>
           </div>
