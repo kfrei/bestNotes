@@ -130,6 +130,7 @@ export const LibraryFolderTreeSidebar: React.FC<LibraryFolderTreeSidebarProps> =
 
     const nMap = new Map<string, Notebook[]>();
     for (const nb of notebooks) {
+      if (nb.id.startsWith('sandbox-') || nb.id.startsWith('community-admin-edit::')) continue;
       const fKey = normalizePath(nb.folder || '');
       const list = nMap.get(fKey) || [];
       list.push(nb);
@@ -188,7 +189,13 @@ export const LibraryFolderTreeSidebar: React.FC<LibraryFolderTreeSidebarProps> =
   const rootNotes = notesByFolder.get('') || [];
   const rootFolders = childrenByParent.get('') || [];
   const livePdfNotes = useMemo(
-    () => notebooks.filter((nb) => !nb.id.startsWith('sandbox-') && isNotebookPublishedAsLivePdf(nb)),
+    () =>
+      notebooks.filter(
+        (nb) =>
+          !nb.id.startsWith('sandbox-') &&
+          !nb.id.startsWith('community-admin-edit::') &&
+          isNotebookPublishedAsLivePdf(nb)
+      ),
     [notebooks]
   );
   const worksheetNotes = useMemo(
