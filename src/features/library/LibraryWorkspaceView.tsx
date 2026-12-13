@@ -30,6 +30,10 @@ import { LibraryGridView } from "./components/LibraryGridView";
 import { LibraryListView } from "./components/LibraryListView";
 import { LibraryFileGearDropdown } from "./components/LibraryFileGearDropdown";
 import { LanguageSwitcher } from "../../i18n/LanguageSwitcher";
+
+const LazyCommunityHubView = React.lazy(
+  () => import("../community/CommunityHubView")
+);
 export interface LibraryWorkspaceViewCtx {
   notebooks: Notebook[];
   setNotebooks: React.Dispatch<React.SetStateAction<Notebook[]>>;
@@ -183,6 +187,42 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
   const [pendingDeleteNotebook, setPendingDeleteNotebook] = useState<Notebook | null>(null);
   const [libraryTagInputDraft, setLibraryTagInputDraft] = useState<string>("");
   const [showRecycleBinBar, setShowRecycleBinBar] = useState<boolean>(false);
+  const [showCommunityHub, setShowCommunityHub] = useState<boolean>(false);
+  const [communityPublishNbId, setCommunityPublishNbId] = useState<string | null>(null);
+
+  const openCommunityPublishForNotebook = useCallback((nbId: string) => {
+    setCommunityPublishNbId(nbId);
+    setShowCommunityHub(true);
+  }, []);
+
+  const handleCloneCommunityNotebooks = useCallback(
+    (clones: Notebook[], folderName?: string) => {
+      if (!clones.length) return;
+      if (folderName) {
+        const exists = (customFolders || []).some(
+          (f: CustomFolderMeta) => f.name.toLowerCase() === folderName.toLowerCase()
+        );
+        if (!exists && commitUserFoldersChange) {
+          commitUserFoldersChange([
+            ...(customFolders || []),
+            { name: folderName, color: '#4a6278', icon: 'folder', favorite: false },
+          ]);
+        }
+      }
+      const nextList = [...clones, ...(notebooksRef.current || [])];
+      setNotebooks(nextList);
+      clones.forEach((c) => {
+        userEditedInSessionRef?.current?.add(c.id);
+        if (currentUser && pushNotebookToCloudTracked) {
+          pushNotebookToCloudTracked(currentUser.uid, c);
+        }
+      });
+      if (userEditedInSessionRef?.current) {
+        saveUserEditedSessionIds(userEditedInSessionRef.current);
+      }
+    },
+    [commitUserFoldersChange, currentUser, customFolders, notebooksRef, pushNotebookToCloudTracked, setNotebooks, userEditedInSessionRef]
+  );
 
   // Keyboard shortcut: pressing `x` / `χ` inside any open folder navigates up one level until root Βιβλιοθήκη
   useEffect(() => {
@@ -1635,13 +1675,14 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                             if (activeLibraryFolder) handleFolderDrop(e, '__ROOT__');
                           }}
                           onClick={() => {
+                            setShowCommunityHub(false);
                             navigateToLibraryFolder(null, true);
                             setShowLibraryFavoritesOnly(false);
                           }}
                           className={`flex items-center gap-1.5 text-2xl font-bold transition cursor-pointer rounded-xl px-2 py-0.5 focus:outline-none ${
                             activeLibraryFolder && dragOverFolderName === '__ROOT__'
                               ? 'bg-sky-100 text-[#234978] ring-2 ring-[#234978]'
-                              : activeLibraryFolder || showLibraryFavoritesOnly
+                              : activeLibraryFolder || showLibraryFavoritesOnly || showCommunityHub
                               ? 'text-slate-500 hover:text-[#1b2a4a] hover:bg-slate-200/60'
                               : 'text-[#1b2a4a]'
                           }`}
@@ -1649,6 +1690,19 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                         >
                           <Home className="w-6 h-6 shrink-0" />
                           <span>Βιβλιοθήκη</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowCommunityHub((v) => !v)}
+                          className={`flex items-center gap-1.5 px-3 py-1 rounded-lg border text-sm font-bold transition cursor-pointer focus:outline-none ${
+                            showCommunityHub
+                              ? 'bg-[#1b2a4a] border-[#1b2a4a] text-white shadow-xs'
+                              : 'bg-white/90 hover:bg-white border-slate-300/90 text-[#4a6278] hover:text-[#1b2a4a] shadow-2xs'
+                          }`}
+                          title="Κοινότητα Καθηγητών — Μοιραστείτε φακέλους, σημειώσεις και φύλλα εργασίας"
+                        >
+                          <Globe className="w-4 h-4 shrink-0" />
+                          <span>Κοινότητα</span>
                         </button>
                         {activeBreadcrumbParts.map((seg, bIdx) => {
                           const crumbPath = activeBreadcrumbParts.slice(0, bIdx + 1).join('/');
@@ -2094,6 +2148,42 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                     </div>
                   )}
 
+                  {showCommunityHub ? (
+                    <React.Suspense
+                      fallback={
+                        <div className="rounded-2xl bg-white/90 border border-slate-200 p-10 text-center text-xs font-bold text-[#5c768d]">
+                          Φόρτωση Κοινότητας...
+                        </div>
+                      }
+                    >
+                      <LazyCommunityHubView
+                        notebooks={notebooks.filter((n) => !isShowcaseNotebook(n))}
+                        availableFolders={Array.from(
+                          new Set(
+                            [
+                              ...(customFolders || []).map((f: CustomFolderMeta) => f.name),
+                              ...notebooks.map((n) => (n.folder || '').trim()),
+                            ].filter((f) => Boolean(f) && !isShowcaseFolderPath(f, showcaseFolderName))
+                          )
+                        )}
+                        currentUserName={
+                          currentUser?.displayName ||
+                          currentUser?.email?.split('@')[0] ||
+                          'Καθηγητής'
+                        }
+                        isAdmin={Boolean(isAdminUser)}
+                        initialPublishNotebookId={communityPublishNbId}
+                        onClearInitialPublish={() => setCommunityPublishNbId(null)}
+                        onClose={() => {
+                          setShowCommunityHub(false);
+                          setCommunityPublishNbId(null);
+                        }}
+                        onCloneNotebooksToLibrary={handleCloneCommunityNotebooks}
+                        showToast={showToast}
+                      />
+                    </React.Suspense>
+                  ) : (
+                  <>
                   {/* Search Field + Sort Toggle (Alphabetical / Date) + View Toggle (Icons / List) */}
                   <div className="space-y-2.5">
                     <div className="bg-white/95 border border-slate-200/90 rounded-2xl px-3.5 py-2.5 shadow-2xs bn-library-cascade-2">
@@ -2373,7 +2463,9 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                     <LibraryListView ctx={ctx} viewCtx={{ handleLibraryThumbPointerEnter, clearLibraryThumbHoverPreview, normalizeFolderPath, currentFolderPath, folderMap, query, effSubjectFilter, visibleFolders, searchMatchMap, visibleNotebooks, isEffectiveSignedIn, isLibraryDataLoading, totalVisibleBytes, formatLibraryTimestamp, formatLibraryTimestampParts, openNotebookDirectly, toggleFolderFavorite, toggleNotebookFavorite, duplicateNotebookInLibrary, openFolderEditorModal, handleFolderDragOver, handleFolderDragLeave, handleFolderDrop, deleteNotebookById, deleteFolderByName, resolveNotebookSpineColor, isLibraryDropZoneActive, setIsLibraryDropZoneActive, setLibrarySearchQuery, libraryTagInputDraft, setLibraryTagInputDraft }} />
                   )}
 
-                  <LibraryFileGearDropdown ctx={ctx} viewCtx={{ handleLibraryThumbPointerEnter, clearLibraryThumbHoverPreview, normalizeFolderPath, currentFolderPath, folderMap, query, effSubjectFilter, visibleFolders, searchMatchMap, visibleNotebooks, isEffectiveSignedIn, isLibraryDataLoading, totalVisibleBytes, formatLibraryTimestamp, formatLibraryTimestampParts, openNotebookDirectly, toggleFolderFavorite, toggleNotebookFavorite, duplicateNotebookInLibrary, openFolderEditorModal, handleFolderDragOver, handleFolderDragLeave, handleFolderDrop, deleteNotebookById, deleteFolderByName, resolveNotebookSpineColor, isLibraryDropZoneActive, setIsLibraryDropZoneActive, setLibrarySearchQuery, libraryTagInputDraft, setLibraryTagInputDraft }} />
+                  <LibraryFileGearDropdown ctx={ctx} viewCtx={{ handleLibraryThumbPointerEnter, clearLibraryThumbHoverPreview, normalizeFolderPath, currentFolderPath, folderMap, query, effSubjectFilter, visibleFolders, searchMatchMap, visibleNotebooks, isEffectiveSignedIn, isLibraryDataLoading, totalVisibleBytes, formatLibraryTimestamp, formatLibraryTimestampParts, openNotebookDirectly, toggleFolderFavorite, toggleNotebookFavorite, duplicateNotebookInLibrary, openFolderEditorModal, handleFolderDragOver, handleFolderDragLeave, handleFolderDrop, deleteNotebookById, deleteFolderByName, resolveNotebookSpineColor, isLibraryDropZoneActive, setIsLibraryDropZoneActive, setLibrarySearchQuery, libraryTagInputDraft, setLibraryTagInputDraft, openCommunityPublishForNotebook }} />
+                  </>
+                  )}
 
                   {/* Edit Folder Modal (Name + 12 Preset Names + 10 Colors + 20 Icons + Parent Folder Move + Favorite Star) */}
                   <FolderEditModal

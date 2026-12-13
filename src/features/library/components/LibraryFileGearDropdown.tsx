@@ -281,6 +281,20 @@ export const LibraryFileGearDropdown: React.FC<{ ctx: LibraryWorkspaceViewCtx; v
                             </span>
                           </button>
 
+                          {viewCtx?.openCommunityPublishForNotebook && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShareMenuTarget(null);
+                                viewCtx.openCommunityPublishForNotebook(targetNb.id);
+                              }}
+                              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-[#dfe7ef]/70 text-[#1b2a4a] text-xs font-semibold transition cursor-pointer text-left"
+                            >
+                              <Globe className="w-4 h-4 text-[#234978] shrink-0" />
+                              <span>Κοινοποίηση στην Κοινότητα</span>
+                            </button>
+                          )}
+
                           {isNotebookPublishedAsLivePdf(targetNb) && !isShowcaseNotebook(targetNb) && (
                             <button
                               type="button"
