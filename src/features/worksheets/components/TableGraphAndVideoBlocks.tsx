@@ -359,6 +359,39 @@ export const DataTableBlockView: React.FC<DataTableBlockViewProps> = ({
   );
 };
 
+/** Compute clean human-friendly axis ticks (1, 2, 2.5, 5 × 10ⁿ) or honor optional custom step */
+function computeNiceAxisTicks(
+  maxVal: number,
+  customStep?: number
+): { step: number; ticks: number[] } {
+  const safeMax = Number.isFinite(maxVal) && maxVal > 0 ? maxVal : 4;
+  let step: number;
+
+  if (customStep !== undefined && Number.isFinite(customStep) && customStep > 0) {
+    // Cap to at most 12 ticks so the axis never gets overcrowded
+    step = Math.max(customStep, safeMax / 12);
+  } else {
+    const raw = safeMax / 5;
+    const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const norm = raw / mag;
+    let nice = 1;
+    if (norm <= 1) nice = 1;
+    else if (norm <= 2) nice = 2;
+    else if (norm <= 2.5) nice = 2.5;
+    else if (norm <= 5) nice = 5;
+    else nice = 10;
+    step = nice * mag;
+  }
+
+  const ticks: number[] = [];
+  const eps = step * 1e-6;
+  for (let v = step; v <= safeMax + eps && ticks.length < 14; v += step) {
+    const clean = Math.round(v * 10000) / 10000;
+    ticks.push(clean);
+  }
+  return { step, ticks };
+}
+
 export interface GraphBlockViewProps {
   block: GraphWorksheetBlock;
   allPageBlocks: WorksheetBlockObject[];
@@ -403,16 +436,24 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
   const effectiveYLabel = linkedTable ? linkedTable.columns[yCol] || block.yLabel : block.yLabel;
 
   const ox = 36, oy = 144, gw = 210, gh = 118;
-  const xMax = Math.max(1, block.xMax || 4);
-  const yMax = Math.max(1, block.yMax || 40);
+  const xMax = Math.max(0.1, block.xMax || 4);
+  const yMax = Math.max(0.1, block.yMax || 40);
+  const { step: xTickStep, ticks: xTicks } = computeNiceAxisTicks(xMax, block.xStep);
+  const { step: yTickStep, ticks: yTicks } = computeNiceAxisTicks(yMax, block.yStep);
   const sx = (x: number) => ox + (Math.max(0, Math.min(xMax * 1.05, x)) / (xMax * 1.05)) * gw;
   const sy = (y: number) => oy - (Math.max(0, Math.min(yMax * 1.05, y)) / (yMax * 1.05)) * gh;
-  const snapX = xMax <= 6 ? 0.5 : xMax <= 20 ? 1 : Math.round(xMax / 20);
-  const snapY = yMax <= 10 ? 1 : yMax <= 50 ? 5 : Math.round(yMax / 20);
+  const snapX = Math.max(1e-4, xTickStep / 2);
+  const snapY = Math.max(1e-4, yTickStep / 2);
   const invX = (px: number) =>
-    Math.max(0, Math.min(xMax, Math.round((((px - ox) / gw) * (xMax * 1.05)) / snapX) * snapX));
+    Math.round(
+      Math.max(0, Math.min(xMax, Math.round((((px - ox) / gw) * (xMax * 1.05)) / snapX) * snapX)) *
+        10000
+    ) / 10000;
   const invY = (py: number) =>
-    Math.max(0, Math.min(yMax, Math.round((((oy - py) / gh) * (yMax * 1.05)) / snapY) * snapY));
+    Math.round(
+      Math.max(0, Math.min(yMax, Math.round((((oy - py) / gh) * (yMax * 1.05)) / snapY) * snapY)) *
+        10000
+    ) / 10000;
 
   const tol = Math.max(0.01, (block.tolerancePct || 5) / 100);
 
@@ -514,9 +555,6 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
       ? sortedPts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${sx(p.px).toFixed(1)} ${sy(p.py).toFixed(1)}`).join(' ')
       : '';
 
-  const xTicks = [1, 2, 3, 4].map((i) => Math.round((xMax / 4) * i * 10) / 10);
-  const yTicks = [1, 2, 3, 4].map((i) => Math.round((yMax / 4) * i * 10) / 10);
-
   return (
     <div className="space-y-2">
       {!isStudentMode ? (
@@ -571,58 +609,119 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
             )}
           </div>
 
-          {/* Row 2: Editable Axis Labels (Title & Units) & Max Scale Values */}
-          <div className="grid grid-cols-4 gap-1 text-[10.5px]">
-            <label
-              className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba]"
-              title={isEl ? 'Οριζόντιος άξονας (τίτλος & μονάδα)' : 'Horizontal axis (title & unit)'}
-            >
-              <input
-                type="text"
-                disabled={Boolean(linkedTable)}
-                placeholder={isEl ? 'Άξονας (μονάδα)' : 'Axis (unit)'}
-                value={effectiveXLabel}
-                onChange={(e) => onUpdateBlock({ ...block, xLabel: e.target.value }, false)}
-                className="w-full bg-transparent font-bold text-[#1b2a4a] focus:outline-none disabled:opacity-70"
-              />
-            </label>
-            <label
-              className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba]"
-              title={isEl ? 'Μέγιστη τιμή οριζόντιου άξονα' : 'Horizontal axis max value'}
-            >
-              <span className="font-bold text-[#5c768d]">max</span>
-              <input
-                type="number"
-                value={block.xMax}
-                onChange={(e) => onUpdateBlock({ ...block, xMax: Math.max(1, Number(e.target.value) || 4) }, false)}
-                className="w-full bg-transparent font-bold text-[#1b2a4a] focus:outline-none"
-              />
-            </label>
-            <label
-              className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba]"
-              title={isEl ? 'Κατακόρυφος άξονας (τίτλος & μονάδα)' : 'Vertical axis (title & unit)'}
-            >
-              <input
-                type="text"
-                disabled={Boolean(linkedTable)}
-                placeholder={isEl ? 'Άξονας (μονάδα)' : 'Axis (unit)'}
-                value={effectiveYLabel}
-                onChange={(e) => onUpdateBlock({ ...block, yLabel: e.target.value }, false)}
-                className="w-full bg-transparent font-bold text-[#1b2a4a] focus:outline-none disabled:opacity-70"
-              />
-            </label>
-            <label
-              className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba]"
-              title={isEl ? 'Μέγιστη τιμή κατακόρυφου άξονα' : 'Vertical axis max value'}
-            >
-              <span className="font-bold text-[#5c768d]">max</span>
-              <input
-                type="number"
-                value={block.yMax}
-                onChange={(e) => onUpdateBlock({ ...block, yMax: Math.max(1, Number(e.target.value) || 40) }, false)}
-                className="w-full bg-transparent font-bold text-[#1b2a4a] focus:outline-none"
-              />
-            </label>
+          {/* Row 2: Editable Axis Labels (Title & Units), Max & Optional Step */}
+          <div className="space-y-1 text-[10.5px]">
+            {/* Horizontal Axis */}
+            <div className="grid grid-cols-[1.2fr_0.9fr_0.95fr] gap-1">
+              <label
+                className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba]"
+                title={isEl ? 'Οριζόντιος άξονας (τίτλος & μονάδα)' : 'Horizontal axis (title & unit)'}
+              >
+                <span className="text-[#5c768d] font-bold select-none">→</span>
+                <input
+                  type="text"
+                  disabled={Boolean(linkedTable)}
+                  placeholder={isEl ? 'Τίτλος (μονάδα)' : 'Title (unit)'}
+                  value={effectiveXLabel}
+                  onChange={(e) => onUpdateBlock({ ...block, xLabel: e.target.value }, false)}
+                  className="w-full min-w-0 bg-transparent font-bold text-[#1b2a4a] focus:outline-none disabled:opacity-70"
+                />
+              </label>
+              <label
+                className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba]"
+                title={isEl ? 'Μέγιστη τιμή οριζόντιου άξονα' : 'Horizontal axis max value'}
+              >
+                <span className="font-bold text-[#5c768d]">max</span>
+                <input
+                  type="number"
+                  step="any"
+                  value={block.xMax}
+                  onChange={(e) => {
+                    const n = Number(e.target.value);
+                    onUpdateBlock({ ...block, xMax: Number.isFinite(n) && n > 0 ? n : 4 }, false);
+                  }}
+                  className="w-full min-w-0 bg-transparent font-bold text-[#1b2a4a] focus:outline-none"
+                />
+              </label>
+              <label
+                className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba]"
+                title={isEl ? 'Προαιρετικό βήμα οριζόντιου άξονα (κενό = αυτόματο)' : 'Optional horizontal step (empty = auto)'}
+              >
+                <span className="font-bold text-[#5c768d]">{isEl ? 'βήμα' : 'step'}</span>
+                <input
+                  type="number"
+                  step="any"
+                  min="0"
+                  placeholder="auto"
+                  value={block.xStep ?? ''}
+                  onChange={(e) => {
+                    const raw = e.target.value.trim();
+                    const n = Number(raw);
+                    onUpdateBlock(
+                      { ...block, xStep: raw === '' || !Number.isFinite(n) || n <= 0 ? undefined : n },
+                      false
+                    );
+                  }}
+                  className="w-full min-w-0 bg-transparent font-bold text-[#1b2a4a] placeholder:font-medium placeholder:text-[#5c768d]/60 focus:outline-none"
+                />
+              </label>
+            </div>
+
+            {/* Vertical Axis */}
+            <div className="grid grid-cols-[1.2fr_0.9fr_0.95fr] gap-1">
+              <label
+                className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba]"
+                title={isEl ? 'Κατακόρυφος άξονας (τίτλος & μονάδα)' : 'Vertical axis (title & unit)'}
+              >
+                <span className="text-[#5c768d] font-bold select-none">↑</span>
+                <input
+                  type="text"
+                  disabled={Boolean(linkedTable)}
+                  placeholder={isEl ? 'Τίτλος (μονάδα)' : 'Title (unit)'}
+                  value={effectiveYLabel}
+                  onChange={(e) => onUpdateBlock({ ...block, yLabel: e.target.value }, false)}
+                  className="w-full min-w-0 bg-transparent font-bold text-[#1b2a4a] focus:outline-none disabled:opacity-70"
+                />
+              </label>
+              <label
+                className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba]"
+                title={isEl ? 'Μέγιστη τιμή κατακόρυφου άξονα' : 'Vertical axis max value'}
+              >
+                <span className="font-bold text-[#5c768d]">max</span>
+                <input
+                  type="number"
+                  step="any"
+                  value={block.yMax}
+                  onChange={(e) => {
+                    const n = Number(e.target.value);
+                    onUpdateBlock({ ...block, yMax: Number.isFinite(n) && n > 0 ? n : 40 }, false);
+                  }}
+                  className="w-full min-w-0 bg-transparent font-bold text-[#1b2a4a] focus:outline-none"
+                />
+              </label>
+              <label
+                className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fdfbf7]/80 border border-[#cfc8ba]"
+                title={isEl ? 'Προαιρετικό βήμα κατακόρυφου άξονα (κενό = αυτόματο)' : 'Optional vertical step (empty = auto)'}
+              >
+                <span className="font-bold text-[#5c768d]">{isEl ? 'βήμα' : 'step'}</span>
+                <input
+                  type="number"
+                  step="any"
+                  min="0"
+                  placeholder="auto"
+                  value={block.yStep ?? ''}
+                  onChange={(e) => {
+                    const raw = e.target.value.trim();
+                    const n = Number(raw);
+                    onUpdateBlock(
+                      { ...block, yStep: raw === '' || !Number.isFinite(n) || n <= 0 ? undefined : n },
+                      false
+                    );
+                  }}
+                  className="w-full min-w-0 bg-transparent font-bold text-[#1b2a4a] placeholder:font-medium placeholder:text-[#5c768d]/60 focus:outline-none"
+                />
+              </label>
+            </div>
           </div>
         </div>
       ) : (

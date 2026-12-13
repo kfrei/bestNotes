@@ -27,6 +27,9 @@ export interface GraphWorksheetBlock extends WorksheetBlockBase {
   yLabel: string;
   xMax: number;
   yMax: number;
+  /** Optional custom step for horizontal/vertical axis ticks (auto-computed nice step when omitted) */
+  xStep?: number;
+  yStep?: number;
   /** Optional ID of a DataTableWorksheetBlock on the same page */
   linkedTableId?: string;
   xColIdx?: number;
@@ -79,6 +82,9 @@ export interface TableGraphWorksheetBlock extends WorksheetBlockBase {
   yLabel: string;
   xMax: number;
   yMax: number;
+  /** Optional custom step for horizontal/vertical axis ticks (auto-computed nice step when omitted) */
+  xStep?: number;
+  yStep?: number;
   /** 'auto-plot': student types missing y values & graph plots automatically.
    *  'student-drag': table shows (x, y) and student drags points onto the graph. */
   graphMode: 'auto-plot' | 'student-drag';
