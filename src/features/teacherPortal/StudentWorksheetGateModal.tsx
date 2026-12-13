@@ -150,7 +150,7 @@ export const StudentWorksheetGateModal: React.FC<StudentWorksheetGateModalProps>
           <p className="text-xs text-[#5a7691]">
             {step === 'choice'
               ? 'Επίλεξε πώς θέλεις να συνεχίσεις:'
-              : 'Συμπλήρωσε τον κωδικό του καθηγητή σου, το τμήμα και το δικό σου nickname.'}
+              : 'Συμπλήρωσε τον κωδικό του καθηγητή σου και το δικό σου nickname (το τμήμα είναι προαιρετικό).'}
           </p>
         </div>
 
@@ -232,17 +232,16 @@ export const StudentWorksheetGateModal: React.FC<StudentWorksheetGateModalProps>
               )}
             </div>
 
-            {/* Class Section */}
+            {/* Class Section (Optional) */}
             <div className="space-y-1">
               <label className="block text-[11.5px] font-extrabold text-[#1b2a4a]">
-                Τμήμα (π.χ. Α1, Β2, Γ1) *
+                Τμήμα (προαιρετικό — π.χ. Α1, Β2, Γ1)
               </label>
               <input
                 type="text"
-                required
                 value={classSection}
                 onChange={(e) => setClassSection(e.target.value)}
-                placeholder="π.χ. Α1"
+                placeholder="π.χ. Α1 (προαιρετικό)"
                 className="w-full px-3 py-2 rounded-lg bg-white border border-[#d6cfc2] text-xs font-bold text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
               />
               {resolvedTeacher && resolvedTeacher.classes.length > 0 && (
