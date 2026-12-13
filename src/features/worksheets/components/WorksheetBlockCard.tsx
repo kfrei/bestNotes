@@ -28,7 +28,12 @@ import {
 import { StudentUploadBlockView } from './StudentUploadBlockView';
 import { HypothesisPuzzleBlockView } from './HypothesisPuzzleBlockView';
 import { AutoGrowTextarea } from './AutoGrowTextarea';
-import { setWorksheetBlockStatus } from '../worksheetIndexUtils';
+import {
+  getWorksheetBlockStatusMap,
+  setWorksheetBlockStatus,
+  subscribeWorksheetStatus,
+  type WorksheetBlockCheckStatus,
+} from '../worksheetIndexUtils';
 
 export interface WorksheetBlockCardProps {
   block: WorksheetBlockObject;
@@ -91,6 +96,16 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
   const [checked, setChecked] = useState(false);
   const [animFeedback, setAnimFeedback] = useState<'none' | 'perfect' | 'wrong'>('none');
   const [scoreSummary, setScoreSummary] = useState<{ ok: number; total: number } | null>(null);
+  const [liveStatus, setLiveStatus] = useState<WorksheetBlockCheckStatus>(
+    () => getWorksheetBlockStatusMap()[block.id] || 'pending'
+  );
+
+  useEffect(() => {
+    setLiveStatus(getWorksheetBlockStatusMap()[block.id] || 'pending');
+    return subscribeWorksheetStatus(() => {
+      setLiveStatus(getWorksheetBlockStatusMap()[block.id] || 'pending');
+    });
+  }, [block.id]);
 
   // Student answers state per block kind
   const [tableUserY, setTableUserY] = useState<Record<string, string>>({});
@@ -1133,6 +1148,34 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
     );
   };
 
+  const isTimelineStudentCard = isStudentMode && block.kind !== 'section-header';
+  const effectiveStatus: WorksheetBlockCheckStatus =
+    animFeedback === 'perfect'
+      ? 'correct'
+      : animFeedback === 'wrong'
+      ? 'wrong'
+      : liveStatus;
+
+  const studentStepTitle =
+    block.title?.trim() ||
+    (block.kind === 'data-table'
+      ? isEl ? 'Πίνακας Τιμών' : 'Data Table'
+      : block.kind === 'graph'
+      ? isEl ? 'Διάγραμμα' : 'Graph'
+      : block.kind === 'youtube-video'
+      ? isEl ? 'Βίντεο / Δραστηριότητα' : 'Video / Embed'
+      : block.kind === 'hypothesis-puzzle'
+      ? isEl ? 'Διατύπωση Υπόθεσης' : 'Hypothesis'
+      : block.kind === 'multiple-choice'
+      ? isEl ? 'Ερώτηση Πολλαπλής Επιλογής' : 'Multiple Choice'
+      : block.kind === 'true-false'
+      ? isEl ? 'Σωστό ή Λάθος' : 'True or False'
+      : block.kind === 'cloze-drag'
+      ? isEl ? 'Συμπλήρωση Κενών' : 'Fill in the Blanks'
+      : block.kind === 'student-upload'
+      ? isEl ? 'Απάντηση / Υποβολή' : 'Student Response'
+      : isEl ? 'Δραστηριότητα' : 'Activity');
+
   return (
     <div
       ref={cardRef}
@@ -1148,14 +1191,18 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
         zIndex: 27,
         background: 'transparent',
       }}
-      className={`rounded-xl p-2.5 pointer-events-auto ${
-        animFeedback === 'perfect'
-          ? 'ring-2 ring-[#236b47]/65'
-          : animFeedback === 'wrong'
-          ? 'ring-2 ring-[#7f1d2d]/55'
-          : !isStudentMode
-          ? 'border border-dashed border-[#4a6278]/40 hover:border-[#234978]/70'
-          : ''
+      className={`rounded-xl pointer-events-auto ${
+        isTimelineStudentCard
+          ? 'pl-4 pr-1 py-1'
+          : `p-2.5 ${
+              animFeedback === 'perfect'
+                ? 'ring-2 ring-[#236b47]/65'
+                : animFeedback === 'wrong'
+                ? 'ring-2 ring-[#7f1d2d]/55'
+                : !isStudentMode
+                ? 'border border-dashed border-[#4a6278]/40 hover:border-[#234978]/70'
+                : ''
+            }`
       }`}
     >
       {/* Cross-page drag drop indicator */}
@@ -1175,7 +1222,83 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
         </div>
       )}
 
-      {/* Top Contextual Bar: Teacher Drag/Edit or Clean Minimal Tag for Student */}
+      {/* Lab Timeline Left Vertical Guide Rail (Student Mode — Option C) */}
+      <div
+        className={
+          isTimelineStudentCard
+            ? `relative border-l-2 pl-4 transition-colors duration-300 ${
+                effectiveStatus === 'correct'
+                  ? 'border-[#236b47]/70'
+                  : effectiveStatus === 'wrong'
+                  ? 'border-[#7f1d2d]/60'
+                  : 'border-[#cfc8ba]'
+              }`
+            : ''
+        }
+      >
+        {isTimelineStudentCard && (
+          <>
+            {/* Timeline Step Circle Node */}
+            <span
+              className={`absolute -left-[12px] top-0 w-[22px] h-[22px] rounded-full text-[10.5px] font-extrabold flex items-center justify-center ring-4 ring-[#fdfbf7] shadow-xs transition-colors duration-300 ${
+                effectiveStatus === 'correct'
+                  ? 'bg-[#236b47] text-white'
+                  : effectiveStatus === 'wrong'
+                  ? 'bg-[#7f1d2d] text-white'
+                  : 'bg-[#1b2a4a] text-white'
+              }`}
+            >
+              {effectiveStatus === 'correct'
+                ? '✓'
+                : effectiveStatus === 'wrong'
+                ? '✕'
+                : autoNumber ?? '•'}
+            </span>
+
+            {/* Clean Lab Step Heading (No technical tags, no floating white bar) */}
+            <div className="flex items-center justify-between gap-2 mb-1.5 min-h-[22px] select-none">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span
+                  className={`text-[12px] font-extrabold truncate transition-colors ${
+                    effectiveStatus === 'correct'
+                      ? 'text-[#236b47]'
+                      : effectiveStatus === 'wrong'
+                      ? 'text-[#7f1d2d]'
+                      : 'text-[#1b2a4a]'
+                  }`}
+                >
+                  {autoNumber !== undefined
+                    ? `${isEl ? 'Βήμα' : 'Step'} ${autoNumber} · ${studentStepTitle}`
+                    : studentStepTitle}
+                </span>
+              </div>
+              {effectiveStatus === 'correct' && (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] text-[10px] font-bold bg-[#e8f5ee] text-[#236b47] border border-[#9bcbb1] shrink-0">
+                  <Sparkles className="w-2.5 h-2.5" />
+                  <span>{isEl ? 'Ολοκληρώθηκε' : 'Done'}</span>
+                </span>
+              )}
+            </div>
+          </>
+        )}
+
+        {/* Unified Soft Warm Studio Card Body (in Student Mode) */}
+        <div
+          className={
+            isTimelineStudentCard
+              ? `rounded-xl bg-[#fdfbf7]/92 backdrop-blur-xs border shadow-[0_4px_18px_-8px_rgba(27,42,74,0.12)] p-3 transition-colors duration-300 ${
+                  effectiveStatus === 'correct'
+                    ? 'border-[#9bcbb1]'
+                    : effectiveStatus === 'wrong'
+                    ? 'border-[#d9a5ae]'
+                    : 'border-[#dfd8cb]'
+                }`
+              : ''
+          }
+        >
+
+      {/* Top Contextual Bar: Teacher Drag/Edit (hidden on Lab Timeline Student Cards) */}
+      {!isTimelineStudentCard && (
       <div
         onPointerDown={(ev) => {
           if (isStudentMode) return;
@@ -1358,6 +1481,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
           </div>
         )}
       </div>
+      )}
 
       {/* Block Body */}
       {block.kind === 'section-header' && (
@@ -1497,6 +1621,8 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
           </div>
         </div>
       )}
+        </div>
+      </div>
 
       {/* Teacher Right-Edge Width Resize Handle */}
       {!isStudentMode && (

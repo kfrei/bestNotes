@@ -123,31 +123,26 @@ export const DataTableBlockView: React.FC<DataTableBlockViewProps> = ({
             <span>{isEl ? 'Γραμμή' : 'Row'}</span>
           </button>
         </div>
-      ) : (
-        <div className="flex items-center justify-between gap-2">
-          <span style={titleStyle} className="text-xs">
-            {block.title}
-          </span>
-          {block.allowStudentAddRow && (
-            <button
-              type="button"
-              onClick={() => {
-                onChangeLiveValues({
-                  ...liveValues,
-                  extraRows: [
-                    ...liveValues.extraRows,
-                    { id: `ex-${Date.now().toString(36)}`, cells: block.columns.map(() => '') },
-                  ],
-                });
-              }}
-              className="flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-[#fdfbf7]/85 border border-[#b9c4ce] text-[11px] font-bold text-[#4a6278] hover:bg-white cursor-pointer"
-            >
-              <Plus className="w-3 h-3" />
-              <span>{isEl ? 'Νέα τιμή' : 'New value'}</span>
-            </button>
-          )}
+      ) : block.allowStudentAddRow ? (
+        <div className="flex items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              onChangeLiveValues({
+                ...liveValues,
+                extraRows: [
+                  ...liveValues.extraRows,
+                  { id: `ex-${Date.now().toString(36)}`, cells: block.columns.map(() => '') },
+                ],
+              });
+            }}
+            className="flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-[#fdfbf7]/85 border border-[#b9c4ce] text-[11px] font-bold text-[#4a6278] hover:bg-white cursor-pointer"
+          >
+            <Plus className="w-3 h-3" />
+            <span>{isEl ? 'Νέα τιμή' : 'New value'}</span>
+          </button>
         </div>
-      )}
+      ) : null}
 
       {/* Transparent Table */}
       <div className="overflow-x-auto">
@@ -659,11 +654,6 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
       ? sortedPts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${sx(p.px).toFixed(1)} ${sy(p.py).toFixed(1)}`).join(' ')
       : '';
 
-  const titleStyle: React.CSSProperties = {
-    ...resolveWorksheetFontStyle(block.fontFamily, block.isBold !== false),
-    color: block.titleColor || '#1b2a4a',
-  };
-
   return (
     <div className="space-y-2" style={resolveWorksheetFontStyle(block.fontFamily, false)}>
       {!isStudentMode ? (
@@ -803,20 +793,15 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
             </div>
           </div>
         </div>
-      ) : (
-        <div className="flex items-center justify-between gap-2">
-          <span style={titleStyle} className="text-xs">
-            {block.title}
+      ) : linkedTable ? (
+        <div className="flex items-center justify-end">
+          <span className="text-[10px] font-semibold text-[#5c768d]">
+            {block.graphMode === 'auto-plot'
+              ? isEl ? 'Συνδεδεμένο με πίνακα' : 'Linked to table'
+              : isEl ? 'Σύρε τα σημεία (•)' : 'Drag points (•)'}
           </span>
-          {linkedTable && (
-            <span className="text-[10px] font-semibold text-[#5c768d]">
-              {block.graphMode === 'auto-plot'
-                ? isEl ? 'Συνδεδεμένο με πίνακα' : 'Linked to table'
-                : isEl ? 'Σύρε τα σημεία (•)' : 'Drag points (•)'}
-            </span>
-          )}
         </div>
-      )}
+      ) : null}
 
       {/* Transparent SVG Axes directly on grid paper */}
       <svg
