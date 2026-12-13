@@ -18,6 +18,7 @@ import { VideoBookmarkBadge } from "./VideoBookmarkBadge";
 import { LivePdfBookmarkBadge } from "./LivePdfBookmarkBadge";
 import { LibraryNoteMiniThumb } from "../../../components/LibraryNoteMiniThumb";
 import { PageHeatSimsThumbCanvas } from "../../../components/PageHeatSimsThumbCanvas";
+import { renderSvgWorksheetBlocksPreview } from "../../worksheets/renderSvgWorksheetBlocksPreview";
 import { buildLibraryFilterChips, formatRecentRelativeLabel } from "../../../utils/libraryUiHelpers";
 import { computeNotebookSizeBytes } from "../../../utils/notebookStorageSize";
 import { computeResistorOrSpringPoints } from "../../../utils/geometry/resistorAndSpringThumbPoints";
@@ -716,6 +717,7 @@ export const LibraryGridView: React.FC<{ ctx: LibraryWorkspaceViewCtx; viewCtx: 
                                       );
                                     })}
                                     {renderSvgPageTextsPreview(p0.texts, pW, pH, p0.atomSims)}
+                                    {renderSvgWorksheetBlocksPreview(p0)}
                                   </svg>
                                 )}
                                 {p0?.heatSims && p0.heatSims.length > 0 && (

@@ -13,6 +13,7 @@ import {
 } from '../utils/libraryUiHelpers';
 import { PageHeatSimsThumbCanvas } from './PageHeatSimsThumbCanvas';
 import { renderSvgAtomReactionsPreview } from '../canvas-tools/text/renderSvgAtomReactionsPreview';
+import { renderSvgWorksheetBlocksPreview } from '../features/worksheets/renderSvgWorksheetBlocksPreview';
 
 export interface LibraryNoteMiniThumbProps {
   notebookId: string;
@@ -243,8 +244,9 @@ const LibraryNoteMiniThumbInner: React.FC<LibraryNoteMiniThumbProps> = ({
     });
 
     const reactionEls = renderSvgAtomReactionsPreview(firstPage.atomSims);
+    const worksheetEls = renderSvgWorksheetBlocksPreview(firstPage);
 
-    return { strokeEls, imageEls, textEls, reactionEls };
+    return { strokeEls, imageEls, textEls, reactionEls, worksheetEls };
   }, [
     firstPage,
     cfg.maxStrokes,
@@ -284,6 +286,7 @@ const LibraryNoteMiniThumbInner: React.FC<LibraryNoteMiniThumbProps> = ({
           {svgShapes.strokeEls}
           {svgShapes.textEls}
           {svgShapes.reactionEls}
+          {svgShapes.worksheetEls}
         </svg>
       )}
       {firstPage?.heatSims && firstPage.heatSims.length > 0 && (
