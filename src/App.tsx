@@ -3482,6 +3482,7 @@ export default function App() {
     notebooksRef,
     setNotebooks,
     userEditedInSessionRef,
+    lastSyncedJsonMapRef,
     pushNotebookToCloudTracked,
     setIsDirty,
   });

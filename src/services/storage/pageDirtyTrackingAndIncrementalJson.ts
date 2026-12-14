@@ -172,11 +172,11 @@ export function cleanSinglePageForStorage(p: NotePage): NotePage {
     return cs;
   });
 
-  // Never keep inline base64 `backgroundDataUrl` on non-cover PDF pages (`pdfPageNumber > 1`)
-  // that render on-demand from IndexedDB via `pdfDoc.getPage(n)`!
+  // Keep inline base64 `backgroundDataUrl` for standard PDFs up to 20 pages (`pdfPageNumber <= 20`)
+  // so every page syncs cleanly across devices (iPad <-> Mac Chrome); only strip on huge textbooks (`> 20` pages)!
   const shouldStripPdfPageBg =
     typeof p.pdfPageNumber === 'number' &&
-    p.pdfPageNumber > 1 &&
+    p.pdfPageNumber > 20 &&
     Boolean(p.backgroundDataUrl && p.backgroundDataUrl.startsWith('data:'));
 
   const imgs = p.images || [];

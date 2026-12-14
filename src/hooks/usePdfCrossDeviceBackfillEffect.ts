@@ -7,6 +7,7 @@ import {
   markNotebookMetaDirty,
   markNotebookPageDirty,
   saveUserEditedSessionIds,
+  serializeNotebookForFirestore,
 } from '../services/storage';
 
 export interface UsePdfCrossDeviceBackfillParams {
@@ -15,6 +16,7 @@ export interface UsePdfCrossDeviceBackfillParams {
   notebooksRef: React.MutableRefObject<Notebook[]>;
   setNotebooks: React.Dispatch<React.SetStateAction<Notebook[]>>;
   userEditedInSessionRef: React.MutableRefObject<Set<string>>;
+  lastSyncedJsonMapRef?: React.MutableRefObject<Map<string, string>>;
   pushNotebookToCloudTracked?: (uid: string, nb: Notebook) => void;
   setIsDirty?: React.Dispatch<React.SetStateAction<boolean>>;
 }
@@ -32,6 +34,7 @@ export function usePdfCrossDeviceBackfillEffect({
   notebooksRef,
   setNotebooks,
   userEditedInSessionRef,
+  lastSyncedJsonMapRef,
   pushNotebookToCloudTracked,
   setIsDirty,
 }: UsePdfCrossDeviceBackfillParams): void {
@@ -44,7 +47,10 @@ export function usePdfCrossDeviceBackfillEffect({
     const missingPages = activeNotebook.pages.filter(
       (p) => typeof p.pdfPageNumber === 'number' && p.pdfPageNumber >= 1 && !p.backgroundDataUrl
     );
-    if (missingPages.length === 0) return;
+    const secondaryWithBg = activeNotebook.pages.filter(
+      (p) => typeof p.pdfPageNumber === 'number' && p.pdfPageNumber > 1 && Boolean(p.backgroundDataUrl)
+    );
+    if (missingPages.length === 0 && secondaryWithBg.length === 0) return;
     if (attemptedNbIdsRef.current.has(activeNotebook.id)) return;
     attemptedNbIdsRef.current.add(activeNotebook.id);
 
@@ -61,31 +67,53 @@ export function usePdfCrossDeviceBackfillEffect({
           resolvedMap.set(p.id, url);
         }
       }
-      if (cancelled || resolvedMap.size === 0) return;
+      if (cancelled) return;
 
       // Read synchronously from notebooksRef.current (React 19 safe) to preserve all strokes/annotations
       const currentList = notebooksRef.current;
       const liveNb = currentList.find((n) => n.id === nbId);
       if (!liveNb) return;
 
-      const updatedNb: Notebook = {
-        ...liveNb,
-        updatedAt: getMonotonicIsoTimestamp(liveNb.updatedAt),
-        pages: liveNb.pages.map((p) => {
-          const url = resolvedMap.get(p.id);
-          return url && !p.backgroundDataUrl ? { ...p, backgroundDataUrl: url } : p;
-        }),
-      };
+      if (resolvedMap.size > 0) {
+        const updatedNb: Notebook = {
+          ...liveNb,
+          updatedAt: getMonotonicIsoTimestamp(liveNb.updatedAt),
+          pages: liveNb.pages.map((p) => {
+            const url = resolvedMap.get(p.id);
+            return url && !p.backgroundDataUrl ? { ...p, backgroundDataUrl: url } : p;
+          }),
+        };
 
-      const nextList = currentList.map((n) => (n.id === nbId ? updatedNb : n));
-      notebooksRef.current = nextList;
-      resolvedMap.forEach((_url, pageId) => markNotebookPageDirty(nbId, pageId));
-      markNotebookMetaDirty(nbId);
-      userEditedInSessionRef.current.add(nbId);
-      saveUserEditedSessionIds(userEditedInSessionRef.current);
-      setIsDirty?.(true);
-      setNotebooks(nextList);
-      pushNotebookToCloudTracked?.(currentUser.uid, updatedNb);
+        const nextList = currentList.map((n) => (n.id === nbId ? updatedNb : n));
+        notebooksRef.current = nextList;
+        resolvedMap.forEach((_url, pageId) => markNotebookPageDirty(nbId, pageId));
+        markNotebookMetaDirty(nbId);
+        userEditedInSessionRef.current.add(nbId);
+        saveUserEditedSessionIds(userEditedInSessionRef.current);
+        setIsDirty?.(true);
+        setNotebooks(nextList);
+        pushNotebookToCloudTracked?.(currentUser.uid, updatedNb);
+      } else if (secondaryWithBg.length > 0) {
+        // If local pages 2..20 already have `backgroundDataUrl`, check if Firestore's last synced
+        // JSON was from before our serializer stopped stripping `pdfPageNumber > 1` backgrounds.
+        const lastSynced = lastSyncedJsonMapRef?.current.get(nbId);
+        const currentJson = serializeNotebookForFirestore(liveNb);
+        if (lastSynced !== currentJson) {
+          const bumpedNb: Notebook = {
+            ...liveNb,
+            updatedAt: getMonotonicIsoTimestamp(liveNb.updatedAt),
+          };
+          const nextList = currentList.map((n) => (n.id === nbId ? bumpedNb : n));
+          notebooksRef.current = nextList;
+          secondaryWithBg.forEach((p) => markNotebookPageDirty(nbId, p.id));
+          markNotebookMetaDirty(nbId);
+          userEditedInSessionRef.current.add(nbId);
+          saveUserEditedSessionIds(userEditedInSessionRef.current);
+          setIsDirty?.(true);
+          setNotebooks(nextList);
+          pushNotebookToCloudTracked?.(currentUser.uid, bumpedNb);
+        }
+      }
     })();
 
     return () => {

@@ -125,11 +125,10 @@ export function serializeNotebookForFirestore(nb: Notebook): string {
   for (let i = 0; i < pages.length; i++) {
     totalBgChars += pages[i].backgroundDataUrl?.length || 0;
   }
-  // For multi-page PDF books (> 5 pages & > 2.5 MB of base64 page backgrounds),
+  // For huge multi-page PDF books (> 20 pages & > 6 MB of base64 page backgrounds),
   // keep page 0's cover background + 100% of strokes/texts/images/layers in Firestore while
-  // keeping the heavy PDF page bitmaps in fast local IndexedDB so JSON.stringify & Firestore sync never freeze or flood chunks!
-  // Uses incremental per-page WeakMap JSON assembly so unchanged pages take 0.00 ms!
-  const stripSecondary = pages.length > 5 && totalBgChars > 2_500_000;
+  // keeping heavy textbook bitmaps in local IndexedDB. Standard <= 20-page PDFs sync all page backgrounds!
+  const stripSecondary = pages.length > 20 && totalBgChars > 6_000_000;
   const json = serializeNotebookIncremental(cleaned, {
     stripSecondaryPageBackgrounds: stripSecondary,
   });

@@ -127,10 +127,14 @@ describe('150-Page PDF Visible-Range Loader, Incremental JSON & Page-Level Dirty
     expect(JSON.parse(updatedJson)).toEqual(JSON.parse(JSON.stringify(editedBook)));
   });
 
-  it('strips accidental inline base64 backgroundDataUrl on non-cover PDF pages (pdfPageNumber > 1) while keeping Page 1 cover', () => {
+  it('keeps inline base64 backgroundDataUrl on <=20-page PDFs while stripping huge textbook pages (pdfPageNumber > 20)', () => {
     const p1 = cleanSinglePageForStorage({
       ...makeTextbookPage(1),
       backgroundDataUrl: 'data:image/jpeg;base64,COVER_DATA',
+    });
+    const p5 = cleanSinglePageForStorage({
+      ...makeTextbookPage(5),
+      backgroundDataUrl: 'data:image/jpeg;base64,PAGE_5_SYNC_DATA',
     });
     const p75 = cleanSinglePageForStorage({
       ...makeTextbookPage(75),
@@ -138,6 +142,7 @@ describe('150-Page PDF Visible-Range Loader, Incremental JSON & Page-Level Dirty
     });
 
     expect(p1.backgroundDataUrl).toBe('data:image/jpeg;base64,COVER_DATA');
+    expect(p5.backgroundDataUrl).toBe('data:image/jpeg;base64,PAGE_5_SYNC_DATA');
     expect(p75.backgroundDataUrl).toBeUndefined();
     expect(p75.pdfPageNumber).toBe(75);
     expect(p75.pdfSourceId).toBe('pdfsrc-book-1');
