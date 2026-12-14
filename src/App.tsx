@@ -3477,11 +3477,13 @@ export default function App() {
 
   // Auto-backfill missing PDF page backgrounds for existing <=20-page PDFs so iPad <-> Mac Chrome sync renders every page
   usePdfCrossDeviceBackfillEffect({
-    activeNotebook,
+    notebooks,
+    cloudInitialLoaded,
     currentUser,
     notebooksRef,
     setNotebooks,
     userEditedInSessionRef,
+    remoteUpdatedAtMapRef,
     lastSyncedJsonMapRef,
     pushNotebookToCloudTracked,
     setIsDirty,
