@@ -838,6 +838,7 @@ export function createHandleRedo(fnCtx: createHandleRedoCtx) {
           const liveNb = nextNotebooks.find((n) => n.id === liveNbId);
           if (liveNb) activeNotebookLiveRef.current = liveNb;
           userEditedInSessionRef.current.add(liveNbId);
+          markNotebookMetaDirty(liveNbId);
           saveUserEditedSessionIds(userEditedInSessionRef.current);
           setNotebooks(nextNotebooks);
           setActivePageIndex(nextIdx);
@@ -1170,6 +1171,8 @@ export function createConfirmDeletePageAtIndex(fnCtx: createConfirmDeletePageAtI
           (page) => ({
             ...page,
             backgroundDataUrl: undefined,
+            pdfPageNumber: undefined,
+            pdfSourceId: undefined,
             customWidth: undefined,
             customHeight: undefined,
             strokes: [],
@@ -1226,6 +1229,7 @@ export function createConfirmDeletePageAtIndex(fnCtx: createConfirmDeletePageAtI
       );
 
       userEditedInSessionRef.current.add(liveNbId);
+      markNotebookMetaDirty(liveNbId);
       saveUserEditedSessionIds(userEditedInSessionRef.current);
       const nextNotebooks = notebooksRef.current.map((nb) => {
         if (nb.id !== liveNbId) return nb;

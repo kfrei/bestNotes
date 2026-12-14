@@ -489,6 +489,38 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                               Σελίδα {pageIdx + 1} από {activeNotebook.pages.length} — {pageObj.title}
                             </span>
                           )}
+                          {!isLivePdfMode && activeNotebook.pages.length > 1 && (
+                            <div
+                              onPointerEnter={triggerPageControlsVisibility}
+                              onPointerDown={(e) => {
+                                e.stopPropagation();
+                                triggerPageControlsVisibility();
+                              }}
+                              style={
+                                multiPageSpreadCols > 1
+                                  ? {
+                                      transform: `scale(${Math.min(2.2, Math.max(1, 1 / Math.max(0.35, zoom)))})`,
+                                      transformOrigin: 'bottom right',
+                                    }
+                                  : undefined
+                              }
+                              className={`pointer-events-auto flex items-center gap-1.5 transition-opacity duration-500 ${
+                                pageControlsVisible ? 'opacity-100' : 'opacity-0 hover:opacity-100'
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  deletePageAtIndex(pageIdx);
+                                }}
+                                className="px-2 py-0.5 rounded-lg bg-white/90 hover:bg-rose-100 border border-slate-300 hover:border-rose-300 text-[10px] font-semibold text-slate-700 hover:text-rose-600 shadow-2xs transition-colors cursor-pointer"
+                                title="Διαγραφή αυτής της σελίδας"
+                              >
+                                Διαγραφή
+                              </button>
+                            </div>
+                          )}
                         </div>
                       )}
                       {isPreviewImgMounted && resolvedBgUrl && (
@@ -662,6 +694,38 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                             </button>
                             <button
                               onClick={() => deletePageAtIndex(pageIdx)}
+                              className="px-2 py-0.5 rounded-lg bg-white/90 hover:bg-rose-100 border border-slate-300 hover:border-rose-300 text-[10px] font-semibold text-slate-700 hover:text-rose-600 shadow-2xs transition-colors cursor-pointer"
+                              title="Διαγραφή αυτής της σελίδας"
+                            >
+                              Διαγραφή
+                            </button>
+                          </div>
+                        )}
+                        {isLightweightDocMode && !isLivePdfMode && activeNotebook.pages.length > 1 && (
+                          <div
+                            onPointerEnter={triggerPageControlsVisibility}
+                            onPointerDown={(e) => {
+                              e.stopPropagation();
+                              triggerPageControlsVisibility();
+                            }}
+                            style={
+                              multiPageSpreadCols > 1
+                                ? {
+                                    transform: `scale(${Math.min(2.2, Math.max(1, 1 / Math.max(0.35, zoom)))})`,
+                                    transformOrigin: 'bottom right',
+                                  }
+                                : undefined
+                            }
+                            className={`flex items-center gap-1.5 transition-opacity duration-500 ${
+                              pageControlsVisible ? 'opacity-100' : 'opacity-0 hover:opacity-100'
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                deletePageAtIndex(pageIdx);
+                              }}
                               className="px-2 py-0.5 rounded-lg bg-white/90 hover:bg-rose-100 border border-slate-300 hover:border-rose-300 text-[10px] font-semibold text-slate-700 hover:text-rose-600 shadow-2xs transition-colors cursor-pointer"
                               title="Διαγραφή αυτής της σελίδας"
                             >

@@ -402,7 +402,7 @@ const PageThumbnailsModalInner: React.FC<PageThumbnailsModalProps> = ({
                       </div>
                     )}
 
-                    {!isLightweightDocMode && (
+                    {(!isLightweightDocMode || activeNotebook.pages.length > 1) && (
                       <button
                         type="button"
                         onClick={(e) => {

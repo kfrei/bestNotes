@@ -59,7 +59,8 @@ export const DeletePageConfirmModal: React.FC<DeletePageConfirmModalProps> = ({
     <div
       data-ui-panel="true"
       onClick={onCancel}
-      className="fixed inset-0 z-[260] bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-4"
+      style={{ zIndex: 100090 }}
+      className="fixed inset-0 bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
