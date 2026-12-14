@@ -29,4 +29,10 @@ export function useIpadNativeBridge(params: UseIpadNativeBridgeParams): void {
   useEffect(() => {
     (window as any).__bnSetHdmiViewMode?.(params.viewMode);
   }, [params.viewMode]);
+
+  useEffect(() => {
+    if (params.isAuthResolved) {
+      (window as any).__ebFlushQueuedExternalFile?.();
+    }
+  }, [params.isAuthResolved]);
 }

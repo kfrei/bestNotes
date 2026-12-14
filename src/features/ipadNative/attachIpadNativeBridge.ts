@@ -41,6 +41,7 @@ export interface IpadNativeBridgeContext {
   eraserSubType?: string;
   strokeColor?: string;
   zoomRef?: React.MutableRefObject<number>;
+  isAuthResolved?: boolean;
   importFilesAsDocument?: (files: File[], forceNewNotebook?: boolean) => Promise<void> | void;
   showToast: (msg: string) => void;
 }
@@ -248,10 +249,23 @@ export function attachIpadNativeBridge(
     p.setIsLiveTvBroadcasting?.(true);
   };
 
+  let queuedExternalFile: File | null = null;
+
+  const flushQueuedExternalFile = () => {
+    if (!queuedExternalFile) return;
+    const p = ctxRef.current;
+    if (!p.isAuthResolved || !p.importFilesAsDocument) return;
+    const file = queuedExternalFile;
+    queuedExternalFile = null;
+    p.showToast(`📄 Εισαγωγή «${file.name}»...`);
+    void p.importFilesAsDocument([file], true);
+  };
+
+  (window as any).__ebFlushQueuedExternalFile = flushQueuedExternalFile;
+
   const receiveExternalFile = (detail?: { name?: string; mimeType?: string; base64?: string }) => {
     if (!detail?.base64) return;
     const p = ctxRef.current;
-    if (!p.importFilesAsDocument) return;
     try {
       const bin = atob(detail.base64);
       const bytes = new Uint8Array(bin.length);
@@ -261,8 +275,12 @@ export function attachIpadNativeBridge(
       const file = new File([bytes], detail.name || 'Imported.pdf', {
         type: detail.mimeType || 'application/pdf',
       });
-      p.showToast(`📄 Εισαγωγή «${file.name}»...`);
-      void p.importFilesAsDocument([file], true);
+      queuedExternalFile = file;
+      if (p.isAuthResolved && p.importFilesAsDocument) {
+        flushQueuedExternalFile();
+      } else {
+        p.showToast(`📄 Προετοιμασία «${file.name}»...`);
+      }
     } catch (err) {
       console.warn('[iPadNative] Failed to decode incoming external file:', err);
       p.showToast('Αδυναμία ανάγνωσης του αρχείου.');
@@ -308,6 +326,7 @@ export function attachIpadNativeBridge(
     delete (window as any).__bnNativeHdmiSend;
     delete (window as any).__bnSetHdmiViewMode;
     delete (window as any).__ebReceiveExternalFile;
+    delete (window as any).__ebFlushQueuedExternalFile;
     detachPencilHover();
     window.removeEventListener('explainboards:pencil-double-tap', onDoubleTap);
     window.removeEventListener('explainboards:pencil-squeeze', onSqueeze);

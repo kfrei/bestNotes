@@ -7305,6 +7305,7 @@ export default function App() {
     eraserSubType,
     strokeColor,
     zoomRef,
+    isAuthResolved,
     importFilesAsDocument: (files: File[], forceNewNotebook?: boolean) =>
       importFilesAsDocument(files, forceNewNotebook),
     showToast,
