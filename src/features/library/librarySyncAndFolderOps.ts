@@ -5,7 +5,7 @@ import { computeTotalNotebooksSizeBytes } from "../../utils/notebookStorageSize"
 import { CustomFolderMeta, ImageObject, Notebook, StrokeObject, TextObject } from "../../types/note";
 import { loadFirebase } from "../../services/firebaseLazy";
 import { normalizeGreekSearchText } from "../../utils/search/greekSmartNotebookSearch";
-import { trackAiAction, trackFileCreation } from "../admin";
+import { ADMIN_EMAIL, trackAiAction, trackFileCreation } from "../admin";
 import { exportNotebookToPdfBlob } from "../../utils/lazyPdfAndDrive";
 import type { SavedLibraryItem } from "../../components/panels/ShapeLibraryPanel";
 import { instantiateSavedSnippetAtPoint } from "../snippets/customSnippetsEngine";
@@ -28,6 +28,10 @@ export function createCheckFileAndStorageOrOpenModal(fnCtx: createCheckFileAndSt
   } = fnCtx;
 
   const checkFileAndStorageOrOpenModal = (additionalFiles = 1, additionalBytes = 0): boolean => {
+      // Admin account has unlimited files & storage across all devices
+      if ((currentUser?.email || '').trim().toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
+        return true;
+      }
       const personalNotebooks = notebooks.filter((n) => !isShowcaseNotebook(n));
       const nonEmptyNotebooksCount = personalNotebooks.filter(
         (n) => !(n.id === 'nb-blank-1' && getNotebookContentScore(n) === 0)
@@ -87,6 +91,10 @@ export function createCheckPageLimitOrOpenModal(fnCtx: createCheckPageLimitOrOpe
   } = fnCtx;
 
   const checkPageLimitOrOpenModal = (targetNb: Notebook, additionalPages = 1, additionalBytes = 0): boolean => {
+      // Admin account has unlimited pages & storage
+      if ((currentUser?.email || '').trim().toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
+        return true;
+      }
       // Public showcase demo notebooks are never blocked by Guest / FREE / PLUS page or storage limits
       if (isShowcaseNotebook(targetNb)) {
         return true;

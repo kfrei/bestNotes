@@ -4,7 +4,7 @@ import { NotePage, Notebook, getPageLogicalHeight } from "../../types/note";
 import { SHOWCASE_ID_PREFIX, buildShowcaseCloneFromNotebook, isShowcaseFolderPath, isShowcaseNotebook } from "../storage";
 import { computeTotalNotebooksSizeBytes } from "../../utils/notebookStorageSize";
 import { importGoodnotesFile, renderImageFileToPage, renderPdfFileToPages } from "../../utils/lazyPdfAndDrive";
-import { trackFileCreation } from "../../features/admin";
+import { ADMIN_EMAIL, trackFileCreation } from "../../features/admin";
 
 export interface createImportFilesAsDocumentCtx {
   activeNotebook: Notebook;
@@ -144,7 +144,10 @@ export function createImportFilesAsDocument(ctx: createImportFilesAsDocumentCtx)
         if (!checkFileAndStorageOrOpenModal(1, incomingRawBytes)) {
           return;
         }
-      } else {
+      } else if (
+        !isAdminUserRef?.current &&
+        (currentUser?.email || '').trim().toLowerCase() !== ADMIN_EMAIL.toLowerCase()
+      ) {
         const storageOk = checkStorageAllowed({
           isAuthenticated: Boolean(currentUser),
           plan: activePlan,
