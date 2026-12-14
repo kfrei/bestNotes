@@ -5936,8 +5936,13 @@ export default function App() {
     showToast,
   ]);
 
-  const getDefaultTextLineHeight = (fontFamily?: TextFontStyle): number =>
-    fontFamily === 'marker' ? 1.44 : 1.18;
+  const getDefaultTextLineHeight = (fontFamily?: TextFontStyle): number => {
+    if (fontFamily === 'marker') return 1.44;
+    if (fontFamily === 'pop') return 1.42;
+    if (fontFamily === 'niki' || fontFamily === 'akrivi') return 1.4;
+    if (fontFamily === 'fun' || fontFamily === 'diary') return 1.38;
+    return 1.18;
+  };
 
   const renderPopStyledWords = (...args: Parameters<ReturnType<typeof createRenderPopStyledWords>>) =>
     createRenderPopStyledWords({  })(...args);

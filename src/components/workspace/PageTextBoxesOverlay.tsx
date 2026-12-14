@@ -1888,6 +1888,7 @@ export const PageTextBoxesOverlay: React.FC<PageTextBoxesOverlayProps> = ({
                                                     style={{
                                                       fontWeight: segStyle.bold ? 700 : 500,
                                                       ...segCss,
+                                                      lineHeight: 'inherit',
                                                       textShadow:
                                                         getTextShadowCss(segStyle.shadow, segStyle.fontSize) ||
                                                         'none',
@@ -2569,6 +2570,7 @@ export const PageTextBoxesOverlay: React.FC<PageTextBoxesOverlayProps> = ({
                                               style={{
                                                 fontWeight: segStyle.bold ? 700 : 500,
                                                 ...segCss,
+                                                lineHeight: 'inherit',
                                                 textShadow:
                                                   getTextShadowCss(
                                                     segStyle.shadow,
