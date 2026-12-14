@@ -41,6 +41,7 @@ export interface IpadNativeBridgeContext {
   eraserSubType?: string;
   strokeColor?: string;
   zoomRef?: React.MutableRefObject<number>;
+  importFilesAsDocument?: (files: File[], forceNewNotebook?: boolean) => Promise<void> | void;
   showToast: (msg: string) => void;
 }
 
@@ -247,6 +248,28 @@ export function attachIpadNativeBridge(
     p.setIsLiveTvBroadcasting?.(true);
   };
 
+  const onExternalFileOpen = (ev: Event) => {
+    const detail = (ev as CustomEvent<{ name?: string; mimeType?: string; base64?: string }>).detail;
+    if (!detail?.base64) return;
+    const p = ctxRef.current;
+    if (!p.importFilesAsDocument) return;
+    try {
+      const bin = atob(detail.base64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) {
+        bytes[i] = bin.charCodeAt(i);
+      }
+      const file = new File([bytes], detail.name || 'Imported.pdf', {
+        type: detail.mimeType || 'application/pdf',
+      });
+      p.showToast(`📄 Εισαγωγή «${file.name}»...`);
+      void p.importFilesAsDocument([file], true);
+    } catch (err) {
+      console.warn('[iPadNative] Failed to decode incoming external file:', err);
+      p.showToast('Αδυναμία ανάγνωσης του αρχείου.');
+    }
+  };
+
   // NOTE: Native HDMI 16:9 receiver (`?tv=1&hdmi=1&nativeHdmi=1`) is driven exclusively by
   // LiveTvSenderEngine (with incremental stroke-add deltas & cached image blobs) — never
   // attach legacy `__bnNativeHdmiSend` full-notebook duplicate pushes!
@@ -267,6 +290,14 @@ export function attachIpadNativeBridge(
   const detachPencilHover = attachPencilHoverPreview(ctxRef);
   window.addEventListener('explainboards:hdmi-status', onHdmiStatus);
   window.addEventListener('explainboards:hdmi-ready', onHdmiReady);
+  window.addEventListener('explainboards:open-external-file', onExternalFileOpen);
+  try {
+    (window as any)?.webkit?.messageHandlers?.explainboardsNative?.postMessage({
+      type: 'external-file-ready',
+    });
+  } catch {
+    // ignore
+  }
   queryNativeHdmiStatus();
 
   return () => {
@@ -277,5 +308,6 @@ export function attachIpadNativeBridge(
     window.removeEventListener('explainboards:pencil-squeeze', onSqueeze);
     window.removeEventListener('explainboards:hdmi-status', onHdmiStatus);
     window.removeEventListener('explainboards:hdmi-ready', onHdmiReady);
+    window.removeEventListener('explainboards:open-external-file', onExternalFileOpen);
   };
 }

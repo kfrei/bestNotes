@@ -156,6 +156,82 @@ final class ExternalDisplayManager {
     }
 }
 
+// MARK: - External PDF / Image Open-In Manager (iPadOS Share Sheet & Files App)
+
+final class ExternalFileImportManager {
+    static let shared = ExternalFileImportManager()
+
+    private struct PendingFile {
+        let name: String
+        let mimeType: String
+        let base64: String
+    }
+
+    private var pendingFile: PendingFile?
+    private var isJsReady = false
+
+    func handleIncomingFile(_ url: URL) {
+        guard url.isFileURL else { return }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let needsStop = url.startAccessingSecurityScopedResource()
+            defer {
+                if needsStop { url.stopAccessingSecurityScopedResource() }
+            }
+            guard let data = try? Data(contentsOf: url), !data.isEmpty else {
+                print("⚠️ [ExplainBoards-OpenIn] Failed to read incoming file: \(url.lastPathComponent)")
+                return
+            }
+            let fileName = url.lastPathComponent.isEmpty ? "Imported.pdf" : url.lastPathComponent
+            let ext = url.pathExtension.lowercased()
+            let mimeType: String
+            switch ext {
+            case "pdf": mimeType = "application/pdf"
+            case "png": mimeType = "image/png"
+            case "jpg", "jpeg": mimeType = "image/jpeg"
+            case "webp": mimeType = "image/webp"
+            case "heic": mimeType = "image/heic"
+            default: mimeType = "application/octet-stream"
+            }
+            let payload = PendingFile(
+                name: fileName,
+                mimeType: mimeType,
+                base64: data.base64EncodedString()
+            )
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.pendingFile = payload
+                print("📄 [ExplainBoards-OpenIn] Received file '\(fileName)' (\(data.count) bytes)")
+                self.flushPendingToWebView()
+            }
+        }
+    }
+
+    func markJsReadyAndFlush() {
+        isJsReady = true
+        flushPendingToWebView()
+    }
+
+    func flushPendingToWebView() {
+        guard isJsReady,
+              let file = pendingFile,
+              let webView = ExternalDisplayManager.shared.mainController?.webView else { return }
+
+        let dict: [String: String] = [
+            "name": file.name,
+            "mimeType": file.mimeType,
+            "base64": file.base64,
+        ]
+        guard let jsonData = try? JSONSerialization.data(withJSONObject: dict),
+              let jsonStr = String(data: jsonData, encoding: .utf8) else { return }
+
+        pendingFile = nil
+        let js = "window.dispatchEvent(new CustomEvent('explainboards:open-external-file', { detail: \(jsonStr) }));"
+        DispatchQueue.main.async {
+            webView.evaluateJavaScript(js, completionHandler: nil)
+        }
+    }
+}
+
 // MARK: - Main Scene Delegate (iPad 13" Air / Pro Fullscreen)
 
 @objc(MainSceneDelegate)
@@ -174,10 +250,18 @@ class MainSceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.backgroundColor = UIColor(red: 253/255, green: 251/255, blue: 247/255, alpha: 1.0)
         self.window = window
         window.makeKeyAndVisible()
+
+        if let url = connectionOptions.urlContexts.first?.url, url.isFileURL {
+            ExternalFileImportManager.shared.handleIncomingFile(url)
+        }
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
         guard let url = URLContexts.first?.url else { return }
+        if url.isFileURL {
+            ExternalFileImportManager.shared.handleIncomingFile(url)
+            return
+        }
         _ = ApplicationDelegateProxy.shared.application(UIApplication.shared, open: url, options: [:])
     }
 }
@@ -471,6 +555,8 @@ class ExplainBoardsBridgeViewController: CAPBridgeViewController, UIPencilIntera
             setExternalDisplayAccessoryEnabled(enabled)
         case "read-pasteboard":
             handleReadNativePasteboard()
+        case "external-file-ready":
+            ExternalFileImportManager.shared.markJsReadyAndFlush()
         case "haptic":
             let style = body["style"] as? String ?? "light"
             switch style {
