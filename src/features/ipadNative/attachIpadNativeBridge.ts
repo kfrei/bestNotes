@@ -248,8 +248,7 @@ export function attachIpadNativeBridge(
     p.setIsLiveTvBroadcasting?.(true);
   };
 
-  const onExternalFileOpen = (ev: Event) => {
-    const detail = (ev as CustomEvent<{ name?: string; mimeType?: string; base64?: string }>).detail;
+  const receiveExternalFile = (detail?: { name?: string; mimeType?: string; base64?: string }) => {
     if (!detail?.base64) return;
     const p = ctxRef.current;
     if (!p.importFilesAsDocument) return;
@@ -269,6 +268,11 @@ export function attachIpadNativeBridge(
       p.showToast('Αδυναμία ανάγνωσης του αρχείου.');
     }
   };
+
+  const onExternalFileOpen = (ev: Event) => {
+    receiveExternalFile((ev as CustomEvent<{ name?: string; mimeType?: string; base64?: string }>).detail);
+  };
+  (window as any).__ebReceiveExternalFile = receiveExternalFile;
 
   // NOTE: Native HDMI 16:9 receiver (`?tv=1&hdmi=1&nativeHdmi=1`) is driven exclusively by
   // LiveTvSenderEngine (with incremental stroke-add deltas & cached image blobs) — never
@@ -303,6 +307,7 @@ export function attachIpadNativeBridge(
   return () => {
     delete (window as any).__bnNativeHdmiSend;
     delete (window as any).__bnSetHdmiViewMode;
+    delete (window as any).__ebReceiveExternalFile;
     detachPencilHover();
     window.removeEventListener('explainboards:pencil-double-tap', onDoubleTap);
     window.removeEventListener('explainboards:pencil-squeeze', onSqueeze);

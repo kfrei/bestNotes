@@ -41,6 +41,10 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         open url: URL,
         options: [UIApplication.OpenURLOptionsKey: Any] = [:]
     ) -> Bool {
+        if url.isFileURL {
+            ExternalFileImportManager.shared.handleIncomingFile(url)
+            return true
+        }
         return ApplicationDelegateProxy.shared.application(app, open: url, options: options)
     }
 
@@ -172,35 +176,46 @@ final class ExternalFileImportManager {
 
     func handleIncomingFile(_ url: URL) {
         guard url.isFileURL else { return }
+        // CRITICAL on iPadOS: acquire security-scoped access & copy/read synchronously
+        // BEFORE scene(_:openURLContexts:) returns, otherwise iOS revokes sandbox access!
+        let needsStop = url.startAccessingSecurityScopedResource()
+        var coordinatedData: Data?
+        var coordError: NSError?
+        let coordinator = NSFileCoordinator()
+        coordinator.coordinate(readingItemAt: url, options: .withoutChanges, error: &coordError) { readUrl in
+            coordinatedData = try? Data(contentsOf: readUrl)
+        }
+        if coordinatedData == nil {
+            coordinatedData = try? Data(contentsOf: url)
+        }
+        if needsStop {
+            url.stopAccessingSecurityScopedResource()
+        }
+
+        guard let data = coordinatedData, !data.isEmpty else {
+            print("⚠️ [ExplainBoards-OpenIn] Failed to read incoming file: \(url.lastPathComponent) err=\(String(describing: coordError))")
+            return
+        }
+
+        let fileName = url.lastPathComponent.isEmpty ? "Imported.pdf" : url.lastPathComponent
+        let ext = url.pathExtension.lowercased()
+        let mimeType: String
+        switch ext {
+        case "pdf": mimeType = "application/pdf"
+        case "png": mimeType = "image/png"
+        case "jpg", "jpeg": mimeType = "image/jpeg"
+        case "webp": mimeType = "image/webp"
+        case "heic": mimeType = "image/heic"
+        default: mimeType = "application/octet-stream"
+        }
+
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let needsStop = url.startAccessingSecurityScopedResource()
-            defer {
-                if needsStop { url.stopAccessingSecurityScopedResource() }
-            }
-            guard let data = try? Data(contentsOf: url), !data.isEmpty else {
-                print("⚠️ [ExplainBoards-OpenIn] Failed to read incoming file: \(url.lastPathComponent)")
-                return
-            }
-            let fileName = url.lastPathComponent.isEmpty ? "Imported.pdf" : url.lastPathComponent
-            let ext = url.pathExtension.lowercased()
-            let mimeType: String
-            switch ext {
-            case "pdf": mimeType = "application/pdf"
-            case "png": mimeType = "image/png"
-            case "jpg", "jpeg": mimeType = "image/jpeg"
-            case "webp": mimeType = "image/webp"
-            case "heic": mimeType = "image/heic"
-            default: mimeType = "application/octet-stream"
-            }
-            let payload = PendingFile(
-                name: fileName,
-                mimeType: mimeType,
-                base64: data.base64EncodedString()
-            )
+            let b64 = data.base64EncodedString()
+            let payload = PendingFile(name: fileName, mimeType: mimeType, base64: b64)
             DispatchQueue.main.async {
                 guard let self = self else { return }
                 self.pendingFile = payload
-                print("📄 [ExplainBoards-OpenIn] Received file '\(fileName)' (\(data.count) bytes)")
+                print("📄 [ExplainBoards-OpenIn] Ready to deliver '\(fileName)' (\(data.count) bytes, jsReady=\(self.isJsReady))")
                 self.flushPendingToWebView()
             }
         }
@@ -212,8 +227,7 @@ final class ExternalFileImportManager {
     }
 
     func flushPendingToWebView() {
-        guard isJsReady,
-              let file = pendingFile,
+        guard let file = pendingFile,
               let webView = ExternalDisplayManager.shared.mainController?.webView else { return }
 
         let dict: [String: String] = [
@@ -224,10 +238,24 @@ final class ExternalFileImportManager {
         guard let jsonData = try? JSONSerialization.data(withJSONObject: dict),
               let jsonStr = String(data: jsonData, encoding: .utf8) else { return }
 
-        pendingFile = nil
-        let js = "window.dispatchEvent(new CustomEvent('explainboards:open-external-file', { detail: \(jsonStr) }));"
-        DispatchQueue.main.async {
-            webView.evaluateJavaScript(js, completionHandler: nil)
+        let js = """
+        (function() {
+          if (typeof window.__ebReceiveExternalFile === 'function') {
+            window.__ebReceiveExternalFile(\(jsonStr));
+            return true;
+          }
+          return false;
+        })();
+        """
+        DispatchQueue.main.async { [weak self] in
+            webView.evaluateJavaScript(js) { result, error in
+                if let delivered = result as? Bool, delivered == true {
+                    print("✅ [ExplainBoards-OpenIn] Delivered '\(file.name)' to JS!")
+                    self?.pendingFile = nil
+                } else {
+                    print("⏳ [ExplainBoards-OpenIn] JS receiver not ready yet (err=\(String(describing: error))), keeping pending...")
+                }
+            }
         }
     }
 }
