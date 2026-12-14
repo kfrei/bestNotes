@@ -3,6 +3,7 @@ import { type LibraryBgEffectMode } from './components/LibraryAmbientArcDial';
 import { loadFirebase, type User } from './services/firebaseLazy';
 import { markSimLoopStopped } from './utils/perfTelemetry';
 import { useFloatingPanelPageShiftEffect } from './hooks/useFloatingPanelPageShiftEffect';
+import { usePdfCrossDeviceBackfillEffect } from './hooks/usePdfCrossDeviceBackfillEffect';
 import type { ActiveAngleEditor } from './utils/interactiveAngleTool';
 import type { LiveTvSenderEngine, LiveTvReceiverEngine } from './utils/liveTvSync';
 import { verifyDriveAccessToken, clearDriveFolderResolutionCache, DEFAULT_DRIVE_BASE_PATH, exportBestnotesFile, createBestnotesFileBlob, getCachedPdfPageDataUrl, getBestAvailablePdfPageDataUrl, ensurePdfPageDataUrl, type PdfQualityMode } from './utils/lazyPdfAndDrive';
@@ -3473,6 +3474,17 @@ export default function App() {
       createPushNotebookToCloudTracked({ deviceIdRef, failedSyncRetryTimersRef, hasCompletedInitialCloudLoadRef, inFlightSavesMapRef, isAdminUserRef, lastSeenRemoteJsonMapRef, lastSyncedJsonMapRef, notebooksRef, publicShowcaseMetaRef, remoteDeletedIdsRef, remoteUpdatedAtMapRef, setIsDirty, setSyncStatus, showcaseFolderNameRef, showcaseMasterNotebooksRef, userEditedInSessionRef })(...args),
     []
   );
+
+  // Auto-backfill missing PDF page backgrounds for existing <=20-page PDFs so iPad <-> Mac Chrome sync renders every page
+  usePdfCrossDeviceBackfillEffect({
+    activeNotebook,
+    currentUser,
+    notebooksRef,
+    setNotebooks,
+    userEditedInSessionRef,
+    pushNotebookToCloudTracked,
+    setIsDirty,
+  });
 
   const commitUserFoldersChange = useCallback(
     (...args: Parameters<ReturnType<typeof createCommitUserFoldersChange>>) =>
