@@ -3294,7 +3294,6 @@ export default function App() {
     }
     setShowSimulationPanel(false);
     setShowLayersPanel(false);
-    setShowShapeLibraryPanel(false);
   }, [isLightweightDocMode, activeTool]);
 
   // Whenever switching to plain Pen/Pencil (via toolbar, shortcut P, or Squeeze palette),

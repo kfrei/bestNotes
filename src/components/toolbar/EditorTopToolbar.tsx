@@ -541,12 +541,45 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
 
               <div className="hidden sm:flex items-center gap-0.5 xl:gap-1">
               {isLightweightDocMode ? (
-                <span
-                  className="px-2.5 py-1 rounded-lg bg-[#efebe3] border border-[#dfd8cb] text-[#234978] text-[11px] font-bold whitespace-nowrap select-none"
-                  title="Ενεργός Κόφτης για PDF / Εικόνες: Γρήγορη ανάγνωση, υπογράμμιση και αυτόματο πλαίσιο/κύκλος"
-                >
-                  Απλή Ανάγνωση & Υπογράμμιση
-                </span>
+                <>
+                  <button
+                    onClick={() => fileInputImageRef.current?.click()}
+                    className="p-1.5 xl:p-2 rounded-lg text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978] transition cursor-pointer"
+                    data-rich-tip="tool-import"
+                    aria-label="Εισαγωγή Φωτογραφίας / PNG"
+                  >
+                    <Upload className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    onClick={handlePaste}
+                    style={{ WebkitTouchCallout: 'default', WebkitUserSelect: 'auto', userSelect: 'auto' }}
+                    className="p-1.5 xl:p-2 rounded-lg text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978] transition cursor-pointer"
+                    data-rich-tip="tool-paste"
+                    aria-label="Άμεση Επικόλληση"
+                  >
+                    <ClipboardPaste className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    data-popover-trigger="library"
+                    onClick={toggleImagesLibrary}
+                    className={`relative p-1.5 xl:p-2 rounded-lg transition cursor-pointer ${
+                      showShapeLibraryPanel
+                        ? 'bg-[#234978] text-white shadow-xs'
+                        : 'text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978]'
+                    }`}
+                    data-rich-tip="tool-stickers"
+                    aria-label="Συλλογή Εικόνων & Αγαπημένα"
+                  >
+                    <ImageIcon className="w-4 h-4" />
+                    {shapeLibrary.length > 0 && (
+                      <span className="absolute -top-1 -right-1 min-w-[15px] h-[15px] px-1 rounded-lg bg-[#234978] text-white text-[9px] font-bold flex items-center justify-center border border-[#fdfbf7]">
+                        {shapeLibrary.length}
+                      </span>
+                    )}
+                  </button>
+                </>
               ) : (
                 <>
                   {/* Upload Photo / PDF / .goodnotes from Device + Direct 1-Click Paste + Sample Physics Image + Ruler + Math/LaTeX + Layers */}
