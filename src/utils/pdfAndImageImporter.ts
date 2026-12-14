@@ -417,7 +417,11 @@ export async function renderPdfFileToPages(
       ? Math.max(320, Math.round(A4_LONG_PX / firstAspect))
       : A4_LONG_PX;
 
-    const prewarmCount = effectiveStorageKey ? 1 : numPages;
+    // For typical multi-page PDFs (<= 20 pages: grade sheets, worksheets, exams), pre-render & persist
+    // compact JPEG `backgroundDataUrl` on ALL pages so every page syncs cleanly across iPad <-> Mac Chrome!
+    // For huge textbooks (> 20 pages, e.g. 150+ pages), keep Page 1 + on-demand local IndexedDB rendering.
+    const syncAllPagesToCloud = numPages <= 20;
+    const prewarmCount = !effectiveStorageKey || syncAllPagesToCloud ? numPages : 1;
     for (let i = 1; i <= numPages; i++) {
       if (onProgress && (i === 1 || i === numPages || i % 25 === 0)) {
         onProgress(i, numPages);
@@ -474,8 +478,9 @@ export async function renderPdfFileToPages(
           customHeight,
           pdfPageNumber: i,
           ...(pdfSourceId ? { pdfSourceId } : {}),
-          // Keep backgroundDataUrl ONLY on Page 1 (for Library cover preview) when effectiveStorageKey is used!
-          backgroundDataUrl: !effectiveStorageKey || i === 1 ? renderedUrl : undefined,
+          // Persist compact JPEG backgroundDataUrl for Page 1 AND for all pages of <= 20-page PDFs
+          // so cross-device cloud sync (iPad <-> Mac Chrome) renders every page even without local IndexedDB PDF!
+          backgroundDataUrl: !effectiveStorageKey || syncAllPagesToCloud || i === 1 ? renderedUrl : undefined,
           layers: [
             { id: 'layer-1', name: 'Σημειώσεις & Σχήματα', visible: true, locked: false, opacity: 1 },
             { id: 'layer-2', name: 'Λύσεις / Προσθήκες', visible: true, locked: false, opacity: 1 },
