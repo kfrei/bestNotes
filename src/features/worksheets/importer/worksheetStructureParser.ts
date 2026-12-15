@@ -412,6 +412,8 @@ export function parseRawDocumentToWorksheetDrafts(doc: RawWorksheetDocument): Wo
       let yLabel = 'Δl (cm)';
       let xMax = 10;
       let yMax = 10;
+      let xColIdx: number | undefined;
+      let yColIdx: number | undefined;
       let linkedId: string | undefined;
 
       if (lastTableDraft && lastTableDraft.tableColumns && lastTableDraft.tableRows) {
@@ -419,10 +421,10 @@ export function parseRawDocumentToWorksheetDrafts(doc: RawWorksheetDocument): Wo
         const cols = lastTableDraft.tableColumns;
         const nCols = cols.length;
         if (nCols >= 2) {
-          const xColIdx = Math.max(0, nCols - 2);
-          const yColIdx = nCols - 1;
-          xLabel = cols[xColIdx].slice(0, 28) || xLabel;
-          yLabel = cols[yColIdx].slice(0, 28) || yLabel;
+          xColIdx = Math.max(0, nCols - 2);
+          yColIdx = nCols - 1;
+          xLabel = cols[xColIdx].slice(0, 32) || xLabel;
+          yLabel = cols[yColIdx].slice(0, 32) || yLabel;
           xMax = inferNumericColMax(lastTableDraft.tableRows, xColIdx, 10);
           yMax = inferNumericColMax(lastTableDraft.tableRows, yColIdx, 10);
         }
@@ -439,6 +441,8 @@ export function parseRawDocumentToWorksheetDrafts(doc: RawWorksheetDocument): Wo
         graphYLabel: yLabel,
         graphXMax: xMax,
         graphYMax: yMax,
+        graphXColIdx: xColIdx,
+        graphYColIdx: yColIdx,
         linkedTableDraftId: linkedId,
       });
       i++;

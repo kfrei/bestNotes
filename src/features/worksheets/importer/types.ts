@@ -72,6 +72,8 @@ export interface WorksheetDraftItem {
   graphYLabel?: string;
   graphXMax?: number;
   graphYMax?: number;
+  graphXColIdx?: number;
+  graphYColIdx?: number;
   linkedTableDraftId?: string;
   /** Embedded figure image */
   imageDataUrl?: string;

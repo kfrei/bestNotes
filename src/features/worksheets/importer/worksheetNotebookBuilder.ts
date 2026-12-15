@@ -229,6 +229,8 @@ export function buildWorksheetPagesFromDrafts(
       blk.title = item.title || (loc === 'el' ? 'Διάγραμμα' : 'Graph');
       blk.allowSelfCheck = options.allowSelfCheck;
       blk.linkedTableId = linkedRealId;
+      if (typeof item.graphXColIdx === 'number') blk.xColIdx = item.graphXColIdx;
+      if (typeof item.graphYColIdx === 'number') blk.yColIdx = item.graphYColIdx;
       blk.xLabel = item.graphXLabel || 'F (N)';
       blk.yLabel = item.graphYLabel || 'Δl (cm)';
       blk.xMax = item.graphXMax || 10;
