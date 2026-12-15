@@ -3289,7 +3289,7 @@ export default function App() {
 
   useEffect(() => {
     if (!isLightweightDocMode) return;
-    const allowedTools: ToolType[] = ['pen', 'highlighter', 'eraser', 'lasso', 'laser'];
+    const allowedTools: ToolType[] = ['pen', 'highlighter', 'eraser', 'text', 'lasso', 'laser'];
     if (!allowedTools.includes(activeTool)) {
       setActiveTool('pen');
     }

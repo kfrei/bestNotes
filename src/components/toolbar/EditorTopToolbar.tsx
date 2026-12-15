@@ -365,7 +365,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
               ]
                 .filter((tool) =>
                   isLightweightDocMode
-                    ? ['pen', 'highlighter', 'eraser', 'rect-lasso', 'lasso', 'laser'].includes(tool.id)
+                    ? ['pen', 'highlighter', 'eraser', 'text', 'rect-lasso', 'lasso', 'laser'].includes(tool.id)
                     : true
                 )
                 .map((tool) => {
