@@ -2255,7 +2255,11 @@ export const PageTextBoxesOverlay: React.FC<PageTextBoxesOverlayProps> = ({
                                   : 'items-start [&_.katex-display]:!text-left'
                               } gap-2 [&_.katex-display]:!my-0 ${
                                 txt.fontFamily && txt.fontFamily !== 'sans'
-                                  ? '[&_.katex]:![font-family:inherit] [&_.katex_*]:![font-family:inherit] [&_.katex_*]:!font-normal'
+                                  ? txt.bold
+                                    ? '[&_.katex]:![font-family:inherit] [&_.katex_*]:![font-family:inherit] [&_.katex_*]:!font-bold'
+                                    : '[&_.katex]:![font-family:inherit] [&_.katex_*]:![font-family:inherit] [&_.katex_*]:!font-normal'
+                                  : txt.bold
+                                  ? '[&_.katex_*]:!font-bold'
                                   : ''
                               }`}
                             >

@@ -238,7 +238,8 @@ export function createHandleConvertLassoToMathOCR(fnCtx: createHandleConvertLass
         isMath: true,
         color: dominantColor,
         fontSize: finalFontSize,
-        bold: false,
+        bold: true,
+        fontFamily: 'akrivi',
         layerId: targetLayerId,
       };
 
@@ -437,6 +438,8 @@ export function createHandleEvaluateLassoMathOCR(fnCtx: createHandleConvertLasso
           isMath: true,
           color: dominantColor,
           fontSize,
+          bold: true,
+          fontFamily: 'akrivi',
           layerId: targetLayerId,
         };
         updateActivePage((page) => ({
@@ -458,6 +461,8 @@ export function createHandleEvaluateLassoMathOCR(fnCtx: createHandleConvertLasso
           isMath: true,
           color: dominantColor,
           fontSize,
+          bold: true,
+          fontFamily: 'akrivi',
           layerId: targetLayerId,
         };
         updateActivePage((page) => ({
@@ -479,6 +484,8 @@ export function createHandleEvaluateLassoMathOCR(fnCtx: createHandleConvertLasso
           isMath: true,
           color: dominantColor,
           fontSize,
+          bold: true,
+          fontFamily: 'akrivi',
           layerId: targetLayerId,
         };
         updateActivePage((page) => ({
