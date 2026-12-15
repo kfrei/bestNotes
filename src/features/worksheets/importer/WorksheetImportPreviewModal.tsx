@@ -108,7 +108,7 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const lastFileRef = useRef<File | null>(null);
 
-  const [importEngine, setImportEngine] = useState<'local' | 'ai'>('local');
+  const [importEngine, setImportEngine] = useState<'local' | 'ai'>('ai');
   const [isParsing, setIsParsing] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
   const [rawDoc, setRawDoc] = useState<RawWorksheetDocument | null>(null);
