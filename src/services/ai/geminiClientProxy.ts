@@ -40,6 +40,8 @@ export interface GeminiProxyRequestPayload {
   generationConfig?: Record<string, unknown>;
   feature?: string;
   operationId?: string;
+  /** Client-side only: callable timeout in ms (defaults to 18s for fast OCR; heavy worksheet imports pass ~170s) */
+  timeoutMs?: number;
 }
 
 export interface GeminiProxyResponsePayload {
@@ -162,7 +164,7 @@ export async function callGeminiViaCloudProxy(
     const callable = httpsCallable<GeminiProxyRequestPayload, GeminiProxyResponsePayload>(
       cloudFunctions,
       'geminiGenerateProxy',
-      { timeout: 18_000 }
+      { timeout: Math.max(8_000, Math.min(180_000, payload.timeoutMs ?? 18_000)) }
     );
     const res = await callable({
       model: cleanModel,
@@ -212,6 +214,9 @@ export async function callGeminiViaCloudProxy(
     }
     if (code.includes('resource-exhausted')) {
       return { status: 429, ok: false, rawText: null };
+    }
+    if (code.includes('deadline-exceeded')) {
+      return { status: 504, ok: false, rawText: null, error: 'Timeout' };
     }
     return { status: 502, ok: false, rawText: null };
   }

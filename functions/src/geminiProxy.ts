@@ -286,8 +286,8 @@ export const geminiGenerateProxy = onCall(
     cors: ALLOWED_CORS_ORIGINS,
     consumeAppCheckToken: false,
     maxInstances: 6,
-    timeoutSeconds: 60,
-    memory: '256MiB',
+    timeoutSeconds: 180,
+    memory: '512MiB',
   },
   async (request) => {
     const uid = request.auth?.uid;
@@ -344,7 +344,9 @@ export const geminiGenerateProxy = onCall(
       contents,
       ...(generationConfig && typeof generationConfig === 'object' ? { generationConfig } : {}),
     });
-    if (bodyJson.length > MAX_PROXY_BODY_CHARS) {
+    // Multi-page worksheet vision imports carry up to 6 high-res A4 pages + figure thumbnails
+    const maxBodyChars = feature === 'worksheet_import' ? 9_500_000 : MAX_PROXY_BODY_CHARS;
+    if (bodyJson.length > maxBodyChars) {
       throw new HttpsError('invalid-argument', 'Το μέγεθος του αιτήματος υπερβαίνει το επιτρεπτό όριο.');
     }
 
@@ -423,7 +425,9 @@ export const geminiGenerateProxy = onCall(
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: bodyJson,
-            signal: AbortSignal.timeout(7_500),
+            // Fast interactive OCR keeps a snappy 7.5s cap; heavy multi-page worksheet conversion
+            // needs the strong reasoning models (Gemini 4 / 3.8 Flash) which take 20-90s for 6 A4 pages.
+            signal: AbortSignal.timeout(feature === 'worksheet_import' ? 160_000 : 7_500),
           }
         );
       } catch (err) {
@@ -450,16 +454,15 @@ export const geminiGenerateProxy = onCall(
       }
       if (upstreamRes.ok) {
         const data = (await upstreamRes.json()) as {
-          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
         };
         const candidateParts = data?.candidates?.[0]?.content?.parts || [];
-        let rawText: string | null = null;
-        for (const p of candidateParts) {
-          if (typeof p?.text === 'string' && p.text.length > 0) {
-            rawText = p.text;
-            break;
-          }
-        }
+        // Concatenate ALL non-thought text parts (long JSON answers can be split across several parts)
+        const joinedText = candidateParts
+          .filter((p) => typeof p?.text === 'string' && p.text.length > 0 && !p.thought)
+          .map((p) => p.text as string)
+          .join('');
+        const rawText: string | null = joinedText.length > 0 ? joinedText : null;
 
         // Charge 1 quota unit atomically ONLY on 200 OK (and at most once per logical `operationId`!)
         let latestUsage = currentUsage;
