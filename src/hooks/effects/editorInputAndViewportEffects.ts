@@ -228,11 +228,13 @@ export function runAppEffect_17(fnCtx: Record<string, any> & {
 
     const isDedicatedTextEntryInput = (el: HTMLElement | null): boolean => {
       if (!el) return false;
+      // Canvas text boxes AND worksheet block inputs/textareas are controlled React inputs
+      // where native browser undo breaks or gets stuck; always let our own Undo/Redo stack handle Cmd+Z!
+      if (el.closest('[data-text-id]') || el.closest('[data-worksheet-block-id]')) {
+        return false;
+      }
       if (el.isContentEditable || el.closest('[contenteditable="true"]')) return true;
       if (el.tagName === 'TEXTAREA') {
-        // Canvas text boxes are controlled React textareas where native browser undo breaks;
-        // let our own Undo/Redo stack handle Cmd+Z inside canvas text boxes!
-        if (el.closest('[data-text-id]')) return false;
         return true;
       }
       if (el.tagName === 'INPUT') {

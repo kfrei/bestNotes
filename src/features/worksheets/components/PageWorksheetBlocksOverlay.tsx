@@ -274,19 +274,29 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
       return;
     }
     if (!activeNotebook || !setNotebooks) return;
+    if (recordUndo && typeof (ctx as any).pushUndoSnapshot === 'function') {
+      (ctx as any).pushUndoSnapshot(pageObj);
+    }
     userEditedInSessionRef?.current?.add(activeNotebook.id);
     markNotebookMetaDirty?.(activeNotebook.id);
-    setNotebooks((prev: any[]) =>
-      prev.map((nb) =>
-        nb.id === activeNotebook.id
-          ? {
-              ...nb,
-              updatedAt: new Date().toISOString(),
-              pages: nb.pages.map((p: NotePage) => (p.id === pageObj.id ? updater(p) : p)),
-            }
-          : nb
-      )
+    const baseNotebooks: any[] = (ctx as any).notebooksRef?.current || [activeNotebook];
+    const nextNotebooks = baseNotebooks.map((nb: any) =>
+      nb.id === activeNotebook.id
+        ? {
+            ...nb,
+            updatedAt: new Date().toISOString(),
+            pages: nb.pages.map((p: NotePage) => (p.id === pageObj.id ? updater(p) : p)),
+          }
+        : nb
     );
+    if ((ctx as any).notebooksRef) {
+      (ctx as any).notebooksRef.current = nextNotebooks;
+    }
+    const updatedNb = nextNotebooks.find((n: any) => n.id === activeNotebook.id);
+    if (updatedNb && (ctx as any).activeNotebookLiveRef) {
+      (ctx as any).activeNotebookLiveRef.current = updatedNb;
+    }
+    setNotebooks(nextNotebooks);
   };
 
   const handleUpdateBlock = (next: WorksheetBlockObject, recordUndo: boolean) => {

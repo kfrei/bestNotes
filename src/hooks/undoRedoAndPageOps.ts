@@ -122,6 +122,12 @@ export function createClonePageFast(fnCtx: createClonePageFastCtx) {
           typeof structuredClone === 'function' ? structuredClone(wb) : JSON.parse(JSON.stringify(wb))
         )
       : undefined,
+    aiAnimations: p.aiAnimations ? p.aiAnimations.map((a) => ({ ...a })) : undefined,
+    gravityGraphs: p.gravityGraphs
+      ? typeof structuredClone === 'function'
+        ? structuredClone(p.gravityGraphs)
+        : JSON.parse(JSON.stringify(p.gravityGraphs))
+      : undefined,
   });
 
   return clonePageFast;
@@ -178,6 +184,7 @@ export function createIsSamePageStateForUndo(fnCtx: createIsSamePageStateForUndo
       a.template !== b.template ||
       (a.paperColor || '') !== (b.paperColor || '') ||
       a.orientation !== b.orientation ||
+      (a.rotation || 0) !== (b.rotation || 0) ||
       (a.backgroundDataUrl || '') !== (b.backgroundDataUrl || '') ||
       a.strokes.length !== b.strokes.length ||
       (a.texts?.length || 0) !== (b.texts?.length || 0) ||
@@ -191,6 +198,7 @@ export function createIsSamePageStateForUndo(fnCtx: createIsSamePageStateForUndo
       (a.atomSims?.length || 0) !== (b.atomSims?.length || 0) ||
       (a.heatSims?.length || 0) !== (b.heatSims?.length || 0) ||
       (a.worksheetBlocks?.length || 0) !== (b.worksheetBlocks?.length || 0) ||
+      (a.aiAnimations?.length || 0) !== (b.aiAnimations?.length || 0) ||
       a.activeHeatSimId !== b.activeHeatSimId ||
       a.activeCircuitSimId !== b.activeCircuitSimId ||
       a.activeSpringSimId !== b.activeSpringSimId ||
@@ -213,6 +221,8 @@ export function createIsSamePageStateForUndo(fnCtx: createIsSamePageStateForUndo
     if (!eqVal(a.atomSims || [], b.atomSims || [])) return false;
     if (!eqVal(a.heatSims || [], b.heatSims || [])) return false;
     if (!eqVal(a.worksheetBlocks || [], b.worksheetBlocks || [])) return false;
+    if (!eqVal(a.aiAnimations || [], b.aiAnimations || [])) return false;
+    if (!eqVal(a.gravityGraphs, b.gravityGraphs)) return false;
 
     return true;
   };
