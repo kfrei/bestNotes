@@ -2142,8 +2142,13 @@ export function createTryMatchManualArrowheadOnLine(fnCtx: createTryMatchManualA
     const minDirect = useRelaxedChevron ? Math.max(5.5, diag * 0.3) : Math.max(8, diag * 0.34);
     const maxDirectRatio = useRelaxedChevron ? 0.94 : 0.82;
     if (diag < minDiag || diag > 78 || totalLen < minTotalLen || totalLen > 140) return null;
-    // Reject closed loops (like ρ, ο, 0, α) and straight lines
-    if (directDist <= minDirect || directDist / Math.max(1, totalLen) > maxDirectRatio) {
+    // Reject straight lines always; for non-relaxed freehand also reject closed loops (like ρ, ο, 0, α).
+    // For relaxed snapped/horizontal shafts, closed triangular arrowheads ('▷') at the exact tip are allowed and checked below.
+    if (directDist / Math.max(1, totalLen) > maxDirectRatio) {
+      return null;
+    }
+    const isOpenChevronCandidate = directDist > minDirect;
+    if (!useRelaxedChevron && !isOpenChevronCandidate) {
       return null;
     }
 
@@ -2214,13 +2219,13 @@ export function createTryMatchManualArrowheadOnLine(fnCtx: createTryMatchManualA
       const apexLy = lyArr[apexIdx];
       const perpSpan = maxLy - minLy;
 
-      // Apex must sit directly on/at (or slightly inset from) the tip of the line endpoint E
-      if (distance(apexPt, ep.E) > (useRelaxedChevron ? 22 : 14)) continue;
-      if (maxLx < (useRelaxedChevron ? -16 : -5) || maxLx > (useRelaxedChevron ? 20 : 16)) continue;
-      if (minLx < -42 || minLx > (useRelaxedChevron ? -2 : -4)) continue;
-      if (maxLx - minLx < (useRelaxedChevron ? 2.5 : 6)) continue;
-      if (perpSpan < (useRelaxedChevron ? 7 : 9) || perpSpan > 56) continue;
-      if (Math.abs(apexLy) > (useRelaxedChevron ? 11 : 8)) continue;
+      // Apex must sit directly on/at (or slightly ahead of / inset from) the tip of the line endpoint E
+      if (distance(apexPt, ep.E) > (useRelaxedChevron ? 40 : 14)) continue;
+      if (maxLx < (useRelaxedChevron ? -18 : -5) || maxLx > (useRelaxedChevron ? 38 : 16)) continue;
+      if (minLx < -48 || minLx > (useRelaxedChevron ? 16 : -4)) continue;
+      if (maxLx - minLx < (useRelaxedChevron ? 3.5 : 6)) continue;
+      if (perpSpan < (useRelaxedChevron ? 7 : 9) || perpSpan > 58) continue;
+      if (Math.abs(apexLy) > (useRelaxedChevron ? 16 : 8)) continue;
 
       const firstLx = lxArr[0];
       const lastLx = lxArr[rawPts.length - 1];
@@ -2242,37 +2247,57 @@ export function createTryMatchManualArrowheadOnLine(fnCtx: createTryMatchManualA
       // Both legs of the '>' chevron must straddle opposite sides of the shaft.
       // Slightly more natural curve/angle tolerance on snapped straight shafts & horizontal implies shafts,
       // while keeping non-horizontal freehand shafts ultra-strict so handwriting never triggers false arrows.
-      const isStrictChevronV = useRelaxedChevron
-        ? leg1Chord >= 4.5 &&
-          leg2Chord >= 4.5 &&
-          leg1Chord <= 44 &&
-          leg2Chord <= 44 &&
-          Math.min(leg1Chord, leg2Chord) >= Math.max(leg1Chord, leg2Chord) * 0.35 &&
-          leg1Chord / Math.max(1, leg1PathLen) >= 0.72 &&
-          leg2Chord / Math.max(1, leg2PathLen) >= 0.72 &&
-          leg1Chord + leg2Chord >= totalLen * 0.75 &&
-          maxLx - firstLx >= Math.max(2, leg1Chord * 0.22) &&
-          maxLx - lastLx >= Math.max(2, leg2Chord * 0.22) &&
-          firstLy * lastLy < 0 &&
-          Math.min(Math.abs(firstLy), Math.abs(lastLy)) >= 2.5 &&
-          Math.abs(firstLy - lastLy) >= 7
-        : leg1Chord >= 7 &&
-          leg2Chord >= 7 &&
-          leg1Chord <= 42 &&
-          leg2Chord <= 42 &&
-          Math.min(leg1Chord, leg2Chord) >= Math.max(leg1Chord, leg2Chord) * 0.45 &&
-          leg1Chord / Math.max(1, leg1PathLen) >= 0.88 &&
-          leg2Chord / Math.max(1, leg2PathLen) >= 0.88 &&
-          leg1Chord + leg2Chord >= totalLen * 0.88 &&
-          maxLx - firstLx >= Math.max(6, leg1Chord * 0.48) &&
-          maxLx - lastLx >= Math.max(6, leg2Chord * 0.48) &&
-          firstLy * lastLy < 0 &&
-          Math.min(Math.abs(firstLy), Math.abs(lastLy)) >= 4 &&
-          Math.abs(firstLy - lastLy) >= 9;
+      const isStrictChevronV =
+        isOpenChevronCandidate &&
+        (useRelaxedChevron
+          ? leg1Chord >= 4.5 &&
+            leg2Chord >= 4.5 &&
+            leg1Chord <= 48 &&
+            leg2Chord <= 48 &&
+            Math.min(leg1Chord, leg2Chord) >= Math.max(leg1Chord, leg2Chord) * 0.3 &&
+            leg1Chord / Math.max(1, leg1PathLen) >= 0.68 &&
+            leg2Chord / Math.max(1, leg2PathLen) >= 0.68 &&
+            leg1Chord + leg2Chord >= totalLen * 0.7 &&
+            maxLx - firstLx >= Math.max(2, leg1Chord * 0.18) &&
+            maxLx - lastLx >= Math.max(2, leg2Chord * 0.18) &&
+            firstLy * lastLy < 0 &&
+            Math.min(Math.abs(firstLy), Math.abs(lastLy)) >= 2.0 &&
+            Math.abs(firstLy - lastLy) >= 6.5
+          : leg1Chord >= 7 &&
+            leg2Chord >= 7 &&
+            leg1Chord <= 42 &&
+            leg2Chord <= 42 &&
+            Math.min(leg1Chord, leg2Chord) >= Math.max(leg1Chord, leg2Chord) * 0.45 &&
+            leg1Chord / Math.max(1, leg1PathLen) >= 0.88 &&
+            leg2Chord / Math.max(1, leg2PathLen) >= 0.88 &&
+            leg1Chord + leg2Chord >= totalLen * 0.88 &&
+            maxLx - firstLx >= Math.max(6, leg1Chord * 0.48) &&
+            maxLx - lastLx >= Math.max(6, leg2Chord * 0.48) &&
+            firstLy * lastLy < 0 &&
+            Math.min(Math.abs(firstLy), Math.abs(lastLy)) >= 4 &&
+            Math.abs(firstLy - lastLy) >= 9);
 
-      if (!isStrictChevronV) continue;
+      // Also accept a small hand-drawn closed/semi-closed triangle arrowhead ('▷') right at the tip of a snapped/horizontal shaft!
+      const isClosedTriangleHead =
+        useRelaxedChevron &&
+        !isStrictChevronV &&
+        diag <= 64 &&
+        minLx >= -28 &&
+        minLx <= 14 &&
+        maxLx >= 3 &&
+        maxLx <= 38 &&
+        maxLx - minLx >= 5 &&
+        minLy <= -2.5 &&
+        maxLy >= 2.5 &&
+        perpSpan >= 7 &&
+        perpSpan <= 54 &&
+        Math.abs(apexLy) <= 13 &&
+        leg1PathLen >= 5 &&
+        leg2PathLen >= 5;
 
-      const tipAdvance = Math.max(0, Math.min(18, maxLx));
+      if (!isStrictChevronV && !isClosedTriangleHead) continue;
+
+      const tipAdvance = Math.max(0, Math.min(34, maxLx));
       const newTipPt: BezierPoint = {
         x: ep.E.x + ux * tipAdvance,
         y: ep.E.y + uy * tipAdvance,
