@@ -551,13 +551,48 @@ export async function readPdfWorksheetDocument(file: File): Promise<RawWorksheet
 
               if (headerLineIndices.length > 0) {
                 headerLineIndices.reverse(); // top-to-bottom
-                const headerBuckets: string[][] = Array.from({ length: maxC }, () => []);
+
+                // Detect trailing empty student columns present in the header (e.g. "Δύναμη (F) (N)"
+                // to the right of "θαλασσί | 10") so empty columns aren't merged into the last data column!
+                const allHeaderChunks: Array<{ x: number; text: string }> = [];
+                for (const hIdx of headerLineIndices) {
+                  allHeaderChunks.push(...splitLineIntoSpatialColumns(activeLines[hIdx], 16));
+                }
+                const lastDataColX = colCenters[colCenters.length - 1] ?? 0;
+                const trailingXs = allHeaderChunks
+                  .filter((ch) => ch.x > lastDataColX + 55)
+                  .map((ch) => ch.x);
+                if (trailingXs.length > 0) {
+                  const extraCenters = clusterValues(trailingXs, 45);
+                  for (const ec of extraCenters) {
+                    colCenters.push(ec);
+                  }
+                  const newMaxC = colCenters.length;
+                  // Rebuild midpoints & pad all data rows with empty student cells
+                  colMidpoints.length = 0;
+                  for (let c = 0; c < newMaxC - 1; c++) {
+                    colMidpoints.push((colCenters[c] + colCenters[c + 1]) / 2);
+                  }
+                  for (const row of tableRows) {
+                    while (row.length < newMaxC) row.push('');
+                  }
+                }
+
+                const finalColCount = colCenters.length;
+                const bucketFinalCol = (spanCenterX: number): number => {
+                  for (let c = 0; c < colMidpoints.length; c++) {
+                    if (spanCenterX < colMidpoints[c]) return c;
+                  }
+                  return finalColCount - 1;
+                };
+
+                const headerBuckets: string[][] = Array.from({ length: finalColCount }, () => []);
                 for (const hIdx of headerLineIndices) {
                   consumedLineIdx.add(hIdx);
                   const hLine = activeLines[hIdx];
                   const chunks = splitLineIntoSpatialColumns(hLine, 16);
                   for (const ch of chunks) {
-                    const colIdx = bucketColIndex(ch.x + ch.text.length * 2.2);
+                    const colIdx = bucketFinalCol(ch.x + Math.min(30, ch.text.length * 1.8));
                     headerBuckets[colIdx].push(ch.text);
                   }
                 }
