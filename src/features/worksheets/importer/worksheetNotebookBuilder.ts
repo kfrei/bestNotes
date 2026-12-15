@@ -117,6 +117,7 @@ export function buildWorksheetPagesFromDrafts(
       const blk = createDefaultSectionHeaderBlock(loc, marginX, cursorY, layerId, zOrder++);
       blk.width = contentW;
       blk.height = h;
+      blk.fontFamily = 'akrivi';
       blk.title = item.title || item.bodyText || (loc === 'el' ? 'Ενότητα' : 'Section');
       blk.subtitle = '';
       currentPage.worksheetBlocks = [...(currentPage.worksheetBlocks || []), blk];
@@ -136,8 +137,9 @@ export function buildWorksheetPagesFromDrafts(
         boxWidth: contentW,
         text: txt,
         color: '#1b2a4a',
-        fontSize: 16,
-        fontFamily: 'sans',
+        fontSize: 18,
+        lineHeight: 1.4,
+        fontFamily: 'akrivi',
         bold: false,
         textAlign: 'left',
         layerId,
@@ -180,6 +182,7 @@ export function buildWorksheetPagesFromDrafts(
       const resolved = resolveSmartEmbedUrl(item.embedUrl, loc);
       blk.width = w;
       blk.height = h;
+      blk.fontFamily = 'akrivi';
       blk.title = item.title || resolved.label || 'Προσομοίωση / Βίντεο';
       blk.youtubeUrl = item.embedUrl;
       blk.videoId = resolved.videoId || '';
@@ -196,6 +199,7 @@ export function buildWorksheetPagesFromDrafts(
       const blk = createDefaultDataTableBlock(loc, marginX, cursorY, layerId, zOrder++);
       blk.width = contentW;
       blk.height = h;
+      blk.fontFamily = 'akrivi';
       blk.title = item.title || (loc === 'el' ? 'Πίνακας Δεδομένων' : 'Data Table');
       blk.allowSelfCheck = options.allowSelfCheck;
       blk.columns = [...item.tableColumns];
@@ -226,6 +230,7 @@ export function buildWorksheetPagesFromDrafts(
       const blk = createDefaultGraphBlock(loc, marginX, cursorY, undefined, layerId, zOrder++);
       blk.width = contentW;
       blk.height = h;
+      blk.fontFamily = 'akrivi';
       blk.title = item.title || (loc === 'el' ? 'Διάγραμμα' : 'Graph');
       blk.allowSelfCheck = options.allowSelfCheck;
       blk.linkedTableId = linkedRealId;
@@ -253,6 +258,7 @@ export function buildWorksheetPagesFromDrafts(
       const blk = createDefaultMultipleChoiceBlock(loc, marginX, cursorY, layerId, zOrder++);
       blk.width = contentW;
       blk.height = h;
+      blk.fontFamily = 'akrivi';
       blk.title = item.title || (loc === 'el' ? 'Πολλαπλής Επιλογής' : 'Multiple Choice');
       blk.prompt = item.bodyText || item.title;
       blk.allowSelfCheck = options.allowSelfCheck;
@@ -276,6 +282,7 @@ export function buildWorksheetPagesFromDrafts(
       const blk = createDefaultTrueFalseBlock(loc, marginX, cursorY, layerId, zOrder++);
       blk.width = contentW;
       blk.height = h;
+      blk.fontFamily = 'akrivi';
       blk.title = item.title || (loc === 'el' ? 'Σωστό / Λάθος' : 'True / False');
       blk.statement = stmt;
       blk.correctAnswer = item.correctBoolean ?? true;
@@ -293,6 +300,7 @@ export function buildWorksheetPagesFromDrafts(
       const blk = createDefaultClozeBlock(loc, marginX, cursorY, layerId, zOrder++);
       blk.width = contentW;
       blk.height = h;
+      blk.fontFamily = 'akrivi';
       blk.title = item.title || (loc === 'el' ? 'Συμπλήρωση Κενών' : 'Fill in the Blanks');
       blk.template = tmpl;
       blk.distractors = [];
@@ -310,6 +318,7 @@ export function buildWorksheetPagesFromDrafts(
       const blk = createDefaultStudentUploadBlock(loc, marginX, cursorY, layerId, zOrder++);
       blk.width = contentW;
       blk.height = h;
+      blk.fontFamily = 'akrivi';
       blk.title = item.title || (loc === 'el' ? 'Απάντηση Μαθητή' : 'Student Response');
       blk.prompt = prompt;
       blk.allowText = true;
