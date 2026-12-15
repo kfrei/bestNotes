@@ -490,15 +490,87 @@ export async function readPdfWorksheetDocument(file: File): Promise<RawWorksheet
           ).length;
           if (runCols.length >= 3 && numericRows >= 2) {
             const maxC = Math.max(...runCols.map((r) => r.cols.length));
+            // Compute representative horizontal center X for each column from full-width data rows
+            const fullRows = runCols.filter((r) => r.cols.length === maxC);
+            const colCenters = Array.from({ length: maxC }, (_, cIdx) => {
+              const xs = fullRows.map((r) => r.cols[cIdx].x);
+              return xs.length > 0 ? xs.reduce((a, b) => a + b, 0) / xs.length : cIdx * 120;
+            });
+
+            // Compute midpoint split boundaries between adjacent columns
+            const colMidpoints: number[] = [];
+            for (let c = 0; c < maxC - 1; c++) {
+              colMidpoints.push((colCenters[c] + colCenters[c + 1]) / 2);
+            }
+            const bucketColIndex = (spanCenterX: number): number => {
+              for (let c = 0; c < colMidpoints.length; c++) {
+                if (spanCenterX < colMidpoints[c]) return c;
+              }
+              return maxC - 1;
+            };
+
             const tableRows = runCols.map((r) => {
               const row = r.cols.map((c) => c.text);
               while (row.length < maxC) row.push('');
               return row;
             });
-            // Synthesize clean header if first row is already numeric data
-            if (tableRows[0].every((c) => /^\d+(?:[.,]\d+)?$/.test(c) || !c)) {
-              tableRows.unshift(Array.from({ length: maxC }, (_, k) => `Στήλη ${k + 1}`));
+
+            // If row 0 is already data (numeric or short values), walk UPWARD to collect
+            // multi-line bold column headers (e.g. "Μάζα (m) / βαριδιών / (g)") bucketed by X!
+            const firstRowIsData =
+              tableRows[0].every((c) => /^\d+(?:[.,]\d+)?$/.test(c) || !c) ||
+              (tableRows[0].some((c) => /^\d+(?:[.,]\d+)?$/.test(c)) && !activeLines[li].isBold);
+
+            if (firstRowIsData) {
+              const headerLineIndices: number[] = [];
+              let prevHeaderY = activeLines[li].y;
+              for (let hIdx = li - 1; hIdx >= Math.max(0, li - 7); hIdx--) {
+                if (consumedLineIdx.has(hIdx)) break;
+                const hLine = activeLines[hIdx];
+                if (!hLine.text) continue;
+                const vGap = hLine.y - prevHeaderY;
+                // Stop if there's a big paragraph gap or a numbered instruction / prose sentence
+                if (vGap > 26 || vGap < -4) break;
+                if (
+                  /^(?:\d+[αβγ]?[.)]\s|Τέλος\s|Στη\s+συνέχεια|Επιλέξτε|Τοποθετήστε|Ρυθμίστε|Παρατηρήστε|https?:\/\/)/i.test(
+                    hLine.text
+                  )
+                ) {
+                  break;
+                }
+                const looksLikeHeaderLine =
+                  hLine.isBold ||
+                  splitLineIntoSpatialColumns(hLine, 18).length >= 2 ||
+                  /^\([^)]{1,24}\)$|^\d+\)|^(?:Μάζα|Δύναμη|Βάρος|Επιμήκυνση|Σώματα|Μήκος|Λόγος|Βαρίδια)/i.test(
+                    hLine.text
+                  );
+                if (!looksLikeHeaderLine) break;
+                headerLineIndices.push(hIdx);
+                prevHeaderY = hLine.y;
+              }
+
+              if (headerLineIndices.length > 0) {
+                headerLineIndices.reverse(); // top-to-bottom
+                const headerBuckets: string[][] = Array.from({ length: maxC }, () => []);
+                for (const hIdx of headerLineIndices) {
+                  consumedLineIdx.add(hIdx);
+                  const hLine = activeLines[hIdx];
+                  const chunks = splitLineIntoSpatialColumns(hLine, 16);
+                  for (const ch of chunks) {
+                    const colIdx = bucketColIndex(ch.x + ch.text.length * 2.2);
+                    headerBuckets[colIdx].push(ch.text);
+                  }
+                }
+                const extractedHeaders = headerBuckets.map((parts, k) => {
+                  const joined = cleanText(parts.join(' '));
+                  return joined || `Στήλη ${k + 1}`;
+                });
+                tableRows.unshift(extractedHeaders);
+              } else {
+                tableRows.unshift(Array.from({ length: maxC }, (_, k) => `Στήλη ${k + 1}`));
+              }
             }
+
             runCols.forEach((r) => consumedLineIdx.add(r.lineIdx));
             pageEvents.push({
               sortY: activeLines[li].y,
