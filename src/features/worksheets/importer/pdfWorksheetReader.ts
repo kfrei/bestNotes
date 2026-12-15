@@ -48,7 +48,24 @@ interface DetectedTableBox {
   rowEdges: number[];
 }
 
-function clusterValues(vals: number[], tol = 3.5): number[] {
+type Matrix6 = [number, number, number, number, number, number];
+
+function multiplyMatrix(m1: Matrix6, m2: Matrix6): Matrix6 {
+  return [
+    m1[0] * m2[0] + m1[2] * m2[1],
+    m1[1] * m2[0] + m1[3] * m2[1],
+    m1[0] * m2[2] + m1[2] * m2[3],
+    m1[1] * m2[2] + m1[3] * m2[3],
+    m1[0] * m2[4] + m1[2] * m2[5] + m1[4],
+    m1[1] * m2[4] + m1[3] * m2[5] + m1[5],
+  ];
+}
+
+function applyMatrix(m: Matrix6, x: number, y: number): [number, number] {
+  return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+}
+
+function clusterValues(vals: number[], tol = 4): number[] {
   if (vals.length === 0) return [];
   const sorted = [...vals].sort((a, b) => a - b);
   const clusters: number[][] = [[sorted[0]]];
@@ -64,8 +81,9 @@ function clusterValues(vals: number[], tol = 3.5): number[] {
 }
 
 /**
- * Extracts bordered table grids from a PDF page's vector operator list (`rectangle`, `moveTo`/`lineTo`).
- * Handles standard Word-exported PDF tables accurately without AI.
+ * Extracts bordered table grids from a PDF page's vector operator list while tracking
+ * the full PDF CTM graphics state (`save`, `restore`, `transform`) so coordinates match
+ * `textContent.items` exactly even in Word/LibreOffice-exported PDFs.
  */
 async function detectBorderedTablesOnPage(
   pdfPage: any,
@@ -76,14 +94,55 @@ async function detectBorderedTablesOnPage(
     const hSegs: Array<{ y: number; x1: number; x2: number }> = [];
     const vSegs: Array<{ x: number; y1: number; y2: number }> = [];
 
+    let ctm: Matrix6 = [1, 0, 0, 1, 0, 0];
+    const ctmStack: Matrix6[] = [];
     let curX = 0;
     let curY = 0;
+
+    const pushSeg = (xA: number, yA: number, xB: number, yB: number) => {
+      const [tx1, ty1] = applyMatrix(ctm, xA, yA);
+      const [tx2, ty2] = applyMatrix(ctm, xB, yB);
+      if (Math.abs(ty2 - ty1) < 2.2 && Math.abs(tx2 - tx1) > 22) {
+        hSegs.push({ y: (ty1 + ty2) / 2, x1: Math.min(tx1, tx2), x2: Math.max(tx1, tx2) });
+      } else if (Math.abs(tx2 - tx1) < 2.2 && Math.abs(ty2 - ty1) > 8) {
+        vSegs.push({ x: (tx1 + tx2) / 2, y1: Math.min(ty1, ty2), y2: Math.max(ty1, ty2) });
+      }
+    };
+
+    const pushRect = (rx: number, ry: number, rw: number, rh: number) => {
+      const [p1x, p1y] = applyMatrix(ctm, rx, ry);
+      const [p2x, p2y] = applyMatrix(ctm, rx + rw, ry + rh);
+      const x1 = Math.min(p1x, p2x);
+      const x2 = Math.max(p1x, p2x);
+      const y1 = Math.min(p1y, p2y);
+      const y2 = Math.max(p1y, p2y);
+      const w = x2 - x1;
+      const h = y2 - y1;
+      // Thin filled border lines (Word exports table borders as 0.5-3px filled rects!)
+      if (w > 22 && h <= 4) {
+        hSegs.push({ y: (y1 + y2) / 2, x1, x2 });
+      } else if (h > 8 && w <= 4) {
+        vSegs.push({ x: (x1 + x2) / 2, y1, y2 });
+      } else if (w > 22 && h > 8 && w < 590 && h < 540) {
+        hSegs.push({ y: y1, x1, x2 }, { y: y2, x1, x2 });
+        vSegs.push({ x: x1, y1, y2 }, { x: x2, y1, y2 });
+      }
+    };
 
     for (let i = 0; i < opList.fnArray.length; i++) {
       const fn = opList.fnArray[i];
       const args = opList.argsArray[i];
 
-      if (fn === OPS.constructPath && Array.isArray(args) && args.length >= 2) {
+      if (fn === OPS.save) {
+        ctmStack.push([...ctm]);
+      } else if (fn === OPS.restore) {
+        const popped = ctmStack.pop();
+        if (popped) ctm = popped;
+      } else if (fn === OPS.transform && Array.isArray(args) && args.length >= 6) {
+        ctm = multiplyMatrix(ctm, [args[0], args[1], args[2], args[3], args[4], args[5]]);
+      } else if (fn === OPS.rectangle && Array.isArray(args) && args.length >= 4) {
+        pushRect(args[0], args[1], args[2], args[3]);
+      } else if (fn === OPS.constructPath && Array.isArray(args) && args.length >= 2) {
         const subOps: number[] = args[0] || [];
         const coords: number[] = args[1] || [];
         let ci = 0;
@@ -95,11 +154,7 @@ async function detectBorderedTablesOnPage(
           } else if (sop === OPS.lineTo) {
             const nx = coords[ci++];
             const ny = coords[ci++];
-            if (Math.abs(ny - curY) < 1.5 && Math.abs(nx - curX) > 25) {
-              hSegs.push({ y: (curY + ny) / 2, x1: Math.min(curX, nx), x2: Math.max(curX, nx) });
-            } else if (Math.abs(nx - curX) < 1.5 && Math.abs(ny - curY) > 10) {
-              vSegs.push({ x: (curX + nx) / 2, y1: Math.min(curY, ny), y2: Math.max(curY, ny) });
-            }
+            pushSeg(curX, curY, nx, ny);
             curX = nx;
             curY = ny;
           } else if (sop === OPS.curveTo) {
@@ -111,21 +166,7 @@ async function detectBorderedTablesOnPage(
             const ry = coords[ci++];
             const rw = coords[ci++];
             const rh = coords[ci++];
-            const x1 = Math.min(rx, rx + rw);
-            const x2 = Math.max(rx, rx + rw);
-            const y1 = Math.min(ry, ry + rh);
-            const y2 = Math.max(ry, ry + rh);
-            const w = x2 - x1;
-            const h = y2 - y1;
-            // Thin filled line rectangles (Word exports table borders as 0.5-2px filled rects!)
-            if (w > 25 && h <= 3.5) {
-              hSegs.push({ y: (y1 + y2) / 2, x1, x2 });
-            } else if (h > 10 && w <= 3.5) {
-              vSegs.push({ x: (x1 + x2) / 2, y1, y2 });
-            } else if (w > 25 && h > 10 && w < 580 && h < 500) {
-              hSegs.push({ y: y1, x1, x2 }, { y: y2, x1, x2 });
-              vSegs.push({ x: x1, y1, y2 }, { x: x2, y1, y2 });
-            }
+            pushRect(rx, ry, rw, rh);
           }
         }
       }
@@ -144,7 +185,7 @@ async function detectBorderedTablesOnPage(
         const bMinX = Math.min(...band.map((s) => s.x1));
         const bMaxX = Math.max(...band.map((s) => s.x2));
         const overlapX = Math.min(bMaxX, seg.x2) - Math.max(bMinX, seg.x1);
-        if (overlapX > 40 && seg.y >= bMinY - 75 && seg.y <= bMaxY + 75) {
+        if (overlapX > 36 && seg.y >= bMinY - 95 && seg.y <= bMaxY + 95) {
           band.push(seg);
           placed = true;
           break;
@@ -157,24 +198,25 @@ async function detectBorderedTablesOnPage(
     for (const band of bands) {
       const rowEdgesDesc = clusterValues(
         band.map((s) => s.y),
-        4
+        4.5
       ).sort((a, b) => b - a);
       if (rowEdgesDesc.length < 3) continue;
+      // Exclude dense millimeter graph paper grids (> 15 rows)
+      if (rowEdgesDesc.length > 15) continue;
+
       const yMax = rowEdgesDesc[0];
       const yMin = rowEdgesDesc[rowEdgesDesc.length - 1];
       const xMin = Math.min(...band.map((s) => s.x1));
       const xMax = Math.max(...band.map((s) => s.x2));
 
       const matchingV = vSegs.filter(
-        (v) => v.x >= xMin - 4 && v.x <= xMax + 4 && v.y2 >= yMin - 4 && v.y1 <= yMax + 4
+        (v) => v.x >= xMin - 5 && v.x <= xMax + 5 && v.y2 >= yMin - 5 && v.y1 <= yMax + 5
       );
       const colEdges = clusterValues(
         matchingV.map((v) => v.x),
-        4
+        5
       );
       if (colEdges.length < 3 || colEdges.length > 10) continue;
-      // Exclude dense millimeter graph paper grids (> 14 rows)
-      if (rowEdgesDesc.length > 15) continue;
 
       tables.push({
         xMin: colEdges[0],
@@ -193,9 +235,37 @@ async function detectBorderedTablesOnPage(
 }
 
 /**
- * Pure client-side digital `.pdf` reader using `pdfjs-dist` (already bundled in ExplainBoards).
- * Extracts visual lines, bold/heading heuristics, bordered tables, clickable link annotations,
- * hyphen-wrapped URLs, and detects scanned (image-only) PDFs cleanly.
+ * Spatial fallback table detector for PDFs whose vector borders were skipped or drawn as strokes:
+ * detects consecutive lines with >= 2 widely separated horizontal columns (e.g. `0  0  0  0` /
+ * `50  0,05  0,5  8,5` or `θαλασσί  10`).
+ */
+function splitLineIntoSpatialColumns(ln: VisualLine, minGapPx = 22): Array<{ x: number; text: string }> {
+  const cols: Array<{ x: number; maxX: number; parts: string[] }> = [];
+  for (const sp of ln.spans) {
+    const last = cols[cols.length - 1];
+    if (last && sp.x - last.maxX < minGapPx) {
+      last.parts.push(sp.str);
+      last.maxX = Math.max(last.maxX, sp.x + sp.width);
+    } else {
+      cols.push({ x: sp.x, maxX: sp.x + sp.width, parts: [sp.str] });
+    }
+  }
+  return cols.map((c) => ({ x: c.x, text: cleanText(c.parts.join(' ')) })).filter((c) => c.text.length > 0);
+}
+
+function isNewBlockStartLine(text: string): boolean {
+  return (
+    /^(?:\d+[αβγ]?[.)]|•|·|-|\[\s*[α-ωΑ-Ωa-zA-Z]\s*\]|[α-δ][.)]\s|ΜΕΡΟΣ|Φάση|ΦΥΛΛΟ|Πίνακας|Κλίση\s*=|k\s*=|F\s*=|Απάντηση\s*:|Επομένως|Παρατηρήστε|Άρα\s)/i.test(
+      text
+    ) ||
+    /^https?:\/\//i.test(text)
+  );
+}
+
+/**
+ * Pure client-side digital `.pdf` reader using `pdfjs-dist`.
+ * Features CTM-accurate bordered table extraction, spatial column-table fallback,
+ * superscript stitching (`1ο`), per-page URL deduplication, and natural paragraph merging.
  */
 export async function readPdfWorksheetDocument(file: File): Promise<RawWorksheetDocument> {
   const pdfjsLib = await import('pdfjs-dist');
@@ -221,14 +291,18 @@ export async function readPdfWorksheetDocument(file: File): Promise<RawWorksheet
     const textContent = await page.getTextContent();
     const styles = (textContent.styles || {}) as Record<string, { fontFamily?: string }>;
 
-    // Extract clickable link URLs from annotations (recovers exact URLs even when visually wrapped!)
-    const annotationUrls: Array<{ url: string; y: number }> = [];
+    // Extract clickable link URLs from annotations (deduplicated per page!)
+    const annotationUrls: Array<{ url: string; y: number; used: boolean }> = [];
+    const seenAnnotSet = new Set<string>();
     try {
       const annots = await page.getAnnotations();
       for (const an of annots) {
         if (an?.url && typeof an.url === 'string' && /^https?:\/\//i.test(an.url)) {
+          const cleanUrl = an.url.trim();
+          if (seenAnnotSet.has(cleanUrl)) continue;
+          seenAnnotSet.add(cleanUrl);
           const rect = Array.isArray(an.rect) ? an.rect : [0, 0, 0, 0];
-          annotationUrls.push({ url: an.url.trim(), y: (rect[1] + rect[3]) / 2 });
+          annotationUrls.push({ url: cleanUrl, y: (rect[1] + rect[3]) / 2, used: false });
         }
       }
     } catch {
@@ -260,7 +334,7 @@ export async function readPdfWorksheetDocument(file: File): Promise<RawWorksheet
       });
     }
 
-    // Detect bordered tables first so we can pull table spans out of the linear flow
+    // 1. Detect bordered tables with full CTM transform tracking
     const tables = await detectBorderedTablesOnPage(page, pdfjsLib.OPS as unknown as Record<string, number>);
     const consumedSpanSet = new Set<PositionedSpan>();
     const pageEvents: Array<{ sortY: number; node: RawDocNode }> = [];
@@ -268,12 +342,12 @@ export async function readPdfWorksheetDocument(file: File): Promise<RawWorksheet
     for (const tbl of tables) {
       const rows: string[][] = [];
       for (let r = 0; r < tbl.rowEdges.length - 1; r++) {
-        const rTop = tbl.rowEdges[r] + 3;
-        const rBot = tbl.rowEdges[r + 1] - 3;
+        const rTop = tbl.rowEdges[r] + 3.5;
+        const rBot = tbl.rowEdges[r + 1] - 3.5;
         const rowCells: string[] = [];
         for (let c = 0; c < tbl.colEdges.length - 1; c++) {
-          const cLeft = tbl.colEdges[c] - 3;
-          const cRight = tbl.colEdges[c + 1] + 3;
+          const cLeft = tbl.colEdges[c] - 3.5;
+          const cRight = tbl.colEdges[c + 1] + 3.5;
           const cellSpans = spans
             .filter(
               (sp) =>
@@ -304,18 +378,22 @@ export async function readPdfWorksheetDocument(file: File): Promise<RawWorksheet
       }
     }
 
-    // Group remaining spans into visual lines (top-to-bottom: higher PDF Y = higher on page)
+    // 2. Group remaining spans into visual lines (with generous tolerance for superscripts like `1ο`, `m/s²`)
     const freeSpans = spans
       .filter((sp) => !consumedSpanSet.has(sp))
-      .sort((a, b) => (Math.abs(b.y - a.y) > 4 ? b.y - a.y : a.x - b.x));
+      .sort((a, b) => (Math.abs(b.y - a.y) > 4.2 ? b.y - a.y : a.x - b.x));
 
     const lines: VisualLine[] = [];
     for (const sp of freeSpans) {
-      const last = lines[lines.length - 1];
-      if (last && Math.abs(last.y - sp.y) <= Math.max(4.5, last.height * 0.48)) {
-        last.spans.push(sp);
-        last.maxX = Math.max(last.maxX, sp.x + sp.width);
-        last.height = Math.max(last.height, sp.height);
+      // Check if this span is a tiny superscript/subscript belonging to an adjacent line
+      const isTinySuper = sp.str.trim().length <= 2 && sp.height <= 9.5;
+      const yTol = isTinySuper ? 8.5 : 4.8;
+      const matchLine = lines.find((ln) => Math.abs(ln.y - sp.y) <= Math.max(yTol, ln.height * 0.45));
+      if (matchLine) {
+        matchLine.spans.push(sp);
+        matchLine.x = Math.min(matchLine.x, sp.x);
+        matchLine.maxX = Math.max(matchLine.maxX, sp.x + sp.width);
+        matchLine.height = Math.max(matchLine.height, sp.height);
       } else {
         lines.push({
           y: sp.y,
@@ -329,12 +407,29 @@ export async function readPdfWorksheetDocument(file: File): Promise<RawWorksheet
       }
     }
 
+    lines.sort((a, b) => b.y - a.y);
+
+    // Stitch stray 1-2 char superscript line right above a heading/line (e.g. `ο` above `1 ΦΥΛΛΟ ΕΡΓΑΣΙΑΣ`)
+    for (let i = 0; i < lines.length - 1; i++) {
+      const cur = lines[i];
+      const nxt = lines[i + 1];
+      const curRaw = cur.spans.map((s) => s.str).join('').trim();
+      if (curRaw.length <= 2 && cur.y - nxt.y <= 10 && cur.y - nxt.y >= 0) {
+        nxt.spans.push(...cur.spans);
+        nxt.x = Math.min(nxt.x, cur.x);
+        nxt.maxX = Math.max(nxt.maxX, cur.maxX);
+        cur.spans = [];
+      }
+    }
+
+    const activeLines = lines.filter((l) => l.spans.length > 0);
+
     const medianHeight =
-      lines.length > 0
-        ? [...lines].map((l) => l.height).sort((a, b) => a - b)[Math.floor(lines.length / 2)]
+      activeLines.length > 0
+        ? [...activeLines].map((l) => l.height).sort((a, b) => a - b)[Math.floor(activeLines.length / 2)]
         : 11;
 
-    for (const ln of lines) {
+    for (const ln of activeLines) {
       ln.spans.sort((a, b) => a.x - b.x);
       let joined = '';
       let boldChars = 0;
@@ -344,7 +439,8 @@ export async function readPdfWorksheetDocument(file: File): Promise<RawWorksheet
         if (i > 0) {
           const prev = ln.spans[i - 1];
           const gap = sp.x - (prev.x + prev.width);
-          if (gap > Math.max(2, sp.height * 0.18) && !joined.endsWith(' ') && !sp.str.startsWith(' ')) {
+          const isSuperPiece = sp.str.trim().length <= 2 && Math.abs(sp.y - prev.y) > 2;
+          if (!isSuperPiece && gap > Math.max(2, sp.height * 0.18) && !joined.endsWith(' ') && !sp.str.startsWith(' ')) {
             joined += ' ';
           }
         }
@@ -357,49 +453,175 @@ export async function readPdfWorksheetDocument(file: File): Promise<RawWorksheet
       ln.isBold = totalLnChars > 0 && boldChars / totalLnChars >= 0.72;
     }
 
-    // Stitch hyphenated/broken URLs spanning 2 consecutive lines (common in Greek PhET PDFs!)
-    for (let i = 0; i < lines.length - 1; i++) {
-      const cur = lines[i];
-      const nxt = lines[i + 1];
+    // Stitch hyphenated/broken URLs spanning 2 consecutive lines
+    for (let i = 0; i < activeLines.length - 1; i++) {
+      const cur = activeLines[i];
+      const nxt = activeLines[i + 1];
       if (/https?:\/\/\S+$/i.test(cur.text) && /^[a-z0-9._~:/?#[\]@!$&'()*+,;=-]+$/i.test(nxt.text)) {
         cur.text = `${cur.text.replace(/[\uFFFD-]$/, '-')}${nxt.text}`;
         nxt.text = '';
       }
     }
 
-    const usedAnnotUrls = new Set<string>();
-    for (const ln of lines) {
-      if (!ln.text) continue;
-      // Attach any annotation URL near this line's Y coordinate
-      const nearAnnotUrls = annotationUrls
-        .filter((a) => Math.abs(a.y - ln.y) <= 18)
-        .map((a) => a.url);
-      nearAnnotUrls.forEach((u) => usedAnnotUrls.add(u));
-      const lineUrls = Array.from(new Set([...nearAnnotUrls, ...extractUrls(ln.text)]));
+    // 3. Spatial fallback: detect un-bordered multi-column numeric/data tables (if vector borders weren't captured)
+    const consumedLineIdx = new Set<number>();
+    if (tables.length === 0) {
+      let li = 0;
+      while (li < activeLines.length) {
+        const cols0 = splitLineIntoSpatialColumns(activeLines[li], 26);
+        if (cols0.length >= 2 && cols0.length <= 6 && !/https?:\/\//i.test(activeLines[li].text)) {
+          let lj = li + 1;
+          const runCols: Array<{ lineIdx: number; cols: Array<{ x: number; text: string }> }> = [
+            { lineIdx: li, cols: cols0 },
+          ];
+          while (lj < activeLines.length) {
+            const gapY = activeLines[lj - 1].y - activeLines[lj].y;
+            if (gapY > 36) break;
+            const cNext = splitLineIntoSpatialColumns(activeLines[lj], 26);
+            if (cNext.length >= 2 && cNext.length <= 6 && Math.abs(cNext.length - cols0.length) <= 1) {
+              runCols.push({ lineIdx: lj, cols: cNext });
+              lj++;
+            } else {
+              break;
+            }
+          }
+          const numericRows = runCols.filter((r) =>
+            r.cols.some((c) => /^\d+(?:[.,]\d+)?$/.test(c.text))
+          ).length;
+          if (runCols.length >= 3 && numericRows >= 2) {
+            const maxC = Math.max(...runCols.map((r) => r.cols.length));
+            const tableRows = runCols.map((r) => {
+              const row = r.cols.map((c) => c.text);
+              while (row.length < maxC) row.push('');
+              return row;
+            });
+            // Synthesize clean header if first row is already numeric data
+            if (tableRows[0].every((c) => /^\d+(?:[.,]\d+)?$/.test(c) || !c)) {
+              tableRows.unshift(Array.from({ length: maxC }, (_, k) => `Στήλη ${k + 1}`));
+            }
+            runCols.forEach((r) => consumedLineIdx.add(r.lineIdx));
+            pageEvents.push({
+              sortY: activeLines[li].y,
+              node: {
+                id: makeNodeId('pdf-stbl', seq++),
+                kind: 'table',
+                pageIndex: pageIdx,
+                text: tableRows[0].join(' | '),
+                tableRows,
+              },
+            });
+            li = lj;
+            continue;
+          }
+        }
+        li++;
+      }
+    }
+
+    // 4. Merge wrapped visual lines into natural paragraphs & deduplicate URLs per page!
+    const emittedUrlsOnPage = new Set<string>();
+    const remainingLines = activeLines.filter((ln, idx) => ln.text && !consumedLineIdx.has(idx));
+
+    // Attach each annotation URL ONLY to the single closest line on the page
+    const lineIdToAnnotUrls = new Map<VisualLine, string[]>();
+    for (const a of annotationUrls) {
+      let bestLine: VisualLine | null = null;
+      let bestDist = 14;
+      for (const ln of remainingLines) {
+        const d = Math.abs(ln.y - a.y);
+        if (d < bestDist) {
+          bestDist = d;
+          bestLine = ln;
+        }
+      }
+      if (bestLine) {
+        a.used = true;
+        const arr = lineIdToAnnotUrls.get(bestLine) || [];
+        arr.push(a.url);
+        lineIdToAnnotUrls.set(bestLine, arr);
+      }
+    }
+
+    // Group wrapped lines into paragraphs
+    const mergedBlocks: Array<{
+      sortY: number;
+      text: string;
+      isBold: boolean;
+      isHeading: boolean;
+      headingLevel?: number;
+      urls: string[];
+    }> = [];
+
+    for (let i = 0; i < remainingLines.length; i++) {
+      const ln = remainingLines[i];
+      const rawUrls = [...(lineIdToAnnotUrls.get(ln) || []), ...extractUrls(ln.text)];
+      const freshUrls = rawUrls.filter((u) => {
+        if (emittedUrlsOnPage.has(u)) return false;
+        emittedUrlsOnPage.add(u);
+        return true;
+      });
 
       const isHeading =
-        ln.height >= medianHeight * 1.24 ||
+        ln.height >= medianHeight * 1.2 ||
         (ln.isBold &&
           ln.text.length <= 95 &&
-          /^(ΦΥΛΛΟ|ΜΕΡΟΣ|Φάση|ΕΝΟΤΗΤΑ|1ο|2ο|3ο|Μαθησιακοί|Εισαγωγή|ΘΕΜΑ)/i.test(ln.text));
+          /^(ΦΥΛΛΟ|ΜΕΡΟΣ|Φάση|ΕΝΟΤΗΤΑ|\d+ο\s+ΦΥΛΛΟ|Μαθησιακοί|Εισαγωγή|ΘΕΜΑ)/i.test(ln.text));
 
-      pageEvents.push({
-        sortY: ln.y,
-        node: {
-          id: makeNodeId('pdf-ln', seq++),
-          kind: isHeading ? 'heading' : 'paragraph',
-          pageIndex: pageIdx,
+      const prev = mergedBlocks[mergedBlocks.length - 1];
+      const prevLine = i > 0 ? remainingLines[i - 1] : null;
+      const verticalGap = prevLine ? prevLine.y - ln.y : 999;
+
+      // Skip standalone graph axis labels like `F`, `(N)`, `[0,0]`, `Δl (cm)` scattered over millimeter paper
+      if (/^(?:F|\(N\)|\[0,0\]|Δ[lL]\s*\(cm\)|\(cm\))$/i.test(ln.text)) {
+        continue;
+      }
+
+      const canMergeIntoPrev =
+        prev &&
+        !prev.isHeading &&
+        !isHeading &&
+        freshUrls.length === 0 &&
+        prev.urls.length === 0 &&
+        verticalGap >= 0 &&
+        verticalGap <= Math.max(19, ln.height * 1.75) &&
+        !isNewBlockStartLine(ln.text) &&
+        !/[._…]{8,}$/.test(prev.text) &&
+        !/[._…]{8,}$/.test(ln.text) &&
+        !/^(?:[α-δ]\.|o\s|\[)/i.test(ln.text);
+
+      if (canMergeIntoPrev) {
+        prev.text = `${prev.text} ${ln.text}`.replace(/\s{2,}/g, ' ').trim();
+      } else {
+        mergedBlocks.push({
+          sortY: ln.y,
           text: ln.text,
           isBold: ln.isBold,
-          headingLevel: isHeading ? (ln.height >= medianHeight * 1.4 ? 1 : 2) : undefined,
-          urls: lineUrls.length > 0 ? lineUrls : undefined,
+          isHeading,
+          headingLevel: isHeading ? (ln.height >= medianHeight * 1.32 ? 1 : 2) : undefined,
+          urls: freshUrls,
+        });
+      }
+    }
+
+    for (const mb of mergedBlocks) {
+      pageEvents.push({
+        sortY: mb.sortY,
+        node: {
+          id: makeNodeId('pdf-p', seq++),
+          kind: mb.isHeading ? 'heading' : 'paragraph',
+          pageIndex: pageIdx,
+          text: mb.text,
+          isBold: mb.isBold,
+          headingLevel: mb.headingLevel,
+          urls: mb.urls.length > 0 ? mb.urls : undefined,
         },
       });
     }
 
-    // Include any annotation URL that wasn't matched to a text line
+    // Include any unused annotation URL once
     for (const a of annotationUrls) {
-      if (!usedAnnotUrls.has(a.url)) {
+      if (!a.used && !emittedUrlsOnPage.has(a.url)) {
+        emittedUrlsOnPage.add(a.url);
         pageEvents.push({
           sortY: a.y,
           node: {
@@ -413,7 +635,7 @@ export async function readPdfWorksheetDocument(file: File): Promise<RawWorksheet
       }
     }
 
-    // Sort page events strictly top-to-bottom (higher PDF Y first)
+    // Sort strictly top-to-bottom (higher PDF Y first)
     pageEvents.sort((a, b) => b.sortY - a.sortY);
     pageEvents.forEach((ev) => nodes.push(ev.node));
   }

@@ -173,24 +173,25 @@ export function buildWorksheetPagesFromDrafts(
     }
 
     if (item.kind === 'embed' && item.embedUrl) {
-      const h = 340;
+      const w = Math.min(contentW, 660);
+      const h = 460;
       ensureSpace(h);
       const blk = createDefaultYouTubeBlock(loc, marginX, cursorY, layerId, zOrder++);
       const resolved = resolveSmartEmbedUrl(item.embedUrl, loc);
-      blk.width = contentW;
+      blk.width = w;
       blk.height = h;
       blk.title = item.title || resolved.label || 'Προσομοίωση / Βίντεο';
       blk.youtubeUrl = item.embedUrl;
       blk.videoId = resolved.videoId || '';
       currentPage.worksheetBlocks = [...(currentPage.worksheetBlocks || []), blk];
       draftIdToRealBlockId.set(item.id, blk.id);
-      cursorY += h + gapY;
+      cursorY += h + gapY + 12;
       continue;
     }
 
     if (item.kind === 'data-table' && item.tableColumns && item.tableRows) {
       const rowCount = Math.max(1, item.tableRows.length);
-      const h = Math.min(460, 118 + rowCount * 38);
+      const h = Math.min(520, 155 + rowCount * 38);
       ensureSpace(h);
       const blk = createDefaultDataTableBlock(loc, marginX, cursorY, layerId, zOrder++);
       blk.width = contentW;
@@ -212,12 +213,12 @@ export function buildWorksheetPagesFromDrafts(
       }));
       currentPage.worksheetBlocks = [...(currentPage.worksheetBlocks || []), blk];
       draftIdToRealBlockId.set(item.id, blk.id);
-      cursorY += h + gapY;
+      cursorY += h + gapY + 8;
       continue;
     }
 
     if (item.kind === 'graph') {
-      const h = 330;
+      const h = 430;
       ensureSpace(h);
       const linkedRealId = item.linkedTableDraftId
         ? draftIdToRealBlockId.get(item.linkedTableDraftId)
@@ -235,7 +236,7 @@ export function buildWorksheetPagesFromDrafts(
       blk.graphMode = linkedRealId ? 'auto-plot' : 'student-drag';
       currentPage.worksheetBlocks = [...(currentPage.worksheetBlocks || []), blk];
       draftIdToRealBlockId.set(item.id, blk.id);
-      cursorY += h + gapY;
+      cursorY += h + gapY + 12;
       continue;
     }
 
@@ -244,8 +245,8 @@ export function buildWorksheetPagesFromDrafts(
       const avgOptLen = opts.reduce((a, o) => a + o.length, 0) / opts.length;
       const layout: 'grid' | 'stack' = avgOptLen <= 34 && opts.length <= 4 ? 'grid' : 'stack';
       const promptH = estimateTextHeight(item.bodyText || item.title, contentW - 32, 15);
-      const optsH = layout === 'grid' ? Math.ceil(opts.length / 2) * 52 : opts.length * 48;
-      const h = Math.min(440, 82 + promptH + optsH);
+      const optsH = layout === 'grid' ? Math.ceil(opts.length / 2) * 54 : opts.length * 50;
+      const h = Math.min(480, 118 + promptH + optsH);
       ensureSpace(h);
       const blk = createDefaultMultipleChoiceBlock(loc, marginX, cursorY, layerId, zOrder++);
       blk.width = contentW;
@@ -262,13 +263,13 @@ export function buildWorksheetPagesFromDrafts(
       blk.correctOptionId = blk.options[safeKeyIdx].id;
       currentPage.worksheetBlocks = [...(currentPage.worksheetBlocks || []), blk];
       draftIdToRealBlockId.set(item.id, blk.id);
-      cursorY += h + gapY;
+      cursorY += h + gapY + 8;
       continue;
     }
 
     if (item.kind === 'true-false') {
       const stmt = item.bodyText || item.title;
-      const h = Math.min(220, 96 + estimateTextHeight(stmt, contentW - 32, 15));
+      const h = Math.min(260, 140 + estimateTextHeight(stmt, contentW - 32, 15));
       ensureSpace(h);
       const blk = createDefaultTrueFalseBlock(loc, marginX, cursorY, layerId, zOrder++);
       blk.width = contentW;
@@ -279,13 +280,13 @@ export function buildWorksheetPagesFromDrafts(
       blk.allowSelfCheck = options.allowSelfCheck;
       currentPage.worksheetBlocks = [...(currentPage.worksheetBlocks || []), blk];
       draftIdToRealBlockId.set(item.id, blk.id);
-      cursorY += h + gapY;
+      cursorY += h + gapY + 8;
       continue;
     }
 
     if (item.kind === 'cloze-drag') {
       const tmpl = item.clozeTemplate || item.bodyText;
-      const h = Math.min(280, 118 + estimateTextHeight(tmpl, contentW - 32, 15));
+      const h = Math.min(320, 162 + estimateTextHeight(tmpl, contentW - 32, 15));
       ensureSpace(h);
       const blk = createDefaultClozeBlock(loc, marginX, cursorY, layerId, zOrder++);
       blk.width = contentW;
@@ -296,13 +297,13 @@ export function buildWorksheetPagesFromDrafts(
       blk.allowSelfCheck = options.allowSelfCheck;
       currentPage.worksheetBlocks = [...(currentPage.worksheetBlocks || []), blk];
       draftIdToRealBlockId.set(item.id, blk.id);
-      cursorY += h + gapY;
+      cursorY += h + gapY + 8;
       continue;
     }
 
     if (item.kind === 'open-response') {
       const prompt = item.bodyText || item.title;
-      const h = Math.min(250, 132 + estimateTextHeight(prompt, contentW - 32, 15));
+      const h = Math.min(280, 185 + estimateTextHeight(prompt, contentW - 32, 15));
       ensureSpace(h);
       const blk = createDefaultStudentUploadBlock(loc, marginX, cursorY, layerId, zOrder++);
       blk.width = contentW;

@@ -134,6 +134,7 @@ export function parseRawDocumentToWorksheetDrafts(doc: RawWorksheetDocument): Wo
   let inTrueFalseSection = false;
   let pendingWordBank: string[] = [];
   let lastTableDraft: WorksheetDraftItem | null = null;
+  const emittedEmbedUrls = new Set<string>();
   let i = 0;
 
   while (i < nodes.length) {
@@ -259,6 +260,9 @@ export function parseRawDocumentToWorksheetDrafts(doc: RawWorksheetDocument): Wo
         });
       }
       for (const emb of embedUrls) {
+        const normUrl = emb.url.trim().toLowerCase();
+        if (emittedEmbedUrls.has(normUrl)) continue;
+        emittedEmbedUrls.add(normUrl);
         drafts.push({
           id: makeDraftId('emb', seq++),
           kind: 'embed',
