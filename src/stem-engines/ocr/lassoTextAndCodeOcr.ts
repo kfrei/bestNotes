@@ -217,7 +217,7 @@ export function createHandleConvertLassoToCalligraphic(fnCtx: createHandleConver
       const reflowedText = reflowTextForResponsiveBox(rawCleanText);
       const dominantColor = selStrokes[0]?.color || strokeColor || '#1e293b';
       const targetLayerId = selStrokes[0]?.layerId || selImages[0]?.layerId || activeLayerId;
-      const chosenFont: TextFontStyle = 'marker';
+      const chosenFont: TextFontStyle = 'akrivi';
       const boxX = Math.max(12, Math.round(minX));
       const boxY = Math.max(12, Math.round(minY));
       const pW = getPageLogicalWidth(activePage);
@@ -265,7 +265,7 @@ export function createHandleConvertLassoToCalligraphic(fnCtx: createHandleConver
       setTextBold(false);
       setTextFontSize(finalFontSize);
       setShowToolSubBar(true);
-      showToast('✍️ Κείμενο OCR: Το χειρόγραφο μετατράπηκε σε Πένα! (Ctrl+Z για αναίρεση)');
+      showToast('✍️ Κείμενο OCR: Το χειρόγραφο μετατράπηκε σε Ακριβή! (Ctrl+Z για αναίρεση)');
     } finally {
       setIsConvertingHandwriting(false);
     }
@@ -488,7 +488,7 @@ export function createHandleConvertLassoToCodeOCR(fnCtx: createHandleConvertLass
       const dominantColor =
         selStrokes.length > 0 ? selStrokes[0]?.color || strokeColor || '#1e293b' : '#1e293b';
       const targetLayerId = selStrokes[0]?.layerId || selImages[0]?.layerId || activeLayerId;
-      const chosenFont: TextFontStyle = 'marker';
+      const chosenFont: TextFontStyle = 'akrivi';
       const boxX = Math.max(12, Math.round(minX));
       const boxY = Math.max(12, Math.round(minY));
       const pW = getPageLogicalWidth(activePage);
