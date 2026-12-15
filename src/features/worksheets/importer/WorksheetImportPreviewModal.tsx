@@ -40,7 +40,7 @@ export interface WorksheetImportPreviewModalProps {
     drafts: WorksheetDraftItem[],
     docTitle: string,
     options: WorksheetImportOptions
-  ) => void;
+  ) => boolean | void;
 }
 
 const KIND_OPTIONS: Array<{ value: DraftItemKind; labelEl: string; labelEn: string }> = [
@@ -219,13 +219,15 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
 
   const handleConfirm = () => {
     if (!rawDoc || stats.included === 0) return;
-    onConfirmImport(drafts, rawDoc.title, {
+    const res = onConfirmImport(drafts, rawDoc.title, {
       allowSelfCheck,
       paginationMode,
       insertTarget: 'replace-if-empty',
       locale,
     });
-    onClose();
+    if (res !== false) {
+      onClose();
+    }
   };
 
   const letters = isEl ? OPTION_LETTERS_EL : OPTION_LETTERS_EN;
@@ -233,7 +235,11 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
   return createPortal(
     <div
       data-ui-panel="true"
-      onClick={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isParsing && !rawDoc) {
+          onClose();
+        }
+      }}
       style={{ zIndex: 100080 }}
       className="fixed inset-0 bg-[#1b2a4a]/35 backdrop-blur-md flex items-center justify-center p-3 sm:p-5"
     >

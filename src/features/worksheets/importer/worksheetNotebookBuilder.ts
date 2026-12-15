@@ -110,7 +110,7 @@ function decorateColorLabelCell(val: string, colIdx: number): string {
 }
 
 function isZeroReferenceRow(row: string[]): boolean {
-  const nonEmpty = row.map((c) => (c || '').trim()).filter(Boolean);
+  const nonEmpty = row.map((c) => String(c ?? '').trim()).filter(Boolean);
   if (nonEmpty.length === 0) return false;
   return nonEmpty.every((c) => /^0(?:[.,]0+)?$/.test(c));
 }
@@ -338,7 +338,7 @@ export function buildWorksheetPagesFromDrafts(
         return {
           id: `r-${rIdx}-${Math.random().toString(36).slice(2, 5)}`,
           cells: compactCols.map((_, cIdx) => {
-            const rawVal = (r[cIdx] || '').trim();
+            const rawVal = String(r[cIdx] ?? '').trim();
             const displayVal = decorateColorLabelCell(rawVal, cIdx);
             const colLocked = Boolean(lockedCols[cIdx]);
             return {

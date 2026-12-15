@@ -276,8 +276,16 @@ export async function convertWorksheetWithGeminiAi(
   }
 
   const rawJsonText = await invokeGeminiJsonCascade(parts);
-  const parsed = parseAiJsonResponse(rawJsonText);
-  const aiItems = Array.isArray(parsed?.items) ? parsed.items : [];
+  const parsed: any = parseAiJsonResponse(rawJsonText);
+  const aiItems: any[] = Array.isArray(parsed)
+    ? parsed
+    : Array.isArray(parsed?.items)
+    ? parsed.items
+    : Array.isArray(parsed?.blocks)
+    ? parsed.blocks
+    : Array.isArray(parsed?.elements)
+    ? parsed.elements
+    : [];
 
   const drafts: WorksheetDraftItem[] = [];
   let lastTableDraftId: string | undefined;
@@ -290,7 +298,7 @@ export async function convertWorksheetWithGeminiAi(
     const included = raw.included !== false;
 
     if (kind === 'embed') {
-      const url = String(raw.embedUrl || raw.bodyText || '').trim();
+      const url = String(raw.embedUrl || raw.url || raw.bodyText || '').trim();
       if (!url || !/^https?:\/\//i.test(url)) return;
       const norm = url.toLowerCase();
       if (seenEmbedUrls.has(norm)) return;
@@ -309,9 +317,21 @@ export async function convertWorksheetWithGeminiAi(
       return;
     }
 
-    if (kind === 'data-table' && Array.isArray(raw.tableColumns) && Array.isArray(raw.tableRows)) {
-      const cols = raw.tableColumns.map((c: any) => String(c || '').trim() || 'Στήλη');
-      const rows = raw.tableRows.map((r: any) =>
+    const rawCols = Array.isArray(raw.tableColumns)
+      ? raw.tableColumns
+      : Array.isArray(raw.columns)
+      ? raw.columns
+      : null;
+    const rawRows = Array.isArray(raw.tableRows)
+      ? raw.tableRows
+      : Array.isArray(raw.rows)
+      ? raw.rows
+      : null;
+
+    if (kind === 'data-table' && rawCols && rawCols.length > 0 && rawRows) {
+      const cols = rawCols.map((c: any) => String(c ?? '').trim() || 'Στήλη');
+      const safeRows = rawRows.length > 0 ? rawRows : [cols.map(() => '')];
+      const rows = safeRows.map((r: any) =>
         cols.map((_: string, cIdx: number) => String(Array.isArray(r) ? r[cIdx] ?? '' : '').trim())
       );
       const lockedCols = cols.map((_: string, cIdx: number) =>
@@ -329,6 +349,14 @@ export async function convertWorksheetWithGeminiAi(
         tableRows: rows,
         tableLockedCols: lockedCols,
       });
+      return;
+    }
+    if (kind === 'data-table') {
+      // Malformed AI table without columns/rows: fall back cleanly to text instead of a ghost block
+      const fallbackTxt = String(raw.bodyText || raw.title || '').trim();
+      if (fallbackTxt) {
+        drafts.push({ id, kind: 'text', pageIndex: 0, included, title: fallbackTxt.slice(0, 60), bodyText: fallbackTxt });
+      }
       return;
     }
 
@@ -422,6 +450,14 @@ export async function convertWorksheetWithGeminiAi(
       imageHeight: img.height,
     });
   });
+
+  if (drafts.length === 0) {
+    throw new Error(
+      locale === 'el'
+        ? 'Το Gemini AI δεν μπόρεσε να εξάγει στοιχεία από αυτό το αρχείο. Δοκίμασε «⚡ Χωρίς AI» ή ξαναδοκίμασε.'
+        : 'Gemini AI could not extract worksheet items from this file. Try "No AI" or retry.'
+    );
+  }
 
   const baseTitle = file.name.replace(/\.(docx|pdf)$/i, '').trim() || 'Φύλλο Εργασίας';
   const rawDoc: RawWorksheetDocument = {

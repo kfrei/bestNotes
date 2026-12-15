@@ -331,99 +331,126 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
     drafts: WorksheetDraftItem[],
     docTitle: string,
     options: WorksheetImportOptions
-  ) => {
-    const nbId = ctx.activeNotebookLiveRef?.current?.id || ctx.activeNotebook?.id;
-    const allNbs: Notebook[] = ctx.notebooksRef?.current || [];
-    const curNb = allNbs.find((n) => n.id === nbId) || ctx.activeNotebook;
-    if (!curNb) return;
+  ): boolean => {
+    try {
+      const nbId = ctx.activeNotebookLiveRef?.current?.id || ctx.activeNotebook?.id;
+      const allNbs: Notebook[] = ctx.notebooksRef?.current || [];
+      const curNb = allNbs.find((n) => n.id === nbId) || ctx.activeNotebook;
+      if (!curNb) {
+        showToast?.(isEl ? '⚠️ Δεν βρέθηκε ενεργό τετράδιο για εισαγωγή.' : '⚠️ No active notebook found.');
+        return false;
+      }
 
-    if (studentPreview) {
-      handleTogglePreview(false);
-    }
+      if (studentPreview) {
+        handleTogglePreview(false);
+      }
 
-    const firstPg = curNb.pages?.[0];
-    const isSingleEmptyPage =
-      curNb.pages?.length === 1 &&
-      (firstPg?.strokes?.length || 0) === 0 &&
-      (firstPg?.worksheetBlocks?.length || 0) === 0 &&
-      (firstPg?.texts?.length || 0) === 0 &&
-      (firstPg?.images?.length || 0) === 0 &&
-      !firstPg?.backgroundDataUrl;
+      const firstPg = curNb.pages?.[0];
+      const isSingleEmptyPage =
+        curNb.pages?.length === 1 &&
+        (firstPg?.strokes?.length || 0) === 0 &&
+        (firstPg?.worksheetBlocks?.length || 0) === 0 &&
+        (firstPg?.texts?.length || 0) === 0 &&
+        (firstPg?.images?.length || 0) === 0 &&
+        !firstPg?.backgroundDataUrl;
 
-    const startPageNum = isSingleEmptyPage ? 1 : (curNb.pages?.length || 0) + 1;
-    const generatedPages = buildWorksheetPagesFromDrafts(
-      drafts,
-      options,
-      firstPg?.template || 'grid',
-      firstPg?.paperColor,
-      startPageNum
-    );
-    if (generatedPages.length === 0) return;
-
-    const totalBlocks = countGeneratedWorksheetBlocks(generatedPages);
-
-    // Single-page import into the active empty page: use updateActivePage so 1-click Undo works natively
-    if (isSingleEmptyPage && generatedPages.length === 1 && updateActivePage) {
-      if (suppressNextUndoRecordRef) suppressNextUndoRecordRef.current = false;
-      const gp = generatedPages[0];
-      updateActivePage(
-        (p) => ({
-          ...p,
-          texts: [...(p.texts || []), ...gp.texts],
-          images: [...(p.images || []), ...gp.images],
-          worksheetBlocks: [...(p.worksheetBlocks || []), ...(gp.worksheetBlocks || [])],
-        }),
-        true
+      const startPageNum = isSingleEmptyPage ? 1 : (curNb.pages?.length || 0) + 1;
+      const generatedPages = buildWorksheetPagesFromDrafts(
+        drafts,
+        options,
+        firstPg?.template || 'grid',
+        firstPg?.paperColor,
+        startPageNum
       );
+      if (generatedPages.length === 0) {
+        showToast?.(
+          isEl
+            ? '⚠️ Δεν δημιουργήθηκαν στοιχεία από την προεπισκόπηση — έλεγξε ότι υπάρχουν ενεργά στοιχεία.'
+            : '⚠️ No worksheet blocks could be built from the selected items.'
+        );
+        return false;
+      }
+
+      const totalBlocks = countGeneratedWorksheetBlocks(generatedPages);
+
+      // Single-page import into the active empty page: use updateActivePage so 1-click Undo works natively
+      if (isSingleEmptyPage && generatedPages.length === 1 && updateActivePage) {
+        if (suppressNextUndoRecordRef) suppressNextUndoRecordRef.current = false;
+        const gp = generatedPages[0];
+        updateActivePage(
+          (p) => ({
+            ...p,
+            texts: [...(p.texts || []), ...gp.texts],
+            images: [...(p.images || []), ...gp.images],
+            worksheetBlocks: [...(p.worksheetBlocks || []), ...(gp.worksheetBlocks || [])],
+          }),
+          true
+        );
+        showToast?.(
+          isEl
+            ? `📄 Εισήχθησαν ${totalBlocks} διαδραστικά στοιχεία από «${docTitle}»!`
+            : `📄 Imported ${totalBlocks} interactive blocks from "${docTitle}"!`
+        );
+        return true;
+      }
+
+      // Multi-page import: replace empty page 1 or append cleanly after existing pages
+      const targetPageIndex = isSingleEmptyPage ? 0 : curNb.pages.length;
+      const nextPages = isSingleEmptyPage
+        ? generatedPages
+        : [...curNb.pages, ...generatedPages];
+
+      const isDefaultTitle = /^(?:νέα\s+σημείωση|φύλλο\s+εργασίας|χωρίς\s+τίτλο|untitled|new\s+note)/i.test(
+        (curNb.title || '').trim()
+      );
+      const nextTitle = isSingleEmptyPage && isDefaultTitle && docTitle ? docTitle.slice(0, 80) : curNb.title;
+      const remoteTs = ctx.remoteUpdatedAtMapRef?.current?.get(curNb.id);
+      const updatedNb: Notebook = {
+        ...curNb,
+        title: nextTitle,
+        updatedAt: getMonotonicIsoTimestamp(curNb.updatedAt, remoteTs),
+        pages: nextPages,
+      };
+
+      const hasInAll = allNbs.some((n) => n.id === curNb.id);
+      const nextList = hasInAll
+        ? allNbs.map((n) => (n.id === curNb.id ? updatedNb : n))
+        : [...allNbs, updatedNb];
+      if (ctx.notebooksRef) ctx.notebooksRef.current = nextList;
+      if (ctx.activeNotebookLiveRef) ctx.activeNotebookLiveRef.current = updatedNb;
+      markNotebookMetaDirty(curNb.id);
+      if (ctx.userEditedInSessionRef?.current) {
+        ctx.userEditedInSessionRef.current.add(curNb.id);
+        saveUserEditedSessionIds(ctx.userEditedInSessionRef.current);
+      }
+      ctx.setNotebooks?.(nextList);
+      ctx.setIsDirty?.(true);
+      ctx.setSyncStatus?.('dirty');
+      ctx.setActivePageIndex?.(targetPageIndex);
+      if (ctx.activeDrawingPageIndexRef) ctx.activeDrawingPageIndexRef.current = targetPageIndex;
+      if (ctx.activePageIndexLiveRef) ctx.activePageIndexLiveRef.current = targetPageIndex;
+      if (typeof (ctx as any).scrollToPageIndex === 'function') {
+        window.setTimeout(() => (ctx as any).scrollToPageIndex?.(targetPageIndex), 60);
+      }
+      if (ctx.currentUser?.uid) {
+        ctx.pushNotebookToCloudTracked?.(ctx.currentUser.uid, updatedNb);
+      }
+
       showToast?.(
         isEl
-          ? `📄 Εισήχθησαν ${totalBlocks} διαδραστικά στοιχεία από «${docTitle}»!`
-          : `📄 Imported ${totalBlocks} interactive blocks from "${docTitle}"!`
+          ? `📄 Δημιουργήθηκαν ${generatedPages.length} σελίδες (${totalBlocks} διαδραστικά στοιχεία) από «${docTitle}»!`
+          : `📄 Created ${generatedPages.length} pages (${totalBlocks} interactive blocks) from "${docTitle}"!`
       );
-      return;
+      return true;
+    } catch (err: any) {
+      console.error('[WorksheetImport] Failed to insert generated pages:', err);
+      showToast?.(
+        isEl
+          ? `⚠️ Σφάλμα εισαγωγής: ${err?.message || 'Δοκίμασε ξανά.'}`
+          : `⚠️ Import error: ${err?.message || 'Please try again.'}`
+      );
+      return false;
     }
-
-    // Multi-page import: replace empty page 1 or append cleanly after existing pages
-    const targetPageIndex = isSingleEmptyPage ? 0 : curNb.pages.length;
-    const nextPages = isSingleEmptyPage
-      ? generatedPages
-      : [...curNb.pages, ...generatedPages];
-
-    const isDefaultTitle = /^(?:νέα\s+σημείωση|φύλλο\s+εργασίας|χωρίς\s+τίτλο|untitled|new\s+note)/i.test(
-      (curNb.title || '').trim()
-    );
-    const nextTitle = isSingleEmptyPage && isDefaultTitle && docTitle ? docTitle.slice(0, 80) : curNb.title;
-    const remoteTs = ctx.remoteUpdatedAtMapRef?.current?.get(curNb.id);
-    const updatedNb: Notebook = {
-      ...curNb,
-      title: nextTitle,
-      updatedAt: getMonotonicIsoTimestamp(curNb.updatedAt, remoteTs),
-      pages: nextPages,
-    };
-
-    const nextList = allNbs.map((n) => (n.id === curNb.id ? updatedNb : n));
-    if (ctx.notebooksRef) ctx.notebooksRef.current = nextList;
-    if (ctx.activeNotebookLiveRef) ctx.activeNotebookLiveRef.current = updatedNb;
-    markNotebookMetaDirty(curNb.id);
-    if (ctx.userEditedInSessionRef?.current) {
-      ctx.userEditedInSessionRef.current.add(curNb.id);
-      saveUserEditedSessionIds(ctx.userEditedInSessionRef.current);
-    }
-    ctx.setNotebooks?.(nextList);
-    ctx.setIsDirty?.(true);
-    ctx.setSyncStatus?.('dirty');
-    ctx.setActivePageIndex?.(targetPageIndex);
-    if (ctx.activeDrawingPageIndexRef) ctx.activeDrawingPageIndexRef.current = targetPageIndex;
-    if (ctx.activePageIndexLiveRef) ctx.activePageIndexLiveRef.current = targetPageIndex;
-    if (ctx.currentUser?.uid) {
-      ctx.pushNotebookToCloudTracked?.(ctx.currentUser.uid, updatedNb);
-    }
-
-    showToast?.(
-      isEl
-        ? `📄 Δημιουργήθηκαν ${generatedPages.length} σελίδες (${totalBlocks} διαδραστικά στοιχεία) από «${docTitle}»!`
-        : `📄 Created ${generatedPages.length} pages (${totalBlocks} interactive blocks) from "${docTitle}"!`
-    );
   };
 
   const handleInsertBlock = (kind: WorksheetBlockKind) => {
