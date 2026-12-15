@@ -530,9 +530,9 @@ export async function readPdfWorksheetDocument(file: File): Promise<RawWorksheet
                 if (!hLine.text) continue;
                 const vGap = hLine.y - prevHeaderY;
                 // Stop if there's a big paragraph gap or a numbered instruction / prose sentence
-                if (vGap > 26 || vGap < -4) break;
+                if (vGap > 36 || vGap < -4) break;
                 if (
-                  /^(?:\d+[αβγ]?[.)]\s|Τέλος\s|Στη\s+συνέχεια|Επιλέξτε|Τοποθετήστε|Ρυθμίστε|Παρατηρήστε|https?:\/\/)/i.test(
+                  /^(?:(?:[1-9]|[12]\d)[αβγ]?[.)]\s|Τέλος\s|Στη\s+συνέχεια|Επιλέξτε|Τοποθετήστε|Ρυθμίστε|Παρατηρήστε|δεύτερο\s+πίνακα|https?:\/\/)/i.test(
                     hLine.text
                   )
                 ) {
@@ -540,8 +540,8 @@ export async function readPdfWorksheetDocument(file: File): Promise<RawWorksheet
                 }
                 const looksLikeHeaderLine =
                   hLine.isBold ||
-                  splitLineIntoSpatialColumns(hLine, 18).length >= 2 ||
-                  /^\([^)]{1,24}\)$|^\d+\)|^(?:Μάζα|Δύναμη|Βάρος|Επιμήκυνση|Σώματα|Μήκος|Λόγος|Βαρίδια)/i.test(
+                  splitLineIntoSpatialColumns(hLine, 16).length >= 2 ||
+                  /\((?:g|kg|N|cm|m|s)\)|\d{3,4}\)|^(?:Μάζα|Δύναμη|Βάρος|Επιμήκυνση|Σώματα|Μήκος|Λόγος|Βαρίδια)/i.test(
                     hLine.text
                   );
                 if (!looksLikeHeaderLine) break;
