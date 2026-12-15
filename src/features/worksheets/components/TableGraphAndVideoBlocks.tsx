@@ -497,6 +497,24 @@ export interface GraphBlockViewProps {
   onClearChecked: () => void;
 }
 
+function computeTableColumnNiceMax(
+  tbl: DataTableWorksheetBlock | undefined,
+  colIdx: number,
+  fallback: number
+): number {
+  if (!tbl || !tbl.rows || tbl.rows.length === 0) return fallback;
+  let maxVal = 0;
+  for (const r of tbl.rows) {
+    const raw = (r.cells?.[colIdx]?.value || '').trim().replace(',', '.');
+    const n = Number(raw);
+    if (Number.isFinite(n) && n > maxVal) maxVal = n;
+  }
+  if (maxVal <= 0) return fallback;
+  if (maxVal <= 5) return Math.ceil(maxVal * 2) / 2 + 0.5;
+  if (maxVal <= 20) return Math.ceil(maxVal / 5) * 5;
+  return Math.ceil(maxVal / 10) * 10;
+}
+
 export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
   block,
   allPageBlocks,
@@ -667,12 +685,19 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
                 onChange={(e) => {
                   const tid = e.target.value || undefined;
                   const tbl = pageTables.find((t) => t.id === tid);
+                  const colCount = tbl?.columns?.length || 0;
+                  const nextXCol = colCount >= 2 ? Math.max(0, colCount - 2) : 0;
+                  const nextYCol = colCount >= 2 ? colCount - 1 : 1;
                   onUpdateBlock(
                     {
                       ...block,
                       linkedTableId: tid,
-                      xLabel: tbl?.columns?.[0] || block.xLabel,
-                      yLabel: tbl?.columns?.[1] || block.yLabel,
+                      xColIdx: tbl ? nextXCol : block.xColIdx,
+                      yColIdx: tbl ? nextYCol : block.yColIdx,
+                      xLabel: tbl?.columns?.[nextXCol] || block.xLabel,
+                      yLabel: tbl?.columns?.[nextYCol] || block.yLabel,
+                      xMax: tbl ? computeTableColumnNiceMax(tbl, nextXCol, block.xMax) : block.xMax,
+                      yMax: tbl ? computeTableColumnNiceMax(tbl, nextYCol, block.yMax) : block.yMax,
                     },
                     true
                   );
@@ -719,14 +744,39 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
                 title={isEl ? 'Οριζόντιος άξονας (τίτλος & μονάδα)' : 'Horizontal axis (title & unit)'}
               >
                 <span className="text-[#5c768d] font-bold select-none">→</span>
-                <input
-                  type="text"
-                  disabled={Boolean(linkedTable)}
-                  placeholder={isEl ? 'Τίτλος (μονάδα)' : 'Title (unit)'}
-                  value={effectiveXLabel}
-                  onChange={(e) => onUpdateBlock({ ...block, xLabel: e.target.value }, false)}
-                  className="w-full min-w-0 bg-transparent font-bold text-[#1b2a4a] focus:outline-none disabled:opacity-70"
-                />
+                {linkedTable && linkedTable.columns.length > 2 ? (
+                  <select
+                    value={xCol}
+                    onChange={(e) => {
+                      const nextCol = Number(e.target.value);
+                      onUpdateBlock(
+                        {
+                          ...block,
+                          xColIdx: nextCol,
+                          xLabel: linkedTable.columns[nextCol] || block.xLabel,
+                          xMax: computeTableColumnNiceMax(linkedTable, nextCol, block.xMax),
+                        },
+                        true
+                      );
+                    }}
+                    className="w-full min-w-0 bg-transparent font-bold text-[#1b2a4a] focus:outline-none cursor-pointer"
+                  >
+                    {linkedTable.columns.map((c, idx) => (
+                      <option key={idx} value={idx}>
+                        {c || `Στήλη ${idx + 1}`}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    disabled={Boolean(linkedTable)}
+                    placeholder={isEl ? 'Τίτλος (μονάδα)' : 'Title (unit)'}
+                    value={effectiveXLabel}
+                    onChange={(e) => onUpdateBlock({ ...block, xLabel: e.target.value }, false)}
+                    className="w-full min-w-0 bg-transparent font-bold text-[#1b2a4a] focus:outline-none disabled:opacity-70"
+                  />
+                )}
                 {!linkedTable && (
                   <Pencil className="w-2.5 h-2.5 text-[#5c768d] shrink-0 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
                 )}
@@ -760,14 +810,39 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
                 title={isEl ? 'Κατακόρυφος άξονας (τίτλος & μονάδα)' : 'Vertical axis (title & unit)'}
               >
                 <span className="text-[#5c768d] font-bold select-none">↑</span>
-                <input
-                  type="text"
-                  disabled={Boolean(linkedTable)}
-                  placeholder={isEl ? 'Τίτλος (μονάδα)' : 'Title (unit)'}
-                  value={effectiveYLabel}
-                  onChange={(e) => onUpdateBlock({ ...block, yLabel: e.target.value }, false)}
-                  className="w-full min-w-0 bg-transparent font-bold text-[#1b2a4a] focus:outline-none disabled:opacity-70"
-                />
+                {linkedTable && linkedTable.columns.length > 2 ? (
+                  <select
+                    value={yCol}
+                    onChange={(e) => {
+                      const nextCol = Number(e.target.value);
+                      onUpdateBlock(
+                        {
+                          ...block,
+                          yColIdx: nextCol,
+                          yLabel: linkedTable.columns[nextCol] || block.yLabel,
+                          yMax: computeTableColumnNiceMax(linkedTable, nextCol, block.yMax),
+                        },
+                        true
+                      );
+                    }}
+                    className="w-full min-w-0 bg-transparent font-bold text-[#1b2a4a] focus:outline-none cursor-pointer"
+                  >
+                    {linkedTable.columns.map((c, idx) => (
+                      <option key={idx} value={idx}>
+                        {c || `Στήλη ${idx + 1}`}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    disabled={Boolean(linkedTable)}
+                    placeholder={isEl ? 'Τίτλος (μονάδα)' : 'Title (unit)'}
+                    value={effectiveYLabel}
+                    onChange={(e) => onUpdateBlock({ ...block, yLabel: e.target.value }, false)}
+                    className="w-full min-w-0 bg-transparent font-bold text-[#1b2a4a] focus:outline-none disabled:opacity-70"
+                  />
+                )}
                 {!linkedTable && (
                   <Pencil className="w-2.5 h-2.5 text-[#5c768d] shrink-0 opacity-0 group-hover/ed:opacity-80 group-focus-within/ed:opacity-80 transition-opacity pointer-events-none" />
                 )}
