@@ -175,11 +175,17 @@ export function buildWorksheetPagesFromDrafts(
     }
 
     if (item.kind === 'embed' && item.embedUrl) {
-      const w = Math.min(contentW, 660);
-      const h = 460;
-      ensureSpace(h);
-      const blk = createDefaultYouTubeBlock(loc, marginX, cursorY, layerId, zOrder++);
       const resolved = resolveSmartEmbedUrl(item.embedUrl, loc);
+      const isInteractiveSim =
+        resolved.provider === 'phet' ||
+        resolved.provider === 'geogebra' ||
+        resolved.provider === 'embed';
+      const embedX = isInteractiveSim ? 24 : marginX;
+      const w = isInteractiveSim ? pageW - 48 : Math.min(contentW, 660);
+      const iframeH = Math.round((w - 24) * (isInteractiveSim ? 10 / 16 : 9 / 16));
+      const h = iframeH + 128;
+      ensureSpace(h);
+      const blk = createDefaultYouTubeBlock(loc, embedX, cursorY, layerId, zOrder++);
       blk.width = w;
       blk.height = h;
       blk.fontFamily = 'akrivi';
@@ -188,7 +194,7 @@ export function buildWorksheetPagesFromDrafts(
       blk.videoId = resolved.videoId || '';
       currentPage.worksheetBlocks = [...(currentPage.worksheetBlocks || []), blk];
       draftIdToRealBlockId.set(item.id, blk.id);
-      cursorY += h + gapY + 12;
+      cursorY += h + gapY + 14;
       continue;
     }
 
