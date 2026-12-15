@@ -13,15 +13,18 @@ import {
   Loader2,
   Lock,
   MessageSquare,
+  Sparkles,
   Table2,
   Type,
   Unlock,
   Video,
   X,
+  Zap,
 } from 'lucide-react';
 import { readDocxWorksheetDocument } from './docxReader';
 import { readPdfWorksheetDocument } from './pdfWorksheetReader';
 import { parseRawDocumentToWorksheetDrafts } from './worksheetStructureParser';
+import { convertWorksheetWithGeminiAi } from './aiWorksheetConverter';
 import type {
   DraftItemKind,
   RawWorksheetDocument,
@@ -103,7 +106,9 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
 }) => {
   const isEl = locale === 'el';
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const lastFileRef = useRef<File | null>(null);
 
+  const [importEngine, setImportEngine] = useState<'local' | 'ai'>('local');
   const [isParsing, setIsParsing] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
   const [rawDoc, setRawDoc] = useState<RawWorksheetDocument | null>(null);
@@ -134,7 +139,10 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
 
   if (!isOpen || typeof document === 'undefined') return null;
 
-  const handleSelectedFile = async (file: File | null | undefined) => {
+  const handleSelectedFile = async (
+    file: File | null | undefined,
+    explicitEngine?: 'local' | 'ai'
+  ) => {
     if (!file) return;
     const lower = file.name.toLowerCase();
     if (!lower.endsWith('.docx') && !lower.endsWith('.pdf')) {
@@ -146,15 +154,24 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
       return;
     }
 
+    lastFileRef.current = file;
+    const activeEngine = explicitEngine ?? importEngine;
+
     setIsParsing(true);
     setParseError(null);
     try {
-      const parsedDoc = lower.endsWith('.docx')
-        ? await readDocxWorksheetDocument(file)
-        : await readPdfWorksheetDocument(file);
-      const parsedDrafts = parseRawDocumentToWorksheetDrafts(parsedDoc);
-      setRawDoc(parsedDoc);
-      setDrafts(parsedDrafts);
+      if (activeEngine === 'ai') {
+        const res = await convertWorksheetWithGeminiAi(file, locale);
+        setRawDoc(res.rawDoc);
+        setDrafts(res.drafts);
+      } else {
+        const parsedDoc = lower.endsWith('.docx')
+          ? await readDocxWorksheetDocument(file)
+          : await readPdfWorksheetDocument(file);
+        const parsedDrafts = parseRawDocumentToWorksheetDrafts(parsedDoc);
+        setRawDoc(parsedDoc);
+        setDrafts(parsedDrafts);
+      }
     } catch (err: any) {
       setParseError(
         err?.message ||
@@ -164,6 +181,14 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
       );
     } finally {
       setIsParsing(false);
+    }
+  };
+
+  const handleSwitchEngine = (nextEngine: 'local' | 'ai') => {
+    if (nextEngine === importEngine || isParsing) return;
+    setImportEngine(nextEngine);
+    if (lastFileRef.current) {
+      void handleSelectedFile(lastFileRef.current, nextEngine);
     }
   };
 
@@ -229,9 +254,36 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
                     ? 'Ζωντάνεμα Φύλλου Εργασίας (Word / PDF)'
                     : 'Convert Word / PDF to Live Worksheet'}
                 </h2>
-                <span className="px-1.5 py-0.5 rounded-[5px] bg-[#e8eef6] text-[#234978] text-[10px] font-bold shrink-0">
-                  {isEl ? 'ΧΩΡΙΣ AI' : 'NO AI'}
-                </span>
+                <div className="inline-flex items-center p-0.5 rounded-lg bg-[#e6e1d7]/90 border border-[#d5cbb8] shrink-0">
+                  <button
+                    type="button"
+                    disabled={isParsing}
+                    onClick={() => handleSwitchEngine('local')}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-bold transition cursor-pointer ${
+                      importEngine === 'local'
+                        ? 'bg-[#1b2a4a] text-white shadow-2xs'
+                        : 'text-[#4a6278] hover:text-[#1b2a4a]'
+                    }`}
+                    title={isEl ? 'Τοπική μετατροπή χωρίς AI (0 credits, άμεση)' : 'Local non-AI conversion (0 credits, instant)'}
+                  >
+                    <Zap className="w-3 h-3" />
+                    <span>{isEl ? 'Χωρίς AI' : 'No AI'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isParsing}
+                    onClick={() => handleSwitchEngine('ai')}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-bold transition cursor-pointer ${
+                      importEngine === 'ai'
+                        ? 'bg-[#234978] text-white shadow-2xs'
+                        : 'text-[#4a6278] hover:text-[#1b2a4a]'
+                    }`}
+                    title={isEl ? 'Έξυπνη μετατροπή με Gemini AI (αυτόματοι πίνακες, εξισώσεις, κλειδί απαντήσεων & scan PDF)' : 'Smart Gemini AI conversion (tables, equations, auto answer-key & scanned PDFs)'}
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    <span>{isEl ? 'Έξυπνη (AI)' : 'Smart (AI)'}</span>
+                  </button>
+                </div>
               </div>
               <p className="text-[11px] text-[#5c768d] truncate">
                 {rawDoc
@@ -314,7 +366,13 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
                 {isEl ? 'Ανάγνωση δομής, πινάκων & ερωτήσεων...' : 'Reading structure, tables & questions...'}
               </div>
               <div className="text-xs text-[#5c768d]">
-                {isEl ? '100% τοπικά στον browser — χωρίς AI' : '100% locally in your browser — no AI'}
+                {importEngine === 'ai'
+                  ? isEl
+                    ? 'Έξυπνη ανάλυση με Gemini AI (πίνακες, εξισώσεις & αυτόματο κλειδί απαντήσεων)...'
+                    : 'Smart Gemini AI analysis (tables, equations & automatic answer key)...'
+                  : isEl
+                  ? '100% τοπικά στον browser — χωρίς AI'
+                  : '100% locally in your browser — no AI'}
               </div>
             </div>
           )}
