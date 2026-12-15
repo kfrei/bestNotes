@@ -13,29 +13,112 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <meta name="apple-mobile-web-app-title" content="ExplainBoards" />
     <meta name="theme-color" content="#1b2a4a" />
-    <title>ExplainBoards — Ζωντανέψτε τις σημειώσεις σας</title>
-    <meta name="description" content="Διαδραστικές σημειώσεις, ζωντανές προσομοιώσεις Φυσικής &amp; Χημείας, Live PDF και βίντεο εξηγήσεων." />
+    <title>ExplainBoards — Διαδραστικός Πίνακας Φυσικής, Χημείας, Μαθηματικών &amp; Φύλλων Εργασίας</title>
+    <meta
+      name="description"
+      content="Διαδραστικός πίνακας και σημειωματάριο για καθηγητές &amp; μαθητές: ζωντανές προσομοιώσεις Φυσικής &amp; Χημείας (Νόμος Hooke, Κυκλώματα, Θερμότητα, Δυνάμεις), διαδραστικά Φύλλα Εργασίας, Live PDF, Math OCR &amp; Apple Pencil."
+    />
+    <meta
+      name="keywords"
+      content="ExplainBoards, διαδραστικός πίνακας, σημειώσεις φυσικής, προσομοιώσεις φυσικής, προσομοιώσεις χημείας, διαδραστικά φύλλα εργασίας, νόμος του Hooke, ηλεκτρικά κυκλώματα, κύκλος του νερού, φωτοσύνθεση, live pdf, χειρόγραφες σημειώσεις ipad, apple pencil, math ocr, διδασκαλία φυσικής, ψηφιακός πίνακας τάξης, interactive physics whiteboard"
+    />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <link rel="canonical" href="https://explainboards.web.app/" />
+    <link rel="alternate" hreflang="el" href="https://explainboards.web.app/" />
+    <link rel="alternate" hreflang="en" href="https://explainboards.web.app/?lang=en" />
+    <link rel="alternate" hreflang="x-default" href="https://explainboards.web.app/" />
     <!-- Open Graph / Social Link Preview (iMessage, Viber, WhatsApp, Messenger, Telegram, Facebook) -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="ExplainBoards" />
     <meta property="og:locale" content="el_GR" />
+    <meta property="og:locale:alternate" content="en_US" />
     <!-- Note: Do NOT set a static root `og:url` here — Messenger/Viber rewrite preview card links to `og:url`, stripping `?live=`, `?showcase=`, and `?video=` deep-link params. -->
-    <meta property="og:title" content="ExplainBoards — Ζωντανέψτε τις σημειώσεις σας" />
-    <meta property="og:description" content="Διαδραστικές σημειώσεις, ζωντανές προσομοιώσεις Φυσικής &amp; Χημείας, Live PDF και βίντεο εξηγήσεων." />
+    <meta property="og:title" content="ExplainBoards — Διαδραστικός Πίνακας Φυσικής, Χημείας &amp; Φύλλων Εργασίας" />
+    <meta property="og:description" content="Ζωντανέψτε τις σημειώσεις σας: προσομοιώσεις Φυσικής &amp; Χημείας μέσα από το μολύβι, διαδραστικά Φύλλα Εργασίας, Live PDF και Math OCR." />
     <meta property="og:image" content="https://explainboards.web.app/og-share-card.png?v=2" />
     <meta property="og:image:secure_url" content="https://explainboards.web.app/og-share-card.png?v=2" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="800" />
     <meta property="og:image:height" content="800" />
-    <meta property="og:image:alt" content="ExplainBoards — Ζωντανέψτε τις σημειώσεις σας" />
+    <meta property="og:image:alt" content="ExplainBoards — Διαδραστικός Πίνακας Φυσικής, Χημείας &amp; Σημειώσεων" />
     <!-- Twitter / X Card Preview -->
-    <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="ExplainBoards — Ζωντανέψτε τις σημειώσεις σας" />
-    <meta name="twitter:description" content="Διαδραστικές σημειώσεις, ζωντανές προσομοιώσεις Φυσικής &amp; Χημείας, Live PDF και βίντεο εξηγήσεων." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="ExplainBoards — Διαδραστικός Πίνακας Φυσικής, Χημείας &amp; Φύλλων Εργασίας" />
+    <meta name="twitter:description" content="Ζωντανέψτε τις σημειώσεις σας: προσομοιώσεις Φυσικής &amp; Χημείας, διαδραστικά Φύλλα Εργασίας, Live PDF και Math OCR." />
     <meta name="twitter:image" content="https://explainboards.web.app/og-share-card.png?v=2" />
+    <!-- Structured Data (JSON-LD) for Google Rich Results -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebApplication",
+            "name": "ExplainBoards",
+            "alternateName": ["ExplainBoards Φυσική", "ExplainBoards Διαδραστικός Πίνακας"],
+            "url": "https://explainboards.web.app/",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "Web, iPadOS, macOS, Windows, Android",
+            "inLanguage": ["el", "en"],
+            "isAccessibleForFree": true,
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "EUR"
+            },
+            "image": "https://explainboards.web.app/og-share-card.png?v=2",
+            "description": "Διαδραστικός πίνακας και εφαρμογή σημειώσεων STEM για καθηγητές και μαθητές με ζωντανές προσομοιώσεις Φυσικής και Χημείας, διαδραστικά Φύλλα Εργασίας, Live PDF, Math OCR και υποστήριξη Apple Pencil.",
+            "featureList": [
+              "Ζωντανές προσομοιώσεις Φυσικής (Νόμος του Hooke, Ελατήρια, Ηλεκτρικά Κυκλώματα, Θερμότητα & Αλλαγές Φάσης, Δυνάμεις, Ταλαντώσεις)",
+              "Προσομοιώσεις Χημείας & Βιολογίας (Άτομα, Χημικοί Δεσμοί, Αντιδράσεις, Φωτοσύνθεση, Κύκλος του Νερού)",
+              "Διαδραστικά Φύλλα Εργασίας με αυτόματη βαθμολόγηση και εισαγωγή Word/PDF",
+              "Live PDF σε πραγματικό χρόνο για μαθητές",
+              "Μετατροπή χειρόγραφων κειμένων & μαθηματικών εξισώσεων (Text OCR & Math OCR)",
+              "Ασύρματη προβολή τάξης 16:9 Live TV & 120Hz Apple Pencil"
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Τι είναι το ExplainBoards;",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Το ExplainBoards είναι ένας σύγχρονος διαδραστικός πίνακας και σημειωματάριο STEM για καθηγητές και μαθητές. Συνδυάζει φυσική γραφή με μολύβι ή Apple Pencil, ενσωματωμένες προσομοιώσεις Φυσικής και Χημείας, διαδραστικά Φύλλα Εργασίας, Live PDF και αναγνώριση χειρόγραφων εξισώσεων (Math OCR)."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Ποιες προσομοιώσεις Φυσικής και Χημείας περιλαμβάνει;",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Περιλαμβάνει ζωντανές διαδραστικές προσομοιώσεις για τον Νόμο του Hooke και ελατήρια, ηλεκτρικά κυκλώματα και νόμο του Ohm, θερμότητα και αλλαγές φάσης, δυνάμεις και κεκλιμένο επίπεδο, βαρύτητα και γραφήματα κίνησης, κύματα, άτομα και χημικές αντιδράσεις."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Μπορώ να φτιάξω διαδραστικά Φύλλα Εργασίας από έτοιμο Word ή PDF;",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Ναι. Το ExplainBoards διαθέτει εργαλείο μετατροπής αρχείων Word (.docx) και PDF σε ζωντανά διαδραστικά Φύλλα Εργασίας με πίνακες τιμών, διαγράμματα, ερωτήσεις πολλαπλής επιλογής, συμπλήρωση κενών, ενσωματωμένες προσομοιώσεις PhET/GeoGebra και συλλογή απαντήσεων μαθητών."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Είναι δωρεάν το ExplainBoards και σε ποιες συσκευές λειτουργεί;",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Το ExplainBoards προσφέρεται δωρεάν στον browser (Mac, Windows, Chromebook, Android) και σε iPad με πλήρη υποστήριξη Apple Pencil, με προαιρετικά πλάνα Plus και Ultra για επιπλέον χώρο cloud και AI."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
     <script>
       if (window.location.hostname.indexOf('explainboard') !== -1 || window.location.search.indexOf('explainboard') !== -1) {
-        document.title = 'ExplainBoards — Σημειώσεις, Γραφιστικά & Μαθηματικά';
+        document.title = 'ExplainBoards — Διαδραστικός Πίνακας Φυσικής, Χημείας & Φύλλων Εργασίας';
         var icons = document.querySelectorAll('link[rel*="icon"]');
         icons.forEach(function (el) {
           el.setAttribute('type', 'image/png');
@@ -235,6 +318,21 @@
   </head>
   <body class="bg-[#f1f3f6] text-slate-800 select-none overflow-hidden touch-none m-0 p-0 w-screen h-[100dvh]">
     <div id="root"></div>
+    <noscript>
+      <main style="max-width:780px;margin:40px auto;padding:24px;font-family:system-ui,sans-serif;color:#1b2a4a;line-height:1.6;">
+        <h1>ExplainBoards — Διαδραστικός Πίνακας Φυσικής, Χημείας, Μαθηματικών &amp; Φύλλων Εργασίας</h1>
+        <p>Ζωντανέψτε τις σημειώσεις σας με ενσωματωμένες προσομοιώσεις Φυσικής και Χημείας, διαδραστικά Φύλλα Εργασίας με αυτόματη βαθμολόγηση, Live PDF για μαθητές και αναγνώριση χειρόγραφων εξισώσεων (Math OCR).</p>
+        <h2>Δημοφιλείς Διαδραστικές Ενότητες</h2>
+        <ul>
+          <li><a href="/topics/nomos-hooke">Νόμος του Hooke &amp; Ελατήρια — Διαδραστική Προσομοίωση</a></li>
+          <li><a href="/topics/ilektrika-kyklomata">Ηλεκτρικά Κυκλώματα &amp; Νόμος του Ohm — Διαδραστικό Εργαστήριο</a></li>
+          <li><a href="/topics/kyklos-nerou">Κύκλος του Νερού &amp; Αλλαγές Φάσης — Διαδραστικό Μάθημα</a></li>
+          <li><a href="/topics/fotosynthesi">Φωτοσύνθεση — Διαδραστικό Διάγραμμα Βιολογίας</a></li>
+          <li><a href="/topics/fylla-ergasias">Διαδραστικά Φύλλα Εργασίας Φυσικής &amp; Χημείας (Word/PDF Import)</a></li>
+        </ul>
+        <p><a href="/privacy">Πολιτική Απορρήτου</a> · <a href="/terms">Όροι Χρήσης</a></p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
