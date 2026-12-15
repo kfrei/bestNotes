@@ -264,6 +264,89 @@ interface PageTextItemPx {
   box: PxBox;
 }
 
+/** Exact table shape measured from the PDF's own border lines (used as a hint AND to repair AI tables). */
+interface TableGridHint {
+  pageNumber: number;
+  xPct: number;
+  yPct: number;
+  cols: number;
+  /** Rows below the header row (incl. reference rows like "0 | 0 | -" and footer rows like "Μέση τιμή") */
+  dataRows: number;
+}
+
+function distinctSorted(vals: number[], tol: number): number[] {
+  const s = [...vals].sort((a, b) => a - b);
+  const out: number[] = [];
+  for (const v of s) {
+    if (out.length === 0 || v - out[out.length - 1] > tol) out.push(v);
+  }
+  return out;
+}
+
+/**
+ * Detects bordered tables from thin painted line segments (Word/LibreOffice export cell borders as
+ * hairline rectangles). Counts real cells per row band, ignores merged title rows ("ΠΙΝΑΚΑΣ Α"), and
+ * returns column count + number of data rows below the header.
+ */
+function detectTableGrids(
+  painted: PxBox[],
+  scale: number
+): Array<{ box: PxBox; cols: number; dataRows: number }> {
+  const thin = 2.6 * scale;
+  const hLines = painted.filter((b) => b.y1 - b.y0 <= thin && b.x1 - b.x0 >= 12 * scale);
+  const vLines = painted.filter((b) => b.x1 - b.x0 <= thin && b.y1 - b.y0 >= 6 * scale);
+  if (hLines.length < 3 || vLines.length < 2) return [];
+  const hSet = new Set(hLines);
+  const groups: Array<{ box: PxBox; items: PxBox[] }> = [...hLines, ...vLines].map((b) => ({
+    box: { ...b },
+    items: [b],
+  }));
+  const gap = 3 * scale;
+  let merged = true;
+  let guard = 0;
+  while (merged && guard < 40) {
+    merged = false;
+    guard++;
+    for (let i = 0; i < groups.length; i++) {
+      for (let j = i + 1; j < groups.length; j++) {
+        if (boxesNear(groups[i].box, groups[j].box, gap)) {
+          groups[i] = {
+            box: unionBox(groups[i].box, groups[j].box),
+            items: groups[i].items.concat(groups[j].items),
+          };
+          groups.splice(j, 1);
+          j--;
+          merged = true;
+        }
+      }
+    }
+  }
+
+  const tol = 2.5 * scale;
+  const out: Array<{ box: PxBox; cols: number; dataRows: number }> = [];
+  for (const g of groups) {
+    const gh = g.items.filter((b) => hSet.has(b));
+    const gv = g.items.filter((b) => !hSet.has(b));
+    if (gh.length < 3 || gv.length < 2) continue;
+    const ys = distinctSorted(gh.map((b) => (b.y0 + b.y1) / 2), tol);
+    const cellsPerRow: number[] = [];
+    for (let i = 0; i + 1 < ys.length; i++) {
+      if (ys[i + 1] - ys[i] < 4 * scale) continue;
+      const mid = (ys[i] + ys[i + 1]) / 2;
+      const xs = distinctSorted(
+        gv.filter((b) => b.y0 <= mid && b.y1 >= mid).map((b) => (b.x0 + b.x1) / 2),
+        tol
+      );
+      cellsPerRow.push(Math.max(0, xs.length - 1));
+    }
+    const multi = cellsPerRow.filter((c) => c >= 2);
+    if (multi.length < 2) continue;
+    // First multi-cell row = header; the rest are data/footer rows
+    out.push({ box: g.box, cols: Math.max(...multi), dataRows: multi.length - 1 });
+  }
+  return out.sort((a, b) => a.box.y0 - b.box.y0 || a.box.x0 - b.box.x0);
+}
+
 /**
  * Renders each PDF page at high resolution for Gemini Vision AND deterministically extracts:
  *  - the exact machine text layer (so the model never mis-reads Greek characters / numbers),
@@ -274,6 +357,7 @@ async function analyzePdfForAiVision(file: File): Promise<{
   pageImagesBase64: string[];
   pageTextLayers: string[];
   figures: FigureCandidate[];
+  tableGrids: TableGridHint[];
   pageCount: number;
   extractedLinks: string[];
 }> {
@@ -292,8 +376,19 @@ async function analyzePdfForAiVision(file: File): Promise<{
   const pageImagesBase64: string[] = [];
   const pageTextLayers: string[] = [];
   const figures: FigureCandidate[] = [];
+  const tableGrids: TableGridHint[] = [];
   const linkSet = new Set<string>();
   const OPS = pdfjsLib.OPS;
+  const PAINT_OPS = new Set<number>([
+    OPS.stroke,
+    OPS.closeStroke,
+    OPS.fill,
+    OPS.eoFill,
+    OPS.fillStroke,
+    OPS.eoFillStroke,
+    OPS.closeFillStroke,
+    OPS.closeEOFillStroke,
+  ]);
 
   for (let pNum = 1; pNum <= pagesToRender; pNum++) {
     const page = await pdfDoc.getPage(pNum);
@@ -389,6 +484,8 @@ async function analyzePdfForAiVision(file: File): Promise<{
         } else if (fn === OPS.paintFormXObjectEnd) {
           ctm = stack.pop() || [1, 0, 0, 1, 0, 0];
         } else if (fn === OPS.constructPath) {
+          // Only PAINTED paths are real drawings — skip clip regions (constructPath → clip/eoClip → endPath)
+          if (!PAINT_OPS.has(opList.fnArray[k + 1])) continue;
           const mm = args?.[2];
           if (mm && mm.length >= 4) {
             const [mx0, my0, mx1, my1] = Array.from(mm as ArrayLike<number>);
@@ -412,8 +509,24 @@ async function analyzePdfForAiVision(file: File): Promise<{
         }
       }
 
+      // 2.0 Deterministic table grids from thin painted border lines (exact column / row counts!)
+      const pageGrids = detectTableGrids(pathBoxes, scale);
+      for (const g of pageGrids) {
+        tableGrids.push({
+          pageNumber: pNum,
+          xPct: Math.round((g.box.x0 / canvas.width) * 100),
+          yPct: Math.round((g.box.y0 / canvas.height) * 100),
+          cols: g.cols,
+          dataRows: g.dataRows,
+        });
+      }
+      const insideAnyGrid = (b: PxBox) =>
+        pageGrids.some(
+          (g) => b.x0 >= g.box.x0 - 3 && b.x1 <= g.box.x1 + 3 && b.y0 >= g.box.y0 - 3 && b.y1 <= g.box.y1 + 3
+        );
+
       const pageFigures: FigureCandidate[] = [];
-      const takenBoxes: PxBox[] = [];
+      const takenBoxes: PxBox[] = [...pageGrids.map((g) => g.box)];
 
       // 2a. Embedded raster images (photos, scanned diagrams, i–V graphs exported as pictures)
       const seenObj = new Set<string>();
@@ -452,15 +565,16 @@ async function analyzePdfForAiVision(file: File): Promise<{
       }
 
       // 2b. Vector drawings (Word/LibreOffice circuits, apparatus sketches drawn with lines)
-      if (pathBoxes.length > 0) {
-        const clusters = clusterBoxes(pathBoxes, Math.max(10, scale * 6));
+      const drawingBoxes = pathBoxes.filter((b) => !insideAnyGrid(b));
+      if (drawingBoxes.length > 0) {
+        const clusters = clusterBoxes(drawingBoxes, Math.max(8, scale * 6));
         for (const cl of clusters) {
           let box = cl.box;
           const bw = box.x1 - box.x0;
           const bh = box.y1 - box.y0;
           if (bw < 70 || bh < 50) continue;
           if ((bw * bh) / pageArea > 0.55) continue;
-          if (cl.count < 3) continue; // single frames / underlines
+          if (cl.count < 8) continue; // single frames, answer boxes, underlines, highlight bars
           if (takenBoxes.some((tb) => overlapRatio(box, tb) > 0.6)) continue;
 
           // Text inside the cluster: tables & labeled millimeter grids carry lots of text — real diagrams only short labels
@@ -524,6 +638,7 @@ async function analyzePdfForAiVision(file: File): Promise<{
     pageImagesBase64,
     pageTextLayers,
     figures: figures.slice(0, MAX_FIGURE_CANDIDATES),
+    tableGrids,
     pageCount: totalPages,
     extractedLinks: Array.from(linkSet),
   };
@@ -533,7 +648,9 @@ function buildWorksheetAiSystemPrompt(
   locale: 'el' | 'en',
   extractedLinks: string[],
   figures: FigureCandidate[],
-  sourceType: 'pdf' | 'docx'
+  sourceType: 'pdf' | 'docx',
+  chunkNote = '',
+  figureIndexOffset = 0
 ): string {
   const linksHint =
     extractedLinks.length > 0
@@ -544,7 +661,7 @@ function buildWorksheetAiSystemPrompt(
       ? `\nFIGURE CANDIDATES (each is also attached below as its own labeled image "FIGURE CANDIDATE n"):\n${figures
           .map(
             (f, idx) =>
-              `- figureIndex ${idx}: ${sourceType === 'pdf' ? `PDF page ${f.pageNumber}, at ~${f.xPct}% from left / ${f.yPct}% from top` : `inline marker [FIGURE ${idx}] in the text`}`
+              `- figureIndex ${idx + figureIndexOffset}: ${sourceType === 'pdf' ? `PDF page ${f.pageNumber}, at ~${f.xPct}% from left / ${f.yPct}% from top` : `inline marker [FIGURE ${idx + figureIndexOffset}] in the text`}`
           )
           .join('\n')}\n`
       : '';
@@ -553,8 +670,8 @@ function buildWorksheetAiSystemPrompt(
     sourceType === 'pdf'
       ? `INPUTS YOU RECEIVE:
 (a) One high-resolution image per PDF page ("--- PDF PAGE n ---") — use it for LAYOUT: columns, table grid lines, which figure belongs to which step.
-(b) The exact machine TEXT LAYER of each page ("--- TEXT LAYER PAGE n ---"). COPY all wording, Greek characters, numbers and units from the text layer — never re-type them from the image. "┆" marks a wide horizontal gap (table cell boundary or a side-by-side column).
-(c) FIGURE CANDIDATE images automatically cut out of the PDF.`
+(b) The exact machine TEXT LAYER of each page ("--- TEXT LAYER PAGE n ---"). COPY all wording, Greek characters, numbers and units from the text layer — never re-type them from the image. "┆" marks a wide horizontal gap (table cell boundary or a side-by-side column). It may end with "DETECTED TABLE GRIDS": exact table shapes measured from the PDF border lines — these counts are ground truth.
+(c) FIGURE CANDIDATE images automatically cut out of the PDF.${chunkNote ? `\n\n${chunkNote}` : ''}`
       : `INPUTS YOU RECEIVE:
 (a) The structured text of a Word (.docx) worksheet, with tables marked [TABLE] ... [/TABLE] and inline images marked [FIGURE n].
 (b) FIGURE CANDIDATE images (the real embedded Word pictures).`;
@@ -569,6 +686,7 @@ Return ONLY a valid JSON object matching this exact schema:
   "items": [
     {
       "kind": "section-header" | "text" | "embed" | "image" | "data-table" | "graph" | "multiple-choice" | "true-false" | "cloze-drag" | "open-response",
+      "pageNumber": 1,
       "included": true,
       "title": "Short clean label",
       "bodyText": "Full clean prompt, instructions, or statement (merge wrapped lines into natural sentences!)",
@@ -612,6 +730,8 @@ STRICT RULES:
    - Every row must have exactly the same number of cells as "tableColumns". Keep the given reference rows (e.g. 0 | 0 | -) and add one row per empty printed row.
    - "tableLockedCols": true = values given by the worksheet, false = the student fills it in. For student columns fill in physically correct expected values when they can be computed (hidden answer key); otherwise leave "".
    - A footer row like "Μέση τιμή της αντίστασης R:" becomes the last row with the label in the first cell.
+   - When a DETECTED TABLE GRID is listed for that page, the table MUST have exactly that many columns and exactly that many rows in "tableRows" (header excluded). Blank printed rows become rows of "" (or the computed answer key). A separate empty box next to a table (e.g. "Σχέδιο του κυκλώματος") is NOT a column — it is an "open-response".
+   - Always set "pageNumber" (1-based PDF page) on EVERY item.
 7. GRAPHS: every empty millimeter grid / axis system → "graph" item. Use the axis titles printed on the grid as graphXLabel/graphYLabel and the largest printed axis numbers as graphXMax/graphYMax (e.g. Ένταση ρεύματος I (mA) up to 140, Τάση V (Volt) up to 14). If it plots a preceding table, set "linkToPreviousTable": true and graphXColIdx/graphYColIdx to the 0-based table columns matching the HORIZONTAL and VERTICAL axis quantities. Never emit the grid itself as an "image".
 8. FIGURES ("image"): Look at every FIGURE CANDIDATE. Emit an "image" item ONLY for real content figures (circuit diagrams, apparatus, photos, graphs with drawn lines/curves like the i–V lines (1),(2)), using only "figureIndex". Skip candidates that are empty grids, empty answer boxes, tables, logos or decorations. Place each figure right before the step/question that refers to it${sourceType === 'pdf' ? ', always on the SAME PDF page' : ''}.
 9. Emit "section-header" items for the real headings (title, Θεωρητικές επισημάνσεις, Πειραματική διαδικασία, Εργασίες για το σπίτι, Ερωτήσεις, Άσκηση …).
@@ -636,8 +756,11 @@ function buildAiWorksheetGenerationConfig(model: string): Record<string, unknown
   return { ...base, thinkingConfig: { thinkingBudget: 4096 } };
 }
 
-async function invokeGeminiJsonCascade(parts: unknown[]): Promise<{ text: string; model: string }> {
-  const opId = beginLogicalGeminiOperation('worksheet_import');
+async function invokeGeminiJsonCascade(
+  parts: unknown[],
+  sharedOpId?: string
+): Promise<{ text: string; model: string }> {
+  const opId = sharedOpId || beginLogicalGeminiOperation('worksheet_import');
   const byokKey = readStoredUserByokGeminiKey();
   const contents = [{ role: 'user', parts }];
 
@@ -733,11 +856,13 @@ export async function convertWorksheetWithGeminiAi(
   const lower = file.name.toLowerCase();
   const isDocx = lower.endsWith('.docx');
 
-  const parts: unknown[] = [];
   let pageCount = 1;
   let extractedLinks: string[] = [];
   let figures: FigureCandidate[] = [];
+  let tableGrids: TableGridHint[] = [];
   const warnings: string[] = [];
+  /** One Gemini request per chunk (DOCX = 1 chunk, PDF = up to 2 pages per chunk) */
+  const callPlans: unknown[][] = [];
 
   if (isDocx) {
     const docxRaw = await readDocxWorksheetDocument(file);
@@ -770,55 +895,121 @@ export async function convertWorksheetWithGeminiAi(
     }
     extractedLinks = Array.from(new Set(extractedLinks));
     for (const f of figures) f.aiThumbB64 = await dataUrlToThumbB64(f.dataUrl);
-    parts.push({ text: buildWorksheetAiSystemPrompt(locale, extractedLinks, figures, 'docx') });
-    parts.push({
+    const docParts: unknown[] = [];
+    docParts.push({ text: buildWorksheetAiSystemPrompt(locale, extractedLinks, figures, 'docx') });
+    docParts.push({
       text: `WORKSHEET CONTENT (.docx):\n${textSummaryLines.join('\n').slice(0, 40_000)}`,
     });
+    figures.forEach((f, idx) => {
+      if (!f.aiThumbB64) return;
+      docParts.push({ text: `--- FIGURE CANDIDATE ${idx} ---` });
+      docParts.push({ inlineData: { mimeType: 'image/jpeg', data: f.aiThumbB64 } });
+    });
+    callPlans.push(docParts);
   } else {
     const analyzed = await analyzePdfForAiVision(file);
     pageCount = analyzed.pageCount;
     extractedLinks = analyzed.extractedLinks;
     figures = analyzed.figures;
+    tableGrids = analyzed.tableGrids;
     if (pageCount > MAX_AI_PDF_PAGES) {
       warnings.push(
         `Με το AI αναλύθηκαν οι πρώτες ${MAX_AI_PDF_PAGES} από ${pageCount} σελίδες για ταχύτητα.`
       );
     }
     for (const f of figures) f.aiThumbB64 = await dataUrlToThumbB64(f.dataUrl);
-    parts.push({ text: buildWorksheetAiSystemPrompt(locale, extractedLinks, figures, 'pdf') });
-    for (let pIdx = 0; pIdx < analyzed.pageImagesBase64.length; pIdx++) {
-      parts.push({ text: `--- PDF PAGE ${pIdx + 1} ---` });
-      parts.push({ inlineData: { mimeType: 'image/jpeg', data: analyzed.pageImagesBase64[pIdx] } });
-      const layer = (analyzed.pageTextLayers[pIdx] || '').slice(0, 9000);
-      if (layer.trim()) {
-        parts.push({ text: `--- TEXT LAYER PAGE ${pIdx + 1} ---\n${layer}` });
+
+    // Long single-shot outputs make models "get lazy" and silently drop the last pages
+    // (Q2, Άσκηση, homework…). Convert in focused 2-page chunks and merge in order.
+    const renderedPages = analyzed.pageImagesBase64.length;
+    const PAGES_PER_CHUNK = 2;
+    for (let start = 1; start <= renderedPages; start += PAGES_PER_CHUNK) {
+      const end = Math.min(renderedPages, start + PAGES_PER_CHUNK - 1);
+      const chunkFigures = figures
+        .map((f, gIdx) => ({ f, gIdx }))
+        .filter(({ f }) => f.pageNumber >= start && f.pageNumber <= end);
+      const figOffset = chunkFigures.length > 0 ? chunkFigures[0].gIdx : 0;
+      const chunkNote =
+        renderedPages > PAGES_PER_CHUNK
+          ? `SCOPE: This request covers ONLY PDF pages ${start}–${end} of ${renderedPages}. Convert EVERYTHING on these pages and nothing from other pages. ${start > 1 ? 'Do not repeat the worksheet title/theory from earlier pages; start directly with the content of this page.' : ''} Use the GLOBAL figureIndex numbers listed.`
+          : '';
+      const chunkParts: unknown[] = [];
+      chunkParts.push({
+        text: buildWorksheetAiSystemPrompt(
+          locale,
+          extractedLinks,
+          chunkFigures.map((c) => c.f),
+          'pdf',
+          chunkNote,
+          figOffset
+        ),
+      });
+      for (let pNum = start; pNum <= end; pNum++) {
+        chunkParts.push({ text: `--- PDF PAGE ${pNum} ---` });
+        chunkParts.push({
+          inlineData: { mimeType: 'image/jpeg', data: analyzed.pageImagesBase64[pNum - 1] },
+        });
+        let layer = (analyzed.pageTextLayers[pNum - 1] || '').slice(0, 9000);
+        const pageGrids = tableGrids.filter((g) => g.pageNumber === pNum);
+        if (pageGrids.length > 0) {
+          layer += `\n\nDETECTED TABLE GRIDS ON PAGE ${pNum} (exact, from PDF border lines):\n${pageGrids
+            .map(
+              (g, i) =>
+                `- Table ${i + 1} at ~${g.yPct}% from top, ~${g.xPct}% from left: ${g.cols} columns, 1 header row + ${g.dataRows} rows below it (including given reference rows and footer rows)`
+            )
+            .join('\n')}`;
+        }
+        if (layer.trim()) {
+          chunkParts.push({ text: `--- TEXT LAYER PAGE ${pNum} ---\n${layer}` });
+        }
       }
+      for (const { f, gIdx } of chunkFigures) {
+        if (!f.aiThumbB64) continue;
+        chunkParts.push({ text: `--- FIGURE CANDIDATE ${gIdx} ---` });
+        chunkParts.push({ inlineData: { mimeType: 'image/jpeg', data: f.aiThumbB64 } });
+      }
+      callPlans.push(chunkParts);
     }
   }
 
-  figures.forEach((f, idx) => {
-    if (!f.aiThumbB64) return;
-    parts.push({ text: `--- FIGURE CANDIDATE ${idx} ---` });
-    parts.push({ inlineData: { mimeType: 'image/jpeg', data: f.aiThumbB64 } });
-  });
-
-  const { text: rawJsonText, model: usedModel } = await invokeGeminiJsonCascade(parts);
-  warnings.push(`✨ Μοντέλο AI: ${usedModel}`);
-  const parsed: any = parseAiJsonResponse(rawJsonText);
-  const aiItems: any[] = Array.isArray(parsed)
-    ? parsed
-    : Array.isArray(parsed?.items)
-    ? parsed.items
-    : Array.isArray(parsed?.blocks)
-    ? parsed.blocks
-    : Array.isArray(parsed?.elements)
-    ? parsed.elements
-    : [];
+  const opId = beginLogicalGeminiOperation('worksheet_import');
+  const chunkResults = await Promise.all(
+    callPlans.map(
+      (plan, i) =>
+        // Stagger parallel chunks slightly so the shared operationId is charged only once server-side
+        new Promise<{ text: string; model: string }>((resolve, reject) => {
+          window.setTimeout(() => {
+            invokeGeminiJsonCascade(plan, opId).then(resolve, reject);
+          }, i * 350);
+        })
+    )
+  );
+  const usedModels = Array.from(new Set(chunkResults.map((r) => r.model)));
+  warnings.push(
+    `✨ Μοντέλο AI: ${usedModels.join(', ')}${callPlans.length > 1 ? ` (${callPlans.length} τμήματα σελίδων)` : ''}`
+  );
+  let parsed: any = null;
+  const aiItems: any[] = [];
+  for (const r of chunkResults) {
+    const p: any = parseAiJsonResponse(r.text);
+    if (!parsed && p && !Array.isArray(p) && p.title) parsed = p;
+    const items: any[] = Array.isArray(p)
+      ? p
+      : Array.isArray(p?.items)
+      ? p.items
+      : Array.isArray(p?.blocks)
+      ? p.blocks
+      : Array.isArray(p?.elements)
+      ? p.elements
+      : [];
+    aiItems.push(...items);
+  }
 
   const drafts: WorksheetDraftItem[] = [];
   let lastTableDraftId: string | undefined;
   const seenEmbedUrls = new Set<string>();
   const usedFigureIndices = new Set<number>();
+  const draftIdToAiPage = new Map<string, number>();
 
   for (let idx = 0; idx < aiItems.length; idx++) {
     const raw = aiItems[idx];
@@ -826,6 +1017,8 @@ export async function convertWorksheetWithGeminiAi(
     const kind: DraftItemKind = VALID_KINDS.has(raw.kind) ? raw.kind : 'text';
     const id = makeAiDraftId(kind, idx);
     const included = raw.included !== false;
+    const aiPageNum = Math.round(Number(raw.pageNumber));
+    if (Number.isFinite(aiPageNum) && aiPageNum >= 1) draftIdToAiPage.set(id, aiPageNum);
 
     if (kind === 'image') {
       const fIdx = Number.isFinite(Number(raw.figureIndex)) ? Math.round(Number(raw.figureIndex)) : -1;
@@ -993,6 +1186,51 @@ export async function convertWorksheetWithGeminiAi(
       title: String(raw.title || ''),
       bodyText: String(raw.bodyText || raw.title || ''),
     });
+  }
+
+  // Repair AI tables with the deterministic PDF grid shapes (never lose columns or blank student rows)
+  if (tableGrids.length > 0) {
+    const aiTables = drafts.filter((d) => d.kind === 'data-table');
+    const allHavePage = aiTables.every((t) => draftIdToAiPage.has(t.id));
+    const pairs: Array<{ t: WorksheetDraftItem; g: TableGridHint }> = [];
+    if (allHavePage) {
+      const pages = Array.from(new Set(tableGrids.map((g) => g.pageNumber)));
+      for (const p of pages) {
+        const pg = tableGrids.filter((g) => g.pageNumber === p);
+        const pt = aiTables.filter((t) => draftIdToAiPage.get(t.id) === p);
+        for (let i = 0; i < Math.min(pg.length, pt.length); i++) pairs.push({ t: pt[i], g: pg[i] });
+      }
+    } else if (aiTables.length === tableGrids.length) {
+      aiTables.forEach((t, i) => pairs.push({ t, g: tableGrids[i] }));
+    }
+    const isBlankCell = (v: string) => !v || /^[-–—_.\s]*$/.test(v);
+    for (const { t, g } of pairs) {
+      const cols = [...(t.tableColumns || [])];
+      let rows = (t.tableRows || []).map((r) => [...r]);
+      let locked = [...(t.tableLockedCols || [])];
+      // Drop trailing phantom columns (e.g. an adjacent "Σχέδιο κυκλώματος" box) only when they are empty
+      while (cols.length > g.cols && rows.every((r) => isBlankCell(r[cols.length - 1] || ''))) {
+        cols.pop();
+        locked = locked.slice(0, cols.length);
+        rows = rows.map((r) => r.slice(0, cols.length));
+      }
+      while (cols.length < g.cols) {
+        cols.push(`Στήλη ${cols.length + 1}`);
+        locked.push(false);
+        rows = rows.map((r) => [...r, '']);
+      }
+      while (rows.length < g.dataRows) {
+        rows.push(cols.map(() => ''));
+      }
+      t.tableColumns = cols;
+      t.tableRows = rows.map((r) => cols.map((_, c) => r[c] ?? ''));
+      t.tableLockedCols = cols.map((_, c) => Boolean(locked[c]));
+    }
+  }
+  // Carry the AI page number so figures/tables stay on their source page in the preview
+  for (const d of drafts) {
+    const p = draftIdToAiPage.get(d.id);
+    if (p && d.kind !== 'image') d.pageIndex = p - 1;
   }
 
   // Word pictures are always real content: keep any the model forgot (appended, editable in preview)

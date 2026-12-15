@@ -33,6 +33,8 @@ let cachedServerPlansMap: { expiresAt: number; map: Map<string, ServerPlanLimits
 let cachedServerSecurityCfg: { expiresAt: number; enforceAppCheck: boolean } | null = null;
 const perUidMinuteWindow = new Map<string, { windowStartMs: number; count: number }>();
 const chargedOperationKeys = new Map<string, number>();
+/** Parallel chunks of one worksheet import share an operationId: only the first in-flight request charges */
+const inFlightChargeOps = new Map<string, number>();
 
 async function resolveServerPlansMap(): Promise<Map<string, ServerPlanLimits>> {
   if (cachedServerPlansMap && Date.now() < cachedServerPlansMap.expiresAt) {
@@ -368,6 +370,20 @@ export const geminiGenerateProxy = onCall(
     });
     const currentUsage = normalizeServerAiUsage(profileData);
     const alreadyChargedForOperation = isOperationAlreadyCharged(uid, operationId);
+    let skipChargeSiblingInFlight = false;
+    if (feature === 'worksheet_import' && operationId && !alreadyChargedForOperation) {
+      const inflightKey = `${uid}::${operationId}`;
+      const nowMs = Date.now();
+      const exp = inFlightChargeOps.get(inflightKey);
+      if (exp && exp > nowMs) {
+        skipChargeSiblingInFlight = true;
+      } else {
+        inFlightChargeOps.set(inflightKey, nowMs + 4 * 60 * 1000);
+      }
+      if (inFlightChargeOps.size > 1000) {
+        for (const [k, e] of inFlightChargeOps.entries()) if (e <= nowMs) inFlightChargeOps.delete(k);
+      }
+    }
 
     const quotaDecision = evaluateServerPlanAndAiQuota({
       plan: effectivePlan,
@@ -466,7 +482,7 @@ export const geminiGenerateProxy = onCall(
 
         // Charge 1 quota unit atomically ONLY on 200 OK (and at most once per logical `operationId`!)
         let latestUsage = currentUsage;
-        if (!alreadyChargedForOperation) {
+        if (!alreadyChargedForOperation && !skipChargeSiblingInFlight) {
           try {
             latestUsage = await commitServerAiQuotaUsage(
               uid,
@@ -514,6 +530,10 @@ export const geminiGenerateProxy = onCall(
         : lastStatus || 502;
 
     void recordServerFunctionMetric({ geminiProxyErrors: 1 });
+    if (feature === 'worksheet_import' && operationId && !skipChargeSiblingInFlight) {
+      // Release the in-flight marker so the next model in the client cascade can charge normally
+      inFlightChargeOps.delete(`${uid}::${operationId}`);
+    }
     return {
       status: effectiveStatus,
       ok: false,
