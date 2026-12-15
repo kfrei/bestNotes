@@ -38,19 +38,69 @@ interface ExtractedPdfFigure {
   xPct: number;
 }
 
-function mulMat6(a: number[], b: number[]): number[] {
-  return [
-    a[0] * b[0] + a[2] * b[1],
-    a[1] * b[0] + a[3] * b[1],
-    a[0] * b[2] + a[2] * b[3],
-    a[1] * b[2] + a[3] * b[3],
-    a[0] * b[4] + a[2] * b[5] + a[4],
-    a[1] * b[4] + a[3] * b[5] + a[5],
-  ];
-}
-
-function applyMat6(m: number[], x: number, y: number): [number, number] {
-  return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+function pdfImageObjToDataUrl(imgObj: any): { dataUrl: string; width: number; height: number } | null {
+  if (!imgObj) return null;
+  try {
+    // Modern pdfjs-dist v4+ exposes an ImageBitmap directly on `imgObj.bitmap`
+    if (imgObj.bitmap && imgObj.bitmap.width > 0 && imgObj.bitmap.height > 0) {
+      const w = imgObj.bitmap.width;
+      const h = imgObj.bitmap.height;
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d');
+      if (!ctx) return null;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(imgObj.bitmap, 0, 0);
+      const dataUrl = c.toDataURL('image/png');
+      c.width = 1;
+      c.height = 1;
+      return { dataUrl, width: w, height: h };
+    }
+    // Fallback: raw Uint8ClampedArray / Uint8Array pixel buffer (`data`, `width`, `height`, `kind`)
+    if (imgObj.data && imgObj.width > 0 && imgObj.height > 0) {
+      const w = imgObj.width;
+      const h = imgObj.height;
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d');
+      if (!ctx) return null;
+      const imageData = ctx.createImageData(w, h);
+      const src: Uint8Array | Uint8ClampedArray = imgObj.data;
+      const dst = imageData.data;
+      const pxCount = w * h;
+      if (src.length === pxCount * 4) {
+        dst.set(src);
+      } else if (src.length === pxCount * 3) {
+        for (let p = 0, si = 0, di = 0; p < pxCount; p++, si += 3, di += 4) {
+          dst[di] = src[si];
+          dst[di + 1] = src[si + 1];
+          dst[di + 2] = src[si + 2];
+          dst[di + 3] = 255;
+        }
+      } else if (src.length === pxCount) {
+        for (let p = 0, di = 0; p < pxCount; p++, di += 4) {
+          const v = src[p];
+          dst[di] = v;
+          dst[di + 1] = v;
+          dst[di + 2] = v;
+          dst[di + 3] = 255;
+        }
+      } else {
+        return null;
+      }
+      ctx.putImageData(imageData, 0, 0);
+      const dataUrl = c.toDataURL('image/png');
+      c.width = 1;
+      c.height = 1;
+      return { dataUrl, width: w, height: h };
+    }
+  } catch {
+    return null;
+  }
+  return null;
 }
 
 async function renderPdfPagesForAiVision(file: File): Promise<{
@@ -101,71 +151,49 @@ async function renderPdfPagesForAiVision(file: File): Promise<{
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     await page.render({ canvasContext: ctx, viewport }).promise;
 
-    // Extract pixel-perfect embedded raster figures (`paintImageXObject`) directly via pdfjs CTM transform stack!
+    // Extract clean raw embedded raster figures directly from `page.objs` (0 overlapping page text!)
     try {
       const opList = await page.getOperatorList();
-      const vpMat = viewport.transform; // PDF user space -> canvas pixel space
-      let ctm = [1, 0, 0, 1, 0, 0];
-      const stack: number[][] = [];
-      const seenBoxes: Array<{ x: number; y: number; w: number; h: number }> = [];
+      const seenObjNames = new Set<string>();
 
       for (let k = 0; k < opList.fnArray.length; k++) {
         const fn = opList.fnArray[k];
         const args = opList.argsArray[k];
-        if (fn === OPS.save) {
-          stack.push([...ctm]);
-        } else if (fn === OPS.restore) {
-          ctm = stack.pop() || [1, 0, 0, 1, 0, 0];
-        } else if (fn === OPS.transform && Array.isArray(args) && args.length >= 6) {
-          ctm = mulMat6(ctm, args as number[]);
-        } else if (
-          fn === OPS.paintImageXObject ||
-          fn === OPS.paintInlineImageXObject ||
-          fn === OPS.paintImageXObjectRepeat
+        if (
+          (fn === OPS.paintImageXObject || fn === OPS.paintImageXObjectRepeat) &&
+          Array.isArray(args) &&
+          typeof args[0] === 'string'
         ) {
-          const fullMat = mulMat6(vpMat, ctm);
-          const corners = [
-            applyMat6(fullMat, 0, 0),
-            applyMat6(fullMat, 1, 0),
-            applyMat6(fullMat, 0, 1),
-            applyMat6(fullMat, 1, 1),
-          ];
-          const xs = corners.map((c) => c[0]);
-          const ys = corners.map((c) => c[1]);
-          const minX = Math.max(0, Math.floor(Math.min(...xs)));
-          const minY = Math.max(0, Math.floor(Math.min(...ys)));
-          const maxX = Math.min(canvas.width, Math.ceil(Math.max(...xs)));
-          const maxY = Math.min(canvas.height, Math.ceil(Math.max(...ys)));
-          const w = maxX - minX;
-          const h = maxY - minY;
-          // Keep genuine diagrams/figures (ignore tiny icons/bullets and full-page scans/blank grids > 80% area)
-          const areaRatio = (w * h) / Math.max(1, canvas.width * canvas.height);
-          if (w >= 72 && h >= 58 && areaRatio <= 0.55) {
-            const isDup = seenBoxes.some(
-              (b) => Math.abs(b.x - minX) < 12 && Math.abs(b.y - minY) < 12 && Math.abs(b.w - w) < 16
-            );
-            if (!isDup) {
-              seenBoxes.push({ x: minX, y: minY, w, h });
-              const cropCanvas = document.createElement('canvas');
-              cropCanvas.width = w;
-              cropCanvas.height = h;
-              const cropCtx = cropCanvas.getContext('2d', { alpha: false });
-              if (cropCtx) {
-                cropCtx.fillStyle = '#ffffff';
-                cropCtx.fillRect(0, 0, w, h);
-                cropCtx.drawImage(canvas, minX, minY, w, h, 0, 0, w, h);
-                extractedFigures.push({
-                  pageNumber: pNum,
-                  dataUrl: cropCanvas.toDataURL('image/jpeg', 0.92),
-                  width: w,
-                  height: h,
-                  yPct: Math.round((minY / Math.max(1, canvas.height)) * 100),
-                  xPct: Math.round((minX / Math.max(1, canvas.width)) * 100),
-                });
-                cropCanvas.width = 1;
-                cropCanvas.height = 1;
-              }
-            }
+          const objName = args[0];
+          if (seenObjNames.has(objName)) continue;
+          seenObjNames.add(objName);
+
+          let rawObj: any = null;
+          try {
+            rawObj = page.objs.has(objName)
+              ? page.objs.get(objName)
+              : page.commonObjs.has(objName)
+              ? page.commonObjs.get(objName)
+              : null;
+          } catch {
+            rawObj = null;
+          }
+          const extracted = pdfImageObjToDataUrl(rawObj);
+          if (
+            extracted &&
+            extracted.width >= 72 &&
+            extracted.height >= 58 &&
+            extracted.width <= 1600 &&
+            extracted.height <= 1600
+          ) {
+            extractedFigures.push({
+              pageNumber: pNum,
+              dataUrl: extracted.dataUrl,
+              width: extracted.width,
+              height: extracted.height,
+              yPct: 50,
+              xPct: 50,
+            });
           }
         }
       }
@@ -254,7 +282,7 @@ STRICT RULES:
    - Multiple choice questions -> "multiple-choice" with accurate "correctOptionIdx" (double-check physics! E.g. on an I vs V graph with I on the vertical axis, slope = I/V = 1/R, so the steeper line has SMALLER resistance R!).
    - Formula or sentence blanks ("k = ..... N/m", "F = ..... · ΔL") -> "cloze-drag" with "[exact answer]" in square brackets.
    - Open-ended observation, comparison, or conclusion questions with lined answer spaces ("Ποια άλλα ελαστικά σώματα...", "Τι παρατηρείς...", "Ποιο ελατήριο είναι πιο σκληρό;", "Συμπεράσματα") -> "open-response" (keep the exact question text in "bodyText").
-6. VISUAL FIGURES & DIAGRAMS IN PDF PAGES ("kind": "image"): ONLY emit an "image" item if it corresponds to one of the listed "figureIndex" values above (e.g. a circuit diagram, apparatus drawing, or a question's I–V graph — skip empty millimeter grids already converted to "graph"). Place it right before the question/instruction that references it, using ONLY "figureIndex": <number>. Never invent bounding boxes!
+6. VISUAL FIGURES & DIAGRAMS IN PDF PAGES ("kind": "image"): ONLY emit an "image" item if it corresponds to one of the listed "figureIndex" values above AND matches the EXACT SAME PDF pageNumber! NEVER place a figure from PDF page 4 inside items from PDF page 1! Place each figure right before the question/instruction on that SAME PDF page that references it, using ONLY "figureIndex": <number>. Never invent bounding boxes!
 7. For EVERY table: extract ALL columns (including trailing empty columns meant for students!), merge multi-line column headers cleanly into concise single-line headers, set "tableLockedCols" to true for given/reference columns and false for student-fill columns. Compute and fill the accurate physics/math expected answers in "tableRows" for the student columns so they serve as the hidden auto-grade key!
 8. For any graph/plot activity following a table: emit a "graph" item with "linkToPreviousTable": true, set "graphXColIdx" and "graphYColIdx" to the EXACT 0-based column indices of the preceding table to plot, and set "graphXMax" / "graphYMax" to clean rounded limits fitting those columns.
 9. Emit clean "section-header" items matching the worksheet's real headings (e.g. title, theory, Part A, Part B, Conclusions) and keep key theory/definitions/formulas intact in readable "text" blocks (concise, not truncated).
