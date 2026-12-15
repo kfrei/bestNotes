@@ -117,6 +117,11 @@ export function createClonePageFast(fnCtx: createClonePageFastCtx) {
     activeSpringSimId: p.activeSpringSimId,
     activeForceSimId: p.activeForceSimId,
     activeAtomSimId: p.activeAtomSimId,
+    worksheetBlocks: p.worksheetBlocks
+      ? p.worksheetBlocks.map((wb) =>
+          typeof structuredClone === 'function' ? structuredClone(wb) : JSON.parse(JSON.stringify(wb))
+        )
+      : undefined,
   });
 
   return clonePageFast;
@@ -185,6 +190,7 @@ export function createIsSamePageStateForUndo(fnCtx: createIsSamePageStateForUndo
       (a.circuitSims?.length || 0) !== (b.circuitSims?.length || 0) ||
       (a.atomSims?.length || 0) !== (b.atomSims?.length || 0) ||
       (a.heatSims?.length || 0) !== (b.heatSims?.length || 0) ||
+      (a.worksheetBlocks?.length || 0) !== (b.worksheetBlocks?.length || 0) ||
       a.activeHeatSimId !== b.activeHeatSimId ||
       a.activeCircuitSimId !== b.activeCircuitSimId ||
       a.activeSpringSimId !== b.activeSpringSimId ||
@@ -206,6 +212,7 @@ export function createIsSamePageStateForUndo(fnCtx: createIsSamePageStateForUndo
     if (!eqVal(a.circuitSims || [], b.circuitSims || [])) return false;
     if (!eqVal(a.atomSims || [], b.atomSims || [])) return false;
     if (!eqVal(a.heatSims || [], b.heatSims || [])) return false;
+    if (!eqVal(a.worksheetBlocks || [], b.worksheetBlocks || [])) return false;
 
     return true;
   };
