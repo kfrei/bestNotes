@@ -27,60 +27,35 @@ function makeAiDraftId(kind: string, idx: number): string {
   return `ai-${kind}-${idx}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-async function cropPdfPageRegionToDataUrl(
-  pageDataUrl: string,
-  bbox: [number, number, number, number]
-): Promise<{ dataUrl: string; width: number; height: number } | null> {
-  const [rawYmin, rawXmin, rawYmax, rawXmax] = bbox.map((v) => Number(v));
-  if (
-    !Number.isFinite(rawYmin) ||
-    !Number.isFinite(rawXmin) ||
-    !Number.isFinite(rawYmax) ||
-    !Number.isFinite(rawXmax)
-  ) {
-    return null;
-  }
-  const ymin = Math.max(0, Math.min(990, rawYmin - 12));
-  const xmin = Math.max(0, Math.min(990, rawXmin - 12));
-  const ymax = Math.max(ymin + 30, Math.min(1000, rawYmax + 12));
-  const xmax = Math.max(xmin + 30, Math.min(1000, rawXmax + 12));
-  if (ymax - ymin < 30 || xmax - xmin < 30) return null;
+interface ExtractedPdfFigure {
+  pageNumber: number;
+  dataUrl: string;
+  width: number;
+  height: number;
+  /** Approximate vertical position on page (0..100%) to help AI place it accurately */
+  yPct: number;
+  /** Approximate horizontal position on page (0..100%) */
+  xPct: number;
+}
 
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => {
-      try {
-        const sx = Math.round((xmin / 1000) * img.naturalWidth);
-        const sy = Math.round((ymin / 1000) * img.naturalHeight);
-        const sw = Math.max(24, Math.round(((xmax - xmin) / 1000) * img.naturalWidth));
-        const sh = Math.max(24, Math.round(((ymax - ymin) / 1000) * img.naturalHeight));
-        const canvas = document.createElement('canvas');
-        canvas.width = sw;
-        canvas.height = sh;
-        const ctx = canvas.getContext('2d', { alpha: false });
-        if (!ctx) {
-          resolve(null);
-          return;
-        }
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, sw, sh);
-        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
-        const croppedUrl = canvas.toDataURL('image/jpeg', 0.9);
-        canvas.width = 1;
-        canvas.height = 1;
-        resolve({ dataUrl: croppedUrl, width: sw, height: sh });
-      } catch {
-        resolve(null);
-      }
-    };
-    img.onerror = () => resolve(null);
-    img.src = pageDataUrl;
-  });
+function mulMat6(a: number[], b: number[]): number[] {
+  return [
+    a[0] * b[0] + a[2] * b[1],
+    a[1] * b[0] + a[3] * b[1],
+    a[0] * b[2] + a[2] * b[3],
+    a[1] * b[2] + a[3] * b[3],
+    a[0] * b[4] + a[2] * b[5] + a[4],
+    a[1] * b[4] + a[3] * b[5] + a[5],
+  ];
+}
+
+function applyMat6(m: number[], x: number, y: number): [number, number] {
+  return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
 }
 
 async function renderPdfPagesForAiVision(file: File): Promise<{
   pageImagesBase64: string[];
-  pageDataUrls: string[];
+  extractedFigures: ExtractedPdfFigure[];
   pageCount: number;
   extractedLinks: string[];
 }> {
@@ -97,8 +72,9 @@ async function renderPdfPagesForAiVision(file: File): Promise<{
   const totalPages = pdfDoc.numPages;
   const pagesToRender = Math.min(totalPages, MAX_AI_PDF_PAGES);
   const pageImagesBase64: string[] = [];
-  const pageDataUrls: string[] = [];
+  const extractedFigures: ExtractedPdfFigure[] = [];
   const linkSet = new Set<string>();
+  const OPS = pdfjsLib.OPS;
 
   for (let pNum = 1; pNum <= pagesToRender; pNum++) {
     const page = await pdfDoc.getPage(pNum);
@@ -124,11 +100,83 @@ async function renderPdfPagesForAiVision(file: File): Promise<{
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     await page.render({ canvasContext: ctx, viewport }).promise;
+
+    // Extract pixel-perfect embedded raster figures (`paintImageXObject`) directly via pdfjs CTM transform stack!
+    try {
+      const opList = await page.getOperatorList();
+      const vpMat = viewport.transform; // PDF user space -> canvas pixel space
+      let ctm = [1, 0, 0, 1, 0, 0];
+      const stack: number[][] = [];
+      const seenBoxes: Array<{ x: number; y: number; w: number; h: number }> = [];
+
+      for (let k = 0; k < opList.fnArray.length; k++) {
+        const fn = opList.fnArray[k];
+        const args = opList.argsArray[k];
+        if (fn === OPS.save) {
+          stack.push([...ctm]);
+        } else if (fn === OPS.restore) {
+          ctm = stack.pop() || [1, 0, 0, 1, 0, 0];
+        } else if (fn === OPS.transform && Array.isArray(args) && args.length >= 6) {
+          ctm = mulMat6(ctm, args as number[]);
+        } else if (
+          fn === OPS.paintImageXObject ||
+          fn === OPS.paintInlineImageXObject ||
+          fn === OPS.paintImageXObjectRepeat
+        ) {
+          const fullMat = mulMat6(vpMat, ctm);
+          const corners = [
+            applyMat6(fullMat, 0, 0),
+            applyMat6(fullMat, 1, 0),
+            applyMat6(fullMat, 0, 1),
+            applyMat6(fullMat, 1, 1),
+          ];
+          const xs = corners.map((c) => c[0]);
+          const ys = corners.map((c) => c[1]);
+          const minX = Math.max(0, Math.floor(Math.min(...xs)));
+          const minY = Math.max(0, Math.floor(Math.min(...ys)));
+          const maxX = Math.min(canvas.width, Math.ceil(Math.max(...xs)));
+          const maxY = Math.min(canvas.height, Math.ceil(Math.max(...ys)));
+          const w = maxX - minX;
+          const h = maxY - minY;
+          // Keep genuine diagrams/figures (ignore tiny icons/bullets and full-page scans/blank grids > 80% area)
+          const areaRatio = (w * h) / Math.max(1, canvas.width * canvas.height);
+          if (w >= 72 && h >= 58 && areaRatio <= 0.55) {
+            const isDup = seenBoxes.some(
+              (b) => Math.abs(b.x - minX) < 12 && Math.abs(b.y - minY) < 12 && Math.abs(b.w - w) < 16
+            );
+            if (!isDup) {
+              seenBoxes.push({ x: minX, y: minY, w, h });
+              const cropCanvas = document.createElement('canvas');
+              cropCanvas.width = w;
+              cropCanvas.height = h;
+              const cropCtx = cropCanvas.getContext('2d', { alpha: false });
+              if (cropCtx) {
+                cropCtx.fillStyle = '#ffffff';
+                cropCtx.fillRect(0, 0, w, h);
+                cropCtx.drawImage(canvas, minX, minY, w, h, 0, 0, w, h);
+                extractedFigures.push({
+                  pageNumber: pNum,
+                  dataUrl: cropCanvas.toDataURL('image/jpeg', 0.92),
+                  width: w,
+                  height: h,
+                  yPct: Math.round((minY / Math.max(1, canvas.height)) * 100),
+                  xPct: Math.round((minX / Math.max(1, canvas.width)) * 100),
+                });
+                cropCanvas.width = 1;
+                cropCanvas.height = 1;
+              }
+            }
+          }
+        }
+      }
+    } catch {
+      // ignore operator-list extraction errors on exotic PDFs
+    }
+
     const dataUrl = canvas.toDataURL('image/jpeg', pagesToRender >= 4 ? 0.72 : 0.8);
     const b64 = dataUrl.split(',')[1] || '';
     if (b64) {
       pageImagesBase64.push(b64);
-      pageDataUrls.push(dataUrl);
     }
     canvas.width = 1;
     canvas.height = 1;
@@ -141,16 +189,29 @@ async function renderPdfPagesForAiVision(file: File): Promise<{
 
   return {
     pageImagesBase64,
-    pageDataUrls,
+    extractedFigures,
     pageCount: totalPages,
     extractedLinks: Array.from(linkSet),
   };
 }
 
-function buildWorksheetAiSystemPrompt(locale: 'el' | 'en', extractedLinks: string[]): string {
+function buildWorksheetAiSystemPrompt(
+  locale: 'el' | 'en',
+  extractedLinks: string[],
+  extractedFigures: ExtractedPdfFigure[] = []
+): string {
   const linksHint =
     extractedLinks.length > 0
       ? `\nExact clickable URLs found in the document:\n${extractedLinks.map((u) => `- ${u}`).join('\n')}\n`
+      : '';
+  const figuresHint =
+    extractedFigures.length > 0
+      ? `\nExact pixel-perfect embedded figures already extracted from the PDF (reference by "figureIndex"):\n${extractedFigures
+          .map(
+            (f, idx) =>
+              `- figureIndex ${idx}: PDF page ${f.pageNumber}, position ~(${f.xPct}% from left, ${f.yPct}% from top), size ${f.width}x${f.height}px`
+          )
+          .join('\n')}\n`
       : '';
 
   return `You are an expert Greek/English Physics, Science & STEM teacher converting an existing school worksheet into structured ExplainBoards interactive worksheet blocks.
@@ -164,8 +225,7 @@ Analyze the provided worksheet carefully and return ONLY a valid JSON object mat
       "title": "Short clean label",
       "bodyText": "Full clean prompt, instructions, or statement (merge wrapped lines into natural sentences!)",
       "embedUrl": "Full https:// URL (ONLY when kind === 'embed', e.g. PhET, YouTube, GeoGebra)",
-      "pageNumber": 1,
-      "bbox": [120, 560, 420, 930],
+      "figureIndex": 0,
       "options": ["Option A", "Option B", "Option C"],
       "correctOptionIdx": 0,
       "correctBoolean": true,
@@ -194,11 +254,11 @@ STRICT RULES:
    - Multiple choice questions -> "multiple-choice" with accurate "correctOptionIdx" (double-check physics! E.g. on an I vs V graph with I on the vertical axis, slope = I/V = 1/R, so the steeper line has SMALLER resistance R!).
    - Formula or sentence blanks ("k = ..... N/m", "F = ..... · ΔL") -> "cloze-drag" with "[exact answer]" in square brackets.
    - Open-ended observation, comparison, or conclusion questions with lined answer spaces ("Ποια άλλα ελαστικά σώματα...", "Τι παρατηρείς...", "Ποιο ελατήριο είναι πιο σκληρό;", "Συμπεράσματα") -> "open-response" (keep the exact question text in "bodyText").
-6. VISUAL FIGURES & DIAGRAMS IN PDF PAGES ("kind": "image"): Whenever a PDF page contains an essential physics illustration, circuit schematic, lab apparatus drawing, or a graph referenced by a question (such as a circuit diagram or a graph with lines (1) and (2)), emit an "image" item right before the question/instruction that references it, with "pageNumber" (1-based) and tightly fitted normalized "bbox": [ymin, xmin, ymax, xmax] in 0..1000 coordinates! Do NOT emit "image" for empty blank millimeter grids that you already convert into an interactive "graph" block.
+6. VISUAL FIGURES & DIAGRAMS IN PDF PAGES ("kind": "image"): ONLY emit an "image" item if it corresponds to one of the listed "figureIndex" values above (e.g. a circuit diagram, apparatus drawing, or a question's I–V graph — skip empty millimeter grids already converted to "graph"). Place it right before the question/instruction that references it, using ONLY "figureIndex": <number>. Never invent bounding boxes!
 7. For EVERY table: extract ALL columns (including trailing empty columns meant for students!), merge multi-line column headers cleanly into concise single-line headers, set "tableLockedCols" to true for given/reference columns and false for student-fill columns. Compute and fill the accurate physics/math expected answers in "tableRows" for the student columns so they serve as the hidden auto-grade key!
 8. For any graph/plot activity following a table: emit a "graph" item with "linkToPreviousTable": true, set "graphXColIdx" and "graphYColIdx" to the EXACT 0-based column indices of the preceding table to plot, and set "graphXMax" / "graphYMax" to clean rounded limits fitting those columns.
 9. Emit clean "section-header" items matching the worksheet's real headings (e.g. title, theory, Part A, Part B, Conclusions) and keep key theory/definitions/formulas intact in readable "text" blocks (concise, not truncated).
-10. Return ONLY raw JSON — no markdown fences, no commentary.${linksHint}`;
+10. Return ONLY raw JSON — no markdown fences, no commentary.${linksHint}${figuresHint}`;
 }
 
 function buildAiWorksheetGenerationConfig(model: string): Record<string, unknown> {
@@ -308,7 +368,7 @@ export async function convertWorksheetWithGeminiAi(
   const parts: unknown[] = [];
   let pageCount = 1;
   let extractedLinks: string[] = [];
-  let pdfPageDataUrls: string[] = [];
+  let extractedPdfFigures: ExtractedPdfFigure[] = [];
   const docxEmbeddedImages: Array<{ dataUrl: string; width?: number; height?: number; pageIndex: number }> = [];
   const warnings: string[] = [];
 
@@ -342,13 +402,13 @@ export async function convertWorksheetWithGeminiAi(
     const rendered = await renderPdfPagesForAiVision(file);
     pageCount = rendered.pageCount;
     extractedLinks = rendered.extractedLinks;
-    pdfPageDataUrls = rendered.pageDataUrls;
+    extractedPdfFigures = rendered.extractedFigures;
     if (pageCount > MAX_AI_PDF_PAGES) {
       warnings.push(
         `Με το AI αναλύθηκαν οι πρώτες ${MAX_AI_PDF_PAGES} από ${pageCount} σελίδες για ταχύτητα.`
       );
     }
-    parts.push({ text: buildWorksheetAiSystemPrompt(locale, extractedLinks) });
+    parts.push({ text: buildWorksheetAiSystemPrompt(locale, extractedLinks, extractedPdfFigures) });
     for (let pIdx = 0; pIdx < rendered.pageImagesBase64.length; pIdx++) {
       parts.push({ text: `--- PDF PAGE ${pIdx + 1} ---` });
       parts.push({
@@ -375,6 +435,7 @@ export async function convertWorksheetWithGeminiAi(
   const drafts: WorksheetDraftItem[] = [];
   let lastTableDraftId: string | undefined;
   const seenEmbedUrls = new Set<string>();
+  const usedFigureIndices = new Set<number>();
 
   for (let idx = 0; idx < aiItems.length; idx++) {
     const raw = aiItems[idx];
@@ -384,26 +445,21 @@ export async function convertWorksheetWithGeminiAi(
     const included = raw.included !== false;
 
     if (kind === 'image') {
-      const pNum = Math.max(1, Math.min(pdfPageDataUrls.length, Math.round(Number(raw.pageNumber) || 1)));
-      const pageUrl = pdfPageDataUrls[pNum - 1];
-      if (pageUrl && Array.isArray(raw.bbox) && raw.bbox.length === 4) {
-        const cropped = await cropPdfPageRegionToDataUrl(
-          pageUrl,
-          raw.bbox as [number, number, number, number]
-        );
-        if (cropped) {
-          drafts.push({
-            id,
-            kind: 'image',
-            pageIndex: pNum - 1,
-            included,
-            title: String(raw.title || 'Σχήμα / Διάγραμμα'),
-            bodyText: '',
-            imageDataUrl: cropped.dataUrl,
-            imageWidth: cropped.width,
-            imageHeight: cropped.height,
-          });
-        }
+      const fIdx = typeof raw.figureIndex === 'number' ? Math.round(raw.figureIndex) : -1;
+      const fig = fIdx >= 0 && fIdx < extractedPdfFigures.length ? extractedPdfFigures[fIdx] : null;
+      if (fig && !usedFigureIndices.has(fIdx)) {
+        usedFigureIndices.add(fIdx);
+        drafts.push({
+          id,
+          kind: 'image',
+          pageIndex: fig.pageNumber - 1,
+          included,
+          title: String(raw.title || `Σχήμα (Σελ. ${fig.pageNumber})`),
+          bodyText: '',
+          imageDataUrl: fig.dataUrl,
+          imageWidth: fig.width,
+          imageHeight: fig.height,
+        });
       }
       continue;
     }
