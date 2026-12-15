@@ -2137,9 +2137,9 @@ export function createTryMatchManualArrowheadOnLine(fnCtx: createTryMatchManualA
     // - Snapped straight lines (`isAutoLineOrArrow`) or horizontal shafts (`isHorizontalShaft`, for quick `—` + `>` => `⇒`)
     //   accept compact/slightly-curved hand-drawn V tips naturally.
     // - Non-horizontal freehand strokes stay ultra-strict so Greek handwriting (μ, ρ, π, 1, -, =) NEVER becomes an arrow!
-    const minDiag = useRelaxedChevron ? 7 : 10;
-    const minTotalLen = useRelaxedChevron ? 10 : 14;
-    const minDirect = useRelaxedChevron ? Math.max(5.5, diag * 0.3) : Math.max(8, diag * 0.34);
+    const minDiag = useRelaxedChevron ? 4.5 : 10;
+    const minTotalLen = useRelaxedChevron ? 6.5 : 14;
+    const minDirect = useRelaxedChevron ? Math.max(3.5, diag * 0.25) : Math.max(8, diag * 0.34);
     const maxDirectRatio = useRelaxedChevron ? 0.94 : 0.82;
     if (diag < minDiag || diag > 78 || totalLen < minTotalLen || totalLen > 140) return null;
     // Reject straight lines always; for non-relaxed freehand also reject closed loops (like ρ, ο, 0, α).
@@ -2223,8 +2223,8 @@ export function createTryMatchManualArrowheadOnLine(fnCtx: createTryMatchManualA
       if (distance(apexPt, ep.E) > (useRelaxedChevron ? 40 : 14)) continue;
       if (maxLx < (useRelaxedChevron ? -18 : -5) || maxLx > (useRelaxedChevron ? 38 : 16)) continue;
       if (minLx < -48 || minLx > (useRelaxedChevron ? 16 : -4)) continue;
-      if (maxLx - minLx < (useRelaxedChevron ? 3.5 : 6)) continue;
-      if (perpSpan < (useRelaxedChevron ? 7 : 9) || perpSpan > 58) continue;
+      if (maxLx - minLx < (useRelaxedChevron ? 2.2 : 6)) continue;
+      if (perpSpan < (useRelaxedChevron ? 4.5 : 9) || perpSpan > 58) continue;
       if (Math.abs(apexLy) > (useRelaxedChevron ? 16 : 8)) continue;
 
       const firstLx = lxArr[0];
@@ -2250,19 +2250,19 @@ export function createTryMatchManualArrowheadOnLine(fnCtx: createTryMatchManualA
       const isStrictChevronV =
         isOpenChevronCandidate &&
         (useRelaxedChevron
-          ? leg1Chord >= 4.5 &&
-            leg2Chord >= 4.5 &&
+          ? leg1Chord >= 2.5 &&
+            leg2Chord >= 2.5 &&
             leg1Chord <= 48 &&
             leg2Chord <= 48 &&
-            Math.min(leg1Chord, leg2Chord) >= Math.max(leg1Chord, leg2Chord) * 0.3 &&
-            leg1Chord / Math.max(1, leg1PathLen) >= 0.68 &&
-            leg2Chord / Math.max(1, leg2PathLen) >= 0.68 &&
-            leg1Chord + leg2Chord >= totalLen * 0.7 &&
-            maxLx - firstLx >= Math.max(2, leg1Chord * 0.18) &&
-            maxLx - lastLx >= Math.max(2, leg2Chord * 0.18) &&
-            firstLy * lastLy < 0 &&
-            Math.min(Math.abs(firstLy), Math.abs(lastLy)) >= 2.0 &&
-            Math.abs(firstLy - lastLy) >= 6.5
+            Math.min(leg1Chord, leg2Chord) >= Math.max(leg1Chord, leg2Chord) * 0.22 &&
+            leg1Chord / Math.max(1, leg1PathLen) >= 0.65 &&
+            leg2Chord / Math.max(1, leg2PathLen) >= 0.65 &&
+            leg1Chord + leg2Chord >= totalLen * 0.68 &&
+            maxLx - firstLx >= Math.max(1.2, leg1Chord * 0.14) &&
+            maxLx - lastLx >= Math.max(1.2, leg2Chord * 0.14) &&
+            minLy <= -1.2 &&
+            maxLy >= 1.0 &&
+            Math.abs(firstLy - lastLy) >= 4.2
           : leg1Chord >= 7 &&
             leg2Chord >= 7 &&
             leg1Chord <= 42 &&
@@ -2284,16 +2284,16 @@ export function createTryMatchManualArrowheadOnLine(fnCtx: createTryMatchManualA
         diag <= 64 &&
         minLx >= -28 &&
         minLx <= 14 &&
-        maxLx >= 3 &&
+        maxLx >= 2.5 &&
         maxLx <= 38 &&
-        maxLx - minLx >= 5 &&
-        minLy <= -2.5 &&
-        maxLy >= 2.5 &&
-        perpSpan >= 7 &&
+        maxLx - minLx >= 3.5 &&
+        minLy <= -1.8 &&
+        maxLy >= 1.5 &&
+        perpSpan >= 5 &&
         perpSpan <= 54 &&
         Math.abs(apexLy) <= 13 &&
-        leg1PathLen >= 5 &&
-        leg2PathLen >= 5;
+        leg1PathLen >= 3.5 &&
+        leg2PathLen >= 3.5;
 
       if (!isStrictChevronV && !isClosedTriangleHead) continue;
 
