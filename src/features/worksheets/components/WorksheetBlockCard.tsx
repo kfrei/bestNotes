@@ -1714,7 +1714,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
       {block.kind === 'section-header' && (
         <div className="flex items-center gap-2.5">
           {!isStudentMode ? (
-            <div className="group/ed relative min-w-[150px] max-w-[300px]">
+            <div className="group/ed relative flex-1 min-w-[200px] max-w-[540px]">
               <input
                 type="text"
                 value={block.title}

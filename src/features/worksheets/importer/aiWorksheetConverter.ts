@@ -125,14 +125,19 @@ Analyze the provided worksheet carefully and return ONLY a valid JSON object mat
 }
 
 STRICT RULES:
-1. Preserve the exact pedagogical language of the worksheet (${locale === 'el' ? 'Greek' : 'English'}) and keep all numbers, units, and physics symbols clean (use Δl, ΔL, F, k, m·g, cm, N, kg).
-2. EXCLUDE paper-only admin lines ("Ονοματεπώνυμο: ...", "Ημερομηνία", "Αποθηκεύστε στο φάκελο Έγγραφα") or set "included": false on them.
-3. For every PhET / YouTube / GeoGebra simulation link, emit ONE "embed" item with the exact full URL (never duplicate the same URL).
-4. For EVERY table: extract ALL columns (including trailing empty columns meant for students!), merge multi-line column headers cleanly into each column name, set "tableLockedCols" to true for given/reference columns and false for student-fill columns. If a table has prefilled teacher solution values in the last column, keep the values in "tableRows" (so they serve as the auto-grade key!) and set the last column's "tableLockedCols" to false.
-5. For any graph/plot activity following a table: emit a "graph" item with "linkToPreviousTable": true, set "graphXColIdx" and "graphYColIdx" to the EXACT 0-based column indices of the preceding table to plot, and set "graphXMax" / "graphYMax" to clean rounded limits fitting those columns.
-6. For "multiple-choice", "true-false", and "cloze-drag": ALWAYS solve the physics/science question accurately and fill in the correct "correctOptionIdx", "correctBoolean", or "[correct answer]" brackets in "clozeTemplate"!
-7. Merge consecutive formula/fill-in-the-blank lines that belong to the same sub-step into a single clean "cloze-drag" item instead of creating tiny fragmented cards.
-8. Return ONLY raw JSON — no markdown fences, no commentary.${linksHint}`;
+1. Preserve the exact pedagogical language of the worksheet (${locale === 'el' ? 'Greek' : 'English'}) and keep all numbers, units, and physics symbols clean (use Δl, ΔL, F, k, m·g, cm, m, N, N/m, kg).
+2. NEVER omit numbered experimental steps, simulation setup instructions (e.g. which tab to open, which checkboxes to tick, spring constant values like 200 N/m or 500 N/m), or ANY student question from the worksheet! Group consecutive numbered procedure steps for the same part into one clean multi-line "text" block placed right before its table or simulation.
+3. EXCLUDE ONLY paper-only admin lines ("Ονοματεπώνυμο: ...", "Ημερομηνία", "Αποθηκεύστε στο φάκελο Έγγραφα", running page headers/footers like "Κεφάλαιο 3 ... 2", cover-only decorative pages) — do NOT emit them or set "included": false.
+4. For every PhET / YouTube / GeoGebra simulation link, emit ONE "embed" item with the exact full URL (never duplicate the same URL).
+5. Map EVERY question accurately to its best interactive block:
+   - YES/NO or True/False questions (e.g. "ΝΑΙ/ΟΧΙ", "Σωστό/Λάθος") -> "true-false" with accurate "correctBoolean".
+   - Multiple choice questions -> "multiple-choice" with accurate "correctOptionIdx".
+   - Formula or sentence blanks ("k = ..... N/m", "F = ..... · ΔL") -> "cloze-drag" with "[exact answer]" in square brackets.
+   - Open-ended observation, comparison, or conclusion questions with lined answer spaces ("Ποια άλλα ελαστικά σώματα...", "Τι παρατηρείς...", "Ποιο ελατήριο είναι πιο σκληρό;", "Συμπεράσματα") -> "open-response" (keep the exact question text in "bodyText").
+6. For EVERY table: extract ALL columns (including trailing empty columns meant for students!), merge multi-line column headers cleanly into concise single-line headers, set "tableLockedCols" to true for given/reference columns and false for student-fill columns. Compute and fill the accurate physics/math expected answers in "tableRows" for the student columns so they serve as the hidden auto-grade key!
+7. For any graph/plot activity following a table: emit a "graph" item with "linkToPreviousTable": true, set "graphXColIdx" and "graphYColIdx" to the EXACT 0-based column indices of the preceding table to plot, and set "graphXMax" / "graphYMax" to clean rounded limits fitting those columns.
+8. Emit clean "section-header" items matching the worksheet's real headings (e.g. title, theory, Part A, Part B, Conclusions) and keep key theory/definitions/formulas intact in readable "text" blocks (concise, not truncated).
+9. Return ONLY raw JSON — no markdown fences, no commentary.${linksHint}`;
 }
 
 function buildAiWorksheetGenerationConfig(model: string): Record<string, unknown> {
