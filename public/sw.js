@@ -85,7 +85,7 @@ self.addEventListener('fetch', (event) => {
   // Strictly same-origin only; never touch Firestore, Google OAuth, Cloud Functions, or external CDNs
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/__/auth/')) return;
-  if (url.pathname === '/sw.js') return;
+  if (url.pathname === '/sw.js' || url.pathname === '/robots.txt' || url.pathname === '/sitemap.xml') return;
   if (url.pathname.endsWith('.mp4')) return;
 
   // 1. HTML Navigations (main app + native HDMI receiver `/?tv=1&hdmi=1&nativeHdmi=1`):
@@ -94,7 +94,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetchWithTimeout(req, 2200)
         .then((res) => {
-          if (res && res.ok) {
+          if (res && res.ok && (url.pathname === '/' || url.pathname === '/index.html')) {
             const copy = res.clone();
             caches.open(SHELL_CACHE).then((cache) => {
               cache.put('/index.html', copy).catch(() => {});
