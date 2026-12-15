@@ -739,6 +739,12 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
         setSelectedLassoTextIds((prev) =>
           prev.includes(prevSelectedTextIdForAdditive) ? prev : [...prev, prevSelectedTextIdForAdditive]
         );
+      } else if (
+        effectiveTool === 'lasso' &&
+        !isClientPointOnSelectableOrLasso(e.clientX, e.clientY, e.currentTarget)
+      ) {
+        setActiveTool('pen');
+        return;
       }
     }
 

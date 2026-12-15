@@ -545,6 +545,9 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
                   false
                 );
               }
+              if (activeTool === 'lasso' || activeTool === 'direct-node') {
+                setActiveTool('pen');
+              }
               lastFingerEmptyTapRef.current = null;
             } else if (!ctx.isLivePdfMode && pencilOnlyMode && nowTap - mod.startTime <= 320) {
               const prevFingerTap = lastFingerEmptyTapRef.current;
