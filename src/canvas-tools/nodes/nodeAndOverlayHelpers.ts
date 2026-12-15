@@ -2130,7 +2130,7 @@ export function createTryMatchManualArrowheadOnLine(fnCtx: createTryMatchManualA
     const shaftDx = p1Check.x - p0Check.x;
     const shaftDy = p1Check.y - p0Check.y;
     const isHorizontalShaft =
-      Math.abs(shaftDx) >= 24 && Math.abs(shaftDy) <= Math.max(8, Math.abs(shaftDx) * 0.25);
+      Math.abs(shaftDx) >= 12 && Math.abs(shaftDy) <= Math.max(7, Math.abs(shaftDx) * 0.28);
     const useRelaxedChevron = isAutoLineOrArrow || isHorizontalShaft;
 
     // Two-tier gating:
@@ -2159,10 +2159,10 @@ export function createTryMatchManualArrowheadOnLine(fnCtx: createTryMatchManualA
         sPathLen += distance(s.points[k - 1], s.points[k]);
       }
       const sChord = distance(s.points[0], s.points[s.points.length - 1]);
-      // For horizontal lines (for `—` + `>` => `⇒`), allow compact straight shafts (>= 26px, >= 0.93 straightness).
+      // For horizontal lines (for `—` + `>` => `⇒`), allow compact 1-grid-square straight shafts (>= 12px, >= 0.92 straightness).
       // For non-horizontal freehand shafts, require >= 65px & >= 0.95 straightness so letter stems (μ, ρ, π, 1) are NEVER matched.
       if (isHorizontalShaft) {
-        if (sChord >= 26 && sChord / Math.max(1, sPathLen) >= 0.93) {
+        if (sChord >= 12 && sChord / Math.max(1, sPathLen) >= 0.92) {
           isStraightFreehand = true;
         }
       } else if (sChord >= 65 && sChord / Math.max(1, sPathLen) >= 0.95) {
@@ -2174,9 +2174,9 @@ export function createTryMatchManualArrowheadOnLine(fnCtx: createTryMatchManualA
     const p0 = s.points[0];
     const p1 = s.points[s.points.length - 1];
     const lineLen = distance(p0, p1);
-    const minLineLen = useRelaxedChevron ? 26 : 60;
+    const minLineLen = useRelaxedChevron ? 12 : 60;
     const maxDiagForShaft = useRelaxedChevron
-      ? Math.min(72, Math.max(32, lineLen * 0.85))
+      ? Math.min(72, Math.max(36, lineLen * 1.15))
       : Math.min(72, lineLen * 0.6);
     if (lineLen < minLineLen || diag > maxDiagForShaft) return null;
 
@@ -2314,8 +2314,8 @@ export function createTryMatchManualArrowheadOnLine(fnCtx: createTryMatchManualA
       //  vertical/diagonal lines with manual '>' keep standard vector `'arrow'` / `'double-arrow'`.)
       const isHorizontalImplies =
         s.shapeType === 'implies' ||
-        (Math.abs(ep.E.x - ep.A.x) >= 24 &&
-          Math.abs(ep.E.y - ep.A.y) <= Math.max(10, Math.abs(ep.E.x - ep.A.x) * 0.25));
+        (Math.abs(ep.E.x - ep.A.x) >= 12 &&
+          Math.abs(ep.E.y - ep.A.y) <= Math.max(8, Math.abs(ep.E.x - ep.A.x) * 0.28));
 
       if (isHorizontalImplies) {
         const midY = (tailPt.y + newTipPt.y) / 2;
