@@ -8,6 +8,7 @@ import {
   ClipboardPaste,
   Copy,
   ExternalLink,
+  FileUp,
   GripVertical,
   Heart,
   LineChart,
@@ -61,8 +62,22 @@ import {
   setWorksheetStudentPreviewMode,
 } from './PageWorksheetBlocksOverlay';
 import { getActiveCanvasLocale } from '../../../i18n/canvasLocale';
-import { getPageLogicalHeight, getPageLogicalWidth } from '../../../types/note';
+import { getPageLogicalHeight, getPageLogicalWidth, type Notebook } from '../../../types/note';
 import type { EditorTopToolbarCtx } from '../../../components/toolbar/EditorTopToolbar';
+import {
+  getMonotonicIsoTimestamp,
+  markNotebookMetaDirty,
+  saveUserEditedSessionIds,
+} from '../../../services/storage';
+import {
+  buildWorksheetPagesFromDrafts,
+  countGeneratedWorksheetBlocks,
+} from '../importer/worksheetNotebookBuilder';
+import type { WorksheetDraftItem, WorksheetImportOptions } from '../importer/types';
+
+const LazyWorksheetImportPreviewModal = React.lazy(
+  () => import('../importer/WorksheetImportPreviewModal')
+);
 
 export interface WorksheetLeftDockProps {
   ctx: EditorTopToolbarCtx;
@@ -98,6 +113,7 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
   const [copiedBlocks, setCopiedBlocks] = useState<WorksheetBlockObject[]>(() =>
     getCopiedWorksheetBlocks()
   );
+  const [showImportModal, setShowImportModal] = useState(false);
 
   useEffect(() => {
     const unsubFavs = subscribeFavoriteWorksheetBlocks(() =>
@@ -311,6 +327,105 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
     showToast?.(isEl ? toastEl : toastEn);
   };
 
+  const handleConfirmWorksheetDocImport = (
+    drafts: WorksheetDraftItem[],
+    docTitle: string,
+    options: WorksheetImportOptions
+  ) => {
+    const nbId = ctx.activeNotebookLiveRef?.current?.id || ctx.activeNotebook?.id;
+    const allNbs: Notebook[] = ctx.notebooksRef?.current || [];
+    const curNb = allNbs.find((n) => n.id === nbId) || ctx.activeNotebook;
+    if (!curNb) return;
+
+    if (studentPreview) {
+      handleTogglePreview(false);
+    }
+
+    const firstPg = curNb.pages?.[0];
+    const isSingleEmptyPage =
+      curNb.pages?.length === 1 &&
+      (firstPg?.strokes?.length || 0) === 0 &&
+      (firstPg?.worksheetBlocks?.length || 0) === 0 &&
+      (firstPg?.texts?.length || 0) === 0 &&
+      (firstPg?.images?.length || 0) === 0 &&
+      !firstPg?.backgroundDataUrl;
+
+    const startPageNum = isSingleEmptyPage ? 1 : (curNb.pages?.length || 0) + 1;
+    const generatedPages = buildWorksheetPagesFromDrafts(
+      drafts,
+      options,
+      firstPg?.template || 'grid',
+      firstPg?.paperColor,
+      startPageNum
+    );
+    if (generatedPages.length === 0) return;
+
+    const totalBlocks = countGeneratedWorksheetBlocks(generatedPages);
+
+    // Single-page import into the active empty page: use updateActivePage so 1-click Undo works natively
+    if (isSingleEmptyPage && generatedPages.length === 1 && updateActivePage) {
+      if (suppressNextUndoRecordRef) suppressNextUndoRecordRef.current = false;
+      const gp = generatedPages[0];
+      updateActivePage(
+        (p) => ({
+          ...p,
+          texts: [...(p.texts || []), ...gp.texts],
+          images: [...(p.images || []), ...gp.images],
+          worksheetBlocks: [...(p.worksheetBlocks || []), ...(gp.worksheetBlocks || [])],
+        }),
+        true
+      );
+      showToast?.(
+        isEl
+          ? `📄 Εισήχθησαν ${totalBlocks} διαδραστικά στοιχεία από «${docTitle}»!`
+          : `📄 Imported ${totalBlocks} interactive blocks from "${docTitle}"!`
+      );
+      return;
+    }
+
+    // Multi-page import: replace empty page 1 or append cleanly after existing pages
+    const targetPageIndex = isSingleEmptyPage ? 0 : curNb.pages.length;
+    const nextPages = isSingleEmptyPage
+      ? generatedPages
+      : [...curNb.pages, ...generatedPages];
+
+    const isDefaultTitle = /^(?:νέα\s+σημείωση|φύλλο\s+εργασίας|χωρίς\s+τίτλο|untitled|new\s+note)/i.test(
+      (curNb.title || '').trim()
+    );
+    const nextTitle = isSingleEmptyPage && isDefaultTitle && docTitle ? docTitle.slice(0, 80) : curNb.title;
+    const remoteTs = ctx.remoteUpdatedAtMapRef?.current?.get(curNb.id);
+    const updatedNb: Notebook = {
+      ...curNb,
+      title: nextTitle,
+      updatedAt: getMonotonicIsoTimestamp(curNb.updatedAt, remoteTs),
+      pages: nextPages,
+    };
+
+    const nextList = allNbs.map((n) => (n.id === curNb.id ? updatedNb : n));
+    if (ctx.notebooksRef) ctx.notebooksRef.current = nextList;
+    if (ctx.activeNotebookLiveRef) ctx.activeNotebookLiveRef.current = updatedNb;
+    markNotebookMetaDirty(curNb.id);
+    if (ctx.userEditedInSessionRef?.current) {
+      ctx.userEditedInSessionRef.current.add(curNb.id);
+      saveUserEditedSessionIds(ctx.userEditedInSessionRef.current);
+    }
+    ctx.setNotebooks?.(nextList);
+    ctx.setIsDirty?.(true);
+    ctx.setSyncStatus?.('dirty');
+    ctx.setActivePageIndex?.(targetPageIndex);
+    if (ctx.activeDrawingPageIndexRef) ctx.activeDrawingPageIndexRef.current = targetPageIndex;
+    if (ctx.activePageIndexLiveRef) ctx.activePageIndexLiveRef.current = targetPageIndex;
+    if (ctx.currentUser?.uid) {
+      ctx.pushNotebookToCloudTracked?.(ctx.currentUser.uid, updatedNb);
+    }
+
+    showToast?.(
+      isEl
+        ? `📄 Δημιουργήθηκαν ${generatedPages.length} σελίδες (${totalBlocks} διαδραστικά στοιχεία) από «${docTitle}»!`
+        : `📄 Created ${generatedPages.length} pages (${totalBlocks} interactive blocks) from "${docTitle}"!`
+    );
+  };
+
   const handleInsertBlock = (kind: WorksheetBlockKind) => {
     if (!activePage || !updateActivePage) return;
     // Switch back to Teacher mode if user inserts a new block while previewing Student mode
@@ -462,6 +577,28 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
           {isEl ? 'Μαθητής' : 'Student'}
         </button>
       </div>
+
+      {/* Import Existing Word / PDF Worksheet */}
+      <button
+        type="button"
+        onClick={() => setShowImportModal(true)}
+        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#e8eef6]/90 hover:bg-[#dce6f3] border border-[#b9c9dd] shadow-[0_2px_8px_-4px_rgba(27,42,74,0.14),inset_0_1px_0_rgba(255,255,255,0.92)] text-left transition cursor-pointer"
+        title={
+          isEl
+            ? 'Μετατροπή έτοιμου Word (.docx) ή ψηφιακού PDF (.pdf) σε Ζωντανό Φύλλο Εργασίας χωρίς AI'
+            : 'Convert an existing Word (.docx) or digital PDF (.pdf) into a Live Worksheet without AI'
+        }
+      >
+        <FileUp className="w-4 h-4 text-[#234978] shrink-0" />
+        <div className="min-w-0">
+          <div className="text-[11.5px] font-extrabold leading-tight text-[#1b2a4a] truncate">
+            {isEl ? 'Εισαγωγή Word / PDF' : 'Import Word / PDF'}
+          </div>
+          <div className="text-[10px] text-[#4a6278] leading-tight truncate">
+            {isEl ? 'Ζωντάνεμα έτοιμου φύλλου' : 'Convert existing sheet'}
+          </div>
+        </div>
+      </button>
 
       {/* Insert Interactive Blocks */}
       <div className="space-y-1.5">
@@ -754,6 +891,16 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
           </div>
         )}
       </div>
+      {showImportModal && (
+        <React.Suspense fallback={null}>
+          <LazyWorksheetImportPreviewModal
+            isOpen={showImportModal}
+            locale={locale}
+            onClose={() => setShowImportModal(false)}
+            onConfirmImport={handleConfirmWorksheetDocImport}
+          />
+        </React.Suspense>
+      )}
     </aside>,
     document.body
   );
