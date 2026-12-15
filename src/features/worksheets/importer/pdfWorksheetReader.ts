@@ -239,7 +239,10 @@ async function detectBorderedTablesOnPage(
  * detects consecutive lines with >= 2 widely separated horizontal columns (e.g. `0  0  0  0` /
  * `50  0,05  0,5  8,5` or `θαλασσί  10`).
  */
-function splitLineIntoSpatialColumns(ln: VisualLine, minGapPx = 22): Array<{ x: number; text: string }> {
+function splitLineIntoSpatialColumns(
+  ln: VisualLine,
+  minGapPx = 22
+): Array<{ x: number; centerX: number; text: string }> {
   const cols: Array<{ x: number; maxX: number; parts: string[] }> = [];
   for (const sp of ln.spans) {
     const last = cols[cols.length - 1];
@@ -250,7 +253,9 @@ function splitLineIntoSpatialColumns(ln: VisualLine, minGapPx = 22): Array<{ x: 
       cols.push({ x: sp.x, maxX: sp.x + sp.width, parts: [sp.str] });
     }
   }
-  return cols.map((c) => ({ x: c.x, text: cleanText(c.parts.join(' ')) })).filter((c) => c.text.length > 0);
+  return cols
+    .map((c) => ({ x: c.x, centerX: (c.x + c.maxX) / 2, text: cleanText(c.parts.join(' ')) }))
+    .filter((c) => c.text.length > 0);
 }
 
 function isNewBlockStartLine(text: string): boolean {
@@ -471,7 +476,7 @@ export async function readPdfWorksheetDocument(file: File): Promise<RawWorksheet
         const cols0 = splitLineIntoSpatialColumns(activeLines[li], 26);
         if (cols0.length >= 2 && cols0.length <= 6 && !/https?:\/\//i.test(activeLines[li].text)) {
           let lj = li + 1;
-          const runCols: Array<{ lineIdx: number; cols: Array<{ x: number; text: string }> }> = [
+          const runCols: Array<{ lineIdx: number; cols: Array<{ x: number; centerX: number; text: string }> }> = [
             { lineIdx: li, cols: cols0 },
           ];
           while (lj < activeLines.length) {
@@ -493,7 +498,7 @@ export async function readPdfWorksheetDocument(file: File): Promise<RawWorksheet
             // Compute representative horizontal center X for each column from full-width data rows
             const fullRows = runCols.filter((r) => r.cols.length === maxC);
             const colCenters = Array.from({ length: maxC }, (_, cIdx) => {
-              const xs = fullRows.map((r) => r.cols[cIdx].x);
+              const xs = fullRows.map((r) => r.cols[cIdx].centerX);
               return xs.length > 0 ? xs.reduce((a, b) => a + b, 0) / xs.length : cIdx * 120;
             });
 
@@ -553,17 +558,18 @@ export async function readPdfWorksheetDocument(file: File): Promise<RawWorksheet
                 headerLineIndices.reverse(); // top-to-bottom
 
                 // Detect trailing empty student columns present in the header (e.g. "Δύναμη (F) (N)"
-                // to the right of "θαλασσί | 10") so empty columns aren't merged into the last data column!
-                const allHeaderChunks: Array<{ x: number; text: string }> = [];
+                // centered to the right of "θαλασσί | 10") using `centerX` so centered sub-lines
+                // like `(N)` merge into the same column instead of spawning an extra column!
+                const allHeaderChunks: Array<{ x: number; centerX: number; text: string }> = [];
                 for (const hIdx of headerLineIndices) {
                   allHeaderChunks.push(...splitLineIntoSpatialColumns(activeLines[hIdx], 16));
                 }
                 const lastDataColX = colCenters[colCenters.length - 1] ?? 0;
-                const trailingXs = allHeaderChunks
-                  .filter((ch) => ch.x > lastDataColX + 55)
-                  .map((ch) => ch.x);
-                if (trailingXs.length > 0) {
-                  const extraCenters = clusterValues(trailingXs, 45);
+                const trailingCenters = allHeaderChunks
+                  .filter((ch) => ch.centerX > lastDataColX + 65)
+                  .map((ch) => ch.centerX);
+                if (trailingCenters.length > 0) {
+                  const extraCenters = clusterValues(trailingCenters, 55);
                   for (const ec of extraCenters) {
                     colCenters.push(ec);
                   }
@@ -592,7 +598,7 @@ export async function readPdfWorksheetDocument(file: File): Promise<RawWorksheet
                   const hLine = activeLines[hIdx];
                   const chunks = splitLineIntoSpatialColumns(hLine, 16);
                   for (const ch of chunks) {
-                    const colIdx = bucketFinalCol(ch.x + Math.min(30, ch.text.length * 1.8));
+                    const colIdx = bucketFinalCol(ch.centerX);
                     headerBuckets[colIdx].push(ch.text);
                   }
                 }
