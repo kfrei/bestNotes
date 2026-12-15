@@ -60,8 +60,8 @@ async function renderPdfPagesForAiVision(file: File): Promise<{
     }
 
     const unscaled = page.getViewport({ scale: 1 });
-    const targetWidth = 1100;
-    const scale = Math.min(2.0, Math.max(1.0, targetWidth / Math.max(1, unscaled.width)));
+    const targetWidth = pagesToRender >= 4 ? 860 : 1020;
+    const scale = Math.min(1.8, Math.max(1.0, targetWidth / Math.max(1, unscaled.width)));
     const viewport = page.getViewport({ scale });
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(viewport.width);
@@ -70,7 +70,7 @@ async function renderPdfPagesForAiVision(file: File): Promise<{
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     await page.render({ canvasContext: ctx, viewport }).promise;
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+    const dataUrl = canvas.toDataURL('image/jpeg', pagesToRender >= 4 ? 0.68 : 0.76);
     const b64 = dataUrl.split(',')[1] || '';
     if (b64) pageImagesBase64.push(b64);
     canvas.width = 1;
@@ -135,18 +135,28 @@ STRICT RULES:
 8. Return ONLY raw JSON — no markdown fences, no commentary.${linksHint}`;
 }
 
+function buildAiWorksheetGenerationConfig(model: string): Record<string, unknown> {
+  if (model.startsWith('gemini-4')) {
+    return { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } };
+  }
+  if (model.includes('lite')) {
+    // Flash Lite models (500 RPD each) reject `thinkingConfig` with HTTP 400!
+    return { responseMimeType: 'application/json', mediaResolution: 'MEDIA_RESOLUTION_LOW' };
+  }
+  return { responseMimeType: 'application/json', thinkingConfig: { thinkingBudget: 0 } };
+}
+
 async function invokeGeminiJsonCascade(parts: unknown[]): Promise<string> {
   const opId = beginLogicalGeminiOperation('worksheet_import');
   const byokKey = readStoredUserByokGeminiKey();
   const models = getPrioritizedVisionModels();
-  const contents = [{ role: 'user', parts }];
+  const contents = [{ parts }];
 
   let lastError = 'Αδυναμία επικοινωνίας με το Gemini AI.';
+  const triedStatuses: string[] = [];
 
   for (const model of models) {
-    const generationConfig: Record<string, unknown> = model.startsWith('gemini-4')
-      ? { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } }
-      : { responseMimeType: 'application/json', thinkingConfig: { thinkingBudget: 0 } };
+    const generationConfig = buildAiWorksheetGenerationConfig(model);
 
     // 1. Direct BYOK key if user configured one
     if (byokKey) {
@@ -166,12 +176,15 @@ async function invokeGeminiJsonCascade(parts: unknown[]): Promise<string> {
             .join('')
             .trim();
           if (txt) return txt;
-        } else if (res.status === 429) {
-          lastError = 'Εξαντλήθηκε προσωρινά το όριο κλήσεων Gemini (429).';
+        } else {
+          triedStatuses.push(`${model}:${res.status}`);
+          if (res.status === 429) {
+            lastError = 'Εξαντλήθηκε προσωρινά το όριο κλήσεων Gemini (429).';
+          }
           continue;
         }
       } catch {
-        // try next model
+        triedStatuses.push(`${model}:net`);
       }
       continue;
     }
@@ -188,18 +201,21 @@ async function invokeGeminiJsonCascade(parts: unknown[]): Promise<string> {
     if (proxyRes.ok && proxyRes.rawText) {
       return proxyRes.rawText.trim();
     }
+    triedStatuses.push(`${model}:${proxyRes.status || 'err'}`);
     if (proxyRes.status === 401) {
       throw new Error('Συνδέσου στον λογαριασμό σου για να χρησιμοποιήσεις την Έξυπνη Εισαγωγή (Gemini AI).');
     }
     if (proxyRes.quotaError === 'ai_daily' || proxyRes.quotaError === 'ai_weekly') {
-      throw new Error('Έφτασες το όριο AI κλήσεων του πλάνου σου — δοκίμασε τη λειτουργία «⚡ Γρήγορη (Χωρίς AI)».');
+      throw new Error('Έφτασες το όριο AI κλήσεων του πλάνου σου — δοκίμασε τη λειτουργία «⚡ Χωρίς AI».');
     }
     if (proxyRes.error) {
       lastError = proxyRes.error;
     }
   }
 
-  throw new Error(lastError);
+  throw new Error(
+    triedStatuses.length > 0 ? `${lastError} (${triedStatuses.slice(0, 4).join(', ')})` : lastError
+  );
 }
 
 function parseAiJsonResponse(rawText: string): { title?: string; items?: any[] } {
