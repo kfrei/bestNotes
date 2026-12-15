@@ -2121,16 +2121,26 @@ export function createTryMatchManualArrowheadOnLine(fnCtx: createTryMatchManualA
     if (s.groupId || s.points.length < 2 || s.points[0]?.twist === 999) return null;
 
     const isAutoLineOrArrow =
-      s.isShape && (s.shapeType === 'line' || s.shapeType === 'arrow') && s.points.length === 2;
+      s.isShape &&
+      (s.shapeType === 'line' || s.shapeType === 'arrow' || s.shapeType === 'implies') &&
+      s.points.length === 2;
+
+    const p0Check = s.points[0];
+    const p1Check = s.points[s.points.length - 1];
+    const shaftDx = p1Check.x - p0Check.x;
+    const shaftDy = p1Check.y - p0Check.y;
+    const isHorizontalShaft =
+      Math.abs(shaftDx) >= 24 && Math.abs(shaftDy) <= Math.max(8, Math.abs(shaftDx) * 0.25);
+    const useRelaxedChevron = isAutoLineOrArrow || isHorizontalShaft;
 
     // Two-tier gating:
-    // - Snapped straight lines (`isAutoLineOrArrow`) were deliberately created with Hold-to-Snap / Shape tool,
-    //   so compact/slightly-curved hand-drawn V tips (like force vectors) are accepted naturally.
-    // - Freehand strokes stay ultra-strict so Greek handwriting (μ, ρ, π, 1, -, =) NEVER becomes an arrow!
-    const minDiag = isAutoLineOrArrow ? 7 : 10;
-    const minTotalLen = isAutoLineOrArrow ? 10 : 14;
-    const minDirect = isAutoLineOrArrow ? Math.max(5.5, diag * 0.3) : Math.max(8, diag * 0.34);
-    const maxDirectRatio = isAutoLineOrArrow ? 0.94 : 0.82;
+    // - Snapped straight lines (`isAutoLineOrArrow`) or horizontal shafts (`isHorizontalShaft`, for quick `—` + `>` => `⇒`)
+    //   accept compact/slightly-curved hand-drawn V tips naturally.
+    // - Non-horizontal freehand strokes stay ultra-strict so Greek handwriting (μ, ρ, π, 1, -, =) NEVER becomes an arrow!
+    const minDiag = useRelaxedChevron ? 7 : 10;
+    const minTotalLen = useRelaxedChevron ? 10 : 14;
+    const minDirect = useRelaxedChevron ? Math.max(5.5, diag * 0.3) : Math.max(8, diag * 0.34);
+    const maxDirectRatio = useRelaxedChevron ? 0.94 : 0.82;
     if (diag < minDiag || diag > 78 || totalLen < minTotalLen || totalLen > 140) return null;
     // Reject closed loops (like ρ, ο, 0, α) and straight lines
     if (directDist <= minDirect || directDist / Math.max(1, totalLen) > maxDirectRatio) {
@@ -2144,8 +2154,13 @@ export function createTryMatchManualArrowheadOnLine(fnCtx: createTryMatchManualA
         sPathLen += distance(s.points[k - 1], s.points[k]);
       }
       const sChord = distance(s.points[0], s.points[s.points.length - 1]);
-      // Require a long, genuinely straight shaft (>= 65px, >= 0.95 straightness) so letter stems (μ, ρ, π, 1, -, =) are NEVER matched!
-      if (sChord >= 65 && sChord / Math.max(1, sPathLen) >= 0.95) {
+      // For horizontal lines (for `—` + `>` => `⇒`), allow compact straight shafts (>= 26px, >= 0.93 straightness).
+      // For non-horizontal freehand shafts, require >= 65px & >= 0.95 straightness so letter stems (μ, ρ, π, 1) are NEVER matched.
+      if (isHorizontalShaft) {
+        if (sChord >= 26 && sChord / Math.max(1, sPathLen) >= 0.93) {
+          isStraightFreehand = true;
+        }
+      } else if (sChord >= 65 && sChord / Math.max(1, sPathLen) >= 0.95) {
         isStraightFreehand = true;
       }
     }
@@ -2154,8 +2169,11 @@ export function createTryMatchManualArrowheadOnLine(fnCtx: createTryMatchManualA
     const p0 = s.points[0];
     const p1 = s.points[s.points.length - 1];
     const lineLen = distance(p0, p1);
-    const minLineLen = isAutoLineOrArrow ? 35 : 60;
-    if (lineLen < minLineLen || diag > Math.min(72, lineLen * 0.6)) return null;
+    const minLineLen = useRelaxedChevron ? 26 : 60;
+    const maxDiagForShaft = useRelaxedChevron
+      ? Math.min(72, Math.max(32, lineLen * 0.85))
+      : Math.min(72, lineLen * 0.6);
+    if (lineLen < minLineLen || diag > maxDiagForShaft) return null;
 
     const endpoints: { which: 'end' | 'start'; E: BezierPoint; A: BezierPoint }[] = [];
     if (!s.arrowEnd) endpoints.push({ which: 'end', E: p1, A: p0 });
@@ -2197,12 +2215,12 @@ export function createTryMatchManualArrowheadOnLine(fnCtx: createTryMatchManualA
       const perpSpan = maxLy - minLy;
 
       // Apex must sit directly on/at (or slightly inset from) the tip of the line endpoint E
-      if (distance(apexPt, ep.E) > (isAutoLineOrArrow ? 22 : 14)) continue;
-      if (maxLx < (isAutoLineOrArrow ? -16 : -5) || maxLx > (isAutoLineOrArrow ? 20 : 16)) continue;
-      if (minLx < -42 || minLx > (isAutoLineOrArrow ? -2 : -4)) continue;
-      if (maxLx - minLx < (isAutoLineOrArrow ? 2.5 : 6)) continue;
-      if (perpSpan < (isAutoLineOrArrow ? 7 : 9) || perpSpan > 56) continue;
-      if (Math.abs(apexLy) > (isAutoLineOrArrow ? 11 : 8)) continue;
+      if (distance(apexPt, ep.E) > (useRelaxedChevron ? 22 : 14)) continue;
+      if (maxLx < (useRelaxedChevron ? -16 : -5) || maxLx > (useRelaxedChevron ? 20 : 16)) continue;
+      if (minLx < -42 || minLx > (useRelaxedChevron ? -2 : -4)) continue;
+      if (maxLx - minLx < (useRelaxedChevron ? 2.5 : 6)) continue;
+      if (perpSpan < (useRelaxedChevron ? 7 : 9) || perpSpan > 56) continue;
+      if (Math.abs(apexLy) > (useRelaxedChevron ? 11 : 8)) continue;
 
       const firstLx = lxArr[0];
       const lastLx = lxArr[rawPts.length - 1];
@@ -2222,9 +2240,9 @@ export function createTryMatchManualArrowheadOnLine(fnCtx: createTryMatchManualA
       const leg2Chord = distance(apexPt, rawPts[rawPts.length - 1]);
 
       // Both legs of the '>' chevron must straddle opposite sides of the shaft.
-      // Slightly more natural curve/angle tolerance on already-snapped straight shafts (`isAutoLineOrArrow`),
-      // while keeping freehand shafts ultra-strict so handwriting never triggers false arrows.
-      const isStrictChevronV = isAutoLineOrArrow
+      // Slightly more natural curve/angle tolerance on snapped straight shafts & horizontal implies shafts,
+      // while keeping non-horizontal freehand shafts ultra-strict so handwriting never triggers false arrows.
+      const isStrictChevronV = useRelaxedChevron
         ? leg1Chord >= 4.5 &&
           leg2Chord >= 4.5 &&
           leg1Chord <= 44 &&
@@ -2266,12 +2284,32 @@ export function createTryMatchManualArrowheadOnLine(fnCtx: createTryMatchManualA
         pressure: 0.7,
       };
 
+      // Horizontal line + hand-drawn '>' => Mathematical Implies (`⇒`) or If-And-Only-If (`⇔`)!
+      // (Single horizontal arrow `→` remains 1-click via double-tap on the line endpoint;
+      //  vertical/diagonal lines with manual '>' keep standard vector `'arrow'` / `'double-arrow'`.)
+      const isHorizontalImplies =
+        s.shapeType === 'implies' ||
+        (Math.abs(ep.E.x - ep.A.x) >= 24 &&
+          Math.abs(ep.E.y - ep.A.y) <= Math.max(10, Math.abs(ep.E.x - ep.A.x) * 0.25));
+
+      if (isHorizontalImplies) {
+        const midY = (tailPt.y + newTipPt.y) / 2;
+        tailPt.y = midY;
+        newTipPt.y = midY;
+      }
+
       if (ep.which === 'end') {
         const isDouble = Boolean(s.arrowStart);
         return {
           ...s,
           isShape: true,
-          shapeType: isDouble ? 'double-arrow' : 'arrow',
+          shapeType: isHorizontalImplies
+            ? isDouble
+              ? 'iff'
+              : 'implies'
+            : isDouble
+            ? 'double-arrow'
+            : 'arrow',
           arrowEnd: true,
           arrowStart: isDouble ? true : false,
           points: [
@@ -2288,7 +2326,7 @@ export function createTryMatchManualArrowheadOnLine(fnCtx: createTryMatchManualA
         return {
           ...s,
           isShape: true,
-          shapeType: 'double-arrow',
+          shapeType: isHorizontalImplies ? 'iff' : 'double-arrow',
           arrowStart: true,
           arrowEnd: true,
           points: [
@@ -2305,7 +2343,7 @@ export function createTryMatchManualArrowheadOnLine(fnCtx: createTryMatchManualA
         return {
           ...s,
           isShape: true,
-          shapeType: 'arrow',
+          shapeType: isHorizontalImplies ? 'implies' : 'arrow',
           arrowEnd: true,
           arrowStart: false,
           points: [

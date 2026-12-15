@@ -368,6 +368,27 @@ export function createGetStrokeBounds(fnCtx: createGetStrokeBoundsCtx) {
       }
     }
     if (
+      (s.shapeType === 'implies' || s.shapeType === 'iff') &&
+      s.points.length >= 2
+    ) {
+      const p0 = s.points[0];
+      const p1 = s.points[s.points.length - 1];
+      const dx = p1.x - p0.x;
+      const dy = p1.y - p0.y;
+      const len = Math.hypot(dx, dy);
+      if (len >= 1) {
+        const nx = -dy / len;
+        const ny = dx / len;
+        const halfGap = Math.max(3.0, s.width * 1.35);
+        const wingSpread = halfGap * 2.25;
+        const padX = Math.abs(nx) * wingSpread;
+        const padY = Math.abs(ny) * wingSpread;
+        minX -= padX;
+        maxX += padX;
+        minY -= padY;
+        maxY += padY;
+      }
+    } else if (
       (s.arrowStart || s.arrowEnd || s.shapeType === 'arrow' || s.shapeType === 'double-arrow') &&
       s.points.length >= 2
     ) {

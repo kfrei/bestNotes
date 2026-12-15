@@ -27,6 +27,8 @@ export type ShapePresetType =
   | 'line'
   | 'arrow'
   | 'double-arrow'
+  | 'implies'
+  | 'iff'
   | 'rectangle'
   | 'parallelogram'
   | 'trapezoid'

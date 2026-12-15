@@ -541,6 +541,55 @@ export function drawStrokeForPdf(ctx: CanvasRenderingContext2D, s: StrokeObject)
     }
   }
 
+  // Mathematical Implies (`⇒`) & If-And-Only-If (`⇔`): crisp double parallel bars + open chevron(s)
+  if ((s.shapeType === 'implies' || s.shapeType === 'iff') && s.points.length >= 2) {
+    const p0 = s.points[0];
+    const p1 = s.points[s.points.length - 1];
+    const dx = p1.x - p0.x;
+    const dy = p1.y - p0.y;
+    const len = Math.hypot(dx, dy);
+    if (len >= 1) {
+      const ux = dx / len;
+      const uy = dy / len;
+      const nx = -uy;
+      const ny = ux;
+      const halfGap = Math.max(3.0, s.width * 1.35);
+      const wingSpread = halfGap * 2.25;
+      const chevronBack = Math.min(len * 0.42, Math.max(8.5, halfGap * 2.55));
+      const barInset = chevronBack * (halfGap / wingSpread);
+      const hasStartHead = Boolean(s.shapeType === 'iff' || s.arrowStart);
+      const hasEndHead = Boolean(s.shapeType === 'implies' || s.shapeType === 'iff' || s.arrowEnd);
+      const startOff = hasStartHead ? barInset : 0;
+      const endOff = hasEndHead ? barInset : 0;
+
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      if (startOff + endOff < len) {
+        ctx.beginPath();
+        ctx.moveTo(p0.x + ux * startOff + nx * halfGap, p0.y + uy * startOff + ny * halfGap);
+        ctx.lineTo(p1.x - ux * endOff + nx * halfGap, p1.y - uy * endOff + ny * halfGap);
+        ctx.moveTo(p0.x + ux * startOff - nx * halfGap, p0.y + uy * startOff - ny * halfGap);
+        ctx.lineTo(p1.x - ux * endOff - nx * halfGap, p1.y - uy * endOff - ny * halfGap);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      if (hasEndHead) {
+        ctx.moveTo(p1.x - ux * chevronBack - nx * wingSpread, p1.y - uy * chevronBack - ny * wingSpread);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.lineTo(p1.x - ux * chevronBack + nx * wingSpread, p1.y - uy * chevronBack + ny * wingSpread);
+      }
+      if (hasStartHead) {
+        ctx.moveTo(p0.x + ux * chevronBack - nx * wingSpread, p0.y + uy * chevronBack - ny * wingSpread);
+        ctx.lineTo(p0.x, p0.y);
+        ctx.lineTo(p0.x + ux * chevronBack + nx * wingSpread, p0.y + uy * chevronBack + ny * wingSpread);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+
   ctx.beginPath();
   if ((s.shapeType === 'ellipse' || s.shapeType === 'circle') && s.points.length === 4) {
     const pts = s.points;
