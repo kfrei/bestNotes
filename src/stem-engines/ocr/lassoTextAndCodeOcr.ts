@@ -228,7 +228,7 @@ export function createHandleConvertLassoToCalligraphic(fnCtx: createHandleConver
         18,
         Math.min(
           64,
-          computeMaxFitFontSizeForBox(reflowedText, chosenFont, false, initBoxW, initBoxH)
+          computeMaxFitFontSizeForBox(reflowedText, chosenFont, true, initBoxW, initBoxH)
         )
       );
 
@@ -242,7 +242,7 @@ export function createHandleConvertLassoToCalligraphic(fnCtx: createHandleConver
         isMath: false,
         color: dominantColor,
         fontSize: finalFontSize,
-        bold: false,
+        bold: true,
         fontFamily: chosenFont,
         layerId: targetLayerId,
       };
@@ -262,7 +262,7 @@ export function createHandleConvertLassoToCalligraphic(fnCtx: createHandleConver
       setActiveNodeStrokeId(null);
       setSelectedTextId(newTxt.id);
       setTextFontFamily(chosenFont);
-      setTextBold(false);
+      setTextBold(true);
       setTextFontSize(finalFontSize);
       setShowToolSubBar(true);
       showToast('✍️ Κείμενο OCR: Το χειρόγραφο μετατράπηκε σε Ακριβή! (Ctrl+Z για αναίρεση)');
