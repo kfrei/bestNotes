@@ -479,8 +479,8 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
       const { decomposeInfographicFile } = await import(
         '../../stem-engines/ai/aiInfographicDecomposer'
       );
-      const pW = getPageLogicalWidth(activePage);
-      const pH = getPageLogicalHeight(activePage);
+      const currentOrient: 'portrait' | 'landscape' =
+        activePage.orientation === 'landscape' ? 'landscape' : 'portrait';
       const baseZ =
         (activePage.images?.length || 0) +
         (activePage.strokes?.length || 0) +
@@ -488,8 +488,7 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
         1;
       const res = await decomposeInfographicFile(
         file,
-        pW,
-        pH,
+        currentOrient,
         activeLayerId,
         baseZ,
         (msg) => showToast(msg)
@@ -498,7 +497,8 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
       updateActivePage(
         (page) => ({
           ...page,
-          images: [...(page.images || []), res.image],
+          orientation: res.desiredOrientation,
+          images: [...(page.images || []), ...res.images],
           texts: [...(page.texts || []), ...res.texts],
         }),
         true
@@ -511,12 +511,10 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
       queueMicrotask(() => renderStaticSceneRef?.current?.(true));
       showToast(
         isEl
-          ? `✅ Εισήχθη Editable Infographic (${res.blockCount} κείμενα${
+          ? `✅ Editable Infographic (${res.illustrationCount} διάφανες εικόνες • ${res.blockCount} κείμενα${
               res.usedAi ? '' : ' • χωρίς AI'
-            } — Ctrl+Z για αναίρεση)!`
-          : `✅ Imported Editable Infographic (${res.blockCount} texts${
-              res.usedAi ? '' : ' • no AI needed'
-            })!`
+            } • ${res.desiredOrientation === 'landscape' ? 'Οριζόντια' : 'Κάθετη'} σελίδα)!`
+          : `✅ Editable Infographic (${res.illustrationCount} transparent images • ${res.blockCount} texts)!`
       );
     } catch (err: any) {
       showToast(

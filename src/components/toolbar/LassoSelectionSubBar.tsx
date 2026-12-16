@@ -1367,15 +1367,10 @@ export const LassoSelectionSubBar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ c
                           updateActivePage(
                             (page) => ({
                               ...page,
-                              images: (page.images || []).map((im) =>
-                                im.id === selectedImgObj.id
-                                  ? {
-                                      ...im,
-                                      originalDataUrl: im.originalDataUrl || im.dataUrl,
-                                      dataUrl: res.cleanedDataUrl,
-                                    }
-                                  : im
-                              ),
+                              images: [
+                                ...(page.images || []).filter((im) => im.id !== selectedImgObj.id),
+                                ...res.images,
+                              ],
                               texts: [...(page.texts || []), ...res.texts],
                             }),
                             true
@@ -1383,7 +1378,7 @@ export const LassoSelectionSubBar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ c
                           setSelectedImageId(null);
                           setSelectedImageIds([]);
                           showToast(
-                            `✅ Το Infographic έγινε επεξεργάσιμο (${res.blockCount} κείμενα — Ctrl+Z για αναίρεση)!`
+                            `✅ Editable Infographic (${res.illustrationCount} διάφανες εικόνες • ${res.blockCount} κείμενα — Ctrl+Z για αναίρεση)!`
                           );
                         } catch (err: any) {
                           showToast(
