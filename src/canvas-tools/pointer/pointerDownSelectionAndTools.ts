@@ -574,15 +574,10 @@ export function createPointerDownSelectionAndTools(ctx: createCanvasPointerDownH
         }
       } else {
         if (!isAdditiveSelect) {
-          const hadNodeSel =
-            Boolean(activeNodeStrokeId) || selectedStrokeIds.length > 0 || Boolean(selectedImageId);
           setActiveNodeStrokeId(null);
           setSelectedStrokeIds([]);
           setSelectedImageId(null);
           setDraggingNodeIdx(null);
-          if (hadNodeSel) {
-            setActiveTool('pen');
-          }
         }
       }
       return true;

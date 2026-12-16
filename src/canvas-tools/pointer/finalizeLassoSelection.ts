@@ -21,7 +21,6 @@ export interface createFinalizeLassoSelectionCtx {
 
 export function createFinalizeLassoSelection(ctx: createFinalizeLassoSelectionCtx) {
   const {
-    activeNodeStrokeId,
     activePage,
     activePointerIdRef,
     activePointerTypeRef,
@@ -53,9 +52,7 @@ export function createFinalizeLassoSelection(ctx: createFinalizeLassoSelectionCt
     selectedReactionSimIds = [],
     selectedReactionSimIdsRef,
     selectedStrokeIds,
-    selectedTextId,
     setActiveNodeStrokeId,
-    setActiveTool,
     setEditingTextId,
     setSelectedImageId,
     setSelectedImageIds,
@@ -108,17 +105,6 @@ export function createFinalizeLassoSelection(ctx: createFinalizeLassoSelectionCt
     const imgList = activePage.images || [];
     const strokeList = activePage.strokes || [];
     const lockedLayers = new Set(activePage.layers.filter((l) => l.locked).map((l) => l.id));
-    const hadAnySelectionBeforeLasso =
-      selectedStrokeIds.length > 0 ||
-      selectedImageIds.length > 0 ||
-      Boolean(selectedImageId) ||
-      selectedLassoTextIds.length > 0 ||
-      Boolean(selectedTextId) ||
-      Boolean(activeNodeStrokeId) ||
-      Boolean(selectedReactionSimIdRef?.current) ||
-      Boolean(selectedReactionSimIdsRef?.current?.length) ||
-      Boolean(heatSim.activeHeatSim?.selectedObjectId) ||
-      Boolean(heatSim.activeHeatSim?.selectedObjectIds?.length);
 
     // Case 1: Quick Tap (< 16px movement) -> Select the top-most tapped shape/stroke, text, or image at poly[0]!
     if (pathLen < 16 || poly.length < 3) {
@@ -475,9 +461,6 @@ export function createFinalizeLassoSelection(ctx: createFinalizeLassoSelectionCt
       setActiveNodeStrokeId(null);
       if (heatSim.activeHeatSim?.selectedObjectId || (heatSim.activeHeatSim?.selectedObjectIds && heatSim.activeHeatSim.selectedObjectIds.length > 0)) {
         heatSim.setSelectedObjectIds([]);
-      }
-      if (hadAnySelectionBeforeLasso) {
-        setActiveTool?.('pen');
       }
       return;
     }
@@ -955,9 +938,6 @@ export function createFinalizeLassoSelection(ctx: createFinalizeLassoSelectionCt
       setActiveNodeStrokeId(null);
       if (heatSim.activeHeatSim?.selectedObjectId || (heatSim.activeHeatSim?.selectedObjectIds && heatSim.activeHeatSim.selectedObjectIds.length > 0)) {
         heatSim.setSelectedObjectIds([]);
-      }
-      if (hadAnySelectionBeforeLasso) {
-        setActiveTool?.('pen');
       }
     }
   };
