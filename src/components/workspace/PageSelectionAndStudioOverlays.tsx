@@ -596,8 +596,8 @@ export const PageSelectionAndStudioOverlays: React.FC<PageSelectionAndStudioOver
                                   {stOpt.label}
                                 </button>
                               ))}
-                              {(selStroke.shapeType === 'circle' ||
-                                selStroke.shapeType === 'ellipse') && (
+                              {selStroke.shapeType === 'circle' ||
+                              selStroke.shapeType === 'ellipse' ? (
                                 <>
                                   <span className="w-px h-3.5 bg-[#d6cbb8]/80 mx-0.5" />
                                   <button
@@ -624,7 +624,37 @@ export const PageSelectionAndStudioOverlays: React.FC<PageSelectionAndStudioOver
                                     Σφαίρα
                                   </button>
                                 </>
-                              )}
+                              ) : hasExtrude3D(selStroke) ? (
+                                <>
+                                  <span className="w-px h-3.5 bg-[#d6cbb8]/80 mx-0.5" />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const nextRevolve = selStroke.extrudeShape3D !== 'revolve';
+                                      patch3D({
+                                        extrudeShape3D: nextRevolve ? 'revolve' : 'extrude',
+                                        ...(nextRevolve
+                                          ? {
+                                              extrudeDx: 0,
+                                              extrudeDy: -22,
+                                            }
+                                          : {
+                                              extrudeDx: selStroke.extrudeDx || 28,
+                                              extrudeDy: selStroke.extrudeDy ?? -22,
+                                            }),
+                                      });
+                                    }}
+                                    className={`px-2 py-0.5 rounded-[5px] cursor-pointer transition ${
+                                      selStroke.extrudeShape3D === 'revolve'
+                                        ? 'bg-[#d6cbb8] text-[#2c251d] font-bold border border-[#bfb097]/70 shadow-inner'
+                                        : 'text-[#5c5346] hover:text-[#2c251d] hover:bg-[#ebe4d7]/75'
+                                    }`}
+                                    title="Εναλλαγή Εξώθηση ↔ Περιστροφή 360° (Σφαιρικό Δοχείο / Στερεό εκ Περιστροφής)"
+                                  >
+                                    Περιστροφή 360°
+                                  </button>
+                                </>
+                              ) : null}
                               <span className="w-px h-3.5 bg-[#d6cbb8]/80 mx-0.5" />
                               <button
                                 type="button"

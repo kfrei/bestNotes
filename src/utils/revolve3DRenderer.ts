@@ -1,0 +1,482 @@
+import type { StrokeObject } from '../types/note';
+import type { ShadingStyle3D } from './extrude3DRenderer';
+
+interface ProfileSample {
+  y: number;
+  r: number;
+  nr: number;
+  ny: number;
+}
+
+function parseHexRgb(hex: string): [number, number, number] {
+  const clean = (hex || '#64748b').replace('#', '').trim();
+  const full =
+    clean.length === 3
+      ? clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2]
+      : clean.padEnd(6, '0').slice(0, 6);
+  const n = parseInt(full, 16);
+  if (!Number.isFinite(n)) return [100, 116, 139];
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function mixRgb(a: [number, number, number], b: [number, number, number], t: number): string {
+  const k = Math.max(0, Math.min(1, t));
+  const r = Math.round(a[0] + (b[0] - a[0]) * k);
+  const g = Math.round(a[1] + (b[1] - a[1]) * k);
+  const bl = Math.round(a[2] + (b[2] - a[2]) * k);
+  return `rgb(${r},${g},${bl})`;
+}
+
+/**
+ * Extract a clean symmetric 1D radius profile r(y) from any closed 2D polygon silhouette
+ * by intersecting horizontal scanlines across the shape's vertical span.
+ */
+function extractRevolveProfile(pts: { x: number; y: number }[]): {
+  cx: number;
+  minY: number;
+  maxY: number;
+  maxR: number;
+  samples: ProfileSample[];
+} | null {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const p of pts) {
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.y > maxY) maxY = p.y;
+  }
+  const h = maxY - minY;
+  const maxR = (maxX - minX) * 0.5;
+  if (h < 6 || maxR < 3) return null;
+  const cx = (minX + maxX) * 0.5;
+
+  // Build sorted Y scanline levels: uniform grid + sharp vertex Ys (with slight ±eps to preserve corners like flask neck!)
+  const yCandidates: number[] = [];
+  const baseSteps = 64;
+  const eps = Math.max(0.25, h * 0.002);
+  for (let i = 0; i <= baseSteps; i++) {
+    const t = i / baseSteps;
+    const y = minY + eps + t * (h - 2 * eps);
+    yCandidates.push(y);
+  }
+  for (const p of pts) {
+    const clamped = Math.max(minY + eps, Math.min(maxY - eps, p.y));
+    yCandidates.push(clamped);
+    if (clamped - eps * 1.4 > minY + eps) yCandidates.push(clamped - eps * 1.4);
+    if (clamped + eps * 1.4 < maxY - eps) yCandidates.push(clamped + eps * 1.4);
+  }
+  yCandidates.sort((a, b) => a - b);
+
+  // Deduplicate very close Y levels while keeping sharp-corner pairs
+  const ys: number[] = [];
+  for (const y of yCandidates) {
+    if (ys.length === 0 || y - ys[ys.length - 1] > Math.max(0.35, h * 0.0025)) {
+      ys.push(y);
+    }
+  }
+
+  const nPts = pts.length;
+  const rawSamples: { y: number; r: number }[] = [];
+  for (const y of ys) {
+    let xMin = Infinity;
+    let xMax = -Infinity;
+    for (let i = 0; i < nPts; i++) {
+      const a = pts[i];
+      const b = pts[(i + 1) % nPts];
+      const dy = b.y - a.y;
+      if (Math.abs(dy) < 1e-6) continue;
+      if ((a.y <= y && b.y > y) || (b.y <= y && a.y > y)) {
+        const t = (y - a.y) / dy;
+        const ix = a.x + t * (b.x - a.x);
+        if (ix < xMin) xMin = ix;
+        if (ix > xMax) xMax = ix;
+      }
+    }
+    if (Number.isFinite(xMin) && Number.isFinite(xMax)) {
+      const r = Math.max(0, (xMax - xMin) * 0.5);
+      rawSamples.push({ y, r });
+    }
+  }
+
+  if (rawSamples.length < 3) return null;
+
+  // Compute smooth profile normals (nr, ny), preserving sharp corners (e.g. flask neck → sphere)
+  const samples: ProfileSample[] = rawSamples.map((cur, i) => {
+    const prev = rawSamples[Math.max(0, i - 1)];
+    const next = rawSamples[Math.min(rawSamples.length - 1, i + 1)];
+    const drPrev = cur.r - prev.r;
+    const dyPrev = Math.max(0.001, cur.y - prev.y);
+    const drNext = next.r - cur.r;
+    const dyNext = Math.max(0.001, next.y - cur.y);
+
+    const slopePrev = drPrev / dyPrev;
+    const slopeNext = drNext / dyNext;
+    const isCorner = i > 0 && i < rawSamples.length - 1 && Math.abs(slopeNext - slopePrev) > 1.8;
+
+    let dr: number;
+    let dy: number;
+    if (i === 0 || isCorner) {
+      dr = drNext;
+      dy = dyNext;
+    } else if (i === rawSamples.length - 1) {
+      dr = drPrev;
+      dy = dyPrev;
+    } else {
+      dr = next.r - prev.r;
+      dy = Math.max(0.001, next.y - prev.y);
+    }
+
+    // Outward 2D normal to profile (r(y), y) is (dy, -dr) normalized
+    const len = Math.hypot(dy, -dr) || 1;
+    const nr = dy / len;
+    const ny = -dr / len;
+    return { y: cur.y, r: cur.r, nr, ny };
+  });
+
+  return { cx, minY, maxY, maxR, samples };
+}
+
+/**
+ * Renders any closed 2D silhouette as a true 360° Solid of Revolution (Lathe)
+ * around its vertical symmetry axis — ideal for flasks, beakers, vases, bottles,
+ * cones, hourglasses, lenses, and solids of revolution in Math & Physics.
+ */
+export function drawRevolve3DStroke(
+  ctx: CanvasRenderingContext2D,
+  s: StrokeObject,
+  frontPts: { x: number; y: number }[]
+): boolean {
+  const profile = extractRevolveProfile(frontPts);
+  if (!profile) return false;
+
+  const { cx, minY, maxY, maxR, samples } = profile;
+  const style: ShadingStyle3D = s.shadingStyle3D || 'studio';
+  const lightDeg = s.lightAngle3D ?? 45;
+  const lightRad = (lightDeg * Math.PI) / 180;
+  const lx = Math.cos(lightRad);
+  const ly = -Math.sin(lightRad);
+
+  // Viewing tilt controlled by extrudeDy (default -22 -> ~21° pitch showing elliptical top rim)
+  const sinTilt = Math.max(0.08, Math.min(0.55, Math.abs(s.extrudeDy ?? -22) / 62));
+  const cosTilt = Math.sqrt(Math.max(0.01, 1 - sinTilt * sinTilt));
+
+  // Normalize 3D studio light vector and half-vector for Phong specular
+  const rawLx = lx * 0.82;
+  const rawLy = ly * 0.42 - 0.16;
+  const rawLz = 0.72;
+  const lLen = Math.hypot(rawLx, rawLy, rawLz) || 1;
+  const Lx = rawLx / lLen;
+  const Ly = rawLy / lLen;
+  const Lz = rawLz / lLen;
+
+  const Vx = 0;
+  const Vy = -sinTilt;
+  const Vz = cosTilt;
+  const hLen = Math.hypot(Lx + Vx, Ly + Vy, Lz + Vz) || 1;
+  const Hx = (Lx + Vx) / hLen;
+  const Hy = (Ly + Vy) / hLen;
+  const Hz = (Lz + Vz) / hLen;
+
+  const rawHex =
+    s.fillColor && s.fillStyle && s.fillStyle !== 'none' ? s.fillColor : s.color || '#64748b';
+  let baseRgb = parseHexRgb(rawHex);
+  const lum = 0.299 * baseRgb[0] + 0.587 * baseRgb[1] + 0.114 * baseRgb[2];
+  if (style === 'studio' && lum < 45) {
+    // Soft cool studio slate-glass base when the 2D shape had black ink & no fill
+    baseRgb = [132, 152, 174];
+  }
+  const inkColor = lum < 80 ? rawHex : mixRgb(baseRgb, [15, 23, 42], 0.58);
+  const baseAlpha = s.opacity ?? 1;
+  const fillRatio =
+    s.fillTransparency !== undefined
+      ? Math.max(0.06, Math.min(1, (100 - s.fillTransparency) / 100))
+      : 1;
+  const faceAlpha = baseAlpha * fillRatio;
+  const contourW = Math.max(1.1, Math.min(2.5, (s.width || 2.5) * 0.72));
+
+  const first = samples[0];
+  const last = samples[samples.length - 1];
+  const hasOpenTopRim = first.r > maxR * 0.08;
+  const hasFlatBottom = last.r > maxR * 0.12;
+
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  // 1. Subtle elliptical contact shadow underneath the revolved solid
+  if (style === 'studio' || style === 'flat') {
+    const shRx = Math.max(maxR * 0.68, last.r * 0.96);
+    const shRy = Math.max(4, Math.min(12, shRx * sinTilt * 0.65));
+    const shAlpha = (style === 'studio' ? 0.16 : 0.09) * Math.max(0.18, fillRatio);
+    const shY = maxY + (hasFlatBottom ? last.r * sinTilt * 0.72 : 2.5);
+    ctx.save();
+    ctx.translate(cx - lx * 5, shY);
+    ctx.scale(1, shRy / Math.max(1, shRx));
+    const shG = ctx.createRadialGradient(0, 0, 0, 0, 0, shRx);
+    shG.addColorStop(0, `rgba(15, 23, 42, ${shAlpha.toFixed(3)})`);
+    shG.addColorStop(0.55, `rgba(15, 23, 42, ${(shAlpha * 0.42).toFixed(3)})`);
+    shG.addColorStop(1, 'rgba(15, 23, 42, 0)');
+    ctx.fillStyle = shG;
+    ctx.beginPath();
+    ctx.arc(0, 0, shRx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const shadeColorAt = (cosTheta: number, nr: number, ny: number): string => {
+    const sinTheta = Math.sqrt(Math.max(0, 1 - cosTheta * cosTheta));
+    const nx = cosTheta * nr;
+    const nz = sinTheta * nr;
+    const diff = Math.max(0, nx * Lx + ny * Ly + nz * Lz);
+    const spec = Math.pow(Math.max(0, nx * Hx + ny * Hy + nz * Hz), 26);
+    const rim = Math.pow(1 - Math.max(0, nz), 2.4) * 0.16;
+
+    if (style === 'flat') {
+      // Crisp 2-tone cel shading
+      return diff > 0.44
+        ? mixRgb(baseRgb, [255, 255, 255], 0.34)
+        : mixRgb(baseRgb, [15, 23, 42], 0.24);
+    }
+
+    // Studio shading: ambient + Lambert diffuse + specular highlight + rim
+    const lightLevel = 0.28 + diff * 0.68 + rim;
+    let rgb: [number, number, number];
+    if (lightLevel >= 0.65) {
+      const t = Math.min(0.78, (lightLevel - 0.65) * 1.45);
+      rgb = [
+        Math.round(baseRgb[0] + (255 - baseRgb[0]) * t),
+        Math.round(baseRgb[1] + (255 - baseRgb[1]) * t),
+        Math.round(baseRgb[2] + (255 - baseRgb[2]) * t),
+      ];
+    } else {
+      const t = Math.min(0.68, (0.65 - lightLevel) * 1.45);
+      rgb = [
+        Math.round(baseRgb[0] + (15 - baseRgb[0]) * t),
+        Math.round(baseRgb[1] + (23 - baseRgb[1]) * t),
+        Math.round(baseRgb[2] + (42 - baseRgb[2]) * t),
+      ];
+    }
+    if (spec > 0.02) {
+      const sp = Math.min(0.88, spec * 0.92);
+      rgb = [
+        Math.round(rgb[0] + (255 - rgb[0]) * sp),
+        Math.round(rgb[1] + (255 - rgb[1]) * sp),
+        Math.round(rgb[2] + (255 - rgb[2]) * sp),
+      ];
+    }
+    return `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+  };
+
+  if (style === 'wireframe') {
+    // 1. Subtle translucent body tint
+    ctx.save();
+    ctx.globalAlpha = baseAlpha * Math.min(0.22, fillRatio * 0.14);
+    ctx.fillStyle = mixRgb(baseRgb, [255, 255, 255], 0.72);
+    ctx.beginPath();
+    ctx.moveTo(cx - first.r, first.y);
+    for (let i = 1; i < samples.length; i++) {
+      ctx.lineTo(cx - samples[i].r, samples[i].y);
+    }
+    for (let i = samples.length - 1; i >= 0; i--) {
+      ctx.lineTo(cx + samples[i].r, samples[i].y);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 2. Latitude ellipses (pick ~8 evenly spaced rings + any sharp neck transition)
+    const ringIndices = new Set<number>([0, samples.length - 1]);
+    const ringCount = 7;
+    for (let k = 1; k < ringCount; k++) {
+      ringIndices.add(Math.round((k / ringCount) * (samples.length - 1)));
+    }
+    for (let i = 1; i < samples.length - 1; i++) {
+      const d1 = samples[i].r - samples[i - 1].r;
+      const d2 = samples[i + 1].r - samples[i].r;
+      if (Math.abs(d2 - d1) > maxR * 0.08) ringIndices.add(i);
+    }
+
+    for (const idx of ringIndices) {
+      const smp = samples[idx];
+      if (smp.r < 2) continue;
+      const ry = Math.max(1.2, smp.r * sinTilt);
+      // Back half (dashed)
+      ctx.save();
+      ctx.strokeStyle = inkColor;
+      ctx.globalAlpha = baseAlpha * 0.28;
+      ctx.lineWidth = Math.max(0.85, contourW * 0.65);
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.ellipse(cx, smp.y, smp.r, ry, 0, Math.PI, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Front half (solid)
+      ctx.save();
+      ctx.strokeStyle = inkColor;
+      ctx.globalAlpha = baseAlpha * (idx === 0 && hasOpenTopRim ? 0.92 : 0.56);
+      ctx.lineWidth = idx === 0 && hasOpenTopRim ? Math.max(1.3, contourW) : Math.max(0.95, contourW * 0.72);
+      ctx.beginPath();
+      ctx.ellipse(cx, smp.y, smp.r, ry, 0, 0, Math.PI);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Longitude meridians (front solid, back dashed)
+    const meridians = 8;
+    for (let m = 0; m < meridians; m++) {
+      const theta = (m / meridians) * Math.PI * 2;
+      const cosT = Math.cos(theta);
+      const sinT = Math.sin(theta);
+      const isFront = sinT >= 0;
+      ctx.save();
+      ctx.strokeStyle = inkColor;
+      ctx.globalAlpha = baseAlpha * (isFront ? 0.45 : 0.2);
+      ctx.lineWidth = Math.max(0.85, contourW * 0.65);
+      if (!isFront) ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      for (let i = 0; i < samples.length; i++) {
+        const smp = samples[i];
+        const px = cx + smp.r * cosT;
+        const py = smp.y + smp.r * sinTilt * sinT;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  } else {
+    // Studio or Flat mode: draw smooth horizontal shaded lathe ribbons from top to bottom
+    ctx.save();
+    ctx.globalAlpha = faceAlpha;
+    const stops = [-1, -0.78, -0.45, 0, 0.45, 0.78, 1];
+    const arcSegs = 12;
+
+    for (let i = 0; i < samples.length - 1; i++) {
+      const a = samples[i];
+      const b = samples[i + 1];
+      const rMid = Math.max(a.r, b.r);
+      if (rMid < 0.8) continue;
+
+      const nrMid = (a.nr + b.nr) * 0.5;
+      const nyMid = (a.ny + b.ny) * 0.5;
+      const nLen = Math.hypot(nrMid, nyMid) || 1;
+      const nr = nrMid / nLen;
+      const ny = nyMid / nLen;
+
+      const grad = ctx.createLinearGradient(cx - rMid, 0, cx + rMid, 0);
+      for (const c of stops) {
+        const u = (c + 1) * 0.5;
+        grad.addColorStop(u, shadeColorAt(c, nr, ny));
+      }
+      ctx.fillStyle = grad;
+
+      // Front ribbon path from top arc (a) to bottom arc (b) with 0.65px overlap to prevent subpixel seams
+      const yBottomPad = i < samples.length - 2 ? 0.65 : 0;
+      ctx.beginPath();
+      for (let k = 0; k <= arcSegs; k++) {
+        const th = Math.PI - (k / arcSegs) * Math.PI; // π -> 0 (left to right along front arc)
+        const px = cx + a.r * Math.cos(th);
+        const py = a.y + a.r * sinTilt * Math.sin(th);
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      for (let k = 0; k <= arcSegs; k++) {
+        const th = (k / arcSegs) * Math.PI; // 0 -> π (right to left along bottom front arc)
+        const px = cx + b.r * Math.cos(th);
+        const py = b.y + yBottomPad + b.r * sinTilt * Math.sin(th);
+        ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Open Top Rim (hollow vessel interior ellipse — makes flasks, beakers, vases look truly 3D!)
+    if (hasOpenTopRim) {
+      const rxTop = first.r;
+      const ryTop = Math.max(2, rxTop * sinTilt);
+      ctx.save();
+      ctx.globalAlpha = Math.min(baseAlpha, Math.max(faceAlpha, baseAlpha * 0.38));
+      const innerGrad = ctx.createLinearGradient(cx - rxTop, first.y, cx + rxTop, first.y);
+      // Recessed interior: shadow on the light-facing inside wall, lighter on the far inside wall
+      if (lx >= 0) {
+        innerGrad.addColorStop(0, mixRgb(baseRgb, [255, 255, 255], 0.14));
+        innerGrad.addColorStop(0.55, mixRgb(baseRgb, [15, 23, 42], 0.34));
+        innerGrad.addColorStop(1, mixRgb(baseRgb, [15, 23, 42], 0.56));
+      } else {
+        innerGrad.addColorStop(0, mixRgb(baseRgb, [15, 23, 42], 0.56));
+        innerGrad.addColorStop(0.45, mixRgb(baseRgb, [15, 23, 42], 0.34));
+        innerGrad.addColorStop(1, mixRgb(baseRgb, [255, 255, 255], 0.14));
+      }
+      ctx.fillStyle = innerGrad;
+      ctx.beginPath();
+      ctx.ellipse(cx, first.y, rxTop, ryTop, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Crisp rim stroke
+      ctx.save();
+      ctx.globalAlpha = baseAlpha * 0.92;
+      ctx.strokeStyle = inkColor;
+      ctx.lineWidth = Math.max(1.2, contourW * 1.02);
+      ctx.beginPath();
+      ctx.ellipse(cx, first.y, rxTop, ryTop, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Subtle glass specular highlight ribbon when transparent (great for lab flasks!)
+    if (style === 'studio' && fillRatio < 0.88) {
+      const specSide = lx >= 0 ? 0.52 : -0.52;
+      ctx.save();
+      ctx.globalAlpha = baseAlpha * 0.38;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(2.2, maxR * 0.065);
+      ctx.beginPath();
+      const startIdx = Math.max(1, Math.round(samples.length * 0.08));
+      const endIdx = Math.min(samples.length - 2, Math.round(samples.length * 0.88));
+      for (let i = startIdx; i <= endIdx; i++) {
+        const smp = samples[i];
+        const px = cx + smp.r * specSide;
+        const py = smp.y + smp.r * sinTilt * Math.sqrt(1 - specSide * specSide);
+        if (i === startIdx) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // 4. Crisp outer silhouette contour (left profile + bottom front arc + right profile)
+  ctx.save();
+  ctx.globalAlpha = baseAlpha * 0.94;
+  ctx.strokeStyle = inkColor;
+  ctx.lineWidth = Math.max(1.25, contourW * 1.05);
+  ctx.beginPath();
+  ctx.moveTo(cx - first.r, first.y);
+  for (let i = 1; i < samples.length; i++) {
+    ctx.lineTo(cx - samples[i].r, samples[i].y);
+  }
+  if (last.r > 1.5) {
+    const botSegs = 16;
+    for (let k = 1; k <= botSegs; k++) {
+      const th = Math.PI - (k / botSegs) * Math.PI;
+      ctx.lineTo(cx + last.r * Math.cos(th), last.y + last.r * sinTilt * Math.sin(th));
+    }
+  }
+  for (let i = samples.length - 1; i >= 0; i--) {
+    ctx.lineTo(cx + samples[i].r, samples[i].y);
+  }
+  if (!hasOpenTopRim && first.r > 1.5) {
+    ctx.closePath();
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.restore();
+  return true;
+}

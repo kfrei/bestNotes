@@ -1,4 +1,5 @@
 import type { StrokeObject, BezierPoint } from '../types/note';
+import { drawRevolve3DStroke } from './revolve3DRenderer';
 
 export type ShadingStyle3D = 'studio' | 'sketch' | 'flat' | 'wireframe';
 
@@ -26,7 +27,7 @@ export const EXTRUDABLE_2D_SHAPE_TYPES = new Set([
 
 export function hasExtrude3D(s: StrokeObject): boolean {
   if (SHADED_3D_SHAPE_TYPES.has(s.shapeType || '')) return false;
-  if (s.extrudeShape3D === 'sphere') return true;
+  if (s.extrudeShape3D === 'sphere' || s.extrudeShape3D === 'revolve') return true;
   return (
     (typeof s.extrudeDx === 'number' || typeof s.extrudeDy === 'number') &&
     Math.hypot(s.extrudeDx || 0, s.extrudeDy || 0) >= 2
@@ -219,6 +220,26 @@ export function get3DExtrudeHandleAnchorAndPos(
 ): { anchor: { x: number; y: number }; handle: { x: number; y: number }; dx: number; dy: number } | null {
   if (!s.points || s.points.length < 3) return null;
   if (s.extrudeShape3D === 'sphere') return null;
+  if (s.extrudeShape3D === 'revolve') {
+    const ring = sampleRingFromStroke(s);
+    if (ring.length < 3) return null;
+    let minX = Infinity,
+      maxX = -Infinity,
+      minY = Infinity;
+    for (const p of ring) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+    }
+    const cx = (minX + maxX) * 0.5;
+    const dy = s.extrudeDy ?? -22;
+    return {
+      anchor: { x: cx, y: minY },
+      handle: { x: cx, y: minY + dy },
+      dx: 0,
+      dy,
+    };
+  }
 
   if (hasExtrude3D(s)) {
     const ring = sampleRingFromStroke(s);
@@ -841,6 +862,11 @@ export function drawExtruded3DStroke(ctx: CanvasRenderingContext2D, s: StrokeObj
   if (!hasExtrude3D(s)) return false;
   const frontPts = sampleRingFromStroke(s);
   if (frontPts.length < 3) return false;
+
+  // 360° Solid of Revolution (Lathe) mode — turns flasks, vases, cones, vessels into true 3D revolved solids!
+  if (s.extrudeShape3D === 'revolve') {
+    return drawRevolve3DStroke(ctx, s, frontPts);
+  }
 
   // 3D Sphere / Ellipsoid mode (toggled via "Σφαίρα" on any Circle or Ellipse!)
   if (s.extrudeShape3D === 'sphere') {

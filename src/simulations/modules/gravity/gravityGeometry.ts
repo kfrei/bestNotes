@@ -145,7 +145,10 @@ export function sampleStrokeToSegments(s: StrokeObject): GravitySegment[] {
   // 3. Extruded 2D->3D flat platform / ramp: use slightly recessed top edge (mid-extrusion) so ball sits ON the 3D top face!
   const exDx = s.extrudeDx || 0;
   const exDy = s.extrudeDy || 0;
-  const has3DDepth = Math.hypot(exDx, exDy) >= 4 && s.extrudeShape3D !== 'sphere';
+  const has3DDepth =
+    Math.hypot(exDx, exDy) >= 4 &&
+    s.extrudeShape3D !== 'sphere' &&
+    s.extrudeShape3D !== 'revolve';
   const depthMidX = has3DDepth ? exDx * 0.42 : 0;
   const depthMidY = has3DDepth ? exDy * 0.42 : 0;
 
