@@ -1,5 +1,6 @@
 import React from "react";
 import { BezierPoint, StrokeObject, TextFontStyle, getEffectivePaperColor, getPageLogicalHeight, getPageLogicalWidth } from "../../types/note";
+import { getPaperTemplateCssStyle } from "../../canvas-tools/renderer/drawPaperBackground";
 import { Eraser, GripVertical, Highlighter, Lasso, Magnet, Pen, Plus, Radio, RotateCcw, RotateCw, Trash2, Undo2, X } from "lucide-react";
 import { HIGHLIGHTER_COLOR_SLOTS } from "../../canvas-tools";
 import { PageHeatSimsThumbCanvas } from "../PageHeatSimsThumbCanvas";
@@ -414,7 +415,7 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                         width: pW,
                         height: pH,
                         contain: 'strict',
-                        backgroundColor: getEffectivePaperColor(pageObj),
+                        ...getPaperTemplateCssStyle(pageObj, Boolean(pageObj.backgroundDataUrl || pageObj.pdfPageNumber)),
                         ...getSpreadDragCardStyle(pageIdx),
                       }}
                       onPointerDown={(e) => {
@@ -450,7 +451,7 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                       style={{
                         width: pW,
                         height: pH,
-                        backgroundColor: resolvedBgUrl ? '#ffffff' : getEffectivePaperColor(pageObj),
+                        ...getPaperTemplateCssStyle(pageObj, Boolean(resolvedBgUrl || pageObj.backgroundDataUrl || pageObj.pdfPageNumber)),
                         ...getSpreadDragCardStyle(pageIdx),
                       }}
                       onPointerDown={(e) => {
