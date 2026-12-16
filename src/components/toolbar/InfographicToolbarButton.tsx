@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Heart, LayoutGrid, Loader2, Play, Sparkles, X, Zap } from 'lucide-react';
+import { Heart, LayoutGrid, Loader2, Play, Sparkles, Upload, X, Zap } from 'lucide-react';
 import {
   analyzePageOccupancyForInfographic,
   generateEditableInfographicObjects,
@@ -108,6 +108,8 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
 
   const btnRef = useRef<HTMLButtonElement | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);
+  const importInfographicInputRef = useRef<HTMLInputElement | null>(null);
+  const [isImportingInfographic, setIsImportingInfographic] = useState(false);
 
   const locale = getActiveCanvasLocale();
   const isEl = locale === 'el';
@@ -462,15 +464,90 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
     }
   };
 
+  const handleImportInfographicFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || isImportingInfographic || isGenerating) return;
+    setIsImportingInfographic(true);
+    setIsOpen(false);
+    showToast(
+      isEl
+        ? '✨ Εισαγωγή & μετατροπή Infographic σε επεξεργάσιμη μορφή...'
+        : '✨ Importing & converting Infographic to editable objects...'
+    );
+    try {
+      const { decomposeInfographicFile } = await import(
+        '../../stem-engines/ai/aiInfographicDecomposer'
+      );
+      const pW = getPageLogicalWidth(activePage);
+      const pH = getPageLogicalHeight(activePage);
+      const baseZ =
+        (activePage.images?.length || 0) +
+        (activePage.strokes?.length || 0) +
+        (activePage.texts?.length || 0) +
+        1;
+      const res = await decomposeInfographicFile(
+        file,
+        pW,
+        pH,
+        activeLayerId,
+        baseZ,
+        (msg) => showToast(msg)
+      );
+      if (suppressNextUndoRecordRef) suppressNextUndoRecordRef.current = false;
+      updateActivePage(
+        (page) => ({
+          ...page,
+          images: [...(page.images || []), res.image],
+          texts: [...(page.texts || []), ...res.texts],
+        }),
+        true
+      );
+      setSelectedTextId?.(null);
+      setSelectedLassoTextIds?.([]);
+      setSelectedStrokeIds?.([]);
+      setEditingTextId?.(null);
+      staticPageRenderCacheRef?.current?.clear();
+      queueMicrotask(() => renderStaticSceneRef?.current?.(true));
+      showToast(
+        isEl
+          ? `✅ Εισήχθη Editable Infographic (${res.blockCount} κείμενα${
+              res.usedAi ? '' : ' • χωρίς AI'
+            } — Ctrl+Z για αναίρεση)!`
+          : `✅ Imported Editable Infographic (${res.blockCount} texts${
+              res.usedAi ? '' : ' • no AI needed'
+            })!`
+      );
+    } catch (err: any) {
+      showToast(
+        `⚠️ ${
+          err?.message ||
+          (isEl
+            ? 'Αδυναμία μετατροπής Infographic — δοκίμασε ξανά.'
+            : 'Could not convert Infographic — please try again.')
+        }`
+      );
+    } finally {
+      setIsImportingInfographic(false);
+    }
+  };
+
   return (
     <>
+      <input
+        ref={importInfographicInputRef}
+        type="file"
+        accept="application/pdf,.pdf,image/*,.png,.jpg,.jpeg,.webp"
+        className="hidden"
+        onChange={handleImportInfographicFileChange}
+      />
       <button
         ref={btnRef}
         type="button"
         data-popover-trigger="infographic"
         onClick={handleTogglePopover}
         className={`p-1.5 xl:p-2 rounded-lg transition cursor-pointer ${
-          isOpen || isGenerating
+          isOpen || isGenerating || isImportingInfographic
             ? 'bg-[#234978] text-white shadow-xs'
             : hasSelectedText
             ? 'text-[#234978] hover:bg-[#ece7dc]'
@@ -483,7 +560,7 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
         }
         aria-label={isEl ? 'AI Infographic & Animation' : 'AI Infographic & Animation'}
       >
-        {isGenerating ? (
+        {isGenerating || isImportingInfographic ? (
           <Loader2 className="w-4 h-4 animate-spin" />
         ) : (
           <Sparkles className="w-4 h-4" />
@@ -635,6 +712,33 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
                       <span>{isEl ? 'Δημιουργία Infographic' : 'Create Infographic'}</span>
                     </>
                   )}
+                </button>
+
+                <div className="my-2.5 flex items-center gap-2">
+                  <div className="h-px flex-1 bg-[#dfd8cb]/80" />
+                  <span className="text-[10px] font-semibold text-slate-400">
+                    {isEl ? 'ή' : 'or'}
+                  </span>
+                  <div className="h-px flex-1 bg-[#dfd8cb]/80" />
+                </div>
+
+                <button
+                  type="button"
+                  disabled={isGenerating || isImportingInfographic}
+                  onClick={() => importInfographicInputRef.current?.click()}
+                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white/80 hover:bg-[#ece7dc]/85 disabled:opacity-50 border border-[#dfd8cb] text-[#1b2a4a] text-xs font-bold transition cursor-pointer shadow-2xs"
+                  title={
+                    isEl
+                      ? 'Άνοιξε έτοιμο Infographic (PDF ή Εικόνα) — μετατρέπει τα κείμενα σε επεξεργάσιμα Text boxes (0 AI σε ψηφιακά PDF!)'
+                      : 'Import a ready-made Infographic (PDF or Image) and convert its text into editable Text boxes'
+                  }
+                >
+                  <Upload className="w-3.5 h-3.5 text-[#234978]" />
+                  <span>
+                    {isEl
+                      ? 'Εισαγωγή Infographic (PDF / Εικόνα)'
+                      : 'Import Infographic (PDF / Image)'}
+                  </span>
                 </button>
               </>
             ) : (

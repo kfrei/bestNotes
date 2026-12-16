@@ -412,3 +412,274 @@ export async function decomposeInfographicImage(
     blockCount: texts.length,
   };
 }
+
+export interface DecomposeInfographicFileResult {
+  image: ImageObject;
+  texts: TextObject[];
+  usedAi: boolean;
+  blockCount: number;
+}
+
+/**
+ * Extract digital text blocks directly from a PDF page via pdfjs textContent (0 AI calls!).
+ * Groups nearby spans on the same horizontal baseline into clean editable lines/paragraphs.
+ */
+async function extractDigitalPdfInfographicBlocks(
+  pdfPage: any,
+  viewport: { width: number; height: number; transform: number[] }
+): Promise<DecomposedInfographicTextBlock[]> {
+  const textContent = await pdfPage.getTextContent();
+  const rawItems: Array<{
+    str: string;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+  }> = [];
+
+  const W = Math.max(1, viewport.width);
+  const H = Math.max(1, viewport.height);
+
+  for (const item of textContent?.items || []) {
+    const str = typeof item?.str === 'string' ? item.str.trim() : '';
+    if (!str) continue;
+    const tx = item.transform; // [a, b, c, d, e, f] in PDF space
+    if (!Array.isArray(tx) || tx.length < 6) continue;
+    // Transform PDF coords to viewport pixel coords using viewport.transform
+    const vt = viewport.transform;
+    const vx = vt[0] * tx[4] + vt[2] * tx[5] + vt[4];
+    const vy = vt[1] * tx[4] + vt[3] * tx[5] + vt[5];
+    const fontH = Math.max(8, Math.hypot(tx[2], tx[3]) * Math.abs(vt[3]));
+    const itemW = Math.max(4, (item.width || str.length * fontH * 0.5) * Math.abs(vt[0]));
+    // Skip tiny 1-3 char ion symbols likely embedded inside diagrams
+    if (str.length <= 3 && fontH < H * 0.016) continue;
+    rawItems.push({
+      str,
+      x: vx,
+      y: vy - fontH * 0.88,
+      w: itemW,
+      h: fontH * 1.12,
+    });
+  }
+
+  if (rawItems.length < 4) return [];
+
+  // Sort top-to-bottom, left-to-right and merge items on the same horizontal line
+  rawItems.sort((a, b) => (Math.abs(a.y - b.y) > Math.min(a.h, b.h) * 0.45 ? a.y - b.y : a.x - b.x));
+
+  const lines: Array<{ text: string; x1: number; y1: number; x2: number; y2: number; h: number }> = [];
+  for (const it of rawItems) {
+    const prev = lines[lines.length - 1];
+    if (
+      prev &&
+      Math.abs(it.y - prev.y1) <= Math.min(prev.h, it.h) * 0.48 &&
+      it.x >= prev.x2 - 4 &&
+      it.x - prev.x2 <= Math.max(prev.h * 2.2, 24)
+    ) {
+      prev.text = `${prev.text} ${it.str}`.replace(/\s+/g, ' ').trim();
+      prev.x2 = Math.max(prev.x2, it.x + it.w);
+      prev.y1 = Math.min(prev.y1, it.y);
+      prev.y2 = Math.max(prev.y2, it.y + it.h);
+      prev.h = Math.max(prev.h, it.h);
+    } else {
+      lines.push({
+        text: it.str,
+        x1: it.x,
+        y1: it.y,
+        x2: it.x + it.w,
+        y2: it.y + it.h,
+        h: it.h,
+      });
+    }
+  }
+
+  // Merge consecutive lines belonging to the same paragraph column
+  const blocks: DecomposedInfographicTextBlock[] = [];
+  const used = new Set<number>();
+  for (let i = 0; i < lines.length; i++) {
+    if (used.has(i)) continue;
+    used.add(i);
+    const cur = { ...lines[i], lineCount: 1 };
+    for (let j = i + 1; j < lines.length; j++) {
+      if (used.has(j)) continue;
+      const nxt = lines[j];
+      const vGap = nxt.y1 - cur.y2;
+      if (vGap < -cur.h * 0.25 || vGap > cur.h * 0.85) continue;
+      const sameFontH = Math.abs(nxt.h - cur.h) <= cur.h * 0.22;
+      const alignedLeft = Math.abs(nxt.x1 - cur.x1) <= cur.h * 1.4;
+      const alignedCenter = Math.abs((nxt.x1 + nxt.x2) * 0.5 - (cur.x1 + cur.x2) * 0.5) <= cur.h * 1.6;
+      if (sameFontH && (alignedLeft || alignedCenter)) {
+        used.add(j);
+        cur.text = `${cur.text}\n${nxt.text}`;
+        cur.x1 = Math.min(cur.x1, nxt.x1);
+        cur.x2 = Math.max(cur.x2, nxt.x2);
+        cur.y2 = Math.max(cur.y2, nxt.y2);
+        cur.lineCount += 1;
+      }
+    }
+
+    const ymin = Math.max(0, Math.min(995, Math.round((cur.y1 / H) * 1000)));
+    const xmin = Math.max(0, Math.min(995, Math.round((cur.x1 / W) * 1000)));
+    const ymax = Math.max(ymin + 5, Math.min(1000, Math.round((cur.y2 / H) * 1000)));
+    const xmax = Math.max(xmin + 8, Math.min(1000, Math.round((cur.x2 / W) * 1000)));
+    const isTitle = cur.h >= H * 0.032 && ymin < 180;
+    const isHeading = !isTitle && cur.h >= H * 0.021;
+    const isCentered = Math.abs((xmin + xmax) * 0.5 - 500) < 90 && xmax - xmin > 220;
+
+    blocks.push({
+      text: cur.text,
+      bbox: [ymin, xmin, ymax, xmax],
+      role: isTitle ? 'title' : isHeading ? 'heading' : 'body',
+      align: isCentered ? 'center' : 'left',
+      bold: isTitle || isHeading,
+      color: '#111827',
+      lineCount: cur.lineCount,
+    });
+  }
+
+  return blocks;
+}
+
+/**
+ * Imports a ready-made Infographic file (`.pdf` or image `.png`/`.jpg`/`.webp`),
+ * fits it cleanly on the page, extracts editable text (0 AI calls if digital PDF text layer exists,
+ * or 1 Gemini Vision call for image/scanned infographics), erases the baked-in text cleanly,
+ * and returns the ready-to-insert ImageObject + TextObjects.
+ */
+export async function decomposeInfographicFile(
+  file: File,
+  pageWidth: number,
+  pageHeight: number,
+  layerId: string,
+  baseZ: number,
+  onProgress?: (msg: string) => void
+): Promise<DecomposeInfographicFileResult> {
+  const lower = file.name.toLowerCase();
+  const isPdf = lower.endsWith('.pdf') || file.type === 'application/pdf';
+
+  let rawDataUrl = '';
+  let natW = 1200;
+  let natH = 800;
+  let digitalPdfBlocks: DecomposedInfographicTextBlock[] = [];
+
+  if (isPdf) {
+    onProgress?.('📄 Ανάγνωση PDF Infographic...');
+    const pdfjsLib = await import('pdfjs-dist');
+    if (!pdfjsLib.GlobalWorkerOptions.workerSrc) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+        'pdfjs-dist/build/pdf.worker.min.mjs',
+        import.meta.url
+      ).toString();
+    }
+    const buf = await file.arrayBuffer();
+    const pdfDoc = await pdfjsLib.getDocument({ data: buf }).promise;
+    const page1 = await pdfDoc.getPage(1);
+    const baseVp = page1.getViewport({ scale: 1 });
+    const renderScale = Math.min(2.4, Math.max(1.2, 1600 / Math.max(1, baseVp.width, baseVp.height)));
+    const vp = page1.getViewport({ scale: renderScale });
+
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(vp.width));
+    canvas.height = Math.max(1, Math.round(vp.height));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas 2D context unavailable');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page1.render({ canvasContext: ctx, viewport: vp }).promise;
+
+    natW = canvas.width;
+    natH = canvas.height;
+    rawDataUrl = canvas.toDataURL('image/jpeg', 0.92);
+
+    try {
+      digitalPdfBlocks = await extractDigitalPdfInfographicBlocks(page1, vp);
+    } catch {
+      digitalPdfBlocks = [];
+    }
+    await pdfDoc.destroy();
+  } else {
+    onProgress?.('🖼️ Φόρτωση εικόνας Infographic...');
+    rawDataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () =>
+        typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Αδυναμία ανάγνωσης αρχείου.'));
+      reader.onerror = () => reject(new Error('Αδυναμία ανάγνωσης αρχείου.'));
+      reader.readAsDataURL(file);
+    });
+    const probeImg = await loadHtmlImage(rawDataUrl);
+    natW = Math.max(1, probeImg.naturalWidth || probeImg.width);
+    natH = Math.max(1, probeImg.naturalHeight || probeImg.height);
+  }
+
+  // Fit cleanly inside the page with comfortable margins
+  const padX = 36;
+  const padTop = 44;
+  const maxW = Math.max(240, pageWidth - padX * 2);
+  const maxH = Math.max(240, pageHeight - padTop * 2);
+  const fitScale = Math.min(maxW / natW, maxH / natH, 1.5);
+  const dispW = Math.round(natW * fitScale);
+  const dispH = Math.round(natH * fitScale);
+  const posX = Math.round((pageWidth - dispW) * 0.5);
+  const posY = Math.round(Math.min(padTop + 20, Math.max(padTop, (pageHeight - dispH) * 0.28)));
+
+  const now = Date.now();
+  const baseImgObj: ImageObject = {
+    id: `img-info-${now}-${Math.random().toString(36).slice(2, 6)}`,
+    x: posX,
+    y: posY,
+    width: dispW,
+    height: dispH,
+    naturalWidth: natW,
+    naturalHeight: natH,
+    dataUrl: rawDataUrl,
+    originalDataUrl: rawDataUrl,
+    layerId,
+    zOrder: baseZ,
+  };
+
+  // Fast 0-AI path for digital PDFs with real selectable text layer!
+  if (digitalPdfBlocks.length >= 4) {
+    onProgress?.(`⚡ Ψηφιακό PDF (${digitalPdfBlocks.length} κείμενα — χωρίς AI!)...`);
+    const htmlImg = await loadHtmlImage(rawDataUrl);
+    const cleanedDataUrl = eraseTextBlocksOnCanvas(htmlImg, digitalPdfBlocks);
+    const texts: TextObject[] = digitalPdfBlocks.map((blk, idx) => {
+      const [ymin, xmin, ymax, xmax] = blk.bbox;
+      const boxX = baseImgObj.x + (xmin / 1000) * baseImgObj.width;
+      const boxY = baseImgObj.y + (ymin / 1000) * baseImgObj.height;
+      const boxW = Math.max(36, ((xmax - xmin) / 1000) * baseImgObj.width);
+      const boxH = Math.max(12, ((ymax - ymin) / 1000) * baseImgObj.height);
+      const rawLineH = boxH / Math.max(1, blk.lineCount);
+      const scaleFactor = blk.role === 'title' ? 0.78 : blk.role === 'heading' ? 0.74 : 0.72;
+      const fontSize = Math.max(10, Math.min(44, Math.round(rawLineH * scaleFactor)));
+      return {
+        id: `txt-info-${now}-${idx}-${Math.random().toString(36).slice(2, 5)}`,
+        x: Math.round(boxX),
+        y: Math.round(boxY),
+        text: blk.text,
+        color: blk.color,
+        fontSize,
+        bold: blk.bold,
+        fontFamily: 'akrivi',
+        textAlign: blk.align,
+        maxWidth: Math.round(boxW * 1.08),
+        layerId,
+        zOrder: baseZ + 1 + idx,
+      };
+    });
+    return {
+      image: { ...baseImgObj, dataUrl: cleanedDataUrl },
+      texts,
+      usedAi: false,
+      blockCount: texts.length,
+    };
+  }
+
+  // Image or scanned/raster PDF -> Gemini Vision decomposer
+  const aiRes = await decomposeInfographicImage(baseImgObj, onProgress);
+  return {
+    image: { ...baseImgObj, dataUrl: aiRes.cleanedDataUrl },
+    texts: aiRes.texts,
+    usedAi: true,
+    blockCount: aiRes.blockCount,
+  };
+}
