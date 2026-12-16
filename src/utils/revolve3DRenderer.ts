@@ -409,7 +409,44 @@ export function drawRevolve3DStroke(
     const stops = [-1, -0.78, -0.45, 0, 0.45, 0.78, 1];
     const arcSegs = 16;
 
+    const traceOuterBodyPath = (targetCtx: CanvasRenderingContext2D, offsetX: number, offsetY: number) => {
+      targetCtx.beginPath();
+      targetCtx.moveTo(cx - offsetX - first.r, first.y - offsetY);
+      for (let i = 1; i < samples.length; i++) {
+        targetCtx.lineTo(cx - offsetX - samples[i].r, samples[i].y - offsetY);
+      }
+      if (hasFlatBottom) {
+        const botSegs = 20;
+        for (let k = 1; k <= botSegs; k++) {
+          const th = Math.PI - (k / botSegs) * Math.PI;
+          targetCtx.lineTo(
+            cx - offsetX + last.r * Math.cos(th),
+            last.y - offsetY + last.r * sinTilt * Math.sin(th)
+          );
+        }
+      } else {
+        targetCtx.lineTo(cx - offsetX, maxY - offsetY);
+      }
+      for (let i = samples.length - 1; i >= 0; i--) {
+        targetCtx.lineTo(cx - offsetX + samples[i].r, samples[i].y - offsetY);
+      }
+      if (hasOpenTopRim) {
+        const topSegs = 20;
+        for (let k = 1; k <= topSegs; k++) {
+          const th = (k / topSegs) * Math.PI; // 0 -> π (front arc of top rim)
+          targetCtx.lineTo(
+            cx - offsetX + first.r * Math.cos(th),
+            first.y - offsetY + first.r * sinTilt * Math.sin(th)
+          );
+        }
+      }
+      targetCtx.closePath();
+    };
+
     const drawRibbonsOnto = (targetCtx: CanvasRenderingContext2D, offsetX: number, offsetY: number) => {
+      targetCtx.save();
+      traceOuterBodyPath(targetCtx, offsetX, offsetY);
+      targetCtx.clip();
       for (let i = 0; i < samples.length - 1; i++) {
         const a = samples[i];
         const b = samples[i + 1];
@@ -448,6 +485,7 @@ export function drawRevolve3DStroke(
         targetCtx.closePath();
         targetCtx.fill();
       }
+      targetCtx.restore();
     };
 
     if (faceAlpha < 0.99 && typeof document !== 'undefined') {
@@ -561,12 +599,14 @@ export function drawRevolve3DStroke(
   for (let i = 1; i < samples.length; i++) {
     ctx.lineTo(cx - samples[i].r, samples[i].y);
   }
-  if (last.r > 1.5) {
-    const botSegs = 16;
+  if (hasFlatBottom) {
+    const botSegs = 20;
     for (let k = 1; k <= botSegs; k++) {
       const th = Math.PI - (k / botSegs) * Math.PI;
       ctx.lineTo(cx + last.r * Math.cos(th), last.y + last.r * sinTilt * Math.sin(th));
     }
+  } else {
+    ctx.lineTo(cx, maxY);
   }
   for (let i = samples.length - 1; i >= 0; i--) {
     ctx.lineTo(cx + samples[i].r, samples[i].y);
