@@ -26,7 +26,7 @@ const GEMINI_MODEL_NAME_RE = /^gemini-[a-z0-9.-]{2,64}$/i;
 const MAX_PROXY_BODY_CHARS = 5_500_000;
 const USER_RATE_WINDOW_MS = 60_000;
 const USER_MAX_CALLS_PER_MINUTE = 30;
-const OPERATION_DEDUPE_TTL_MS = 2 * 60 * 1000;
+const OPERATION_DEDUPE_TTL_MS = 4 * 60 * 1000;
 
 let cachedServerGeminiKeys: { expiresAt: number; keys: string[] } | null = null;
 let cachedServerPlansMap: { expiresAt: number; map: Map<string, ServerPlanLimits> } | null = null;
@@ -376,7 +376,11 @@ export const geminiGenerateProxy = onCall(
     const currentUsage = normalizeServerAiUsage(profileData);
     const alreadyChargedForOperation = isOperationAlreadyCharged(uid, operationId);
     let skipChargeSiblingInFlight = false;
-    if (feature === 'worksheet_import' && operationId && !alreadyChargedForOperation) {
+    if (
+      (feature === 'worksheet_import' || feature === 'infographic_decompose') &&
+      operationId &&
+      !alreadyChargedForOperation
+    ) {
       const inflightKey = `${uid}::${operationId}`;
       const nowMs = Date.now();
       const exp = inFlightChargeOps.get(inflightKey);
@@ -446,14 +450,16 @@ export const geminiGenerateProxy = onCall(
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: bodyJson,
-            // Fast interactive OCR keeps a snappy 7.5s cap; heavy multi-page worksheet conversion
-            // and infographic decomposition need strong reasoning models (Gemini 4 / 3.8 Flash).
+            // Fast interactive OCR keeps a snappy 7.5s cap; structured infographic/animation generation,
+            // heavy multi-page worksheet conversion, and infographic decomposition need strong reasoning models.
             signal: AbortSignal.timeout(
               feature === 'worksheet_import'
                 ? 160_000
                 : feature === 'infographic_decompose'
                   ? 115_000
-                  : 7_500
+                  : feature === 'infographic' || feature === 'ai_animation'
+                    ? 95_000
+                    : 7_500
             ),
           }
         );

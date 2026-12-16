@@ -156,13 +156,13 @@ function buildDecomposerPrompt(): string {
      * Perspective-tilted 3D text painted onto isometric 3D cube walls
      * Corner watermarks like "NotebookLM" (skip watermarks completely!)
    - MANDATORY GREEK & STEM TYPO CORRECTION: AI-generated infographics frequently contain garbled pseudo-Greek letters. Carefully fix ALL typos into accurate, natural Greek & Chemistry (e.g. "Αρμωνία"->"Αμμωνία", "Κυτάλληλη θεροπεία: Ξίδι (Οξώ)"->"Κατάλληλη θεραπεία: Ξίδι (Οξύ)", "Οξυνη Ασπίδα"->"Όξινη Ασπίδα", "Αντίδραση με κάαα"->"Αντίδραση με Οξέα", "φυσαλιδαερίου υδρογόνυ"->"φυσαλίδες αερίου υδρογόνου", "οργυρόλευκο"->"αργυρόλευκο", "οπάσουν"->"σπάσουν", "Ζίδηρος"->"Σίδηρος", "Κακσίτερος"->"Κασσίτερος", "Χρήσκιε"->"Χρήσεις", "άμγανα"->"όργανα").
-   - TIGHT ACCURATE BBOX: [ymin, xmin, ymax, xmax] in 0..1000 around the actual text glyphs (including Greek accents & descenders), without overlapping adjacent icons or leader lines.
+   - TIGHT ACCURATE BBOX: [ymin, xmin, ymax, xmax] in 0..1000 strictly around the actual text glyphs (including Greek accents & descenders). When a text label sits next to a callout leader line with a small endpoint circle/dot (e.g. "───○ Ανάμειξη"), start the text bbox AFTER the "○" circle so the "───○" pointer stays crisp and intact on the diagram!
    - Accurate "color" (hex — e.g. "#ffffff" if white text on a dark card header, "#111827" or "#1e3a5f" on light backgrounds!), "bold", "align" ("left" | "center" | "right"), "role" ("title" | "subtitle" | "heading" | "body" | "label" | "equation"), and exact visual "lineCount".
 
 4. "illustrations" (SEPARATE MOVABLE TRANSPARENT PICTURES):
-   - Identify EVERY distinct visual illustration, diagram, or icon group so each one becomes its own movable image!
+   - Identify EVERY distinct visual illustration, diagram, or icon group separated by background space so each one becomes its own independently movable transparent PNG!
    - Examples: in a 6-card infographic, extract each visual inside each card separately (e.g. stomach, water drop, blood vessel, pH balance scale, cells & ions, skin block, bacteria cluster, runner with muscle zoom, open mouth, sugar/bacteria). In a multi-column infographic, extract each icon/diagram separately (e.g. neoclassical emblem, cube icon, hammer, metal ingot, bridge, rolled sheets, flask icon, reactivity arrow bar, ion-beakers diagram, Zn->Cu reaction diagram, H₂ beaker, gears, pickaxe, alloy lattices, bronze tools, iron tools, alloy mini-icons).
-   - If the infographic has ONE large interconnected central 3D illustration with callout lines (e.g. one big cutaway 3D cube or 3-tier apparatus), return 1 illustration bbox covering that central artwork + its attached callout lines.
+   - If the infographic has ONE large interconnected central 3D illustration with callout leader lines & endpoint circles ("───○"), return 1 illustration bbox covering that central artwork TOGETHER WITH its attached "───○" callout lines (stopping right before the external text glyphs).
    - CRITICAL: Each illustration bbox MUST hug ONLY the illustration artwork itself — keep it INSIDE any surrounding card border (do NOT include the card's outer rectangular frame or the external text paragraphs, and skip "NotebookLM" watermarks).
 
 Return ONLY raw valid JSON matching this schema:
@@ -393,6 +393,133 @@ function parseDecomposerJson(raw: string): {
   return { cards, dividers, blocks, illustrations };
 }
 
+function rgbToHex(r: number, g: number, b: number): string {
+  const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+  return `#${[clamp(r), clamp(g), clamp(b)]
+    .map((v) => v.toString(16).padStart(2, '0'))
+    .join('')}`;
+}
+
+function samplePerimeterMedianRgb(
+  data: Uint8ClampedArray,
+  W: number,
+  H: number,
+  coords: Array<[number, number]>,
+  fallback: [number, number, number] = [255, 255, 255]
+): [number, number, number] {
+  const px: Array<[number, number, number, number]> = [];
+  for (const [x, y] of coords) {
+    if (x < 0 || y < 0 || x >= W || y >= H) continue;
+    const i = (y * W + x) * 4;
+    if (data[i + 3] < 40) continue;
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+    px.push([r, g, b, 0.299 * r + 0.587 * g + 0.114 * b]);
+  }
+  if (px.length === 0) return fallback;
+  px.sort((a, b) => a[3] - b[3]);
+  const mid = Math.floor(px.length * 0.5);
+  return [px[mid][0], px[mid][1], px[mid][2]];
+}
+
+/**
+ * Samples the true ink RGB directly from the highest-contrast core glyph pixels inside `[gx0..gx1, gy0..gy1]`
+ * before erasing, then enforces WCAG legibility against reconstructed card headers or Warm Studio paper.
+ */
+function sampleActualGlyphHexFromPixels(
+  data: Uint8ClampedArray,
+  W: number,
+  H: number,
+  gx0: number,
+  gy0: number,
+  gx1: number,
+  gy1: number,
+  bgRgb: [number, number, number],
+  blk: DecomposedInfographicTextBlock,
+  cards: DecomposedInfographicCard[]
+): string {
+  const insetX = Math.max(0, Math.floor((gx1 - gx0) * 0.06));
+  const insetY = Math.max(0, Math.floor((gy1 - gy0) * 0.08));
+  const x0 = Math.max(0, gx0 + insetX);
+  const y0 = Math.max(0, gy0 + insetY);
+  const x1 = Math.min(W - 1, gx1 - insetX);
+  const y1 = Math.min(H - 1, gy1 - insetY);
+
+  const candidates: Array<[number, number, number, number]> = [];
+  const stepX = Math.max(1, Math.floor((x1 - x0 + 1) / 72));
+  const stepY = Math.max(1, Math.floor((y1 - y0 + 1) / 36));
+  for (let y = y0; y <= y1; y += stepY) {
+    for (let x = x0; x <= x1; x += stepX) {
+      const i = (y * W + x) * 4;
+      if (data[i + 3] < 80) continue;
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+      const dist = Math.hypot(r - bgRgb[0], g - bgRgb[1], b - bgRgb[2]);
+      if (dist >= 30) {
+        candidates.push([r, g, b, dist]);
+      }
+    }
+  }
+
+  let fgR: number;
+  let fgG: number;
+  let fgB: number;
+  if (candidates.length >= 6) {
+    // Take the top 22% highest-contrast pixels (pure glyph cores, rejecting anti-aliased halo pixels)
+    candidates.sort((a, b) => b[3] - a[3]);
+    const topSlice = candidates.slice(0, Math.max(3, Math.ceil(candidates.length * 0.22)));
+    const rs = topSlice.map((p) => p[0]).sort((a, b) => a - b);
+    const gs = topSlice.map((p) => p[1]).sort((a, b) => a - b);
+    const bs = topSlice.map((p) => p[2]).sort((a, b) => a - b);
+    const mid = Math.floor(topSlice.length / 2);
+    fgR = rs[mid];
+    fgG = gs[mid];
+    fgB = bs[mid];
+  } else {
+    [fgR, fgG, fgB] = parseHexToRgb(blk.color);
+  }
+
+  const fgLum = 0.299 * fgR + 0.587 * fgG + 0.114 * fgB;
+
+  // Check if this text block's center sits inside a reconstructed card or dark card header strip
+  const cxNorm = (blk.bbox[1] + blk.bbox[3]) * 0.5;
+  const cyNorm = (blk.bbox[0] + blk.bbox[2]) * 0.5;
+  let onDarkSurface = false;
+  for (const card of cards) {
+    const [cy0, cx0, cy1, cx1] = card.bbox;
+    if (cxNorm >= cx0 - 6 && cxNorm <= cx1 + 6 && cyNorm >= cy0 - 6 && cyNorm <= cy1 + 6) {
+      if (card.headerRatio && card.headerFillColor) {
+        const hdrBottom = cy0 + (cy1 - cy0) * (card.headerRatio + 0.04);
+        if (cyNorm <= hdrBottom) {
+          const [hr, hg, hb] = parseHexToRgb(card.headerFillColor);
+          const hdrLum = 0.299 * hr + 0.587 * hg + 0.114 * hb;
+          if (hdrLum < 145) onDarkSurface = true;
+          break;
+        }
+      }
+      const [cr, cg, cb] = parseHexToRgb(card.fillColor);
+      const cardLum = 0.299 * cr + 0.587 * cg + 0.114 * cb;
+      if (cardLum < 125) onDarkSurface = true;
+      break;
+    }
+  }
+
+  const bgLum = 0.299 * bgRgb[0] + 0.587 * bgRgb[1] + 0.114 * bgRgb[2];
+  // Also preserve white/light text when it sits directly over an opaque dark artwork region (bgLum < 105)
+  if (onDarkSurface || bgLum < 105) {
+    if (fgLum < 180) return '#ffffff';
+    return rgbToHex(fgR, fgG, fgB);
+  }
+
+  // On light paper / airy pastel cards: guarantee crisp WCAG contrast (never washed-out grey!)
+  if (fgLum > 145) {
+    return '#1e293b';
+  }
+  return rgbToHex(fgR, fgG, fgB);
+}
+
 function sampleEdgeColor(
   data: Uint8ClampedArray,
   W: number,
@@ -428,15 +555,16 @@ function sampleEdgeColor(
 
 /**
  * High-precision 4-side bilinear Coons-patch text inpainting + card-frame neutralization.
- * Adapts to both dark-text-on-light-bg and white-text-on-dark-banner, expanding slightly
- * for Greek accents/descenders without eating into neighboring artwork.
+ * Samples true pixel glyph colors BEFORE erasing, preserves adjacent callout leader lines (`───○`),
+ * and records an `erasedMask` (`Uint8Array`) so `makeCropTransparentAndTrim` purges any overlapping
+ * inpainted patch with 0 faint ghost rectangles.
  */
 function buildTextAndCardErasedCanvas(
   img: HTMLImageElement,
   blocks: DecomposedInfographicTextBlock[],
   cards: DecomposedInfographicCard[],
   dividers: DecomposedInfographicDivider[]
-): HTMLCanvasElement {
+): { canvas: HTMLCanvasElement; erasedMask: Uint8Array } {
   const natW = Math.max(1, img.naturalWidth || img.width);
   const natH = Math.max(1, img.naturalHeight || img.height);
   // 2400px preserves crisp Retina vector-like illustration edges on iPad zoom
@@ -449,28 +577,31 @@ function buildTextAndCardErasedCanvas(
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return canvas;
+  const erasedMask = new Uint8Array(w * h);
+  if (!ctx) return { canvas, erasedMask };
   ctx.drawImage(img, 0, 0, w, h);
 
   const imgData = ctx.getImageData(0, 0, w, h);
   const d = imgData.data;
 
-  // 1. Bilinear 4-edge Coons-patch inpainting for every extracted text block
+  // 1. Sample true pixel glyph ink color & bilinearly inpaint every extracted text block
   for (const blk of blocks) {
     const [ymin, xmin, ymax, xmax] = blk.bbox;
-    const padX = Math.max(3, Math.round(w * 0.0042));
-    const padY = Math.max(3, Math.round(h * 0.0048));
-    const rx = Math.max(0, Math.floor((xmin / 1000) * w) - padX);
-    const ry = Math.max(0, Math.floor((ymin / 1000) * h) - padY);
-    const rx2 = Math.min(w - 1, Math.ceil((xmax / 1000) * w) + padX);
-    const ry2 = Math.min(h - 1, Math.ceil((ymax / 1000) * h) + padY);
+    // Tight leader-line-safe padding (protects adjacent "───○" callout dots while covering Greek accents)
+    const padX = Math.max(2, Math.round(w * 0.0028));
+    const padY = Math.max(3, Math.round(h * 0.0042));
+    const gx0 = Math.max(0, Math.floor((xmin / 1000) * w));
+    const gy0 = Math.max(0, Math.floor((ymin / 1000) * h));
+    const gx1 = Math.min(w - 1, Math.ceil((xmax / 1000) * w));
+    const gy1 = Math.min(h - 1, Math.ceil((ymax / 1000) * h));
+
+    const rx = Math.max(0, gx0 - padX);
+    const ry = Math.max(0, gy0 - padY);
+    const rx2 = Math.min(w - 1, gx1 + padX);
+    const ry2 = Math.min(h - 1, gy1 + padY);
     const rw = rx2 - rx;
     const rh = ry2 - ry;
     if (rw < 4 || rh < 4) continue;
-
-    const [tr, tg, tb] = parseHexToRgb(blk.color);
-    const textLum = 0.299 * tr + 0.587 * tg + 0.114 * tb;
-    const isLightTextOnDarkBg = textLum > 165;
 
     const topCoords: Array<[number, number]> = [];
     const botCoords: Array<[number, number]> = [];
@@ -488,20 +619,45 @@ function buildTextAndCardErasedCanvas(
       rightCoords.push([rx2 + 2, y], [rx2 + 4, y]);
     }
 
+    const perimBg = samplePerimeterMedianRgb(
+      d,
+      w,
+      h,
+      [...topCoords, ...botCoords, ...leftCoords, ...rightCoords],
+      [255, 255, 255]
+    );
+    const perimLum = 0.299 * perimBg[0] + 0.587 * perimBg[1] + 0.114 * perimBg[2];
+
+    // Upgrade blk.color with true pixel-sampled glyph ink + WCAG contrast check!
+    blk.color = sampleActualGlyphHexFromPixels(
+      d,
+      w,
+      h,
+      gx0,
+      gy0,
+      gx1,
+      gy1,
+      perimBg,
+      blk,
+      cards
+    );
+
+    const isLightTextOnDarkBg = perimLum < 135;
+
     const overall = sampleEdgeColor(
       d,
       w,
       h,
       [...topCoords, ...botCoords, ...leftCoords, ...rightCoords],
       isLightTextOnDarkBg,
-      isLightTextOnDarkBg ? [44, 88, 118] : [255, 255, 255]
+      perimBg
     );
     const cTop = sampleEdgeColor(d, w, h, topCoords, isLightTextOnDarkBg, overall);
     const cBot = sampleEdgeColor(d, w, h, botCoords, isLightTextOnDarkBg, overall);
     const cLeft = sampleEdgeColor(d, w, h, leftCoords, isLightTextOnDarkBg, overall);
     const cRight = sampleEdgeColor(d, w, h, rightCoords, isLightTextOnDarkBg, overall);
 
-    const feather = Math.min(3, Math.max(1, Math.floor(Math.min(rw, rh) * 0.08)));
+    const feather = Math.min(2, Math.max(1, Math.floor(Math.min(rw, rh) * 0.06)));
 
     for (let y = ry; y <= ry2; y++) {
       const v = rh > 0 ? (y - ry) / rh : 0.5;
@@ -516,7 +672,6 @@ function buildTextAndCardErasedCanvas(
         const hG = cLeft[1] * (1 - u) + cRight[1] * u;
         const hB = cLeft[2] * (1 - u) + cRight[2] * u;
 
-        // Smooth bilinear blend of vertical & horizontal background estimates
         const fillR = Math.round(vTopR * 0.55 + hR * 0.45);
         const fillG = Math.round(vTopG * 0.55 + hG * 0.45);
         const fillB = Math.round(vTopB * 0.55 + hB * 0.45);
@@ -525,7 +680,9 @@ function buildTextAndCardErasedCanvas(
         const edgeDist = Math.min(distX, distY);
         const blend = edgeDist >= feather ? 1 : (edgeDist + 1) / (feather + 1);
 
-        const idx = (y * w + x) * 4;
+        const pIdx = y * w + x;
+        erasedMask[pIdx] = 1;
+        const idx = pIdx * 4;
         d[idx] = Math.round(d[idx] * (1 - blend) + fillR * blend);
         d[idx + 1] = Math.round(d[idx + 1] * (1 - blend) + fillG * blend);
         d[idx + 2] = Math.round(d[idx + 2] * (1 - blend) + fillB * blend);
@@ -585,21 +742,27 @@ function buildTextAndCardErasedCanvas(
     ctx.fillStyle = `rgb(${wmData[0]},${wmData[1]},${wmData[2]})`;
     ctx.fillRect(wmX, wmY, wmW, wmH);
     ctx.restore();
+    for (let y = Math.max(0, wmY); y < h; y++) {
+      for (let x = Math.max(0, wmX); x < w; x++) {
+        erasedMask[y * w + x] = 1;
+      }
+    }
   }
 
-  return canvas;
+  return { canvas, erasedMask };
 }
 
 /**
- * Two-stage transparent background matting + enclosed background-pocket purge + RGB color decontamination
- * (eliminates white/blue frosty halos around dark illustration outlines on Warm Studio cream grid paper!).
+ * Two-stage transparent background matting + erased-text ghost-patch purge + enclosed background-pocket purge
+ * + RGB color decontamination (eliminates white/blue frosty halos around dark illustration outlines on Warm Studio cream grid paper!).
  */
 function makeCropTransparentAndTrim(
   sourceCanvas: HTMLCanvasElement,
   sx: number,
   sy: number,
   sw: number,
-  sh: number
+  sh: number,
+  sourceErasedMask?: Uint8Array
 ): {
   dataUrl: string;
   trimX: number;
@@ -607,6 +770,8 @@ function makeCropTransparentAndTrim(
   trimW: number;
   trimH: number;
 } | null {
+  const srcW = Math.max(1, sourceCanvas.width);
+  const srcH = Math.max(1, sourceCanvas.height);
   const cw = Math.max(2, Math.round(sw));
   const ch = Math.max(2, Math.round(sh));
   const crop = document.createElement('canvas');
@@ -618,6 +783,13 @@ function makeCropTransparentAndTrim(
 
   const imgData = ctx.getImageData(0, 0, cw, ch);
   const d = imgData.data;
+
+  const isErasedCropPx = (cx: number, cy: number): boolean => {
+    if (!sourceErasedMask) return false;
+    const gx = Math.min(srcW - 1, Math.max(0, Math.round(sx + (cx / cw) * sw)));
+    const gy = Math.min(srcH - 1, Math.max(0, Math.round(sy + (cy / ch) * sh)));
+    return sourceErasedMask[gy * srcW + gx] !== 0;
+  };
 
   // Sample border & 4%-inset ring to find the dominant light background RGB (works for white OR pastel card tint!)
   const borderSamples: Array<[number, number, number, number]> = [];
@@ -688,7 +860,8 @@ function makeCropTransparentAndTrim(
     const seedPixel = (x: number, y: number) => {
       const pIdx = y * cw + x;
       if (visited[pIdx]) return;
-      if (distToBg(pIdx).dist <= hardTol) {
+      const tol = isErasedCropPx(x, y) ? 68 : hardTol;
+      if (distToBg(pIdx).dist <= tol) {
         visited[pIdx] = 1;
         queue[qTail++] = pIdx;
       }
@@ -718,13 +891,21 @@ function makeCropTransparentAndTrim(
       ];
       for (const nb of nbs) {
         if (nb < 0 || visited[nb]) continue;
+        const nbx = nb % cw;
+        const nby = (nb - nbx) / cw;
+        const nbErased = isErasedCropPx(nbx, nby);
+        const effHardTol = nbErased ? 68 : hardTol;
+        const effSoftTol = nbErased ? 88 : softTol;
         const { dist, refR, refG, refB } = distToBg(nb);
-        if (dist <= hardTol) {
+        if (dist <= effHardTol) {
           visited[nb] = 1;
           queue[qTail++] = nb;
-        } else if (dist <= softTol) {
+        } else if (dist <= effSoftTol) {
           visited[nb] = 1;
-          const alphaFrac = Math.max(0.04, Math.min(1, (dist - hardTol) / (softTol - hardTol)));
+          const alphaFrac = Math.max(
+            0.04,
+            Math.min(1, (dist - effHardTol) / Math.max(1, effSoftTol - effHardTol))
+          );
           const i4 = nb * 4;
           // RGB color decontamination: strip background halo from semi-transparent outline pixels!
           const invBg = 1 - alphaFrac;
@@ -732,6 +913,21 @@ function makeCropTransparentAndTrim(
           d[i4 + 1] = Math.max(0, Math.min(255, Math.round((d[i4 + 1] - invBg * refG) / alphaFrac)));
           d[i4 + 2] = Math.max(0, Math.min(255, Math.round((d[i4 + 2] - invBg * refB) / alphaFrac)));
           d[i4 + 3] = Math.round(d[i4 + 3] * alphaFrac);
+        }
+      }
+    }
+
+    // Stage 1b: Guarantee 0 ghost rectangles from enclosed inpainted text patches inside the crop
+    if (sourceErasedMask) {
+      for (let y = 0; y < ch; y++) {
+        for (let x = 0; x < cw; x++) {
+          const pIdx = y * cw + x;
+          if (!visited[pIdx] && d[pIdx * 4 + 3] > 0 && isErasedCropPx(x, y)) {
+            if (distToBg(pIdx).dist <= 56) {
+              d[pIdx * 4 + 3] = 0;
+              visited[pIdx] = 1;
+            }
+          }
         }
       }
     }
@@ -836,14 +1032,16 @@ function makeCropTransparentAndTrim(
  * has 0 AI calls, so multi-icon digital PDFs ALSO split into separate movable transparent PNGs!).
  */
 function detectArtworkIslandsFromCanvas(
-  erasedCanvas: HTMLCanvasElement
+  erasedCanvas: HTMLCanvasElement,
+  erasedMask?: Uint8Array
 ): DecomposedInfographicIllustration[] {
   const full = makeCropTransparentAndTrim(
     erasedCanvas,
     0,
     0,
     erasedCanvas.width,
-    erasedCanvas.height
+    erasedCanvas.height,
+    erasedMask
   );
   if (!full) return [];
 
@@ -1085,7 +1283,8 @@ function buildImagesFromDecomposedCanvas(
   erasedCanvas: HTMLCanvasElement,
   baseImgObj: ImageObject,
   illustrations: DecomposedInfographicIllustration[],
-  startZ: number
+  startZ: number,
+  erasedMask?: Uint8Array
 ): ImageObject[] {
   const cw = erasedCanvas.width;
   const ch = erasedCanvas.height;
@@ -1109,7 +1308,7 @@ function buildImagesFromDecomposedCanvas(
     const sh = sy2 - sy;
     if (sw < 16 || sh < 16) continue;
 
-    const cropped = makeCropTransparentAndTrim(erasedCanvas, sx, sy, sw, sh);
+    const cropped = makeCropTransparentAndTrim(erasedCanvas, sx, sy, sw, sh, erasedMask);
     if (!cropped) continue;
 
     const finalCanvasX = sx + cropped.trimX;
@@ -1142,7 +1341,7 @@ function buildImagesFromDecomposedCanvas(
   }
 
   if (outImages.length === 0) {
-    const full = makeCropTransparentAndTrim(erasedCanvas, 0, 0, cw, ch);
+    const full = makeCropTransparentAndTrim(erasedCanvas, 0, 0, cw, ch, erasedMask);
     if (full) {
       outImages.push({
         ...baseImgObj,
@@ -1418,7 +1617,8 @@ async function callDecomposerGeminiCascade(
  */
 export async function decomposeInfographicImage(
   imgObj: ImageObject,
-  onProgress?: (msg: string) => void
+  onProgress?: (msg: string) => void,
+  sharedOperationId?: string
 ): Promise<DecomposeInfographicResult> {
   onProgress?.('🖼️ Προετοιμασία εικόνας infographic σε υψηλή ανάλυση...');
   const srcUrl = imgObj.originalDataUrl || imgObj.dataUrl;
@@ -1426,7 +1626,8 @@ export async function decomposeInfographicImage(
   const { base64 } = await prepareInfographicJpegForGemini(htmlImg);
 
   const prompt = buildDecomposerPrompt();
-  const opId = beginLogicalGeminiOperation('infographic_decompose');
+  const ownsOp = !sharedOperationId;
+  const opId = sharedOperationId || beginLogicalGeminiOperation('infographic_decompose');
 
   let rawText = '';
   let modelUsed = '';
@@ -1435,7 +1636,9 @@ export async function decomposeInfographicImage(
     rawText = out.rawText;
     modelUsed = out.modelUsed;
   } finally {
-    finishLogicalGeminiOperation();
+    if (ownsOp) {
+      finishLogicalGeminiOperation();
+    }
   }
 
   const { cards, dividers, blocks, illustrations } = parseDecomposerJson(rawText);
@@ -1448,13 +1651,18 @@ export async function decomposeInfographicImage(
     `✂️ Σύνθεση ${cards.length > 0 ? `${cards.length} καρτών, ` : ''}${Math.max(1, illustrations.length)} διάφανων εικόνων & ${blocks.length} κειμένων...`
   );
 
-  const erasedCanvas = buildTextAndCardErasedCanvas(htmlImg, blocks, cards, dividers);
+  const { canvas: erasedCanvas, erasedMask } = buildTextAndCardErasedCanvas(
+    htmlImg,
+    blocks,
+    cards,
+    dividers
+  );
   const strokes = buildVectorCardAndDividerStrokes(cards, dividers, imgObj, imgObj.layerId, baseZ);
   const effectiveIllustrations =
     illustrations.length >= 2
       ? illustrations
       : illustrations.length === 0
-        ? detectArtworkIslandsFromCanvas(erasedCanvas)
+        ? detectArtworkIslandsFromCanvas(erasedCanvas, erasedMask)
         : illustrations;
 
   const imageStartZ = baseZ + strokes.length + 1;
@@ -1462,7 +1670,8 @@ export async function decomposeInfographicImage(
     erasedCanvas,
     imgObj,
     effectiveIllustrations,
-    imageStartZ
+    imageStartZ,
+    erasedMask
   );
   const textStartZ = imageStartZ + images.length + 1;
   const texts = buildTextObjectsFromBlocks(blocks, imgObj, textStartZ);
@@ -1599,72 +1808,30 @@ async function extractDigitalPdfInfographicBlocks(
  * vector cards & dividers, splits distinct sub-illustrations into defringed transparent PNGs,
  * and returns pixel-aligned, auto-fitted editable TextObjects.
  */
-export async function decomposeInfographicFile(
-  file: File,
-  currentOrientation: 'portrait' | 'landscape',
-  layerId: string,
-  baseZ: number,
-  onProgress?: (msg: string) => void
-): Promise<DecomposeInfographicFileResult> {
-  const lower = file.name.toLowerCase();
-  const isPdf = lower.endsWith('.pdf') || file.type === 'application/pdf';
-  const fallbackTitle = file.name.replace(/\.[^.]+$/, '').slice(0, 48) || 'Infographic';
-
-  let rawDataUrl = '';
-  let natW = 1200;
-  let natH = 800;
-  let digitalPdfBlocks: DecomposedInfographicTextBlock[] = [];
-
-  if (isPdf) {
-    onProgress?.('📄 Ανάγνωση PDF Infographic σε υψηλή ανάλυση...');
-    const pdfjsLib = await import('pdfjs-dist');
-    if (!pdfjsLib.GlobalWorkerOptions.workerSrc) {
-      pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-        'pdfjs-dist/build/pdf.worker.min.mjs',
-        import.meta.url
-      ).toString();
-    }
-    const buf = await file.arrayBuffer();
-    const pdfDoc = await pdfjsLib.getDocument({ data: buf }).promise;
-    const page1 = await pdfDoc.getPage(1);
-    const baseVp = page1.getViewport({ scale: 1 });
-    const renderScale = Math.min(3.0, Math.max(1.5, 2200 / Math.max(1, baseVp.width, baseVp.height)));
-    const vp = page1.getViewport({ scale: renderScale });
-
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(vp.width));
-    canvas.height = Math.max(1, Math.round(vp.height));
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Canvas 2D context unavailable');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    await page1.render({ canvasContext: ctx, viewport: vp }).promise;
-
-    natW = canvas.width;
-    natH = canvas.height;
-    rawDataUrl = canvas.toDataURL('image/jpeg', 0.94);
-
-    try {
-      digitalPdfBlocks = await extractDigitalPdfInfographicBlocks(page1, vp);
-    } catch {
-      digitalPdfBlocks = [];
-    }
-    await pdfDoc.destroy();
-  } else {
-    onProgress?.('🖼️ Φόρτωση εικόνας Infographic...');
-    rawDataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () =>
-        typeof reader.result === 'string'
-          ? resolve(reader.result)
-          : reject(new Error('Αδυναμία ανάγνωσης αρχείου.'));
-      reader.onerror = () => reject(new Error('Αδυναμία ανάγνωσης αρχείου.'));
-      reader.readAsDataURL(file);
-    });
-    const probeImg = await loadHtmlImage(rawDataUrl);
-    natW = Math.max(1, probeImg.naturalWidth || probeImg.width);
-    natH = Math.max(1, probeImg.naturalHeight || probeImg.height);
-  }
+async function decomposeSinglePreparedPage(args: {
+  rawDataUrl: string;
+  natW: number;
+  natH: number;
+  digitalPdfBlocks: DecomposedInfographicTextBlock[];
+  fallbackTitle: string;
+  currentOrientation: 'portrait' | 'landscape';
+  layerId: string;
+  baseZ: number;
+  sharedOperationId: string;
+  onProgress?: (msg: string) => void;
+}): Promise<DecomposeInfographicFileResult> {
+  const {
+    rawDataUrl,
+    natW,
+    natH,
+    digitalPdfBlocks,
+    fallbackTitle,
+    currentOrientation,
+    layerId,
+    baseZ,
+    sharedOperationId,
+    onProgress,
+  } = args;
 
   // Auto-detect Landscape vs Portrait orientation so the infographic fills the page naturally!
   const desiredOrientation: 'landscape' | 'portrait' =
@@ -1701,13 +1868,19 @@ export async function decomposeInfographicFile(
   if (digitalPdfBlocks.length >= 4) {
     onProgress?.(`⚡ Ψηφιακό PDF (${digitalPdfBlocks.length} κείμενα — 0 AI!)...`);
     const htmlImg = await loadHtmlImage(rawDataUrl);
-    const erasedCanvas = buildTextAndCardErasedCanvas(htmlImg, digitalPdfBlocks, [], []);
-    const detectedIslands = detectArtworkIslandsFromCanvas(erasedCanvas);
+    const { canvas: erasedCanvas, erasedMask } = buildTextAndCardErasedCanvas(
+      htmlImg,
+      digitalPdfBlocks,
+      [],
+      []
+    );
+    const detectedIslands = detectArtworkIslandsFromCanvas(erasedCanvas, erasedMask);
     const images = buildImagesFromDecomposedCanvas(
       erasedCanvas,
       baseImgObj,
       detectedIslands,
-      baseZ + 1
+      baseZ + 1,
+      erasedMask
     );
     const texts = buildTextObjectsFromBlocks(
       digitalPdfBlocks,
@@ -1729,7 +1902,7 @@ export async function decomposeInfographicFile(
   }
 
   // Image or scanned/raster PDF -> Gemini Vision decomposer (vector cards + defringed sub-illustrations + calibrated texts!)
-  const aiRes = await decomposeInfographicImage(baseImgObj, onProgress);
+  const aiRes = await decomposeInfographicImage(baseImgObj, onProgress, sharedOperationId);
   const firstHeading = aiRes.texts[0]?.text?.split('\n')[0]?.slice(0, 48) || fallbackTitle;
   return {
     strokes: aiRes.strokes,
@@ -1742,4 +1915,156 @@ export async function decomposeInfographicFile(
     illustrationCount: aiRes.illustrationCount,
     cardCount: aiRes.cardCount,
   };
+}
+
+/**
+ * Imports a ready-made Infographic file (`.pdf` up to `maxPages` pages, or image `.png`/`.jpg`/`.webp`),
+ * auto-detects Landscape vs Portrait orientation per page, reconstructs editable vector cards & dividers,
+ * splits distinct sub-illustrations into defringed transparent PNGs, and returns pixel-aligned editable TextObjects.
+ */
+export async function decomposeInfographicFilePages(
+  file: File,
+  currentOrientation: 'portrait' | 'landscape',
+  layerId: string,
+  baseZ: number,
+  onProgress?: (msg: string) => void,
+  maxPages = 4
+): Promise<DecomposeInfographicFileResult[]> {
+  const lower = file.name.toLowerCase();
+  const isPdf = lower.endsWith('.pdf') || file.type === 'application/pdf';
+  const fallbackTitle = file.name.replace(/\.[^.]+$/, '').slice(0, 48) || 'Infographic';
+  const sharedOperationId = beginLogicalGeminiOperation('infographic_decompose');
+
+  try {
+    if (isPdf) {
+      onProgress?.('📄 Ανάγνωση PDF Infographic σε υψηλή ανάλυση...');
+      const pdfjsLib = await import('pdfjs-dist');
+      if (!pdfjsLib.GlobalWorkerOptions.workerSrc) {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+          'pdfjs-dist/build/pdf.worker.min.mjs',
+          import.meta.url
+        ).toString();
+      }
+      const buf = await file.arrayBuffer();
+      const pdfDoc = await pdfjsLib.getDocument({ data: buf }).promise;
+      const pageCount = Math.max(1, Math.min(pdfDoc.numPages || 1, maxPages));
+
+      const preparedPages: Array<{
+        rawDataUrl: string;
+        natW: number;
+        natH: number;
+        digitalPdfBlocks: DecomposedInfographicTextBlock[];
+      }> = [];
+
+      try {
+        for (let pNum = 1; pNum <= pageCount; pNum++) {
+          if (pageCount > 1) {
+            onProgress?.(`📄 Ανάγνωση σελίδας ${pNum}/${pageCount} του PDF Infographic...`);
+          }
+          const pdfPage = await pdfDoc.getPage(pNum);
+          const baseVp = pdfPage.getViewport({ scale: 1 });
+          const renderScale = Math.min(
+            3.0,
+            Math.max(1.5, 2200 / Math.max(1, baseVp.width, baseVp.height))
+          );
+          const vp = pdfPage.getViewport({ scale: renderScale });
+
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(vp.width));
+          canvas.height = Math.max(1, Math.round(vp.height));
+          const ctx = canvas.getContext('2d');
+          if (!ctx) throw new Error('Canvas 2D context unavailable');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          await pdfPage.render({ canvasContext: ctx, viewport: vp }).promise;
+
+          let digitalPdfBlocks: DecomposedInfographicTextBlock[] = [];
+          try {
+            digitalPdfBlocks = await extractDigitalPdfInfographicBlocks(pdfPage, vp);
+          } catch {
+            digitalPdfBlocks = [];
+          }
+
+          preparedPages.push({
+            rawDataUrl: canvas.toDataURL('image/jpeg', 0.94),
+            natW: canvas.width,
+            natH: canvas.height,
+            digitalPdfBlocks,
+          });
+        }
+      } finally {
+        await pdfDoc.destroy();
+      }
+
+      const outResults: DecomposeInfographicFileResult[] = [];
+      for (let idx = 0; idx < preparedPages.length; idx++) {
+        const pg = preparedPages[idx];
+        const pagePrefix =
+          preparedPages.length > 1 ? `[Σελίδα ${idx + 1}/${preparedPages.length}] ` : '';
+        const res = await decomposeSinglePreparedPage({
+          rawDataUrl: pg.rawDataUrl,
+          natW: pg.natW,
+          natH: pg.natH,
+          digitalPdfBlocks: pg.digitalPdfBlocks,
+          fallbackTitle:
+            preparedPages.length > 1 ? `${fallbackTitle} (${idx + 1})` : fallbackTitle,
+          currentOrientation,
+          layerId: idx === 0 ? layerId : 'layer-1',
+          baseZ: idx === 0 ? baseZ : 1,
+          sharedOperationId,
+          onProgress: onProgress ? (m) => onProgress(`${pagePrefix}${m}`) : undefined,
+        });
+        outResults.push(res);
+      }
+      return outResults;
+    }
+
+    onProgress?.('🖼️ Φόρτωση εικόνας Infographic...');
+    const rawDataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () =>
+        typeof reader.result === 'string'
+          ? resolve(reader.result)
+          : reject(new Error('Αδυναμία ανάγνωσης αρχείου.'));
+      reader.onerror = () => reject(new Error('Αδυναμία ανάγνωσης αρχείου.'));
+      reader.readAsDataURL(file);
+    });
+    const probeImg = await loadHtmlImage(rawDataUrl);
+    const natW = Math.max(1, probeImg.naturalWidth || probeImg.width);
+    const natH = Math.max(1, probeImg.naturalHeight || probeImg.height);
+
+    const single = await decomposeSinglePreparedPage({
+      rawDataUrl,
+      natW,
+      natH,
+      digitalPdfBlocks: [],
+      fallbackTitle,
+      currentOrientation,
+      layerId,
+      baseZ,
+      sharedOperationId,
+      onProgress,
+    });
+    return [single];
+  } finally {
+    finishLogicalGeminiOperation();
+  }
+}
+
+export async function decomposeInfographicFile(
+  file: File,
+  currentOrientation: 'portrait' | 'landscape',
+  layerId: string,
+  baseZ: number,
+  onProgress?: (msg: string) => void
+): Promise<DecomposeInfographicFileResult> {
+  const pages = await decomposeInfographicFilePages(
+    file,
+    currentOrientation,
+    layerId,
+    baseZ,
+    onProgress,
+    1
+  );
+  return pages[0];
 }

@@ -4,6 +4,7 @@ import { Heart, LayoutGrid, Loader2, Play, Sparkles, Upload, X, Zap } from 'luci
 import {
   analyzePageOccupancyForInfographic,
   generateEditableInfographicObjects,
+  type InfographicArchetype,
   type InfographicStyle,
 } from '../../stem-engines/ai/aiInfographicGenerator';
 import {
@@ -18,7 +19,14 @@ import {
   type SavedFavoriteAiAnimation,
 } from '../../stem-engines/ai/favoriteAiAnimationsStore';
 import { getActiveCanvasLocale } from '../../i18n/canvasLocale';
-import { getPageLogicalHeight, getPageLogicalWidth, type AiAnimationObject, type NotePage } from '../../types/note';
+import {
+  A4_LONG_PX,
+  A4_SHORT_PX,
+  getPageLogicalHeight,
+  getPageLogicalWidth,
+  type AiAnimationObject,
+  type NotePage,
+} from '../../types/note';
 import type { EditorTopToolbarCtx } from './EditorTopToolbar';
 
 const STYLE_OPTIONS: Array<{
@@ -98,6 +106,8 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'infographic' | 'animation'>('infographic');
   const [selectedStyle, setSelectedStyle] = useState<InfographicStyle>('studio');
+  const [selectedArchetype, setSelectedArchetype] = useState<InfographicArchetype>('auto');
+  const [targetOrientation, setTargetOrientation] = useState<'landscape' | 'portrait'>('landscape');
   const [customTitle, setCustomTitle] = useState('');
   const [selectedVariantId, setSelectedVariantId] = useState<string>('');
   const [isGenerating, setIsGenerating] = useState(false);
@@ -188,7 +198,7 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
       }
       const rect = btnRef.current?.getBoundingClientRect();
       if (rect) {
-        const popW = 296;
+        const popW = 312;
         const left = Math.max(12, Math.min(window.innerWidth - popW - 12, rect.left + rect.width / 2 - popW / 2));
         setPopoverPos({ top: rect.bottom + 10, left });
       }
@@ -323,16 +333,30 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
     const topicTitle = (customTitle || analysis.titleText).trim();
     if (!topicTitle || isGenerating) return;
 
-    const placeOnNewPage = !analysis.isEmptyPage;
+    const hasExistingCanvasTitle = analysis.selectedTitleTextIds.length > 0;
+    const currentPageOrient: 'landscape' | 'portrait' =
+      activePage.orientation === 'landscape' ? 'landscape' : 'portrait';
+    // Keep on the current page ONLY if it is completely blank OR if it only holds the selected canvas title in matching orientation
+    const canStayOnCurrentPage =
+      analysis.isEmptyPage && (!hasExistingCanvasTitle || currentPageOrient === targetOrientation);
+    const placeOnNewPage = !canStayOnCurrentPage;
+    // Always include the poster Title & Subtitle banner UNLESS staying directly underneath an already-written canvas title!
+    const includeTitleBanner = placeOnNewPage || !hasExistingCanvasTitle;
+
     if (placeOnNewPage && checkPageLimitOrOpenModal && !checkPageLimitOrOpenModal(activeNotebook, 1)) {
       return;
     }
 
     setIsGenerating(true);
     try {
-      const pW = getPageLogicalWidth(activePage);
-      const pH = getPageLogicalHeight(activePage);
-      const targetLayerId = placeOnNewPage ? 'layer-1' : activeLayerId || activePage.layers?.[0]?.id || 'layer-1';
+      const effectiveOrient: 'landscape' | 'portrait' = includeTitleBanner
+        ? targetOrientation
+        : currentPageOrient;
+      const pW = effectiveOrient === 'landscape' ? A4_LONG_PX : A4_SHORT_PX;
+      const pH = effectiveOrient === 'landscape' ? A4_SHORT_PX : A4_LONG_PX;
+      const targetLayerId = placeOnNewPage
+        ? 'layer-1'
+        : activeLayerId || activePage.layers?.[0]?.id || 'layer-1';
       const baseZ = placeOnNewPage ? 1 : getNextPageZOrder ? getNextPageZOrder(activePage) : 100;
 
       const result = await generateEditableInfographicObjects({
@@ -341,11 +365,13 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
         locale: isEl ? 'el' : 'en',
         pageWidth: pW,
         pageHeight: pH,
-        startY: analysis.titleBottomY + 22,
-        includeTitleBanner: placeOnNewPage,
+        startY: includeTitleBanner ? 28 : analysis.titleBottomY + 18,
+        includeTitleBanner,
         overrideFontFamily: analysis.titleFontFamily,
+        preferredArchetype: selectedArchetype,
         layerId: targetLayerId,
         baseZOrder: baseZ,
+        onProgress: (msg) => showToast(msg),
       });
 
       if (!result) {
@@ -366,9 +392,9 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
         const newPage: NotePage = {
           id: `page-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           title: topicTitle.slice(0, 42),
-          template: refPage.backgroundDataUrl ? 'blank' : refPage.template,
+          template: refPage.backgroundDataUrl ? 'grid' : refPage.template,
           paperColor: refPage.backgroundDataUrl ? undefined : refPage.paperColor,
-          orientation: refPage.orientation || 'portrait',
+          orientation: effectiveOrient,
           layers: [
             { id: 'layer-1', name: isEl ? 'Σημειώσεις & Σχήματα' : 'Notes & Shapes', visible: true, locked: false, opacity: 1 },
             { id: 'layer-2', name: isEl ? 'Λύσεις / Προσθήκες' : 'Solutions / Notes', visible: true, locked: false, opacity: 1 },
@@ -420,15 +446,19 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
         queueMicrotask(() => renderStaticSceneRef?.current?.(true));
         showToast(
           isEl
-            ? '✨ Δημιουργήθηκε editable Infographic σε νέα σελίδα!'
+            ? `✨ Δημιουργήθηκε editable Infographic (${
+                effectiveOrient === 'landscape' ? 'Οριζόντια' : 'Κάθετη'
+              } σελίδα)!`
             : '✨ Created editable Infographic on a new page!'
         );
       } else {
-        // Current page is empty (except title) -> insert directly below the title with 100% 1-click Undo!
+        // Current page is empty -> apply desired orientation & insert with 100% 1-click Undo!
         if (suppressNextUndoRecordRef) suppressNextUndoRecordRef.current = false;
         updateActivePage(
           (page) => ({
             ...page,
+            title: includeTitleBanner ? topicTitle.slice(0, 42) : page.title,
+            orientation: effectiveOrient,
             strokes: [...page.strokes, ...result.strokes],
             texts: [...(page.texts || []), ...result.texts],
             images: [...(page.images || []), ...result.images],
@@ -443,7 +473,9 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
         queueMicrotask(() => renderStaticSceneRef?.current?.(true));
         showToast(
           isEl
-            ? '✨ Δημιουργήθηκε editable Infographic! (1-κλικ Undo διαθέσιμο)'
+            ? `✨ Δημιουργήθηκε editable Infographic (${
+                effectiveOrient === 'landscape' ? 'Οριζόντια' : 'Κάθετη'
+              } • 1-κλικ Undo)!`
             : '✨ Created editable Infographic! (1-click Undo ready)'
         );
       }
@@ -481,7 +513,7 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
         : '✨ Importing & converting Infographic to editable objects...'
     );
     try {
-      const { decomposeInfographicFile } = await import(
+      const { decomposeInfographicFilePages } = await import(
         '../../stem-engines/ai/aiInfographicDecomposer'
       );
       const currentOrient: 'portrait' | 'landscape' =
@@ -493,73 +525,107 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
         !activePage.backgroundDataUrl &&
         !(activePage.worksheetBlocks && activePage.worksheetBlocks.length > 0);
 
-      const placeOnNewPage = !isPageCompletelyEmpty && Boolean(setNotebooks && activeNotebook);
-      const targetLayerId = placeOnNewPage ? 'layer-1' : activeLayerId;
-      const baseZ = placeOnNewPage
+      const placeFirstOnNewPage = !isPageCompletelyEmpty && Boolean(setNotebooks && activeNotebook);
+      const targetLayerId = placeFirstOnNewPage ? 'layer-1' : activeLayerId;
+      const baseZ = placeFirstOnNewPage
         ? 1
         : (activePage.images?.length || 0) +
           (activePage.strokes?.length || 0) +
           (activePage.texts?.length || 0) +
           1;
-      const res = await decomposeInfographicFile(
+      const pageResults = await decomposeInfographicFilePages(
         file,
         currentOrient,
         targetLayerId,
         baseZ,
-        (msg) => showToast(msg)
+        (msg) => showToast(msg),
+        4
       );
+      const firstRes = pageResults[0];
+      if (!firstRes) return;
 
-      if (placeOnNewPage && setNotebooks && activeNotebook) {
+      const extraNewPagesNeeded = placeFirstOnNewPage
+        ? pageResults.length
+        : Math.max(0, pageResults.length - 1);
+      if (
+        extraNewPagesNeeded > 0 &&
+        checkPageLimitOrOpenModal &&
+        !checkPageLimitOrOpenModal(activeNotebook, extraNewPagesNeeded)
+      ) {
+        return;
+      }
+
+      if ((placeFirstOnNewPage || pageResults.length > 1) && setNotebooks && activeNotebook) {
         const latestNb =
           (notebooksRef?.current || []).find((n: any) => n.id === activeNotebook.id) || activeNotebook;
-        const insertIdx = Math.min(latestNb.pages.length, activePageIndex + 1);
         const refPage = latestNb.pages[activePageIndex] || activePage;
-        const newPage: NotePage = {
-          id: `page-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          title: res.inferredTitle || 'Infographic',
+        const makeImportedPage = (r: typeof firstRes, idxOffset: number): NotePage => ({
+          id: `page-${Date.now()}-${idxOffset}-${Math.random().toString(36).slice(2, 6)}`,
+          title: r.inferredTitle || 'Infographic',
           template: refPage.backgroundDataUrl ? 'grid' : refPage.template,
           paperColor: refPage.backgroundDataUrl ? undefined : refPage.paperColor,
-          orientation: res.desiredOrientation,
+          orientation: r.desiredOrientation,
           layers: [
             { id: 'layer-1', name: isEl ? 'Σημειώσεις & Σχήματα' : 'Notes & Shapes', visible: true, locked: false, opacity: 1 },
             { id: 'layer-2', name: isEl ? 'Λύσεις / Προσθήκες' : 'Solutions / Notes', visible: true, locked: false, opacity: 1 },
           ],
-          strokes: res.strokes,
-          texts: res.texts,
-          images: res.images,
+          strokes: r.strokes,
+          texts: r.texts,
+          images: r.images,
           tapes: [],
-        };
+        });
+
+        const nextPages = [...latestNb.pages];
+        let targetIdx = activePageIndex;
+        if (placeFirstOnNewPage) {
+          const insertIdx = Math.min(nextPages.length, activePageIndex + 1);
+          const created = pageResults.map((r, i) => makeImportedPage(r, i));
+          nextPages.splice(insertIdx, 0, ...created);
+          targetIdx = insertIdx;
+          ctx.pushUndoSnapshot?.(
+            { ...created[0], strokes: [], texts: [], images: [] },
+            true
+          );
+        } else {
+          // Put page 1 onto the currently empty active page and insert pages 2..N right after it!
+          ctx.pushUndoSnapshot?.(refPage, true);
+          nextPages[activePageIndex] = {
+            ...refPage,
+            title: firstRes.inferredTitle || refPage.title,
+            orientation: firstRes.desiredOrientation,
+            strokes: [...refPage.strokes, ...firstRes.strokes],
+            images: [...(refPage.images || []), ...firstRes.images],
+            texts: [...(refPage.texts || []), ...firstRes.texts],
+          };
+          const trailing = pageResults.slice(1).map((r, i) => makeImportedPage(r, i + 1));
+          if (trailing.length > 0) {
+            nextPages.splice(activePageIndex + 1, 0, ...trailing);
+          }
+          targetIdx = activePageIndex;
+        }
 
         const gap = typeof PAGE_GAP === 'number' ? PAGE_GAP : 32;
         let newTopY = 0;
-        for (let i = 0; i < insertIdx && i < latestNb.pages.length; i++) {
-          newTopY += getPageLogicalHeight(latestNb.pages[i]) + gap;
+        for (let i = 0; i < targetIdx && i < nextPages.length; i++) {
+          newTopY += getPageLogicalHeight(nextPages[i]) + gap;
         }
-        const previewPages = [...latestNb.pages];
-        previewPages.splice(insertIdx, 0, newPage);
         let nextTotalH = 0;
-        previewPages.forEach((p: NotePage, idx: number) => {
+        nextPages.forEach((p: NotePage, idx: number) => {
           nextTotalH += getPageLogicalHeight(p) + (idx > 0 ? gap : 0);
         });
         if (totalDocumentHeightRef) totalDocumentHeightRef.current = nextTotalH;
 
         userEditedInSessionRef?.current?.add(latestNb.id);
         markNotebookMetaDirty?.(latestNb.id);
-        // Push an empty pre-insert Undo snapshot for the new page so 1-click Cmd+Z clears the imported objects cleanly!
-        ctx.pushUndoSnapshot?.(
-          { ...newPage, strokes: [], texts: [], images: [] },
-          true
+        const nextNbs = (notebooksRef?.current || [latestNb]).map((nb: any) =>
+          nb.id === latestNb.id
+            ? { ...nb, updatedAt: new Date().toISOString(), pages: nextPages }
+            : nb
         );
-        const nextNbs = (notebooksRef?.current || [latestNb]).map((nb: any) => {
-          if (nb.id !== latestNb.id) return nb;
-          const nextPages = [...nb.pages];
-          nextPages.splice(insertIdx, 0, newPage);
-          return { ...nb, updatedAt: new Date().toISOString(), pages: nextPages };
-        });
         if (notebooksRef) notebooksRef.current = nextNbs;
         setNotebooks(nextNbs);
-        setActivePageIndex?.(insertIdx);
-        if (activeDrawingPageIndexRef) activeDrawingPageIndexRef.current = insertIdx;
+        setActivePageIndex?.(targetIdx);
+        if (activeDrawingPageIndexRef) activeDrawingPageIndexRef.current = targetIdx;
         const z = zoomRef?.current || 1;
         applyPaperTransformDirect?.(z, 0, -newTopY * z, true);
       } else {
@@ -567,10 +633,11 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
         updateActivePage(
           (page) => ({
             ...page,
-            orientation: res.desiredOrientation,
-            strokes: [...page.strokes, ...res.strokes],
-            images: [...(page.images || []), ...res.images],
-            texts: [...(page.texts || []), ...res.texts],
+            title: firstRes.inferredTitle || page.title,
+            orientation: firstRes.desiredOrientation,
+            strokes: [...page.strokes, ...firstRes.strokes],
+            images: [...(page.images || []), ...firstRes.images],
+            texts: [...(page.texts || []), ...firstRes.texts],
           }),
           true
         );
@@ -582,13 +649,18 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
       setEditingTextId?.(null);
       staticPageRenderCacheRef?.current?.clear();
       queueMicrotask(() => renderStaticSceneRef?.current?.(true));
-      const cardsPart = res.cardCount > 0 ? `${res.cardCount} κάρτες • ` : '';
+      const totalCards = pageResults.reduce((s, r) => s + r.cardCount, 0);
+      const totalImgs = pageResults.reduce((s, r) => s + r.illustrationCount, 0);
+      const totalBlocks = pageResults.reduce((s, r) => s + r.blockCount, 0);
+      const allNoAi = pageResults.every((r) => !r.usedAi);
+      const cardsPart = totalCards > 0 ? `${totalCards} κάρτες • ` : '';
+      const pagesPart = pageResults.length > 1 ? `${pageResults.length} σελίδες • ` : '';
       showToast(
         isEl
-          ? `✅ Editable Infographic (${cardsPart}${res.illustrationCount} διάφανες εικόνες • ${res.blockCount} κείμενα${
-              res.usedAi ? '' : ' • χωρίς AI'
-            } • ${res.desiredOrientation === 'landscape' ? 'Οριζόντια' : 'Κάθετη'} σελίδα)!`
-          : `✅ Editable Infographic (${res.illustrationCount} transparent images • ${res.blockCount} texts)!`
+          ? `✅ Editable Infographic (${pagesPart}${cardsPart}${totalImgs} διάφανες εικόνες • ${totalBlocks} κείμενα${
+              allNoAi ? ' • χωρίς AI' : ''
+            } • ${firstRes.desiredOrientation === 'landscape' ? 'Οριζόντια' : 'Κάθετη'} σελίδα)!`
+          : `✅ Editable Infographic (${totalImgs} transparent images • ${totalBlocks} texts)!`
       );
     } catch (err: any) {
       showToast(
@@ -645,7 +717,7 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
           <div
             ref={popoverRef}
             style={{ top: popoverPos.top, left: popoverPos.left }}
-            className="fixed z-[120] w-[296px] rounded-xl bg-[#fdfbf7]/92 backdrop-blur-2xl border border-white/85 shadow-[0_14px_38px_-10px_rgba(27,42,74,0.24),inset_0_1px_0_rgba(255,255,255,0.92)] p-3 text-[#1b2a4a]"
+            className="fixed z-[120] w-[312px] rounded-xl bg-[#fdfbf7]/92 backdrop-blur-2xl border border-white/85 shadow-[0_14px_38px_-10px_rgba(27,42,74,0.24),inset_0_1px_0_rgba(255,255,255,0.92)] p-3 text-[#1b2a4a]"
           >
             {/* 2-Tab Dropdown Switcher: Infographic | Animation */}
             <div className="grid grid-cols-2 gap-1 p-1 mb-2.5 rounded-lg bg-[#ece7dc]/70 border border-[#dfd8cb]/80">
@@ -680,23 +752,30 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
               <span className="text-[10px] font-bold tracking-wider text-slate-500">
                 {isEl ? 'ΘΕΜΑ / ΤΙΤΛΟΣ' : 'TOPIC / TITLE'}
               </span>
-              {activeTab === 'infographic' && (
-                <span
-                  className={`px-1.5 py-0.5 rounded-[5px] text-[10px] font-semibold ${
-                    analysis.isEmptyPage
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80'
-                      : 'bg-amber-50 text-amber-800 border border-amber-200/80'
-                  }`}
-                >
-                  {analysis.isEmptyPage
-                    ? isEl
-                      ? 'Σε αυτή τη σελίδα'
-                      : 'On this page'
-                    : isEl
-                    ? '+ Νέα σελίδα'
-                    : '+ New page'}
-                </span>
-              )}
+              {activeTab === 'infographic' && (() => {
+                const staysOnPage =
+                  analysis.isEmptyPage &&
+                  (analysis.selectedTitleTextIds.length === 0 ||
+                    (activePage.orientation === 'landscape' ? 'landscape' : 'portrait') ===
+                      targetOrientation);
+                return (
+                  <span
+                    className={`px-1.5 py-0.5 rounded-[5px] text-[10px] font-semibold ${
+                      staysOnPage
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80'
+                        : 'bg-amber-50 text-amber-800 border border-amber-200/80'
+                    }`}
+                  >
+                    {staysOnPage
+                      ? isEl
+                        ? 'Σε αυτή τη σελίδα'
+                        : 'On this page'
+                      : isEl
+                      ? '+ Νέα σελίδα'
+                      : '+ New page'}
+                  </span>
+                );
+              })()}
             </div>
 
             <div className="mb-2.5">
@@ -726,6 +805,67 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
 
             {activeTab === 'infographic' ? (
               <>
+                {/* Page Orientation & Pedagogical Archetype Controls */}
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="text-[10px] font-bold tracking-wider text-slate-500">
+                    {isEl ? 'ΣΕΛΙΔΑ & ΔΟΜΗ' : 'PAGE & LAYOUT'}
+                  </span>
+                  <div className="grid grid-cols-2 gap-0.5 p-0.5 rounded-md bg-[#ece7dc]/75 border border-[#dfd8cb]/80">
+                    <button
+                      type="button"
+                      disabled={isGenerating}
+                      onClick={() => setTargetOrientation('landscape')}
+                      className={`px-2 py-0.5 rounded-[4px] text-[10.5px] font-bold transition cursor-pointer ${
+                        targetOrientation === 'landscape'
+                          ? 'bg-[#1b2a4a] text-white shadow-2xs'
+                          : 'text-[#475569] hover:text-[#1b2a4a]'
+                      }`}
+                    >
+                      {isEl ? 'Οριζόντια' : 'Landscape'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isGenerating}
+                      onClick={() => setTargetOrientation('portrait')}
+                      className={`px-2 py-0.5 rounded-[4px] text-[10.5px] font-bold transition cursor-pointer ${
+                        targetOrientation === 'portrait'
+                          ? 'bg-[#1b2a4a] text-white shadow-2xs'
+                          : 'text-[#475569] hover:text-[#1b2a4a]'
+                      }`}
+                    >
+                      {isEl ? 'Κάθετη' : 'Portrait'}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-4 gap-1 mb-2.5">
+                  {(
+                    [
+                      { id: 'auto', el: 'Αυτόματη', en: 'Auto' },
+                      { id: 'process', el: 'Στάδια →', en: 'Flow →' },
+                      { id: 'comparison', el: 'Σύγκριση', en: 'Compare' },
+                      { id: 'concept_grid', el: '4 Κάρτες', en: '4 Cards' },
+                    ] as Array<{ id: InfographicArchetype; el: string; en: string }>
+                  ).map((arch) => {
+                    const active = selectedArchetype === arch.id;
+                    return (
+                      <button
+                        key={arch.id}
+                        type="button"
+                        disabled={isGenerating}
+                        onClick={() => setSelectedArchetype(arch.id)}
+                        className={`py-1 px-1 rounded-md border text-[10.5px] font-bold transition cursor-pointer text-center truncate ${
+                          active
+                            ? 'bg-[#234978]/12 border-[#234978] text-[#1b2a4a]'
+                            : 'bg-white/65 border-[#dfd8cb]/80 text-[#475569] hover:bg-white/90 hover:text-[#1b2a4a]'
+                        }`}
+                      >
+                        {isEl ? arch.el : arch.en}
+                      </button>
+                    );
+                  })}
+                </div>
+
                 <div className="text-[10px] font-bold tracking-wider text-slate-500 mb-1.5">
                   {isEl ? 'ΣΤΥΛ ΣΚΙΤΣΩΝ & ΚΑΡΤΩΝ' : 'SKETCH & CARD STYLE'}
                 </div>
