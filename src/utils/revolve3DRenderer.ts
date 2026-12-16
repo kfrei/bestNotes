@@ -555,6 +555,80 @@ export function drawRevolve3DStroke(
       ctx.restore();
     }
 
+    // Subtle parallel 3D latitude / equator contour arcs in Studio mode (classy scientific-illustration depth cue!)
+    if (style === 'studio') {
+      const studioRingIndices = new Set<number>();
+      // 1. Widest belly / equator
+      let maxRIdx = 0;
+      for (let i = 1; i < samples.length; i++) {
+        if (samples[i].r > samples[maxRIdx].r) maxRIdx = i;
+      }
+      if (maxRIdx > 1 && maxRIdx < samples.length - 2) {
+        studioRingIndices.add(maxRIdx);
+      }
+      // 2. Sharp neck/shoulder transitions
+      for (let i = 2; i < samples.length - 2; i++) {
+        const d1 = samples[i].r - samples[i - 1].r;
+        const d2 = samples[i + 1].r - samples[i].r;
+        if (Math.abs(d2 - d1) > maxR * 0.09) {
+          studioRingIndices.add(i);
+        }
+      }
+      // 3. Evenly spaced subtle parallels (skipping top/bottom poles and any ring too close to an existing one)
+      const desiredYs = [0.22, 0.42, 0.62, 0.8];
+      const minGapY = Math.max(12, (maxY - minY) * 0.1);
+      for (const frac of desiredYs) {
+        const targetY = minY + frac * (maxY - minY);
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        for (let i = 1; i < samples.length - 1; i++) {
+          const d = Math.abs(samples[i].y - targetY);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = i;
+          }
+        }
+        let tooClose = false;
+        for (const existing of studioRingIndices) {
+          if (Math.abs(samples[existing].y - samples[bestIdx].y) < minGapY) {
+            tooClose = true;
+            break;
+          }
+        }
+        if (!tooClose && samples[bestIdx].r > maxR * 0.22) {
+          studioRingIndices.add(bestIdx);
+        }
+      }
+
+      for (const idx of studioRingIndices) {
+        const smp = samples[idx];
+        if (smp.r < 4) continue;
+        const ry = Math.max(1.5, smp.r * sinTilt);
+        const isEquator = idx === maxRIdx;
+        // Faint dashed back arc (when semi-transparent)
+        if (fillRatio < 0.88) {
+          ctx.save();
+          ctx.strokeStyle = inkColor;
+          ctx.globalAlpha = baseAlpha * (isEquator ? 0.11 : 0.075);
+          ctx.lineWidth = Math.max(0.75, contourW * 0.55);
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.ellipse(cx, smp.y, smp.r, ry, 0, Math.PI, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+        // Subtle solid front arc (equator slightly clearer than intermediate parallels)
+        ctx.save();
+        ctx.strokeStyle = inkColor;
+        ctx.globalAlpha = baseAlpha * (isEquator ? 0.2 : 0.13);
+        ctx.lineWidth = Math.max(0.8, contourW * (isEquator ? 0.62 : 0.52));
+        ctx.beginPath();
+        ctx.ellipse(cx, smp.y, smp.r, ry, 0, 0, Math.PI);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
     // Subtle glass specular highlight ribbon when transparent (great for lab flasks!)
     if (style === 'studio' && fillRatio < 0.88) {
       const specSide = lx >= 0 ? 0.52 : -0.52;
