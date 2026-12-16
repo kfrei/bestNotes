@@ -103,10 +103,44 @@ function extractRevolveProfile(pts: { x: number; y: number }[]): {
 
   if (rawSamples.length < 3) return null;
 
+  // Trim tiny tilted-edge slivers at the very top/bottom (e.g. a hand-drawn triangle whose base is tilted 1–3°):
+  // If a horizontal base/rim is slightly tilted, the outermost 3.5% scanlines shrink abruptly to a tiny corner sliver.
+  const trimMargin = Math.max(4, h * 0.038);
+  let startTrim = 0;
+  let peakTopR = rawSamples[0].r;
+  let peakTopIdx = 0;
+  for (let i = 1; i < rawSamples.length; i++) {
+    if (rawSamples[i].y - minY > trimMargin) break;
+    if (rawSamples[i].r > peakTopR) {
+      peakTopR = rawSamples[i].r;
+      peakTopIdx = i;
+    }
+  }
+  if (peakTopIdx > 0 && rawSamples[0].r < peakTopR * 0.65 && peakTopR > maxR * 0.25) {
+    startTrim = peakTopIdx;
+  }
+
+  let endTrim = rawSamples.length - 1;
+  let peakBotR = rawSamples[endTrim].r;
+  let peakBotIdx = endTrim;
+  for (let i = endTrim - 1; i >= startTrim; i--) {
+    if (maxY - rawSamples[i].y > trimMargin) break;
+    if (rawSamples[i].r > peakBotR) {
+      peakBotR = rawSamples[i].r;
+      peakBotIdx = i;
+    }
+  }
+  if (peakBotIdx < endTrim && rawSamples[endTrim].r < peakBotR * 0.65 && peakBotR > maxR * 0.25) {
+    endTrim = peakBotIdx;
+  }
+
+  const trimmedSamples = rawSamples.slice(startTrim, endTrim + 1);
+  if (trimmedSamples.length < 3) return null;
+
   // Compute smooth profile normals (nr, ny), preserving sharp corners (e.g. flask neck → sphere)
-  const samples: ProfileSample[] = rawSamples.map((cur, i) => {
-    const prev = rawSamples[Math.max(0, i - 1)];
-    const next = rawSamples[Math.min(rawSamples.length - 1, i + 1)];
+  const samples: ProfileSample[] = trimmedSamples.map((cur, i) => {
+    const prev = trimmedSamples[Math.max(0, i - 1)];
+    const next = trimmedSamples[Math.min(trimmedSamples.length - 1, i + 1)];
     const drPrev = cur.r - prev.r;
     const dyPrev = Math.max(0.001, cur.y - prev.y);
     const drNext = next.r - cur.r;
@@ -114,14 +148,14 @@ function extractRevolveProfile(pts: { x: number; y: number }[]): {
 
     const slopePrev = drPrev / dyPrev;
     const slopeNext = drNext / dyNext;
-    const isCorner = i > 0 && i < rawSamples.length - 1 && Math.abs(slopeNext - slopePrev) > 1.8;
+    const isCorner = i > 0 && i < trimmedSamples.length - 1 && Math.abs(slopeNext - slopePrev) > 1.8;
 
     let dr: number;
     let dy: number;
     if (i === 0 || isCorner) {
       dr = drNext;
       dy = dyNext;
-    } else if (i === rawSamples.length - 1) {
+    } else if (i === trimmedSamples.length - 1) {
       dr = drPrev;
       dy = dyPrev;
     } else {
@@ -136,7 +170,13 @@ function extractRevolveProfile(pts: { x: number; y: number }[]): {
     return { y: cur.y, r: cur.r, nr, ny };
   });
 
-  return { cx, minY, maxY, maxR, samples };
+  return {
+    cx,
+    minY: trimmedSamples[0].y,
+    maxY: trimmedSamples[trimmedSamples.length - 1].y,
+    maxR,
+    samples,
+  };
 }
 
 /**
@@ -349,51 +389,85 @@ export function drawRevolve3DStroke(
       ctx.restore();
     }
   } else {
-    // Studio or Flat mode: draw smooth horizontal shaded lathe ribbons from top to bottom
-    ctx.save();
-    ctx.globalAlpha = faceAlpha;
+    // Studio or Flat mode: draw smooth horizontal shaded lathe ribbons from top to bottom.
+    // Composite opaque ribbons onto a tight offscreen buffer first whenever faceAlpha < 0.99
+    // so overlapping subpixel ribbon seams NEVER create faint horizontal stripes!
     const stops = [-1, -0.78, -0.45, 0, 0.45, 0.78, 1];
-    const arcSegs = 12;
+    const arcSegs = 16;
 
-    for (let i = 0; i < samples.length - 1; i++) {
-      const a = samples[i];
-      const b = samples[i + 1];
-      const rMid = Math.max(a.r, b.r);
-      if (rMid < 0.8) continue;
+    const drawRibbonsOnto = (targetCtx: CanvasRenderingContext2D, offsetX: number, offsetY: number) => {
+      for (let i = 0; i < samples.length - 1; i++) {
+        const a = samples[i];
+        const b = samples[i + 1];
+        const rMid = Math.max(a.r, b.r);
+        if (rMid < 0.8) continue;
 
-      const nrMid = (a.nr + b.nr) * 0.5;
-      const nyMid = (a.ny + b.ny) * 0.5;
-      const nLen = Math.hypot(nrMid, nyMid) || 1;
-      const nr = nrMid / nLen;
-      const ny = nyMid / nLen;
+        const nrMid = (a.nr + b.nr) * 0.5;
+        const nyMid = (a.ny + b.ny) * 0.5;
+        const nLen = Math.hypot(nrMid, nyMid) || 1;
+        const nr = nrMid / nLen;
+        const ny = nyMid / nLen;
 
-      const grad = ctx.createLinearGradient(cx - rMid, 0, cx + rMid, 0);
-      for (const c of stops) {
-        const u = (c + 1) * 0.5;
-        grad.addColorStop(u, shadeColorAt(c, nr, ny));
+        const grad = targetCtx.createLinearGradient(cx - offsetX - rMid, 0, cx - offsetX + rMid, 0);
+        for (const c of stops) {
+          const u = (c + 1) * 0.5;
+          grad.addColorStop(u, shadeColorAt(c, nr, ny));
+        }
+        targetCtx.fillStyle = grad;
+
+        // Overlap by 0.85px vertically at full opacity so seams are 100% invisible
+        const yBottomPad = i < samples.length - 2 ? 0.85 : 0;
+        targetCtx.beginPath();
+        for (let k = 0; k <= arcSegs; k++) {
+          const th = Math.PI - (k / arcSegs) * Math.PI;
+          const px = cx - offsetX + a.r * Math.cos(th);
+          const py = a.y - offsetY + a.r * sinTilt * Math.sin(th);
+          if (k === 0) targetCtx.moveTo(px, py);
+          else targetCtx.lineTo(px, py);
+        }
+        for (let k = 0; k <= arcSegs; k++) {
+          const th = (k / arcSegs) * Math.PI;
+          const px = cx - offsetX + b.r * Math.cos(th);
+          const py = b.y - offsetY + yBottomPad + b.r * sinTilt * Math.sin(th);
+          targetCtx.lineTo(px, py);
+        }
+        targetCtx.closePath();
+        targetCtx.fill();
       }
-      ctx.fillStyle = grad;
+    };
 
-      // Front ribbon path from top arc (a) to bottom arc (b) with 0.65px overlap to prevent subpixel seams
-      const yBottomPad = i < samples.length - 2 ? 0.65 : 0;
-      ctx.beginPath();
-      for (let k = 0; k <= arcSegs; k++) {
-        const th = Math.PI - (k / arcSegs) * Math.PI; // π -> 0 (left to right along front arc)
-        const px = cx + a.r * Math.cos(th);
-        const py = a.y + a.r * sinTilt * Math.sin(th);
-        if (k === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
+    if (faceAlpha < 0.99 && typeof document !== 'undefined') {
+      const pad = 6;
+      const bufX = Math.floor(cx - maxR - pad);
+      const bufY = Math.floor(minY - maxR * sinTilt - pad);
+      const bufW = Math.max(4, Math.ceil(maxR * 2 + pad * 2));
+      const bufH = Math.max(4, Math.ceil((maxY - minY) + maxR * sinTilt * 2 + pad * 2));
+      const dpr = 2;
+      const off = document.createElement('canvas');
+      off.width = Math.min(2048, Math.ceil(bufW * dpr));
+      off.height = Math.min(2048, Math.ceil(bufH * dpr));
+      const oCtx = off.getContext('2d');
+      if (oCtx) {
+        const sx = off.width / bufW;
+        const sy = off.height / bufH;
+        oCtx.setTransform(sx, 0, 0, sy, 0, 0);
+        drawRibbonsOnto(oCtx, bufX, bufY);
+        ctx.save();
+        ctx.globalAlpha = faceAlpha;
+        ctx.drawImage(off, bufX, bufY, bufW, bufH);
+        ctx.restore();
+      } else {
+        ctx.save();
+        ctx.globalAlpha = faceAlpha;
+        drawRibbonsOnto(ctx, 0, 0);
+        ctx.restore();
       }
-      for (let k = 0; k <= arcSegs; k++) {
-        const th = (k / arcSegs) * Math.PI; // 0 -> π (right to left along bottom front arc)
-        const px = cx + b.r * Math.cos(th);
-        const py = b.y + yBottomPad + b.r * sinTilt * Math.sin(th);
-        ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.fill();
+    } else {
+      ctx.save();
+      ctx.globalAlpha = faceAlpha;
+      drawRibbonsOnto(ctx, 0, 0);
+      ctx.restore();
     }
-    ctx.restore();
 
     // Open Top Rim (hollow vessel interior ellipse — makes flasks, beakers, vases look truly 3D!)
     if (hasOpenTopRim) {
@@ -446,6 +520,18 @@ export function drawRevolve3DStroke(
         if (i === startIdx) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
+      ctx.stroke();
+      ctx.restore();
+    }
+    // Subtle dashed back-rim of the circular base when semi-transparent (cone / cylinder / beaker)
+    if (fillRatio < 0.88 && hasFlatBottom) {
+      ctx.save();
+      ctx.strokeStyle = inkColor;
+      ctx.globalAlpha = baseAlpha * 0.28;
+      ctx.lineWidth = Math.max(0.95, contourW * 0.72);
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.ellipse(cx, last.y, last.r, Math.max(2, last.r * sinTilt), 0, Math.PI, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
