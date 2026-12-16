@@ -98,7 +98,7 @@ export function createHandleCopySelected(fnCtx: createHandleCopySelectedCtx) {
     const selTexts = (activePage.texts || []).filter(
       (t) =>
         lassoTxtSet.has(t.id) ||
-        (t.groupId && !t.groupId.startsWith('math-graph-grp-') && groupIds.has(t.groupId))
+        (t.groupId && groupIds.has(t.groupId))
     );
     const selImg = selImgs[0];
     const selTxt = selectedTextId ? (activePage.texts || []).find((t) => t.id === selectedTextId) : undefined;
@@ -243,7 +243,7 @@ export function createHandleCutSelected(fnCtx: createHandleCutSelectedCtx) {
     const selTexts = (activePage.texts || []).filter(
       (t) =>
         lassoTxtSet.has(t.id) ||
-        (t.groupId && !t.groupId.startsWith('math-graph-grp-') && groupIds.has(t.groupId))
+        (t.groupId && groupIds.has(t.groupId))
     );
     const selImg = selImgs[0];
     const selTxt = selectedTextId ? (activePage.texts || []).find((t) => t.id === selectedTextId) : undefined;

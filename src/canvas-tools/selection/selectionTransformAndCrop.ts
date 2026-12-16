@@ -99,7 +99,7 @@ export function createHandleDuplicateSelected(fnCtx: createHandleDuplicateSelect
     const selTexts = (activePage.texts || []).filter(
       (t) =>
         txtSet.has(t.id) ||
-        (t.groupId && !t.groupId.startsWith('math-graph-grp-') && groupIds.has(t.groupId))
+        (t.groupId && groupIds.has(t.groupId))
     );
 
     if (selImgs.length > 0 || selStrokes.length > 0 || selTexts.length > 0) {
@@ -107,7 +107,12 @@ export function createHandleDuplicateSelected(fnCtx: createHandleDuplicateSelect
         selStrokes.some((s) => s.groupId) ||
         selImgs.some((im) => im.groupId) ||
         selTexts.some((t) => t.groupId);
-      const newGroupId = hadGroup ? `grp-${Date.now()}` : undefined;
+      const isMathGraphGrp =
+        selStrokes.length > 0 &&
+        selStrokes.every((s) => s.groupId?.startsWith('math-graph-grp-'));
+      const newGroupId = hadGroup
+        ? `${isMathGraphGrp ? 'math-graph-grp' : 'grp'}-${Date.now()}`
+        : undefined;
       const duplicatedImgs: ImageObject[] = selImgs.map((im) => ({
         ...structuredClone(im),
         id: `img-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -135,7 +140,7 @@ export function createHandleDuplicateSelected(fnCtx: createHandleDuplicateSelect
       });
       const duplicatedTexts: TextObject[] = selTexts.map((t) => ({
         ...structuredClone(t),
-        id: `txt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        id: `${t.id.startsWith('math-graph-txt-') ? 'math-graph-txt-' : 'txt-'}${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         groupId: t.groupId ? newGroupId : undefined,
         x: t.x + 28,
         y: t.y + 28,
@@ -1390,7 +1395,12 @@ export function createPasteFromInternalClipboard(fnCtx: createPasteFromInternalC
         copiedStrokes.some((s: any) => s.groupId) ||
         effectiveCopiedImgs.some((im: any) => im.groupId) ||
         (copiedTexts || []).some((t: any) => t.groupId);
-      const newGroupId = hasGrp ? `grp-${Date.now()}` : undefined;
+      const isMathGraphGrp =
+        copiedStrokes.length > 0 &&
+        copiedStrokes.every((s: any) => s.groupId?.startsWith('math-graph-grp-'));
+      const newGroupId = hasGrp
+        ? `${isMathGraphGrp ? 'math-graph-grp' : 'grp'}-${Date.now()}`
+        : undefined;
       const pastedImgs = effectiveCopiedImgs.map((im: any) => ({
         ...structuredClone(im),
         id: `img-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -1416,7 +1426,7 @@ export function createPasteFromInternalClipboard(fnCtx: createPasteFromInternalC
       }));
       const pastedTxts = (copiedTexts || []).map((t: any) => ({
         ...structuredClone(t),
-        id: `txt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        id: `${t.id?.startsWith?.('math-graph-txt-') ? 'math-graph-txt-' : 'txt-'}${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         groupId: t.groupId ? newGroupId : undefined,
         layerId: targetLayerId,
         x: Math.round(t.x + dx),
