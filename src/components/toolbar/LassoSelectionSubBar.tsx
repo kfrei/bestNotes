@@ -17,6 +17,7 @@ import type { Notebook, NotePage } from "../../types/note";
 import type { EditorTopToolbarCtx } from "./EditorTopToolbar";
 
 export const LassoSelectionSubBar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }) => {
+  const [isDecomposingInfographic, setIsDecomposingInfographic] = React.useState(false);
   const {
     activeLayerId,
     activeNodeStrokeId,
@@ -1345,6 +1346,66 @@ export const LassoSelectionSubBar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ c
                     >
                       <Wand2 className="w-3.5 h-3.5" />
                       <span>Magic Wand</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isDecomposingInfographic}
+                      onClick={async () => {
+                        if (isDecomposingInfographic) return;
+                        setIsDecomposingInfographic(true);
+                        showToast('✨ Ανάλυση Infographic & εξαγωγή επεξεργάσιμων κειμένων...');
+                        try {
+                          const { decomposeInfographicImage } = await import(
+                            '../../stem-engines/ai/aiInfographicDecomposer'
+                          );
+                          const res = await decomposeInfographicImage(selectedImgObj, (msg) =>
+                            showToast(msg)
+                          );
+                          if (ctx.suppressNextUndoRecordRef) {
+                            ctx.suppressNextUndoRecordRef.current = false;
+                          }
+                          updateActivePage(
+                            (page) => ({
+                              ...page,
+                              images: (page.images || []).map((im) =>
+                                im.id === selectedImgObj.id
+                                  ? {
+                                      ...im,
+                                      originalDataUrl: im.originalDataUrl || im.dataUrl,
+                                      dataUrl: res.cleanedDataUrl,
+                                    }
+                                  : im
+                              ),
+                              texts: [...(page.texts || []), ...res.texts],
+                            }),
+                            true
+                          );
+                          setSelectedImageId(null);
+                          setSelectedImageIds([]);
+                          showToast(
+                            `✅ Το Infographic έγινε επεξεργάσιμο (${res.blockCount} κείμενα — Ctrl+Z για αναίρεση)!`
+                          );
+                        } catch (err: any) {
+                          showToast(
+                            `⚠️ ${err?.message || 'Αδυναμία μετατροπής Infographic — δοκίμασε ξανά.'}`
+                          );
+                        } finally {
+                          setIsDecomposingInfographic(false);
+                        }
+                      }}
+                      className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border font-semibold cursor-pointer transition whitespace-nowrap ${
+                        isDecomposingInfographic
+                          ? 'bg-[#234978] border-[#234978] text-white opacity-85 cursor-wait'
+                          : 'bg-[#fdfbf7] hover:bg-[#ece7dc] border-[#dfd8cb] text-[#234978]'
+                      }`}
+                      title="Αποσυναρμολόγηση έτοιμου Infographic: καθαρίζει τα παλιά κείμενα και τα μετατρέπει σε επεξεργάσιμα Text boxes (διορθώνοντας και τυπογραφικά λάθη AI!)"
+                    >
+                      {isDecomposingInfographic ? (
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Sparkles className="w-3.5 h-3.5" />
+                      )}
+                      <span>{isDecomposingInfographic ? 'Ανάλυση...' : 'Editable Infographic'}</span>
                     </button>
                     <ImageCropDropdown
                       imageCropMode={imageCropMode}

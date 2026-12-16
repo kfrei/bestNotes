@@ -347,7 +347,12 @@ export const geminiGenerateProxy = onCall(
       ...(generationConfig && typeof generationConfig === 'object' ? { generationConfig } : {}),
     });
     // Multi-page worksheet vision imports carry up to 6 high-res A4 pages + figure thumbnails
-    const maxBodyChars = feature === 'worksheet_import' ? 9_500_000 : MAX_PROXY_BODY_CHARS;
+    const maxBodyChars =
+      feature === 'worksheet_import'
+        ? 9_500_000
+        : feature === 'infographic_decompose'
+          ? 4_500_000
+          : MAX_PROXY_BODY_CHARS;
     if (bodyJson.length > maxBodyChars) {
       throw new HttpsError('invalid-argument', 'Το μέγεθος του αιτήματος υπερβαίνει το επιτρεπτό όριο.');
     }
@@ -442,8 +447,14 @@ export const geminiGenerateProxy = onCall(
             headers: { 'Content-Type': 'application/json' },
             body: bodyJson,
             // Fast interactive OCR keeps a snappy 7.5s cap; heavy multi-page worksheet conversion
-            // needs the strong reasoning models (Gemini 4 / 3.8 Flash) which take 20-90s for 6 A4 pages.
-            signal: AbortSignal.timeout(feature === 'worksheet_import' ? 160_000 : 7_500),
+            // and infographic decomposition need strong reasoning models (Gemini 4 / 3.8 Flash).
+            signal: AbortSignal.timeout(
+              feature === 'worksheet_import'
+                ? 160_000
+                : feature === 'infographic_decompose'
+                  ? 60_000
+                  : 7_500
+            ),
           }
         );
       } catch (err) {
