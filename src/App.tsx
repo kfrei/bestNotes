@@ -856,24 +856,6 @@ export default function App() {
   const lastPenColorRef = useRef<string>(initialSession?.strokeColor || '#111827');
   const lastHighlighterColorRef = useRef<string>(HIGHLIGHTER_COLOR_SLOTS[0]);
   const prevColorToolRef = useRef<ToolType>(activeTool);
-  useEffect(() => {
-    const prevTool = prevColorToolRef.current;
-    prevColorToolRef.current = activeTool;
-    if (prevTool !== 'highlighter' && activeTool === 'highlighter') {
-      lastPenColorRef.current = strokeColor;
-      setStrokeColor(lastHighlighterColorRef.current || HIGHLIGHTER_COLOR_SLOTS[0]);
-    } else if (prevTool === 'highlighter' && activeTool !== 'highlighter') {
-      lastHighlighterColorRef.current = strokeColor;
-      setStrokeColor(lastPenColorRef.current || '#111827');
-    }
-  }, [activeTool]);
-  useEffect(() => {
-    if (activeTool === 'highlighter') {
-      lastHighlighterColorRef.current = strokeColor;
-    } else {
-      lastPenColorRef.current = strokeColor;
-    }
-  }, [strokeColor, activeTool]);
   const [colorSlots, setColorSlots] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem(COLOR_SLOTS_STORAGE_KEY);
@@ -2090,12 +2072,12 @@ export default function App() {
   const symmetricBezierHandlesRef = useRef<boolean>(false);
   symmetricBezierHandlesRef.current = symmetricBezierHandles;
   const [textFontSize, setTextFontSize] = useState<number>(() =>
-    typeof initialSession?.textFontSize === 'number' ? initialSession.textFontSize : 22
+    typeof initialSession?.textFontSize === 'number' ? initialSession.textFontSize : 30
   );
   const [textBold, setTextBold] = useState<boolean>(() => Boolean(initialSession?.textBold));
   const [textShadow, setTextShadow] = useState<boolean>(() => Boolean((initialSession as any)?.textShadow));
   const [textFontFamily, setTextFontFamily] = useState<TextFontStyle>(
-    () => initialSession?.textFontFamily || 'calligraphic'
+    () => initialSession?.textFontFamily || 'akrivi'
   );
   const [textAlign, setTextAlign] = useState<'left' | 'center' | 'right'>(
     () => initialSession?.textAlign || 'left'
@@ -2103,6 +2085,37 @@ export default function App() {
   const [isConvertingHandwriting, setIsConvertingHandwriting] = useState<boolean>(false);
   const [selectedTextId, setSelectedTextId] = useState<string | null>(null);
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
+  useEffect(() => {
+    const prevTool = prevColorToolRef.current;
+    prevColorToolRef.current = activeTool;
+    if (prevTool !== 'highlighter' && activeTool === 'highlighter') {
+      if (prevTool !== 'text') lastPenColorRef.current = strokeColor;
+      setStrokeColor(lastHighlighterColorRef.current || HIGHLIGHTER_COLOR_SLOTS[0]);
+    } else if (prevTool !== 'text' && activeTool === 'text') {
+      if (prevTool === 'highlighter') {
+        lastHighlighterColorRef.current = strokeColor;
+      } else {
+        lastPenColorRef.current = strokeColor;
+      }
+      if (!editingTextId && !selectedTextId) {
+        setStrokeColor('#111827');
+        setTextFontFamily('akrivi');
+        setTextFontSize(30);
+      }
+    } else if (prevTool === 'highlighter' && activeTool !== 'highlighter') {
+      lastHighlighterColorRef.current = strokeColor;
+      setStrokeColor(lastPenColorRef.current || '#111827');
+    } else if (prevTool === 'text' && activeTool !== 'text') {
+      setStrokeColor(lastPenColorRef.current || '#111827');
+    }
+  }, [activeTool]);
+  useEffect(() => {
+    if (activeTool === 'highlighter') {
+      lastHighlighterColorRef.current = strokeColor;
+    } else if (activeTool !== 'text') {
+      lastPenColorRef.current = strokeColor;
+    }
+  }, [strokeColor, activeTool]);
   const [activeTextRange, setActiveTextRange] = useState<{
     textId: string;
     start: number;

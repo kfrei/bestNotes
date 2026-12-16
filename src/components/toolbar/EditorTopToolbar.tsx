@@ -177,6 +177,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
     setShowToolSubBar,
     setShowWidthPopover,
     setSimActiveCategory,
+    setStrokeColor,
     setStrokeWidth,
     setTextBold,
     setTextFontFamily,
@@ -490,16 +491,22 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                           } else {
                             const pW = getPageLogicalWidth(activePage);
                             const pH = getPageLogicalHeight(activePage);
+                            const defaultTextColor = '#111827';
+                            const defaultTextSize = 30;
+                            const defaultTextFont: TextFontStyle = 'akrivi';
+                            setStrokeColor(defaultTextColor);
+                            setTextFontSize(defaultTextSize);
+                            setTextFontFamily(defaultTextFont);
                             const newTxt: TextObject = {
                               id: `txt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
                               x: Math.round(pW * 0.25),
                               y: Math.round(Math.min(pH * 0.25, 220)),
                               text: '',
-                              color: strokeColor,
-                              fontSize: textFontSize,
+                              color: defaultTextColor,
+                              fontSize: defaultTextSize,
                               bold: textBold,
-        shadow: textShadow,
-                              fontFamily: textFontFamily,
+                              shadow: textShadow,
+                              fontFamily: defaultTextFont,
                               layerId: activeLayerId,
                             };
                             lastTextCreatedTimeRef.current = performance.now();
