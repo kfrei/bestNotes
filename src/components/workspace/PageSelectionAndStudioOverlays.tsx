@@ -434,14 +434,15 @@ export const PageSelectionAndStudioOverlays: React.FC<PageSelectionAndStudioOver
                     {/* Mini-Blender 2.5D/3D Controls: Draggable Depth/Perspective Handle + Bottom 3D Studio Bar (ONLY when an active 3D shape is selected!) */}
                     {isCurrentActive &&
                       activeTool === 'lasso' &&
-                      selectedStrokeIds.length === 1 &&
+                      selectedStrokeIds.length >= 1 &&
                       (() => {
-                        const selStroke = activePage.strokes.find(
-                          (s) => s.id === selectedStrokeIds[0]
+                        const selIdSet = new Set(selectedStrokeIds);
+                        const sel3DStrokes = activePage.strokes.filter(
+                          (s) => selIdSet.has(s.id) && is3DStudioShape(s)
                         );
-                        if (!selStroke) return null;
-                        const is3D = is3DStudioShape(selStroke);
-                        if (!is3D) return null;
+                        if (sel3DStrokes.length === 0) return null;
+                        const selStroke = sel3DStrokes[0];
+                        const target3DIdSet = new Set(sel3DStrokes.map((s) => s.id));
 
                         const selBox = getSelectionCombinedBox(selectedStrokeIds, []);
                         if (!selBox) return null;
@@ -466,7 +467,7 @@ export const PageSelectionAndStudioOverlays: React.FC<PageSelectionAndStudioOver
                             (pg) => ({
                               ...pg,
                               strokes: pg.strokes.map((st) =>
-                                st.id === selStroke.id ? { ...st, ...patch } : st
+                                target3DIdSet.has(st.id) ? { ...st, ...patch } : st
                               ),
                             }),
                             recordUndo

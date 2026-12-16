@@ -646,16 +646,23 @@ export const LassoSelectionSubBar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ c
                       )}
                     </div>
 
-                    {/* Standalone Monochrome "3D" Extrude Toggle right between Ζωντάνεμα and textOCR */}
-                    {selectedStrokeIds.length === 1 &&
+                    {/* Standalone Monochrome "3D" Extrude Toggle right between Ζωντάνεμα and textOCR (supports 1 or multiple shapes, e.g. vessel + liquid!) */}
+                    {selectedStrokeIds.length >= 1 &&
                       (() => {
-                        const sel3D = activePage.strokes.find(
-                          (s) => s.id === selectedStrokeIds[0]
+                        const selIdSet = new Set(selectedStrokeIds);
+                        const sel3DList = activePage.strokes.filter(
+                          (s) =>
+                            selIdSet.has(s.id) &&
+                            (isExtrudable2DShape(s) || is3DStudioShape(s))
                         );
-                        if (!sel3D) return null;
-                        const canExt = isExtrudable2DShape(sel3D) && !hasExtrude3D(sel3D);
-                        const active3D = is3DStudioShape(sel3D);
+                        if (sel3DList.length === 0) return null;
+                        const canExt = sel3DList.some(
+                          (s) => isExtrudable2DShape(s) && !hasExtrude3D(s)
+                        );
+                        const active3D =
+                          !canExt && sel3DList.some((s) => is3DStudioShape(s));
                         if (!canExt && !active3D) return null;
+                        const target3DIds = new Set(sel3DList.map((s) => s.id));
                         return (
                           <div className="flex items-center bg-[#ece7dc] p-0.5 rounded-lg border border-[#dfd8cb]">
                             <button
@@ -665,19 +672,20 @@ export const LassoSelectionSubBar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ c
                                   const selBox = getSelectionCombinedBox(selectedStrokeIds, []);
                                   const boxW = selBox ? selBox.maxX - selBox.minX : 100;
                                   const boxH = selBox ? selBox.maxY - selBox.minY : 100;
-                                  const isFlatEllipse =
-                                    (sel3D.shapeType === 'ellipse' ||
-                                      sel3D.shapeType === 'circle') &&
+                                  const isSingleFlatEllipse =
+                                    sel3DList.length === 1 &&
+                                    (sel3DList[0].shapeType === 'ellipse' ||
+                                      sel3DList[0].shapeType === 'circle') &&
                                     boxW > boxH * 1.35;
                                   updateActivePage(
                                     (pg) => ({
                                       ...pg,
                                       strokes: pg.strokes.map((st) =>
-                                        st.id === sel3D.id
+                                        target3DIds.has(st.id) && isExtrudable2DShape(st)
                                           ? {
                                               ...st,
-                                              extrudeDx: isFlatEllipse ? 0 : 28,
-                                              extrudeDy: isFlatEllipse ? -68 : -22,
+                                              extrudeDx: isSingleFlatEllipse ? 0 : 28,
+                                              extrudeDy: isSingleFlatEllipse ? -68 : -22,
                                               shadingStyle3D: 'studio',
                                               lightAngle3D: 45,
                                             }
@@ -686,12 +694,12 @@ export const LassoSelectionSubBar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ c
                                     }),
                                     true
                                   );
-                                } else if (hasExtrude3D(sel3D)) {
+                                } else {
                                   updateActivePage(
                                     (pg) => ({
                                       ...pg,
                                       strokes: pg.strokes.map((st) =>
-                                        st.id === sel3D.id
+                                        target3DIds.has(st.id) && hasExtrude3D(st)
                                           ? {
                                               ...st,
                                               extrudeDx: undefined,
