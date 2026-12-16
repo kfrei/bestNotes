@@ -39,6 +39,7 @@ import {
   normalizeGreekText,
 } from "../../utils/greekSearchHelpers";
 import { useI18n } from "../../i18n/I18nContext";
+import { AiSketchSuggestionStrip } from "./AiSketchSuggestionStrip";
 import {
   getLocalizedStemVectorUrl,
   hasBakedGreekRasterText,
@@ -1076,6 +1077,48 @@ const ShapeLibraryPanelInner: React.FC<ShapeLibraryPanelProps> = ({
                 {totalFound} σύνολο
               </span>
             </div>
+
+            {/* ✨ AI Sketch Suggestion (Option B): 2 variants in our curated library style */}
+            {rawAllQ.length >= 2 && (
+              <AiSketchSuggestionStrip
+                query={rawAllQ}
+                locale={isGreek ? 'el' : 'en'}
+                styleReferenceUrls={matchedLessons
+                  .slice(0, 6)
+                  .map((it) => getLocalizedStemVectorUrl(it.url, locale))
+                  .filter((u) => Boolean(u) && !hasBakedGreekRasterText(u))
+                  .slice(0, 2)}
+                showToast={showToast}
+                onInsert={(v) =>
+                  insertImageDataUrlOnPage(
+                    v.dataUrl,
+                    isGreek
+                      ? `✨ Προστέθηκε AI σκίτσο «${v.title}»`
+                      : `✨ Added AI sketch "${v.title}"`
+                  )
+                }
+                onSaveToFavorites={(v) => {
+                  const newLibItem: SavedLibraryItem = {
+                    id: `lib-aisk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                    sourceCatalogKey: `ai-sketch:${v.id}`,
+                    title: v.title,
+                    createdAt: new Date().toLocaleTimeString('el-GR', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    }),
+                    tags: [isGreek ? 'AI σκίτσο' : 'AI sketch', v.title],
+                    strokes: [],
+                    thumbnailDataUrl: v.dataUrl,
+                  };
+                  setShapeLibrary((prev) => [newLibItem, ...prev]);
+                  showToast(
+                    isGreek
+                      ? `⭐ Το AI σκίτσο «${v.title}» αποθηκεύτηκε στα Αγαπημένα!`
+                      : `⭐ AI sketch "${v.title}" saved to Favorites!`
+                  );
+                }}
+              />
+            )}
 
             {totalFound === 0 && !isSearchingOnlineStickers ? (
               <div className="py-8 px-3 text-center flex flex-col items-center gap-2 bg-[#efebe3]/30 rounded-xl border border-dashed border-[#dfd8cb]">

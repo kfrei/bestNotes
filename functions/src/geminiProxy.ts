@@ -457,7 +457,7 @@ export const geminiGenerateProxy = onCall(
                 ? 160_000
                 : feature === 'infographic_decompose'
                   ? 115_000
-                  : feature === 'infographic' || feature === 'ai_animation'
+                  : feature === 'infographic' || feature === 'ai_animation' || feature === 'ai_sketch'
                     ? 95_000
                     : 7_500
             ),
