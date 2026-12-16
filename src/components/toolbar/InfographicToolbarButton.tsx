@@ -394,14 +394,19 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
 
         userEditedInSessionRef?.current?.add(latestNb.id);
         markNotebookMetaDirty?.(latestNb.id);
-        setNotebooks((prev: any[]) =>
-          prev.map((nb) => {
-            if (nb.id !== latestNb.id) return nb;
-            const nextPages = [...nb.pages];
-            nextPages.splice(insertIdx, 0, newPage);
-            return { ...nb, updatedAt: new Date().toISOString(), pages: nextPages };
-          })
+        // Push an empty pre-insert Undo snapshot for the new page so 1-click Cmd+Z clears the imported objects cleanly!
+        ctx.pushUndoSnapshot?.(
+          { ...newPage, strokes: [], texts: [], images: [] },
+          true
         );
+        const nextNbs = (notebooksRef?.current || [latestNb]).map((nb: any) => {
+          if (nb.id !== latestNb.id) return nb;
+          const nextPages = [...nb.pages];
+          nextPages.splice(insertIdx, 0, newPage);
+          return { ...nb, updatedAt: new Date().toISOString(), pages: nextPages };
+        });
+        if (notebooksRef) notebooksRef.current = nextNbs;
+        setNotebooks(nextNbs);
         setActivePageIndex?.(insertIdx);
         if (activeDrawingPageIndexRef) activeDrawingPageIndexRef.current = insertIdx;
         const z = zoomRef?.current || 1;
@@ -481,37 +486,106 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
       );
       const currentOrient: 'portrait' | 'landscape' =
         activePage.orientation === 'landscape' ? 'landscape' : 'portrait';
-      const baseZ =
-        (activePage.images?.length || 0) +
-        (activePage.strokes?.length || 0) +
-        (activePage.texts?.length || 0) +
-        1;
+      const isPageCompletelyEmpty =
+        (activePage.strokes?.length || 0) === 0 &&
+        (activePage.images?.length || 0) === 0 &&
+        (activePage.texts || []).filter((t) => (t.text || '').trim().length > 0).length === 0 &&
+        !activePage.backgroundDataUrl &&
+        !(activePage.worksheetBlocks && activePage.worksheetBlocks.length > 0);
+
+      const placeOnNewPage = !isPageCompletelyEmpty && Boolean(setNotebooks && activeNotebook);
+      const targetLayerId = placeOnNewPage ? 'layer-1' : activeLayerId;
+      const baseZ = placeOnNewPage
+        ? 1
+        : (activePage.images?.length || 0) +
+          (activePage.strokes?.length || 0) +
+          (activePage.texts?.length || 0) +
+          1;
       const res = await decomposeInfographicFile(
         file,
         currentOrient,
-        activeLayerId,
+        targetLayerId,
         baseZ,
         (msg) => showToast(msg)
       );
-      if (suppressNextUndoRecordRef) suppressNextUndoRecordRef.current = false;
-      updateActivePage(
-        (page) => ({
-          ...page,
+
+      if (placeOnNewPage && setNotebooks && activeNotebook) {
+        const latestNb =
+          (notebooksRef?.current || []).find((n: any) => n.id === activeNotebook.id) || activeNotebook;
+        const insertIdx = Math.min(latestNb.pages.length, activePageIndex + 1);
+        const refPage = latestNb.pages[activePageIndex] || activePage;
+        const newPage: NotePage = {
+          id: `page-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          title: res.inferredTitle || 'Infographic',
+          template: refPage.backgroundDataUrl ? 'grid' : refPage.template,
+          paperColor: refPage.backgroundDataUrl ? undefined : refPage.paperColor,
           orientation: res.desiredOrientation,
-          images: [...(page.images || []), ...res.images],
-          texts: [...(page.texts || []), ...res.texts],
-        }),
-        true
-      );
+          layers: [
+            { id: 'layer-1', name: isEl ? 'Σημειώσεις & Σχήματα' : 'Notes & Shapes', visible: true, locked: false, opacity: 1 },
+            { id: 'layer-2', name: isEl ? 'Λύσεις / Προσθήκες' : 'Solutions / Notes', visible: true, locked: false, opacity: 1 },
+          ],
+          strokes: res.strokes,
+          texts: res.texts,
+          images: res.images,
+          tapes: [],
+        };
+
+        const gap = typeof PAGE_GAP === 'number' ? PAGE_GAP : 32;
+        let newTopY = 0;
+        for (let i = 0; i < insertIdx && i < latestNb.pages.length; i++) {
+          newTopY += getPageLogicalHeight(latestNb.pages[i]) + gap;
+        }
+        const previewPages = [...latestNb.pages];
+        previewPages.splice(insertIdx, 0, newPage);
+        let nextTotalH = 0;
+        previewPages.forEach((p: NotePage, idx: number) => {
+          nextTotalH += getPageLogicalHeight(p) + (idx > 0 ? gap : 0);
+        });
+        if (totalDocumentHeightRef) totalDocumentHeightRef.current = nextTotalH;
+
+        userEditedInSessionRef?.current?.add(latestNb.id);
+        markNotebookMetaDirty?.(latestNb.id);
+        // Push an empty pre-insert Undo snapshot for the new page so 1-click Cmd+Z clears the imported objects cleanly!
+        ctx.pushUndoSnapshot?.(
+          { ...newPage, strokes: [], texts: [], images: [] },
+          true
+        );
+        const nextNbs = (notebooksRef?.current || [latestNb]).map((nb: any) => {
+          if (nb.id !== latestNb.id) return nb;
+          const nextPages = [...nb.pages];
+          nextPages.splice(insertIdx, 0, newPage);
+          return { ...nb, updatedAt: new Date().toISOString(), pages: nextPages };
+        });
+        if (notebooksRef) notebooksRef.current = nextNbs;
+        setNotebooks(nextNbs);
+        setActivePageIndex?.(insertIdx);
+        if (activeDrawingPageIndexRef) activeDrawingPageIndexRef.current = insertIdx;
+        const z = zoomRef?.current || 1;
+        applyPaperTransformDirect?.(z, 0, -newTopY * z, true);
+      } else {
+        if (suppressNextUndoRecordRef) suppressNextUndoRecordRef.current = false;
+        updateActivePage(
+          (page) => ({
+            ...page,
+            orientation: res.desiredOrientation,
+            strokes: [...page.strokes, ...res.strokes],
+            images: [...(page.images || []), ...res.images],
+            texts: [...(page.texts || []), ...res.texts],
+          }),
+          true
+        );
+      }
+
       setSelectedTextId?.(null);
       setSelectedLassoTextIds?.([]);
       setSelectedStrokeIds?.([]);
       setEditingTextId?.(null);
       staticPageRenderCacheRef?.current?.clear();
       queueMicrotask(() => renderStaticSceneRef?.current?.(true));
+      const cardsPart = res.cardCount > 0 ? `${res.cardCount} κάρτες • ` : '';
       showToast(
         isEl
-          ? `✅ Editable Infographic (${res.illustrationCount} διάφανες εικόνες • ${res.blockCount} κείμενα${
+          ? `✅ Editable Infographic (${cardsPart}${res.illustrationCount} διάφανες εικόνες • ${res.blockCount} κείμενα${
               res.usedAi ? '' : ' • χωρίς AI'
             } • ${res.desiredOrientation === 'landscape' ? 'Οριζόντια' : 'Κάθετη'} σελίδα)!`
           : `✅ Editable Infographic (${res.illustrationCount} transparent images • ${res.blockCount} texts)!`

@@ -1367,6 +1367,7 @@ export const LassoSelectionSubBar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ c
                           updateActivePage(
                             (page) => ({
                               ...page,
+                              strokes: [...page.strokes, ...res.strokes],
                               images: [
                                 ...(page.images || []).filter((im) => im.id !== selectedImgObj.id),
                                 ...res.images,
@@ -1377,8 +1378,9 @@ export const LassoSelectionSubBar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ c
                           );
                           setSelectedImageId(null);
                           setSelectedImageIds([]);
+                          const cardsPart = res.cardCount > 0 ? `${res.cardCount} κάρτες • ` : '';
                           showToast(
-                            `✅ Editable Infographic (${res.illustrationCount} διάφανες εικόνες • ${res.blockCount} κείμενα — Ctrl+Z για αναίρεση)!`
+                            `✅ Editable Infographic (${cardsPart}${res.illustrationCount} διάφανες εικόνες • ${res.blockCount} κείμενα — Ctrl+Z για αναίρεση)!`
                           );
                         } catch (err: any) {
                           showToast(

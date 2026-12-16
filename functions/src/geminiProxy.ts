@@ -452,7 +452,7 @@ export const geminiGenerateProxy = onCall(
               feature === 'worksheet_import'
                 ? 160_000
                 : feature === 'infographic_decompose'
-                  ? 60_000
+                  ? 115_000
                   : 7_500
             ),
           }
