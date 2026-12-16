@@ -251,18 +251,21 @@ async function generateWithNanoBanana(
   return `data:${mime};base64,${inline.data}`;
 }
 
-function buildSvgSketchPrompt(query: string, locale: 'el' | 'en'): string {
-  return `You are an expert educational illustrator for the ExplainBoards whiteboard library.
-Draw 2 DIFFERENT beautiful sketches of: "${query}" (${locale === 'el' ? 'Greek school topic — interpret the Greek keyword correctly' : 'school topic'}).
+function buildSvgSketchPrompt(query: string, locale: 'el' | 'en', hasStyleRefs: boolean): string {
+  return `You are a master scientific & textbook illustrator for the ExplainBoards digital whiteboard library.
+Draw 2 DISTINCT, publication-grade, rich hand-drawn SVG sketches of: "${query}" (${locale === 'el' ? 'Greek school topic — interpret the Greek keyword accurately' : 'school topic'}).
 
-LIBRARY ART STYLE (must match our curated sketches):
-- Friendly hand-drawn textbook sketch look: organic Bezier <path> silhouettes (C/Q curves), NOT rigid geometric boxes.
-- Dark warm ink outlines: stroke="#3b2a1a" or "#1b2a4a", stroke-width 1.8-2.4, stroke-linecap="round", stroke-linejoin="round".
-- Soft natural fills like colored pencil / light watercolor: use <defs><linearGradient> for volume (e.g. rock "#c9a77c"->"#8a6a45", leaf "#9ccc65"->"#558b2f", water "#bfe3f5"->"#5aa9d6", metal "#e5e7eb"->"#9ca3af").
-- Add texture & shading strokes (thin hatch lines opacity 0.35-0.5), highlights, small realistic details. 35-90 primitives.
-- Variant 1: iconic single object. Variant 2: different composition (small scene, cross-section or 3/4 view).
-- viewBox="0 0 320 240", artwork centered within x=16..304, y=12..228, TRANSPARENT background (no full background rect).
-- ZERO <text> elements, no letters or numbers.
+${hasStyleRefs ? 'ATTACHED STYLE REFERENCE IMAGES: Study the attached curated ExplainBoards library sketches carefully! Match their exact visual feel: warm hand-drawn ink outlines, organic curved silhouettes, soft natural colored-pencil / watercolor shading, and clean textbook clarity.' : 'EXPLAINBOARDS LIBRARY STYLE: Friendly hand-drawn textbook illustration, organic curved Bezier silhouettes (C/Q paths, NEVER rigid geometric boxes), dark warm ink outlines (stroke="#3b2a1a" or "#1b2a4a", stroke-width 1.6-2.4, stroke-linecap="round", stroke-linejoin="round").'}
+
+ART QUALITY RULES (CRITICAL — NO SIMPLE CLIPART!):
+- Build genuine multi-layered illustrations (50-120 clean SVG primitives per sketch):
+  1. Base silhouette with rich <defs><linearGradient> / <radialGradient> fills for 3D volume, light & shadow (e.g. mineral facets & crystal sheen, rock strata, botanical veins, glass reflections, metallic specular highlights).
+  2. Secondary structural details (cracks, crystal facets, highlights, small companion elements, soft ground shadow ellipse at opacity="0.14").
+  3. Subtle hand-drawn ink hatching/texture strokes (opacity="0.28"-"0.48") and crisp outer ink contour.
+- Variant 1: Iconic, unmistakable close-up hero object (3/4 perspective).
+- Variant 2: Complementary composition (e.g. cross-section, natural habitat/mini-scene, or cluster/detail view).
+- viewBox="0 0 320 240", well-centered inside x=14..306, y=12..228, 100% TRANSPARENT background (NO full-canvas background rect!).
+- ZERO <text> elements, no letters, no numbers, no labels.
 
 Return ONLY raw JSON: {"variants":[{"svg":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 240'>...</svg>"},{"svg":"<svg ...>...</svg>"}]}`;
 }
@@ -308,22 +311,29 @@ function parseSvgVariants(rawText: string): string[] {
 
 function svgGenerationConfig(model: string): Record<string, unknown> {
   const base: Record<string, unknown> = {
-    temperature: 0.7,
+    temperature: 0.65,
     responseMimeType: 'application/json',
-    maxOutputTokens: 16384,
+    maxOutputTokens: 20480,
   };
-  if (model.startsWith('gemini-4')) return { ...base, thinkingConfig: { thinkingLevel: 'low' } };
+  if (model.startsWith('gemini-4')) return { ...base, thinkingConfig: { thinkingLevel: 'medium' } };
   if (model.includes('lite')) return base;
-  return { ...base, thinkingConfig: { thinkingBudget: 1024 } };
+  return { ...base, thinkingConfig: { thinkingBudget: 2048 } };
 }
 
 async function generateSvgVariants(
   query: string,
   locale: 'el' | 'en',
   byokKey: string,
+  refBase64s: string[],
   onProgress?: (m: string) => void
 ): Promise<string[]> {
-  const prompt = buildSvgSketchPrompt(query, locale);
+  const prompt = buildSvgSketchPrompt(query, locale, refBase64s.length > 0);
+  const parts: any[] = [{ text: prompt }];
+  for (const b64 of refBase64s) {
+    parts.push({ inline_data: { mime_type: 'image/jpeg', data: b64 } });
+  }
+  const contents = [{ role: 'user', parts }];
+
   const opId = beginLogicalGeminiOperation('ai_sketch');
   try {
     for (const model of SVG_SKETCH_MODELS) {
@@ -338,7 +348,7 @@ async function generateSvgVariants(
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               signal: AbortSignal.timeout(SKETCH_TIMEOUT_MS),
-              body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig }),
+              body: JSON.stringify({ contents, generationConfig }),
             }
           );
           if (!res.ok) continue;
@@ -353,7 +363,7 @@ async function generateSvgVariants(
             feature: 'ai_sketch',
             operationId: opId,
             timeoutMs: SKETCH_TIMEOUT_MS,
-            contents: [{ parts: [{ text: prompt }] }],
+            contents,
             generationConfig,
           });
           if (res.quotaError === 'ai_daily' || res.quotaError === 'ai_weekly') {
@@ -379,7 +389,8 @@ async function generateSvgVariants(
 
 /**
  * Generates up to 2 AI sketch variants for a library search keyword that match our library style.
- * `styleReferenceUrls`: top matching curated library sketches (used as style references for Nano Banana).
+ * `styleReferenceUrls`: top matching curated library sketches (attached as Vision Style References
+ * to BOTH the free Gemini multimodal SVG engine and optional BYOK Nano Banana).
  */
 export async function generateAiLibrarySketches(args: {
   query: string;
@@ -397,13 +408,15 @@ export async function generateAiLibrarySketches(args: {
   const stamp = Date.now().toString(36);
   let results: AiLibrarySketchVariant[] = [];
 
-  // 1. Nano Banana with our own library sketches as style references (BYOK only -> €0 server cost)
+  // Rasterize 1-2 curated library sketches as Vision Style References (used by BOTH engines!)
+  const refs = (
+    await Promise.all(args.styleReferenceUrls.slice(0, 2).map((u) => rasterizeReferenceToJpegBase64(u)))
+  ).filter((x): x is string => Boolean(x));
+
+  // 1. Optional Nano Banana if user has a Paid BYOK key (silently falls through to free SVG if BYOK is Free Tier)
   if (byokKey) {
     try {
-      args.onProgress?.('🎨 Nano Banana: σκίτσο στο στυλ της βιβλιοθήκης...');
-      const refs = (
-        await Promise.all(args.styleReferenceUrls.slice(0, 2).map((u) => rasterizeReferenceToJpegBase64(u)))
-      ).filter((x): x is string => Boolean(x));
+      args.onProgress?.('🎨 Σκίτσο στο στυλ της βιβλιοθήκης...');
       const raw = await Promise.all(
         [0, 1].map((vi) =>
           generateWithNanoBanana(byokKey, query, args.locale, refs, vi).catch(() => null)
@@ -420,9 +433,9 @@ export async function generateAiLibrarySketches(args: {
     }
   }
 
-  // 2. Free layered SVG sketch fallback (pure Gemini text cascade)
+  // 2. 100% Free Gemini multimodal SVG engine with Vision Style References (€0/month for everyone!)
   if (results.length === 0) {
-    const svgs = await generateSvgVariants(query, args.locale, byokKey, args.onProgress);
+    const svgs = await generateSvgVariants(query, args.locale, byokKey, refs, args.onProgress);
     results = svgs.map((url, i) => ({ id: `ai-sk-${stamp}-sv${i}`, dataUrl: url, engine: 'svg', title: query }));
   }
 
