@@ -103,8 +103,8 @@ function extractRevolveProfile(pts: { x: number; y: number }[]): {
 
   if (rawSamples.length < 3) return null;
 
-  // Trim tiny tilted-edge slivers at the very top/bottom (e.g. a hand-drawn triangle whose base is tilted 1–3°):
-  // If a horizontal base/rim is slightly tilted, the outermost 3.5% scanlines shrink abruptly to a tiny corner sliver.
+  // Trim tiny tilted-edge slivers at the very top/bottom (e.g. a hand-drawn triangle or cylinder
+  // whose flat base/rim is tilted 1–3°), while NEVER trimming a smooth rounded pole (like a spherical flask!).
   const trimMargin = Math.max(4, h * 0.038);
   let startTrim = 0;
   let peakTopR = rawSamples[0].r;
@@ -116,7 +116,14 @@ function extractRevolveProfile(pts: { x: number; y: number }[]): {
       peakTopIdx = i;
     }
   }
-  if (peakTopIdx > 0 && rawSamples[0].r < peakTopR * 0.65 && peakTopR > maxR * 0.25) {
+  const belowTopIdx = Math.min(rawSamples.length - 1, peakTopIdx + 3);
+  const isFlatOrExpandingTopRim = rawSamples[peakTopIdx].r >= rawSamples[belowTopIdx].r - 1.5;
+  if (
+    peakTopIdx > 0 &&
+    isFlatOrExpandingTopRim &&
+    rawSamples[0].r < peakTopR * 0.65 &&
+    peakTopR > maxR * 0.25
+  ) {
     startTrim = peakTopIdx;
   }
 
@@ -130,7 +137,14 @@ function extractRevolveProfile(pts: { x: number; y: number }[]): {
       peakBotIdx = i;
     }
   }
-  if (peakBotIdx < endTrim && rawSamples[endTrim].r < peakBotR * 0.65 && peakBotR > maxR * 0.25) {
+  const aboveBotIdx = Math.max(startTrim, peakBotIdx - 3);
+  const isFlatOrWideningBase = rawSamples[peakBotIdx].r >= rawSamples[aboveBotIdx].r - 1.5;
+  if (
+    peakBotIdx < endTrim &&
+    isFlatOrWideningBase &&
+    rawSamples[endTrim].r < peakBotR * 0.65 &&
+    peakBotR > maxR * 0.25
+  ) {
     endTrim = peakBotIdx;
   }
 
