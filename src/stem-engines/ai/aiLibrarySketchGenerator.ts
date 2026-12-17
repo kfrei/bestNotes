@@ -21,7 +21,7 @@ import {
 export interface AiLibrarySketchVariant {
   id: string;
   dataUrl: string;
-  engine: 'nano-banana' | 'svg';
+  engine: 'flux' | 'nano-banana' | 'svg';
   title: string;
 }
 
@@ -387,10 +387,56 @@ async function generateSvgVariants(
   return [];
 }
 
+async function generateWithCloudflareFluxProxy(
+  query: string,
+  locale: 'el' | 'en',
+  onProgress?: (msg: string) => void
+): Promise<string[]> {
+  try {
+    const { auth, cloudFunctions, httpsCallable } = await import('../../firebase');
+    if (!auth.currentUser) {
+      throw new Error('AUTH_REQUIRED');
+    }
+    onProgress?.(
+      locale === 'el'
+        ? `🎨 Δημιουργία 2 δωρεάν AI σκίτσων «${query}»...`
+        : `🎨 Creating 2 free AI sketches "${query}"...`
+    );
+    const callable = httpsCallable<
+      { query: string; locale: 'el' | 'en'; steps?: number },
+      {
+        ok: boolean;
+        status: number;
+        images?: string[];
+        quotaError?: 'ai_daily' | 'ai_weekly' | 'auto_tags' | 'app_check';
+        error?: string;
+      }
+    >(cloudFunctions, 'aiSketchImageProxy', { timeout: 60_000 });
+
+    const res = await callable({ query, locale, steps: 6 });
+    const data = res.data;
+    if (data?.quotaError === 'ai_daily' || data?.quotaError === 'ai_weekly') {
+      throw new Error(`QUOTA_${data.quotaError.toUpperCase()}`);
+    }
+    if (data?.ok && Array.isArray(data.images) && data.images.length > 0) {
+      return data.images;
+    }
+    return [];
+  } catch (err: any) {
+    const msg = String(err?.message || '');
+    const code = String(err?.code || '');
+    if (msg.startsWith('QUOTA_') || msg === 'AUTH_REQUIRED') throw err;
+    if (code.includes('unauthenticated')) throw new Error('AUTH_REQUIRED');
+    return [];
+  }
+}
+
 /**
- * Generates up to 2 AI sketch variants for a library search keyword that match our library style.
- * `styleReferenceUrls`: top matching curated library sketches (attached as Vision Style References
- * to BOTH the free Gemini multimodal SVG engine and optional BYOK Nano Banana).
+ * Generates up to 2 AI sketch variants for a library search keyword that match our library style:
+ * 1. Free Cloudflare Workers AI (`FLUX.1 schnell`) via secure `aiSketchImageProxy` (€0/month, 10k free Neurons/day)
+ *    with automatic Greek->English textbook art-direction + white->transparent matting!
+ * 2. Optional BYOK Nano Banana if user has a Paid BYOK key and Cloudflare is unavailable.
+ * 3. Automatic 100% free Gemini multimodal SVG fallback (with Vision Style References) if daily Cloudflare neurons run out.
  */
 export async function generateAiLibrarySketches(args: {
   query: string;
@@ -408,35 +454,56 @@ export async function generateAiLibrarySketches(args: {
   const stamp = Date.now().toString(36);
   let results: AiLibrarySketchVariant[] = [];
 
-  // Rasterize 1-2 curated library sketches as Vision Style References (used by BOTH engines!)
-  const refs = (
-    await Promise.all(args.styleReferenceUrls.slice(0, 2).map((u) => rasterizeReferenceToJpegBase64(u)))
-  ).filter((x): x is string => Boolean(x));
-
-  // 1. Optional Nano Banana if user has a Paid BYOK key (silently falls through to free SVG if BYOK is Free Tier)
-  if (byokKey) {
-    try {
-      args.onProgress?.('🎨 Σκίτσο στο στυλ της βιβλιοθήκης...');
-      const raw = await Promise.all(
-        [0, 1].map((vi) =>
-          generateWithNanoBanana(byokKey, query, args.locale, refs, vi).catch(() => null)
-        )
+  // 1. Primary 100% Free Raster Sketch Engine: Cloudflare Workers AI FLUX.1 schnell (via server proxy)
+  const fluxImages = await generateWithCloudflareFluxProxy(query, args.locale, args.onProgress);
+  if (fluxImages.length > 0) {
+    args.onProgress?.(
+      args.locale === 'el'
+        ? '✂️ Αυτόματη αφαίρεση λευκού φόντου...'
+        : '✂️ Making background transparent...'
+    );
+    for (let i = 0; i < fluxImages.length; i++) {
+      const transparent = await makeWhiteBackgroundTransparent(fluxImages[i]).catch(
+        () => fluxImages[i]
       );
-      for (let i = 0; i < raw.length; i++) {
-        const r = raw[i];
-        if (!r) continue;
-        const transparent = await makeWhiteBackgroundTransparent(r).catch(() => r);
-        results.push({ id: `ai-sk-${stamp}-nb${i}`, dataUrl: transparent, engine: 'nano-banana', title: query });
-      }
-    } catch {
-      results = [];
+      results.push({
+        id: `ai-sk-${stamp}-fx${i}`,
+        dataUrl: transparent,
+        engine: 'flux',
+        title: query,
+      });
     }
   }
 
-  // 2. 100% Free Gemini multimodal SVG engine with Vision Style References (€0/month for everyone!)
+  // 2. Fallback if Cloudflare daily neurons are depleted: Paid BYOK Nano Banana (if set) -> Free Gemini Vision SVG
   if (results.length === 0) {
-    const svgs = await generateSvgVariants(query, args.locale, byokKey, refs, args.onProgress);
-    results = svgs.map((url, i) => ({ id: `ai-sk-${stamp}-sv${i}`, dataUrl: url, engine: 'svg', title: query }));
+    const refs = (
+      await Promise.all(args.styleReferenceUrls.slice(0, 2).map((u) => rasterizeReferenceToJpegBase64(u)))
+    ).filter((x): x is string => Boolean(x));
+
+    if (byokKey) {
+      try {
+        args.onProgress?.('🎨 Σκίτσο στο στυλ της βιβλιοθήκης...');
+        const raw = await Promise.all(
+          [0, 1].map((vi) =>
+            generateWithNanoBanana(byokKey, query, args.locale, refs, vi).catch(() => null)
+          )
+        );
+        for (let i = 0; i < raw.length; i++) {
+          const r = raw[i];
+          if (!r) continue;
+          const transparent = await makeWhiteBackgroundTransparent(r).catch(() => r);
+          results.push({ id: `ai-sk-${stamp}-nb${i}`, dataUrl: transparent, engine: 'nano-banana', title: query });
+        }
+      } catch {
+        results = [];
+      }
+    }
+
+    if (results.length === 0) {
+      const svgs = await generateSvgVariants(query, args.locale, byokKey, refs, args.onProgress);
+      results = svgs.map((url, i) => ({ id: `ai-sk-${stamp}-sv${i}`, dataUrl: url, engine: 'svg', title: query }));
+    }
   }
 
   if (results.length > 0) {

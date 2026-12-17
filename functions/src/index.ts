@@ -5,4 +5,5 @@
 export { exchangeDriveAuthCode, getFreshDriveAccessToken } from './driveAuth';
 export { getAdminFirebaseUsageStats } from './adminBillingAndMetrics';
 export { geminiGenerateProxy } from './geminiProxy';
+export { aiSketchImageProxy } from './aiSketchImageProxy';
 export { recordUniqueVisitor } from './trafficAnalytics';
