@@ -27,81 +27,89 @@ const USER_MAX_CALLS_PER_MINUTE = 10;
 const EXPLAINBOARDS_SKETCH_STYLE_SUFFIX =
   'hand-drawn educational textbook illustration, warm dark brown ink outlines, soft watercolor and colored pencil shading, clean scientific clarity, centered, isolated on pure solid #ffffff white background, generous white margin, no frame, no border, no text, no letters, no numbers, no watermark';
 
-function resolveServerGeminiKeyForTranslation(): string {
+function resolveAllServerGeminiKeys(): string[] {
   const raw = (process.env.GEMINI_API_KEYS || '').trim();
-  if (!raw) return '';
-  return raw.split(/[\s,;]+/).map((s) => s.trim()).find((s) => s.startsWith('AIza')) || '';
+  if (!raw) return [];
+  return raw
+    .split(/[\s,;]+/)
+    .map((s) => s.trim())
+    .filter((s) => s.startsWith('AIza'));
 }
 
 /**
- * Translates a Greek (or English) school keyword/description into 2 distinct English
- * art-directed visual subjects for FLUX.1 schnell (~0.35s on free gemini-3.5-flash-lite, 0 extra quota).
+ * Translates a Greek (or English) school keyword/description into 2 vivid, concrete English
+ * visual descriptions for FLUX.1 schnell (tries all server Gemini keys so Greek NEVER leaks raw to FLUX).
  */
 async function buildTwoEnglishSketchPrompts(
   query: string,
   locale: 'el' | 'en'
-): Promise<string[]> {
+): Promise<string[] | null> {
   const cleanQ = query.trim().slice(0, 140);
-  const fallback = [
-    `Iconic 3/4 single-object view of ${cleanQ}, ${EXPLAINBOARDS_SKETCH_STYLE_SUFFIX}`,
-    `Complementary cross-section or detailed natural specimen view of ${cleanQ}, ${EXPLAINBOARDS_SKETCH_STYLE_SUFFIX}`,
+  const isAlreadyAscii = /^[\x20-\x7E]+$/.test(cleanQ);
+  const asciiFallback = [
+    `Iconic 3/4 single-object educational view of ${cleanQ}, ${EXPLAINBOARDS_SKETCH_STYLE_SUFFIX}`,
+    `Complementary cross-section or detailed specimen view of ${cleanQ}, ${EXPLAINBOARDS_SKETCH_STYLE_SUFFIX}`,
   ];
 
-  const geminiKey = resolveServerGeminiKeyForTranslation();
-  if (!geminiKey) return fallback;
+  const geminiKeys = resolveAllServerGeminiKeys();
+  if (geminiKeys.length === 0) return isAlreadyAscii ? asciiFallback : null;
 
-  try {
-    const prompt = `Convert the ${locale === 'el' ? 'Greek' : 'English'} educational topic "${cleanQ}" into 2 distinct, vivid English visual subjects for a school textbook illustration (NO text inside the drawing).
-Variant 1: iconic single-object 3/4 view (10-18 words).
-Variant 2: complementary perspective, cross-section, or small natural scene (10-18 words).
+  const prompt = `Translate and visualize the ${locale === 'el' ? 'Greek' : 'English'} school/science topic "${cleanQ}" as 2 concrete, unmistakable English visual scenes for an illustrator (NO text/letters inside the drawing).
+Describe the EXACT physical objects a student should see! For example, for "Δυσδιάλυτο Άλας" (insoluble salt), describe a clear glass beaker of water with white salt precipitate crystals settled at the bottom (v1) and a conical flask with a dropper forming white precipitate (v2).
+Variant 1 (v1): iconic single-object 3/4 view (14-24 words in English).
+Variant 2 (v2): complementary perspective, lab setup, cross-section or natural scene (14-24 words in English).
 Return ONLY raw JSON: {"v1":"...","v2":"..."}`;
 
-    for (const model of ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite-preview', 'gemini-3.8-flash']) {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
-          geminiKey
-        )}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: AbortSignal.timeout(4_500),
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: {
-              temperature: 0.4,
-              responseMimeType: 'application/json',
-              maxOutputTokens: 256,
-            },
-          }),
+  for (const geminiKey of geminiKeys) {
+    for (const model of ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.1-flash-lite-preview']) {
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+            geminiKey
+          )}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: AbortSignal.timeout(9_000),
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: prompt }] }],
+              generationConfig: {
+                temperature: 0.35,
+                responseMimeType: 'application/json',
+                maxOutputTokens: 320,
+              },
+            }),
+          }
+        );
+        if (!res.ok) continue;
+        const json = (await res.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
+        };
+        const rawText = (json?.candidates?.[0]?.content?.parts || [])
+          .filter((p) => typeof p?.text === 'string' && !p.thought)
+          .map((p) => p.text as string)
+          .join('')
+          .trim();
+        const first = rawText.indexOf('{');
+        const last = rawText.lastIndexOf('}');
+        if (first >= 0 && last > first) {
+          const parsed = JSON.parse(rawText.slice(first, last + 1)) as { v1?: string; v2?: string };
+          const v1 = typeof parsed?.v1 === 'string' ? parsed.v1.trim() : '';
+          const v2 = typeof parsed?.v2 === 'string' ? parsed.v2.trim() : '';
+          if (v1 && v2 && /^[\x20-\x7E\u2013\u2014\u2018\u2019\u201c\u201d]+$/.test(v1)) {
+            return [
+              `${v1}, ${EXPLAINBOARDS_SKETCH_STYLE_SUFFIX}`,
+              `${v2}, ${EXPLAINBOARDS_SKETCH_STYLE_SUFFIX}`,
+            ];
+          }
         }
-      );
-      if (!res.ok) continue;
-      const json = (await res.json()) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
-      };
-      const rawText = (json?.candidates?.[0]?.content?.parts || [])
-        .filter((p) => typeof p?.text === 'string' && !p.thought)
-        .map((p) => p.text as string)
-        .join('')
-        .trim();
-      const first = rawText.indexOf('{');
-      const last = rawText.lastIndexOf('}');
-      if (first >= 0 && last > first) {
-        const parsed = JSON.parse(rawText.slice(first, last + 1)) as { v1?: string; v2?: string };
-        const v1 = typeof parsed?.v1 === 'string' ? parsed.v1.trim() : '';
-        const v2 = typeof parsed?.v2 === 'string' ? parsed.v2.trim() : '';
-        if (v1 && v2) {
-          return [
-            `${v1}, ${EXPLAINBOARDS_SKETCH_STYLE_SUFFIX}`,
-            `${v2}, ${EXPLAINBOARDS_SKETCH_STYLE_SUFFIX}`,
-          ];
-        }
+      } catch {
+        continue;
       }
     }
-  } catch {
-    // Silent fallback to direct template
   }
-  return fallback;
+  // Never send untranslated Greek to FLUX (produces unrelated gibberish) — let client fall back cleanly to SVG!
+  return isAlreadyAscii ? asciiFallback : null;
 }
 
 const perUidWindow = new Map<string, { windowStartMs: number; count: number }>();
@@ -337,28 +345,37 @@ export const aiSketchImageProxy = onCall(
 
     // Translate Greek/short topic into 2 art-directed English textbook sketch prompts (0 extra quota!)
     if (prompts.length === 0 && rawQuery) {
-      prompts = await buildTwoEnglishSketchPrompts(rawQuery, locale);
+      const translated = await buildTwoEnglishSketchPrompts(rawQuery, locale);
+      if (!translated || translated.length === 0) {
+        return {
+          status: 503,
+          ok: false,
+          images: [] as string[],
+          error: 'Translation unavailable; falling back to native Greek SVG engine.',
+        };
+      }
+      prompts = translated;
     }
 
-    // Generate up to 2 variants in parallel (~2.5s total!)
-    const settled = await Promise.all(
-      prompts.map((p) =>
-        runSingleFluxImage(accountId, apiToken, p, steps).catch(() => ({
-          ok: false,
-          status: 502,
-          dataUrl: undefined,
-        }))
-      )
-    );
-
-    const images = settled
-      .map((s) => s.dataUrl)
-      .filter((u): u is string => typeof u === 'string' && u.length > 0);
+    // Generate 2 variants sequentially (avoids Cloudflare Free-Tier concurrent 429 drops so BOTH images always return!)
+    const images: string[] = [];
+    let lastErrStatus = 502;
+    for (const p of prompts) {
+      const r = await runSingleFluxImage(accountId, apiToken, p, steps).catch(() => ({
+        ok: false,
+        status: 502,
+        dataUrl: undefined,
+      }));
+      if (r.ok && r.dataUrl) {
+        images.push(r.dataUrl);
+      } else {
+        lastErrStatus = r.status;
+      }
+    }
 
     if (images.length === 0) {
-      const errStatus = settled.find((s) => !s.ok)?.status || 502;
       return {
-        status: errStatus,
+        status: lastErrStatus,
         ok: false,
         images: [] as string[],
         error: 'Cloudflare Workers AI unavailable or daily free neurons exhausted.',

@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Loader2, Plus, Sparkles, Star } from 'lucide-react';
-import type { AiLibrarySketchVariant } from '../../stem-engines/ai/aiLibrarySketchGenerator';
+import type {
+  AiLibrarySketchMode,
+  AiLibrarySketchVariant,
+} from '../../stem-engines/ai/aiLibrarySketchGenerator';
 
 interface AiSketchSuggestionStripProps {
   query: string;
@@ -25,22 +28,23 @@ export const AiSketchSuggestionStrip: React.FC<AiSketchSuggestionStripProps> = (
 }) => {
   const isEl = locale === 'el';
   const trimmed = query.trim();
+  const [mode, setMode] = useState<AiLibrarySketchMode>('svg');
   const [variants, setVariants] = useState<AiLibrarySketchVariant[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [savedIds, setSavedIds] = useState<Set<string>>(() => new Set());
 
-  // Restore cached variants for this keyword (0 AI calls) whenever the query changes
+  // Restore cached variants for this keyword + mode (0 AI calls) whenever query or mode changes
   useEffect(() => {
     let cancelled = false;
     setSavedIds(new Set());
     import('../../stem-engines/ai/aiLibrarySketchGenerator').then((m) => {
       if (cancelled) return;
-      setVariants(m.getCachedAiLibrarySketches(trimmed) || []);
+      setVariants(m.getCachedAiLibrarySketches(trimmed, mode) || []);
     });
     return () => {
       cancelled = true;
     };
-  }, [trimmed]);
+  }, [trimmed, mode]);
 
   if (trimmed.length < 2) return null;
 
@@ -55,6 +59,8 @@ export const AiSketchSuggestionStrip: React.FC<AiSketchSuggestionStripProps> = (
         query: trimmed,
         locale,
         styleReferenceUrls,
+        mode,
+        forceRegenerate: variants.length > 0,
         onProgress: (m) => showToast(m),
       });
       if (out.length === 0) {
@@ -95,42 +101,72 @@ export const AiSketchSuggestionStrip: React.FC<AiSketchSuggestionStripProps> = (
 
   return (
     <div className="mb-2 shrink-0">
-      <div className="ipados-liquid-glass flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-[#fdfbf7]/85 backdrop-blur-md border border-white/85 shadow-[0_6px_22px_-8px_rgba(27,42,74,0.12),inset_0_1px_0_rgba(255,255,255,0.92)]">
-        <div className="min-w-0">
-          <div className="text-[11.5px] font-bold text-[#1b2a4a] leading-tight">
-            {isEl ? 'Δεν βρήκες το σωστό;' : "Didn't find the right one?"}
+      <div className="ipados-liquid-glass px-2.5 py-2 rounded-lg bg-[#fdfbf7]/85 backdrop-blur-md border border-white/85 shadow-[0_6px_22px_-8px_rgba(27,42,74,0.12),inset_0_1px_0_rgba(255,255,255,0.92)]">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-[11.5px] font-bold text-[#1b2a4a] leading-tight">
+              {isEl ? 'Δεν βρήκες το σωστό;' : "Didn't find the right one?"}
+            </div>
+            <div className="text-[10.5px] text-slate-500 leading-tight mt-0.5 truncate">
+              {isEl
+                ? `✨ AI σκίτσο «${trimmed}» στο στυλ της βιβλιοθήκης`
+                : `✨ AI sketch "${trimmed}" in our library style`}
+            </div>
           </div>
-          <div className="text-[10.5px] text-slate-500 leading-tight mt-0.5 truncate">
-            {isEl
-              ? `✨ AI σκίτσο «${trimmed}» στο στυλ της βιβλιοθήκης`
-              : `✨ AI sketch "${trimmed}" in our library style`}
-          </div>
+          <button
+            type="button"
+            onClick={handleGenerate}
+            disabled={isLoading}
+            className="shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1b2a4a] hover:bg-[#234978] disabled:opacity-60 text-white text-[10.5px] font-bold transition cursor-pointer shadow-xs"
+          >
+            {isLoading ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="w-3.5 h-3.5" />
+            )}
+            <span>
+              {isLoading
+                ? isEl
+                  ? 'Σχεδιάζει...'
+                  : 'Drawing...'
+                : variants.length > 0
+                ? isEl
+                  ? 'Ξανά'
+                  : 'Again'
+                : isEl
+                ? 'Φτιάξε'
+                : 'Create'}
+            </span>
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={handleGenerate}
-          disabled={isLoading}
-          className="shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1b2a4a] hover:bg-[#234978] disabled:opacity-60 text-white text-[10.5px] font-bold transition cursor-pointer shadow-xs"
-        >
-          {isLoading ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-          ) : (
-            <Sparkles className="w-3.5 h-3.5" />
-          )}
-          <span>
-            {isLoading
-              ? isEl
-                ? 'Σχεδιάζει...'
-                : 'Drawing...'
-              : variants.length > 0
-              ? isEl
-                ? 'Ξανά'
-                : 'Again'
-              : isEl
-              ? 'Φτιάξε'
-              : 'Create'}
-          </span>
-        </button>
+
+        {/* 2-mode style selector: Crisp Scientific Vector SVG vs Fast Watercolor FLUX (both €0) */}
+        <div className="grid grid-cols-2 gap-1 mt-1.5 pt-1.5 border-t border-[#dfd8cb]/70">
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={() => setMode('svg')}
+            className={`py-1 px-2 rounded-md text-[10.5px] font-bold transition cursor-pointer border ${
+              mode === 'svg'
+                ? 'bg-[#234978]/12 border-[#234978] text-[#1b2a4a]'
+                : 'bg-white/60 border-[#dfd8cb]/80 text-slate-500 hover:text-[#1b2a4a]'
+            }`}
+          >
+            {isEl ? '✏️ Σχέδιο (Επιστημονικό)' : '✏️ Vector Diagram'}
+          </button>
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={() => setMode('flux')}
+            className={`py-1 px-2 rounded-md text-[10.5px] font-bold transition cursor-pointer border ${
+              mode === 'flux'
+                ? 'bg-[#234978]/12 border-[#234978] text-[#1b2a4a]'
+                : 'bg-white/60 border-[#dfd8cb]/80 text-slate-500 hover:text-[#1b2a4a]'
+            }`}
+          >
+            {isEl ? '🎨 Ακουαρέλα (Γρήγορο)' : '🎨 Watercolor (Fast)'}
+          </button>
+        </div>
       </div>
 
       {showGrid && (

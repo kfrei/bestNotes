@@ -18,6 +18,8 @@ import {
  *    via the secure Cloud Proxy (1 logical AI quota unit per click, regardless of fallbacks).
  */
 
+export type AiLibrarySketchMode = 'svg' | 'flux';
+
 export interface AiLibrarySketchVariant {
   id: string;
   dataUrl: string;
@@ -41,8 +43,11 @@ const SVG_SKETCH_MODELS = [
 /** In-memory session cache so re-typing the same keyword never spends a 2nd AI call. */
 const sessionSketchCache = new Map<string, AiLibrarySketchVariant[]>();
 
-export function getCachedAiLibrarySketches(query: string): AiLibrarySketchVariant[] | null {
-  return sessionSketchCache.get(normalizeCacheKey(query)) || null;
+export function getCachedAiLibrarySketches(
+  query: string,
+  mode: AiLibrarySketchMode = 'svg'
+): AiLibrarySketchVariant[] | null {
+  return sessionSketchCache.get(`${mode}::${normalizeCacheKey(query)}`) || null;
 }
 
 function normalizeCacheKey(q: string): string {
@@ -442,46 +447,53 @@ export async function generateAiLibrarySketches(args: {
   query: string;
   locale: 'el' | 'en';
   styleReferenceUrls: string[];
+  mode?: AiLibrarySketchMode;
+  forceRegenerate?: boolean;
   onProgress?: (msg: string) => void;
 }): Promise<AiLibrarySketchVariant[]> {
   const query = args.query.trim().slice(0, 120);
   if (!query) return [];
-  const cacheKey = normalizeCacheKey(query);
-  const cached = sessionSketchCache.get(cacheKey);
-  if (cached && cached.length > 0) return cached;
+  const mode: AiLibrarySketchMode = args.mode === 'flux' ? 'flux' : 'svg';
+  const cacheKey = `${mode}::${normalizeCacheKey(query)}`;
+  if (!args.forceRegenerate) {
+    const cached = sessionSketchCache.get(cacheKey);
+    if (cached && cached.length > 0) return cached;
+  }
 
   const byokKey = readStoredUserByokGeminiKey();
   const stamp = Date.now().toString(36);
   let results: AiLibrarySketchVariant[] = [];
 
-  // 1. Primary 100% Free Raster Sketch Engine: Cloudflare Workers AI FLUX.1 schnell (via server proxy)
-  const fluxImages = await generateWithCloudflareFluxProxy(query, args.locale, args.onProgress);
-  if (fluxImages.length > 0) {
-    args.onProgress?.(
-      args.locale === 'el'
-        ? '✂️ Αυτόματη αφαίρεση λευκού φόντου...'
-        : '✂️ Making background transparent...'
-    );
-    for (let i = 0; i < fluxImages.length; i++) {
-      const transparent = await makeWhiteBackgroundTransparent(fluxImages[i]).catch(
-        () => fluxImages[i]
+  if (mode === 'flux') {
+    // Fast Watercolor/Textbook Sketch via Free Cloudflare Workers AI FLUX.1 schnell (2 sequential variants)
+    const fluxImages = await generateWithCloudflareFluxProxy(query, args.locale, args.onProgress);
+    if (fluxImages.length > 0) {
+      args.onProgress?.(
+        args.locale === 'el'
+          ? '✂️ Αυτόματη αφαίρεση λευκού φόντου...'
+          : '✂️ Making background transparent...'
       );
-      results.push({
-        id: `ai-sk-${stamp}-fx${i}`,
-        dataUrl: transparent,
-        engine: 'flux',
-        title: query,
-      });
+      for (let i = 0; i < fluxImages.length; i++) {
+        const transparent = await makeWhiteBackgroundTransparent(fluxImages[i]).catch(
+          () => fluxImages[i]
+        );
+        results.push({
+          id: `ai-sk-${stamp}-fx${i}`,
+          dataUrl: transparent,
+          engine: 'flux',
+          title: query,
+        });
+      }
     }
   }
 
-  // 2. Fallback if Cloudflare daily neurons are depleted: Paid BYOK Nano Banana (if set) -> Free Gemini Vision SVG
+  // Primary for 'svg' mode (crisp scientific vector diagrams), or automatic fallback if FLUX is unavailable
   if (results.length === 0) {
     const refs = (
       await Promise.all(args.styleReferenceUrls.slice(0, 2).map((u) => rasterizeReferenceToJpegBase64(u)))
     ).filter((x): x is string => Boolean(x));
 
-    if (byokKey) {
+    if (mode === 'flux' && byokKey) {
       try {
         args.onProgress?.('🎨 Σκίτσο στο στυλ της βιβλιοθήκης...');
         const raw = await Promise.all(
