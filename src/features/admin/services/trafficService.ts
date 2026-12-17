@@ -359,8 +359,13 @@ export async function recordOcrUsage(
 
     if (kind === 'text') fieldMap.ocrTextCount = increment(1);
     else if (kind === 'math') fieldMap.ocrMathCount = increment(1);
+    else if (kind === 'graph') fieldMap.ocrGraphCount = increment(1);
     else if (kind === 'chem') fieldMap.ocrChemCount = increment(1);
+    else if (kind === 'worksheet') fieldMap.ocrWorksheetCount = increment(1);
+    else if (kind === 'infographic') fieldMap.ocrInfographicCount = increment(1);
+    else if (kind === 'sim') fieldMap.ocrSimCount = increment(1);
     else if (kind === 'anim') fieldMap.ocrAnimCount = increment(1);
+    else if (kind === 'sketch') fieldMap.ocrSketchCount = increment(1);
 
     if (keySlot === 'api2') {
       fieldMap.ocrApi2Count = increment(1);
@@ -395,8 +400,13 @@ export function computeOcrMetrics(traffic: DailyTrafficStats[]): DailyOcrMetrics
   const todayTotal = todayEntry?.ocrTotalCount || 0;
   const todayText = todayEntry?.ocrTextCount || 0;
   const todayMath = todayEntry?.ocrMathCount || 0;
+  const todayGraph = todayEntry?.ocrGraphCount || 0;
   const todayChem = todayEntry?.ocrChemCount || 0;
+  const todayWorksheet = todayEntry?.ocrWorksheetCount || 0;
+  const todayInfographic = todayEntry?.ocrInfographicCount || 0;
+  const todaySim = todayEntry?.ocrSimCount || 0;
   const todayAnim = todayEntry?.ocrAnimCount || 0;
+  const todaySketch = todayEntry?.ocrSketchCount || 0;
   const todayAdmin = todayEntry?.ocrAdminCount || 0;
   const todayOthers = Math.max(0, todayTotal - todayAdmin);
 
@@ -404,26 +414,50 @@ export function computeOcrMetrics(traffic: DailyTrafficStats[]): DailyOcrMetrics
   const todayUsedPercent = Number(((todayTotal / todayDailyLimit) * 100).toFixed(1));
   const todayRemaining = Math.max(0, todayDailyLimit - todayTotal);
 
-  const allTimeOcrTotal = traffic.reduce((acc, t) => acc + (t.ocrTotalCount || 0), 0);
-  const allTimeAdminTotal = traffic.reduce((acc, t) => acc + (t.ocrAdminCount || 0), 0);
+  const sumField = (fn: (t: DailyTrafficStats) => number | undefined) =>
+    traffic.reduce((acc, t) => acc + (fn(t) || 0), 0);
+
+  const allTimeOcrTotal = sumField((t) => t.ocrTotalCount);
+  const allTimeTextTotal = sumField((t) => t.ocrTextCount);
+  const allTimeMathTotal = sumField((t) => t.ocrMathCount);
+  const allTimeGraphTotal = sumField((t) => t.ocrGraphCount);
+  const allTimeChemTotal = sumField((t) => t.ocrChemCount);
+  const allTimeWorksheetTotal = sumField((t) => t.ocrWorksheetCount);
+  const allTimeInfographicTotal = sumField((t) => t.ocrInfographicCount);
+  const allTimeSimTotal = sumField((t) => t.ocrSimCount);
+  const allTimeAnimTotal = sumField((t) => t.ocrAnimCount);
+  const allTimeSketchTotal = sumField((t) => t.ocrSketchCount);
+  const allTimeAdminTotal = sumField((t) => t.ocrAdminCount);
   const allTimeOthersTotal = Math.max(0, allTimeOcrTotal - allTimeAdminTotal);
-  const allTimeAnimTotal = traffic.reduce((acc, t) => acc + (t.ocrAnimCount || 0), 0);
 
   return {
     todayTotal,
     todayText,
     todayMath,
+    todayGraph,
     todayChem,
+    todayWorksheet,
+    todayInfographic,
+    todaySim,
     todayAnim,
+    todaySketch,
     todayAdmin,
     todayOthers,
     todayDailyLimit,
     todayUsedPercent,
     todayRemaining,
     allTimeOcrTotal,
+    allTimeTextTotal,
+    allTimeMathTotal,
+    allTimeGraphTotal,
+    allTimeChemTotal,
+    allTimeWorksheetTotal,
+    allTimeInfographicTotal,
+    allTimeSimTotal,
+    allTimeAnimTotal,
+    allTimeSketchTotal,
     allTimeAdminTotal,
     allTimeOthersTotal,
-    allTimeAnimTotal,
   };
 }
 
@@ -438,10 +472,15 @@ export function exportOcrToCsv(traffic: DailyTrafficStats[]): void {
     `Υπόλοιπο Σήμερα (από ${GEMINI_FREE_TIER_DAILY_CAPACITY})`,
     'Admin (Εσύ)',
     'Υπόλοιποι (Άλλοι/Guests)',
-    'Κείμενο (Text)',
-    'Μαθηματικά (Math)',
+    'Κείμενο (Text OCR)',
+    'Εξισώσεις (Math)',
+    'Γραφήματα f(x)',
     'Χημεία (Chem)',
+    'Φύλλα Εργασίας',
+    'Infographics',
+    'Προσομοιώσεις (AI Sim)',
     'Ζωντάνεμα (Animation)',
+    'AI Σκίτσα / Εικόνες',
     'Τελευταίο Event',
   ];
 
@@ -460,8 +499,13 @@ export function exportOcrToCsv(traffic: DailyTrafficStats[]): void {
       othersCount,
       t.ocrTextCount || 0,
       t.ocrMathCount || 0,
+      t.ocrGraphCount || 0,
       t.ocrChemCount || 0,
+      t.ocrWorksheetCount || 0,
+      t.ocrInfographicCount || 0,
+      t.ocrSimCount || 0,
       t.ocrAnimCount || 0,
+      t.ocrSketchCount || 0,
       t.updatedAt,
     ];
   });
@@ -486,24 +530,35 @@ export function exportOcrToCsv(traffic: DailyTrafficStats[]): void {
 import { trackFeatureUse } from '../../../utils/featureUsageTracker';
 
 /**
- * Clean decoupled facade to track an AI action from anywhere in the app
+ * Clean decoupled facade to track an AI action from anywhere in the app.
+ * If `user` is omitted (e.g. called from a headless STEM engine), automatically resolves `auth.currentUser`
+ * so Admin vs Other Users attribution is always 100% accurate!
  */
 export function trackAiAction(kind: AiActionKind, user?: { email?: string | null } | null): void {
   trackFeatureUse(
     kind === 'text'
       ? 'ocr_text'
-      : kind === 'math'
+      : kind === 'math' || kind === 'graph'
         ? 'ocr_math'
         : kind === 'chem'
           ? 'ocr_chem'
           : 'ai_animate_open'
   );
   const adminEmail = 'freiderikoskostas@gmail.com';
-  void recordOcrUsage(kind, {
-    isGuest: !user,
-    isAdmin: user?.email?.toLowerCase() === adminEmail,
-    apiKeySlot: getActiveGeminiApiKeySlot(),
-  });
+  const dispatchWithUser = (u: { email?: string | null } | null | undefined) => {
+    void recordOcrUsage(kind, {
+      isGuest: !u,
+      isAdmin: u?.email?.toLowerCase() === adminEmail,
+      apiKeySlot: getActiveGeminiApiKeySlot(),
+    });
+  };
+  if (user !== undefined) {
+    dispatchWithUser(user);
+  } else {
+    void loadFirebase()
+      .then(({ auth }) => dispatchWithUser(auth.currentUser))
+      .catch(() => dispatchWithUser(null));
+  }
 }
 
 /**

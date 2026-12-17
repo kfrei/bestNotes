@@ -2098,6 +2098,9 @@ export async function generateEditableInfographicObjects(args: {
             baseZOrder: args.baseZOrder,
           });
 
+          void import('../../features/admin/services/trafficService').then((m) =>
+            m.trackAiAction('infographic')
+          );
           return {
             strokes: built.strokes,
             texts: built.texts,

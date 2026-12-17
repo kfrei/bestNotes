@@ -13,6 +13,10 @@ import {
   BarChart3,
   KeyRound,
   Gauge,
+  TrendingUp,
+  ClipboardList,
+  LayoutGrid,
+  ImagePlus,
 } from 'lucide-react';
 import {
   GEMINI_FREE_TIER_DAILY_CAPACITY,
@@ -84,7 +88,7 @@ export const AdminOcrAnalyticsView: React.FC<AdminOcrAnalyticsViewProps> = ({
             <span>Ανάλυση AI & Όρια Gemini API Key</span>
           </h2>
           <p className="text-xs text-[#64748b]">
-            Πραγματική καταμέτρηση OCR (Κείμενο, Μαθηματικά, Χημεία) & Ζωντανέματος στο ενεργό Free Tier κλειδί.
+            Πραγματική καταμέτρηση όλων των AI εργαλείων (Text OCR, Εξισώσεις, Γραφήματα, Χημεία, Φύλλα Εργασίας, Infographics, Προσομοιώσεις & Σκίτσα).
           </p>
         </div>
 
@@ -314,65 +318,175 @@ export const AdminOcrAnalyticsView: React.FC<AdminOcrAnalyticsViewProps> = ({
         )}
       </div>
 
-      {/* 4. Breakdown by AI Feature (Grid of 5 Cards) */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <div className="p-4 rounded-2xl bg-white/70 backdrop-blur-md border border-white/80 shadow-xs">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#64748b] mb-1">
-            <span>Κείμενο (Text OCR)</span>
-            <FileText className="w-4 h-4 text-[#1b2a4a]" />
-          </div>
-          <div className="text-xl font-black text-[#1b2a4a]">
-            {ocrMetrics.todayText.toLocaleString()}
-          </div>
-          <div className="text-[10px] text-[#64748b] mt-0.5">Ελληνικό χειρόγραφο & tags</div>
-        </div>
+      {/* 4. Breakdown by AI Feature (8 Cards + All-Time Share Bar + Top Feature Highlight) */}
+      {(() => {
+        const aiFeatureCards = [
+          {
+            id: 'text',
+            label: 'Κείμενο (Text OCR)',
+            desc: 'Ελληνικό χειρόγραφο & tags',
+            today: ocrMetrics.todayText,
+            allTime: ocrMetrics.allTimeTextTotal,
+            color: '#2563eb',
+            Icon: FileText,
+          },
+          {
+            id: 'math',
+            label: 'Εξισώσεις (Math)',
+            desc: 'LaTeX, επίλυση & μαθηματικά',
+            today: ocrMetrics.todayMath,
+            allTime: ocrMetrics.allTimeMathTotal,
+            color: '#10b981',
+            Icon: Calculator,
+          },
+          {
+            id: 'graph',
+            label: 'Γραφήματα f(x)',
+            desc: 'Αυτόματη σχεδίαση γραφημάτων',
+            today: ocrMetrics.todayGraph,
+            allTime: ocrMetrics.allTimeGraphTotal,
+            color: '#06b6d4',
+            Icon: TrendingUp,
+          },
+          {
+            id: 'chem',
+            label: 'Χημεία (Chem)',
+            desc: 'Αντιδράσεις & 3D Μόρια',
+            today: ocrMetrics.todayChem,
+            allTime: ocrMetrics.allTimeChemTotal,
+            color: '#f59e0b',
+            Icon: FlaskConical,
+          },
+          {
+            id: 'worksheet',
+            label: 'Φύλλα Εργασίας',
+            desc: 'Μετατροπή PDF / DOCX με AI',
+            today: ocrMetrics.todayWorksheet,
+            allTime: ocrMetrics.allTimeWorksheetTotal,
+            color: '#4f46e5',
+            Icon: ClipboardList,
+          },
+          {
+            id: 'infographic',
+            label: 'Infographics',
+            desc: 'Δημιουργία & μετατροπή αφίσας',
+            today: ocrMetrics.todayInfographic,
+            allTime: ocrMetrics.allTimeInfographicTotal,
+            color: '#ec4899',
+            Icon: LayoutGrid,
+          },
+          {
+            id: 'sim_anim',
+            label: 'Προσομοιώσεις & Ζωντάνεμα',
+            desc: `AI Προσομ.: ${ocrMetrics.allTimeSimTotal} • Ζωντ.: ${ocrMetrics.allTimeAnimTotal}`,
+            today: ocrMetrics.todaySim + ocrMetrics.todayAnim,
+            allTime: ocrMetrics.allTimeSimTotal + ocrMetrics.allTimeAnimTotal,
+            color: '#8b5cf6',
+            Icon: Clapperboard,
+          },
+          {
+            id: 'sketch',
+            label: 'AI Σκίτσα / Εικόνες',
+            desc: 'Βιβλιοθήκη SVG & Ακουαρέλα FLUX',
+            today: ocrMetrics.todaySketch,
+            allTime: ocrMetrics.allTimeSketchTotal,
+            color: '#f97316',
+            Icon: ImagePlus,
+          },
+        ];
 
-        <div className="p-4 rounded-2xl bg-white/70 backdrop-blur-md border border-white/80 shadow-xs">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#64748b] mb-1">
-            <span>Μαθηματικά (Math)</span>
-            <Calculator className="w-4 h-4 text-[#1b2a4a]" />
-          </div>
-          <div className="text-xl font-black text-[#1b2a4a]">
-            {ocrMetrics.todayMath.toLocaleString()}
-          </div>
-          <div className="text-[10px] text-[#64748b] mt-0.5">Εξισώσεις & f(x) διαγράμματα</div>
-        </div>
+        const maxAllTime = Math.max(1, ...aiFeatureCards.map((c) => c.allTime));
+        const categorizedAllTime = aiFeatureCards.reduce((sum, c) => sum + c.allTime, 0);
+        const topCardId =
+          categorizedAllTime > 0
+            ? [...aiFeatureCards].sort((a, b) => b.allTime - a.allTime)[0]?.id
+            : null;
 
-        <div className="p-4 rounded-2xl bg-white/70 backdrop-blur-md border border-white/80 shadow-xs">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#64748b] mb-1">
-            <span>Χημεία (Chem)</span>
-            <FlaskConical className="w-4 h-4 text-[#1b2a4a]" />
-          </div>
-          <div className="text-xl font-black text-[#1b2a4a]">
-            {ocrMetrics.todayChem.toLocaleString()}
-          </div>
-          <div className="text-[10px] text-[#64748b] mt-0.5">Αντιδράσεις & 3D Μόρια</div>
-        </div>
+        return (
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <div className="text-xs font-bold text-[#1b2a4a] flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-[#1b2a4a]" />
+                <span>Κατανομή Κλήσεων ανά AI Εργαλείο (Σήμερα & Σύνολο All-Time)</span>
+              </div>
+              <span className="text-[11px] font-semibold text-[#64748b] tabular-nums">
+                Σύνολο All-Time:{' '}
+                <strong className="text-[#1b2a4a]">
+                  {ocrMetrics.allTimeOcrTotal.toLocaleString()}
+                </strong>{' '}
+                (Admin: {ocrMetrics.allTimeAdminTotal} • Άλλοι: {ocrMetrics.allTimeOthersTotal})
+              </span>
+            </div>
 
-        <div className="p-4 rounded-2xl bg-white/70 backdrop-blur-md border border-white/80 shadow-xs">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#64748b] mb-1">
-            <span>Ζωντάνεμα (Animation)</span>
-            <Clapperboard className="w-4 h-4 text-[#1b2a4a]" />
-          </div>
-          <div className="text-xl font-black text-[#1b2a4a]">
-            {ocrMetrics.todayAnim.toLocaleString()}
-          </div>
-          <div className="text-[10px] text-[#64748b] mt-0.5">Smart Sketch & Physics ήχοι</div>
-        </div>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              {aiFeatureCards.map((card) => {
+                const IconComp = card.Icon;
+                const sharePct =
+                  categorizedAllTime > 0
+                    ? Math.round((card.allTime / categorizedAllTime) * 100)
+                    : 0;
+                const barWidth =
+                  card.allTime > 0 ? Math.max(4, Math.round((card.allTime / maxAllTime) * 100)) : 0;
+                const isTop = topCardId === card.id && card.allTime > 0;
 
-        <div className="p-4 rounded-2xl bg-white/70 backdrop-blur-md border border-white/80 shadow-xs col-span-2 md:col-span-1">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#64748b] mb-1">
-            <span>Σύνολο AI (All-Time)</span>
-            <Sparkles className="w-4 h-4 text-[#1b2a4a]" />
+                return (
+                  <div
+                    key={card.id}
+                    className={`p-3.5 rounded-2xl bg-white/75 backdrop-blur-md border shadow-xs flex flex-col justify-between transition ${
+                      isTop ? 'border-[#234978]/45 ring-1 ring-[#234978]/15' : 'border-white/85'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-1.5 text-xs font-bold text-[#1b2a4a] mb-1">
+                        <span className="flex items-center gap-1.5 min-w-0 truncate">
+                          <span
+                            className="w-2.5 h-2.5 rounded-[3px] shrink-0"
+                            style={{ backgroundColor: card.color }}
+                          />
+                          <span className="truncate">{card.label}</span>
+                        </span>
+                        <IconComp className="w-4 h-4 text-[#475569] shrink-0" />
+                      </div>
+
+                      <div className="flex items-baseline justify-between gap-2 mt-1">
+                        <div className="text-xl font-black text-[#1b2a4a] tabular-nums">
+                          {card.today.toLocaleString()}
+                          <span className="text-[10px] font-semibold text-[#64748b] ml-1">
+                            σήμερα
+                          </span>
+                        </div>
+                        {isTop && (
+                          <span className="px-1.5 py-0.5 rounded-[5px] bg-[#1b2a4a] text-white text-[9.5px] font-bold shrink-0">
+                            #1 Συχνότερο
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="text-[10px] text-[#64748b] mt-0.5 truncate">{card.desc}</div>
+                    </div>
+
+                    <div className="mt-2.5 pt-2 border-t border-[#efebe3] space-y-1">
+                      <div className="flex items-center justify-between text-[10.5px] tabular-nums">
+                        <span className="text-[#64748b]">Σύνολο:</span>
+                        <span className="font-extrabold text-[#1b2a4a]">
+                          {card.allTime.toLocaleString()}{' '}
+                          <span className="font-semibold text-[#64748b]">({sharePct}%)</span>
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 rounded-[4px] bg-slate-200/75 overflow-hidden">
+                        <div
+                          style={{ width: `${barWidth}%`, backgroundColor: card.color }}
+                          className="h-full rounded-[4px] transition-all duration-500"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
-          <div className="text-xl font-black text-[#1b2a4a]">
-            {ocrMetrics.allTimeOcrTotal.toLocaleString()}
-          </div>
-          <div className="text-[10px] text-[#64748b] mt-0.5">
-            Admin: {ocrMetrics.allTimeAdminTotal} • Άλλοι: {ocrMetrics.allTimeOthersTotal}
-          </div>
-        </div>
-      </div>
+        );
+      })()}
 
       {/* 5. Daily Histograms (Last 14 days) */}
       <div className="p-5 rounded-3xl bg-white/75 backdrop-blur-md border border-white/85 shadow-xs space-y-4">
@@ -384,7 +498,7 @@ export const AdminOcrAnalyticsView: React.FC<AdminOcrAnalyticsViewProps> = ({
                 {chartMode === 'quota'
                   ? `Ημερήσια Χρήση AI (Βασικό Όριο 80 Flash + 1.020 Lite)`
                   : chartMode === 'type'
-                  ? 'Ημερήσιο Ιστόγραμμα AI ανά Τύπο (Κείμενο, Math, Χημεία, Ζωντάνεμα)'
+                  ? 'Ημερήσιο Ιστόγραμμα AI ανά Εργαλείο (OCR, Εξισώσεις, Γραφήματα, Φύλλα, Infographics, Προσομοιώσεις, Σκίτσα)'
                   : 'Ημερήσια Κατανομή AI: Admin vs Υπόλοιποι Χρήστες'}
               </span>
             </h3>
@@ -455,18 +569,30 @@ export const AdminOcrAnalyticsView: React.FC<AdminOcrAnalyticsViewProps> = ({
           )}
 
           {chartMode === 'type' && (
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-sm bg-blue-600" /> Κείμενο
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#2563eb]" /> Κείμενο
               </span>
               <span className="flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500" /> Μαθηματικά
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#10b981]" /> Εξισώσεις
               </span>
               <span className="flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-sm bg-amber-500" /> Χημεία
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#06b6d4]" /> Γραφήματα
               </span>
               <span className="flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-sm bg-purple-600" /> Ζωντάνεμα
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#f59e0b]" /> Χημεία
+              </span>
+              <span className="flex items-center gap-1">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#4f46e5]" /> Φύλλα
+              </span>
+              <span className="flex items-center gap-1">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#ec4899]" /> Infographics
+              </span>
+              <span className="flex items-center gap-1">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#8b5cf6]" /> Προσομ./Ζωντ.
+              </span>
+              <span className="flex items-center gap-1">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#f97316]" /> Σκίτσα
               </span>
             </div>
           )}
@@ -493,8 +619,12 @@ export const AdminOcrAnalyticsView: React.FC<AdminOcrAnalyticsViewProps> = ({
             const total = t.ocrTotalCount || 0;
             const textC = t.ocrTextCount || 0;
             const mathC = t.ocrMathCount || 0;
+            const graphC = t.ocrGraphCount || 0;
             const chemC = t.ocrChemCount || 0;
-            const animC = t.ocrAnimCount || 0;
+            const worksheetC = t.ocrWorksheetCount || 0;
+            const infographicC = t.ocrInfographicCount || 0;
+            const simAnimC = (t.ocrSimCount || 0) + (t.ocrAnimCount || 0);
+            const sketchC = t.ocrSketchCount || 0;
             const adminC = t.ocrAdminCount || 0;
             const othersC = Math.max(0, total - adminC);
 
@@ -583,8 +713,12 @@ export const AdminOcrAnalyticsView: React.FC<AdminOcrAnalyticsViewProps> = ({
 
             const textPct = total > 0 ? (textC / total) * 100 : 0;
             const mathPct = total > 0 ? (mathC / total) * 100 : 0;
+            const graphPct = total > 0 ? (graphC / total) * 100 : 0;
             const chemPct = total > 0 ? (chemC / total) * 100 : 0;
-            const animPct = total > 0 ? (animC / total) * 100 : 0;
+            const worksheetPct = total > 0 ? (worksheetC / total) * 100 : 0;
+            const infographicPct = total > 0 ? (infographicC / total) * 100 : 0;
+            const simAnimPct = total > 0 ? (simAnimC / total) * 100 : 0;
+            const sketchPct = total > 0 ? (sketchC / total) * 100 : 0;
 
             const adminPct = total > 0 ? Math.min(100, (adminC / total) * 100) : 0;
             const othersPct = total > 0 ? Math.max(0, 100 - adminPct) : 0;
@@ -615,7 +749,7 @@ export const AdminOcrAnalyticsView: React.FC<AdminOcrAnalyticsViewProps> = ({
                 <div
                   style={{ height: `${barHeight}%` }}
                   className="w-full flex items-end justify-center gap-0.5"
-                  title={`${t.date}: ${quotaTooltipSummary} | Μοντέλα: ${modelBreakdownLabel} | ${textC} κείμενο, ${mathC} μαθηματικά, ${chemC} χημεία, ${animC} ζωντάνεμα | Admin: ${adminC}, Άλλοι: ${othersC}`}
+                  title={`${t.date}: ${quotaTooltipSummary} | Μοντέλα: ${modelBreakdownLabel} | ${textC} κείμενο, ${mathC} εξισώσεις, ${graphC} γραφήματα, ${chemC} χημεία, ${worksheetC} φύλλα, ${infographicC} infographics, ${simAnimC} προσομ./ζωντ., ${sketchC} σκίτσα | Admin: ${adminC}, Άλλοι: ${othersC}`}
                 >
                   <div
                     className={`${
@@ -645,17 +779,29 @@ export const AdminOcrAnalyticsView: React.FC<AdminOcrAnalyticsViewProps> = ({
 
                     {chartMode === 'type' && (
                       <>
-                        {animPct > 0 && (
-                          <div style={{ height: `${animPct}%` }} className="w-full bg-purple-600" />
+                        {sketchPct > 0 && (
+                          <div style={{ height: `${sketchPct}%` }} className="w-full bg-[#f97316]" />
+                        )}
+                        {simAnimPct > 0 && (
+                          <div style={{ height: `${simAnimPct}%` }} className="w-full bg-[#8b5cf6]" />
+                        )}
+                        {infographicPct > 0 && (
+                          <div style={{ height: `${infographicPct}%` }} className="w-full bg-[#ec4899]" />
+                        )}
+                        {worksheetPct > 0 && (
+                          <div style={{ height: `${worksheetPct}%` }} className="w-full bg-[#4f46e5]" />
                         )}
                         {chemPct > 0 && (
-                          <div style={{ height: `${chemPct}%` }} className="w-full bg-amber-500" />
+                          <div style={{ height: `${chemPct}%` }} className="w-full bg-[#f59e0b]" />
+                        )}
+                        {graphPct > 0 && (
+                          <div style={{ height: `${graphPct}%` }} className="w-full bg-[#06b6d4]" />
                         )}
                         {mathPct > 0 && (
-                          <div style={{ height: `${mathPct}%` }} className="w-full bg-emerald-500" />
+                          <div style={{ height: `${mathPct}%` }} className="w-full bg-[#10b981]" />
                         )}
                         {textPct > 0 && (
-                          <div style={{ height: `${textPct}%` }} className="w-full bg-blue-600" />
+                          <div style={{ height: `${textPct}%` }} className="w-full bg-[#2563eb]" />
                         )}
                       </>
                     )}
@@ -738,23 +884,27 @@ export const AdminOcrAnalyticsView: React.FC<AdminOcrAnalyticsViewProps> = ({
                 <th className="py-2.5 px-3">Υπόλοιπο Ημέρας</th>
                 <th className="py-2.5 px-3">Admin (Εσύ)</th>
                 <th className="py-2.5 px-3">Άλλοι / Guests</th>
-                <th className="py-2.5 px-3">Κείμενο</th>
-                <th className="py-2.5 px-3">Μαθηματικά</th>
-                <th className="py-2.5 px-3">Χημεία</th>
-                <th className="py-2.5 px-3">Ζωντάνεμα</th>
+                <th className="py-2.5 px-2.5">Κείμενο</th>
+                <th className="py-2.5 px-2.5">Εξισώσεις</th>
+                <th className="py-2.5 px-2.5">Γραφήματα</th>
+                <th className="py-2.5 px-2.5">Χημεία</th>
+                <th className="py-2.5 px-2.5">Φύλλα</th>
+                <th className="py-2.5 px-2.5">Infogr.</th>
+                <th className="py-2.5 px-2.5">Προσομ./Anim</th>
+                <th className="py-2.5 px-2.5">Σκίτσα</th>
                 <th className="py-2.5 px-3 text-right">Τελευταίο Event</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#efebe3]">
               {isLoading ? (
                 <tr>
-                  <td colSpan={11} className="py-8 text-center text-xs text-[#64748b]">
+                  <td colSpan={15} className="py-8 text-center text-xs text-[#64748b]">
                     Φόρτωση δεδομένων AI από το Firebase...
                   </td>
                 </tr>
               ) : filteredTraffic.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="py-8 text-center text-xs text-[#64748b]">
+                  <td colSpan={15} className="py-8 text-center text-xs text-[#64748b]">
                     Δεν βρέθηκαν καταγεγραμμένες εγγραφές AI.
                   </td>
                 </tr>
@@ -811,24 +961,44 @@ export const AdminOcrAnalyticsView: React.FC<AdminOcrAnalyticsViewProps> = ({
                           {othersCount}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3">
-                        <span className="px-1.5 py-0.5 rounded-md bg-[#1b2a4a]/8 text-[#1b2a4a] font-semibold text-[11px]">
+                      <td className="py-2.5 px-2.5">
+                        <span className="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-800 font-semibold text-[11px] tabular-nums">
                           {t.ocrTextCount || 0}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3">
-                        <span className="px-1.5 py-0.5 rounded-md bg-[#1b2a4a]/8 text-[#1b2a4a] font-semibold text-[11px]">
+                      <td className="py-2.5 px-2.5">
+                        <span className="px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-800 font-semibold text-[11px] tabular-nums">
                           {t.ocrMathCount || 0}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3">
-                        <span className="px-1.5 py-0.5 rounded-md bg-[#1b2a4a]/8 text-[#1b2a4a] font-semibold text-[11px]">
+                      <td className="py-2.5 px-2.5">
+                        <span className="px-1.5 py-0.5 rounded-md bg-cyan-50 text-cyan-800 font-semibold text-[11px] tabular-nums">
+                          {t.ocrGraphCount || 0}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-2.5">
+                        <span className="px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 font-semibold text-[11px] tabular-nums">
                           {t.ocrChemCount || 0}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3">
-                        <span className="px-1.5 py-0.5 rounded-md bg-[#5c4a72]/10 text-[#5c4a72] font-semibold text-[11px]">
-                          {t.ocrAnimCount || 0}
+                      <td className="py-2.5 px-2.5">
+                        <span className="px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-800 font-semibold text-[11px] tabular-nums">
+                          {t.ocrWorksheetCount || 0}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-2.5">
+                        <span className="px-1.5 py-0.5 rounded-md bg-pink-50 text-pink-800 font-semibold text-[11px] tabular-nums">
+                          {t.ocrInfographicCount || 0}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-2.5">
+                        <span className="px-1.5 py-0.5 rounded-md bg-violet-50 text-violet-800 font-semibold text-[11px] tabular-nums">
+                          {(t.ocrSimCount || 0) + (t.ocrAnimCount || 0)}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-2.5">
+                        <span className="px-1.5 py-0.5 rounded-md bg-orange-50 text-orange-800 font-semibold text-[11px] tabular-nums">
+                          {t.ocrSketchCount || 0}
                         </span>
                       </td>
                       <td className="py-2.5 px-3 text-right text-[11px] text-[#64748b]">

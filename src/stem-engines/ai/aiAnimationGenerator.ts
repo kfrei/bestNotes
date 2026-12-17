@@ -604,6 +604,9 @@ export async function generateInteractiveAiAnimation(args: {
           }
 
           const htmlDoc = buildSandboxedAnimationHtml(parsed, args.title, args.locale);
+          void import('../../features/admin/services/trafficService').then((m) =>
+            m.trackAiAction('sim')
+          );
           return {
             title: (parsed.title || args.title).trim(),
             subtitle: (parsed.subtitle || '').trim(),

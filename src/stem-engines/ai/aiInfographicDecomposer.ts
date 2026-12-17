@@ -1676,6 +1676,9 @@ export async function decomposeInfographicImage(
   const textStartZ = imageStartZ + images.length + 1;
   const texts = buildTextObjectsFromBlocks(blocks, imgObj, textStartZ);
 
+  void import('../../features/admin/services/trafficService').then((m) =>
+    m.trackAiAction('infographic')
+  );
   return {
     strokes,
     images,

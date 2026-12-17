@@ -1269,5 +1269,6 @@ export async function convertWorksheetWithGeminiAi(
     nodes: [],
   };
 
+  void import('../../admin/services/trafficService').then((m) => m.trackAiAction('worksheet'));
   return { rawDoc, drafts };
 }

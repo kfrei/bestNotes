@@ -389,7 +389,7 @@ export function createHandleConvertLassoToMathGraph(fnCtx: createHandleConvertLa
       return;
     }
     if (!consumeAiQuotaOrOpenModal('Διάγραμμα OCR')) return;
-    trackAiAction('math', currentUser);
+    trackAiAction('graph', currentUser);
 
     // Filter out tiny accidental stray dots (w < 9 && h < 9) that sit far (> 24px) above/below the main equation strokes
     // so an accidental pen tap on the canvas never makes the OCR model hallucinate a 2nd line

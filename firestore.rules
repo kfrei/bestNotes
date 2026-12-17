@@ -555,6 +555,11 @@ service cloud.firestore {
           'ocrMathCount',
           'ocrChemCount',
           'ocrAnimCount',
+          'ocrGraphCount',
+          'ocrWorksheetCount',
+          'ocrInfographicCount',
+          'ocrSimCount',
+          'ocrSketchCount',
           'ocrAdminCount',
           'ocrOtherUsersCount',
           'ocrGuestCount',
@@ -580,6 +585,11 @@ service cloud.firestore {
         isValidOptionalNumber('ocrMathCount') &&
         isValidOptionalNumber('ocrChemCount') &&
         isValidOptionalNumber('ocrAnimCount') &&
+        isValidOptionalNumber('ocrGraphCount') &&
+        isValidOptionalNumber('ocrWorksheetCount') &&
+        isValidOptionalNumber('ocrInfographicCount') &&
+        isValidOptionalNumber('ocrSimCount') &&
+        isValidOptionalNumber('ocrSketchCount') &&
         isValidOptionalNumber('ocrAdminCount') &&
         isValidOptionalNumber('ocrOtherUsersCount') &&
         isValidOptionalNumber('ocrGuestCount') &&

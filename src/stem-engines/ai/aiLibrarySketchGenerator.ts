@@ -519,6 +519,9 @@ export async function generateAiLibrarySketches(args: {
   }
 
   if (results.length > 0) {
+    void import('../../features/admin/services/trafficService').then((m) =>
+      m.trackAiAction('sketch')
+    );
     sessionSketchCache.set(cacheKey, results);
     if (sessionSketchCache.size > 40) {
       const first = sessionSketchCache.keys().next().value;

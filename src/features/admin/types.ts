@@ -27,7 +27,16 @@ export interface UserProfileStats {
 
 export type AdminTab = 'overview' | 'plans' | 'billing' | 'perf' | 'traffic' | 'ocr' | 'users' | 'storage' | 'activity';
 
-export type AiActionKind = 'text' | 'math' | 'chem' | 'anim';
+export type AiActionKind =
+  | 'text'
+  | 'math'
+  | 'graph'
+  | 'chem'
+  | 'worksheet'
+  | 'infographic'
+  | 'sim'
+  | 'anim'
+  | 'sketch';
 
 export interface DailyTrafficStats {
   date: string;                 // YYYY-MM-DD
@@ -45,8 +54,13 @@ export interface DailyTrafficStats {
   uniqueVisitorsEstimate?: number;
   ocrTextCount?: number;        // Handwriting Greek text OCR calls
   ocrMathCount?: number;        // Math & Equation / LaTeX OCR calls
+  ocrGraphCount?: number;       // Function Graph f(x) plotting AI calls
   ocrChemCount?: number;        // Chemistry & Molecule OCR calls
+  ocrWorksheetCount?: number;   // Interactive Worksheet AI import calls (PDF/DOCX)
+  ocrInfographicCount?: number; // AI Infographic creation & decomposition calls
+  ocrSimCount?: number;         // Interactive AI Simulation / Animation generator calls
   ocrAnimCount?: number;        // Smart Sketch Animation (Ζωντάνεμα) & Video AI calls
+  ocrSketchCount?: number;      // Library AI Sketch / Image generation calls (SVG & FLUX)
   ocrAdminCount?: number;       // AI calls initiated by Admin (freiderikoskostas@gmail.com)
   ocrOtherUsersCount?: number;  // AI calls initiated by other registered users
   ocrGuestCount?: number;       // AI calls initiated by guest visitors
@@ -87,17 +101,30 @@ export interface DailyOcrMetrics {
   todayTotal: number;
   todayText: number;
   todayMath: number;
+  todayGraph: number;
   todayChem: number;
+  todayWorksheet: number;
+  todayInfographic: number;
+  todaySim: number;
   todayAnim: number;
+  todaySketch: number;
   todayAdmin: number;
   todayOthers: number;
   todayDailyLimit: number;
   todayUsedPercent: number;
   todayRemaining: number;
   allTimeOcrTotal: number;
+  allTimeTextTotal: number;
+  allTimeMathTotal: number;
+  allTimeGraphTotal: number;
+  allTimeChemTotal: number;
+  allTimeWorksheetTotal: number;
+  allTimeInfographicTotal: number;
+  allTimeSimTotal: number;
+  allTimeAnimTotal: number;
+  allTimeSketchTotal: number;
   allTimeAdminTotal: number;
   allTimeOthersTotal: number;
-  allTimeAnimTotal: number;
 }
 
 export interface AdminAggregateMetrics {
