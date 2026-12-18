@@ -194,6 +194,56 @@ function extractRevolveProfile(pts: { x: number; y: number }[]): {
 }
 
 /**
+ * Analytic cosine-spaced ellipsoid profile for exact `circle` and `ellipse` shapes in 360° Revolve mode,
+ * guaranteeing razor-smooth, seamless top/bottom poles with 0 flat rim cutouts!
+ */
+function buildAnalyticEllipsoidProfile(pts: { x: number; y: number }[]): {
+  cx: number;
+  minY: number;
+  maxY: number;
+  maxR: number;
+  samples: ProfileSample[];
+} | null {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const p of pts) {
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.y > maxY) maxY = p.y;
+  }
+  const rx = (maxX - minX) * 0.5;
+  const ry = (maxY - minY) * 0.5;
+  if (rx < 3 || ry < 3) return null;
+  const cx = (minX + maxX) * 0.5;
+  const cy = (minY + maxY) * 0.5;
+
+  const steps = 72;
+  const samples: ProfileSample[] = [];
+  for (let i = 0; i <= steps; i++) {
+    // theta: 0 (north pole) -> PI (south pole) — naturally concentrates samples near both poles!
+    const theta = (i / steps) * Math.PI;
+    const sinT = Math.sin(theta);
+    const cosT = Math.cos(theta);
+    const y = cy - ry * cosT;
+    const r = rx * sinT;
+    // Exact outward normal of ellipse (r = rx*sinT, y = cy - ry*cosT): (ry*sinT, -rx*cosT) normalized
+    const nxRaw = ry * sinT;
+    const nyRaw = -rx * cosT;
+    const nLen = Math.hypot(nxRaw, nyRaw) || 1;
+    samples.push({
+      y,
+      r,
+      nr: nxRaw / nLen,
+      ny: nyRaw / nLen,
+    });
+  }
+  return { cx, minY, maxY, maxR: rx, samples };
+}
+
+/**
  * Renders any closed 2D silhouette as a true 360° Solid of Revolution (Lathe)
  * around its vertical symmetry axis — ideal for flasks, beakers, vases, bottles,
  * cones, hourglasses, lenses, and solids of revolution in Math & Physics.
@@ -203,7 +253,10 @@ export function drawRevolve3DStroke(
   s: StrokeObject,
   frontPts: { x: number; y: number }[]
 ): boolean {
-  const profile = extractRevolveProfile(frontPts);
+  const isAnalyticOval = s.shapeType === 'circle' || s.shapeType === 'ellipse';
+  const profile = isAnalyticOval
+    ? buildAnalyticEllipsoidProfile(frontPts)
+    : extractRevolveProfile(frontPts);
   if (!profile) return false;
 
   const { cx, minY, maxY, maxR, samples } = profile;
@@ -253,8 +306,14 @@ export function drawRevolve3DStroke(
 
   const first = samples[0];
   const last = samples[samples.length - 1];
-  const hasOpenTopRim = first.r > maxR * 0.08;
-  const hasFlatBottom = last.r > maxR * 0.12;
+  const nearTop = samples[Math.min(3, samples.length - 1)];
+  const nearBot = samples[Math.max(0, samples.length - 4)];
+  const isSmoothTopPole =
+    isAnalyticOval || (first.r < maxR * 0.42 && nearTop.r > first.r * 1.45);
+  const isSmoothBotPole =
+    isAnalyticOval || (last.r < maxR * 0.42 && nearBot.r > last.r * 1.45);
+  const hasOpenTopRim = !isSmoothTopPole && first.r > maxR * 0.08;
+  const hasFlatBottom = !isSmoothBotPole && last.r > maxR * 0.12;
 
   ctx.save();
   ctx.lineJoin = 'round';
