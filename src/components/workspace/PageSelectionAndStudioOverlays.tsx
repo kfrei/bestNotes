@@ -474,8 +474,12 @@ export const PageSelectionAndStudioOverlays: React.FC<PageSelectionAndStudioOver
                           );
                         };
 
-                        const pillX = Math.max(130, Math.min(pW - 130, selBox.cx));
-                        const pillY = Math.min(pH - 28, selBox.maxY + 34);
+                        const pillX = Math.max(150, Math.min(pW - 150, selBox.cx));
+                        // Leave clean clearance below `Group (N)` & `Κέντραρε` pills when multi-selecting
+                        const pillY = Math.min(
+                          pH - 28,
+                          selBox.maxY + (selectedStrokeIds.length > 1 ? 62 : 34)
+                        );
 
                         return (
                           <>
@@ -597,8 +601,9 @@ export const PageSelectionAndStudioOverlays: React.FC<PageSelectionAndStudioOver
                                   {stOpt.label}
                                 </button>
                               ))}
-                              {selStroke.shapeType === 'circle' ||
-                              selStroke.shapeType === 'ellipse' ? (
+                              {sel3DStrokes.every(
+                                (s) => s.shapeType === 'circle' || s.shapeType === 'ellipse'
+                              ) && (
                                 <>
                                   <span className="w-px h-3.5 bg-[#d6cbb8]/80 mx-0.5" />
                                   <button
@@ -625,7 +630,8 @@ export const PageSelectionAndStudioOverlays: React.FC<PageSelectionAndStudioOver
                                     Σφαίρα
                                   </button>
                                 </>
-                              ) : hasExtrude3D(selStroke) ? (
+                              )}
+                              {hasExtrude3D(selStroke) && (
                                 <>
                                   <span className="w-px h-3.5 bg-[#d6cbb8]/80 mx-0.5" />
                                   <button
@@ -655,7 +661,7 @@ export const PageSelectionAndStudioOverlays: React.FC<PageSelectionAndStudioOver
                                     Περιστροφή 360°
                                   </button>
                                 </>
-                              ) : null}
+                              )}
                               <span className="w-px h-3.5 bg-[#d6cbb8]/80 mx-0.5" />
                               <button
                                 type="button"
