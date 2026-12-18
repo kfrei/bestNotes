@@ -16,6 +16,7 @@ import {
   Loader2,
   Puzzle,
   Share2,
+  Sparkles,
   Table2,
   Trash2,
   Type,
@@ -114,6 +115,7 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
     getCopiedWorksheetBlocks()
   );
   const [showImportModal, setShowImportModal] = useState(false);
+  const [importModalMode, setImportModalMode] = useState<'import' | 'generate'>('import');
 
   useEffect(() => {
     const unsubFavs = subscribeFavoriteWorksheetBlocks(() =>
@@ -608,7 +610,10 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
       {/* Import Existing Word / PDF Worksheet */}
       <button
         type="button"
-        onClick={() => setShowImportModal(true)}
+        onClick={() => {
+          setImportModalMode('import');
+          setShowImportModal(true);
+        }}
         className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#e8eef6]/90 hover:bg-[#dce6f3] border border-[#b9c9dd] shadow-[0_2px_8px_-4px_rgba(27,42,74,0.14),inset_0_1px_0_rgba(255,255,255,0.92)] text-left transition cursor-pointer"
         title={
           isEl
@@ -623,6 +628,31 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
           </div>
           <div className="text-[10px] text-[#4a6278] leading-tight truncate">
             {isEl ? 'Ζωντάνεμα έτοιμου φύλλου' : 'Convert existing sheet'}
+          </div>
+        </div>
+      </button>
+
+      {/* Generate a NEW worksheet from a topic / textbook link with AI */}
+      <button
+        type="button"
+        onClick={() => {
+          setImportModalMode('generate');
+          setShowImportModal(true);
+        }}
+        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#efe9f7]/90 hover:bg-[#e6ddf3] border border-[#cdbfe3] shadow-[0_2px_8px_-4px_rgba(27,42,74,0.14),inset_0_1px_0_rgba(255,255,255,0.92)] text-left transition cursor-pointer"
+        title={
+          isEl
+            ? 'Νέο διαδραστικό φύλλο από θέμα ή link σχολικού βιβλίου (ebooks.edu.gr) με τα δικά μας εργαλεία'
+            : 'New interactive worksheet from a topic or textbook link, built with our blocks'
+        }
+      >
+        <Sparkles className="w-4 h-4 text-[#5b3f8c] shrink-0" />
+        <div className="min-w-0">
+          <div className="text-[11.5px] font-extrabold leading-tight text-[#1b2a4a] truncate">
+            {isEl ? 'Δημιουργία με AI' : 'Create with AI'}
+          </div>
+          <div className="text-[10px] text-[#4a6278] leading-tight truncate">
+            {isEl ? 'Από θέμα ή link βιβλίου' : 'From topic or textbook link'}
           </div>
         </div>
       </button>
@@ -923,6 +953,7 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
           <LazyWorksheetImportPreviewModal
             isOpen={showImportModal}
             locale={locale}
+            mode={importModalMode}
             onClose={() => setShowImportModal(false)}
             onConfirmImport={handleConfirmWorksheetDocImport}
           />

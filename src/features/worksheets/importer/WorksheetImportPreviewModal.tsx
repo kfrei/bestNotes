@@ -25,6 +25,8 @@ import { readDocxWorksheetDocument } from './docxReader';
 import { readPdfWorksheetDocument } from './pdfWorksheetReader';
 import { parseRawDocumentToWorksheetDrafts } from './worksheetStructureParser';
 import { convertWorksheetWithGeminiAi } from './aiWorksheetConverter';
+import type { AiWorksheetGenerateRequest } from './aiWorksheetGenerator';
+import { AiWorksheetGenerateForm } from './AiWorksheetGenerateForm';
 import type {
   DraftItemKind,
   RawWorksheetDocument,
@@ -35,6 +37,8 @@ import type {
 export interface WorksheetImportPreviewModalProps {
   isOpen: boolean;
   locale: 'el' | 'en';
+  /** 'import' = Word/PDF conversion (default); 'generate' = new worksheet from topic / textbook link with AI */
+  mode?: 'import' | 'generate';
   onClose: () => void;
   onConfirmImport: (
     drafts: WorksheetDraftItem[],
@@ -53,6 +57,7 @@ const KIND_OPTIONS: Array<{ value: DraftItemKind; labelEl: string; labelEn: stri
   { value: 'true-false', labelEl: 'Σωστό / Λάθος', labelEn: 'True / False' },
   { value: 'cloze-drag', labelEl: 'Συμπλήρωση Κενών', labelEn: 'Fill in Blanks' },
   { value: 'open-response', labelEl: 'Ανοιχτή Απάντηση', labelEn: 'Open Response' },
+  { value: 'hypothesis-puzzle', labelEl: 'Υπόθεση (Puzzle)', labelEn: 'Hypothesis (Puzzle)' },
   { value: 'image', labelEl: 'Εικόνα', labelEn: 'Image' },
 ];
 
@@ -66,6 +71,7 @@ const KIND_BADGE_MAP: Record<DraftItemKind, { labelEl: string; labelEn: string; 
   'true-false': { labelEl: 'ΣΩΣΤΟ / ΛΑΘΟΣ', labelEn: 'TRUE / FALSE', cls: 'bg-[#dcfce7] text-[#166534]' },
   'cloze-drag': { labelEl: 'ΚΕΝΑ', labelEn: 'CLOZE', cls: 'bg-[#fef3c7] text-[#92400e]' },
   'open-response': { labelEl: 'ΑΝΟΙΧΤΗ', labelEn: 'OPEN', cls: 'bg-[#f1f5f9] text-[#334155]' },
+  'hypothesis-puzzle': { labelEl: 'ΥΠΟΘΕΣΗ', labelEn: 'HYPOTHESIS', cls: 'bg-[#fae8ff] text-[#86198f]' },
   image: { labelEl: 'ΕΙΚΟΝΑ', labelEn: 'IMAGE', cls: 'bg-[#fce7f3] text-[#9d174d]' },
 };
 
@@ -101,12 +107,18 @@ function renderKindIcon(kind: DraftItemKind) {
 export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalProps> = ({
   isOpen,
   locale,
+  mode = 'import',
   onClose,
   onConfirmImport,
 }) => {
   const isEl = locale === 'el';
+  const isGenerateMode = mode === 'generate';
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const lastFileRef = useRef<File | null>(null);
+  const lastGenerateReqRef = useRef<AiWorksheetGenerateRequest | null>(null);
+  const [showGenerateForm, setShowGenerateForm] = useState(false);
+  const [generateProgress, setGenerateProgress] = useState('');
+  const [generatedModel, setGeneratedModel] = useState('');
 
   const [importEngine, setImportEngine] = useState<'local' | 'ai'>('ai');
   const [isParsing, setIsParsing] = useState(false);
@@ -192,6 +204,30 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
     }
   };
 
+  const handleGenerate = async (req: AiWorksheetGenerateRequest) => {
+    lastGenerateReqRef.current = req;
+    setShowGenerateForm(false);
+    setIsParsing(true);
+    setParseError(null);
+    setGenerateProgress('');
+    try {
+      const { generateWorksheetWithGeminiAi } = await import('./aiWorksheetGenerator');
+      const res = await generateWorksheetWithGeminiAi(req, (m) => setGenerateProgress(m));
+      setRawDoc(res.rawDoc);
+      setDrafts(res.drafts);
+      setGeneratedModel(res.modelUsed);
+    } catch (err: any) {
+      setParseError(
+        err?.message ||
+          (isEl ? 'Αδυναμία δημιουργίας φύλλου. Δοκίμασε ξανά.' : 'Could not generate the worksheet. Please retry.')
+      );
+      if (!rawDoc) setShowGenerateForm(false);
+    } finally {
+      setIsParsing(false);
+      setGenerateProgress('');
+    }
+  };
+
   const updateDraft = (id: string, patch: Partial<WorksheetDraftItem>) => {
     setDrafts((prev) => prev.map((d) => (d.id === id ? { ...d, ...patch } : d)));
   };
@@ -213,6 +249,9 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
       patch.clozeTemplate = item.bodyText.includes('[')
         ? item.bodyText
         : `${item.bodyText} [${isEl ? 'λέξη' : 'word'}]`;
+    }
+    if (nextKind === 'hypothesis-puzzle' && !item.hypothesisSentence) {
+      patch.hypothesisSentence = item.bodyText;
     }
     updateDraft(item.id, patch);
   };
@@ -251,15 +290,20 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
         <div className="flex items-center justify-between gap-3 px-5 py-3.5 bg-[#f7f5f0]/80 border-b border-[#dfd8cb] shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-lg bg-[#1b2a4a] text-white flex items-center justify-center shrink-0 shadow-xs">
-              <FileUp className="w-4.5 h-4.5" />
+              {isGenerateMode ? <Sparkles className="w-4.5 h-4.5" /> : <FileUp className="w-4.5 h-4.5" />}
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h2 className="text-sm sm:text-base font-extrabold text-[#1b2a4a] truncate">
-                  {isEl
+                  {isGenerateMode
+                    ? isEl
+                      ? 'Δημιουργία Φύλλου Εργασίας με AI'
+                      : 'Generate Worksheet with AI'
+                    : isEl
                     ? 'Ζωντάνεμα Φύλλου Εργασίας (Word / PDF)'
                     : 'Convert Word / PDF to Live Worksheet'}
                 </h2>
+                {!isGenerateMode && (
                 <div className="inline-flex items-center p-0.5 rounded-lg bg-[#e6e1d7]/90 border border-[#d5cbb8] shrink-0">
                   <button
                     type="button"
@@ -290,10 +334,15 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
                     <span>{isEl ? 'Έξυπνη (AI)' : 'Smart (AI)'}</span>
                   </button>
                 </div>
+                )}
               </div>
               <p className="text-[11px] text-[#5c768d] truncate">
                 {rawDoc
-                  ? `${rawDoc.fileName} • ${rawDoc.pageCount} ${isEl ? 'σελ.' : 'pg.'} • ${stats.included}/${stats.total} ${isEl ? 'στοιχεία' : 'items'} (${stats.interactive} ${isEl ? 'διαδραστικά' : 'interactive'})`
+                  ? `${isGenerateMode ? '' : `${rawDoc.fileName} • ${rawDoc.pageCount} ${isEl ? 'σελ.' : 'pg.'} • `}${stats.included}/${stats.total} ${isEl ? 'στοιχεία' : 'items'} (${stats.interactive} ${isEl ? 'διαδραστικά' : 'interactive'})${isGenerateMode && generatedModel ? ` • ${generatedModel.replace('gemini-', 'Gemini ')}` : ''}`
+                  : isGenerateMode
+                  ? isEl
+                    ? 'Θέμα ή link βιβλίου → νέο διαδραστικό φύλλο με τα δικά μας εργαλεία (ελέγχεις πριν την εισαγωγή)'
+                    : 'Topic or textbook link → new interactive worksheet with our blocks (review before insert)'
                   : isEl
                   ? 'Εισαγωγή .docx ή ψηφιακού .pdf → αυτόματη μετατροπή στα διάφανα εργαλεία ExplainBoards'
                   : 'Import .docx or digital .pdf → automatic conversion into ExplainBoards blocks'}
@@ -326,7 +375,15 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
-          {!rawDoc && !isParsing && (
+          {isGenerateMode && !isParsing && (!rawDoc || showGenerateForm) && (
+            <AiWorksheetGenerateForm
+              locale={locale}
+              initial={lastGenerateReqRef.current}
+              onGenerate={(req) => void handleGenerate(req)}
+            />
+          )}
+
+          {!isGenerateMode && !rawDoc && !isParsing && (
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -369,10 +426,21 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
             <div className="py-14 flex flex-col items-center justify-center gap-3 text-center">
               <Loader2 className="w-8 h-8 animate-spin text-[#234978]" />
               <div className="text-sm font-bold text-[#1b2a4a]">
-                {isEl ? 'Ανάγνωση δομής, πινάκων & ερωτήσεων...' : 'Reading structure, tables & questions...'}
+                {isGenerateMode
+                  ? isEl
+                    ? 'Δημιουργία ερωτήσεων, πίνακα & κλειδιού απαντήσεων...'
+                    : 'Creating questions, table & answer key...'
+                  : isEl
+                  ? 'Ανάγνωση δομής, πινάκων & ερωτήσεων...'
+                  : 'Reading structure, tables & questions...'}
               </div>
               <div className="text-xs text-[#5c768d]">
-                {importEngine === 'ai'
+                {isGenerateMode
+                  ? generateProgress ||
+                    (isEl
+                      ? 'Συνήθως 15–40 δευτερόλεπτα (αν έχουν φόρτο τα δωρεάν μοντέλα, λίγο περισσότερο)...'
+                      : 'Usually 15–40 seconds...')
+                  : importEngine === 'ai'
                   ? isEl
                     ? 'Έξυπνη ανάλυση με Gemini AI (πίνακες, εξισώσεις & αυτόματο κλειδί απαντήσεων)...'
                     : 'Smart Gemini AI analysis (tables, equations & automatic answer key)...'
@@ -390,7 +458,7 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
             </div>
           )}
 
-          {rawDoc && !isParsing && (
+          {rawDoc && !isParsing && !(isGenerateMode && showGenerateForm) && (
             <>
               {/* Warnings (e.g. Scanned PDF) */}
               {rawDoc.warnings.length > 0 && (
@@ -447,10 +515,22 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
 
                 <button
                   type="button"
-                  onClick={() => fileInputRef.current?.click()}
+                  onClick={() => {
+                    if (isGenerateMode) {
+                      setShowGenerateForm(true);
+                    } else {
+                      fileInputRef.current?.click();
+                    }
+                  }}
                   className="px-2.5 py-1 rounded-lg bg-white hover:bg-[#e8eef6] border border-[#dfd8cb] text-[11px] font-bold text-[#234978] transition cursor-pointer"
                 >
-                  {isEl ? 'Αλλαγή Αρχείου' : 'Change File'}
+                  {isGenerateMode
+                    ? isEl
+                      ? 'Αλλαγή θέματος / Ξανά'
+                      : 'Change topic / Retry'
+                    : isEl
+                    ? 'Αλλαγή Αρχείου'
+                    : 'Change File'}
                 </button>
               </div>
 
@@ -613,6 +693,36 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
                                   onChange={(e) => updateDraft(item.id, { clozeTemplate: e.target.value })}
                                   className="w-full px-2.5 py-1.5 rounded-lg bg-[#fffbeb]/80 border border-[#fde68a] text-xs text-[#1b2a4a] outline-none focus:border-[#d97706]"
                                 />
+                                {(item.clozeDistractors?.length || 0) > 0 && (
+                                  <div className="text-[10.5px] text-[#64748b]">
+                                    {isEl ? 'Λάθος λέξεις στην τράπεζα:' : 'Distractor words:'}{' '}
+                                    {item.clozeDistractors!.join(' • ')}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+
+                            {item.kind === 'hypothesis-puzzle' && (
+                              <div className="space-y-1">
+                                <div className="text-[10.5px] font-semibold text-[#86198f]">
+                                  {isEl
+                                    ? 'Ο μαθητής συνθέτει την υπόθεση «Όταν …, τότε …» με κουμπώματα:'
+                                    : 'Student builds the hypothesis “When …, then …” from pieces:'}
+                                </div>
+                                <input
+                                  type="text"
+                                  value={item.hypothesisSentence || item.bodyText}
+                                  onChange={(e) =>
+                                    updateDraft(item.id, { hypothesisSentence: e.target.value, bodyText: e.target.value })
+                                  }
+                                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#fdf4ff]/80 border border-[#f0abfc] text-xs text-[#1b2a4a] outline-none focus:border-[#a21caf]"
+                                />
+                                {(item.hypothesisVerbAlts?.length || 0) + (item.hypothesisVariableAlts?.length || 0) > 0 && (
+                                  <div className="text-[10.5px] text-[#64748b]">
+                                    {isEl ? 'Λάθος εναλλακτικά:' : 'Wrong alternatives:'}{' '}
+                                    {[...(item.hypothesisVerbAlts || []), ...(item.hypothesisVariableAlts || [])].join(' • ')}
+                                  </div>
+                                )}
                               </div>
                             )}
 

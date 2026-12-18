@@ -41,6 +41,7 @@ export type DraftItemKind =
   | 'true-false'
   | 'cloze-drag'
   | 'open-response'
+  | 'hypothesis-puzzle'
   | 'image';
 
 export interface WorksheetDraftItem {
@@ -63,6 +64,12 @@ export interface WorksheetDraftItem {
   /** Cloze template with `[word]` slots & extracted word bank */
   clozeTemplate?: string;
   clozeWordBank?: string[];
+  /** Extra wrong words mixed into the cloze word bank */
+  clozeDistractors?: string[];
+  /** Hypothesis puzzle («Όταν αυξάνεται …, τότε …») sentence & wrong alternatives */
+  hypothesisSentence?: string;
+  hypothesisVerbAlts?: string[];
+  hypothesisVariableAlts?: string[];
   /** Table columns, rows, and per-column lock flags (`true` = fixed hint, `false` = student fills) */
   tableColumns?: string[];
   tableRows?: string[][];

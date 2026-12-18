@@ -1,0 +1,177 @@
+import React, { useState } from 'react';
+import { Link2, Sparkles } from 'lucide-react';
+import type { AiWorksheetGenerateRequest } from './aiWorksheetGenerator';
+
+interface AiWorksheetGenerateFormProps {
+  locale: 'el' | 'en';
+  initial?: Partial<AiWorksheetGenerateRequest> | null;
+  onGenerate: (req: AiWorksheetGenerateRequest) => void;
+}
+
+const Stepper: React.FC<{
+  label: string;
+  value: number;
+  max: number;
+  onChange: (v: number) => void;
+}> = ({ label, value, max, onChange }) => (
+  <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white/85 border border-[#dfd8cb]">
+    <span className="text-[11.5px] font-bold text-[#1b2a4a] truncate">{label}</span>
+    <div className="flex items-center gap-1 shrink-0">
+      <button
+        type="button"
+        onClick={() => onChange(Math.max(0, value - 1))}
+        className="w-6 h-6 rounded-md bg-[#f1ede4] hover:bg-[#e6e0d3] text-[#1b2a4a] font-black text-sm cursor-pointer"
+      >
+        −
+      </button>
+      <span className="w-5 text-center text-xs font-black tabular-nums text-[#1b2a4a]">{value}</span>
+      <button
+        type="button"
+        onClick={() => onChange(Math.min(max, value + 1))}
+        className="w-6 h-6 rounded-md bg-[#f1ede4] hover:bg-[#e6e0d3] text-[#1b2a4a] font-black text-sm cursor-pointer"
+      >
+        +
+      </button>
+    </div>
+  </div>
+);
+
+const Toggle: React.FC<{ label: string; checked: boolean; onChange: (v: boolean) => void }> = ({
+  label,
+  checked,
+  onChange,
+}) => (
+  <label className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-white/85 border border-[#dfd8cb] cursor-pointer">
+    <input
+      type="checkbox"
+      checked={checked}
+      onChange={(e) => onChange(e.target.checked)}
+      className="w-3.5 h-3.5 accent-[#234978] cursor-pointer"
+    />
+    <span className="text-[11.5px] font-bold text-[#1b2a4a]">{label}</span>
+  </label>
+);
+
+/**
+ * Compact form for the AI Worksheet Generator (topic + optional textbook link + structure).
+ */
+export const AiWorksheetGenerateForm: React.FC<AiWorksheetGenerateFormProps> = ({
+  locale,
+  initial,
+  onGenerate,
+}) => {
+  const isEl = locale === 'el';
+  const [topic, setTopic] = useState(initial?.topic || '');
+  const [gradeLabel, setGradeLabel] = useState(initial?.gradeLabel || '');
+  const [sourceUrl, setSourceUrl] = useState(initial?.sourceUrl || '');
+  const [mcqCount, setMcqCount] = useState(initial?.mcqCount ?? 4);
+  const [trueFalseCount, setTrueFalseCount] = useState(initial?.trueFalseCount ?? 3);
+  const [clozeCount, setClozeCount] = useState(initial?.clozeCount ?? 1);
+  const [includeHypothesis, setIncludeHypothesis] = useState(initial?.includeHypothesis ?? true);
+  const [includeTableGraph, setIncludeTableGraph] = useState(initial?.includeTableGraph ?? true);
+  const [includeSimulation, setIncludeSimulation] = useState(initial?.includeSimulation ?? true);
+  const [includeOpenQuestion, setIncludeOpenQuestion] = useState(initial?.includeOpenQuestion ?? true);
+
+  const canSubmit = topic.trim().length >= 2 || /^https?:\/\//i.test(sourceUrl.trim());
+
+  return (
+    <div className="space-y-3">
+      <div className="rounded-xl bg-[#f7f5f0]/80 border border-[#dfd8cb] p-3.5 space-y-2.5">
+        <div>
+          <div className="text-[10px] font-bold tracking-wider text-[#5c768d] mb-1">
+            {isEl ? 'ΘΕΜΑ / ΕΝΟΤΗΤΑ' : 'TOPIC / SECTION'}
+          </div>
+          <input
+            type="text"
+            value={topic}
+            onChange={(e) => setTopic(e.target.value)}
+            placeholder={isEl ? 'π.χ. Πίεση, Νόμος του Hooke, Οξέα & Βάσεις...' : 'e.g. Pressure, Hooke’s law...'}
+            className="w-full px-3 py-2 rounded-lg bg-white border border-[#dfd8cb] text-sm font-semibold text-[#1b2a4a] outline-none focus:border-[#234978]"
+          />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <div className="text-[10px] font-bold tracking-wider text-[#5c768d] mb-1">
+              {isEl ? 'ΤΑΞΗ / ΜΑΘΗΜΑ' : 'CLASS / COURSE'}
+            </div>
+            <input
+              type="text"
+              value={gradeLabel}
+              onChange={(e) => setGradeLabel(e.target.value)}
+              placeholder={isEl ? "π.χ. Φυσική Β' Γυμνασίου" : 'e.g. Physics, Grade 8'}
+              className="w-full px-3 py-2 rounded-lg bg-white border border-[#dfd8cb] text-xs font-semibold text-[#1b2a4a] outline-none focus:border-[#234978]"
+            />
+          </div>
+          <div>
+            <div className="text-[10px] font-bold tracking-wider text-[#5c768d] mb-1 flex items-center gap-1">
+              <Link2 className="w-3 h-3" />
+              <span>{isEl ? 'LINK ΒΙΒΛΙΟΥ (ΠΡΟΑΙΡΕΤΙΚΟ)' : 'TEXTBOOK LINK (OPTIONAL)'}</span>
+            </div>
+            <input
+              type="url"
+              value={sourceUrl}
+              onChange={(e) => setSourceUrl(e.target.value)}
+              placeholder="https://ebooks.edu.gr/..."
+              className="w-full px-3 py-2 rounded-lg bg-white border border-[#dfd8cb] text-xs font-mono text-[#1b2a4a] outline-none focus:border-[#234978]"
+            />
+          </div>
+        </div>
+        <p className="text-[10.5px] text-[#5c768d] leading-snug">
+          {isEl
+            ? 'Με link από το ebooks.edu.gr το φύλλο ακολουθεί ακριβώς τους ορισμούς & τα παραδείγματα του σχολικού βιβλίου.'
+            : 'With an ebooks.edu.gr link, the worksheet follows the textbook definitions & examples exactly.'}
+        </p>
+      </div>
+
+      <div className="rounded-xl bg-[#f7f5f0]/80 border border-[#dfd8cb] p-3.5 space-y-2">
+        <div className="text-[10px] font-bold tracking-wider text-[#5c768d]">
+          {isEl ? 'ΔΟΜΗ ΦΥΛΛΟΥ' : 'WORKSHEET STRUCTURE'}
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <Stepper label={isEl ? 'Πολλαπλής' : 'Multiple choice'} value={mcqCount} max={8} onChange={setMcqCount} />
+          <Stepper label={isEl ? 'Σωστό / Λάθος' : 'True / False'} value={trueFalseCount} max={8} onChange={setTrueFalseCount} />
+          <Stepper label={isEl ? 'Συμπλήρωση Κενού' : 'Fill blanks'} value={clozeCount} max={4} onChange={setClozeCount} />
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <Toggle label={isEl ? 'Υπόθεση' : 'Hypothesis'} checked={includeHypothesis} onChange={setIncludeHypothesis} />
+          <Toggle label={isEl ? 'Πίνακας + Διάγραμμα' : 'Table + Graph'} checked={includeTableGraph} onChange={setIncludeTableGraph} />
+          <Toggle label={isEl ? 'Προσομοίωση PhET' : 'PhET simulation'} checked={includeSimulation} onChange={setIncludeSimulation} />
+          <Toggle label={isEl ? 'Ανοιχτή ερώτηση' : 'Open question'} checked={includeOpenQuestion} onChange={setIncludeOpenQuestion} />
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[10.5px] text-[#5c768d] max-w-md leading-snug">
+          {isEl
+            ? '1 κλήση AI • ~15–40 δευτ. • Θα δεις προεπισκόπηση για να διορθώσεις ή να αφαιρέσεις ό,τι θέλεις πριν μπει στη σελίδα.'
+            : '1 AI call • ~15–40 s • You review & edit everything before it is inserted.'}
+        </p>
+        <button
+          type="button"
+          disabled={!canSubmit}
+          onClick={() =>
+            onGenerate({
+              topic: topic.trim(),
+              gradeLabel: gradeLabel.trim(),
+              sourceUrl: sourceUrl.trim() || undefined,
+              mcqCount,
+              trueFalseCount,
+              clozeCount,
+              includeHypothesis,
+              includeTableGraph,
+              includeSimulation,
+              includeOpenQuestion,
+              locale,
+            })
+          }
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1b2a4a] hover:bg-[#234978] disabled:opacity-45 text-white text-xs font-bold shadow-xs transition cursor-pointer"
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>{isEl ? 'Δημιουργία Φύλλου με AI' : 'Generate Worksheet with AI'}</span>
+        </button>
+      </div>
+    </div>
+  );
+};
+
+export default AiWorksheetGenerateForm;

@@ -10,12 +10,14 @@ import {
   createDefaultClozeBlock,
   createDefaultDataTableBlock,
   createDefaultGraphBlock,
+  createDefaultHypothesisPuzzleBlock,
   createDefaultMultipleChoiceBlock,
   createDefaultSectionHeaderBlock,
   createDefaultStudentUploadBlock,
   createDefaultTrueFalseBlock,
   createDefaultYouTubeBlock,
   resolveSmartEmbedUrl,
+  splitSentenceIntoHypothesisPieces,
 } from '../types';
 import type { WorksheetDraftItem, WorksheetImportOptions } from './types';
 
@@ -410,7 +412,7 @@ export function buildWorksheetPagesFromDrafts(
           cBlk.fontFamily = 'akrivi';
           cBlk.title = cItem.title || (loc === 'el' ? 'Συμπλήρωση Κενών' : 'Fill in the Blanks');
           cBlk.template = cItem.clozeTemplate || cItem.bodyText;
-          cBlk.distractors = [];
+          cBlk.distractors = (cItem.clozeDistractors || []).filter((w) => w && w.trim()).slice(0, 6);
           cBlk.allowSelfCheck = options.allowSelfCheck;
           currentPage.worksheetBlocks = [...(currentPage.worksheetBlocks || []), cBlk];
           draftIdToRealBlockId.set(cItem.id, cBlk.id);
@@ -519,7 +521,28 @@ export function buildWorksheetPagesFromDrafts(
       blk.fontFamily = 'akrivi';
       blk.title = item.title || (loc === 'el' ? 'Συμπλήρωση Κενών' : 'Fill in the Blanks');
       blk.template = tmpl;
-      blk.distractors = [];
+      blk.distractors = (item.clozeDistractors || []).filter((w) => w && w.trim()).slice(0, 6);
+      blk.allowSelfCheck = options.allowSelfCheck;
+      currentPage.worksheetBlocks = [...(currentPage.worksheetBlocks || []), blk];
+      draftIdToRealBlockId.set(item.id, blk.id);
+      cursorY += h + gapY + 6;
+      continue;
+    }
+
+    if (item.kind === 'hypothesis-puzzle' && (item.hypothesisSentence || item.bodyText)) {
+      const sentence = (item.hypothesisSentence || item.bodyText).trim();
+      const h = 230;
+      ensureSpace(h);
+      const blk = createDefaultHypothesisPuzzleBlock(loc, marginX, cursorY, layerId, zOrder++);
+      blk.width = Math.min(contentW, 640);
+      blk.height = h;
+      blk.fontFamily = 'akrivi';
+      blk.title = item.title || (loc === 'el' ? 'Υπόθεση' : 'Hypothesis');
+      blk.sentence = sentence;
+      blk.pieces = splitSentenceIntoHypothesisPieces(sentence);
+      blk.verbAlternatives = (item.hypothesisVerbAlts || []).filter(Boolean).slice(0, 3);
+      blk.variableAlternatives = (item.hypothesisVariableAlts || []).filter(Boolean).slice(0, 3);
+      blk.gradingMode = 'check';
       blk.allowSelfCheck = options.allowSelfCheck;
       currentPage.worksheetBlocks = [...(currentPage.worksheetBlocks || []), blk];
       draftIdToRealBlockId.set(item.id, blk.id);
