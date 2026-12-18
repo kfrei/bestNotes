@@ -11,6 +11,7 @@ import { applyAngleArmMoveToStrokes, computeSnappedAngleArmPosition, getAngleGeo
 import { computeFreehandKeyNodeIndices, computeInclinedPlaneBlockPoints, convertOpenStrokeToBezierSplinePoints, deformStrokeAtKeyNode, distance, isScribbleEraseGesture, recognizeAndSnapShape, recomputeAutoSmoothHandles, reverseBezierPointsExact, snapMagneticLassoPoint, tryMatchShadowCornerOnBox, tryMatchSphereEquatorOnCircle, weldFreehandEndpointsSmoothly } from "../../utils/geometryAndAlgorithms";
 import { getWeightHomeSpringId, isHookeMultiSpringPage } from "../../features/livePdf/hookeLivePdfLock";
 import { isLocalPointOnRotateArc, selectionRotateHoverState } from "../hitTest/canvasHitTestHelpers";
+import { applyNodeMirrorSymmetryOnDrag, getNodeMirrorAxis } from "../nodes/nodeMirrorSymmetry";
 import type { Notebook } from "../../types/note";
 
 
@@ -1160,7 +1161,8 @@ export function createPointerMoveNodeAndCrop(ctx: createCanvasPointerMoveHandler
               }
             }
             newPts[draggingNodeIdx.index] = targetPt;
-            if (ellipseCircleRecenter && (s.shapeType === 'ellipse' || s.shapeType === 'circle') && newPts.length === 4) {
+            const mirrorAxisActive = getNodeMirrorAxis() !== 'off';
+            if (!mirrorAxisActive && ellipseCircleRecenter && (s.shapeType === 'ellipse' || s.shapeType === 'circle') && newPts.length === 4) {
               newPts[ellipseCircleRecenter.n1Idx] = {
                 ...newPts[ellipseCircleRecenter.n1Idx],
                 x: ellipseCircleRecenter.n1Pt.x,
@@ -1189,17 +1191,28 @@ export function createPointerMoveNodeAndCrop(ctx: createCanvasPointerMoveHandler
               s.shapeType === 'pyramid' ||
               s.shapeType === 'resistor' ||
               s.shapeType === 'spring';
+            if (mirrorAxisActive) {
+              applyNodeMirrorSymmetryOnDrag({
+                stroke: s,
+                newPts,
+                dragIdx: draggingNodeIdx.index,
+                isControl: Boolean(draggingNodeIdx.isControl),
+                handleSide: draggingNodeIdx.handleSide,
+                isClosedPoly,
+              });
+            }
             if (isClosedPoly && draggingNodeIdx.index === 0 && newPts.length > 1) {
+              const syncedZero = newPts[0];
               newPts[newPts.length - 1] = {
                 ...newPts[newPts.length - 1],
-                x: targetPt.x,
-                y: targetPt.y,
-                inDx: targetPt.inDx,
-                inDy: targetPt.inDy,
-                outDx: targetPt.outDx,
-                outDy: targetPt.outDy,
-                smooth: targetPt.smooth,
-                twist: targetPt.twist,
+                x: syncedZero.x,
+                y: syncedZero.y,
+                inDx: syncedZero.inDx,
+                inDy: syncedZero.inDy,
+                outDx: syncedZero.outDx,
+                outDy: syncedZero.outDy,
+                smooth: syncedZero.smooth,
+                twist: syncedZero.twist,
               };
             }
             const finalPts = newPts.some((p) => p.smooth && p.twist !== 777)

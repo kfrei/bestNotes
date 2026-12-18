@@ -10,6 +10,7 @@ import {
   detectCrossPageDropTarget,
   transferCanvasObjectsAcrossPages,
 } from "../selection/crossPageTransfer";
+import { clearLockedMirrorDrag } from "../nodes/nodeMirrorSymmetry";
 import type { NotePage, Notebook } from "../../types/note";
 
 export interface createCanvasPointerUpHandlerCtx {
@@ -579,6 +580,7 @@ export function createCanvasPointerUpHandler(ctx: createCanvasPointerUpHandlerCt
 
     if (effectiveTool === 'direct-node') {
       cancelNodeMagnetTimer();
+      clearLockedMirrorDrag();
       clearActiveOverlay();
       setDraggingNodeIdx(null);
       selectionTransformRef.current = null;

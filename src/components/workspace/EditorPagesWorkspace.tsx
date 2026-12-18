@@ -19,6 +19,13 @@ import { validateAndCorrectChemicalEquation } from "../../utils/periodicTableDat
 import { LivePdfPageBadgeOverlay } from "../../features/livePdf/LivePdfPageBadgeOverlay";
 import { buildLivePdfShareUrl, isNotebookPublishedAsLivePdf } from "../../features/livePdf/livePdfCloudService";
 import { useSpreadPageDragReorder } from "../../canvas-tools/gestures/useSpreadPageDragReorder";
+import {
+  computeNodeMirrorPreview,
+  cycleNodeMirrorAxis,
+  getNodeMirrorAxis,
+  subscribeNodeMirrorAxis,
+  type NodeMirrorAxis,
+} from "../../canvas-tools/nodes/nodeMirrorSymmetry";
 import type { Notebook, NotePage } from "../../types/note";
 
 import { PageTextBoxesOverlay } from "./PageTextBoxesOverlay";
@@ -229,6 +236,15 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
     pencilOnlyMode = false,
     reorderPageAtIndex,
   } = ctx;
+
+  const [nodeMirrorAxis, setNodeMirrorAxisState] = React.useState<NodeMirrorAxis>(() =>
+    getNodeMirrorAxis()
+  );
+  React.useEffect(() => {
+    const sync = () => setNodeMirrorAxisState(getNodeMirrorAxis());
+    sync();
+    return subscribeNodeMirrorAxis(sync);
+  }, []);
 
   const {
     spreadDrag,
@@ -1067,6 +1083,65 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                       />
                     )}
 
+                    {/* Live Mirror Symmetry Guide (dashed axis + opposite paired node highlight) */}
+                    {isCurrentActive &&
+                      !isLivePdfMode &&
+                      !isCleanProjectorMode &&
+                      isDirectNodeTool &&
+                      activeNodeStrokeId &&
+                      nodeMirrorAxis !== 'off' &&
+                      (() => {
+                        const targetStroke = activePage.strokes.find(
+                          (s) => s.id === activeNodeStrokeId
+                        );
+                        if (!targetStroke || !targetStroke.isShape) return null;
+                        const activeIdx =
+                          draggingNodeIdx?.index ??
+                          (focusedNodeUi?.strokeId === activeNodeStrokeId
+                            ? focusedNodeUi.nodeIdx
+                            : 0);
+                        const preview = computeNodeMirrorPreview(
+                          targetStroke,
+                          activeIdx,
+                          nodeMirrorAxis
+                        );
+                        if (!preview) return null;
+                        const accent =
+                          preview.axis === 'horizontal' ? '#0d9488' : '#234978';
+                        const invZ = 1 / Math.max(0.85, zoom);
+                        return (
+                          <svg
+                            width={pW}
+                            height={pH}
+                            viewBox={`0 0 ${pW} ${pH}`}
+                            className="absolute inset-0 pointer-events-none z-25 overflow-visible"
+                          >
+                            <line
+                              x1={preview.x1}
+                              y1={preview.y1}
+                              x2={preview.x2}
+                              y2={preview.y2}
+                              stroke={accent}
+                              strokeWidth={1.6 * invZ}
+                              strokeDasharray={`${5 * invZ} ${4 * invZ}`}
+                              strokeOpacity="0.65"
+                            />
+                            {preview.partnerPt && (
+                              <circle
+                                cx={preview.partnerPt.x}
+                                cy={preview.partnerPt.y}
+                                r={9.5 * invZ}
+                                fill={accent}
+                                fillOpacity="0.14"
+                                stroke={accent}
+                                strokeWidth={2 * invZ}
+                                strokeDasharray={`${3 * invZ} ${2.5 * invZ}`}
+                              />
+                            )}
+                          </svg>
+                        );
+                      })()}
+
                     {/* Crisp Retina Vector DOM Action Buttons (Purple Bézier Toggle + Red Delete) above the focused node — zero blur even at 1000% zoom! */}
                     {isCurrentActive &&
                       !isLivePdfMode &&
@@ -1102,8 +1177,11 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                         if (!livePt) return null;
 
                         const allowBezier = !hasExtrude3D(targetStroke);
+                        const allowMirror = Boolean(
+                          targetStroke.isShape && targetStroke.points.length >= 3
+                        );
                         const canDel = canDeleteStrokeNode(targetStroke, focusedNodeUi.nodeIdx);
-                        if (!allowBezier && !canDel) return null;
+                        if (!allowBezier && !canDel && !allowMirror) return null;
 
                         const isBezActive =
                           activeBezierNodeRef.current?.strokeId === targetStroke.id &&
@@ -1121,7 +1199,7 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                             handleScreenPts.push({ x: livePt.outDx * effZ, y: livePt.outDy * effZ });
                           }
                         }
-                        const pillHalfW = isBezActive ? 56 : 40;
+                        const pillHalfW = isBezActive ? (allowMirror ? 72 : 56) : (allowMirror ? 56 : 40);
                         const pillHalfH = 20;
                         const pad = 16;
                         // Candidate capsule centers (in screen px relative to node): Top, Right, Left, Bottom
@@ -1268,6 +1346,96 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                                     strokeLinejoin="round"
                                   />
                                 </svg>
+                              </button>
+                            )}
+                            {allowMirror && (
+                              <button
+                                type="button"
+                                onClick={(ev) => {
+                                  ev.stopPropagation();
+                                  const next = cycleNodeMirrorAxis();
+                                  showToast(
+                                    next === 'horizontal'
+                                      ? '🪞 Καθρέφτης Κόμβων: Πάνω ↔ Κάτω (οριζόντιος άξονας)'
+                                      : next === 'vertical'
+                                      ? '🪞 Καθρέφτης Κόμβων: Αριστερά ↔ Δεξιά (κάθετος άξονας)'
+                                      : '🪞 Καθρέφτης Κόμβων: ΑΝΕΝΕΡΓΟ'
+                                  );
+                                }}
+                                className={`w-7 h-7 rounded-full flex items-center justify-center border-2 border-white shadow-xs transition hover:scale-110 active:scale-95 cursor-pointer ${
+                                  nodeMirrorAxis === 'horizontal'
+                                    ? 'bg-[#0d9488] ring-2 ring-[#0d9488]/35 text-white'
+                                    : nodeMirrorAxis === 'vertical'
+                                    ? 'bg-[#234978] ring-2 ring-[#234978]/35 text-white'
+                                    : 'bg-slate-200 hover:bg-slate-300 text-slate-700'
+                                }`}
+                                title={
+                                  nodeMirrorAxis === 'horizontal'
+                                    ? 'Καθρέφτης Κόμβων: Πάνω ↔ Κάτω (πάτα για Αριστερά ↔ Δεξιά)'
+                                    : nodeMirrorAxis === 'vertical'
+                                    ? 'Καθρέφτης Κόμβων: Αριστερά ↔ Δεξιά (πάτα για απενεργοποίηση)'
+                                    : 'Καθρέφτης Κόμβων (Mirror): ΑΝΕΝΕΡΓΟ — πάτα για συμμετρική αλλαγή απέναντι κόμβου'
+                                }
+                              >
+                                {nodeMirrorAxis === 'vertical' ? (
+                                  <svg
+                                    width="14"
+                                    height="14"
+                                    viewBox="0 0 16 16"
+                                    fill="none"
+                                    className="pointer-events-none"
+                                  >
+                                    <line
+                                      x1="8"
+                                      y1="1.8"
+                                      x2="8"
+                                      y2="14.2"
+                                      stroke="currentColor"
+                                      strokeWidth="1.6"
+                                      strokeDasharray="2.2 1.8"
+                                      strokeLinecap="round"
+                                    />
+                                    <path
+                                      d="M5.8 4.2L2.2 8l3.6 3.8V4.2Z"
+                                      fill="currentColor"
+                                    />
+                                    <path
+                                      d="M10.2 4.2L13.8 8l-3.6 3.8V4.2Z"
+                                      stroke="currentColor"
+                                      strokeWidth="1.4"
+                                      strokeLinejoin="round"
+                                    />
+                                  </svg>
+                                ) : (
+                                  <svg
+                                    width="14"
+                                    height="14"
+                                    viewBox="0 0 16 16"
+                                    fill="none"
+                                    className="pointer-events-none"
+                                  >
+                                    <line
+                                      x1="1.8"
+                                      y1="8"
+                                      x2="14.2"
+                                      y2="8"
+                                      stroke="currentColor"
+                                      strokeWidth="1.6"
+                                      strokeDasharray="2.2 1.8"
+                                      strokeLinecap="round"
+                                    />
+                                    <path
+                                      d="M4.2 5.8L8 2.2l3.8 3.6H4.2Z"
+                                      fill="currentColor"
+                                    />
+                                    <path
+                                      d="M4.2 10.2L8 13.8l3.8-3.6H4.2Z"
+                                      stroke="currentColor"
+                                      strokeWidth="1.4"
+                                      strokeLinejoin="round"
+                                    />
+                                  </svg>
+                                )}
                               </button>
                             )}
                             {canDel && (
