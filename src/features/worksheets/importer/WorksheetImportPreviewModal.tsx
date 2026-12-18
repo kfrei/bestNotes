@@ -21,15 +21,21 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { readDocxWorksheetDocument } from './docxReader';
-import { readPdfWorksheetDocument } from './pdfWorksheetReader';
-import { parseRawDocumentToWorksheetDrafts } from './worksheetStructureParser';
-import { convertWorksheetWithGeminiAi } from './aiWorksheetConverter';
 import type { AiWorksheetGenerateRequest } from './aiWorksheetGenerator';
 import { AiWorksheetGenerateForm } from './AiWorksheetGenerateForm';
+import {
+  clearWorksheetBgJob,
+  getWorksheetBgState,
+  setWorksheetBgImportEngine,
+  setWorksheetModalOpenMode,
+  startWorksheetGenerateBackgroundJob,
+  startWorksheetImportBackgroundJob,
+  subscribeWorksheetBg,
+  updateWorksheetBgDrafts,
+  type AiWorksheetBgState,
+} from '../../../stem-engines/ai/aiBackgroundJobsStore';
 import type {
   DraftItemKind,
-  RawWorksheetDocument,
   WorksheetDraftItem,
   WorksheetImportOptions,
 } from './types';
@@ -45,6 +51,7 @@ export interface WorksheetImportPreviewModalProps {
     docTitle: string,
     options: WorksheetImportOptions
   ) => boolean | void;
+  showToast?: (msg: string) => void;
 }
 
 const KIND_OPTIONS: Array<{ value: DraftItemKind; labelEl: string; labelEn: string }> = [
@@ -110,23 +117,39 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
   mode = 'import',
   onClose,
   onConfirmImport,
+  showToast,
 }) => {
   const isEl = locale === 'el';
   const isGenerateMode = mode === 'generate';
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const lastFileRef = useRef<File | null>(null);
-  const lastGenerateReqRef = useRef<AiWorksheetGenerateRequest | null>(null);
   const [showGenerateForm, setShowGenerateForm] = useState(false);
-  const [generateProgress, setGenerateProgress] = useState('');
-  const [generatedModel, setGeneratedModel] = useState('');
+  const [bgState, setBgState] = useState<AiWorksheetBgState>(() => getWorksheetBgState(mode));
   const [elapsedSec, setElapsedSec] = useState(0);
-
-  const [importEngine, setImportEngine] = useState<'local' | 'ai'>('ai');
-  const [isParsing, setIsParsing] = useState(false);
-  const [parseError, setParseError] = useState<string | null>(null);
-  const [rawDoc, setRawDoc] = useState<RawWorksheetDocument | null>(null);
-  const [drafts, setDrafts] = useState<WorksheetDraftItem[]>([]);
+  const [localError, setLocalError] = useState<string | null>(null);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
+
+  // Subscribe to persistent background job store so closing/reopening NEVER cancels AI or loses tokens
+  useEffect(() => {
+    const sync = () => setBgState(getWorksheetBgState(mode));
+    sync();
+    return subscribeWorksheetBg(sync);
+  }, [mode]);
+
+  useEffect(() => {
+    setWorksheetModalOpenMode(isOpen ? mode : null);
+    return () => setWorksheetModalOpenMode(null);
+  }, [isOpen, mode]);
+
+  const isParsing = bgState.status === 'running';
+  const rawDoc = bgState.rawDoc;
+  const drafts = bgState.drafts;
+  const generateProgress = bgState.progress;
+  const generatedModel = bgState.generatedModel;
+  const importEngine = bgState.importEngine;
+  const parseError = localError || bgState.error;
+  const lastGenerateReqRef = useRef<AiWorksheetGenerateRequest | null>(bgState.lastGenerateReq);
+  lastGenerateReqRef.current = bgState.lastGenerateReq;
 
   const [allowSelfCheck, setAllowSelfCheck] = useState(true);
   const [paginationMode, setPaginationMode] = useState<'auto-sections' | 'compact'>(
@@ -156,100 +179,74 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
     };
   }, [drafts]);
 
-  // Live elapsed-seconds counter while the AI generates (so the teacher sees it is still working)
+  // Live elapsed-seconds counter while the AI generates (synced to bgState.startedAt so reopen keeps accurate time)
   useEffect(() => {
     if (!(isGenerateMode && isParsing)) {
       setElapsedSec(0);
       return;
     }
-    const startedAt = Date.now();
+    const startedAt = bgState.startedAt || Date.now();
+    setElapsedSec(Math.max(0, Math.round((Date.now() - startedAt) / 1000)));
     const timer = window.setInterval(() => {
-      setElapsedSec(Math.round((Date.now() - startedAt) / 1000));
+      setElapsedSec(Math.max(0, Math.round((Date.now() - startedAt) / 1000)));
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [isGenerateMode, isParsing]);
+  }, [isGenerateMode, isParsing, bgState.startedAt]);
 
   if (!isOpen || typeof document === 'undefined') return null;
 
-  const handleSelectedFile = async (
+  const handleCloseModal = () => {
+    if (isParsing) {
+      showToast?.(
+        isEl
+          ? '⏳ Η δημιουργία συνεχίζει στο παρασκήνιο — θα ειδοποιηθείς μόλις ετοιμαστεί!'
+          : '⏳ AI generation continues in the background — you’ll be notified when ready!'
+      );
+    }
+    onClose();
+  };
+
+  const handleSelectedFile = (
     file: File | null | undefined,
     explicitEngine?: 'local' | 'ai'
   ) => {
     if (!file) return;
     const lower = file.name.toLowerCase();
     if (!lower.endsWith('.docx') && !lower.endsWith('.pdf')) {
-      setParseError(
+      setLocalError(
         isEl
           ? 'Υποστηρίζονται αρχεία Word (.docx) και ψηφιακά PDF (.pdf).'
           : 'Supported formats: Word (.docx) and digital PDF (.pdf).'
       );
       return;
     }
-
+    setLocalError(null);
     lastFileRef.current = file;
     const activeEngine = explicitEngine ?? importEngine;
-
-    setIsParsing(true);
-    setParseError(null);
-    try {
-      if (activeEngine === 'ai') {
-        const res = await convertWorksheetWithGeminiAi(file, locale);
-        setRawDoc(res.rawDoc);
-        setDrafts(res.drafts);
-      } else {
-        const parsedDoc = lower.endsWith('.docx')
-          ? await readDocxWorksheetDocument(file)
-          : await readPdfWorksheetDocument(file);
-        const parsedDrafts = parseRawDocumentToWorksheetDrafts(parsedDoc);
-        setRawDoc(parsedDoc);
-        setDrafts(parsedDrafts);
-      }
-    } catch (err: any) {
-      setParseError(
-        err?.message ||
-          (isEl
-            ? 'Αδυναμία ανάγνωσης του αρχείου. Βεβαιώσου ότι δεν είναι κατεστραμμένο ή κλειδωμένο.'
-            : 'Could not read this file. Please check that it is not corrupted or encrypted.')
-      );
-    } finally {
-      setIsParsing(false);
-    }
+    startWorksheetImportBackgroundJob({
+      file,
+      engine: activeEngine,
+      locale,
+      showToast,
+    });
   };
 
   const handleSwitchEngine = (nextEngine: 'local' | 'ai') => {
     if (nextEngine === importEngine || isParsing) return;
-    setImportEngine(nextEngine);
+    setWorksheetBgImportEngine(nextEngine);
     if (lastFileRef.current) {
-      void handleSelectedFile(lastFileRef.current, nextEngine);
+      handleSelectedFile(lastFileRef.current, nextEngine);
     }
   };
 
-  const handleGenerate = async (req: AiWorksheetGenerateRequest) => {
-    lastGenerateReqRef.current = req;
+  const handleGenerate = (req: AiWorksheetGenerateRequest) => {
+    setLocalError(null);
     setShowGenerateForm(false);
-    setIsParsing(true);
-    setParseError(null);
-    setGenerateProgress('');
-    try {
-      const { generateWorksheetWithGeminiAi } = await import('./aiWorksheetGenerator');
-      const res = await generateWorksheetWithGeminiAi(req, (m) => setGenerateProgress(m));
-      setRawDoc(res.rawDoc);
-      setDrafts(res.drafts);
-      setGeneratedModel(res.modelUsed);
-    } catch (err: any) {
-      setParseError(
-        err?.message ||
-          (isEl ? 'Αδυναμία δημιουργίας φύλλου. Δοκίμασε ξανά.' : 'Could not generate the worksheet. Please retry.')
-      );
-      if (!rawDoc) setShowGenerateForm(false);
-    } finally {
-      setIsParsing(false);
-      setGenerateProgress('');
-    }
+    startWorksheetGenerateBackgroundJob(req, showToast);
   };
 
   const updateDraft = (id: string, patch: Partial<WorksheetDraftItem>) => {
-    setDrafts((prev) => prev.map((d) => (d.id === id ? { ...d, ...patch } : d)));
+    updateWorksheetBgDrafts(mode, (prev) => prev.map((d) => (d.id === id ? { ...d, ...patch } : d)));
   };
 
   const handleChangeKind = (item: WorksheetDraftItem, nextKind: DraftItemKind) => {
@@ -285,6 +282,7 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
       locale,
     });
     if (res !== false) {
+      clearWorksheetBgJob(mode);
       onClose();
     }
   };
@@ -295,8 +293,8 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
     <div
       data-ui-panel="true"
       onClick={(e) => {
-        if (e.target === e.currentTarget && !isParsing && !rawDoc) {
-          onClose();
+        if (e.target === e.currentTarget) {
+          handleCloseModal();
         }
       }}
       style={{ zIndex: 100080 }}
@@ -372,9 +370,9 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleCloseModal}
             className="p-1.5 rounded-lg hover:bg-white/80 text-[#5c768d] hover:text-[#1b2a4a] transition cursor-pointer shrink-0"
-            title={isEl ? 'Κλείσιμο' : 'Close'}
+            title={isParsing ? (isEl ? 'Συνέχεια στο παρασκήνιο' : 'Continue in background') : isEl ? 'Κλείσιμο' : 'Close'}
           >
             <X className="w-4.5 h-4.5" />
           </button>
@@ -467,6 +465,11 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
                   : isEl
                   ? '100% τοπικά στον browser — χωρίς AI'
                   : '100% locally in your browser — no AI'}
+              </div>
+              <div className="text-[11px] text-[#4a6278]/85 mt-1">
+                {isEl
+                  ? 'Μπορείς να κλείσεις το παράθυρο — η δημιουργία συνεχίζει στο παρασκήνιο.'
+                  : 'You can close this window — generation keeps running in the background.'}
               </div>
             </div>
           )}
@@ -868,10 +871,16 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleCloseModal}
               className="px-3.5 py-2 rounded-lg bg-white hover:bg-[#efebe3] border border-[#dfd8cb] text-xs font-bold text-[#1b2a4a] transition cursor-pointer"
             >
-              {isEl ? 'Ακύρωση' : 'Cancel'}
+              {isParsing
+                ? isEl
+                  ? 'Στο παρασκήνιο'
+                  : 'Run in background'
+                : isEl
+                ? 'Κλείσιμο'
+                : 'Close'}
             </button>
             <button
               type="button"

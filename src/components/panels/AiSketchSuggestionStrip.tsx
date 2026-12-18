@@ -4,6 +4,13 @@ import type {
   AiLibrarySketchMode,
   AiLibrarySketchVariant,
 } from '../../stem-engines/ai/aiLibrarySketchGenerator';
+import {
+  getAiSketchBgState,
+  setAiSketchPreferredMode,
+  startAiSketchBackgroundJob,
+  subscribeAiSketchBg,
+  type AiSketchBgState,
+} from '../../stem-engines/ai/aiBackgroundJobsStore';
 
 interface AiSketchSuggestionStripProps {
   query: string;
@@ -17,6 +24,7 @@ interface AiSketchSuggestionStripProps {
 /**
  * Option B: Two-Tier Liquid Glass strip above the Library search results.
  * "Δεν βρήκες το σωστό; ✨ Φτιάξε" -> 2 AI sketch variants in our library style (Insert / ☆ Save).
+ * Backed by `aiBackgroundJobsStore` so closing the Library panel NEVER cancels or loses an in-flight AI call.
  */
 export const AiSketchSuggestionStrip: React.FC<AiSketchSuggestionStripProps> = ({
   query,
@@ -28,73 +36,56 @@ export const AiSketchSuggestionStrip: React.FC<AiSketchSuggestionStripProps> = (
 }) => {
   const isEl = locale === 'el';
   const trimmed = query.trim();
-  const [mode, setMode] = useState<AiLibrarySketchMode>('svg');
-  const [variants, setVariants] = useState<AiLibrarySketchVariant[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [bgState, setBgState] = useState<AiSketchBgState>(() => getAiSketchBgState());
+  const [mode, setModeState] = useState<AiLibrarySketchMode>(() => getAiSketchBgState().mode);
+  const [cachedVariants, setCachedVariants] = useState<AiLibrarySketchVariant[]>([]);
   const [savedIds, setSavedIds] = useState<Set<string>>(() => new Set());
 
-  // Restore cached variants for this keyword + mode (0 AI calls) whenever query or mode changes
+  // Subscribe to persistent background job state so closing/reopening the panel restores live progress & results
+  useEffect(() => {
+    const sync = () => setBgState(getAiSketchBgState());
+    sync();
+    return subscribeAiSketchBg(sync);
+  }, []);
+
+  const setMode = (nextMode: AiLibrarySketchMode) => {
+    setModeState(nextMode);
+    setAiSketchPreferredMode(nextMode);
+  };
+
+  // Restore cached variants for this keyword + mode (0 AI calls) whenever query, mode, or bg completion changes
   useEffect(() => {
     let cancelled = false;
     setSavedIds(new Set());
     import('../../stem-engines/ai/aiLibrarySketchGenerator').then((m) => {
       if (cancelled) return;
-      setVariants(m.getCachedAiLibrarySketches(trimmed, mode) || []);
+      setCachedVariants(m.getCachedAiLibrarySketches(trimmed, mode) || []);
     });
     return () => {
       cancelled = true;
     };
-  }, [trimmed, mode]);
+  }, [trimmed, mode, bgState.finishedAt]);
 
   if (trimmed.length < 2) return null;
 
-  const handleGenerate = async () => {
+  const isSameJob =
+    bgState.query.trim().toLowerCase() === trimmed.toLowerCase() && bgState.mode === mode;
+  const isLoading = bgState.status === 'running' && isSameJob;
+  const variants =
+    isSameJob && bgState.status === 'done' && bgState.variants.length > 0
+      ? bgState.variants
+      : cachedVariants;
+
+  const handleGenerate = () => {
     if (isLoading) return;
-    setIsLoading(true);
-    try {
-      const { generateAiLibrarySketches } = await import(
-        '../../stem-engines/ai/aiLibrarySketchGenerator'
-      );
-      const out = await generateAiLibrarySketches({
-        query: trimmed,
-        locale,
-        styleReferenceUrls,
-        mode,
-        forceRegenerate: variants.length > 0,
-        onProgress: (m) => showToast(m),
-      });
-      if (out.length === 0) {
-        showToast(
-          isEl
-            ? '⚠️ Δεν ήταν δυνατή η δημιουργία σκίτσου αυτή τη στιγμή. Δοκίμασε ξανά!'
-            : '⚠️ Could not create a sketch right now. Please try again!'
-        );
-      } else {
-        showToast(
-          isEl
-            ? `✨ ${out.length} AI σκίτσα για «${trimmed}» — πάτα για εισαγωγή!`
-            : `✨ ${out.length} AI sketches for "${trimmed}" — tap to insert!`
-        );
-      }
-      setVariants(out);
-    } catch (err: any) {
-      const msg = String(err?.message || '');
-      showToast(
-        msg.startsWith('QUOTA_')
-          ? isEl
-            ? '⚠️ Έφτασες το όριο AI του πλάνου σου για σήμερα.'
-            : '⚠️ You reached your plan AI quota for today.'
-          : msg === 'AUTH_REQUIRED'
-          ? isEl
-            ? '⚠️ Συνδέσου για να δημιουργήσεις AI σκίτσα.'
-            : '⚠️ Sign in to create AI sketches.'
-          : isEl
-          ? '⚠️ Σφάλμα κατά τη δημιουργία σκίτσου.'
-          : '⚠️ Error creating the sketch.'
-      );
-    } finally {
-      setIsLoading(false);
-    }
+    startAiSketchBackgroundJob({
+      query: trimmed,
+      mode,
+      locale,
+      styleReferenceUrls,
+      forceRegenerate: variants.length > 0,
+      showToast,
+    });
   };
 
   const showGrid = isLoading || variants.length > 0;

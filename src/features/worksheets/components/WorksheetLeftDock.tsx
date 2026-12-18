@@ -75,6 +75,11 @@ import {
   countGeneratedWorksheetBlocks,
 } from '../importer/worksheetNotebookBuilder';
 import type { WorksheetDraftItem, WorksheetImportOptions } from '../importer/types';
+import {
+  getWorksheetBgState,
+  subscribeWorksheetBg,
+  type BgJobStatus,
+} from '../../../stem-engines/ai/aiBackgroundJobsStore';
 
 const LazyWorksheetImportPreviewModal = React.lazy(
   () => import('../importer/WorksheetImportPreviewModal')
@@ -114,6 +119,20 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
   const [copiedBlocks, setCopiedBlocks] = useState<WorksheetBlockObject[]>(() =>
     getCopiedWorksheetBlocks()
   );
+  const [bgWsStatus, setBgWsStatus] = useState<{ generate: BgJobStatus; import: BgJobStatus }>(() => ({
+    generate: getWorksheetBgState('generate').status,
+    import: getWorksheetBgState('import').status,
+  }));
+
+  useEffect(() => {
+    const sync = () =>
+      setBgWsStatus({
+        generate: getWorksheetBgState('generate').status,
+        import: getWorksheetBgState('import').status,
+      });
+    sync();
+    return subscribeWorksheetBg(sync);
+  }, []);
   const [showImportModal, setShowImportModal] = useState(false);
   const [importModalMode, setImportModalMode] = useState<'import' | 'generate'>('import');
 
@@ -617,17 +636,38 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
         className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#e8eef6]/90 hover:bg-[#dce6f3] border border-[#b9c9dd] shadow-[0_2px_8px_-4px_rgba(27,42,74,0.14),inset_0_1px_0_rgba(255,255,255,0.92)] text-left transition cursor-pointer"
         title={
           isEl
-            ? 'Μετατροπή έτοιμου Word (.docx) ή ψηφιακού PDF (.pdf) σε Ζωντανό Φύλλο Εργασίας χωρίς AI'
-            : 'Convert an existing Word (.docx) or digital PDF (.pdf) into a Live Worksheet without AI'
+            ? 'Μετατροπή έτοιμου Word (.docx) ή ψηφιακού PDF (.pdf) σε Ζωντανό Φύλλο Εργασίας'
+            : 'Convert an existing Word (.docx) or digital PDF (.pdf) into a Live Worksheet'
         }
       >
-        <FileUp className="w-4 h-4 text-[#234978] shrink-0" />
-        <div className="min-w-0">
-          <div className="text-[11.5px] font-extrabold leading-tight text-[#1b2a4a] truncate">
-            {isEl ? 'Εισαγωγή Word / PDF' : 'Import Word / PDF'}
+        {bgWsStatus.import === 'running' ? (
+          <Loader2 className="w-4 h-4 text-[#234978] animate-spin shrink-0" />
+        ) : (
+          <FileUp className="w-4 h-4 text-[#234978] shrink-0" />
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11.5px] font-extrabold leading-tight text-[#1b2a4a] truncate">
+              {isEl ? 'Εισαγωγή Word / PDF' : 'Import Word / PDF'}
+            </span>
+            {bgWsStatus.import === 'done' && (
+              <span className="px-1 py-[1px] rounded-[5px] text-[9px] font-bold bg-emerald-600 text-white shrink-0">
+                {isEl ? 'Έτοιμο' : 'Ready'}
+              </span>
+            )}
           </div>
           <div className="text-[10px] text-[#4a6278] leading-tight truncate">
-            {isEl ? 'Ζωντάνεμα έτοιμου φύλλου' : 'Convert existing sheet'}
+            {bgWsStatus.import === 'running'
+              ? isEl
+                ? 'Μετατροπή στο παρασκήνιο…'
+                : 'Converting in background…'
+              : bgWsStatus.import === 'done'
+              ? isEl
+                ? 'Πάτα για προεπισκόπηση & εισαγωγή'
+                : 'Tap to review & insert'
+              : isEl
+              ? 'Ζωντάνεμα έτοιμου φύλλου'
+              : 'Convert existing sheet'}
           </div>
         </div>
       </button>
@@ -646,13 +686,34 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
             : 'New interactive worksheet from a topic or textbook link, built with our blocks'
         }
       >
-        <Sparkles className="w-4 h-4 text-[#5b3f8c] shrink-0" />
-        <div className="min-w-0">
-          <div className="text-[11.5px] font-extrabold leading-tight text-[#1b2a4a] truncate">
-            {isEl ? 'Δημιουργία με AI' : 'Create with AI'}
+        {bgWsStatus.generate === 'running' ? (
+          <Loader2 className="w-4 h-4 text-[#5b3f8c] animate-spin shrink-0" />
+        ) : (
+          <Sparkles className="w-4 h-4 text-[#5b3f8c] shrink-0" />
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11.5px] font-extrabold leading-tight text-[#1b2a4a] truncate">
+              {isEl ? 'Δημιουργία με AI' : 'Create with AI'}
+            </span>
+            {bgWsStatus.generate === 'done' && (
+              <span className="px-1 py-[1px] rounded-[5px] text-[9px] font-bold bg-emerald-600 text-white shrink-0">
+                {isEl ? 'Έτοιμο' : 'Ready'}
+              </span>
+            )}
           </div>
           <div className="text-[10px] text-[#4a6278] leading-tight truncate">
-            {isEl ? 'Από θέμα ή link βιβλίου' : 'From topic or textbook link'}
+            {bgWsStatus.generate === 'running'
+              ? isEl
+                ? 'Δημιουργείται στο παρασκήνιο…'
+                : 'Generating in background…'
+              : bgWsStatus.generate === 'done'
+              ? isEl
+                ? 'Πάτα για προεπισκόπηση & εισαγωγή'
+                : 'Tap to review & insert'
+              : isEl
+              ? 'Από θέμα ή link βιβλίου'
+              : 'From topic or textbook link'}
           </div>
         </div>
       </button>
@@ -956,6 +1017,7 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
             mode={importModalMode}
             onClose={() => setShowImportModal(false)}
             onConfirmImport={handleConfirmWorksheetDocImport}
+            showToast={showToast}
           />
         </React.Suspense>
       )}
