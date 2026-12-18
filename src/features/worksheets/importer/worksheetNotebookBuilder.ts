@@ -117,6 +117,17 @@ function isZeroReferenceRow(row: string[]): boolean {
   return nonEmpty.every((c) => /^0(?:[.,]0+)?$/.test(c));
 }
 
+function stripRedundantQuestionNumberPrefix(raw: string): string {
+  const s = (raw || '').trim();
+  if (!s) return '';
+  return s
+    .replace(
+      /^(?:Ερώτηση|Άσκηση|Δραστηριότητα|Θέμα|Question|Exercise|Task)\s*\d+\s*(?:[:.\-–—]\s*|$)/i,
+      ''
+    )
+    .trim();
+}
+
 function looksLikeTopTitle(text: string): boolean {
   const t = (text || '').trim();
   if (!t || t.length > 96 || t.includes('\n')) return false;
@@ -178,9 +189,9 @@ export function buildWorksheetPagesFromDrafts(
   const pageH = A4_LONG_PX; // 1123px
   const marginX = 32;
   const contentW = pageW - marginX * 2; // 730px — spacious for 4-column tables & side-by-side blocks
-  const topStartY = 40;
-  const bottomLimitY = pageH - 48;
-  const gapY = 16;
+  const topStartY = 38;
+  const bottomLimitY = pageH - 42;
+  const gapY = 26;
 
   const pages: NotePage[] = [];
   let currentPage = createFreshWorksheetPage(startingPageNumber, template, paperColor);
@@ -217,7 +228,7 @@ export function buildWorksheetPagesFromDrafts(
 
     if (item.kind === 'section-header') {
       const isTopBanner = pages.length === 0 && cursorY <= topStartY + 10;
-      const h = isTopBanner ? 64 : 52;
+      const h = isTopBanner ? 68 : 54;
       ensureSpace(h + 110, isMajorSectionBreak);
       const blk = createDefaultSectionHeaderBlock(loc, marginX, cursorY, layerId, zOrder++);
       blk.width = contentW;
@@ -233,7 +244,7 @@ export function buildWorksheetPagesFromDrafts(
         : '';
       currentPage.worksheetBlocks = [...(currentPage.worksheetBlocks || []), blk];
       draftIdToRealBlockId.set(item.id, blk.id);
-      cursorY += h + gapY;
+      cursorY += h + 18;
       continue;
     }
 
@@ -266,7 +277,7 @@ export function buildWorksheetPagesFromDrafts(
         zOrder: zOrder++,
       };
       currentPage.texts = [...currentPage.texts, textObj];
-      cursorY += h + 10;
+      cursorY += h + 22;
       continue;
     }
 
@@ -320,7 +331,7 @@ export function buildWorksheetPagesFromDrafts(
 
     if (item.kind === 'data-table' && item.tableColumns && item.tableRows) {
       const rowCount = Math.max(1, item.tableRows.length);
-      const h = Math.min(500, 142 + rowCount * 36);
+      const h = Math.min(480, 124 + rowCount * 34);
       ensureSpace(h);
       const blk = createDefaultDataTableBlock(loc, marginX, cursorY, layerId, zOrder++);
       blk.width = contentW;
@@ -329,9 +340,10 @@ export function buildWorksheetPagesFromDrafts(
       blk.tolerancePct = 8;
       const compactCols = item.tableColumns.map((c) => compactColumnHeader(c));
       blk.columns = compactCols;
+      const cleanedTitle = stripRedundantQuestionNumberPrefix(item.title || '');
       blk.title =
-        item.title && !item.title.startsWith('Πίνακας Δεδομένων (')
-          ? item.title
+        cleanedTitle && !cleanedTitle.startsWith('Πίνακας Δεδομένων (')
+          ? cleanedTitle
           : `${loc === 'el' ? 'Πίνακας Τιμών' : 'Data Table'} (${compactCols.slice(0, 3).join(' · ')})`.slice(0, 68);
       blk.allowSelfCheck = options.allowSelfCheck;
       const lockedCols = item.tableLockedCols || [];
@@ -352,7 +364,7 @@ export function buildWorksheetPagesFromDrafts(
       });
       currentPage.worksheetBlocks = [...(currentPage.worksheetBlocks || []), blk];
       draftIdToRealBlockId.set(item.id, blk.id);
-      cursorY += h + gapY + 6;
+      cursorY += h + gapY;
       continue;
     }
 
@@ -443,13 +455,13 @@ export function buildWorksheetPagesFromDrafts(
         continue;
       }
 
-      const h = 410;
+      const h = 368;
       ensureSpace(h);
       const blk = createDefaultGraphBlock(loc, marginX, cursorY, undefined, layerId, zOrder++);
       blk.width = contentW;
       blk.height = h;
       blk.fontFamily = 'akrivi';
-      blk.title = item.title || (loc === 'el' ? 'Διάγραμμα' : 'Graph');
+      blk.title = stripRedundantQuestionNumberPrefix(item.title || '') || (loc === 'el' ? 'Διάγραμμα' : 'Graph');
       blk.allowSelfCheck = options.allowSelfCheck;
       blk.linkedTableId = linkedRealId;
       if (typeof item.graphXColIdx === 'number') blk.xColIdx = item.graphXColIdx;
@@ -461,7 +473,7 @@ export function buildWorksheetPagesFromDrafts(
       blk.graphMode = linkedRealId ? 'auto-plot' : 'student-drag';
       currentPage.worksheetBlocks = [...(currentPage.worksheetBlocks || []), blk];
       draftIdToRealBlockId.set(item.id, blk.id);
-      cursorY += h + gapY + 8;
+      cursorY += h + gapY;
       continue;
     }
 
@@ -469,15 +481,18 @@ export function buildWorksheetPagesFromDrafts(
       const opts = (item.options && item.options.length >= 2 ? item.options : ['Επιλογή Α', 'Επιλογή Β']);
       const avgOptLen = opts.reduce((a, o) => a + o.length, 0) / opts.length;
       const layout: 'grid' | 'stack' = avgOptLen <= 34 && opts.length <= 4 ? 'grid' : 'stack';
-      const promptH = estimateTextHeight(item.bodyText || item.title, contentW - 32, 15);
-      const optsH = layout === 'grid' ? Math.ceil(opts.length / 2) * 52 : opts.length * 48;
-      const h = Math.min(460, 112 + promptH + optsH);
+      const promptH = estimateTextHeight(item.bodyText || item.title, contentW - 36, 15);
+      const optsRows = layout === 'grid' ? Math.ceil(opts.length / 2) : opts.length;
+      const perRowH = layout === 'grid' ? 40 : 38;
+      const wrapThreshold = layout === 'grid' ? 32 : 76;
+      const longOptExtra = opts.reduce((acc, o) => acc + (o.length > wrapThreshold ? 18 : 0), 0);
+      const h = Math.min(440, 74 + promptH + optsRows * perRowH + longOptExtra);
       ensureSpace(h);
       const blk = createDefaultMultipleChoiceBlock(loc, marginX, cursorY, layerId, zOrder++);
       blk.width = contentW;
       blk.height = h;
       blk.fontFamily = 'akrivi';
-      blk.title = item.title || (loc === 'el' ? 'Πολλαπλής Επιλογής' : 'Multiple Choice');
+      blk.title = stripRedundantQuestionNumberPrefix(item.title || '');
       blk.prompt = item.bodyText || item.title;
       blk.allowSelfCheck = options.allowSelfCheck;
       blk.layout = layout;
@@ -489,76 +504,79 @@ export function buildWorksheetPagesFromDrafts(
       blk.correctOptionId = blk.options[safeKeyIdx].id;
       currentPage.worksheetBlocks = [...(currentPage.worksheetBlocks || []), blk];
       draftIdToRealBlockId.set(item.id, blk.id);
-      cursorY += h + gapY + 6;
+      cursorY += h + gapY;
       continue;
     }
 
     if (item.kind === 'true-false') {
       const stmt = item.bodyText || item.title;
-      const h = Math.min(250, 134 + estimateTextHeight(stmt, contentW - 32, 15));
+      const h = Math.min(230, 96 + estimateTextHeight(stmt, contentW - 36, 15));
       ensureSpace(h);
       const blk = createDefaultTrueFalseBlock(loc, marginX, cursorY, layerId, zOrder++);
       blk.width = contentW;
       blk.height = h;
       blk.fontFamily = 'akrivi';
-      blk.title = item.title || (loc === 'el' ? 'Σωστό / Λάθος' : 'True / False');
+      blk.title = stripRedundantQuestionNumberPrefix(item.title || '');
       blk.statement = stmt;
       blk.correctAnswer = item.correctBoolean ?? true;
       blk.allowSelfCheck = options.allowSelfCheck;
       currentPage.worksheetBlocks = [...(currentPage.worksheetBlocks || []), blk];
       draftIdToRealBlockId.set(item.id, blk.id);
-      cursorY += h + gapY + 6;
+      cursorY += h + gapY;
       continue;
     }
 
     if (item.kind === 'cloze-drag') {
       const tmpl = item.clozeTemplate || item.bodyText;
-      const h = Math.min(300, 152 + estimateTextHeight(tmpl, contentW - 32, 15));
+      const h = Math.min(280, 126 + estimateTextHeight(tmpl, contentW - 36, 15));
       ensureSpace(h);
       const blk = createDefaultClozeBlock(loc, marginX, cursorY, layerId, zOrder++);
       blk.width = contentW;
       blk.height = h;
       blk.fontFamily = 'akrivi';
-      blk.title = item.title || (loc === 'el' ? 'Συμπλήρωση Κενών' : 'Fill in the Blanks');
+      blk.title = stripRedundantQuestionNumberPrefix(item.title || '');
       blk.template = tmpl;
       blk.distractors = (item.clozeDistractors || []).filter((w) => w && w.trim()).slice(0, 6);
       blk.allowSelfCheck = options.allowSelfCheck;
       currentPage.worksheetBlocks = [...(currentPage.worksheetBlocks || []), blk];
       draftIdToRealBlockId.set(item.id, blk.id);
-      cursorY += h + gapY + 6;
+      cursorY += h + gapY;
       continue;
     }
 
     if (item.kind === 'hypothesis-puzzle' && (item.hypothesisSentence || item.bodyText)) {
       const sentence = (item.hypothesisSentence || item.bodyText).trim();
-      const h = 230;
+      const pieces = splitSentenceIntoHypothesisPieces(sentence);
+      const estPiecesW = pieces.reduce((acc, p) => acc + Math.max(54, p.text.length * 8.2 + 26), 0);
+      const pieceRows = estPiecesW > contentW - 44 ? 2 : 1;
+      const h = 328 + (pieceRows - 1) * 42;
       ensureSpace(h);
       const blk = createDefaultHypothesisPuzzleBlock(loc, marginX, cursorY, layerId, zOrder++);
-      blk.width = Math.min(contentW, 640);
+      blk.width = contentW;
       blk.height = h;
       blk.fontFamily = 'akrivi';
-      blk.title = item.title || (loc === 'el' ? 'Υπόθεση' : 'Hypothesis');
+      blk.title = stripRedundantQuestionNumberPrefix(item.title || '') || (loc === 'el' ? 'Υπόθεση' : 'Hypothesis');
       blk.sentence = sentence;
-      blk.pieces = splitSentenceIntoHypothesisPieces(sentence);
+      blk.pieces = pieces;
       blk.verbAlternatives = (item.hypothesisVerbAlts || []).filter(Boolean).slice(0, 3);
       blk.variableAlternatives = (item.hypothesisVariableAlts || []).filter(Boolean).slice(0, 3);
       blk.gradingMode = 'check';
       blk.allowSelfCheck = options.allowSelfCheck;
       currentPage.worksheetBlocks = [...(currentPage.worksheetBlocks || []), blk];
       draftIdToRealBlockId.set(item.id, blk.id);
-      cursorY += h + gapY + 6;
+      cursorY += h + gapY;
       continue;
     }
 
     if (item.kind === 'open-response') {
       const prompt = item.bodyText || item.title;
-      const h = Math.min(265, 178 + estimateTextHeight(prompt, contentW - 32, 15));
+      const h = Math.min(260, 148 + estimateTextHeight(prompt, contentW - 36, 15));
       ensureSpace(h);
       const blk = createDefaultStudentUploadBlock(loc, marginX, cursorY, layerId, zOrder++);
       blk.width = contentW;
       blk.height = h;
       blk.fontFamily = 'akrivi';
-      blk.title = item.title || (loc === 'el' ? 'Απάντηση Μαθητή' : 'Student Response');
+      blk.title = stripRedundantQuestionNumberPrefix(item.title || '');
       blk.prompt = prompt;
       blk.allowText = true;
       blk.allowSketch = true;

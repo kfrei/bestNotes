@@ -129,6 +129,7 @@ SCOPE RULES (very important):
 3. Write everything in ${lang}. Keep each question short and clear for the students' age.
 
 QUALITY RULES:
+- title (ALL blocks): NEVER prefix "title" with numbers like "Ερώτηση 1", "Άσκηση 2", "Question 3" — the app numbers blocks automatically! Always use a short 2–5 word descriptive topic label instead (e.g. "Ορισμός Πίεσης", "Μονάδα S.I.", "Χιονοπέδιλα", "Υπολογισμός Πίεσης", "Εφαρμογή: Μαχαίρια").
 - multiple-choice: 4 plausible options of similar length; distractors must be typical student misconceptions. NEVER include two options that are simple negations of each other ("είναι …" / "δεν είναι …"). Put the correct option at index 0 (it will be shuffled automatically).
 - true-false: concrete statements, avoid "πάντα/ποτέ" tricks; balance true and false.
 - cloze-drag: one sentence with 1–3 blanks written as [correct word]; plus 2–3 wrong "clozeDistractors" from the same topic.
@@ -382,6 +383,16 @@ function parseNum(s: unknown): number {
   return Number.isFinite(n) ? n : NaN;
 }
 
+function cleanGeneratedTitle(raw: string): string {
+  return (raw || '')
+    .trim()
+    .replace(
+      /^(?:Ερώτηση|Άσκηση|Δραστηριότητα|Θέμα|Question|Exercise|Task)\s*\d+\s*(?:[:.\-–—]\s*|$)/i,
+      ''
+    )
+    .trim();
+}
+
 /**
  * Converts the raw model JSON into reviewed `WorksheetDraftItem[]` with automatic quality fixes,
  * and returns human-readable warnings for anything the teacher should double-check.
@@ -403,7 +414,8 @@ export function postProcessGeneratedItems(
 
   rawItems.forEach((it, idx) => {
     const kind = String(it?.kind || '');
-    const title = String(it?.title || '').trim();
+    const rawTitle = String(it?.title || '').trim();
+    const title = kind === 'section-header' ? rawTitle : cleanGeneratedTitle(rawTitle);
     const bodyText = String(it?.bodyText || '').trim();
     const base: WorksheetDraftItem = {
       id: makeDraftId(kind || 'item', idx),

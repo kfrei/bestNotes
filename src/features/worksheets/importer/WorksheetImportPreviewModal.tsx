@@ -129,7 +129,13 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
   const [isDraggingFile, setIsDraggingFile] = useState(false);
 
   const [allowSelfCheck, setAllowSelfCheck] = useState(true);
-  const [paginationMode, setPaginationMode] = useState<'auto-sections' | 'compact'>('auto-sections');
+  const [paginationMode, setPaginationMode] = useState<'auto-sections' | 'compact'>(
+    isGenerateMode ? 'compact' : 'auto-sections'
+  );
+
+  useEffect(() => {
+    setPaginationMode(isGenerateMode ? 'compact' : 'auto-sections');
+  }, [isGenerateMode]);
 
   const stats = useMemo(() => {
     const included = drafts.filter((d) => d.included);

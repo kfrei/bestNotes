@@ -587,13 +587,17 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
     linkedTable.rows.forEach((r) => {
       const cX = r.cells[xCol] || { value: '', locked: true };
       const cY = r.cells[yCol] || { value: '', locked: false };
-      const expX = Number((cX.value || '').replace(',', '.'));
-      const expY = Number((cY.value || '').replace(',', '.'));
-      if (Number.isNaN(expX) || Number.isNaN(expY)) return;
+      const rawExpX = (cX.value || '').trim();
+      const rawExpY = (cY.value || '').trim();
+      const expX = rawExpX !== '' ? Number(rawExpX.replace(',', '.')) : NaN;
+      const expY = rawExpY !== '' ? Number(rawExpY.replace(',', '.')) : NaN;
+      const hasExpected = Number.isFinite(expX) && Number.isFinite(expY);
 
       if (!isStudentMode) {
+        if (!hasExpected) return;
         plotPoints.push({ id: r.id, px: expX, py: expY, fixed: true });
       } else if (block.graphMode === 'student-drag') {
+        if (!hasExpected) return;
         // If all rows in the table are locked (a fully given table for the student to plot),
         // let the student drag every point on the graph!
         const isLockedPt = allRowsLocked ? false : cX.locked && cY.locked;
@@ -611,22 +615,24 @@ export const GraphBlockView: React.FC<GraphBlockViewProps> = ({
           isBad: checked && !isLockedPt && !(xOk && yOk),
         });
       } else {
-        // auto-plot from student's live table values
-        const rawX = cX.locked ? cX.value : liveTbl.cellValues[`${r.id}:${xCol}`] ?? '';
-        const rawY = cY.locked ? cY.value : liveTbl.cellValues[`${r.id}:${yCol}`] ?? '';
+        // auto-plot from student's live table values (never plot empty/blank cells as 0)
+        const rawX = (cX.locked ? cX.value : liveTbl.cellValues[`${r.id}:${xCol}`] ?? '').trim();
+        const rawY = (cY.locked ? cY.value : liveTbl.cellValues[`${r.id}:${yCol}`] ?? '').trim();
+        if (rawX === '' || rawY === '') return;
         const ux = Number(rawX.replace(',', '.'));
         const uy = Number(rawY.replace(',', '.'));
-        if (rawX.trim() !== '' && rawY.trim() !== '' && !Number.isNaN(ux) && !Number.isNaN(uy)) {
-          const ok =
-            Math.abs(ux - expX) <= Math.max(0.25, xMax * tol) &&
-            Math.abs(uy - expY) <= Math.max(0.5, Math.abs(expY) * tol);
+        if (Number.isFinite(ux) && Number.isFinite(uy)) {
+          const ok = hasExpected
+            ? Math.abs(ux - expX) <= Math.max(0.25, xMax * tol) &&
+              Math.abs(uy - expY) <= Math.max(0.5, Math.abs(expY) * tol)
+            : true;
           plotPoints.push({
             id: r.id,
             px: ux,
             py: uy,
             fixed: cX.locked && cY.locked,
-            isOk: checked && !(cX.locked && cY.locked) && ok,
-            isBad: checked && !(cX.locked && cY.locked) && !ok,
+            isOk: checked && hasExpected && !(cX.locked && cY.locked) && ok,
+            isBad: checked && hasExpected && !(cX.locked && cY.locked) && !ok,
           });
         }
       }
