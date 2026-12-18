@@ -739,6 +739,37 @@ export function createFinalizeLassoSelection(ctx: createFinalizeLassoSelectionCt
         ? Array.from(new Set([...selectedReactionSimIds, ...matchedReactionIdsRaw]))
         : matchedReactionIdsRaw;
 
+    // 0a. Worksheet-first: when the Lasso loop encloses 2+ Digital Worksheet Blocks, select those
+    // blocks (the canvas texts / images lying inside the same vertical band move together with them on drag).
+    const wsBlocksEarly = activePage.worksheetBlocks || [];
+    if (wsBlocksEarly.length >= 2 && typeof window !== 'undefined') {
+      const enclosedWsIds = wsBlocksEarly
+        .filter((b: any) => {
+          const sc = typeof b.scale === 'number' && Number.isFinite(b.scale) ? b.scale : 1;
+          const bw = (b.width || 300) * sc;
+          const bh = (b.height || 120) * sc;
+          return isPointInPolygon({ x: b.x + bw / 2, y: b.y + bh / 2 }, poly);
+        })
+        .map((b: any) => b.id);
+      if (enclosedWsIds.length >= 2) {
+        setSelectedLassoTextIds([]);
+        setSelectedImageIds([]);
+        setSelectedImageId(null);
+        setSelectedStrokeIds([]);
+        setActiveNodeStrokeId(null);
+        setSelectedTextId(null);
+        window.dispatchEvent(
+          new CustomEvent('eb-worksheet-lasso-select', {
+            detail: { pageId: activePage.id, blockIds: enclosedWsIds },
+          })
+        );
+        showToast(
+          `✅ Επιλέχθηκαν ${enclosedWsIds.length} αντικείμενα φύλλου — σύρε από τη λαβή (⋮⋮) ενός για να μετακινηθούν όλα μαζί.`
+        );
+        return;
+      }
+    }
+
     // 0. Unified Selection including 1+ Chemical Reactions together with other reactions OR texts/strokes/images
     if (
       nextReactionIds.length > 0 &&

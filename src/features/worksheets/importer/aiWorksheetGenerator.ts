@@ -101,7 +101,7 @@ export function buildGeneratePrompt(
   if (req.clozeCount > 0) structure.push(`- ${req.clozeCount} "cloze-drag"`);
   if (req.includeHypothesis) structure.push('- 1 "hypothesis-puzzle" (only if the topic has a clear cause→effect relation between two quantities)');
   if (req.includeTableGraph) structure.push('- 1 "data-table" + 1 "graph" right after it (only if the topic has a measurable quantitative relation)');
-  if (req.includeSimulation) structure.push('- 1 "embed" ONLY if one of the ALLOWED SIMULATIONS truly fits THIS section (otherwise omit it)');
+  if (req.includeSimulation) structure.push('- 1 "embed" with the MOST RELEVANT simulation from ALLOWED SIMULATIONS (set "simFit")');
   if (req.includeOpenQuestion) structure.push('- 1 "open-response" (explain / justify / everyday application)');
 
   const simsList =
@@ -135,7 +135,7 @@ QUALITY RULES:
 - hypothesis-puzzle: "hypothesisSentence" MUST follow EXACTLY the pattern "Όταν <αυξάνεται|μειώνεται> <quantity A>, τότε <αυξάνεται|μειώνεται|μένει σταθερή> <quantity B>" (single clause, no extra words), plus 2 wrong "hypothesisVerbAlts" (e.g. ["μειώνεται","μένει σταθερή"]) and 1 wrong "hypothesisVariableAlts" (another quantity).
 - data-table: 3 columns max; the GIVEN columns contain numbers (locked), the STUDENT column is left EMPTY "" in "tableRows"; put the correct student values in "tableAnswerKey" (same shape as tableRows). Use realistic school-lab numbers with units in the headers, e.g. "Εμβαδόν A (m²)". 4–5 rows.
 - graph: x = the varied given quantity column, y = the student column; set graphXColIdx / graphYColIdx (0-based columns of the table) and axis labels with units.
-- embed: choose a "simId" ONLY from ALLOWED SIMULATIONS below, and ONLY if its "ΚΑΤΑΛΛΗΛΗ ΓΙΑ" matches THIS section. If none fits, do not output an embed.
+- embed: choose the "simId" ONLY from ALLOWED SIMULATIONS below — the one closest to THIS section. Set "simFit": "exact" if it directly teaches this section, or "partial" if it covers a closely related concept (e.g. "Υπό Πίεση" for solid pressure). Write a 1-sentence "bodyText" telling students what to explore in it for THIS section. Omit the embed ONLY if no simulation is even related.
 
 ALLOWED SIMULATIONS:
 ${simsList}
@@ -163,7 +163,8 @@ Return ONLY raw JSON:
       "tableLockedCols": [true, true, false],
       "tableAnswerKey": [["…", "…", "…"]],
       "graphXLabel": "…", "graphYLabel": "…", "graphXColIdx": 1, "graphYColIdx": 2,
-      "simId": "phet-…"
+      "simId": "phet-…",
+      "simFit": "exact" | "partial"
     }
   ]
 }`;
@@ -576,6 +577,13 @@ export function postProcessGeneratedItems(
         if (embedCount >= 1) return;
         const sim = allowedSims.get(String(it?.simId || ''));
         if (!sim) return;
+        if (String(it?.simFit || '').toLowerCase() === 'partial') {
+          warnings.push(
+            isEl
+              ? `Η προσομοίωση «${sim.titleEl}» ταιριάζει μερικώς στην ενότητα (${sim.notForEl || sim.fitsEl}). Έλεγξε αν σε καλύπτει.`
+              : `The simulation "${sim.titleEl}" is only a partial fit for this section.`
+          );
+        }
         const url = buildPhetSimUrl(sim, req.locale);
         const resolved = resolveSmartEmbedUrl(url, req.locale);
         embedCount++;
@@ -626,7 +634,7 @@ export function postProcessGeneratedItems(
   if (req.includeSimulation && embedCount === 0) {
     warnings.push(
       isEl
-        ? 'Δεν βρέθηκε προσομοίωση PhET που να ταιριάζει ακριβώς σε αυτή την ενότητα, οπότε δεν μπήκε embed (μπορείς να προσθέσεις δικό σου από «Βίντεο / Embed»).'
+        ? 'Το AI δεν βρήκε σχετική προσομοίωση PhET στη λίστα μας για αυτή την ενότητα (μπορείς να προσθέσεις δική σου από «Βίντεο / Embed»).'
         : 'No PhET simulation fits this exact section, so no embed was added.'
     );
   }
@@ -673,10 +681,14 @@ export async function generateWorksheetWithGeminiAi(
     throw new Error(isEl ? 'Γράψε θέμα ή δώσε link μαθήματος.' : 'Enter a topic or a lesson link.');
   }
 
-  const candidateSims = req.includeSimulation
+  // Give the model the FULL curated list (27 short lines), keyword matches first, so a relevant sim is never hidden
+  const keywordMatches = req.includeSimulation
     ? findCandidatePhetSims(`${req.topic} ${sectionTitle} ${sourceText.slice(0, 3000)}`, 8)
     : [];
-  const allowedSims = new Map(PHET_SIM_CATALOG.filter((s) => candidateSims.includes(s)).map((s) => [s.id, s]));
+  const candidateSims = req.includeSimulation
+    ? [...keywordMatches, ...PHET_SIM_CATALOG.filter((s) => !keywordMatches.includes(s))]
+    : [];
+  const allowedSims = new Map(candidateSims.map((s) => [s.id, s]));
 
   const prompt = buildGeneratePrompt(req, sectionTitle, sourceText, candidateSims);
   const { parsed, model } = await invokeGenerateCascade(prompt, onProgress);

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Copy, Group, Scissors, Trash2, Ungroup, X } from 'lucide-react';
-import type { NotePage } from '../../../types/note';
+import type { NotePage, TextObject } from '../../../types/note';
 import type { WorksheetBlockObject } from '../types';
 import { getActiveCanvasLocale } from '../../../i18n/canvasLocale';
 import type { EditorPagesWorkspaceCtx } from '../../../components/workspace/EditorPagesWorkspace';
@@ -13,6 +13,25 @@ import {
   saveFavoriteWorksheetBlock,
 } from '../favoriteWorksheetBlocksStore';
 import { computeNotebookWorksheetIndex } from '../worksheetIndexUtils';
+
+/** Vertical extent (top → bottom) of a set of worksheet blocks, in page coordinates */
+function computeSelectionBand(sel: WorksheetBlockObject[]): { minY: number; maxY: number } {
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const b of sel) {
+    const sc = b.scale ?? 1;
+    if (b.y < minY) minY = b.y;
+    const bottom = b.y + (b.height || 120) * sc;
+    if (bottom > maxY) maxY = bottom;
+  }
+  return { minY, maxY };
+}
+
+/** Rough rendered height of a canvas text box (lines × font size × line height) */
+function estimateTextBoxHeight(t: TextObject): number {
+  const lines = Math.max(1, (t.text || '').split(/\r?\n/).length);
+  return Math.round(lines * (t.fontSize || 20) * (t.lineHeight || 1.3));
+}
 
 export const WORKSHEET_PREVIEW_EVENT = 'eb-worksheet-preview-mode';
 
@@ -198,6 +217,11 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
         return;
       }
       if (selectedBlockIds.length === 0) return;
+      if ((e.metaKey || e.ctrlKey) && (e.key === 'a' || e.key === 'A')) {
+        e.preventDefault();
+        setSelectedBlockIds(blocks.map((b) => b.id));
+        return;
+      }
       const selBlocks = blocks.filter((b) => selectedBlockIds.includes(b.id));
       if (selBlocks.length === 0) return;
 
@@ -389,6 +413,11 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
         if (b.groupId === leadBlock.groupId) moveIds.add(b.id);
       });
     }
+    // Canvas texts / images / strokes lying inside the selection's vertical band move along with it
+    const band = moveIds.size >= 2 ? computeSelectionBand(blocks.filter((b) => moveIds.has(b.id))) : null;
+    const inBand = (top: number, bottom: number) =>
+      Boolean(band) && top >= band!.minY - 12 && bottom <= band!.maxY + 12;
+    const clampY = (y: number) => Math.max(4, Math.min(pH - 24, y));
     updateThisPage(
       (p) => ({
         ...p,
@@ -401,15 +430,60 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
             y: Math.round(Math.max(8, Math.min(pH - 80, b.y + dy))),
           };
         }),
+        texts: band
+          ? (p.texts || []).map((t) =>
+              inBand(t.y, t.y + estimateTextBoxHeight(t))
+                ? { ...t, x: Math.round(t.x + dx), y: Math.round(clampY(t.y + dy)) }
+                : t
+            )
+          : p.texts,
+        images: band
+          ? (p.images || []).map((im) =>
+              inBand(im.y, im.y + im.height)
+                ? { ...im, x: Math.round(im.x + dx), y: Math.round(clampY(im.y + dy)) }
+                : im
+            )
+          : p.images,
+        strokes: band
+          ? (p.strokes || []).map((s) => {
+              if (!s.points || s.points.length === 0) return s;
+              let sMin = Infinity;
+              let sMax = -Infinity;
+              for (const pt of s.points) {
+                if (pt.y < sMin) sMin = pt.y;
+                if (pt.y > sMax) sMax = pt.y;
+              }
+              if (!inBand(sMin, sMax)) return s;
+              return { ...s, points: s.points.map((pt) => ({ ...pt, x: pt.x + dx, y: pt.y + dy })) };
+            })
+          : p.strokes,
       }),
       true
     );
+  };
+
+  const handleSelectAllBlocks = () => {
+    setSelectedBlockIds(blocks.map((b) => b.id));
+  };
+
+  const handleSelectFromHereDown = () => {
+    if (selectedBlocks.length === 0) return;
+    const topY = Math.min(...selectedBlocks.map((b) => b.y));
+    setSelectedBlockIds(blocks.filter((b) => b.y >= topY - 2).map((b) => b.id));
   };
 
   const selectedBlocks = useMemo(
     () => blocks.filter((b) => selectedBlockIds.includes(b.id)),
     [blocks, selectedBlockIds]
   );
+  // Canvas text boxes inside the selection's vertical band (previewed live & moved together on drag)
+  const bandTextIds: string[] = (() => {
+    if (selectedBlocks.length < 2) return [];
+    const band = computeSelectionBand(selectedBlocks);
+    return (pageObj.texts || [])
+      .filter((t) => t.y >= band.minY - 12 && t.y + estimateTextBoxHeight(t) <= band.maxY + 12)
+      .map((t) => t.id);
+  })();
   const areSelectedGrouped =
     selectedBlocks.length >= 2 &&
     Boolean(selectedBlocks[0]?.groupId) &&
@@ -633,6 +707,26 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
             <span className="px-1.5 py-0.5 rounded-[5px] bg-[#1b2a4a] text-white text-[10px] font-black tabular-nums">
               {selectedBlocks.length} {locale === 'el' ? 'επιλ.' : 'sel.'}
             </span>
+            {selectedBlocks.length < blocks.length && (
+              <button
+                type="button"
+                onClick={handleSelectAllBlocks}
+                className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-[#eef3f8] border border-[#dfd8cb] text-[10.5px] font-bold text-[#1b2a4a] transition cursor-pointer"
+                title={locale === 'el' ? 'Επιλογή όλων των αντικειμένων της σελίδας (Cmd/Ctrl+A)' : 'Select all blocks on this page (Cmd/Ctrl+A)'}
+              >
+                <span>{locale === 'el' ? 'Όλα' : 'All'}</span>
+              </button>
+            )}
+            {selectedBlocks.length < blocks.length && (
+              <button
+                type="button"
+                onClick={handleSelectFromHereDown}
+                className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-[#eef3f8] border border-[#dfd8cb] text-[10.5px] font-bold text-[#1b2a4a] transition cursor-pointer"
+                title={locale === 'el' ? 'Επιλογή αυτού και όλων όσων βρίσκονται από κάτω (για να ανοίξεις χώρο)' : 'Select this and everything below'}
+              >
+                <span>{locale === 'el' ? '↓ Από εδώ και κάτω' : '↓ This & below'}</span>
+              </button>
+            )}
             {selectedBlocks.length >= 2 && (
               <button
                 type="button"
@@ -715,7 +809,16 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
           studentYOffset={studentYOffsets[block.id] || 0}
           isSelected={selectedBlockIds.includes(block.id)}
           onShiftToggleSelect={handleShiftToggleSelect}
+          onToggleSelect={handleShiftToggleSelect}
           onGroupDragCommit={handleGroupDragCommit}
+          groupPeerBlockIds={
+            selectedBlockIds.length >= 2 && selectedBlockIds.includes(block.id)
+              ? selectedBlockIds.filter((id) => id !== block.id)
+              : undefined
+          }
+          groupPeerTextIds={
+            selectedBlockIds.length >= 2 && selectedBlockIds.includes(block.id) ? bandTextIds : undefined
+          }
         />
       ))}
     </>

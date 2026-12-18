@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Columns2, Copy, GripHorizontal, Heart, Lock, Pencil, Plus, RotateCcw, Rows3, Scissors, Sparkles, Trash2, Unlock } from 'lucide-react';
+import { Check, CheckSquare, Columns2, Copy, GripHorizontal, Heart, Lock, Pencil, Plus, RotateCcw, Rows3, Scissors, Sparkles, Square, Trash2, Unlock } from 'lucide-react';
 import {
   parseClozeTemplate,
   type ClozeDragWorksheetBlock,
@@ -65,6 +65,11 @@ export interface WorksheetBlockCardProps {
   isSelected?: boolean;
   onShiftToggleSelect?: (block: WorksheetBlockObject) => void;
   onGroupDragCommit?: (leadBlock: WorksheetBlockObject, dx: number, dy: number) => void;
+  /** Other selected worksheet blocks + canvas text boxes that move live together with this card while dragging */
+  groupPeerBlockIds?: string[];
+  groupPeerTextIds?: string[];
+  /** Select / unselect this card (touch-friendly alternative to Shift+Click) */
+  onToggleSelect?: (block: WorksheetBlockObject) => void;
 }
 
 export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
@@ -91,6 +96,9 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
   isSelected = false,
   onShiftToggleSelect,
   onGroupDragCommit,
+  groupPeerBlockIds,
+  groupPeerTextIds,
+  onToggleSelect,
 }) => {
   const isEl = locale === 'el';
   const [copiedFlash, setCopiedFlash] = useState(false);
@@ -153,7 +161,27 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
   }, [isStudentMode]);
 
   // Pointer drag / resize in logical page coordinates
+  const groupPeerKey = `${(groupPeerBlockIds || []).join(',')}|${(groupPeerTextIds || []).join(',')}`;
   useEffect(() => {
+    const peerBlockIds = isSelected ? groupPeerBlockIds || [] : [];
+    const peerTextIds = isSelected ? groupPeerTextIds || [] : [];
+    const hasPeers = peerBlockIds.length > 0 || peerTextIds.length > 0;
+    const getPeerEls = (): HTMLElement[] => {
+      if (!hasPeers || typeof document === 'undefined') return [];
+      const els: HTMLElement[] = [];
+      for (const id of peerBlockIds) {
+        const el = document.querySelector<HTMLElement>(`[data-worksheet-block-id="${CSS.escape(id)}"]`);
+        if (el) els.push(el);
+      }
+      for (const id of peerTextIds) {
+        const el = document.querySelector<HTMLElement>(`[data-text-id="${CSS.escape(id)}"]`);
+        if (el) els.push(el);
+      }
+      return els;
+    };
+    const clearPeerPreview = () => {
+      for (const el of getPeerEls()) el.style.translate = '';
+    };
     const onMove = (ev: PointerEvent) => {
       const st = dragRef.current;
       if (!st) return;
@@ -165,8 +193,9 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
         const visH = st.origRenderedH * st.origScale;
         let nx = Math.round(Math.max(8, Math.min(pW - visW - 8, st.origX + dx)));
         const rawY = st.origY + dy;
-        const canGoPrev = pageIdx > 0 && Boolean(onMoveBlockToPage);
-        const canGoNext = pageIdx < totalPages - 1 && Boolean(onMoveBlockToPage);
+        // Multi-selection moves stay on this page (no cross-page jump for a whole group)
+        const canGoPrev = !hasPeers && pageIdx > 0 && Boolean(onMoveBlockToPage);
+        const canGoNext = !hasPeers && pageIdx < totalPages - 1 && Boolean(onMoveBlockToPage);
         const minY = canGoPrev ? -96 : 8;
         const maxY = canGoNext ? pH - visH + 96 : pH - visH - 8;
         let ny = Math.round(Math.max(minY, Math.min(maxY, rawY)));
@@ -229,6 +258,12 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
             : null;
         setCrossPageDir(nextDir);
         setLiveBox({ x: nx, y: ny, w: st.origW, h: st.origH, scale: st.origScale });
+        if (hasPeers) {
+          // Live 120Hz preview of the whole selection (pure DOM `translate`, 0 React re-renders for peers)
+          const pdx = nx - st.origX;
+          const pdy = ny - st.origY;
+          for (const el of getPeerEls()) el.style.translate = `${pdx}px ${pdy}px`;
+        }
       } else if (st.mode === 'scale') {
         onAlignmentGuidesChange?.({ v: [], h: [] });
         const origVisW = Math.max(120, st.origW * st.origScale);
@@ -270,6 +305,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
       const st = dragRef.current;
       if (!st) return;
       dragRef.current = null;
+      clearPeerPreview();
       const visH = st.origRenderedH * st.origScale;
       setCrossPageDir(null);
       onAlignmentGuidesChange?.({ v: [], h: [] });
@@ -318,7 +354,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
     };
-  }, [allPageBlocks, block, onAlignmentGuidesChange, onMoveBlockToPage, onUpdateBlock, pH, pW, pageIdx, totalPages, zoomRef]);
+  }, [allPageBlocks, block, onAlignmentGuidesChange, onMoveBlockToPage, onUpdateBlock, pH, pW, pageIdx, totalPages, zoomRef, isSelected, onGroupDragCommit, groupPeerKey]);
 
   // Silent live answer recording when Teacher disabled per-block self-check (`allowSelfCheck === false`)
   useEffect(() => {
@@ -1633,6 +1669,24 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
                       : '✓ Check'}
                 </button>
               )}
+            {onToggleSelect && (
+              <button
+                type="button"
+                onClick={() => onToggleSelect(block)}
+                className={`p-0.5 w-[17px] h-[17px] flex items-center justify-center rounded-[4px] border transition cursor-pointer ${
+                  isSelected
+                    ? 'bg-[#1b2a4a] border-[#1b2a4a] text-white'
+                    : 'bg-white/85 hover:bg-white border-[#cfc8ba]/80 text-[#5c768d] hover:text-[#1b2a4a]'
+                }`}
+                title={
+                  isEl
+                    ? 'Επιλογή για μαζική μετακίνηση (ή Shift+Κλικ / Λάσο)'
+                    : 'Select for group move (or Shift+Click / Lasso)'
+                }
+              >
+                {isSelected ? <CheckSquare className="w-2.5 h-2.5" /> : <Square className="w-2.5 h-2.5" />}
+              </button>
+            )}
             {onFavoriteBlock && (
               <button
                 type="button"
