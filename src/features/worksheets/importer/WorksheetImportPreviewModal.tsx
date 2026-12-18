@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
@@ -119,6 +119,7 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
   const [showGenerateForm, setShowGenerateForm] = useState(false);
   const [generateProgress, setGenerateProgress] = useState('');
   const [generatedModel, setGeneratedModel] = useState('');
+  const [elapsedSec, setElapsedSec] = useState(0);
 
   const [importEngine, setImportEngine] = useState<'local' | 'ai'>('ai');
   const [isParsing, setIsParsing] = useState(false);
@@ -148,6 +149,19 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
       interactive: interactiveCount,
     };
   }, [drafts]);
+
+  // Live elapsed-seconds counter while the AI generates (so the teacher sees it is still working)
+  useEffect(() => {
+    if (!(isGenerateMode && isParsing)) {
+      setElapsedSec(0);
+      return;
+    }
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      setElapsedSec(Math.round((Date.now() - startedAt) / 1000));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [isGenerateMode, isParsing]);
 
   if (!isOpen || typeof document === 'undefined') return null;
 
@@ -436,10 +450,10 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
               </div>
               <div className="text-xs text-[#5c768d]">
                 {isGenerateMode
-                  ? generateProgress ||
-                    (isEl
-                      ? 'Συνήθως 15–40 δευτερόλεπτα (αν έχουν φόρτο τα δωρεάν μοντέλα, λίγο περισσότερο)...'
-                      : 'Usually 15–40 seconds...')
+                  ? `${generateProgress ||
+                      (isEl
+                        ? 'Συνήθως 15–40 δευτερόλεπτα...'
+                        : 'Usually 15–40 seconds...')} • ${elapsedSec}s`
                   : importEngine === 'ai'
                   ? isEl
                     ? 'Έξυπνη ανάλυση με Gemini AI (πίνακες, εξισώσεις & αυτόματο κλειδί απαντήσεων)...'

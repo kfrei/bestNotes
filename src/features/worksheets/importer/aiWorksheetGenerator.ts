@@ -45,7 +45,6 @@ const GENERATE_MODEL_CHAIN = [
   'gemini-2.5-flash',
 ];
 
-const GENERATE_TIMEOUT_MS = 95_000;
 
 function makeDraftId(kind: string, idx: number): string {
   return `gen-${kind}-${idx}-${Math.random().toString(36).slice(2, 6)}`;
@@ -176,11 +175,28 @@ function buildGenerationConfig(model: string): Record<string, unknown> {
     responseMimeType: 'application/json',
     maxOutputTokens: 16384,
   };
-  if (model.startsWith('gemini-4')) return { ...base, thinkingConfig: { thinkingLevel: 'medium' } };
+  if (model.startsWith('gemini-4')) return { ...base, thinkingConfig: { thinkingLevel: 'low' } };
   if (model.includes('lite')) return base;
-  return { ...base, thinkingConfig: { thinkingBudget: 2048 } };
+  return { ...base, thinkingConfig: { thinkingBudget: 1024 } };
 }
 
+/** Start the next model in the chain if the current ones have not answered within this time. */
+const HEDGE_DELAY_MS = 9_000;
+/** Per-model hard cap (free models sometimes hang until a long upstream timeout). */
+const PER_MODEL_TIMEOUT_MS = 50_000;
+const MAX_PARALLEL_ATTEMPTS = 3;
+
+type AttemptResult =
+  | { kind: 'ok'; parsed: any; model: string }
+  | { kind: 'fail'; tag: string; error?: string }
+  | { kind: 'fatal'; error: Error };
+
+/**
+ * Hedged Gemini cascade (keeps the project model order of Rule §6, but does NOT wait for a slow
+ * or overloaded model to time out): the next model starts after `HEDGE_DELAY_MS` if nothing has
+ * answered yet, up to 3 attempts in flight. The first valid worksheet wins. All attempts share one
+ * `operationId`, so the server charges at most 1 AI quota unit.
+ */
 async function invokeGenerateCascade(
   prompt: string,
   onProgress?: (msg: string) => void
@@ -191,85 +207,132 @@ async function invokeGenerateCascade(
   const tried: string[] = [];
   let lastError = 'Αδυναμία επικοινωνίας με το Gemini AI.';
 
-  // Accept a model answer only if it parses into a usable worksheet; otherwise fall through to the next model
-  const tryAccept = (txt: string, model: string): { parsed: any; model: string } | null => {
+  const acceptText = (txt: string, model: string): AttemptResult => {
     try {
       const parsed = parseJsonLoose(txt);
-      if (Array.isArray(parsed?.items) && parsed.items.length >= 3) return { parsed, model };
-      tried.push(`${model}:few-items`);
+      if (Array.isArray(parsed?.items) && parsed.items.length >= 3) return { kind: 'ok', parsed, model };
+      return { kind: 'fail', tag: `${model}:few-items` };
     } catch {
-      tried.push(`${model}:bad-json`);
+      return { kind: 'fail', tag: `${model}:bad-json` };
     }
-    return null;
   };
 
-  try {
-    for (const model of GENERATE_MODEL_CHAIN) {
-      onProgress?.(`✨ Δημιουργία φύλλου (${model.replace('gemini-', 'Gemini ')})...`);
-      const generationConfig = buildGenerationConfig(model);
-
-      if (byokKey) {
-        try {
-          const res = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(byokKey)}`,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ contents, generationConfig }),
-              signal: AbortSignal.timeout(GENERATE_TIMEOUT_MS),
-            }
-          );
-          if (res.ok) {
-            const data = await res.json();
-            const txt = (data?.candidates?.[0]?.content?.parts || [])
-              .filter((p: any) => typeof p?.text === 'string' && !p.thought)
-              .map((p: any) => p.text)
-              .join('')
-              .trim();
-            if (txt) {
-              const ok = tryAccept(txt, model);
-              if (ok) return ok;
-            } else {
-              tried.push(`${model}:empty`);
-            }
-          } else {
-            tried.push(`${model}:${res.status}`);
+  const attempt = async (model: string): Promise<AttemptResult> => {
+    const generationConfig = buildGenerationConfig(model);
+    if (byokKey) {
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(byokKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents, generationConfig }),
+            signal: AbortSignal.timeout(PER_MODEL_TIMEOUT_MS),
           }
-        } catch {
-          tried.push(`${model}:net`);
-        }
-        continue;
+        );
+        if (!res.ok) return { kind: 'fail', tag: `${model}:${res.status}` };
+        const data = await res.json();
+        const txt = (data?.candidates?.[0]?.content?.parts || [])
+          .filter((p: any) => typeof p?.text === 'string' && !p.thought)
+          .map((p: any) => p.text)
+          .join('')
+          .trim();
+        return txt ? acceptText(txt, model) : { kind: 'fail', tag: `${model}:empty` };
+      } catch {
+        return { kind: 'fail', tag: `${model}:timeout` };
       }
-
-      const proxyRes = await callGeminiViaCloudProxy({
-        model,
-        contents,
-        generationConfig,
-        feature: 'worksheet_generate',
-        operationId: opId,
-        timeoutMs: GENERATE_TIMEOUT_MS,
-      });
-      if (proxyRes.ok && proxyRes.rawText) {
-        const ok = tryAccept(proxyRes.rawText.trim(), model);
-        if (ok) return ok;
-        continue;
-      }
-      tried.push(`${model}:${proxyRes.status || 'err'}`);
-      if (proxyRes.status === 401) {
-        throw new Error('Συνδέσου στον λογαριασμό σου για να δημιουργήσεις φύλλο με AI.');
-      }
-      if (proxyRes.quotaError === 'ai_daily' || proxyRes.quotaError === 'ai_weekly') {
-        throw new Error('Έφτασες το όριο AI κλήσεων του πλάνου σου για σήμερα.');
-      }
-      if (proxyRes.error) lastError = proxyRes.error;
     }
+
+    const proxyRes = await callGeminiViaCloudProxy({
+      model,
+      contents,
+      generationConfig,
+      feature: 'worksheet_generate',
+      operationId: opId,
+      timeoutMs: PER_MODEL_TIMEOUT_MS,
+    });
+    if (proxyRes.ok && proxyRes.rawText) return acceptText(proxyRes.rawText.trim(), model);
+    if (proxyRes.status === 401) {
+      return { kind: 'fatal', error: new Error('Συνδέσου στον λογαριασμό σου για να δημιουργήσεις φύλλο με AI.') };
+    }
+    if (proxyRes.quotaError === 'ai_daily' || proxyRes.quotaError === 'ai_weekly') {
+      return { kind: 'fatal', error: new Error('Έφτασες το όριο AI κλήσεων του πλάνου σου για σήμερα.') };
+    }
+    return { kind: 'fail', tag: `${model}:${proxyRes.status || 'err'}`, error: proxyRes.error };
+  };
+
+  const label = (m: string) => m.replace('gemini-', 'Gemini ').replace('-preview', '');
+
+  try {
+    return await new Promise<{ parsed: any; model: string }>((resolve, reject) => {
+      let nextIdx = 0;
+      let inFlight = 0;
+      let settled = false;
+      let hedgeTimer: ReturnType<typeof setTimeout> | null = null;
+      const active = new Set<string>();
+
+      const reportProgress = () => {
+        if (!settled && active.size > 0) {
+          onProgress?.(`✨ Δημιουργία φύλλου (${Array.from(active).map(label).join(' + ')})...`);
+        }
+      };
+
+      const finishWithError = () => {
+        if (settled) return;
+        settled = true;
+        if (hedgeTimer) clearTimeout(hedgeTimer);
+        reject(
+          new Error(
+            `${lastError} Τα δωρεάν μοντέλα έχουν φόρτο αυτή τη στιγμή — δοκίμασε ξανά σε λίγο. (${tried.slice(0, 5).join(', ')})`
+          )
+        );
+      };
+
+      const launchNext = () => {
+        if (settled) return;
+        if (nextIdx >= GENERATE_MODEL_CHAIN.length) {
+          if (inFlight === 0) finishWithError();
+          return;
+        }
+        const model = GENERATE_MODEL_CHAIN[nextIdx++];
+        inFlight++;
+        active.add(model);
+        reportProgress();
+
+        void attempt(model).then((result) => {
+          inFlight--;
+          active.delete(model);
+          if (settled) return;
+          if (result.kind === 'ok') {
+            settled = true;
+            if (hedgeTimer) clearTimeout(hedgeTimer);
+            resolve({ parsed: result.parsed, model: result.model });
+            return;
+          }
+          if (result.kind === 'fatal') {
+            settled = true;
+            if (hedgeTimer) clearTimeout(hedgeTimer);
+            reject(result.error);
+            return;
+          }
+          tried.push(result.tag);
+          if (result.error) lastError = result.error;
+          reportProgress();
+          // A failed model frees a slot: start the next one immediately
+          launchNext();
+        });
+
+        if (hedgeTimer) clearTimeout(hedgeTimer);
+        hedgeTimer = setTimeout(() => {
+          if (!settled && inFlight < MAX_PARALLEL_ATTEMPTS) launchNext();
+        }, HEDGE_DELAY_MS);
+      };
+
+      launchNext();
+    });
   } finally {
     finishLogicalGeminiOperation();
   }
-
-  throw new Error(
-    `${lastError} Τα δωρεάν μοντέλα μπορεί να έχουν φόρτο — δοκίμασε ξανά σε λίγο. (${tried.slice(0, 4).join(', ')})`
-  );
 }
 
 function parseJsonLoose(raw: string): any {

@@ -377,7 +377,9 @@ export const geminiGenerateProxy = onCall(
     const alreadyChargedForOperation = isOperationAlreadyCharged(uid, operationId);
     let skipChargeSiblingInFlight = false;
     if (
-      (feature === 'worksheet_import' || feature === 'infographic_decompose') &&
+      (feature === 'worksheet_import' ||
+        feature === 'infographic_decompose' ||
+        feature === 'worksheet_generate') &&
       operationId &&
       !alreadyChargedForOperation
     ) {
@@ -550,7 +552,13 @@ export const geminiGenerateProxy = onCall(
         : lastStatus || 502;
 
     void recordServerFunctionMetric({ geminiProxyErrors: 1 });
-    if (feature === 'worksheet_import' && operationId && !skipChargeSiblingInFlight) {
+    if (
+      (feature === 'worksheet_import' ||
+        feature === 'infographic_decompose' ||
+        feature === 'worksheet_generate') &&
+      operationId &&
+      !skipChargeSiblingInFlight
+    ) {
       // Release the in-flight marker so the next model in the client cascade can charge normally
       inFlightChargeOps.delete(`${uid}::${operationId}`);
     }
