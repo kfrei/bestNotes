@@ -1676,7 +1676,9 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
                       ? 'Αλβέρτος AI'
                       : 'Albert AI'
                     : block.helpMode === 'hint'
-                    ? 'Hint'
+                    ? isEl
+                      ? 'Αλβέρτος Hint'
+                      : 'Albert Hint'
                     : isEl
                     ? 'Αλβέρτος'
                     : 'Albert'}
