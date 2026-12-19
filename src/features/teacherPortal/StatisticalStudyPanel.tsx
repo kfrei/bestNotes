@@ -36,6 +36,19 @@ function formatP(p: number): string {
   return `= ${p.toFixed(3).replace(/^0/, '')}`;
 }
 
+function renderLabeledText(text: string): React.ReactNode {
+  const colonIdx = text.indexOf(':');
+  if (colonIdx > 0 && colonIdx <= 72) {
+    return (
+      <>
+        <strong className="font-bold text-[#1b2a4a]">{text.slice(0, colonIdx + 1)}</strong>
+        {text.slice(colonIdx + 1)}
+      </>
+    );
+  }
+  return text;
+}
+
 function downloadTextFile(filename: string, content: string, mime: string) {
   const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
@@ -108,9 +121,14 @@ export const StatisticalStudyPanel: React.FC<StatisticalStudyPanelProps> = ({
   const qualitativeSummary = useMemo(
     () =>
       currentGroup && report
-        ? buildQualitativeEvaluationSummary(currentGroup.title, report, longitudinal)
+        ? buildQualitativeEvaluationSummary(
+            currentGroup.title,
+            report,
+            longitudinal,
+            longitudinalStudy
+          )
         : null,
-    [currentGroup, report, longitudinal]
+    [currentGroup, report, longitudinal, longitudinalStudy]
   );
 
   const handleExportSpssCsv = () => {
@@ -998,34 +1016,46 @@ export const StatisticalStudyPanel: React.FC<StatisticalStudyPanelProps> = ({
               </div>
 
               <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs leading-relaxed text-[#1b2a4a]">
-                <div className="rounded-lg bg-white border border-[#e6e0d5] p-3 space-y-1">
-                  <div className="text-[11px] font-extrabold text-[#234978]">
-                    1. Αποτίμηση Ποιότητας &amp; Αξιοπιστίας Φύλλου
+                <div className="rounded-lg bg-white border border-[#e6e0d5] p-3.5 space-y-2">
+                  <div className="text-[11.5px] font-extrabold text-[#234978] border-b border-[#f0ece3] pb-1.5">
+                    1. Αποτίμηση Ποιότητας, Αξιοπιστίας &amp; Παραγοντικής Δομής
                   </div>
-                  <p className="text-[#334155]">{qualitativeSummary.worksheetQualityText}</p>
+                  <div className="space-y-2 text-[#334155]">
+                    {qualitativeSummary.worksheetQualityParagraphs.map((p, i) => (
+                      <p key={i}>{renderLabeledText(p)}</p>
+                    ))}
+                  </div>
                 </div>
 
-                <div className="rounded-lg bg-white border border-[#d4c4eb] p-3 space-y-1">
-                  <div className="text-[11px] font-extrabold text-[#5b21b6]">
-                    2. Επίδραση Βοηθειών Αλβέρτου (Hint &amp; AI)
+                <div className="rounded-lg bg-white border border-[#d4c4eb] p-3.5 space-y-2">
+                  <div className="text-[11.5px] font-extrabold text-[#5b21b6] border-b border-[#efe9f7] pb-1.5">
+                    2. Επίδραση Βοηθειών Αλβέρτου (Hint &amp; Σωκρατικός AI)
                   </div>
-                  <p className="text-[#334155]">{qualitativeSummary.albertImpactText}</p>
+                  <div className="space-y-2 text-[#334155]">
+                    {qualitativeSummary.albertImpactParagraphs.map((p, i) => (
+                      <p key={i}>{renderLabeledText(p)}</p>
+                    ))}
+                  </div>
                 </div>
 
-                <div className="rounded-lg bg-white border border-[#e6e0d5] p-3 space-y-1">
-                  <div className="text-[11px] font-extrabold text-[#1b2a4a]">
-                    3. Σύγκριση Ομάδων &amp; Διαχρονική Εξέλιξη
+                <div className="rounded-lg bg-white border border-[#e6e0d5] p-3.5 space-y-2">
+                  <div className="text-[11.5px] font-extrabold text-[#1b2a4a] border-b border-[#f0ece3] pb-1.5">
+                    3. Σύγκριση Ομάδων, Διαχρονική Πορεία &amp; Παρέμβαση
                   </div>
-                  <p className="text-[#334155]">{qualitativeSummary.groupsAndLongitudinalText}</p>
+                  <div className="space-y-2 text-[#334155]">
+                    {qualitativeSummary.groupsAndLongitudinalParagraphs.map((p, i) => (
+                      <p key={i}>{renderLabeledText(p)}</p>
+                    ))}
+                  </div>
                 </div>
 
-                <div className="rounded-lg bg-[#f7f5f0] border border-[#dfd8cb] p-3 space-y-1.5">
-                  <div className="text-[11px] font-extrabold text-[#166534]">
-                    4. Παιδαγωγικές Προτάσεις Βελτίωσης
+                <div className="rounded-lg bg-[#f7f5f0] border border-[#dfd8cb] p-3.5 space-y-2">
+                  <div className="text-[11.5px] font-extrabold text-[#166534] border-b border-[#e2dcd0] pb-1.5">
+                    4. Παιδαγωγικές &amp; Μεθοδολογικές Προτάσεις Βελτίωσης
                   </div>
-                  <ul className="list-disc pl-4 space-y-1 text-[#334155]">
+                  <ul className="list-disc pl-4 space-y-1.5 text-[#334155]">
                     {qualitativeSummary.recommendations.map((rec, i) => (
-                      <li key={i}>{rec}</li>
+                      <li key={i}>{renderLabeledText(rec)}</li>
                     ))}
                   </ul>
                 </div>
