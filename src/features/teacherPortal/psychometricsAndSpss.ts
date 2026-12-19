@@ -573,6 +573,174 @@ export function computeLongitudinalComparison(
   };
 }
 
+export interface QualitativeSummaryResult {
+  worksheetQualityText: string;
+  albertImpactText: string;
+  groupsAndLongitudinalText: string;
+  recommendations: string[];
+  plainTextForCopy: string;
+}
+
+/**
+ * Synthesizes a clear, research-grade Greek qualitative & pedagogical evaluation
+ * (including APA-style statistics) from the computed psychometric report.
+ */
+export function buildQualitativeEvaluationSummary(
+  worksheetTitle: string,
+  report: WorksheetStatisticalReport,
+  longitudinal: LongitudinalPairResult | null
+): QualitativeSummaryResult {
+  const { descPct, cronbachAlpha, itemAnalysis, withinItemComparisons, albertEffectTTest, classGroups, classAnova } = report;
+
+  const alphaLabel =
+    cronbachAlpha === null
+      ? 'μη υπολογίσιμη (μικρό δείγμα)'
+      : cronbachAlpha >= 0.8
+      ? 'υψηλή εσωτερική συνοχή'
+      : cronbachAlpha >= 0.7
+      ? 'ικανοποιητική εσωτερική συνοχή'
+      : cronbachAlpha >= 0.6
+      ? 'αποδεκτή διερευνητική συνοχή'
+      : 'χαμηλή εσωτερική συνοχή';
+
+  const idealItems = itemAnalysis.filter((i) => i.verdict === 'ideal');
+  const easyItems = itemAnalysis.filter((i) => i.verdict === 'easy');
+  const hardItems = itemAnalysis.filter((i) => i.verdict === 'hard');
+  const reviewItems = itemAnalysis.filter((i) => i.verdict === 'review');
+
+  const worksheetQualityText = `Στο φύλλο «${worksheetTitle}» (N = ${descPct.n} μαθητές), η μέση επίδοση διαμορφώθηκε στο M = ${descPct.mean.toFixed(
+    1
+  )}% (SD = ${descPct.sd.toFixed(1)}%, Διάμεσος = ${descPct.median.toFixed(1)}%). ${
+    cronbachAlpha !== null
+      ? `Ο δείκτης αξιοπιστίας Cronbach's α = ${cronbachAlpha.toFixed(3)} υποδηλώνει ${alphaLabel}. `
+      : ''
+  }Από τις ${itemAnalysis.length} ερωτήσεις, ${idealItems.length} βρίσκονται στο ιδανικό εύρος δυσκολίας & διάκρισης${
+    easyItems.length > 0 ? `, ${easyItems.length} κρίθηκαν πολύ εύκολες (${easyItems.map((i) => `Q${i.stepNumber}`).join(', ')})` : ''
+  }${
+    hardItems.length > 0 ? `, ${hardItems.length} ιδιαίτερα δύσκολες (${hardItems.map((i) => `Q${i.stepNumber}`).join(', ')})` : ''
+  }${
+    reviewItems.length > 0 ? `, ενώ ${reviewItems.length} εμφανίζουν χαμηλή διάκριση (${reviewItems.map((i) => `Q${i.stepNumber}`).join(', ')}) και προτείνεται έλεγχος διατύπωσης.` : '.'
+  }`;
+
+  // 2. Albert Scaffolding Impact
+  let albertImpactText = 'Δεν καταγράφηκε χρήση βοήθειας Αλβέρτου σε αυτό το φύλλο εργασίας.';
+  if (withinItemComparisons.length > 0) {
+    const parts = withinItemComparisons.map((w) => {
+      const bits: string[] = [];
+      if (w.noneN > 0) bits.push(`Χωρίς: ${w.nonePct.toFixed(1)}%`);
+      if (w.hintN > 0) {
+        const dH = w.noneN > 0 ? ` (${w.hintPct - w.nonePct >= 0 ? '+' : ''}${(w.hintPct - w.nonePct).toFixed(1)}%)` : '';
+        bits.push(`Hint: ${w.hintPct.toFixed(1)}%${dH}`);
+      }
+      if (w.agentN > 0) {
+        const dA = w.noneN > 0 ? ` (${w.agentPct - w.nonePct >= 0 ? '+' : ''}${(w.agentPct - w.nonePct).toFixed(1)}%)` : '';
+        bits.push(`Αλβέρτος AI: ${w.agentPct.toFixed(1)}%${dA}`);
+      }
+      return `Q${w.stepNumber} [${bits.join(' → ')}]`;
+    });
+
+    const effectMag =
+      albertEffectTTest
+        ? Math.abs(albertEffectTTest.cohensD) >= 0.8
+          ? 'μεγάλο'
+          : Math.abs(albertEffectTTest.cohensD) >= 0.5
+          ? 'μέτριο'
+          : Math.abs(albertEffectTTest.cohensD) >= 0.2
+          ? 'μικρό'
+          : 'αμελητέο'
+        : '';
+
+    const tSentence = albertEffectTTest
+      ? ` Συνολικά, οι απαντήσεις με υποστήριξη Αλβέρτου διέφεραν ${
+          albertEffectTTest.pApprox < 0.05 ? 'στατιστικά σημαντικά' : 'μη στατιστικά σημαντικά'
+        } από τις απαντήσεις χωρίς βοήθεια (Welch's t(${Math.round(
+          albertEffectTTest.df
+        )}) = ${albertEffectTTest.t.toFixed(2)}, p ${
+          albertEffectTTest.pApprox < 0.001 ? '< .001' : `= ${albertEffectTTest.pApprox.toFixed(3)}`
+        }, Cohen's d = ${albertEffectTTest.cohensD.toFixed(2)} — ${effectMag} μέγεθος επίδρασης).`
+      : '';
+
+    albertImpactText = `Στις στοχευμένες ερωτήσεις με καθοδήγηση παρατηρήθηκε καθαρή επίδραση των βοηθειών: ${parts.join('; ')}.${tSentence}`;
+  }
+
+  // 3. Groups (ANOVA) & Longitudinal
+  const groupBits: string[] = [];
+  if (classAnova && classGroups.length >= 2) {
+    const sorted = [...classGroups].sort((a, b) => b.meanPct - a.meanPct);
+    const top = sorted[0];
+    const bottom = sorted[sorted.length - 1];
+    groupBits.push(
+      `Η σύγκριση μεταξύ των ${classGroups.length} ομάδων/τμημάτων έδειξε ${
+        classAnova.pApprox < 0.05 ? 'στατιστικά σημαντική διαφορά' : 'ισοδύναμη επίδοση (χωρίς στατιστικά σημαντική διαφορά)'
+      } (F(${classAnova.dfBetween}, ${classAnova.dfWithin}) = ${classAnova.f.toFixed(2)}, p ${
+        classAnova.pApprox < 0.001 ? '< .001' : `= ${classAnova.pApprox.toFixed(3)}`
+      }, η² = ${classAnova.etaSquared.toFixed(3)}), με υψηλότερο μέσο όρο στην ομάδα ${top.className} (${top.meanPct.toFixed(
+        1
+      )}%) και χαμηλότερο στην ${bottom.className} (${bottom.meanPct.toFixed(1)}%).`
+    );
+  }
+  if (longitudinal) {
+    groupBits.push(
+      `Διαχρονικά (ίδιο δείγμα N = ${longitudinal.matchedN} μαθητών από «${longitudinal.ws1Title}» σε «${longitudinal.ws2Title}»), καταγράφηκε ${
+        longitudinal.deltaMean >= 0 ? 'βελτίωση' : 'μείωση'
+      } κατά ${longitudinal.deltaMean >= 0 ? '+' : ''}${longitudinal.deltaMean.toFixed(
+        1
+      )} ποσοστιαίες μονάδες (Paired t(${longitudinal.matchedN - 1}) = ${longitudinal.pairedT.toFixed(2)}, p ${
+        longitudinal.pApprox < 0.001 ? '< .001' : `= ${longitudinal.pApprox.toFixed(3)}`
+      }, Cohen's dz = ${longitudinal.cohensDz.toFixed(2)}, σταθερότητα κατάταξης r = ${longitudinal.pearsonR.toFixed(2)}).`
+    );
+  }
+  const groupsAndLongitudinalText =
+    groupBits.join(' ') || 'Προσθέστε ≥ 2 τμήματα ή 2ο φύλλο εργασίας στο ίδιο δείγμα για συγκριτική & διαχρονική αποτίμηση.';
+
+  // 4. Concrete Pedagogical Recommendations
+  const recommendations: string[] = [];
+  if (withinItemComparisons.some((w) => w.agentN > 0 && w.agentPct - w.nonePct >= 10)) {
+    recommendations.push(
+      'Ο Σωκρατικός Αλβέρτος AI απέδωσε ουσιαστικό μαθησιακό κέρδος στις απαιτητικές ερωτήσεις — διατήρησέ τον σε ασκήσεις υπολογισμού και ερμηνείας διαγραμμάτων.'
+    );
+  }
+  if (hardItems.length > 0) {
+    recommendations.push(
+      `Ενεργοποίησε Μικρό Hint ή Αλβέρτο AI στις πιο δύσκολες ερωτήσεις χωρίς βοήθεια (${hardItems
+        .map((i) => `Q${i.stepNumber}`)
+        .join(', ')}) για να μειωθεί η αποθάρρυνση.`
+    );
+  }
+  if (reviewItems.length > 0) {
+    recommendations.push(
+      `Έλεγξε τη διατύπωση ή τους παραπλανητές στις ${reviewItems
+        .map((i) => `Q${i.stepNumber}`)
+        .join(', ')} (χαμηλός δείκτης διάκρισης r_pb < 0.15).`
+    );
+  }
+  if (recommendations.length === 0) {
+    recommendations.push(
+      'Η δομή του φύλλου είναι καλά ισορροπημένη — μπορείς να εξάγεις τα αρχεία SPSS (.csv + .sps) για περαιτέρω παραγοντική ανάλυση ή δημοσίευση.'
+    );
+  }
+
+  const plainTextForCopy = [
+    `ΠΟΙΟΤΙΚΗ ΣΥΝΟΨΗ & ΑΠΟΤΙΜΗΣΗ — ${worksheetTitle}`,
+    '',
+    `1. Ποιότητα & Αξιοπιστία Φύλλου:\n${worksheetQualityText}`,
+    '',
+    `2. Επίδραση Βοηθειών Αλβέρτου (Hint & AI):\n${albertImpactText}`,
+    '',
+    `3. Σύγκριση Ομάδων & Διαχρονική Εξέλιξη:\n${groupsAndLongitudinalText}`,
+    '',
+    `4. Παιδαγωγικές Προτάσεις:\n${recommendations.map((r) => `- ${r}`).join('\n')}`,
+  ].join('\n');
+
+  return {
+    worksheetQualityText,
+    albertImpactText,
+    groupsAndLongitudinalText,
+    recommendations,
+    plainTextForCopy,
+  };
+}
+
 /**
  * Builds an SPSS / Jamovi / R ready numeric-coded CSV (1 row per student)
  * plus a companion `.sps` SPSS Syntax script with variable & value labels.

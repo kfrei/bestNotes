@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import {
   BarChart3,
+  Check,
+  Copy,
   Download,
   FileCode2,
   FlaskConical,
@@ -11,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { WorksheetSubmission } from './types';
 import {
+  buildQualitativeEvaluationSummary,
   buildSpssExportFiles,
   computeLongitudinalComparison,
   computeWorksheetStatisticalReport,
@@ -64,6 +67,7 @@ export const StatisticalStudyPanel: React.FC<StatisticalStudyPanelProps> = ({
   }, [activeSubs]);
 
   const [selectedSlug, setSelectedSlug] = useState<string>('');
+  const [copiedSummary, setCopiedSummary] = useState(false);
   const currentGroup =
     worksheetGroups.find((g) => g.slug === selectedSlug) || worksheetGroups[0] || null;
 
@@ -81,6 +85,14 @@ export const StatisticalStudyPanel: React.FC<StatisticalStudyPanelProps> = ({
     );
     return computeLongitudinalComparison(ordered[0].subs, ordered[1].subs);
   }, [worksheetGroups]);
+
+  const qualitativeSummary = useMemo(
+    () =>
+      currentGroup && report
+        ? buildQualitativeEvaluationSummary(currentGroup.title, report, longitudinal)
+        : null,
+    [currentGroup, report, longitudinal]
+  );
 
   const handleExportSpssCsv = () => {
     if (!currentGroup) return;
@@ -625,6 +637,71 @@ export const StatisticalStudyPanel: React.FC<StatisticalStudyPanelProps> = ({
               </table>
             </div>
           </div>
+
+          {/* Qualitative Summary & Pedagogical Evaluation Card (APA-ready + 1-click copy) */}
+          {qualitativeSummary && (
+            <div className="rounded-xl bg-[#fdfbf7] border border-[#cfd8e3] shadow-xs overflow-hidden">
+              <div className="px-4 py-3 bg-[#eef4fa]/85 border-b border-[#cfd8e3] flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-[#234978] shrink-0" />
+                  <div>
+                    <h4 className="text-xs sm:text-sm font-extrabold text-[#1b2a4a]">
+                      Ποιοτική Σύνοψη &amp; Παιδαγωγική Αποτίμηση Φύλλου
+                    </h4>
+                    <p className="text-[10.5px] text-[#4a6278]">
+                      Αυτόματη ερμηνεία των στατιστικών δεικτών (APA-ready) &amp; επίδρασης των βοηθειών του Αλβέρτου
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(qualitativeSummary.plainTextForCopy);
+                    setCopiedSummary(true);
+                    window.setTimeout(() => setCopiedSummary(false), 2000);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1b2a4a] hover:bg-[#234978] text-white text-xs font-bold transition cursor-pointer"
+                >
+                  {copiedSummary ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedSummary ? 'Αντιγράφηκε!' : 'Αντιγραφή Σύνοψης'}</span>
+                </button>
+              </div>
+
+              <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs leading-relaxed text-[#1b2a4a]">
+                <div className="rounded-lg bg-white border border-[#e6e0d5] p-3 space-y-1">
+                  <div className="text-[11px] font-extrabold text-[#234978]">
+                    1. Αποτίμηση Ποιότητας &amp; Αξιοπιστίας Φύλλου
+                  </div>
+                  <p className="text-[#334155]">{qualitativeSummary.worksheetQualityText}</p>
+                </div>
+
+                <div className="rounded-lg bg-white border border-[#d4c4eb] p-3 space-y-1">
+                  <div className="text-[11px] font-extrabold text-[#5b21b6]">
+                    2. Επίδραση Βοηθειών Αλβέρτου (Hint &amp; AI)
+                  </div>
+                  <p className="text-[#334155]">{qualitativeSummary.albertImpactText}</p>
+                </div>
+
+                <div className="rounded-lg bg-white border border-[#e6e0d5] p-3 space-y-1">
+                  <div className="text-[11px] font-extrabold text-[#1b2a4a]">
+                    3. Σύγκριση Ομάδων &amp; Διαχρονική Εξέλιξη
+                  </div>
+                  <p className="text-[#334155]">{qualitativeSummary.groupsAndLongitudinalText}</p>
+                </div>
+
+                <div className="rounded-lg bg-[#f7f5f0] border border-[#dfd8cb] p-3 space-y-1.5">
+                  <div className="text-[11px] font-extrabold text-[#166534]">
+                    4. Παιδαγωγικές Προτάσεις Βελτίωσης
+                  </div>
+                  <ul className="list-disc pl-4 space-y-1 text-[#334155]">
+                    {qualitativeSummary.recommendations.map((rec, i) => (
+                      <li key={i}>{rec}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>
