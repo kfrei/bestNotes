@@ -411,6 +411,23 @@ export function mergeCustomFoldersNewest(
   return result;
 }
 
+export function isVirtualLibraryFolderSentinel(rawPath: string | null | undefined): boolean {
+  const trimmed = (rawPath || '').trim().toLowerCase();
+  if (!trimmed) return false;
+  const firstSeg = trimmed.split('/')[0]?.trim() || '';
+  return (
+    firstSeg === '__live_pdf__' ||
+    firstSeg === '__worksheets__' ||
+    firstSeg === '__root__'
+  );
+}
+
+export function sanitizePersistedFolderPath(rawPath: string | null | undefined): string {
+  const trimmed = (rawPath || '').trim();
+  if (!trimmed || isVirtualLibraryFolderSentinel(trimmed)) return '';
+  return trimmed;
+}
+
 export function repairNotebookPagesAndMetrisiMazas(nb: Notebook): { nb: Notebook; repaired: boolean } {
   if (!nb || !Array.isArray(nb.pages) || nb.pages.length === 0) {
     return { nb, repaired: false };
@@ -518,7 +535,23 @@ export function repairNotebookPagesAndMetrisiMazas(nb: Notebook): { nb: Notebook
       ? Math.round(nb.pages.length * 77100)
       : nb.nativeFileSizeBytes;
 
-  if (nextSourceFormat !== nb.sourceFormat || nextNativeBytes !== nb.nativeFileSizeBytes) {
+  const sanitizedFolder = sanitizePersistedFolderPath(nb.folder);
+  const folderRepaired = (nb.folder || '') !== sanitizedFolder;
+  let nextFolderStyles = nb.folderStyles;
+  if (nb.folderStyles && typeof nb.folderStyles === 'object') {
+    const keys = Object.keys(nb.folderStyles);
+    if (keys.some((k) => isVirtualLibraryFolderSentinel(k))) {
+      nextFolderStyles = Object.fromEntries(
+        Object.entries(nb.folderStyles).filter(([k]) => !isVirtualLibraryFolderSentinel(k))
+      );
+      repaired = true;
+    }
+  }
+  if (
+    folderRepaired ||
+    nextSourceFormat !== nb.sourceFormat ||
+    nextNativeBytes !== nb.nativeFileSizeBytes
+  ) {
     repaired = true;
   }
 
@@ -526,6 +559,8 @@ export function repairNotebookPagesAndMetrisiMazas(nb: Notebook): { nb: Notebook
   return {
     nb: {
       ...nb,
+      folder: sanitizedFolder,
+      ...(nextFolderStyles !== nb.folderStyles ? { folderStyles: nextFolderStyles } : {}),
       sourceFormat: nextSourceFormat,
       nativeFileSizeBytes: nextNativeBytes,
       updatedAt: nb.updatedAt || '2026-11-04T18:00:00.000Z',

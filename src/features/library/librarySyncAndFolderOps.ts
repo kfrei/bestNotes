@@ -11,6 +11,7 @@ import type { SavedLibraryItem } from "../../components/panels/ShapeLibraryPanel
 import { instantiateSavedSnippetAtPoint } from "../snippets/customSnippetsEngine";
 import type { NotePage } from "../../types/note";
 import { getActiveCanvasLocale } from "../../i18n/canvasLocale";
+import { sanitizePersistedFolderPath } from "../../utils/notebookRepairAndFolders";
 
 export interface createCheckFileAndStorageOrOpenModalCtx {
   notebooks: Notebook[];
@@ -1361,7 +1362,9 @@ export function createHandleCreateNewNoteTab(fnCtx: createHandleCreateNewNoteTab
   } = fnCtx;
 
   const handleCreateNewNoteTab = () => {
-    const rawTargetFolder = activeLibraryFolder || activeNotebook?.folder || '';
+    const rawTargetFolder =
+      sanitizePersistedFolderPath(activeLibraryFolder) ||
+      sanitizePersistedFolderPath(activeNotebook?.folder);
     const isTargetShowcase = isShowcaseFolderPath(rawTargetFolder, showcaseFolderNameRef.current);
     const effectiveFolder = !isAdminUserRef.current && isTargetShowcase ? '' : rawTargetFolder;
     const creatingAsShowcase = isAdminUserRef.current && isTargetShowcase;

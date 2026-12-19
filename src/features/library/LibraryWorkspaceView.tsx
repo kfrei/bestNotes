@@ -33,6 +33,10 @@ import { trackFileCreation } from "../admin";
 import { LibraryGridView } from "./components/LibraryGridView";
 import { LibraryListView } from "./components/LibraryListView";
 import { LibraryFileGearDropdown } from "./components/LibraryFileGearDropdown";
+import {
+  isVirtualLibraryFolderSentinel,
+  sanitizePersistedFolderPath,
+} from "../../utils/notebookRepairAndFolders";
 import { LanguageSwitcher } from "../../i18n/LanguageSwitcher";
 import {
   buildCommunityAdminEditNotebookId,
@@ -407,7 +411,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                 leafMeta?: CustomFolderMeta
               ) => {
                 const norm = normalizeFolderPath(rawPath);
-                if (!norm) return;
+                if (!norm || isVirtualLibraryFolderSentinel(norm)) return;
                 const parts = norm.split('/');
                 let acc = '';
                 for (let i = 0; i < parts.length; i++) {
@@ -1942,7 +1946,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
 
                       <button
                         onClick={() => {
-                          const rawTargetFolder = activeLibraryFolder || '';
+                          const rawTargetFolder = sanitizePersistedFolderPath(activeLibraryFolder);
                           const isTargetShowcase = isShowcaseFolderPath(
                             rawTargetFolder,
                             showcaseFolderName
