@@ -4,14 +4,15 @@ import { Loader2, Send, Sparkles, X } from 'lucide-react';
 import type { WorksheetBlockObject } from '../types';
 import {
   ALBERT_AVATAR_URL,
-  ALBERT_MAX_TURNS_PER_QUESTION,
   askAlbertTutorTurn,
   buildAlbertQuestionContext,
   type AlbertChatTurn,
 } from './albertTutorService';
+import { recordStudentAlbertActivity } from '../../teacherPortal/studentSessionStore';
 
 export interface AlbertStudentAssistantProps {
   block: WorksheetBlockObject;
+  stepNumber?: number;
   locale: 'el' | 'en';
   /** Summary of what the student has selected/entered so far (so Albert can diagnose misconceptions) */
   studentSelection?: string;
@@ -25,11 +26,13 @@ export interface AlbertStudentAssistantProps {
  */
 export const AlbertStudentAssistant: React.FC<AlbertStudentAssistantProps> = ({
   block,
+  stepNumber,
   locale,
   studentSelection,
 }) => {
   const isEl = locale === 'el';
   const helpMode = block.helpMode || 'none';
+  const maxTurns = block.albertMaxTurns === 10 ? 10 : 5;
   const [hintOpen, setHintOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [messages, setMessages] = useState<AlbertChatTurn[]>([]);
@@ -48,7 +51,7 @@ export const AlbertStudentAssistant: React.FC<AlbertStudentAssistantProps> = ({
   if (helpMode === 'none') return null;
 
   const studentTurnsUsed = messages.filter((m) => m.role === 'student').length;
-  const turnsLeft = Math.max(0, ALBERT_MAX_TURNS_PER_QUESTION - studentTurnsUsed);
+  const turnsLeft = Math.max(0, maxTurns - studentTurnsUsed);
   const questionSummary = buildAlbertQuestionContext(block, locale, studentSelection).prompt;
 
   const sendMessage = async (rawText: string) => {
@@ -67,8 +70,19 @@ export const AlbertStudentAssistant: React.FC<AlbertStudentAssistantProps> = ({
         studentMessage: text,
         studentSelection,
       });
-      setMessages([...nextHistory, { role: 'albert', text: res.reply }]);
+      const updatedTranscript: AlbertChatTurn[] = [
+        ...nextHistory,
+        { role: 'albert', text: res.reply },
+      ];
+      setMessages(updatedTranscript);
       setLevel(res.level);
+      recordStudentAlbertActivity({
+        blockId: block.id,
+        stepNumber,
+        blockTitle: block.title,
+        blockKind: block.kind,
+        transcript: updatedTranscript,
+      });
     } catch (err: any) {
       setErrorMsg(
         err?.message ||
@@ -94,7 +108,21 @@ export const AlbertStudentAssistant: React.FC<AlbertStudentAssistantProps> = ({
         <div className="flex items-center justify-end">
           <button
             type="button"
-            onClick={() => setHintOpen((v) => !v)}
+            onClick={() => {
+              setHintOpen((v) => {
+                const next = !v;
+                if (next) {
+                  recordStudentAlbertActivity({
+                    blockId: block.id,
+                    stepNumber,
+                    blockTitle: block.title,
+                    blockKind: block.kind,
+                    hintOpened: true,
+                  });
+                }
+                return next;
+              });
+            }}
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition cursor-pointer ${
               hintOpen
                 ? 'bg-[#1b2a4a] border-[#1b2a4a] text-white shadow-xs'
@@ -180,7 +208,7 @@ export const AlbertStudentAssistant: React.FC<AlbertStudentAssistantProps> = ({
           <span>{isEl ? 'Ρώτα τον Αλβέρτο AI' : 'Ask Albert AI'}</span>
           {studentTurnsUsed > 0 && (
             <span className="px-1.5 py-[1px] rounded-[5px] bg-[#e8eef6] text-[#234978] text-[9.5px] font-extrabold">
-              {studentTurnsUsed}/{ALBERT_MAX_TURNS_PER_QUESTION}
+              {studentTurnsUsed}/{maxTurns}
             </span>
           )}
         </button>
@@ -347,8 +375,8 @@ export const AlbertStudentAssistant: React.FC<AlbertStudentAssistantProps> = ({
                   <div className="flex items-center justify-between gap-2 text-[11.5px] text-[#4a6278] px-1">
                     <span>
                       {isEl
-                        ? 'Ολοκλήρωσες τα 5 βήματα καθοδήγησης! Δοκίμασε τώρα την απάντησή σου.'
-                        : 'You completed all 5 guided steps! Try choosing your answer now.'}
+                        ? `Ολοκλήρωσες τα ${maxTurns} βήματα καθοδήγησης! Δοκίμασε τώρα την απάντησή σου.`
+                        : `You completed all ${maxTurns} guided steps! Try choosing your answer now.`}
                     </span>
                     <button
                       type="button"
@@ -390,8 +418,8 @@ export const AlbertStudentAssistant: React.FC<AlbertStudentAssistantProps> = ({
                       </span>
                       <span>
                         {isEl
-                          ? `Απομένουν ${turnsLeft}/${ALBERT_MAX_TURNS_PER_QUESTION} ερωτήσεις`
-                          : `${turnsLeft}/${ALBERT_MAX_TURNS_PER_QUESTION} questions left`}
+                          ? `Απομένουν ${turnsLeft}/${maxTurns} ερωτήσεις`
+                          : `${turnsLeft}/${maxTurns} questions left`}
                       </span>
                     </div>
                   </>

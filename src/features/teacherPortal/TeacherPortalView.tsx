@@ -399,7 +399,12 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
       const byStep = new Map<number, string>();
       Object.values(s.answers).forEach((a) => {
         const tag = a.status === 'correct' ? 'Σωστό' : a.status === 'wrong' ? 'Λάθος' : 'Απαντήθηκε';
-        byStep.set(a.stepNumber, `${tag} (${a.attempts}π) ${a.answerSummary || ''}`.trim());
+        const albertNote = a.albertTurnsCount
+          ? ` [Αλβέρτος: ${a.albertTurnsCount}]`
+          : a.albertHintOpened
+          ? ' [Hint Αλβέρτου]'
+          : '';
+        byStep.set(a.stepNumber, `${tag} (${a.attempts}π)${albertNote} ${a.answerSummary || ''}`.trim());
       });
       return [
         `"${s.studentCode}"`,
@@ -858,25 +863,43 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
                                       <td
                                         key={sn}
                                         className="py-2.5 px-2.5 text-center"
-                                        title={`${rec.blockTitle || `Βήμα ${sn}`}: ${rec.answerSummary || rec.status} (${rec.attempts} προσπάθειες)`}
+                                        title={`${rec.blockTitle || `Βήμα ${sn}`}: ${rec.answerSummary || rec.status} (${rec.attempts} προσπάθειες${
+                                          rec.albertTurnsCount
+                                            ? `, Αλβέρτος: ${rec.albertTurnsCount} ερωταπαντήσεις`
+                                            : rec.albertHintOpened
+                                            ? ', είδε Hint Αλβέρτου'
+                                            : ''
+                                        })`}
                                       >
-                                        <span
-                                          className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] text-[10px] font-black ${
-                                            rec.status === 'correct'
-                                              ? 'bg-emerald-50 text-[#166534] border border-emerald-200'
+                                        <span className="inline-flex items-center gap-1">
+                                          <span
+                                            className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] text-[10px] font-black ${
+                                              rec.status === 'correct'
+                                                ? 'bg-emerald-50 text-[#166534] border border-emerald-200'
+                                                : rec.status === 'wrong'
+                                                  ? 'bg-[#fdf2f2] text-[#881337] border border-[#f5c2c2]'
+                                                  : 'bg-[#eef3f8] text-[#1b2a4a] border border-[#c8d6e5]'
+                                            }`}
+                                          >
+                                            {rec.status === 'correct'
+                                              ? '✓'
                                               : rec.status === 'wrong'
-                                                ? 'bg-[#fdf2f2] text-[#881337] border border-[#f5c2c2]'
-                                                : 'bg-[#eef3f8] text-[#1b2a4a] border border-[#c8d6e5]'
-                                          }`}
-                                        >
-                                          {rec.status === 'correct'
-                                            ? '✓'
-                                            : rec.status === 'wrong'
-                                              ? '✕'
-                                              : '•'}
-                                          {rec.attempts > 1 && (
-                                            <span className="text-[9px] opacity-75">
-                                              ×{rec.attempts}
+                                                ? '✕'
+                                                : '•'}
+                                            {rec.attempts > 1 && (
+                                              <span className="text-[9px] opacity-75">
+                                                ×{rec.attempts}
+                                              </span>
+                                            )}
+                                          </span>
+                                          {(rec.albertTurnsCount || rec.albertHintOpened) && (
+                                            <span className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded-[5px] bg-[#efe9f7] text-[#4b3178] border border-[#d4c4eb] text-[9px] font-extrabold">
+                                              <img
+                                                src="/images/albert-avatar.webp"
+                                                alt="Αλβέρτος"
+                                                className="w-3 h-3 rounded-full object-cover"
+                                              />
+                                              {rec.albertTurnsCount ? rec.albertTurnsCount : 'H'}
                                             </span>
                                           )}
                                         </span>
@@ -1033,36 +1056,86 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
                             {steps.map((st) => (
                               <div
                                 key={st.blockId}
-                                className="p-2.5 rounded-xl bg-white border border-[#e6e0d5] flex items-start justify-between gap-2 text-xs"
+                                className="p-2.5 rounded-xl bg-white border border-[#e6e0d5] flex flex-col gap-2 text-xs"
                               >
-                                <div className="min-w-0">
-                                  <p className="font-extrabold text-[#1b2a4a] truncate">
-                                    Βήμα {st.stepNumber || '•'} · {st.blockTitle || st.blockKind}
-                                  </p>
-                                  {st.answerSummary && (
-                                    <p className="text-[11px] text-[#475569] mt-0.5 break-words">
-                                      Απάντηση: {st.answerSummary}
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <p className="font-extrabold text-[#1b2a4a] truncate">
+                                      Βήμα {st.stepNumber || '•'} · {st.blockTitle || st.blockKind}
                                     </p>
-                                  )}
-                                  <p className="text-[10px] text-[#64748b] mt-0.5">
-                                    {st.attempts} {st.attempts === 1 ? 'προσπάθεια' : 'προσπάθειες'}
-                                  </p>
-                                </div>
-                                <span
-                                  className={`px-2 py-0.5 rounded-[5px] text-[10px] font-black shrink-0 ${
-                                    st.status === 'correct'
-                                      ? 'bg-emerald-50 text-[#166534] border border-emerald-200'
+                                    {st.answerSummary && (
+                                      <p className="text-[11px] text-[#475569] mt-0.5 break-words">
+                                        Απάντηση: {st.answerSummary}
+                                      </p>
+                                    )}
+                                    <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                      <span className="text-[10px] text-[#64748b]">
+                                        {st.attempts} {st.attempts === 1 ? 'προσπάθεια' : 'προσπάθειες'}
+                                      </span>
+                                      {st.albertHintOpened && (
+                                        <span className="inline-flex items-center gap-1 px-1.5 py-[1px] rounded-[5px] bg-[#e8eef6] text-[#234978] border border-[#bfd0e2] text-[9.5px] font-bold">
+                                          <img
+                                            src="/images/albert-avatar.webp"
+                                            alt="Αλβέρτος"
+                                            className="w-3 h-3 rounded-full object-cover"
+                                          />
+                                          Είδε Hint
+                                        </span>
+                                      )}
+                                      {Boolean(st.albertTurnsCount && st.albertTurnsCount > 0) && (
+                                        <span className="inline-flex items-center gap-1 px-1.5 py-[1px] rounded-[5px] bg-[#efe9f7] text-[#4b3178] border border-[#d4c4eb] text-[9.5px] font-bold">
+                                          <img
+                                            src="/images/albert-avatar.webp"
+                                            alt="Αλβέρτος"
+                                            className="w-3 h-3 rounded-full object-cover"
+                                          />
+                                          Αλβέρτος AI ({st.albertTurnsCount}{' '}
+                                          {st.albertTurnsCount === 1 ? 'ερώτηση' : 'ερωταπαντήσεις'})
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <span
+                                    className={`px-2 py-0.5 rounded-[5px] text-[10px] font-black shrink-0 ${
+                                      st.status === 'correct'
+                                        ? 'bg-emerald-50 text-[#166534] border border-emerald-200'
+                                        : st.status === 'wrong'
+                                          ? 'bg-[#fdf2f2] text-[#881337] border border-[#f5c2c2]'
+                                          : 'bg-[#eef3f8] text-[#1b2a4a] border border-[#c8d6e5]'
+                                    }`}
+                                  >
+                                    {st.status === 'correct'
+                                      ? '✓ Σωστό'
                                       : st.status === 'wrong'
-                                        ? 'bg-[#fdf2f2] text-[#881337] border border-[#f5c2c2]'
-                                        : 'bg-[#eef3f8] text-[#1b2a4a] border border-[#c8d6e5]'
-                                  }`}
-                                >
-                                  {st.status === 'correct'
-                                    ? '✓ Σωστό'
-                                    : st.status === 'wrong'
-                                      ? '✕ Λάθος'
-                                      : 'Καταγράφηκε'}
-                                </span>
+                                        ? '✕ Λάθος'
+                                        : 'Καταγράφηκε'}
+                                  </span>
+                                </div>
+
+                                {st.albertTranscript && st.albertTranscript.length > 0 && (
+                                  <details className="rounded-lg bg-[#f7f5f0] border border-[#dfd8cb] px-2.5 py-1.5">
+                                    <summary className="text-[11px] font-bold text-[#234978] cursor-pointer select-none">
+                                      Προβολή διαλόγου με τον Αλβέρτο ({st.albertTurnsCount || Math.ceil(st.albertTranscript.length / 2)})
+                                    </summary>
+                                    <div className="mt-2 space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                                      {st.albertTranscript.map((turn, tIdx) => (
+                                        <div
+                                          key={tIdx}
+                                          className={`text-[11px] leading-snug px-2 py-1.5 rounded-lg ${
+                                            turn.role === 'student'
+                                              ? 'bg-[#1b2a4a] text-white ml-4'
+                                              : 'bg-white border border-[#dfd8cb] text-[#1b2a4a] mr-4'
+                                          }`}
+                                        >
+                                          <span className="font-extrabold mr-1">
+                                            {turn.role === 'student' ? 'Μαθητής:' : 'Αλβέρτος:'}
+                                          </span>
+                                          <span>{turn.text}</span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </details>
+                                )}
                               </div>
                             ))}
                           </div>

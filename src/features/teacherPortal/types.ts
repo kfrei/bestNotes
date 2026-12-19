@@ -34,6 +34,11 @@ export interface StudentWorksheetIdentity {
   classSectionNorm: string;
 }
 
+export interface AlbertRecordedTurn {
+  role: 'student' | 'albert';
+  text: string;
+}
+
 export interface StepAnswerRecord {
   blockId: string;
   stepNumber: number;
@@ -43,6 +48,12 @@ export interface StepAnswerRecord {
   attempts: number;
   answerSummary: string;
   updatedAt: string;
+  /** True when the student opened Albert's guiding hint for this question */
+  albertHintOpened?: boolean;
+  /** Number of student-Albert Q&A turns on this question */
+  albertTurnsCount?: number;
+  /** Full recorded Socratic dialogue between student and Albert */
+  albertTranscript?: AlbertRecordedTurn[];
 }
 
 export interface WorksheetSubmission {

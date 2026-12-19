@@ -280,10 +280,37 @@ export const AlbertTeacherHelpPopover: React.FC<AlbertTeacherHelpPopoverProps> =
             </div>
             <div className="text-[#4a6278]">
               {isEl
-                ? 'Καθοδηγεί τον μαθητή με απλές ερωτήσεις διερεύνησης. Ποτέ δεν δίνει έτοιμη την απάντηση (έως 5 ανταλλαγές/ερώτηση).'
-                : 'Guides the student step-by-step with inquiry questions. Never reveals the answer (up to 5 turns/question).'}
+                ? 'Καθοδηγεί τον μαθητή με απλές ερωτήσεις διερεύνησης. Ποτέ δεν δίνει έτοιμη την απάντηση — ο διάλογος καταγράφεται στα στατιστικά.'
+                : 'Guides the student step-by-step with inquiry questions. Never reveals the answer — dialogue is logged in Teacher stats.'}
             </div>
           </div>
+
+          {/* Max Turns Selector: 5 or 10 Q&A turns */}
+          <div className="flex items-center justify-between gap-2 shrink-0">
+            <span className="text-[10.5px] font-bold text-[#4a6278]">
+              {isEl ? 'Όριο ερωταπαντήσεων:' : 'Max Q&A turns:'}
+            </span>
+            <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-[#ece7dc]/90 border border-[#d6cfc2] text-[10.5px]">
+              {([5, 10] as const).map((n) => {
+                const active = (block.albertMaxTurns === 10 ? 10 : 5) === n;
+                return (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => onUpdateBlock({ ...block, albertMaxTurns: n }, true)}
+                    className={`px-2 py-0.5 rounded-md font-bold transition cursor-pointer ${
+                      active
+                        ? 'bg-[#1b2a4a] text-white shadow-2xs'
+                        : 'text-[#4a6278] hover:text-[#1b2a4a]'
+                    }`}
+                  >
+                    {isEl ? `Έως ${n}` : `Up to ${n}`}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="flex-1 min-h-0 flex flex-col gap-1">
             <span className="text-[10px] font-bold text-[#4a6278] shrink-0">
               {isEl ? 'Προαιρετική οδηγία στον Αλβέρτο (τι να τονίσει):' : 'Optional teacher note for Albert:'}

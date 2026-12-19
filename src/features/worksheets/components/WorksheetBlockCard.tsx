@@ -1932,6 +1932,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
         return (
           <AlbertStudentAssistant
             block={block}
+            stepNumber={autoNumber}
             locale={locale}
             studentSelection={studentSelectionSummary}
           />

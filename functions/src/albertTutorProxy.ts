@@ -375,7 +375,7 @@ export const albertStudentTutor = onCall(
 
       const safeHistory: AlbertChatTurn[] = Array.isArray(data.history)
         ? data.history
-            .slice(-10)
+            .slice(-20)
             .filter((t) => t && (t.role === 'student' || t.role === 'albert') && typeof t.text === 'string')
             .map((t) => ({ role: t.role, text: t.text.slice(0, 500) }))
         : [];

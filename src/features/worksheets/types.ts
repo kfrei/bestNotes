@@ -102,6 +102,8 @@ export interface WorksheetBlockBase {
   helpMode?: WorksheetHelpMode;
   /** Optional teacher-edited / AI-generated hint text shown by Albert in 'hint' mode (and passed as guidance in 'agent' mode). */
   hintText?: string;
+  /** Max student-Albert Q&A turns per question in 'agent' mode (5 or 10; defaults to 5). */
+  albertMaxTurns?: 5 | 10;
   points: number;
   locale: 'el' | 'en';
   /** Future-proof metadata for Community Block Sharing & Subject Library */
