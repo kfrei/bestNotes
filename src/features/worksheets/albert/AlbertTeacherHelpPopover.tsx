@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Loader2, Sparkles, X } from 'lucide-react';
 import type { WorksheetBlockObject, WorksheetHelpMode } from '../types';
 import { ALBERT_AVATAR_URL, generateAlbertHint } from './albertTutorService';
@@ -26,6 +26,24 @@ export const AlbertTeacherHelpPopover: React.FC<AlbertTeacherHelpPopoverProps> =
   const helpMode: WorksheetHelpMode = block.helpMode || 'none';
   const [isGenHint, setIsGenHint] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const onPointerDownOutside = (e: PointerEvent) => {
+      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
+        onClose();
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('pointerdown', onPointerDownOutside, true);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDownOutside, true);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [onClose]);
 
   const setMode = (nextMode: WorksheetHelpMode) => {
     setGenError(null);
@@ -60,10 +78,16 @@ export const AlbertTeacherHelpPopover: React.FC<AlbertTeacherHelpPopoverProps> =
 
   return (
     <div
+      ref={popoverRef}
       data-popover-panel="true"
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
-      className="absolute right-0 top-7 z-[120] w-[310px] rounded-xl ipados-liquid-glass bg-[#fdfbf7]/95 backdrop-blur-2xl border border-white/90 ring-1 ring-[#cfc8ba]/85 shadow-[0_18px_42px_-12px_rgba(27,42,74,0.28),inset_0_1px_0_rgba(255,255,255,0.96)] p-3 text-[#1b2a4a] space-y-2.5"
+      style={{
+        backgroundColor: 'rgba(253, 251, 247, 0.82)',
+        backdropFilter: 'blur(28px) saturate(190%)',
+        WebkitBackdropFilter: 'blur(28px) saturate(190%)',
+      }}
+      className="absolute right-1 top-1 z-[120] w-[312px] rounded-xl border border-white/90 ring-1 ring-[#cfc8ba]/85 shadow-[0_18px_42px_-12px_rgba(27,42,74,0.28),inset_0_1px_0_rgba(255,255,255,0.96)] p-3 text-[#1b2a4a] space-y-2.5"
     >
       {/* Header */}
       <div className="flex items-center justify-between gap-2">

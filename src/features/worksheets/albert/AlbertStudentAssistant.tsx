@@ -119,7 +119,14 @@ export const AlbertStudentAssistant: React.FC<AlbertStudentAssistantProps> = ({
         </div>
 
         {hintOpen && (
-          <div className="rounded-xl ipados-liquid-glass bg-[#fdfbf7]/94 backdrop-blur-md border border-[#b9c9dd] p-2.5 flex items-start gap-2.5 shadow-[0_6px_18px_-8px_rgba(27,42,74,0.16)]">
+          <div
+            style={{
+              backgroundColor: 'rgba(253, 251, 247, 0.86)',
+              backdropFilter: 'blur(24px) saturate(185%)',
+              WebkitBackdropFilter: 'blur(24px) saturate(185%)',
+            }}
+            className="rounded-xl border border-[#b9c9dd] p-2.5 flex items-start gap-2.5 shadow-[0_8px_22px_-8px_rgba(27,42,74,0.18),inset_0_1px_0_rgba(255,255,255,0.95)]"
+          >
             <img
               src={ALBERT_AVATAR_URL}
               alt="Αλβέρτος"
@@ -192,8 +199,13 @@ export const AlbertStudentAssistant: React.FC<AlbertStudentAssistantProps> = ({
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full sm:max-w-md max-h-[84dvh] flex flex-col ipados-liquid-glass bg-[#fdfbf7]/96 backdrop-blur-2xl rounded-t-2xl sm:rounded-2xl border border-white/90 ring-1 ring-[#cfc8ba]/85 shadow-[0_24px_60px_-14px_rgba(27,42,74,0.32),inset_0_1px_0_rgba(255,255,255,0.96)] overflow-hidden text-[#1b2a4a]"
-              style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+              className="w-full sm:max-w-md max-h-[84dvh] flex flex-col rounded-t-2xl sm:rounded-2xl border border-white/90 ring-1 ring-[#cfc8ba]/85 shadow-[0_24px_60px_-14px_rgba(27,42,74,0.32),inset_0_1px_0_rgba(255,255,255,0.96)] overflow-hidden text-[#1b2a4a]"
+              style={{
+                backgroundColor: 'rgba(253, 251, 247, 0.90)',
+                backdropFilter: 'blur(28px) saturate(190%)',
+                WebkitBackdropFilter: 'blur(28px) saturate(190%)',
+                paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+              }}
             >
               {/* Mobile drag-handle indicator */}
               <div className="sm:hidden flex justify-center pt-2 pb-0.5 bg-[#f7f5f0]/85">

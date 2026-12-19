@@ -1808,17 +1808,17 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
                 onClose={() => setShowStylePopover(false)}
               />
             )}
-            {showAlbertPopover && isClosedEndedWorksheetBlock(block) && (
-              <AlbertTeacherHelpPopover
-                block={block}
-                locale={locale}
-                onUpdateBlock={onUpdateBlock}
-                onClose={() => setShowAlbertPopover(false)}
-              />
-            )}
           </div>
         )}
       </div>
+      )}
+      {!isStudentMode && showAlbertPopover && isClosedEndedWorksheetBlock(block) && (
+        <AlbertTeacherHelpPopover
+          block={block}
+          locale={locale}
+          onUpdateBlock={onUpdateBlock}
+          onClose={() => setShowAlbertPopover(false)}
+        />
       )}
 
       {/* Block Body */}
