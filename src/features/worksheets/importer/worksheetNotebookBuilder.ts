@@ -219,6 +219,13 @@ export function buildWorksheetPagesFromDrafts(
   const layerId = 'layer-1';
   const loc = options.locale;
 
+  const applyPedagogicalMeta = (blk: any, item: WorksheetDraftItem) => {
+    if (item.pedagogicalStrategy) blk.pedagogicalStrategy = item.pedagogicalStrategy;
+    if (item.skillTag) blk.skillTag = item.skillTag;
+    if (item.helpMode && item.helpMode !== 'none') blk.helpMode = item.helpMode;
+    if (item.hintText) blk.hintText = item.hintText;
+  };
+
   for (let i = 0; i < activeDrafts.length; i++) {
     const item = activeDrafts[i];
     const isMajorSectionBreak =
@@ -502,6 +509,7 @@ export function buildWorksheetPagesFromDrafts(
       }));
       const safeKeyIdx = Math.max(0, Math.min(blk.options.length - 1, item.correctOptionIdx ?? 0));
       blk.correctOptionId = blk.options[safeKeyIdx].id;
+      applyPedagogicalMeta(blk, item);
       currentPage.worksheetBlocks = [...(currentPage.worksheetBlocks || []), blk];
       draftIdToRealBlockId.set(item.id, blk.id);
       cursorY += h + gapY;
@@ -520,6 +528,7 @@ export function buildWorksheetPagesFromDrafts(
       blk.statement = stmt;
       blk.correctAnswer = item.correctBoolean ?? true;
       blk.allowSelfCheck = options.allowSelfCheck;
+      applyPedagogicalMeta(blk, item);
       currentPage.worksheetBlocks = [...(currentPage.worksheetBlocks || []), blk];
       draftIdToRealBlockId.set(item.id, blk.id);
       cursorY += h + gapY;
@@ -538,6 +547,7 @@ export function buildWorksheetPagesFromDrafts(
       blk.template = tmpl;
       blk.distractors = (item.clozeDistractors || []).filter((w) => w && w.trim()).slice(0, 6);
       blk.allowSelfCheck = options.allowSelfCheck;
+      applyPedagogicalMeta(blk, item);
       currentPage.worksheetBlocks = [...(currentPage.worksheetBlocks || []), blk];
       draftIdToRealBlockId.set(item.id, blk.id);
       cursorY += h + gapY;
@@ -562,6 +572,7 @@ export function buildWorksheetPagesFromDrafts(
       blk.variableAlternatives = (item.hypothesisVariableAlts || []).filter(Boolean).slice(0, 3);
       blk.gradingMode = 'check';
       blk.allowSelfCheck = options.allowSelfCheck;
+      applyPedagogicalMeta(blk, item);
       currentPage.worksheetBlocks = [...(currentPage.worksheetBlocks || []), blk];
       draftIdToRealBlockId.set(item.id, blk.id);
       cursorY += h + gapY;

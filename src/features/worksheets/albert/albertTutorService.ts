@@ -2,6 +2,10 @@ import {
   parseClozeTemplate,
   type WorksheetBlockObject,
 } from '../types';
+import {
+  getPedagogicalStrategySpec,
+  SKILL_TAG_SPECS,
+} from '../pedagogicalStrategies';
 
 export const ALBERT_AVATAR_URL = '/images/albert-avatar.webp';
 export const ALBERT_MAX_TURNS_PER_QUESTION = 5;
@@ -14,6 +18,10 @@ export interface AlbertQuestionContext {
   correctAnswerSummary: string;
   teacherHint?: string;
   studentSelection?: string;
+  /** Pedagogical strategy directive (e.g. 5E Inquiry, POE, CER Deductive, Procedural) */
+  strategyDirective?: string;
+  /** Target cognitive skill label for this question */
+  skillLabel?: string;
   locale: 'el' | 'en';
 }
 
@@ -33,6 +41,17 @@ export function buildAlbertQuestionContext(
 ): AlbertQuestionContext {
   const isEl = locale === 'el';
   const teacherHint = block.hintText?.trim() || undefined;
+  const strategySpec = getPedagogicalStrategySpec(block.pedagogicalStrategy);
+  const strategyDirective = strategySpec
+    ? isEl
+      ? strategySpec.albertDirectiveEl
+      : strategySpec.albertDirectiveEn
+    : undefined;
+  const skillLabel = block.skillTag ? SKILL_TAG_SPECS[block.skillTag]?.labelEl : undefined;
+  const pedMeta = {
+    ...(strategyDirective ? { strategyDirective } : {}),
+    ...(skillLabel ? { skillLabel } : {}),
+  };
 
   if (block.kind === 'multiple-choice') {
     const opts = block.options.map((o) => o.text.trim()).filter(Boolean);
@@ -49,6 +68,7 @@ export function buildAlbertQuestionContext(
         : '(not set)',
       teacherHint,
       studentSelection,
+      ...pedMeta,
       locale,
     };
   }
@@ -68,6 +88,7 @@ export function buildAlbertQuestionContext(
         : 'False',
       teacherHint,
       studentSelection,
+      ...pedMeta,
       locale,
     };
   }
@@ -89,6 +110,7 @@ export function buildAlbertQuestionContext(
       correctAnswerSummary: blanks.join(', '),
       teacherHint,
       studentSelection,
+      ...pedMeta,
       locale,
     };
   }
@@ -120,6 +142,7 @@ export function buildAlbertQuestionContext(
       correctAnswerSummary: block.sentence,
       teacherHint,
       studentSelection,
+      ...pedMeta,
       locale,
     };
   }
@@ -131,6 +154,7 @@ export function buildAlbertQuestionContext(
     correctAnswerSummary: '',
     teacherHint,
     studentSelection,
+    ...pedMeta,
     locale,
   };
 }

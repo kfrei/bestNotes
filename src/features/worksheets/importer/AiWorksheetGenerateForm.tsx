@@ -1,6 +1,12 @@
 import React, { useState } from 'react';
-import { Link2, Sparkles } from 'lucide-react';
+import { Compass, Link2, Sparkles } from 'lucide-react';
 import type { AiWorksheetGenerateRequest } from './aiWorksheetGenerator';
+import {
+  PEDAGOGICAL_STRATEGIES,
+  SKILL_TAG_SPECS,
+  type WorksheetPedagogicalStrategy,
+  type WorksheetSkillTag,
+} from '../pedagogicalStrategies';
 
 interface AiWorksheetGenerateFormProps {
   locale: 'el' | 'en';
@@ -71,6 +77,36 @@ export const AiWorksheetGenerateForm: React.FC<AiWorksheetGenerateFormProps> = (
   const [includeTableGraph, setIncludeTableGraph] = useState(initial?.includeTableGraph ?? true);
   const [includeSimulation, setIncludeSimulation] = useState(initial?.includeSimulation ?? true);
   const [includeOpenQuestion, setIncludeOpenQuestion] = useState(initial?.includeOpenQuestion ?? true);
+  const [pedagogicalStrategy, setPedagogicalStrategy] = useState<WorksheetPedagogicalStrategy>(
+    initial?.pedagogicalStrategy || 'inquiry_5e'
+  );
+  const [targetSkills, setTargetSkills] = useState<WorksheetSkillTag[]>(
+    initial?.targetSkills && initial.targetSkills.length > 0
+      ? initial.targetSkills
+      : ['conceptual', 'experimental', 'deductive']
+  );
+  const [autoConfigureAlbert, setAutoConfigureAlbert] = useState(
+    initial?.autoConfigureAlbert ?? true
+  );
+
+  const activeStrategySpec =
+    PEDAGOGICAL_STRATEGIES.find((s) => s.id === pedagogicalStrategy) || PEDAGOGICAL_STRATEGIES[0];
+
+  const handleSelectStrategy = (id: WorksheetPedagogicalStrategy) => {
+    setPedagogicalStrategy(id);
+    const spec = PEDAGOGICAL_STRATEGIES.find((s) => s.id === id);
+    if (spec) setTargetSkills(spec.defaultSkills);
+  };
+
+  const toggleSkill = (skill: WorksheetSkillTag) => {
+    setTargetSkills((prev) =>
+      prev.includes(skill)
+        ? prev.length > 1
+          ? prev.filter((s) => s !== skill)
+          : prev
+        : [...prev, skill]
+    );
+  };
 
   const canSubmit = topic.trim().length >= 2 || /^https?:\/\//i.test(sourceUrl.trim());
 
@@ -123,6 +159,80 @@ export const AiWorksheetGenerateForm: React.FC<AiWorksheetGenerateFormProps> = (
         </p>
       </div>
 
+      {/* Pedagogical Strategy, Target Skills & Albert AI Alignment */}
+      <div className="rounded-xl bg-[#eef4fa]/70 border border-[#bfd1e6] p-3.5 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-[10px] font-bold tracking-wider text-[#234978] flex items-center gap-1.5">
+            <Compass className="w-3.5 h-3.5" />
+            <span>
+              {isEl
+                ? 'ΠΑΙΔΑΓΩΓΙΚΗ ΣΤΟΧΕΥΣΗ & ΣΤΡΑΤΗΓΙΚΗ ΑΛΒΕΡΤΟΥ AI'
+                : 'PEDAGOGICAL STRATEGY & ALBERT AI ALIGNMENT'}
+            </span>
+          </div>
+          <label className="inline-flex items-center gap-1.5 text-[10.5px] font-bold text-[#1b2a4a] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={autoConfigureAlbert}
+              onChange={(e) => setAutoConfigureAlbert(e.target.checked)}
+              className="w-3.5 h-3.5 accent-[#5b21b6] cursor-pointer"
+            />
+            <span>{isEl ? 'Αυτόματη ρύθμιση Αλβέρτου (Hint / AI)' : 'Auto-configure Albert (Hint / AI)'}</span>
+          </label>
+        </div>
+
+        {/* 5 Instructional Strategies */}
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+          {PEDAGOGICAL_STRATEGIES.map((st) => {
+            const active = st.id === pedagogicalStrategy;
+            return (
+              <button
+                key={st.id}
+                type="button"
+                onClick={() => handleSelectStrategy(st.id)}
+                className={`px-2 py-1.5 rounded-lg text-[11px] font-extrabold border text-left transition cursor-pointer leading-tight ${
+                  active
+                    ? 'bg-[#1b2a4a] text-white border-[#1b2a4a] shadow-xs'
+                    : 'bg-white/90 text-[#1b2a4a] border-[#c8d6e5] hover:border-[#234978]'
+                }`}
+              >
+                {st.shortLabelEl}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-[10.5px] text-[#334155] leading-snug">
+          <strong className="text-[#1b2a4a]">{activeStrategySpec.labelEl}:</strong>{' '}
+          {activeStrategySpec.summaryEl}. Ο Αλβέρτος AI προσαρμόζει αυτόματα τον τρόπο καθοδήγησης σε αυτή τη στρατηγική.
+        </p>
+
+        {/* 5 Target Cognitive Skills */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+          <span className="text-[10px] font-bold text-[#5c768d] mr-1">
+            {isEl ? 'ΔΕΞΙΟΤΗΤΕΣ:' : 'SKILLS:'}
+          </span>
+          {(Object.keys(SKILL_TAG_SPECS) as WorksheetSkillTag[]).map((sk) => {
+            const spec = SKILL_TAG_SPECS[sk];
+            const selected = targetSkills.includes(sk);
+            return (
+              <button
+                key={sk}
+                type="button"
+                onClick={() => toggleSkill(sk)}
+                className={`px-2 py-0.5 rounded-[5px] text-[10.5px] font-bold border transition cursor-pointer ${
+                  selected
+                    ? 'bg-[#234978] text-white border-[#234978]'
+                    : 'bg-white text-[#4a6278] border-[#c8d6e5] hover:border-[#234978]'
+                }`}
+              >
+                {selected ? '✓ ' : '+ '}
+                {spec.labelEl}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       <div className="rounded-xl bg-[#f7f5f0]/80 border border-[#dfd8cb] p-3.5 space-y-2">
         <div className="text-[10px] font-bold tracking-wider text-[#5c768d]">
           {isEl ? 'ΔΟΜΗ ΦΥΛΛΟΥ' : 'WORKSHEET STRUCTURE'}
@@ -161,6 +271,9 @@ export const AiWorksheetGenerateForm: React.FC<AiWorksheetGenerateFormProps> = (
               includeTableGraph,
               includeSimulation,
               includeOpenQuestion,
+              pedagogicalStrategy,
+              targetSkills,
+              autoConfigureAlbert,
               locale,
             })
           }

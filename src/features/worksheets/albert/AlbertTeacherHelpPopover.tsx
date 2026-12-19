@@ -1,6 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { GripHorizontal, Loader2, Sparkles, X } from 'lucide-react';
 import type { WorksheetBlockObject, WorksheetHelpMode } from '../types';
+import {
+  PEDAGOGICAL_STRATEGIES,
+  SKILL_TAG_SPECS,
+  type WorksheetPedagogicalStrategy,
+  type WorksheetSkillTag,
+} from '../pedagogicalStrategies';
 import { ALBERT_AVATAR_URL, generateAlbertHint } from './albertTutorService';
 
 export interface AlbertTeacherHelpPopoverProps {
@@ -283,6 +289,61 @@ export const AlbertTeacherHelpPopover: React.FC<AlbertTeacherHelpPopoverProps> =
                 ? 'Καθοδηγεί τον μαθητή με απλές ερωτήσεις διερεύνησης. Ποτέ δεν δίνει έτοιμη την απάντηση — ο διάλογος καταγράφεται στα στατιστικά.'
                 : 'Guides the student step-by-step with inquiry questions. Never reveals the answer — dialogue is logged in Teacher stats.'}
             </div>
+          </div>
+
+          {/* Pedagogical Strategy & Skill Tag Alignment */}
+          <div className="grid grid-cols-2 gap-1.5 shrink-0">
+            <label className="space-y-0.5">
+              <span className="block text-[9.5px] font-bold text-[#4a6278]">
+                {isEl ? 'Στρατηγική Αλβέρτου:' : 'Albert Strategy:'}
+              </span>
+              <select
+                value={block.pedagogicalStrategy || ''}
+                onChange={(e) =>
+                  onUpdateBlock(
+                    {
+                      ...block,
+                      pedagogicalStrategy:
+                        (e.target.value as WorksheetPedagogicalStrategy) || undefined,
+                    },
+                    true
+                  )
+                }
+                className="w-full px-1.5 py-1 rounded-md bg-white/95 border border-[#cfc8ba] text-[10.5px] font-bold text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
+              >
+                <option value="">{isEl ? 'Γενική Σωκρατική' : 'General Socratic'}</option>
+                {PEDAGOGICAL_STRATEGIES.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.shortLabelEl}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-0.5">
+              <span className="block text-[9.5px] font-bold text-[#4a6278]">
+                {isEl ? 'Δεξιότητα:' : 'Skill Tag:'}
+              </span>
+              <select
+                value={block.skillTag || ''}
+                onChange={(e) =>
+                  onUpdateBlock(
+                    {
+                      ...block,
+                      skillTag: (e.target.value as WorksheetSkillTag) || undefined,
+                    },
+                    true
+                  )
+                }
+                className="w-full px-1.5 py-1 rounded-md bg-white/95 border border-[#cfc8ba] text-[10.5px] font-bold text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
+              >
+                <option value="">{isEl ? '— Χωρίς —' : '— None —'}</option>
+                {(Object.keys(SKILL_TAG_SPECS) as WorksheetSkillTag[]).map((k) => (
+                  <option key={k} value={k}>
+                    {SKILL_TAG_SPECS[k].shortEl}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
 
           {/* Max Turns Selector: 5 or 10 Q&A turns */}

@@ -1,3 +1,8 @@
+import type {
+  WorksheetPedagogicalStrategy,
+  WorksheetSkillTag,
+} from './pedagogicalStrategies';
+
 export type WorksheetBlockKind =
   | 'section-header'
   | 'data-table'
@@ -104,6 +109,10 @@ export interface WorksheetBlockBase {
   hintText?: string;
   /** Max student-Albert Q&A turns per question in 'agent' mode (5 or 10; defaults to 5). */
   albertMaxTurns?: 5 | 10;
+  /** Pedagogical strategy shaping how Albert guides the student on this question */
+  pedagogicalStrategy?: WorksheetPedagogicalStrategy;
+  /** Target cognitive/scientific skill measured by this question (for construct validity & SPSS) */
+  skillTag?: WorksheetSkillTag;
   points: number;
   locale: 'el' | 'en';
   /** Future-proof metadata for Community Block Sharing & Subject Library */

@@ -5,6 +5,12 @@ import {
   readStoredUserByokGeminiKey,
 } from '../../../services/ai/geminiClientProxy';
 import { resolveSmartEmbedUrl } from '../types';
+import {
+  getPedagogicalStrategySpec,
+  SKILL_TAG_SPECS,
+  type WorksheetPedagogicalStrategy,
+  type WorksheetSkillTag,
+} from '../pedagogicalStrategies';
 import { buildPhetSimUrl, findCandidatePhetSims, PHET_SIM_CATALOG, type PhetSimEntry } from './phetSimCatalog';
 import type { RawWorksheetDocument, WorksheetDraftItem } from './types';
 
@@ -32,6 +38,9 @@ export interface AiWorksheetGenerateRequest {
   includeTableGraph: boolean;
   includeSimulation: boolean;
   includeOpenQuestion: boolean;
+  pedagogicalStrategy?: WorksheetPedagogicalStrategy;
+  targetSkills?: WorksheetSkillTag[];
+  autoConfigureAlbert?: boolean;
   locale: 'el' | 'en';
 }
 
@@ -118,11 +127,27 @@ export function buildGeneratePrompt(
     ? `\nSOURCE TEXT FROM THE SCHOOL TEXTBOOK PAGE («${sectionTitle || req.topic}»):\n"""\n${sourceText}\n"""\n`
     : '';
 
+  const strategySpec = getPedagogicalStrategySpec(req.pedagogicalStrategy);
+  const skillsStr =
+    req.targetSkills && req.targetSkills.length > 0
+      ? req.targetSkills.map((s) => `${s} (${SKILL_TAG_SPECS[s]?.labelEl || s})`).join(', ')
+      : 'conceptual, procedural, deductive';
+
+  const pedagogyBlock = `\nPEDAGOGICAL TARGETING (CRITICAL — shape every question around this):
+- ${strategySpec ? strategySpec.generatorDirective : 'INSTRUCTIONAL STRATEGY: Balanced Inquiry & Conceptual Understanding.'}
+- TARGET SKILLS TO DEVELOP: ${skillsStr}.
+- For every closed-ended question (multiple-choice, true-false, cloze-drag, hypothesis-puzzle), set "skillTag" to one of: "conceptual" | "procedural" | "deductive" | "experimental" | "transfer".${
+    req.autoConfigureAlbert !== false
+      ? `
+- ALBERT SCAFFOLDING: Assign "helpMode": "hint" (with a 1-sentence non-spoiling "hintText") on 1–2 medium questions, "helpMode": "agent" (with a brief guiding "hintText" describing what Albert should emphasize) on 1–2 challenging/reasoning/calculation questions, and "helpMode": "none" on easy recall questions.`
+      : ''
+  }\n`;
+
   return `You are an experienced ${lang}-speaking secondary-school STEM teacher. Create a NEW interactive worksheet for students.
 
 CLASS / COURSE: ${req.gradeLabel || '(not specified)'}
 TOPIC / SECTION: ${req.topic || sectionTitle}
-${sourceBlock}
+${sourceBlock}${pedagogyBlock}
 SCOPE RULES (very important):
 1. ${sourceText ? `Use ONLY concepts, definitions, units and examples that belong to the section «${sectionTitle || req.topic}» of the source text. The page may also contain a chapter introduction or other sections — IGNORE concepts that belong to other sections (e.g. if the section is "4.1 Πίεση", do NOT ask about υδροστατική / ατμοσφαιρική πίεση / άνωση which are later sections).` : `Stay strictly at the level and curriculum of "${req.gradeLabel}" for this topic. Do not introduce concepts from later chapters.`}
 2. Use the textbook's own wording for definitions and the exact SI units.
@@ -165,7 +190,10 @@ Return ONLY raw JSON:
       "tableAnswerKey": [["…", "…", "…"]],
       "graphXLabel": "…", "graphYLabel": "…", "graphXColIdx": 1, "graphYColIdx": 2,
       "simId": "phet-…",
-      "simFit": "exact" | "partial"
+      "simFit": "exact" | "partial",
+      "skillTag": "conceptual" | "procedural" | "deductive" | "experimental" | "transfer",
+      "helpMode": "none" | "hint" | "agent",
+      "hintText": "Optional short non-spoiling guiding hint in ${lang}"
     }
   ]
 }`;
@@ -417,6 +445,20 @@ export function postProcessGeneratedItems(
     const rawTitle = String(it?.title || '').trim();
     const title = kind === 'section-header' ? rawTitle : cleanGeneratedTitle(rawTitle);
     const bodyText = String(it?.bodyText || '').trim();
+    const rawSkill = String(it?.skillTag || '').trim() as WorksheetSkillTag;
+    const validSkill: WorksheetSkillTag | undefined =
+      rawSkill in SKILL_TAG_SPECS ? rawSkill : req.targetSkills?.[0];
+    const rawHelp = String(it?.helpMode || '').trim();
+    const validHelpMode =
+      req.autoConfigureAlbert !== false &&
+      (rawHelp === 'hint' || rawHelp === 'agent' || rawHelp === 'none')
+        ? rawHelp
+        : undefined;
+    const hintText =
+      req.autoConfigureAlbert !== false && typeof it?.hintText === 'string' && it.hintText.trim()
+        ? it.hintText.trim().slice(0, 260)
+        : undefined;
+
     const base: WorksheetDraftItem = {
       id: makeDraftId(kind || 'item', idx),
       kind: 'text',
@@ -424,6 +466,10 @@ export function postProcessGeneratedItems(
       included: true,
       title,
       bodyText,
+      ...(req.pedagogicalStrategy ? { pedagogicalStrategy: req.pedagogicalStrategy } : {}),
+      ...(validSkill ? { skillTag: validSkill } : {}),
+      ...(validHelpMode ? { helpMode: validHelpMode } : {}),
+      ...(hintText ? { hintText } : {}),
     };
 
     // De-duplicate near-identical questions

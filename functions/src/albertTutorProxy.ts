@@ -63,6 +63,8 @@ export interface AlbertQuestionContext {
   correctAnswerSummary: string;
   teacherHint?: string;
   studentSelection?: string;
+  strategyDirective?: string;
+  skillLabel?: string;
   locale: 'el' | 'en';
 }
 
@@ -78,9 +80,12 @@ function buildHintSystemPrompt(ctx: AlbertQuestionContext): string {
       ? `\nΕπιλογές:\n${ctx.options.map((o, i) => `${i + 1}. ${o}`).join('\n')}`
       : '';
 
+  const strategyLine = ctx.strategyDirective ? `\n${ctx.strategyDirective}` : '';
+  const skillLine = ctx.skillLabel ? `\nΣτοχευμένη δεξιότητα: ${ctx.skillLabel}` : '';
+
   if (isEl) {
     return `Είσαι ο Αλβέρτος, ένας φιλικός επιστήμονας-καθηγητής Θετικών Επιστημών (Φυσική, Χημεία, Μαθηματικά, Βιολογία) για μαθητές Γυμνασίου/Λυκείου.
-Φτιάξε ΜΙΑ σύντομη, καθοδηγητική υπόδειξη (hint) 1–2 προτάσεων (έως 38 λέξεις) για την παρακάτω ερώτηση.
+Φτιάξε ΜΙΑ σύντομη, καθοδηγητική υπόδειξη (hint) 1–2 προτάσεων (έως 38 λέξεις) για την παρακάτω ερώτηση.${strategyLine}${skillLine}
 
 ΑΥΣΤΗΡΟΙ ΚΑΝΟΝΕΣ:
 1. ΠΟΤΕ μην αποκαλύπτεις τη σωστή απάντηση, το γράμμα της επιλογής, αν είναι Σωστό/Λάθος, ή την ακριβή λέξη του κενού.
@@ -116,12 +121,14 @@ function buildSocraticSystemInstruction(ctx: AlbertQuestionContext, turnNumber: 
   const selLine = ctx.studentSelection
     ? `\nΤρέχουσα επιλογή/δοκιμή μαθητή: ${ctx.studentSelection}`
     : '';
+  const strategyLine = ctx.strategyDirective ? `\n${ctx.strategyDirective}` : '';
+  const skillLine = ctx.skillLabel ? `\n- Στοχευμένη δεξιότητα: ${ctx.skillLabel}` : '';
 
   if (isEl) {
-    return `Είσαι ο Αλβέρτος, ένας ζεστός, έξυπνος AI επιστημονικός βοηθός Θετικών Επιστημών (μοντέλο καθοδηγούμενης διερεύνησης Khanmigo / LearnLM) για μαθητές Γυμνασίου & Λυκείου.
+    return `Είσαι ο Αλβέρτος, ένας ζεστός, έξυπνος AI επιστημονικός βοηθός Θετικών Επιστημών (μοντέλο καθοδηγούμενης διερεύνησης Khanmigo / LearnLM) για μαθητές Γυμνασίου & Λυκείου.${strategyLine}
 
 ΠΛΑΙΣΙΟ ΕΡΩΤΗΣΗΣ:
-- Τύπος: ${ctx.kind}
+- Τύπος: ${ctx.kind}${skillLine}
 - Εκφώνηση: ${ctx.prompt}${optsBlock}
 - Κρυφή σωστή απάντηση (ΜΟΝΟ για να ξέρεις πού καθοδηγείς — ΑΠΑΓΟΡΕΥΕΤΑΙ να την αποκαλύψεις!): ${ctx.correctAnswerSummary}${hintLine}${selLine}
 
@@ -142,10 +149,10 @@ ${
 5. Τελείωνε σχεδόν πάντα με ΜΙΑ απλή, στοχευμένη ερώτηση που βοηθά τον μαθητή να κάνει το επόμενο βήμα.`;
   }
 
-  return `You are Albert, a warm Socratic Guided-Inquiry STEM tutor (Khanmigo / LearnLM pedagogy) for middle & high school students.
+  return `You are Albert, a warm Socratic Guided-Inquiry STEM tutor (Khanmigo / LearnLM pedagogy) for middle & high school students.${strategyLine}
 
 QUESTION CONTEXT:
-- Type: ${ctx.kind}
+- Type: ${ctx.kind}${skillLine}
 - Prompt: ${ctx.prompt}${optsBlock}
 - Hidden correct answer (ONLY for guidance — NEVER reveal it!): ${ctx.correctAnswerSummary}${hintLine}${selLine}
 

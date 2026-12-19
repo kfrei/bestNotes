@@ -1,3 +1,9 @@
+import type {
+  WorksheetPedagogicalStrategy,
+  WorksheetSkillTag,
+} from '../pedagogicalStrategies';
+import type { WorksheetHelpMode } from '../types';
+
 export type RawDocNodeKind = 'heading' | 'paragraph' | 'list-item' | 'table' | 'image' | 'link';
 
 export interface RawDocNode {
@@ -86,6 +92,11 @@ export interface WorksheetDraftItem {
   imageDataUrl?: string;
   imageWidth?: number;
   imageHeight?: number;
+  /** Pedagogical metadata & automatic Albert scaffolding from AI generator */
+  pedagogicalStrategy?: WorksheetPedagogicalStrategy;
+  skillTag?: WorksheetSkillTag;
+  helpMode?: WorksheetHelpMode;
+  hintText?: string;
 }
 
 export interface WorksheetImportOptions {
