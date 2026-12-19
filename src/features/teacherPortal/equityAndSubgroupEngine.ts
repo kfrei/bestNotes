@@ -379,10 +379,16 @@ export function computeEquityAndSubgroupReport(
       )
     : null;
 
-  // Equity Gap Closure calculation (highest vs lowest Pre-test school profile)
+  // Equity Gap Closure calculation (between school profiles when 2+ exist, otherwise home language subgroups)
   let gapClosure: EquityAndSubgroupReport['gapClosure'] = null;
-  if (hasLongitudinal && schoolProfileRows.length >= 2) {
-    const byPre = [...schoolProfileRows].sort((a, b) => a.preMean - b.preMean);
+  const gapSourceRows =
+    schoolProfileRows.length >= 2
+      ? schoolProfileRows
+      : homeLangRows.length >= 2
+      ? homeLangRows
+      : [];
+  if (hasLongitudinal && gapSourceRows.length >= 2) {
+    const byPre = [...gapSourceRows].sort((a, b) => a.preMean - b.preMean);
     const lowest = byPre[0];
     const highest = byPre[byPre.length - 1];
     const preGap = highest.preMean - lowest.preMean;

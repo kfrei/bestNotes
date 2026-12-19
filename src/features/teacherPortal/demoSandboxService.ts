@@ -694,54 +694,29 @@ export async function generateDemo100StudentsSandbox(params: {
     },
   ];
 
-  // Generate 300 students with 2 correlated latent factors + balanced 4-school equity profiles & gender:
+  // Generate 300 students from a realistic Suburban / Middle-Class Greek Junior High School
+  // (50% boys / 50% girls, ~86% Greek / ~14% bilingual home language) with 2 correlated latent factors:
   // factor1 = Conceptual Understanding & Definitions, factor2 = Application & Problem-Solving
-  const demoProfiles: SchoolSocioProfile[] = [
-    'zep_roma',
-    'island_remote',
-    'suburban_middle',
-    'urban_high',
-  ];
-  const profileBaselineShift: Record<SchoolSocioProfile, number> = {
-    zep_roma: -0.46,
-    island_remote: -0.18,
-    rural: -0.12,
-    suburban_middle: 0.12,
-    urban_high: 0.44,
-  };
-  const profileAiEquityLift: Record<SchoolSocioProfile, number> = {
-    zep_roma: 0.52,
-    island_remote: 0.34,
-    rural: 0.25,
-    suburban_middle: 0.12,
-    urban_high: 0.0,
-  };
-
   const studentProfiles = Array.from({ length: 300 }, (_, i) => {
     const idx = i + 1;
     const arm: Arm = i < 100 ? 'none' : i < 200 ? 'hint' : 'agent';
     const cls = armMeta[arm].cls;
     const code = `Μαθητής ${String(idx).padStart(3, '0')}`;
     const codeNorm = `demo_m${String(idx).padStart(3, '0')}`;
-    const schoolProfile = demoProfiles[i % 4];
+    const schoolProfile: SchoolSocioProfile = 'suburban_middle';
     const gender: StudentGender = i % 2 === 0 ? 'boy' : 'girl';
-    const homeLanguage: StudentHomeLanguage =
-      schoolProfile === 'zep_roma' && rng() < 0.72
-        ? 'bilingual_other'
-        : rng() < 0.08
-        ? 'bilingual_other'
-        : 'greek';
-    const baseShift = profileBaselineShift[schoolProfile];
-    const general = baseShift + randNormal(rng) * 0.45;
-    const factor1 = general + randNormal(rng) * 1.1;
-    const factor2 = general + randNormal(rng) * 1.1;
+    const homeLanguage: StudentHomeLanguage = i % 7 === 0 ? 'bilingual_other' : 'greek';
+    const langBaseShift = homeLanguage === 'bilingual_other' ? -0.32 : 0.06;
+    const general = langBaseShift + randNormal(rng) * 0.45;
+    const factor1 = general + randNormal(rng) * 1.12;
+    const factor2 = general + randNormal(rng) * 1.12;
     const studentMeta: StudentDemographicMeta = {
       gender,
       homeLanguage,
       schoolProfile,
       gradeLevel: 'B_GYM',
     };
-    return { idx, arm, cls, code, codeNorm, factor1, factor2, schoolProfile, studentMeta };
+    return { idx, arm, cls, code, codeNorm, factor1, factor2, homeLanguage, studentMeta };
   });
 
   const allDocs: Array<{ id: string; payload: Record<string, unknown> }> = [];
@@ -751,13 +726,16 @@ export async function generateDemo100StudentsSandbox(params: {
     const ws = worksheets[wIdx];
     const waveProgress = wIdx / Math.max(1, worksheets.length - 1); // 0 at Pre-test -> 1 at Post-test
     for (const st of studentProfiles) {
-      const equityBoost =
-        st.arm === 'agent'
-          ? profileAiEquityLift[st.schoolProfile] * waveProgress
-          : st.arm === 'hint'
-          ? profileAiEquityLift[st.schoolProfile] * 0.45 * waveProgress
+      // Bilingual students gain extra scaffolding lift from Socratic Albert AI dialogue
+      const langEquityBoost =
+        st.homeLanguage === 'bilingual_other'
+          ? st.arm === 'agent'
+            ? 0.42 * waveProgress
+            : st.arm === 'hint'
+            ? 0.2 * waveProgress
+            : 0
           : 0;
-      const boost = ws.armWaveBoost[st.arm] + equityBoost;
+      const boost = ws.armWaveBoost[st.arm] + langEquityBoost;
       const f1 = st.factor1 + boost + randNormal(rng) * 0.18;
       const f2 = st.factor2 + boost + randNormal(rng) * 0.18;
       const answers: Record<string, StepAnswerRecord> = {};
