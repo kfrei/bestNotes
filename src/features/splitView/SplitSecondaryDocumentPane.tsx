@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Minus, Plus, X } from 'lucide-react';
 import {
   getPageLogicalHeight,
@@ -8,19 +8,36 @@ import {
 } from '../../types/note';
 import { drawPaperBackground } from '../../canvas-tools/renderer/drawPaperBackground';
 import { renderStrokeOnContext } from '../../canvas-tools/renderer/drawStrokeOnContext';
+import { getActiveCanvasLocale } from '../../i18n/canvasLocale';
+import { WorksheetBlockCard } from '../worksheets/components/WorksheetBlockCard';
+import { computeNotebookWorksheetIndex } from '../worksheets/worksheetIndexUtils';
+
+const EMPTY_TABLES_MAP = {};
+const NOOP = () => {};
 
 interface SplitSecondaryPageCanvasProps {
+  notebook: Notebook;
   page: NotePage;
   pageIndex: number;
   zoom: number;
+  blockAutoNumbers: Map<string, number>;
   onActivateAtPage: (pageIndex: number) => void;
 }
 
 const SplitSecondaryPageCanvas: React.FC<SplitSecondaryPageCanvasProps> = React.memo(
-  ({ page, pageIndex, zoom, onActivateAtPage }) => {
+  ({ notebook, page, pageIndex, zoom, blockAutoNumbers, onActivateAtPage }) => {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
+    const zoomRef = useRef<number>(zoom);
+    zoomRef.current = zoom;
+
     const logicalW = getPageLogicalWidth(page);
     const logicalH = getPageLogicalHeight(page);
+    const locale = getActiveCanvasLocale() === 'el' ? 'el' : 'en';
+
+    const hiddenLayers = useMemo(
+      () => new Set((page.layers || []).filter((l) => l.visible === false).map((l) => l.id)),
+      [page.layers]
+    );
 
     useEffect(() => {
       const canvas = canvasRef.current;
@@ -40,7 +57,10 @@ const SplitSecondaryPageCanvas: React.FC<SplitSecondaryPageCanvasProps> = React.
 
       let cancelled = false;
 
-      const drawAll = (bgImg?: HTMLImageElement | null, loadedImages?: Map<string, HTMLImageElement>) => {
+      const drawAll = (
+        bgImg?: HTMLImageElement | null,
+        loadedImages?: Map<string, HTMLImageElement>
+      ) => {
         if (cancelled) return;
         ctx.save();
         ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
@@ -49,10 +69,6 @@ const SplitSecondaryPageCanvas: React.FC<SplitSecondaryPageCanvasProps> = React.
         if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
           ctx.drawImage(bgImg, 0, 0, logicalW, logicalH);
         }
-
-        const hiddenLayers = new Set(
-          (page.layers || []).filter((l) => l.visible === false).map((l) => l.id)
-        );
 
         // Draw page images
         for (const im of page.images || []) {
@@ -77,26 +93,6 @@ const SplitSecondaryPageCanvas: React.FC<SplitSecondaryPageCanvasProps> = React.
           }
         }
 
-        // Draw texts (lightweight native canvas preview)
-        for (const tb of page.texts || []) {
-          if (tb.layerId && hiddenLayers.has(tb.layerId)) continue;
-          const rawText = (tb.text || tb.latex || '').trim();
-          if (!rawText) continue;
-          ctx.save();
-          const fontSize = Math.max(10, Number(tb.fontSize) || 18);
-          const fontWeight = tb.bold ? '700' : '400';
-          const fontFamily = tb.fontFamily || 'sans-serif';
-          ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
-          ctx.fillStyle = tb.color || '#1e293b';
-          ctx.textBaseline = 'top';
-          const lines = rawText.split('\n');
-          const lineH = fontSize * 1.32;
-          lines.forEach((ln, idx) => {
-            ctx.fillText(ln, tb.x, tb.y + idx * lineH, tb.boxWidth || logicalW - tb.x - 16);
-          });
-          ctx.restore();
-        }
-
         ctx.restore();
       };
 
@@ -118,13 +114,19 @@ const SplitSecondaryPageCanvas: React.FC<SplitSecondaryPageCanvasProps> = React.
         };
         if (bgUrl) {
           const img = new Image();
-          img.onload = () => { loadedBg = img; onOneDone(); };
+          img.onload = () => {
+            loadedBg = img;
+            onOneDone();
+          };
           img.onerror = onOneDone;
           img.src = bgUrl;
         }
         for (const im of pageImgs) {
           const img = new Image();
-          img.onload = () => { loadedMap.set(im.id, img); onOneDone(); };
+          img.onload = () => {
+            loadedMap.set(im.id, img);
+            onOneDone();
+          };
           img.onerror = onOneDone;
           img.src = im.dataUrl;
         }
@@ -133,10 +135,14 @@ const SplitSecondaryPageCanvas: React.FC<SplitSecondaryPageCanvasProps> = React.
       return () => {
         cancelled = true;
       };
-    }, [page, logicalW, logicalH, zoom]);
+    }, [page, logicalW, logicalH, zoom, hiddenLayers]);
 
     const displayW = Math.round(logicalW * zoom);
     const displayH = Math.round(logicalH * zoom);
+    const visibleTexts = (page.texts || []).filter(
+      (tb) => (!tb.layerId || !hiddenLayers.has(tb.layerId)) && (tb.text || tb.latex || '').trim().length > 0
+    );
+    const worksheetBlocks = page.worksheetBlocks || [];
 
     return (
       <div
@@ -149,11 +155,69 @@ const SplitSecondaryPageCanvas: React.FC<SplitSecondaryPageCanvasProps> = React.
           style={{ width: `${displayW}px`, height: `${displayH}px` }}
           className="block"
         />
-        {(page.worksheetBlocks?.length || 0) > 0 && (
-          <div className="absolute top-2 right-2 px-2 py-0.5 rounded-[5px] bg-[#1b2a4a]/80 text-white text-[10px] font-bold pointer-events-none">
-            Φύλλο Εργασίας ({page.worksheetBlocks!.length})
+
+        {/* Scaled Logical-Coordinate DOM Overlay: Real Wrapped Text Boxes + Full Worksheet Blocks */}
+        {(visibleTexts.length > 0 || worksheetBlocks.length > 0) && (
+          <div
+            style={{
+              width: `${logicalW}px`,
+              height: `${logicalH}px`,
+              transform: `scale(${zoom})`,
+              transformOrigin: 'top left',
+            }}
+            className="absolute top-0 left-0 pointer-events-none select-none"
+          >
+            {visibleTexts.map((tb) => {
+              const rawText = (tb.text || tb.latex || '').trim();
+              const fontSize = Math.max(10, Number(tb.fontSize) || 18);
+              const maxAvailW = Math.max(80, logicalW - tb.x - 16);
+              const boxW = tb.boxWidth ? Math.min(tb.boxWidth, maxAvailW) : maxAvailW;
+              return (
+                <div
+                  key={tb.id}
+                  style={{
+                    position: 'absolute',
+                    left: `${tb.x}px`,
+                    top: `${tb.y}px`,
+                    width: `${boxW}px`,
+                    fontSize: `${fontSize}px`,
+                    fontFamily: tb.fontFamily || 'sans-serif',
+                    fontWeight: tb.bold ? 700 : 400,
+                    color: tb.color || '#1e293b',
+                    textAlign: tb.textAlign || 'left',
+                    lineHeight: tb.lineHeight || 1.32,
+                    whiteSpace: 'pre-wrap',
+                    wordBreak: 'break-word',
+                    textShadow: tb.shadow ? '0 1.5px 3px rgba(15,23,42,0.28)' : undefined,
+                  }}
+                >
+                  {rawText}
+                </div>
+              );
+            })}
+
+            {worksheetBlocks.map((block) => (
+              <WorksheetBlockCard
+                key={block.id}
+                block={block}
+                autoNumber={blockAutoNumbers.get(block.id)}
+                allPageBlocks={worksheetBlocks}
+                studentTablesMap={EMPTY_TABLES_MAP}
+                onChangeStudentTableValues={NOOP}
+                pW={logicalW}
+                pH={logicalH}
+                pageIdx={pageIndex}
+                totalPages={notebook.pages.length}
+                locale={locale}
+                isStudentMode={false}
+                zoomRef={zoomRef}
+                onUpdateBlock={NOOP}
+                onDeleteBlock={NOOP}
+              />
+            ))}
           </div>
         )}
+
         <div className="absolute bottom-1.5 right-2 px-1.5 py-0.5 rounded-[5px] bg-slate-900/55 text-white text-[10px] font-bold pointer-events-none">
           {pageIndex + 1}
         </div>
@@ -186,6 +250,20 @@ export const SplitSecondaryDocumentPane: React.FC<SplitSecondaryDocumentPaneProp
   const [paneZoom, setPaneZoom] = useState<number>(0.72);
   const [visiblePageNum, setVisiblePageNum] = useState<number>(1);
 
+  const blockAutoNumbers = useMemo(() => {
+    const map = new Map<string, number>();
+    try {
+      const loc = getActiveCanvasLocale() === 'el' ? 'el' : 'en';
+      const idx = computeNotebookWorksheetIndex(notebook.pages, loc);
+      for (const [bId, num] of Object.entries(idx.numberByBlockId)) {
+        map.set(bId, num);
+      }
+    } catch {
+      // ignore
+    }
+    return map;
+  }, [notebook]);
+
   // Fit width automatically on mount / container resize
   useEffect(() => {
     const el = scrollContainerRef.current;
@@ -217,7 +295,10 @@ export const SplitSecondaryDocumentPane: React.FC<SplitSecondaryDocumentPaneProp
     onScrollChange?.(el.scrollTop);
     const total = Math.max(1, notebook.pages.length);
     const avgPageH = Math.max(200, el.scrollHeight / total);
-    const idx = Math.min(total, Math.max(1, Math.floor((el.scrollTop + avgPageH * 0.35) / avgPageH) + 1));
+    const idx = Math.min(
+      total,
+      Math.max(1, Math.floor((el.scrollTop + avgPageH * 0.35) / avgPageH) + 1)
+    );
     setVisiblePageNum(idx);
   };
 
@@ -280,9 +361,11 @@ export const SplitSecondaryDocumentPane: React.FC<SplitSecondaryDocumentPaneProp
         {notebook.pages.map((page, idx) => (
           <SplitSecondaryPageCanvas
             key={page.id || idx}
+            notebook={notebook}
             page={page}
             pageIndex={idx}
             zoom={paneZoom}
+            blockAutoNumbers={blockAutoNumbers}
             onActivateAtPage={(pIdx) => onActivate(pIdx)}
           />
         ))}
