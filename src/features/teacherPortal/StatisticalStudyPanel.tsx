@@ -141,7 +141,7 @@ export const StatisticalStudyPanel: React.FC<StatisticalStudyPanelProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1b2a4a] hover:bg-[#234978] disabled:opacity-55 text-white text-xs font-bold transition cursor-pointer shadow-xs"
           >
             {isBusyDemo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-            <span>Δημιουργία 100 Demo Μαθητών (2 Φύλλα)</span>
+            <span>Δημιουργία 300 Demo (3 Ομάδες × 2 Φύλλα)</span>
           </button>
           {demoSubmissions.length > 0 && (
             <button
@@ -448,6 +448,64 @@ export const StatisticalStudyPanel: React.FC<StatisticalStudyPanelProps> = ({
               </div>
             </div>
           </div>
+
+          {/* Within-Item RCT Scaffolding Comparison (Same Question: None vs Hint vs Albert AI) */}
+          {report.withinItemComparisons.length > 0 && (
+            <div className="rounded-xl bg-white border border-[#e6e0d5] p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-xs font-extrabold text-[#1b2a4a]">
+                  Σύγκριση Εντός της Ίδιας Ερώτησης (Χωρίς vs Hint vs Αλβέρτος AI)
+                </h4>
+                <span className="text-[10.5px] font-semibold text-[#5c768d]">
+                  Καθαρή πειραματική σύγκριση (ίδια ερώτηση, 3 ισοδύναμες ομάδες)
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {report.withinItemComparisons.map((row) => (
+                  <div
+                    key={row.stepNumber}
+                    className="rounded-xl bg-[#faf8f4] border border-[#e6e0d5] p-3 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold text-[#1b2a4a] truncate">
+                        Q{row.stepNumber} · {row.title}
+                      </span>
+                      {row.agentN > 0 && row.noneN > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-[5px] bg-[#efe9f7] text-[#5b21b6] border border-[#d4c4eb] text-[10px] font-extrabold shrink-0 tabular-nums">
+                          AI {row.agentPct - row.nonePct >= 0 ? '+' : ''}
+                          {(row.agentPct - row.nonePct).toFixed(1)}%
+                        </span>
+                      )}
+                    </div>
+                    {[
+                      { label: 'Χωρίς Βοήθεια', n: row.noneN, pct: row.nonePct, cls: 'bg-[#64748b]' },
+                      { label: 'Αλβέρτος Hint', n: row.hintN, pct: row.hintPct, cls: 'bg-[#0d9488]' },
+                      { label: 'Αλβέρτος AI', n: row.agentN, pct: row.agentPct, cls: 'bg-[#6d28d9]' },
+                    ]
+                      .filter((g) => g.n > 0)
+                      .map((g) => (
+                        <div key={g.label} className="space-y-0.5">
+                          <div className="flex items-center justify-between text-[10.5px]">
+                            <span className="font-bold text-[#334155]">
+                              {g.label} <span className="text-[#64748b] font-normal">(n={g.n})</span>
+                            </span>
+                            <span className="font-extrabold text-[#1b2a4a] tabular-nums">
+                              {g.pct.toFixed(1)}%
+                            </span>
+                          </div>
+                          <div className="h-2.5 rounded bg-[#ece7dc] overflow-hidden">
+                            <div
+                              style={{ width: `${Math.min(100, Math.round(g.pct))}%` }}
+                              className={`h-full rounded ${g.cls}`}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Longitudinal Multi-Worksheet Comparison (when 2+ worksheets share same student cohort) */}
           {longitudinal && (

@@ -91,11 +91,23 @@ export interface LongitudinalPairResult {
   pearsonR: number;
 }
 
+export interface WithinItemScaffoldingRow {
+  stepNumber: number;
+  title: string;
+  noneN: number;
+  nonePct: number;
+  hintN: number;
+  hintPct: number;
+  agentN: number;
+  agentPct: number;
+}
+
 export interface WorksheetStatisticalReport {
   descPct: DescriptiveStats;
   histogramBins: Array<{ label: string; min: number; max: number; count: number }>;
   cronbachAlpha: number | null;
   itemAnalysis: ItemAnalysisRow[];
+  withinItemComparisons: WithinItemScaffoldingRow[];
   classGroups: ClassGroupStats[];
   classAnova: AnovaResult | null;
   scaffoldingGroups: ScaffoldingGroupStats[];
@@ -385,6 +397,34 @@ export function computeWorksheetStatisticalReport(
     };
   });
 
+  // Within-item scaffolding comparison (None vs Hint vs Albert AI inside the exact same question!)
+  const withinItemComparisons: WithinItemScaffoldingRow[] = [];
+  for (const sn of stepNumbers) {
+    const noneArr: number[] = [];
+    const hintArr: number[] = [];
+    const agentArr: number[] = [];
+    for (const s of submissions) {
+      const rec = Object.values(s.answers).find((a) => a.stepNumber === sn);
+      if (!rec) continue;
+      const ok = rec.status === 'correct' ? 100 : 0;
+      if ((rec.albertTurnsCount || 0) > 0) agentArr.push(ok);
+      else if (rec.albertHintOpened) hintArr.push(ok);
+      else noneArr.push(ok);
+    }
+    if (hintArr.length > 0 || agentArr.length > 0) {
+      withinItemComparisons.push({
+        stepNumber: sn,
+        title: stepMeta.get(sn) || `Βήμα ${sn}`,
+        noneN: noneArr.length,
+        nonePct: mean(noneArr),
+        hintN: hintArr.length,
+        hintPct: mean(hintArr),
+        agentN: agentArr.length,
+        agentPct: mean(agentArr),
+      });
+    }
+  }
+
   // Class comparison + One-Way ANOVA
   const byClass = new Map<string, number[]>();
   submissions.forEach((s, idx) => {
@@ -478,6 +518,7 @@ export function computeWorksheetStatisticalReport(
     histogramBins,
     cronbachAlpha,
     itemAnalysis,
+    withinItemComparisons,
     classGroups,
     classAnova,
     scaffoldingGroups,

@@ -290,52 +290,57 @@ function sigmoid(x: number): number {
 }
 
 /**
- * Generates 100 realistic demo students (4 classes: Β1, Β2, Β3, Β4) across 2 worksheets
- * ("Φύλλο Εργασίας AI - Πίεση" + "Νόμος του Hooke & Ελατήριο") inside the isolated
- * `demo_worksheet_submissions` collection (never touches real student `worksheet_submissions`).
+ * Generates 300 realistic demo students in a balanced 3-arm RCT design (100 None / 100 Hint / 100 AI Tutor)
+ * across 2 worksheets ("Φύλλο Εργασίας AI - Πίεση" + "Νόμος του Hooke & Ελατήριο" = 600 submissions)
+ * inside the isolated `demo_worksheet_submissions` collection (never touches real student `worksheet_submissions`).
  */
 export async function generateDemo100StudentsSandbox(params: {
   teacherUid: string;
   teacherNickname: string;
 }): Promise<{ createdCount: number }> {
   const { teacherUid, teacherNickname } = params;
+  // Clear any previous demo sandbox seed first so the 300-student RCT dataset stays clean
+  await clearDemoSandboxSubmissions(teacherUid);
   const rng = mulberry32(20261219);
-  const classes = ['Β1', 'Β2', 'Β3', 'Β4'];
-  // Realistic slight class-level variation so ANOVA & bar charts are meaningful
-  const classShift: Record<string, number> = {
-    Β1: 0.22,
-    Β2: -0.08,
-    Β3: 0.35,
-    Β4: -0.25,
+
+  // Balanced 3-arm experimental groups (100 students each, identical baseline ability distribution)
+  type Arm = 'none' | 'hint' | 'agent';
+  const armMeta: Record<Arm, { cls: string; label: string }> = {
+    none: { cls: 'ΟΜ.Α', label: 'Ομ.Α (Χωρίς)' },
+    hint: { cls: 'ΟΜ.Β', label: 'Ομ.Β (Hint)' },
+    agent: { cls: 'ΟΜ.Γ', label: 'Ομ.Γ (Αλβέρτος AI)' },
   };
 
   const worksheets = [
     {
-      slug: 'demo-pressure-100',
-      title: 'Φύλλο Εργασίας AI - Πίεση [DEMO]',
+      slug: 'demo-pressure-300',
+      title: 'Φύλλο Εργασίας AI - Πίεση [DEMO 300]',
       questions: PRESSURE_QUESTIONS,
+      targetSteps: new Set([3, 7]), // 2 medium-hard questions receiving Hint or AI Tutor
       dialogues: SAMPLE_PRESSURE_DIALOGUES,
       waveBoost: 0,
       dayOffset: 5,
     },
     {
-      slug: 'demo-hooke-100',
-      title: 'Νόμος του Hooke & Ελατήριο [DEMO]',
+      slug: 'demo-hooke-300',
+      title: 'Νόμος του Hooke & Ελατήριο [DEMO 300]',
       questions: HOOKE_QUESTIONS,
+      targetSteps: new Set([2, 6]), // 2 medium-hard questions receiving Hint or AI Tutor
       dialogues: SAMPLE_HOOKE_DIALOGUES,
-      waveBoost: 0.32, // longitudinal learning gain from Worksheet 1 -> Worksheet 2!
+      waveBoost: 0.30, // longitudinal learning gain from Worksheet 1 -> Worksheet 2!
       dayOffset: 1,
     },
   ];
 
-  // Generate stable latent ability for each of the 100 students across both worksheets
-  const studentProfiles = Array.from({ length: 100 }, (_, i) => {
+  // Generate 300 students: 100 Control (none), 100 Hint, 100 Albert AI (same baseline ability N(0, 0.95))
+  const studentProfiles = Array.from({ length: 300 }, (_, i) => {
     const idx = i + 1;
-    const cls = classes[i % classes.length];
+    const arm: Arm = i < 100 ? 'none' : i < 200 ? 'hint' : 'agent';
+    const cls = armMeta[arm].cls;
     const code = `Μαθητής ${String(idx).padStart(3, '0')}`;
     const codeNorm = `demo_m${String(idx).padStart(3, '0')}`;
-    const baseAbility = randNormal(rng) * 0.95 + classShift[cls];
-    return { idx, cls, code, codeNorm, baseAbility };
+    const baseAbility = randNormal(rng) * 0.92;
+    return { idx, arm, cls, code, codeNorm, baseAbility };
   });
 
   const allDocs: Array<{ id: string; payload: Record<string, unknown> }> = [];
@@ -343,7 +348,7 @@ export async function generateDemo100StudentsSandbox(params: {
 
   for (const ws of worksheets) {
     for (const st of studentProfiles) {
-      const ability = st.baseAbility + ws.waveBoost + randNormal(rng) * 0.25;
+      const ability = st.baseAbility + ws.waveBoost + randNormal(rng) * 0.22;
       const answers: Record<string, StepAnswerRecord> = {};
       let correctCount = 0;
 
@@ -352,21 +357,21 @@ export async function generateDemo100StudentsSandbox(params: {
         let albertTurnsCount = 0;
         let albertTranscript: AlbertRecordedTurn[] | undefined;
 
-        // Students with lower/mid ability are more likely to use Albert Hint or AI Tutor
+        const isTargetStep = ws.targetSteps.has(q.stepNumber);
         let helpLift = 0;
-        if (q.helpMode === 'hint') {
-          const pUseHint = sigmoid(-ability * 0.65 + 0.15);
-          if (rng() < pUseHint) {
+        if (isTargetStep && st.arm === 'hint') {
+          // 88% of Hint-arm students open the hint on the 2 medium-hard target items
+          if (rng() < 0.88) {
             albertHintOpened = true;
-            helpLift = 0.72; // realistic positive scaffolding effect of Hint
+            helpLift = 1.05; // clear positive scaffolding lift from Hint
           }
-        } else if (q.helpMode === 'agent') {
-          const pUseAgent = sigmoid(-ability * 0.7 + 0.2);
-          if (rng() < pUseAgent) {
+        } else if (isTargetStep && st.arm === 'agent') {
+          // 90% of AI-arm students engage with Albert AI on the 2 medium-hard target items
+          if (rng() < 0.9) {
             const template = ws.dialogues[Math.floor(rng() * ws.dialogues.length)];
             albertTranscript = template;
             albertTurnsCount = template.filter((t) => t.role === 'student').length;
-            helpLift = 1.05; // stronger Socratic scaffolding lift
+            helpLift = 1.85; // strong Socratic guided-inquiry lift from Albert AI
           }
         }
 
@@ -375,7 +380,11 @@ export async function generateDemo100StudentsSandbox(params: {
         if (isCorrect) correctCount++;
 
         const attempts = isCorrect
-          ? rng() < 0.68
+          ? albertTurnsCount > 0
+            ? rng() < 0.78
+              ? 1
+              : 2
+            : rng() < 0.65
             ? 1
             : rng() < 0.85
             ? 2
@@ -386,7 +395,7 @@ export async function generateDemo100StudentsSandbox(params: {
 
         const wrongChoice = q.wrongSummaries[Math.floor(rng() * q.wrongSummaries.length)] || 'Λάθος';
         const tsIso = new Date(
-          now - ws.dayOffset * 86_400_000 + st.idx * 90_000 + q.stepNumber * 12_000
+          now - ws.dayOffset * 86_400_000 + st.idx * 30_000 + q.stepNumber * 8_000
         ).toISOString();
 
         answers[q.blockId] = {
@@ -405,8 +414,8 @@ export async function generateDemo100StudentsSandbox(params: {
       }
 
       const id = `demo_seed_${teacherUid.slice(0, 10)}_${ws.slug}_${st.codeNorm}`;
-      const createdAt = new Date(now - ws.dayOffset * 86_400_000 + st.idx * 60_000).toISOString();
-      const updatedAt = new Date(now - ws.dayOffset * 86_400_000 + st.idx * 60_000 + 600_000).toISOString();
+      const createdAt = new Date(now - ws.dayOffset * 86_400_000 + st.idx * 20_000).toISOString();
+      const updatedAt = new Date(now - ws.dayOffset * 86_400_000 + st.idx * 20_000 + 600_000).toISOString();
 
       allDocs.push({
         id,
