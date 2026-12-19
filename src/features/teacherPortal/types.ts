@@ -2,6 +2,48 @@
  * ExplainBoards Teacher Portal & Student Worksheet Submissions Types + Normalizers
  */
 
+export type SchoolSocioProfile =
+  | 'urban_high'
+  | 'suburban_middle'
+  | 'island_remote'
+  | 'rural'
+  | 'zep_roma';
+
+export type StudentGender = 'boy' | 'girl' | 'unspecified';
+export type StudentHomeLanguage = 'greek' | 'bilingual_other' | 'unspecified';
+export type ClassInterventionArm = 'mixed' | 'control' | 'hint' | 'agent';
+
+export const SCHOOL_PROFILE_LABELS: Record<SchoolSocioProfile, string> = {
+  urban_high: 'Αστικό · Βόρεια Προάστια / Υψηλό SES',
+  suburban_middle: 'Ημιαστικό / Μεσοαστικό',
+  island_remote: 'Νησιωτικό / Παραμεθόριο (π.χ. Κυκλάδες)',
+  rural: 'Αγροτικό / Ορεινό',
+  zep_roma: 'ΖΕΠ / Διαπολιτισμικό (π.χ. Ρομά)',
+};
+
+export interface ClassEquityProfile {
+  gradeLevel?: 'A_GYM' | 'B_GYM' | 'G_GYM' | 'LYKEIO' | 'OTHER';
+  /** Optional override when a specific class differs from the school's default profile */
+  schoolProfileOverride?: SchoolSocioProfile | '';
+  interventionArm?: ClassInterventionArm;
+  zepOrVulnerable?: boolean;
+  notes?: string;
+}
+
+export interface TeacherResearchProfile {
+  schoolProfile: SchoolSocioProfile | '';
+  askStudentGenderOnce: boolean;
+  askStudentHomeLangOnce: boolean;
+  classProfiles: Record<string, ClassEquityProfile>;
+}
+
+export interface StudentDemographicMeta {
+  gender?: StudentGender;
+  homeLanguage?: StudentHomeLanguage;
+  schoolProfile?: SchoolSocioProfile;
+  gradeLevel?: string;
+}
+
 export interface TeacherProfile {
   uid: string;
   displayName: string;
@@ -10,6 +52,7 @@ export interface TeacherProfile {
   nickname: string;
   nicknameLower: string;
   classes: string[];
+  researchProfile?: TeacherResearchProfile;
   updatedAt: string;
 }
 
@@ -21,6 +64,7 @@ export interface ResolvedTeacherPublicInfo {
   school: string;
   specialty: string;
   classes: string[];
+  researchProfile?: TeacherResearchProfile;
 }
 
 export interface StudentWorksheetIdentity {
@@ -32,6 +76,7 @@ export interface StudentWorksheetIdentity {
   studentCodeNorm: string;
   classSection: string;
   classSectionNorm: string;
+  studentProfile?: StudentDemographicMeta;
 }
 
 export interface AlbertRecordedTurn {
@@ -72,6 +117,7 @@ export interface WorksheetSubmission {
   totalGradable: number;
   submitted: boolean;
   submittedAt?: string;
+  studentProfile?: StudentDemographicMeta;
   createdAt: string;
   updatedAt: string;
 }

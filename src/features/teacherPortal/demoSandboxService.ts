@@ -9,7 +9,11 @@ import {
 import { db } from '../../firebase';
 import type {
   AlbertRecordedTurn,
+  SchoolSocioProfile,
   StepAnswerRecord,
+  StudentDemographicMeta,
+  StudentGender,
+  StudentHomeLanguage,
   WorksheetSubmission,
 } from './types';
 
@@ -690,26 +694,70 @@ export async function generateDemo100StudentsSandbox(params: {
     },
   ];
 
-  // Generate 300 students with 2 correlated latent factors:
+  // Generate 300 students with 2 correlated latent factors + balanced 4-school equity profiles & gender:
   // factor1 = Conceptual Understanding & Definitions, factor2 = Application & Problem-Solving
+  const demoProfiles: SchoolSocioProfile[] = [
+    'zep_roma',
+    'island_remote',
+    'suburban_middle',
+    'urban_high',
+  ];
+  const profileBaselineShift: Record<SchoolSocioProfile, number> = {
+    zep_roma: -0.46,
+    island_remote: -0.18,
+    rural: -0.12,
+    suburban_middle: 0.12,
+    urban_high: 0.44,
+  };
+  const profileAiEquityLift: Record<SchoolSocioProfile, number> = {
+    zep_roma: 0.52,
+    island_remote: 0.34,
+    rural: 0.25,
+    suburban_middle: 0.12,
+    urban_high: 0.0,
+  };
+
   const studentProfiles = Array.from({ length: 300 }, (_, i) => {
     const idx = i + 1;
     const arm: Arm = i < 100 ? 'none' : i < 200 ? 'hint' : 'agent';
     const cls = armMeta[arm].cls;
     const code = `Μαθητής ${String(idx).padStart(3, '0')}`;
     const codeNorm = `demo_m${String(idx).padStart(3, '0')}`;
-    const general = randNormal(rng) * 0.45;
-    const factor1 = general + randNormal(rng) * 1.15;
-    const factor2 = general + randNormal(rng) * 1.15;
-    return { idx, arm, cls, code, codeNorm, factor1, factor2 };
+    const schoolProfile = demoProfiles[i % 4];
+    const gender: StudentGender = i % 2 === 0 ? 'boy' : 'girl';
+    const homeLanguage: StudentHomeLanguage =
+      schoolProfile === 'zep_roma' && rng() < 0.72
+        ? 'bilingual_other'
+        : rng() < 0.08
+        ? 'bilingual_other'
+        : 'greek';
+    const baseShift = profileBaselineShift[schoolProfile];
+    const general = baseShift + randNormal(rng) * 0.45;
+    const factor1 = general + randNormal(rng) * 1.1;
+    const factor2 = general + randNormal(rng) * 1.1;
+    const studentMeta: StudentDemographicMeta = {
+      gender,
+      homeLanguage,
+      schoolProfile,
+      gradeLevel: 'B_GYM',
+    };
+    return { idx, arm, cls, code, codeNorm, factor1, factor2, schoolProfile, studentMeta };
   });
 
   const allDocs: Array<{ id: string; payload: Record<string, unknown> }> = [];
   const now = Date.now();
 
-  for (const ws of worksheets) {
+  for (let wIdx = 0; wIdx < worksheets.length; wIdx++) {
+    const ws = worksheets[wIdx];
+    const waveProgress = wIdx / Math.max(1, worksheets.length - 1); // 0 at Pre-test -> 1 at Post-test
     for (const st of studentProfiles) {
-      const boost = ws.armWaveBoost[st.arm];
+      const equityBoost =
+        st.arm === 'agent'
+          ? profileAiEquityLift[st.schoolProfile] * waveProgress
+          : st.arm === 'hint'
+          ? profileAiEquityLift[st.schoolProfile] * 0.45 * waveProgress
+          : 0;
+      const boost = ws.armWaveBoost[st.arm] + equityBoost;
       const f1 = st.factor1 + boost + randNormal(rng) * 0.18;
       const f2 = st.factor2 + boost + randNormal(rng) * 0.18;
       const answers: Record<string, StepAnswerRecord> = {};
@@ -797,6 +845,7 @@ export async function generateDemo100StudentsSandbox(params: {
           totalGradable: ws.questions.length,
           submitted: true,
           submittedAt: updatedAt,
+          studentProfileJson: JSON.stringify(st.studentMeta),
           createdAt,
           updatedAt,
         },
@@ -836,6 +885,14 @@ export async function listDemoSandboxSubmissions(
         answers = {};
       }
     }
+    let studentProfile: StudentDemographicMeta | undefined;
+    if (typeof data.studentProfileJson === 'string') {
+      try {
+        studentProfile = JSON.parse(data.studentProfileJson) as StudentDemographicMeta;
+      } catch {
+        studentProfile = undefined;
+      }
+    }
     out.push({
       id: String(data.id || d.id),
       teacherUid: String(data.teacherUid || ''),
@@ -852,6 +909,7 @@ export async function listDemoSandboxSubmissions(
       totalGradable: Number(data.totalGradable || 0),
       submitted: Boolean(data.submitted),
       submittedAt: typeof data.submittedAt === 'string' ? data.submittedAt : undefined,
+      ...(studentProfile ? { studentProfile } : {}),
       createdAt: String(data.createdAt || ''),
       updatedAt: String(data.updatedAt || ''),
     });

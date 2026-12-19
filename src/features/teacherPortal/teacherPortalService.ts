@@ -10,10 +10,38 @@ import {
   normalizeTeacherNickname,
   type ResolvedTeacherPublicInfo,
   type StepAnswerRecord,
+  type StudentDemographicMeta,
   type StudentWorksheetIdentity,
   type TeacherProfile,
+  type TeacherResearchProfile,
   type WorksheetSubmission,
 } from './types';
+
+function parseResearchProfile(raw: unknown): TeacherResearchProfile | undefined {
+  if (typeof raw !== 'string' || !raw.trim()) return undefined;
+  try {
+    const p = JSON.parse(raw) as Partial<TeacherResearchProfile>;
+    return {
+      schoolProfile: (p.schoolProfile as TeacherResearchProfile['schoolProfile']) || '',
+      askStudentGenderOnce: Boolean(p.askStudentGenderOnce),
+      askStudentHomeLangOnce: Boolean(p.askStudentHomeLangOnce),
+      classProfiles: p.classProfiles && typeof p.classProfiles === 'object' ? p.classProfiles : {},
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+function parseStudentProfile(raw: unknown): StudentDemographicMeta | undefined {
+  if (typeof raw !== 'string' || !raw.trim()) return undefined;
+  try {
+    const p = JSON.parse(raw) as StudentDemographicMeta;
+    if (!p || typeof p !== 'object') return undefined;
+    return p;
+  } catch {
+    return undefined;
+  }
+}
 
 export async function fetchTeacherProfile(uid: string): Promise<TeacherProfile | null> {
   if (!uid) return null;
@@ -21,7 +49,7 @@ export async function fetchTeacherProfile(uid: string): Promise<TeacherProfile |
     const { db, doc, getDoc } = await loadFirebase();
     const snap = await getDoc(doc(db, 'teacher_profiles', uid));
     if (!snap.exists()) return null;
-    const d = snap.data() as Partial<TeacherProfile>;
+    const d = snap.data() as Partial<TeacherProfile> & { researchProfileJson?: string };
     return {
       uid: d.uid || uid,
       displayName: d.displayName || '',
@@ -30,6 +58,7 @@ export async function fetchTeacherProfile(uid: string): Promise<TeacherProfile |
       nickname: d.nickname || '',
       nicknameLower: d.nicknameLower || normalizeTeacherNickname(d.nickname || ''),
       classes: Array.isArray(d.classes) ? d.classes.map(String) : [],
+      researchProfile: parseResearchProfile(d.researchProfileJson),
       updatedAt: d.updatedAt || '',
     };
   } catch (err) {
@@ -82,6 +111,7 @@ export async function saveTeacherProfileWithUniqueNickname(
     specialty: string;
     nickname: string;
     classes: string[];
+    researchProfile?: TeacherResearchProfile;
   },
   previousNicknameLower?: string
 ): Promise<TeacherProfile> {
@@ -114,6 +144,7 @@ export async function saveTeacherProfileWithUniqueNickname(
     nickname: cleanNickname,
     nicknameLower,
     classes: cleanClasses,
+    ...(input.researchProfile ? { researchProfile: input.researchProfile } : {}),
     updatedAt: nowIso,
   };
 
@@ -137,8 +168,21 @@ export async function saveTeacherProfileWithUniqueNickname(
     }
   }
 
-  // 3. Save `teacher_profiles/{uid}`
-  await setDoc(doc(db, 'teacher_profiles', uid), profile, { merge: true });
+  // 3. Save `teacher_profiles/{uid}` (serialize researchProfile to JSON string for strict Firestore schema)
+  const firestoreDoc: Record<string, unknown> = {
+    uid: profile.uid,
+    displayName: profile.displayName,
+    school: profile.school,
+    specialty: profile.specialty,
+    nickname: profile.nickname,
+    nicknameLower: profile.nicknameLower,
+    classes: profile.classes,
+    updatedAt: profile.updatedAt,
+    ...(input.researchProfile
+      ? { researchProfileJson: JSON.stringify(input.researchProfile).slice(0, 15500) }
+      : {}),
+  };
+  await setDoc(doc(db, 'teacher_profiles', uid), firestoreDoc, { merge: true });
   return profile;
 }
 
@@ -167,6 +211,7 @@ export async function resolveTeacherByNickname(
       school: profile?.school || nickData.school || '',
       specialty: profile?.specialty || nickData.specialty || '',
       classes: profile?.classes || [],
+      researchProfile: profile?.researchProfile,
     };
   } catch (err) {
     console.warn('[TeacherPortal] resolveTeacherByNickname error:', err);
@@ -230,6 +275,9 @@ export async function upsertStudentWorksheetSubmission(params: {
     totalGradable: Math.max(0, totalGradable),
     submitted: Boolean(submitted),
     ...(submitted ? { submittedAt: nowIso } : {}),
+    ...(identity.studentProfile
+      ? { studentProfileJson: JSON.stringify(identity.studentProfile).slice(0, 950) }
+      : {}),
     createdAt: existingCreatedAt,
     updatedAt: nowIso,
   };
@@ -293,6 +341,7 @@ export async function fetchTeacherSubmissions(teacherUid: string): Promise<Works
         totalGradable: Number(raw.totalGradable) || 0,
         submitted: Boolean(raw.submitted),
         submittedAt: raw.submittedAt,
+        studentProfile: parseStudentProfile(raw.studentProfileJson),
         createdAt: raw.createdAt || raw.updatedAt || '',
         updatedAt: raw.updatedAt || '',
       });

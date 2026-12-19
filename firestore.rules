@@ -202,6 +202,7 @@ rules_version = '2';
 //   - nickname: string (required, 2..40 chars) - teacher public nickname handle
 //   - nicknameLower: string (required, 2..40 chars) - normalized lowercase nickname
 //   - classes: list (optional, size <= 40) - teacher's available class sections
+//   - researchProfileJson: string (optional, 0..16000 chars) - serialized school socioeconomic/geographic context & per-class equity profile JSON
 //   - updatedAt: string (required, 1..100 chars) - ISO timestamp of last profile update
 //
 // Collection: teacher_nicknames
@@ -233,6 +234,7 @@ rules_version = '2';
 //   - totalGradable: int (required, 0..500) - total gradable steps in worksheet
 //   - submitted: bool (required) - whether student finalized submission
 //   - submittedAt: string (optional, 0..100 chars) - ISO timestamp when submitted
+//   - studentProfileJson: string (optional, 0..1000 chars) - serialized anonymous student gender, home language, and inherited school/class context JSON
 //   - updatedAt: string (required, 1..100 chars) - ISO timestamp of last progress update
 //   - createdAt: string (required, 1..100 chars, immutable) - ISO timestamp of initial creation
 //
@@ -766,6 +768,7 @@ service cloud.firestore {
           'nickname',
           'nicknameLower',
           'classes',
+          'researchProfileJson',
           'updatedAt'
         ]) &&
         hasRequiredFields([
@@ -785,6 +788,7 @@ service cloud.firestore {
         validStringLength('nickname', 2, 40) &&
         validStringLength('nicknameLower', 2, 40) &&
         isValidOptionalList('classes', 40) &&
+        isValidOptionalString('researchProfileJson', 0, 16000) &&
         validStringLength('updatedAt', 1, 100);
     }
 
@@ -832,6 +836,7 @@ service cloud.firestore {
           'totalGradable',
           'submitted',
           'submittedAt',
+          'studentProfileJson',
           'updatedAt',
           'createdAt'
         ]) &&
@@ -869,6 +874,7 @@ service cloud.firestore {
         isValidIntRange('totalGradable', 0, 500) &&
         data.submitted is bool &&
         isValidOptionalString('submittedAt', 0, 100) &&
+        isValidOptionalString('studentProfileJson', 0, 1000) &&
         validStringLength('updatedAt', 1, 100) &&
         validStringLength('createdAt', 1, 100);
     }

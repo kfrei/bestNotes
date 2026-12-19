@@ -36,6 +36,15 @@ import {
   listDemoSandboxSubmissions,
 } from './demoSandboxService';
 import { StatisticalStudyPanel } from './StatisticalStudyPanel';
+import { ResearchProfileCard } from './ResearchProfileCard';
+import type { TeacherResearchProfile } from './types';
+
+const DEFAULT_RESEARCH_PROFILE: TeacherResearchProfile = {
+  schoolProfile: '',
+  askStudentGenderOnce: true,
+  askStudentHomeLangOnce: false,
+  classProfiles: {},
+};
 import {
   normalizeClassSection,
   normalizeTeacherNickname,
@@ -78,6 +87,8 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
   const [specialtyDraft, setSpecialtyDraft] = useState('');
   const [nicknameDraft, setNicknameDraft] = useState('');
   const [classesDraftText, setClassesDraftText] = useState('');
+  const [researchProfileDraft, setResearchProfileDraft] =
+    useState<TeacherResearchProfile>(DEFAULT_RESEARCH_PROFILE);
   const [nickCheckState, setNickCheckState] = useState<{
     status: 'idle' | 'checking' | 'available' | 'taken';
     message?: string;
@@ -110,6 +121,7 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
         setSpecialtyDraft(prof.specialty || '');
         setNicknameDraft(prof.nickname || '');
         setClassesDraftText((prof.classes || []).join(', '));
+        setResearchProfileDraft(prof.researchProfile || DEFAULT_RESEARCH_PROFILE);
       } else {
         const parts = (currentUser.displayName || '').trim().split(/\s+/).filter(Boolean);
         setFirstNameDraft(parts[0] || '');
@@ -358,6 +370,7 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
           specialty: specialtyDraft,
           nickname: nicknameDraft,
           classes: parsedClasses,
+          researchProfile: researchProfileDraft,
         },
         profile?.nicknameLower
       );
@@ -725,6 +738,7 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
             isBusyDemo={isBusyDemo}
             onGenerateDemo100={() => void handleGenerateDemo100()}
             onClearDemo={() => void handleClearDemoSandbox()}
+            teacherResearchProfile={profile?.researchProfile}
           />
         )}
 
@@ -1419,6 +1433,19 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
                 <strong>a1</strong>, <strong>A1</strong> αναγνωρίζονται όλα ως <strong>Α1</strong>.
               </p>
             </div>
+
+            <ResearchProfileCard
+              classes={Array.from(
+                new Set(
+                  classesDraftText
+                    .split(/[,;\n]+/)
+                    .map((c) => normalizeClassSection(c))
+                    .filter(Boolean)
+                )
+              )}
+              value={researchProfileDraft}
+              onChange={setResearchProfileDraft}
+            />
 
             <div className="pt-2 flex justify-end">
               <button

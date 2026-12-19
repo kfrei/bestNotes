@@ -11,7 +11,7 @@ import {
   Trash2,
   TrendingUp,
 } from 'lucide-react';
-import type { WorksheetSubmission } from './types';
+import type { TeacherResearchProfile, WorksheetSubmission } from './types';
 import {
   buildQualitativeEvaluationSummary,
   buildSpssExportFiles,
@@ -20,6 +20,8 @@ import {
 } from './psychometricsAndSpss';
 import { computeLongitudinalCohortStudy } from './longitudinalStudyEngine';
 import { LongitudinalTrajectoryCard } from './LongitudinalTrajectoryCard';
+import { computeEquityAndSubgroupReport } from './equityAndSubgroupEngine';
+import { EquityModerationCard } from './EquityModerationCard';
 
 export interface StatisticalStudyPanelProps {
   realSubmissions: WorksheetSubmission[];
@@ -29,6 +31,7 @@ export interface StatisticalStudyPanelProps {
   isBusyDemo: boolean;
   onGenerateDemo100: () => void;
   onClearDemo: () => void;
+  teacherResearchProfile?: TeacherResearchProfile;
 }
 
 function formatP(p: number): string {
@@ -67,6 +70,7 @@ export const StatisticalStudyPanel: React.FC<StatisticalStudyPanelProps> = ({
   isBusyDemo,
   onGenerateDemo100,
   onClearDemo,
+  teacherResearchProfile,
 }) => {
   const activeSubs = dataSource === 'demo' ? demoSubmissions : realSubmissions;
 
@@ -107,6 +111,12 @@ export const StatisticalStudyPanel: React.FC<StatisticalStudyPanelProps> = ({
   const longitudinalStudy = useMemo(
     () => computeLongitudinalCohortStudy(worksheetGroups),
     [worksheetGroups]
+  );
+
+  // Equity & Subgroup Moderation Analysis (Gender, School/Class Socio-Geographic Profile, Home Language)
+  const equityReport = useMemo(
+    () => computeEquityAndSubgroupReport(worksheetGroups, teacherResearchProfile),
+    [worksheetGroups, teacherResearchProfile]
   );
 
   // Pairwise Pre-test vs Post-test comparison for Qualitative Summary card
@@ -985,6 +995,9 @@ export const StatisticalStudyPanel: React.FC<StatisticalStudyPanelProps> = ({
               <strong className="text-[#1b2a4a]">Παραγοντική Ανάλυση (EFA):</strong> Απαιτούνται τουλάχιστον 20 υποβολές και 4 ερωτήσεις με μη μηδενική διακύμανση.
             </div>
           )}
+
+          {/* Equity & Subgroup Moderation Analysis (Gender, School/Class Profile, Gap Closure) */}
+          {equityReport && <EquityModerationCard report={equityReport} />}
 
           {/* Qualitative Summary & Pedagogical Evaluation Card (APA-ready + 1-click copy) */}
           {qualitativeSummary && (

@@ -13,6 +13,9 @@ import {
   normalizeClassSection,
   normalizeStudentCode,
   type ResolvedTeacherPublicInfo,
+  type StudentDemographicMeta,
+  type StudentGender,
+  type StudentHomeLanguage,
 } from './types';
 
 export interface StudentWorksheetGateModalProps {
@@ -32,6 +35,10 @@ export const StudentWorksheetGateModal: React.FC<StudentWorksheetGateModalProps>
   const [teacherNick, setTeacherNick] = useState(saved.teacherNickname || '');
   const [studentCode, setStudentCode] = useState(saved.studentCode || '');
   const [classSection, setClassSection] = useState(saved.classSection || '');
+  const [studentGender, setStudentGender] = useState<StudentGender>(saved.gender || 'unspecified');
+  const [studentHomeLang, setStudentHomeLang] = useState<StudentHomeLanguage>(
+    saved.homeLanguage || 'unspecified'
+  );
   const [resolvedTeacher, setResolvedTeacher] = useState<ResolvedTeacherPublicInfo | null>(null);
   const [lookupStatus, setLookupStatus] = useState<'idle' | 'loading' | 'found' | 'not-found'>('idle');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -51,6 +58,7 @@ export const StudentWorksheetGateModal: React.FC<StudentWorksheetGateModalProps>
         school: prof.school,
         specialty: prof.specialty,
         classes: prof.classes,
+        researchProfile: prof.researchProfile,
       });
       setLookupStatus('found');
     });
@@ -116,6 +124,23 @@ export const StudentWorksheetGateModal: React.FC<StudentWorksheetGateModalProps>
       return;
     }
     const normClass = normalizeClassSection(classSection);
+    const rp = teacher.researchProfile;
+    const clsProf = normClass && rp?.classProfiles ? rp.classProfiles[normClass] : undefined;
+    const inheritedSchoolProfile =
+      (clsProf?.schoolProfileOverride || rp?.schoolProfile || '') || undefined;
+    const studentProfile: StudentDemographicMeta | undefined =
+      inheritedSchoolProfile ||
+      clsProf?.gradeLevel ||
+      studentGender !== 'unspecified' ||
+      studentHomeLang !== 'unspecified'
+        ? {
+            ...(studentGender !== 'unspecified' ? { gender: studentGender } : {}),
+            ...(studentHomeLang !== 'unspecified' ? { homeLanguage: studentHomeLang } : {}),
+            ...(inheritedSchoolProfile ? { schoolProfile: inheritedSchoolProfile } : {}),
+            ...(clsProf?.gradeLevel ? { gradeLevel: clsProf.gradeLevel } : {}),
+          }
+        : undefined;
+
     setActiveStudentIdentity({
       mode: 'student',
       teacherUid: teacher.teacherUid,
@@ -125,6 +150,7 @@ export const StudentWorksheetGateModal: React.FC<StudentWorksheetGateModalProps>
       studentCodeNorm: studentNorm,
       classSection: normClass || classSection.trim(),
       classSectionNorm: normClass,
+      ...(studentProfile ? { studentProfile } : {}),
     });
     onDone();
   };
@@ -284,6 +310,72 @@ export const StudentWorksheetGateModal: React.FC<StudentWorksheetGateModalProps>
                 />
               </div>
             </div>
+
+            {/* Optional 1-time Anonymous Student Demographic Fields (only when enabled in Teacher Research Profile) */}
+            {(resolvedTeacher?.researchProfile?.askStudentGenderOnce ||
+              resolvedTeacher?.researchProfile?.askStudentHomeLangOnce) && (
+              <div className="rounded-lg bg-[#eef4fa]/70 border border-[#c8d6e5] p-2.5 space-y-2">
+                <div className="text-[10.5px] font-bold text-[#234978]">
+                  Ανώνυμα στοιχεία έρευνας (συμπληρώνονται μόνο την 1η φορά)
+                </div>
+                {resolvedTeacher?.researchProfile?.askStudentGenderOnce && (
+                  <div className="space-y-1">
+                    <div className="text-[11px] font-bold text-[#1b2a4a]">Φύλο (προαιρετικό)</div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(
+                        [
+                          { v: 'boy', l: 'Αγόρι' },
+                          { v: 'girl', l: 'Κορίτσι' },
+                          { v: 'unspecified', l: 'Δεν δηλώνω' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.v}
+                          type="button"
+                          onClick={() => setStudentGender(opt.v)}
+                          className={`py-1.5 px-2 rounded-md text-[11px] font-bold border transition cursor-pointer ${
+                            studentGender === opt.v
+                              ? 'bg-[#1b2a4a] text-white border-[#1b2a4a]'
+                              : 'bg-white text-[#4a6278] border-[#c8d6e5] hover:border-[#234978]'
+                          }`}
+                        >
+                          {opt.l}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {resolvedTeacher?.researchProfile?.askStudentHomeLangOnce && (
+                  <div className="space-y-1">
+                    <div className="text-[11px] font-bold text-[#1b2a4a]">
+                      Κύρια γλώσσα στο σπίτι (προαιρετικό)
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(
+                        [
+                          { v: 'greek', l: 'Ελληνικά' },
+                          { v: 'bilingual_other', l: 'Διγλωσσία / Άλλη' },
+                          { v: 'unspecified', l: 'Δεν δηλώνω' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.v}
+                          type="button"
+                          onClick={() => setStudentHomeLang(opt.v)}
+                          className={`py-1.5 px-1.5 rounded-md text-[10.5px] font-bold border transition cursor-pointer ${
+                            studentHomeLang === opt.v
+                              ? 'bg-[#1b2a4a] text-white border-[#1b2a4a]'
+                              : 'bg-white text-[#4a6278] border-[#c8d6e5] hover:border-[#234978]'
+                          }`}
+                        >
+                          {opt.l}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {errorMsg && (
               <div className="p-2.5 rounded-lg bg-[#fdf2f2] border border-[#f5c2c2] text-[11px] font-bold text-[#881337]">

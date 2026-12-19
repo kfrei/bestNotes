@@ -14,6 +14,8 @@ export interface SavedStudentPrefs {
   teacherNickname: string;
   studentCode: string;
   classSection: string;
+  gender?: 'boy' | 'girl' | 'unspecified';
+  homeLanguage?: 'greek' | 'bilingual_other' | 'unspecified';
 }
 
 export interface ActiveStudentWorksheetSession {
@@ -65,6 +67,16 @@ export function readSavedStudentPrefs(): SavedStudentPrefs {
       teacherNickname: typeof parsed?.teacherNickname === 'string' ? parsed.teacherNickname : '',
       studentCode: typeof parsed?.studentCode === 'string' ? parsed.studentCode : '',
       classSection: typeof parsed?.classSection === 'string' ? parsed.classSection : '',
+      gender:
+        parsed?.gender === 'boy' || parsed?.gender === 'girl' || parsed?.gender === 'unspecified'
+          ? parsed.gender
+          : undefined,
+      homeLanguage:
+        parsed?.homeLanguage === 'greek' ||
+        parsed?.homeLanguage === 'bilingual_other' ||
+        parsed?.homeLanguage === 'unspecified'
+          ? parsed.homeLanguage
+          : undefined,
     };
   } catch {
     return { teacherNickname: '', studentCode: '', classSection: '' };
@@ -107,6 +119,8 @@ export function setActiveStudentIdentity(identity: StudentWorksheetIdentity | nu
       teacherNickname: identity.teacherNickname,
       studentCode: identity.studentCode,
       classSection: identity.classSection,
+      gender: identity.studentProfile?.gender,
+      homeLanguage: identity.studentProfile?.homeLanguage,
     });
   }
   notify();
