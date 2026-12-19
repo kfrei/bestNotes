@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import type { User } from 'firebase/auth';
 import type { CustomFolderMeta, Notebook } from '../../types/note';
+import { isShowcaseNotebook } from '../../services/storage';
 import { ADMIN_EMAIL } from '../admin/services/userStatsService';
 import {
   fetchAdminWorkspaceReadOnly,
@@ -159,12 +160,20 @@ export function useAdminViewerController(params: UseAdminViewerControllerParams)
       isLivePdfModeRef.current = false;
       setIsLivePdfMode(false);
 
-      notebooksRef.current = adminNotebooks;
+      // Keep the public Showcase (`Ιδέες`) notebooks visible alongside Admin's workspace
+      const currentShowcase = notebooksRef.current.filter((n) => isShowcaseNotebook(n));
+      const adminIds = new Set(adminNotebooks.map((n) => n.id));
+      const combinedAdminNotebooks = [
+        ...adminNotebooks,
+        ...currentShowcase.filter((n) => !adminIds.has(n.id)),
+      ];
+
+      notebooksRef.current = combinedAdminNotebooks;
       customFoldersRef.current = adminFolders;
-      setNotebooks(adminNotebooks);
+      setNotebooks(combinedAdminNotebooks);
       setCustomFolders(adminFolders);
       setOpenNotebookIds([]);
-      setActiveNotebookId(adminNotebooks[0]?.id || '');
+      setActiveNotebookId(combinedAdminNotebooks[0]?.id || '');
       setActivePageIndex(0);
       setActiveLibraryFolder(null);
       setViewMode('library');
