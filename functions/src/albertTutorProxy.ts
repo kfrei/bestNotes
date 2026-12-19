@@ -165,63 +165,135 @@ STRICT GUARDRAILS:
 4. End with ONE simple guiding question.`;
 }
 
+// Skip keys that recently returned 402/403 (depleted prepaid / invalid) so we never waste latency
+const badKeyUntil = new Map<string, number>();
+
+async function callSingleModel(
+  model: string,
+  keys: string[],
+  contents: Array<{ role: string; parts: Array<{ text: string }> }>,
+  systemInstruction: string | undefined,
+  parentSignal: AbortSignal
+): Promise<{ text: string; model: string } | null> {
+  const generationConfig: Record<string, unknown> = {
+    temperature: 0.45,
+    maxOutputTokens: 320,
+  };
+  // Disable heavy thinking for short 2-3 sentence hints / Socratic replies so latency stays ~2-4s
+  if (model.startsWith('gemini-4')) {
+    generationConfig.thinkingConfig = { thinkingLevel: 'minimal' };
+  } else if (!model.includes('lite')) {
+    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  }
+
+  const body: Record<string, unknown> = { contents, generationConfig };
+  if (systemInstruction) {
+    body.systemInstruction = { parts: [{ text: systemInstruction }] };
+  }
+
+  const now = Date.now();
+  const activeKeys = keys.filter((k) => (badKeyUntil.get(k) || 0) <= now);
+  const keysToTry = activeKeys.length > 0 ? activeKeys : keys;
+
+  for (const key of keysToTry) {
+    if (parentSignal.aborted) return null;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 9_000);
+    const onParentAbort = () => ctrl.abort();
+    parentSignal.addEventListener('abort', onParentAbort, { once: true });
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+          model
+        )}:generateContent?key=${encodeURIComponent(key)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          signal: ctrl.signal,
+        }
+      );
+      if (res.status === 402 || res.status === 403) {
+        badKeyUntil.set(key, Date.now() + 15 * 60 * 1000);
+        continue;
+      }
+      if (!res.ok) continue;
+      const data: any = await res.json();
+      const text = (data?.candidates?.[0]?.content?.parts || [])
+        .filter((p: any) => typeof p?.text === 'string' && !p.thought)
+        .map((p: any) => p.text)
+        .join('')
+        .trim();
+      if (text) return { text, model };
+    } catch {
+      // timeout or aborted
+    } finally {
+      clearTimeout(timer);
+      parentSignal.removeEventListener('abort', onParentAbort);
+    }
+  }
+  return null;
+}
+
+/**
+ * Fast hedged Gemini cascade: launches next model after 2.5s if the current one hasn't answered yet
+ * (up to 3 in-flight). First valid response wins and immediately aborts remaining in-flight fetches.
+ */
 async function callGeminiCascade(
   keys: string[],
   contents: Array<{ role: string; parts: Array<{ text: string }> }>,
   systemInstruction?: string
 ): Promise<{ text: string; model: string }> {
-  let lastErr = 'No Gemini models responded.';
+  const masterCtrl = new AbortController();
+  const HEDGE_DELAY_MS = 2_500;
+  const MAX_PARALLEL = 3;
 
-  for (const model of ALBERT_MODEL_CHAIN) {
-    const generationConfig: Record<string, unknown> = {
-      temperature: 0.45,
-      maxOutputTokens: 320,
+  return new Promise<{ text: string; model: string }>((resolve, reject) => {
+    let nextIdx = 0;
+    let inFlight = 0;
+    let settled = false;
+    let hedgeTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const finishErr = () => {
+      if (settled) return;
+      settled = true;
+      if (hedgeTimer) clearTimeout(hedgeTimer);
+      masterCtrl.abort();
+      reject(new Error('All Gemini models timed out or failed.'));
     };
-    if (model.startsWith('gemini-4')) {
-      generationConfig.thinkingConfig = { thinkingLevel: 'low' };
-    } else if (!model.includes('lite')) {
-      generationConfig.thinkingConfig = { thinkingBudget: 256 };
-    }
 
-    const body: Record<string, unknown> = { contents, generationConfig };
-    if (systemInstruction) {
-      body.systemInstruction = { parts: [{ text: systemInstruction }] };
-    }
-
-    for (const key of keys) {
-      try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-            model
-          )}:generateContent?key=${encodeURIComponent(key)}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
-            signal: AbortSignal.timeout(16_000),
-          }
-        );
-        if (!res.ok) {
-          lastErr = `${model}:${res.status}`;
-          continue;
-        }
-        const data: any = await res.json();
-        const text = (data?.candidates?.[0]?.content?.parts || [])
-          .filter((p: any) => typeof p?.text === 'string' && !p.thought)
-          .map((p: any) => p.text)
-          .join('')
-          .trim();
-        if (text) {
-          return { text, model };
-        }
-        lastErr = `${model}:empty`;
-      } catch (err: any) {
-        lastErr = `${model}:${err?.name || 'err'}`;
+    const launchNext = () => {
+      if (settled) return;
+      if (nextIdx >= ALBERT_MODEL_CHAIN.length) {
+        if (inFlight === 0) finishErr();
+        return;
       }
-    }
-  }
+      const model = ALBERT_MODEL_CHAIN[nextIdx++];
+      inFlight++;
 
-  throw new Error(lastErr);
+      void callSingleModel(model, keys, contents, systemInstruction, masterCtrl.signal).then(
+        (res) => {
+          inFlight--;
+          if (settled) return;
+          if (res) {
+            settled = true;
+            if (hedgeTimer) clearTimeout(hedgeTimer);
+            masterCtrl.abort();
+            resolve(res);
+            return;
+          }
+          launchNext();
+        }
+      );
+
+      if (hedgeTimer) clearTimeout(hedgeTimer);
+      hedgeTimer = setTimeout(() => {
+        if (!settled && inFlight < MAX_PARALLEL) launchNext();
+      }, HEDGE_DELAY_MS);
+    };
+
+    launchNext();
+  });
 }
 
 export const albertStudentTutor = onCall(
