@@ -1,0 +1,219 @@
+import React, { useState } from 'react';
+import { Loader2, Sparkles, X } from 'lucide-react';
+import type { WorksheetBlockObject, WorksheetHelpMode } from '../types';
+import { ALBERT_AVATAR_URL, generateAlbertHint } from './albertTutorService';
+
+export interface AlbertTeacherHelpPopoverProps {
+  block: WorksheetBlockObject;
+  locale: 'el' | 'en';
+  onUpdateBlock: (next: WorksheetBlockObject, recordUndo: boolean) => void;
+  onClose: () => void;
+}
+
+/**
+ * Two-Tier Warm Liquid Glass Popover for Teachers to configure Albert's help level per closed-ended question:
+ * - 'none': No help button shown to the student (default — quiz/exam mode)
+ * - 'hint': Static guiding hint shown by Albert (can be auto-generated with AI & edited by the teacher; 0 student AI cost)
+ * - 'agent': Open 3-level Socratic AI Science Tutor (guided inquiry, never reveals the answer)
+ */
+export const AlbertTeacherHelpPopover: React.FC<AlbertTeacherHelpPopoverProps> = ({
+  block,
+  locale,
+  onUpdateBlock,
+  onClose,
+}) => {
+  const isEl = locale === 'el';
+  const helpMode: WorksheetHelpMode = block.helpMode || 'none';
+  const [isGenHint, setIsGenHint] = useState(false);
+  const [genError, setGenError] = useState<string | null>(null);
+
+  const setMode = (nextMode: WorksheetHelpMode) => {
+    setGenError(null);
+    onUpdateBlock({ ...block, helpMode: nextMode }, true);
+  };
+
+  const handleGenerateHint = async () => {
+    if (isGenHint) return;
+    setIsGenHint(true);
+    setGenError(null);
+    try {
+      const hint = await generateAlbertHint(block, locale);
+      onUpdateBlock(
+        {
+          ...block,
+          helpMode: helpMode === 'none' ? 'hint' : helpMode,
+          hintText: hint,
+        },
+        true
+      );
+    } catch (err: any) {
+      setGenError(
+        err?.message ||
+          (isEl
+            ? 'Αδυναμία δημιουργίας υπόδειξης αυτή τη στιγμή.'
+            : 'Could not generate hint right now.')
+      );
+    } finally {
+      setIsGenHint(false);
+    }
+  };
+
+  return (
+    <div
+      data-popover-panel="true"
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+      className="absolute right-0 top-7 z-[120] w-[310px] rounded-xl ipados-liquid-glass bg-[#fdfbf7]/95 backdrop-blur-2xl border border-white/90 ring-1 ring-[#cfc8ba]/85 shadow-[0_18px_42px_-12px_rgba(27,42,74,0.28),inset_0_1px_0_rgba(255,255,255,0.96)] p-3 text-[#1b2a4a] space-y-2.5"
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <img
+            src={ALBERT_AVATAR_URL}
+            alt="Αλβέρτος"
+            className="w-8 h-8 rounded-full object-cover border-2 border-[#234978]/25 shrink-0"
+          />
+          <div className="min-w-0">
+            <div className="text-[11.5px] font-extrabold text-[#1b2a4a] leading-tight truncate">
+              {isEl ? 'Βοήθεια Αλβέρτου (Μαθητής)' : 'Albert Help (Student)'}
+            </div>
+            <div className="text-[10px] text-[#5c768d] leading-tight truncate">
+              {isEl ? 'Επίπεδο καθοδήγησης για αυτή την ερώτηση' : 'Guidance level for this question'}
+            </div>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="p-1 rounded-md text-[#5c768d] hover:text-[#1b2a4a] hover:bg-white/80 cursor-pointer shrink-0"
+          title={isEl ? 'Κλείσιμο' : 'Close'}
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      {/* 3-Mode Segmented Control */}
+      <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[#ece7dc]/85 border border-[#d6cfc2] text-[10.5px]">
+        <button
+          type="button"
+          onClick={() => setMode('none')}
+          className={`py-1 px-1.5 rounded-md font-bold transition cursor-pointer ${
+            helpMode === 'none'
+              ? 'bg-[#1b2a4a] text-white shadow-2xs'
+              : 'text-[#4a6278] hover:text-[#1b2a4a]'
+          }`}
+        >
+          {isEl ? 'Χωρίς' : 'None'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode('hint')}
+          className={`py-1 px-1.5 rounded-md font-bold transition cursor-pointer ${
+            helpMode === 'hint'
+              ? 'bg-[#1b2a4a] text-white shadow-2xs'
+              : 'text-[#4a6278] hover:text-[#1b2a4a]'
+          }`}
+        >
+          {isEl ? 'Μικρό Hint' : 'Short Hint'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode('agent')}
+          className={`py-1 px-1.5 rounded-md font-bold transition cursor-pointer ${
+            helpMode === 'agent'
+              ? 'bg-[#1b2a4a] text-white shadow-2xs'
+              : 'text-[#4a6278] hover:text-[#1b2a4a]'
+          }`}
+        >
+          {isEl ? 'Ανοιχτός AI' : 'Open AI'}
+        </button>
+      </div>
+
+      {/* Mode Details */}
+      {helpMode === 'none' && (
+        <div className="rounded-lg bg-[#f3f0e8]/85 border border-[#dfd8cb] p-2 text-[10.5px] text-[#5c768d] leading-snug">
+          {isEl
+            ? 'Δεν εμφανίζεται κουμπί βοήθειας στον μαθητή (ιδανικό για αξιολόγηση / διαγώνισμα).'
+            : 'No help button is shown to the student (ideal for quizzes / assessments).'}
+        </div>
+      )}
+
+      {helpMode === 'hint' && (
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10.5px] font-bold text-[#4a6278]">
+              {isEl ? 'Υπόδειξη Αλβέρτου (χωρίς λύση)' : 'Albert Hint (no spoilers)'}
+            </span>
+            <button
+              type="button"
+              disabled={isGenHint}
+              onClick={handleGenerateHint}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] bg-[#234978] hover:bg-[#1b2a4a] disabled:opacity-60 text-white text-[10.5px] font-bold transition cursor-pointer"
+            >
+              {isGenHint ? (
+                <Loader2 className="w-3 h-3 animate-spin" />
+              ) : (
+                <Sparkles className="w-3 h-3" />
+              )}
+              <span>{isGenHint ? (isEl ? 'Γράφει…' : 'Writing…') : isEl ? 'AI Hint' : 'AI Hint'}</span>
+            </button>
+          </div>
+          <textarea
+            rows={3}
+            value={block.hintText || ''}
+            onChange={(e) => onUpdateBlock({ ...block, hintText: e.target.value }, false)}
+            placeholder={
+              isEl
+                ? 'Γράψε μια σύντομη υπόδειξη ή πάτα «AI Hint» για αυτόματη δημιουργία...'
+                : 'Write a short guiding hint or click "AI Hint" to generate one...'
+            }
+            className="w-full rounded-lg bg-white/95 border border-[#cfc8ba] focus:border-[#234978] p-2 text-[11.5px] text-[#1b2a4a] leading-snug focus:outline-none resize-none"
+          />
+          <div className="text-[9.5px] text-[#5c768d]">
+            {isEl
+              ? 'Αποθηκεύεται στο φύλλο — 0 AI tokens όταν το ανοίγουν οι μαθητές.'
+              : 'Saved inside the worksheet — zero AI tokens when students view it.'}
+          </div>
+        </div>
+      )}
+
+      {helpMode === 'agent' && (
+        <div className="space-y-2">
+          <div className="rounded-lg bg-[#eef4fa]/90 border border-[#bfd1e6] p-2 text-[10.5px] text-[#1b2a4a] space-y-1 leading-snug">
+            <div className="font-extrabold flex items-center gap-1">
+              <Sparkles className="w-3 h-3 text-[#234978]" />
+              <span>{isEl ? 'Σωκρατικός Βοηθός Αλβέρτος (3 επίπεδα)' : 'Socratic Tutor Albert (3 levels)'}</span>
+            </div>
+            <div className="text-[#4a6278]">
+              {isEl
+                ? 'Καθοδηγεί τον μαθητή με απλές ερωτήσεις διερεύνησης. Ποτέ δεν δίνει έτοιμη την απάντηση (έως 5 ανταλλαγές/ερώτηση).'
+                : 'Guides the student step-by-step with inquiry questions. Never reveals the answer (up to 5 turns/question).'}
+            </div>
+          </div>
+          <div className="space-y-1">
+            <span className="text-[10px] font-bold text-[#4a6278]">
+              {isEl ? 'Προαιρετική οδηγία στον Αλβέρτο (τι να τονίσει):' : 'Optional teacher note for Albert:'}
+            </span>
+            <input
+              type="text"
+              value={block.hintText || ''}
+              onChange={(e) => onUpdateBlock({ ...block, hintText: e.target.value }, false)}
+              placeholder={
+                isEl
+                  ? 'π.χ. Θύμισέ τους το πείραμα με τα βαρίδια...'
+                  : 'e.g. Remind them of the spring experiment...'
+              }
+              className="w-full rounded-lg bg-white/95 border border-[#cfc8ba] focus:border-[#234978] px-2 py-1.5 text-[11px] text-[#1b2a4a] focus:outline-none"
+            />
+          </div>
+        </div>
+      )}
+
+      {genError && (
+        <div className="rounded-md bg-rose-50 border border-rose-200 px-2 py-1 text-[10.5px] text-rose-700 font-semibold">
+          {genError}
+        </div>
+      )}
+    </div>
+  );
+};

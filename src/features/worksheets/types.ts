@@ -66,6 +66,19 @@ export type WorksheetFontKey =
   | 'calligraphic'
   | 'neohellenic';
 
+export type WorksheetHelpMode = 'none' | 'hint' | 'agent';
+
+export const CLOSED_ENDED_WORKSHEET_KINDS: ReadonlySet<WorksheetBlockKind> = new Set<WorksheetBlockKind>([
+  'multiple-choice',
+  'true-false',
+  'cloze-drag',
+  'hypothesis-puzzle',
+]);
+
+export function isClosedEndedWorksheetBlock(block: { kind: WorksheetBlockKind }): boolean {
+  return CLOSED_ENDED_WORKSHEET_KINDS.has(block.kind);
+}
+
 export interface WorksheetBlockBase {
   id: string;
   version: 1;
@@ -85,6 +98,10 @@ export interface WorksheetBlockBase {
   title: string;
   /** When false, hides the student's instant "Έλεγχος" button & right/wrong reveal (answers graded on final submission). Defaults to true. */
   allowSelfCheck?: boolean;
+  /** Per-question Albert AI help mode: 'none' (default), 'hint' (teacher/AI static hint), or 'agent' (open Socratic AI tutor). */
+  helpMode?: WorksheetHelpMode;
+  /** Optional teacher-edited / AI-generated hint text shown by Albert in 'hint' mode (and passed as guidance in 'agent' mode). */
+  hintText?: string;
   points: number;
   locale: 'el' | 'en';
   /** Future-proof metadata for Community Block Sharing & Subject Library */

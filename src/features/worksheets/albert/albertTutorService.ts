@@ -1,0 +1,201 @@
+import {
+  parseClozeTemplate,
+  type WorksheetBlockObject,
+} from '../types';
+
+export const ALBERT_AVATAR_URL = '/images/albert-avatar.webp';
+export const ALBERT_MAX_TURNS_PER_QUESTION = 5;
+
+export interface AlbertQuestionContext {
+  kind: string;
+  title?: string;
+  prompt: string;
+  options?: string[];
+  correctAnswerSummary: string;
+  teacherHint?: string;
+  studentSelection?: string;
+  locale: 'el' | 'en';
+}
+
+export interface AlbertChatTurn {
+  role: 'student' | 'albert';
+  text: string;
+}
+
+/**
+ * Extracts a clean, structured question + hidden answer key summary for Albert
+ * from any closed-ended worksheet block (MCQ, True/False, Cloze, Hypothesis Puzzle).
+ */
+export function buildAlbertQuestionContext(
+  block: WorksheetBlockObject,
+  locale: 'el' | 'en',
+  studentSelection?: string
+): AlbertQuestionContext {
+  const isEl = locale === 'el';
+  const teacherHint = block.hintText?.trim() || undefined;
+
+  if (block.kind === 'multiple-choice') {
+    const opts = block.options.map((o) => o.text.trim()).filter(Boolean);
+    const correctOpt = block.options.find((o) => o.id === block.correctOptionId);
+    return {
+      kind: 'multiple-choice',
+      title: block.title,
+      prompt: block.prompt,
+      options: opts,
+      correctAnswerSummary: correctOpt
+        ? correctOpt.text.trim()
+        : isEl
+        ? '(δεν έχει οριστεί)'
+        : '(not set)',
+      teacherHint,
+      studentSelection,
+      locale,
+    };
+  }
+
+  if (block.kind === 'true-false') {
+    return {
+      kind: 'true-false',
+      title: block.title,
+      prompt: block.statement,
+      options: isEl ? ['Σωστό', 'Λάθος'] : ['True', 'False'],
+      correctAnswerSummary: block.correctAnswer
+        ? isEl
+          ? 'Σωστό'
+          : 'True'
+        : isEl
+        ? 'Λάθος'
+        : 'False',
+      teacherHint,
+      studentSelection,
+      locale,
+    };
+  }
+
+  if (block.kind === 'cloze-drag') {
+    const tokens = parseClozeTemplate(block.template || '');
+    const blanks = tokens
+      .filter((t): t is { type: 'blank'; index: number; expected: string } => t.type === 'blank')
+      .map((t) => t.expected);
+    const promptWithBlanks = tokens
+      .map((t) => (t.type === 'text' ? t.text : '____'))
+      .join('');
+    const wordBank = Array.from(new Set([...blanks, ...(block.distractors || [])]));
+    return {
+      kind: 'cloze-drag',
+      title: block.title,
+      prompt: promptWithBlanks,
+      options: wordBank,
+      correctAnswerSummary: blanks.join(', '),
+      teacherHint,
+      studentSelection,
+      locale,
+    };
+  }
+
+  if (block.kind === 'hypothesis-puzzle') {
+    const verbs = Array.from(
+      new Set([
+        ...block.pieces.filter((p) => p.role === 'verb').map((p) => p.text),
+        ...(block.verbAlternatives || []),
+      ])
+    );
+    const vars = Array.from(
+      new Set([
+        ...block.pieces.filter((p) => p.role === 'variable').map((p) => p.text),
+        ...(block.variableAlternatives || []),
+      ])
+    );
+    return {
+      kind: 'hypothesis-puzzle',
+      title: block.title,
+      prompt: isEl
+        ? `Συμπλήρωσε την επιστημονική υπόθεση: ${block.pieces
+            .map((p) => (p.role === 'fixed' ? p.text : '____'))
+            .join(' ')}`
+        : `Complete the scientific hypothesis: ${block.pieces
+            .map((p) => (p.role === 'fixed' ? p.text : '____'))
+            .join(' ')}`,
+      options: [...verbs, ...vars],
+      correctAnswerSummary: block.sentence,
+      teacherHint,
+      studentSelection,
+      locale,
+    };
+  }
+
+  return {
+    kind: block.kind,
+    title: block.title,
+    prompt: block.title || '',
+    correctAnswerSummary: '',
+    teacherHint,
+    studentSelection,
+    locale,
+  };
+}
+
+export async function generateAlbertHint(
+  block: WorksheetBlockObject,
+  locale: 'el' | 'en'
+): Promise<string> {
+  const { cloudFunctions, httpsCallable } = await import('../../../firebase');
+  const callable = httpsCallable<
+    { action: 'generate_hint'; context: AlbertQuestionContext },
+    { ok: boolean; hint: string; model?: string }
+  >(cloudFunctions, 'albertStudentTutor', { timeout: 35_000 });
+
+  const context = buildAlbertQuestionContext(block, locale);
+  const res = await callable({ action: 'generate_hint', context });
+  const hint = (res.data?.hint || '').trim();
+  if (!hint) {
+    throw new Error(
+      locale === 'el'
+        ? 'Δεν δημιουργήθηκε υπόδειξη. Δοκίμασε ξανά.'
+        : 'Could not generate a hint. Please retry.'
+    );
+  }
+  return hint;
+}
+
+export async function askAlbertTutorTurn(params: {
+  block: WorksheetBlockObject;
+  locale: 'el' | 'en';
+  history: AlbertChatTurn[];
+  studentMessage: string;
+  studentSelection?: string;
+}): Promise<{ reply: string; level: 1 | 2 | 3 }> {
+  const { cloudFunctions, httpsCallable } = await import('../../../firebase');
+  const callable = httpsCallable<
+    {
+      action: 'tutor_turn';
+      context: AlbertQuestionContext;
+      history: AlbertChatTurn[];
+      studentMessage: string;
+    },
+    { ok: boolean; reply: string; level?: number; model?: string }
+  >(cloudFunctions, 'albertStudentTutor', { timeout: 35_000 });
+
+  const context = buildAlbertQuestionContext(
+    params.block,
+    params.locale,
+    params.studentSelection
+  );
+  const res = await callable({
+    action: 'tutor_turn',
+    context,
+    history: params.history,
+    studentMessage: params.studentMessage,
+  });
+
+  const reply = (res.data?.reply || '').trim();
+  if (!reply) {
+    throw new Error(
+      params.locale === 'el'
+        ? 'Ο Αλβέρτος δεν απάντησε. Δοκίμασε ξανά.'
+        : 'Albert did not reply. Please retry.'
+    );
+  }
+  const lvl = res.data?.level === 3 ? 3 : res.data?.level === 2 ? 2 : 1;
+  return { reply, level: lvl };
+}

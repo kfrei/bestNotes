@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, CheckSquare, Columns2, Copy, GripHorizontal, Heart, Lock, Pencil, Plus, RotateCcw, Rows3, Scissors, Sparkles, Square, Trash2, Unlock } from 'lucide-react';
 import {
+  isClosedEndedWorksheetBlock,
   parseClozeTemplate,
   type ClozeDragWorksheetBlock,
   type DataTableWorksheetBlock,
@@ -28,6 +29,9 @@ import {
 import { StudentUploadBlockView } from './StudentUploadBlockView';
 import { HypothesisPuzzleBlockView } from './HypothesisPuzzleBlockView';
 import { AutoGrowTextarea } from './AutoGrowTextarea';
+import { AlbertTeacherHelpPopover } from '../albert/AlbertTeacherHelpPopover';
+import { AlbertStudentAssistant } from '../albert/AlbertStudentAssistant';
+import { ALBERT_AVATAR_URL } from '../albert/albertTutorService';
 import { recordStudentStepAnswer } from '../../teacherPortal/studentSessionStore';
 import {
   getWorksheetBlockStatusMap,
@@ -104,6 +108,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
   const [copiedFlash, setCopiedFlash] = useState(false);
   const [favFlash, setFavFlash] = useState(false);
   const [showStylePopover, setShowStylePopover] = useState(false);
+  const [showAlbertPopover, setShowAlbertPopover] = useState(false);
   const [crossPageDir, setCrossPageDir] = useState<'prev' | 'next' | null>(null);
   const [liveBox, setLiveBox] = useState<{
     x: number;
@@ -157,7 +162,10 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
     setChecked(false);
     setScoreSummary(null);
     setAnimFeedback('none');
-    if (isStudentMode) setShowStylePopover(false);
+    if (isStudentMode) {
+      setShowStylePopover(false);
+      setShowAlbertPopover(false);
+    }
   }, [isStudentMode]);
 
   // Pointer drag / resize in logical page coordinates
@@ -1414,7 +1422,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
         width: `${boxW}px`,
         transform: boxScale !== 1 ? `scale(${boxScale})` : undefined,
         transformOrigin: 'top left',
-        zIndex: showStylePopover ? 90 : isSelected ? 35 : 27,
+        zIndex: showStylePopover || showAlbertPopover ? 90 : isSelected ? 35 : 27,
         background: 'transparent',
       }}
       className={`rounded-xl pointer-events-auto ${
@@ -1623,7 +1631,10 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
             {block.kind !== 'youtube-video' && (
               <button
                 type="button"
-                onClick={() => setShowStylePopover((v) => !v)}
+                onClick={() => {
+                  setShowAlbertPopover(false);
+                  setShowStylePopover((v) => !v);
+                }}
                 className={`px-1 h-[17px] rounded-[4px] border text-[8.5px] font-bold leading-none transition cursor-pointer ${
                   showStylePopover
                     ? 'bg-[#1b2a4a] border-[#1b2a4a] text-white'
@@ -1632,6 +1643,44 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
                 title={isEl ? 'Γραμματοσειρά, Bold & Χρώμα Τίτλου' : 'Font, Bold & Title Color'}
               >
                 Aa
+              </button>
+            )}
+            {isClosedEndedWorksheetBlock(block) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowStylePopover(false);
+                  setShowAlbertPopover((v) => !v);
+                }}
+                className={`inline-flex items-center gap-1 pl-0.5 pr-1 h-[17px] rounded-[4px] border text-[8.5px] font-bold leading-none transition cursor-pointer whitespace-nowrap ${
+                  showAlbertPopover || block.helpMode === 'agent'
+                    ? 'bg-[#1b2a4a] border-[#1b2a4a] text-white'
+                    : block.helpMode === 'hint'
+                    ? 'bg-[#e8eef6] border-[#9bb4d0] text-[#1b2a4a] hover:bg-white'
+                    : 'bg-white/85 hover:bg-white border-[#cfc8ba]/80 text-[#4a6278] hover:text-[#1b2a4a]'
+                }`}
+                title={
+                  isEl
+                    ? 'Βοήθεια Αλβέρτου (Χωρίς / Μικρό Hint / Ανοιχτός AI Βοηθός)'
+                    : 'Albert Help (None / Short Hint / Open AI Tutor)'
+                }
+              >
+                <img
+                  src={ALBERT_AVATAR_URL}
+                  alt="Αλβέρτος"
+                  className="w-3.5 h-3.5 rounded-full object-cover shrink-0"
+                />
+                <span>
+                  {block.helpMode === 'agent'
+                    ? isEl
+                      ? 'Αλβέρτος AI'
+                      : 'Albert AI'
+                    : block.helpMode === 'hint'
+                    ? 'Hint'
+                    : isEl
+                    ? 'Αλβέρτος'
+                    : 'Albert'}
+                </span>
               </button>
             )}
             {block.kind !== 'section-header' &&
@@ -1759,6 +1808,14 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
                 onClose={() => setShowStylePopover(false)}
               />
             )}
+            {showAlbertPopover && isClosedEndedWorksheetBlock(block) && (
+              <AlbertTeacherHelpPopover
+                block={block}
+                locale={locale}
+                onUpdateBlock={onUpdateBlock}
+                onClose={() => setShowAlbertPopover(false)}
+              />
+            )}
           </div>
         )}
       </div>
@@ -1851,6 +1908,33 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
           onUpdateBlock={(next, rec) => onUpdateBlock(next, rec)}
         />
       )}
+
+      {/* Albert ("Αλβέρτος") Student Guided-Inquiry Assistant (Hint or Open AI Tutor) */}
+      {isStudentMode && isClosedEndedWorksheetBlock(block) && (block.helpMode || 'none') !== 'none' && (() => {
+        let studentSelectionSummary: string | undefined;
+        if (block.kind === 'multiple-choice' && selectedMcId) {
+          const picked = block.options.find((o) => o.id === selectedMcId);
+          if (picked) studentSelectionSummary = picked.text;
+        } else if (block.kind === 'true-false' && selectedTf !== null) {
+          studentSelectionSummary = selectedTf
+            ? isEl
+              ? 'Σωστό'
+              : 'True'
+            : isEl
+            ? 'Λάθος'
+            : 'False';
+        } else if (block.kind === 'cloze-drag') {
+          const vals = Object.values(clozeAnswers).filter(Boolean);
+          if (vals.length > 0) studentSelectionSummary = vals.join(', ');
+        }
+        return (
+          <AlbertStudentAssistant
+            block={block}
+            locale={locale}
+            studentSelection={studentSelectionSummary}
+          />
+        );
+      })()}
 
       {/* Student Check & Feedback Footer (not shown on self-contained blocks) */}
       {isStudentMode &&

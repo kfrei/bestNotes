@@ -7,4 +7,5 @@ export { getAdminFirebaseUsageStats } from './adminBillingAndMetrics';
 export { geminiGenerateProxy } from './geminiProxy';
 export { aiSketchImageProxy } from './aiSketchImageProxy';
 export { fetchLessonPageText } from './lessonPageFetcher';
+export { albertStudentTutor } from './albertTutorProxy';
 export { recordUniqueVisitor } from './trafficAnalytics';
