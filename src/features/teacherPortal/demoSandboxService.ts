@@ -37,6 +37,8 @@ interface DemoQuestionDef {
   blockTitle: string;
   blockKind: string;
   difficulty: number; // latent threshold (higher = harder)
+  /** Latent pedagogical factor: 1 = Conceptual/Definitions, 2 = Application/Problem-Solving */
+  factorGroup: 1 | 2;
   helpMode: 'none' | 'hint' | 'agent';
   correctSummary: string;
   wrongSummaries: string[];
@@ -49,6 +51,7 @@ const PRESSURE_QUESTIONS: DemoQuestionDef[] = [
     blockTitle: 'Ορισμός Πίεσης',
     blockKind: 'multiple-choice',
     difficulty: -0.75,
+    factorGroup: 1,
     helpMode: 'none',
     correctSummary: 'Ως το πηλίκο της κάθετης δύναμης προς το εμβαδόν της επιφάνειας',
     wrongSummaries: [
@@ -62,6 +65,7 @@ const PRESSURE_QUESTIONS: DemoQuestionDef[] = [
     blockTitle: 'Μονάδα Πίεσης S.I.',
     blockKind: 'multiple-choice',
     difficulty: -0.9,
+    factorGroup: 1,
     helpMode: 'none',
     correctSummary: '1 Pascal (1 N/m²)',
     wrongSummaries: ['1 Newton (1 N)', '1 Joule (1 J)'],
@@ -72,6 +76,7 @@ const PRESSURE_QUESTIONS: DemoQuestionDef[] = [
     blockTitle: 'Χιονοπέδιλα & Εμβαδόν (Hint)',
     blockKind: 'multiple-choice',
     difficulty: 0.2,
+    factorGroup: 2,
     helpMode: 'hint',
     correctSummary: 'Αυξάνουν το εμβαδόν επιφάνειας και μειώνουν την πίεση στο χιόνι',
     wrongSummaries: [
@@ -85,6 +90,7 @@ const PRESSURE_QUESTIONS: DemoQuestionDef[] = [
     blockTitle: 'Διαφορά Δύναμης & Πίεσης',
     blockKind: 'multiple-choice',
     difficulty: 0.35,
+    factorGroup: 2,
     helpMode: 'none',
     correctSummary: 'Η δύναμη είναι διανυσματικό μέγεθος, ενώ η πίεση μονόμετρο',
     wrongSummaries: ['Η πίεση έχει κατεύθυνση, ενώ η δύναμη όχι', 'Και τα δύο μετρώνται σε Newton'],
@@ -95,6 +101,7 @@ const PRESSURE_QUESTIONS: DemoQuestionDef[] = [
     blockTitle: 'Αντιστρόφως Ανάλογη με Εμβαδόν',
     blockKind: 'true-false',
     difficulty: -0.35,
+    factorGroup: 1,
     helpMode: 'none',
     correctSummary: 'Σωστό',
     wrongSummaries: ['Λάθος'],
@@ -105,6 +112,7 @@ const PRESSURE_QUESTIONS: DemoQuestionDef[] = [
     blockTitle: 'Η Πίεση είναι Διανυσματικό;',
     blockKind: 'true-false',
     difficulty: 0.15,
+    factorGroup: 1,
     helpMode: 'none',
     correctSummary: 'Λάθος',
     wrongSummaries: ['Σωστό'],
@@ -115,6 +123,7 @@ const PRESSURE_QUESTIONS: DemoQuestionDef[] = [
     blockTitle: 'Υπολογισμός Πίεσης p = F/A (Αλβέρτος AI)',
     blockKind: 'multiple-choice',
     difficulty: 0.65,
+    factorGroup: 2,
     helpMode: 'agent',
     correctSummary: 'p = 100 N / 0,2 m² = 500 Pa',
     wrongSummaries: ['p = 20 Pa', 'p = 200 Pa', 'p = 50 Pa'],
@@ -125,6 +134,7 @@ const PRESSURE_QUESTIONS: DemoQuestionDef[] = [
     blockTitle: 'Μετατροπή 1 kPa σε Pa',
     blockKind: 'true-false',
     difficulty: -0.5,
+    factorGroup: 1,
     helpMode: 'none',
     correctSummary: 'Σωστό (1000 Pa)',
     wrongSummaries: ['Λάθος'],
@@ -135,6 +145,7 @@ const PRESSURE_QUESTIONS: DemoQuestionDef[] = [
     blockTitle: 'Συμπλήρωση Κενών Ορισμού',
     blockKind: 'cloze-drag',
     difficulty: 0.05,
+    factorGroup: 2,
     helpMode: 'none',
     correctSummary: 'δύναμης, εμβαδόν',
     wrongSummaries: ['μάζας, όγκου', 'δύναμης, όγκου'],
@@ -145,6 +156,7 @@ const PRESSURE_QUESTIONS: DemoQuestionDef[] = [
     blockTitle: 'Υπόθεση (Puzzle): Εμβαδόν ↔ Πίεση',
     blockKind: 'hypothesis-puzzle',
     difficulty: 0.25,
+    factorGroup: 2,
     helpMode: 'none',
     correctSummary: 'Όταν αυξάνεται το εμβαδόν επιφάνειας, τότε μειώνεται η πίεση',
     wrongSummaries: ['Όταν αυξάνεται το εμβαδόν επιφάνειας, τότε αυξάνεται η πίεση'],
@@ -158,6 +170,7 @@ const HOOKE_QUESTIONS: DemoQuestionDef[] = [
     blockTitle: 'Αναλογία Δύναμης & Επιμήκυνσης',
     blockKind: 'multiple-choice',
     difficulty: -0.6,
+    factorGroup: 1,
     helpMode: 'none',
     correctSummary: 'Θα διπλασιαστεί',
     wrongSummaries: ['Θα υποδιπλασιαστεί', 'Θα μείνει σταθερή'],
@@ -168,6 +181,7 @@ const HOOKE_QUESTIONS: DemoQuestionDef[] = [
     blockTitle: 'Σταθερά k Ελατηρίου (Hint)',
     blockKind: 'multiple-choice',
     difficulty: 0.3,
+    factorGroup: 2,
     helpMode: 'hint',
     correctSummary: 'k = 10 N/m',
     wrongSummaries: ['k = 5 N/m', 'k = 20 N/m'],
@@ -178,6 +192,7 @@ const HOOKE_QUESTIONS: DemoQuestionDef[] = [
     blockTitle: 'Όριο Ελαστικότητας',
     blockKind: 'true-false',
     difficulty: -0.2,
+    factorGroup: 1,
     helpMode: 'none',
     correctSummary: 'Σωστό',
     wrongSummaries: ['Λάθος'],
@@ -188,6 +203,7 @@ const HOOKE_QUESTIONS: DemoQuestionDef[] = [
     blockTitle: 'Μονάδα Σταθεράς k',
     blockKind: 'multiple-choice',
     difficulty: -0.1,
+    factorGroup: 1,
     helpMode: 'none',
     correctSummary: 'N/m',
     wrongSummaries: ['N·m', 'kg/m'],
@@ -198,6 +214,7 @@ const HOOKE_QUESTIONS: DemoQuestionDef[] = [
     blockTitle: 'Υπόθεση (Puzzle): F ↔ Δl',
     blockKind: 'hypothesis-puzzle',
     difficulty: 0.05,
+    factorGroup: 2,
     helpMode: 'none',
     correctSummary: 'Όταν αυξάνεται η δύναμη, τότε αυξάνεται η επιμήκυνση',
     wrongSummaries: ['Όταν αυξάνεται η δύναμη, τότε μειώνεται η επιμήκυνση'],
@@ -208,6 +225,7 @@ const HOOKE_QUESTIONS: DemoQuestionDef[] = [
     blockTitle: 'Κλίση Διαγράμματος F–x (Αλβέρτος AI)',
     blockKind: 'multiple-choice',
     difficulty: 0.55,
+    factorGroup: 2,
     helpMode: 'agent',
     correctSummary: 'Το σκληρότερο ελατήριο έχει μεγαλύτερη κλίση (μεγαλύτερο k)',
     wrongSummaries: ['Έχει μικρότερη κλίση', 'Έχουν την ίδια κλίση'],
@@ -332,15 +350,18 @@ export async function generateDemo100StudentsSandbox(params: {
     },
   ];
 
-  // Generate 300 students: 100 Control (none), 100 Hint, 100 Albert AI (same baseline ability N(0, 0.95))
+  // Generate 300 students with 2 correlated latent factors:
+  // factor1 = Conceptual Understanding & Definitions, factor2 = Application & Problem-Solving
   const studentProfiles = Array.from({ length: 300 }, (_, i) => {
     const idx = i + 1;
     const arm: Arm = i < 100 ? 'none' : i < 200 ? 'hint' : 'agent';
     const cls = armMeta[arm].cls;
     const code = `Μαθητής ${String(idx).padStart(3, '0')}`;
     const codeNorm = `demo_m${String(idx).padStart(3, '0')}`;
-    const baseAbility = randNormal(rng) * 0.92;
-    return { idx, arm, cls, code, codeNorm, baseAbility };
+    const general = randNormal(rng) * 0.45;
+    const factor1 = general + randNormal(rng) * 1.15;
+    const factor2 = general + randNormal(rng) * 1.15;
+    return { idx, arm, cls, code, codeNorm, factor1, factor2 };
   });
 
   const allDocs: Array<{ id: string; payload: Record<string, unknown> }> = [];
@@ -348,11 +369,13 @@ export async function generateDemo100StudentsSandbox(params: {
 
   for (const ws of worksheets) {
     for (const st of studentProfiles) {
-      const ability = st.baseAbility + ws.waveBoost + randNormal(rng) * 0.22;
+      const f1 = st.factor1 + ws.waveBoost + randNormal(rng) * 0.18;
+      const f2 = st.factor2 + ws.waveBoost + randNormal(rng) * 0.18;
       const answers: Record<string, StepAnswerRecord> = {};
       let correctCount = 0;
 
       for (const q of ws.questions) {
+        const ability = q.factorGroup === 1 ? f1 : f2;
         let albertHintOpened = false;
         let albertTurnsCount = 0;
         let albertTranscript: AlbertRecordedTurn[] | undefined;
@@ -360,22 +383,20 @@ export async function generateDemo100StudentsSandbox(params: {
         const isTargetStep = ws.targetSteps.has(q.stepNumber);
         let helpLift = 0;
         if (isTargetStep && st.arm === 'hint') {
-          // 88% of Hint-arm students open the hint on the 2 medium-hard target items
           if (rng() < 0.88) {
             albertHintOpened = true;
-            helpLift = 1.05; // clear positive scaffolding lift from Hint
+            helpLift = 1.05;
           }
         } else if (isTargetStep && st.arm === 'agent') {
-          // 90% of AI-arm students engage with Albert AI on the 2 medium-hard target items
           if (rng() < 0.9) {
             const template = ws.dialogues[Math.floor(rng() * ws.dialogues.length)];
             albertTranscript = template;
             albertTurnsCount = template.filter((t) => t.role === 'student').length;
-            helpLift = 1.85; // strong Socratic guided-inquiry lift from Albert AI
+            helpLift = 1.85;
           }
         }
 
-        const pCorrect = sigmoid(1.35 * (ability - q.difficulty) + helpLift);
+        const pCorrect = sigmoid(1.65 * (ability - q.difficulty) + helpLift);
         const isCorrect = rng() < pCorrect;
         if (isCorrect) correctCount++;
 

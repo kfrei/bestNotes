@@ -179,7 +179,7 @@ export const StatisticalStudyPanel: React.FC<StatisticalStudyPanelProps> = ({
               : 'Δεν υπάρχουν ακόμα αρκετές υποβολές για στατιστική μελέτη'}
           </div>
           <p className="text-xs text-[#5c768d] max-w-md mx-auto">
-            Πάτα «Δημιουργία 100 Demo Μαθητών (2 Φύλλα)» για να δεις αμέσως ραβδογράμματα, Cronbach&apos;s α, t-test Αλβέρτου, ANOVA τμημάτων, διαχρονική σύγκριση &amp; εξαγωγή SPSS.
+            Πάτα «Δημιουργία 300 Demo (3 Ομάδες × 2 Φύλλα)» για να δεις αμέσως ραβδογράμματα, Cronbach&apos;s α, Παραγοντική Ανάλυση (EFA · Varimax), t-test Αλβέρτου, ANOVA τμημάτων, διαχρονική σύγκριση &amp; εξαγωγή SPSS.
           </p>
         </div>
       ) : (
@@ -637,6 +637,315 @@ export const StatisticalStudyPanel: React.FC<StatisticalStudyPanelProps> = ({
               </table>
             </div>
           </div>
+
+          {/* Exploratory Factor Analysis (PCA + Varimax Rotation · SPSS Style) */}
+          {report.factorAnalysis ? (
+            (() => {
+              const fa = report.factorAnalysis;
+              const maxEig = Math.max(2, ...fa.eigenvalues);
+              const svgW = 360;
+              const svgH = 172;
+              const padL = 34;
+              const padR = 14;
+              const padT = 18;
+              const padB = 26;
+              const plotW = svgW - padL - padR;
+              const plotH = svgH - padT - padB;
+              const nEig = fa.eigenvalues.length;
+              const xFor = (i: number) =>
+                nEig <= 1 ? padL + plotW / 2 : padL + (i / (nEig - 1)) * plotW;
+              const yFor = (v: number) =>
+                padT + plotH - Math.max(0, Math.min(1, v / maxEig)) * plotH;
+              const kaiserY = yFor(1.0);
+              const polyPoints = fa.eigenvalues
+                .map((v, i) => `${xFor(i).toFixed(1)},${yFor(v).toFixed(1)}`)
+                .join(' ');
+              const factorBadgeStyles = [
+                'bg-[#e8eef6] text-[#1b2a4a] border-[#b9c9dd]',
+                'bg-[#efe9f7] text-[#5b21b6] border-[#d4c4eb]',
+                'bg-[#e6f6f4] text-[#0f766e] border-[#a7e0d8]',
+                'bg-amber-50 text-amber-800 border-amber-200',
+              ];
+
+              return (
+                <div className="rounded-xl bg-white border border-[#e6e0d5] overflow-hidden">
+                  <div className="px-3.5 py-2.5 bg-[#f7f5f0] border-b border-[#e6e0d5] flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-xs font-extrabold text-[#1b2a4a]">
+                        Διερευνητική Παραγοντική Ανάλυση Ερωτήσεων (EFA · PCA + Varimax)
+                      </h4>
+                      <div className="text-[10.5px] text-[#5c768d]">
+                        Ομαδοποίηση ερωτήσεων σε λανθάνοντες παράγοντες (Κριτήριο Kaiser λ ≥ 1.0)
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-bold tabular-nums">
+                      <span
+                        className={`px-2 py-0.5 rounded-[5px] border ${
+                          fa.kmo >= 0.6
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                            : 'bg-amber-50 text-amber-800 border-amber-200'
+                        }`}
+                        title="Kaiser-Meyer-Olkin Measure of Sampling Adequacy (≥ 0.60 αποδεκτό, ≥ 0.80 εξαιρετικό)"
+                      >
+                        KMO = {fa.kmo.toFixed(3)}
+                      </span>
+                      <span
+                        className="px-2 py-0.5 rounded-[5px] bg-white text-[#1b2a4a] border border-[#cbd5e1]"
+                        title="Bartlett's Test of Sphericity"
+                      >
+                        Bartlett χ²({fa.bartlettDf}) = {fa.bartlettChi2.toFixed(1)}, p {formatP(fa.bartlettP)}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-[5px] bg-[#e8eef6] text-[#1b2a4a] border border-[#b9c9dd]">
+                        {fa.numFactors} Παράγοντες · {fa.totalVariancePct.toFixed(1)}% διακ.
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                    {/* Left: Scree Plot + Factor Composition */}
+                    <div className="lg:col-span-5 space-y-2.5">
+                      <div className="rounded-lg bg-[#faf8f4] border border-[#e6e0d5] p-2.5">
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-[11px] font-extrabold text-[#1b2a4a]">
+                            Scree Plot (Ιδιοτιμές λ)
+                          </span>
+                          <span className="text-[10px] font-semibold text-rose-700">
+                            --- Kaiser λ = 1.0
+                          </span>
+                        </div>
+                        <svg
+                          viewBox={`0 0 ${svgW} ${svgH}`}
+                          className="w-full h-auto block select-none"
+                          role="img"
+                          aria-label="Scree Plot Ιδιοτιμών"
+                        >
+                          {/* Horizontal grid lines */}
+                          {[0, 1, Math.ceil(maxEig)].map((tick) => {
+                            const ty = yFor(tick);
+                            return (
+                              <g key={tick}>
+                                <line
+                                  x1={padL}
+                                  y1={ty}
+                                  x2={svgW - padR}
+                                  y2={ty}
+                                  stroke={tick === 1 ? '#dc2626' : '#e2ddd2'}
+                                  strokeWidth={tick === 1 ? 1.2 : 0.8}
+                                  strokeDasharray={tick === 1 ? '4 3' : undefined}
+                                />
+                                <text
+                                  x={padL - 6}
+                                  y={ty + 3}
+                                  textAnchor="end"
+                                  fontSize="9"
+                                  fontWeight={tick === 1 ? '700' : '600'}
+                                  fill={tick === 1 ? '#b91c1c' : '#64748b'}
+                                >
+                                  {tick.toFixed(0)}
+                                </text>
+                              </g>
+                            );
+                          })}
+                          {/* Axes */}
+                          <line
+                            x1={padL}
+                            y1={padT}
+                            x2={padL}
+                            y2={svgH - padB}
+                            stroke="#cbd5e1"
+                            strokeWidth="1"
+                          />
+                          <line
+                            x1={padL}
+                            y1={svgH - padB}
+                            x2={svgW - padR}
+                            y2={svgH - padB}
+                            stroke="#cbd5e1"
+                            strokeWidth="1"
+                          />
+                          {/* Scree polyline */}
+                          <polyline
+                            fill="none"
+                            stroke="#234978"
+                            strokeWidth="2"
+                            points={polyPoints}
+                          />
+                          {/* Eigenvalue dots + labels */}
+                          {fa.eigenvalues.map((val, i) => {
+                            const cx = xFor(i);
+                            const cy = yFor(val);
+                            const extracted = i < fa.numFactors;
+                            return (
+                              <g key={i}>
+                                <rect
+                                  x={cx - (extracted ? 4 : 3)}
+                                  y={cy - (extracted ? 4 : 3)}
+                                  width={extracted ? 8 : 6}
+                                  height={extracted ? 8 : 6}
+                                  rx="2"
+                                  fill={extracted ? '#1b2a4a' : '#94a3b8'}
+                                  stroke="#ffffff"
+                                  strokeWidth="1.2"
+                                />
+                                {(extracted || i === fa.numFactors) && (
+                                  <text
+                                    x={cx}
+                                    y={Math.max(11, cy - 7)}
+                                    textAnchor="middle"
+                                    fontSize="9"
+                                    fontWeight="700"
+                                    fill={extracted ? '#1b2a4a' : '#64748b'}
+                                  >
+                                    {val.toFixed(2)}
+                                  </text>
+                                )}
+                                <text
+                                  x={cx}
+                                  y={svgH - 9}
+                                  textAnchor="middle"
+                                  fontSize="9"
+                                  fontWeight={extracted ? '700' : '500'}
+                                  fill={extracted ? '#1b2a4a' : '#64748b'}
+                                >
+                                  C{i + 1}
+                                </text>
+                              </g>
+                            );
+                          })}
+                          {/* Subtle Kaiser label */}
+                          <text
+                            x={svgW - padR - 2}
+                            y={kaiserY - 4}
+                            textAnchor="end"
+                            fontSize="8.5"
+                            fontWeight="700"
+                            fill="#b91c1c"
+                          >
+                            λ = 1.0
+                          </text>
+                        </svg>
+                      </div>
+
+                      {/* Extracted Factor Composition Chips */}
+                      <div className="space-y-1.5">
+                        {Array.from({ length: fa.numFactors }, (_, fIdx) => {
+                          const memberQs = fa.items
+                            .filter((it) => it.primaryFactorIdx === fIdx)
+                            .map((it) => `Q${it.stepNumber}`);
+                          const badgeCls = factorBadgeStyles[fIdx % factorBadgeStyles.length];
+                          return (
+                            <div
+                              key={fIdx}
+                              className="rounded-lg bg-[#faf8f4] border border-[#e6e0d5] px-2.5 py-2 flex items-center justify-between gap-2 text-[11px]"
+                            >
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span
+                                  className={`px-1.5 py-0.5 rounded-[5px] border text-[10px] font-extrabold shrink-0 ${badgeCls}`}
+                                >
+                                  F{fIdx + 1}
+                                </span>
+                                <span className="font-bold text-[#1b2a4a] truncate">
+                                  {memberQs.length > 0 ? memberQs.join(', ') : '—'}
+                                </span>
+                              </div>
+                              <span className="text-[10.5px] font-extrabold text-[#4a6278] tabular-nums shrink-0">
+                                {fa.varianceExplainedPct[fIdx]?.toFixed(1)}%
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Right: SPSS Rotated Component Matrix */}
+                    <div className="lg:col-span-7 overflow-x-auto rounded-lg border border-[#e6e0d5]">
+                      <table className="w-full text-xs text-left border-collapse">
+                        <thead>
+                          <tr className="bg-[#faf8f4] border-b border-[#e6e0d5] text-[10.5px] text-[#5c768d]">
+                            <th className="py-2 px-2.5 font-bold">Ερώτηση</th>
+                            {Array.from({ length: fa.numFactors }, (_, fIdx) => (
+                              <th key={fIdx} className="py-2 px-2 font-bold text-center whitespace-nowrap">
+                                Παρ. {fIdx + 1}
+                                <span className="block text-[9.5px] font-semibold text-[#64748b]">
+                                  ({fa.varianceExplainedPct[fIdx]?.toFixed(1)}%)
+                                </span>
+                              </th>
+                            ))}
+                            <th className="py-2 px-2 font-bold text-center">h²</th>
+                            <th className="py-2 px-2.5 font-bold text-right">Κύριος</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {fa.items.map((it) => {
+                            const primaryCls =
+                              factorBadgeStyles[it.primaryFactorIdx % factorBadgeStyles.length];
+                            return (
+                              <tr
+                                key={it.stepNumber}
+                                className="border-b border-[#f0ece3] last:border-0 hover:bg-[#faf8f4]"
+                              >
+                                <td className="py-1.5 px-2.5 font-bold text-[#1b2a4a] max-w-[200px] truncate">
+                                  Q{it.stepNumber} · {it.title}
+                                </td>
+                                {it.loadings.map((val, fIdx) => {
+                                  const absV = Math.abs(val);
+                                  const strong = absV >= 0.4;
+                                  const medium = absV >= 0.3 && absV < 0.4;
+                                  const pillCls =
+                                    factorBadgeStyles[fIdx % factorBadgeStyles.length];
+                                  return (
+                                    <td
+                                      key={fIdx}
+                                      className="py-1.5 px-2 text-center tabular-nums"
+                                    >
+                                      {strong ? (
+                                        <span
+                                          className={`inline-block px-1.5 py-0.5 rounded-[5px] border font-extrabold text-[11px] ${pillCls}`}
+                                        >
+                                          {val.toFixed(3)}
+                                        </span>
+                                      ) : (
+                                        <span
+                                          className={
+                                            medium
+                                              ? 'font-semibold text-[#334155]'
+                                              : 'text-[#94a3b8]'
+                                          }
+                                        >
+                                          {val.toFixed(3)}
+                                        </span>
+                                      )}
+                                    </td>
+                                  );
+                                })}
+                                <td className="py-1.5 px-2 text-center font-semibold text-[#4a6278] tabular-nums">
+                                  {it.communality.toFixed(2)}
+                                </td>
+                                <td className="py-1.5 px-2.5 text-right">
+                                  <span
+                                    className={`inline-block px-1.5 py-0.5 rounded-[5px] border text-[10px] font-extrabold ${primaryCls}`}
+                                  >
+                                    F{it.primaryFactorIdx + 1}
+                                  </span>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                      <div className="px-2.5 py-1.5 bg-[#faf8f4] border-t border-[#e6e0d5] text-[10px] text-[#5c768d]">
+                        Rotated Component Matrix (Varimax) · Τονίζονται οι ισχυρές φορτίσεις |loading| ≥ 0.40 · h² = κοινότητα (communality).
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()
+          ) : (
+            <div className="rounded-xl bg-[#faf8f4] border border-[#e6e0d5] px-3.5 py-2.5 text-xs text-[#5c768d]">
+              <strong className="text-[#1b2a4a]">Παραγοντική Ανάλυση (EFA):</strong> Απαιτούνται τουλάχιστον 20 υποβολές και 4 ερωτήσεις με μη μηδενική διακύμανση.
+            </div>
+          )}
 
           {/* Qualitative Summary & Pedagogical Evaluation Card (APA-ready + 1-click copy) */}
           {qualitativeSummary && (

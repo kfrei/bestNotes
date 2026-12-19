@@ -102,12 +102,34 @@ export interface WithinItemScaffoldingRow {
   agentPct: number;
 }
 
+export interface FactorAnalysisItemRow {
+  stepNumber: number;
+  title: string;
+  loadings: number[]; // rotated factor loadings per extracted factor
+  communality: number; // h^2
+  primaryFactorIdx: number; // 0-based index of dominant factor
+}
+
+export interface FactorAnalysisResult {
+  kmo: number;
+  bartlettChi2: number;
+  bartlettDf: number;
+  bartlettP: number;
+  eigenvalues: number[];
+  varianceExplainedPct: number[];
+  totalVariancePct: number;
+  numFactors: number;
+  factorLabels: string[];
+  items: FactorAnalysisItemRow[];
+}
+
 export interface WorksheetStatisticalReport {
   descPct: DescriptiveStats;
   histogramBins: Array<{ label: string; min: number; max: number; count: number }>;
   cronbachAlpha: number | null;
   itemAnalysis: ItemAnalysisRow[];
   withinItemComparisons: WithinItemScaffoldingRow[];
+  factorAnalysis: FactorAnalysisResult | null;
   classGroups: ClassGroupStats[];
   classAnova: AnovaResult | null;
   scaffoldingGroups: ScaffoldingGroupStats[];
@@ -292,6 +314,291 @@ export function computeOneWayAnova(groups: number[][]): AnovaResult | null {
     dfWithin,
     etaSquared,
     pApprox: fRightTailP(f, dfBetween, dfWithin),
+  };
+}
+
+/** Invert a KxK symmetric matrix via Gauss-Jordan with ridge regularization; returns { inv, logDet } */
+function invertMatrixWithLogDet(mat: number[][]): { inv: number[][]; logDet: number } | null {
+  const n = mat.length;
+  const a = mat.map((row, i) =>
+    row.map((v, j) => (i === j ? v + 1e-4 : v))
+  );
+  const inv = Array.from({ length: n }, (_, i) =>
+    Array.from({ length: n }, (_, j) => (i === j ? 1 : 0))
+  );
+  let logDet = 0;
+
+  for (let i = 0; i < n; i++) {
+    let pivotRow = i;
+    let maxAbs = Math.abs(a[i][i]);
+    for (let r = i + 1; r < n; r++) {
+      if (Math.abs(a[r][i]) > maxAbs) {
+        maxAbs = Math.abs(a[r][i]);
+        pivotRow = r;
+      }
+    }
+    if (maxAbs < 1e-9) return null;
+    if (pivotRow !== i) {
+      [a[i], a[pivotRow]] = [a[pivotRow], a[i]];
+      [inv[i], inv[pivotRow]] = [inv[pivotRow], inv[i]];
+    }
+    const diag = a[i][i];
+    logDet += Math.log(Math.abs(diag));
+    for (let j = 0; j < n; j++) {
+      a[i][j] /= diag;
+      inv[i][j] /= diag;
+    }
+    for (let r = 0; r < n; r++) {
+      if (r === i) continue;
+      const factor = a[r][i];
+      if (Math.abs(factor) < 1e-12) continue;
+      for (let j = 0; j < n; j++) {
+        a[r][j] -= factor * a[i][j];
+        inv[r][j] -= factor * inv[i][j];
+      }
+    }
+  }
+  return { inv, logDet };
+}
+
+/** Jacobi eigenvalue decomposition for a symmetric KxK matrix */
+function jacobiEigenSymmetric(mat: number[][]): { values: number[]; vectors: number[][] } {
+  const n = mat.length;
+  const a = mat.map((r) => [...r]);
+  const v: number[][] = Array.from({ length: n }, (_, i) =>
+    Array.from({ length: n }, (_, j): number => (i === j ? 1 : 0))
+  );
+
+  for (let iter = 0; iter < 80 * n; iter++) {
+    let p = 0;
+    let q = 1;
+    let maxOff = 0;
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        const av = Math.abs(a[i][j]);
+        if (av > maxOff) {
+          maxOff = av;
+          p = i;
+          q = j;
+        }
+      }
+    }
+    if (maxOff < 1e-9) break;
+    const app = a[p][p];
+    const aqq = a[q][q];
+    const apq = a[p][q];
+    const tau = (aqq - app) / (2 * apq);
+    const t = tau >= 0 ? 1 / (tau + Math.sqrt(1 + tau * tau)) : -1 / (-tau + Math.sqrt(1 + tau * tau));
+    const c = 1 / Math.sqrt(1 + t * t);
+    const s = t * c;
+
+    a[p][p] = app - t * apq;
+    a[q][q] = aqq + t * apq;
+    a[p][q] = 0;
+    a[q][p] = 0;
+
+    for (let k = 0; k < n; k++) {
+      if (k === p || k === q) continue;
+      const akp = a[k][p];
+      const akq = a[k][q];
+      a[k][p] = c * akp - s * akq;
+      a[p][k] = a[k][p];
+      a[k][q] = s * akp + c * akq;
+      a[q][k] = a[k][q];
+    }
+    for (let k = 0; k < n; k++) {
+      const vkp = v[k][p];
+      const vkq = v[k][q];
+      v[k][p] = c * vkp - s * vkq;
+      v[k][q] = s * vkp + c * vkq;
+    }
+  }
+
+  const order = Array.from({ length: n }, (_, i) => i).sort((i, j) => a[j][j] - a[i][i]);
+  const values = order.map((idx) => Math.max(0, a[idx][idx]));
+  // vectors[row][col] = eigenvector col
+  const vectors = Array.from({ length: n }, (_, r) => order.map((idx) => v[r][idx]));
+  return { values, vectors };
+}
+
+/** Orthogonal Varimax rotation (with Kaiser row normalization) on K x m loading matrix */
+function varimaxRotate(loadings: number[][]): number[][] {
+  const k = loadings.length;
+  const m = loadings[0]?.length || 0;
+  if (m < 2) return loadings.map((r) => [...r]);
+
+  // Kaiser row normalization
+  const h = loadings.map((row) => {
+    const norm = Math.sqrt(row.reduce((acc, v) => acc + v * v, 0));
+    return norm > 1e-6 ? norm : 1;
+  });
+  const rot = loadings.map((row, i) => row.map((v) => v / h[i]));
+
+  for (let sweep = 0; sweep < 30; sweep++) {
+    let maxAngle = 0;
+    for (let p = 0; p < m; p++) {
+      for (let q = p + 1; q < m; q++) {
+        let A = 0;
+        let B = 0;
+        let C = 0;
+        let D = 0;
+        for (let i = 0; i < k; i++) {
+          const x = rot[i][p];
+          const y = rot[i][q];
+          const u = x * x - y * y;
+          const w = 2 * x * y;
+          A += u;
+          B += w;
+          C += u * u - w * w;
+          D += 2 * u * w;
+        }
+        const num = D - (2 * A * B) / k;
+        const den = C - (A * A - B * B) / k;
+        const phi = 0.25 * Math.atan2(num, den);
+        if (Math.abs(phi) > maxAngle) maxAngle = Math.abs(phi);
+        if (Math.abs(phi) < 1e-6) continue;
+        const c = Math.cos(phi);
+        const s = Math.sin(phi);
+        for (let i = 0; i < k; i++) {
+          const xp = rot[i][p];
+          const xq = rot[i][q];
+          rot[i][p] = c * xp + s * xq;
+          rot[i][q] = -s * xp + c * xq;
+        }
+      }
+    }
+    if (maxAngle < 1e-5) break;
+  }
+
+  // Denormalize & flip sign so largest loading per factor is positive
+  const out = rot.map((row, i) => row.map((v) => v * h[i]));
+  for (let j = 0; j < m; j++) {
+    let sum = 0;
+    for (let i = 0; i < k; i++) sum += out[i][j];
+    if (sum < 0) {
+      for (let i = 0; i < k; i++) out[i][j] = -out[i][j];
+    }
+  }
+  return out;
+}
+
+/** Right-tail p-value approximation for Chi-square(df) via Wilson-Hilferty cube-root transform */
+function chiSquareRightTailP(chi2: number, df: number): number {
+  if (!Number.isFinite(chi2) || chi2 <= 0 || df < 1) return 1;
+  const k = df;
+  const z = (Math.pow(chi2 / k, 1 / 3) - (1 - 2 / (9 * k))) / Math.sqrt(2 / (9 * k));
+  if (z <= 0) return Math.min(1, 0.5 + (1 - normalTwoTailedP(z)) / 2);
+  return Math.max(0.0001, normalTwoTailedP(z) / 2);
+}
+
+/**
+ * Exploratory Factor Analysis (PCA + Varimax Rotation + KMO + Bartlett's Sphericity Test)
+ * on the N x K item score matrix.
+ */
+function computeExploratoryFactorAnalysis(
+  itemVectors: number[][],
+  stepNumbers: number[],
+  stepMeta: Map<number, string>
+): FactorAnalysisResult | null {
+  const K = itemVectors.length;
+  const N = itemVectors[0]?.length || 0;
+  if (K < 4 || N < 15) return null;
+
+  // Build K x K correlation matrix R
+  const R: number[][] = Array.from({ length: K }, () => Array(K).fill(0));
+  for (let i = 0; i < K; i++) {
+    R[i][i] = 1;
+    for (let j = i + 1; j < K; j++) {
+      const c = computePearsonCorrelation(itemVectors[i], itemVectors[j]);
+      const r = c ? c.r : 0;
+      R[i][j] = r;
+      R[j][i] = r;
+    }
+  }
+
+  // KMO & Bartlett via inverted R
+  let kmo = 0;
+  let bartlettChi2 = 0;
+  const bartlettDf = (K * (K - 1)) / 2;
+  let bartlettP = 1;
+
+  const invRes = invertMatrixWithLogDet(R);
+  if (invRes) {
+    const { inv, logDet } = invRes;
+    let sumR2 = 0;
+    let sumP2 = 0;
+    for (let i = 0; i < K; i++) {
+      for (let j = i + 1; j < K; j++) {
+        const rij = R[i][j];
+        const denom = Math.sqrt(Math.max(1e-9, inv[i][i] * inv[j][j]));
+        const pij = -inv[i][j] / denom;
+        sumR2 += rij * rij;
+        sumP2 += pij * pij;
+      }
+    }
+    kmo = sumR2 + sumP2 > 1e-9 ? sumR2 / (sumR2 + sumP2) : 0;
+    bartlettChi2 = Math.max(0, -(N - 1 - (2 * K + 5) / 6) * logDet);
+    bartlettP = chiSquareRightTailP(bartlettChi2, bartlettDf);
+  }
+
+  // Eigen decomposition
+  const { values: eigenvalues, vectors } = jacobiEigenSymmetric(R);
+  const kaiserCount = eigenvalues.filter((ev) => ev >= 1.0).length;
+  const numFactors = Math.max(2, Math.min(4, kaiserCount || 2, K - 1));
+
+  // Unrotated loadings: L[i][f] = vectors[i][f] * sqrt(eigenvalues[f])
+  const unrotated: number[][] = Array.from({ length: K }, (_, i) =>
+    Array.from({ length: numFactors }, (_, f) => vectors[i][f] * Math.sqrt(Math.max(0, eigenvalues[f])))
+  );
+  const rotated = varimaxRotate(unrotated);
+
+  // Compute rotated variance explained per factor
+  const varianceExplainedPct = Array.from({ length: numFactors }, (_, f) => {
+    let ss = 0;
+    for (let i = 0; i < K; i++) ss += rotated[i][f] * rotated[i][f];
+    return (ss / K) * 100;
+  });
+  const totalVariancePct = varianceExplainedPct.reduce((a, b) => a + b, 0);
+
+  const items: FactorAnalysisItemRow[] = stepNumbers.map((sn, i) => {
+    const loads = rotated[i];
+    const communality = loads.reduce((acc, v) => acc + v * v, 0);
+    let primaryFactorIdx = 0;
+    let bestAbs = -1;
+    loads.forEach((v, idx) => {
+      if (Math.abs(v) > bestAbs) {
+        bestAbs = Math.abs(v);
+        primaryFactorIdx = idx;
+      }
+    });
+    return {
+      stepNumber: sn,
+      title: stepMeta.get(sn) || `Βήμα ${sn}`,
+      loadings: loads,
+      communality: Math.min(1, communality),
+      primaryFactorIdx,
+    };
+  });
+
+  const defaultLabels = [
+    'Παράγοντας 1 (Θεωρία & Έννοιες)',
+    'Παράγοντας 2 (Εφαρμογές & Επίλυση)',
+    'Παράγοντας 3 (Επιστημονική Διερεύνηση)',
+    'Παράγοντας 4 (Συνθετική Κατανόηση)',
+  ];
+  const factorLabels = Array.from({ length: numFactors }, (_, f) => defaultLabels[f] || `Παράγοντας ${f + 1}`);
+
+  return {
+    kmo,
+    bartlettChi2,
+    bartlettDf,
+    bartlettP,
+    eigenvalues,
+    varianceExplainedPct,
+    totalVariancePct,
+    numFactors,
+    factorLabels,
+    items,
   };
 }
 
@@ -513,12 +820,16 @@ export function computeWorksheetStatisticalReport(
   const attemptsScoreCorr = computePearsonCorrelation(meanAttemptsPerStudent, pcts);
   const albertScoreCorr = computePearsonCorrelation(albertUsesPerStudent, pcts);
 
+  // Exploratory Factor Analysis (PCA + Varimax + KMO + Bartlett)
+  const factorAnalysis = computeExploratoryFactorAnalysis(itemVectors, stepNumbers, stepMeta);
+
   return {
     descPct,
     histogramBins,
     cronbachAlpha,
     itemAnalysis,
     withinItemComparisons,
+    factorAnalysis,
     classGroups,
     classAnova,
     scaffoldingGroups,
@@ -590,7 +901,16 @@ export function buildQualitativeEvaluationSummary(
   report: WorksheetStatisticalReport,
   longitudinal: LongitudinalPairResult | null
 ): QualitativeSummaryResult {
-  const { descPct, cronbachAlpha, itemAnalysis, withinItemComparisons, albertEffectTTest, classGroups, classAnova } = report;
+  const {
+    descPct,
+    cronbachAlpha,
+    itemAnalysis,
+    withinItemComparisons,
+    factorAnalysis,
+    albertEffectTTest,
+    classGroups,
+    classAnova,
+  } = report;
 
   const alphaLabel =
     cronbachAlpha === null
@@ -608,6 +928,22 @@ export function buildQualitativeEvaluationSummary(
   const hardItems = itemAnalysis.filter((i) => i.verdict === 'hard');
   const reviewItems = itemAnalysis.filter((i) => i.verdict === 'review');
 
+  const factorSentence = factorAnalysis
+    ? ` Η παραγοντική ανάλυση (PCA · Varimax) έδειξε ${
+        factorAnalysis.kmo >= 0.7
+          ? 'καλή'
+          : factorAnalysis.kmo >= 0.6
+          ? 'αποδεκτή'
+          : 'μέτρια'
+      } καταλληλότητα δείγματος (KMO = ${factorAnalysis.kmo.toFixed(3)}, Bartlett χ²(${
+        factorAnalysis.bartlettDf
+      }) = ${factorAnalysis.bartlettChi2.toFixed(1)}, p ${
+        factorAnalysis.bartlettP < 0.001 ? '< .001' : `= ${factorAnalysis.bartlettP.toFixed(3)}`
+      }) και ανέδειξε ${factorAnalysis.numFactors} διακριτούς παράγοντες που ερμηνεύουν το ${factorAnalysis.totalVariancePct.toFixed(
+        1
+      )}% της συνολικής διακύμανσης.`
+    : '';
+
   const worksheetQualityText = `Στο φύλλο «${worksheetTitle}» (N = ${descPct.n} μαθητές), η μέση επίδοση διαμορφώθηκε στο M = ${descPct.mean.toFixed(
     1
   )}% (SD = ${descPct.sd.toFixed(1)}%, Διάμεσος = ${descPct.median.toFixed(1)}%). ${
@@ -620,7 +956,7 @@ export function buildQualitativeEvaluationSummary(
     hardItems.length > 0 ? `, ${hardItems.length} ιδιαίτερα δύσκολες (${hardItems.map((i) => `Q${i.stepNumber}`).join(', ')})` : ''
   }${
     reviewItems.length > 0 ? `, ενώ ${reviewItems.length} εμφανίζουν χαμηλή διάκριση (${reviewItems.map((i) => `Q${i.stepNumber}`).join(', ')}) και προτείνεται έλεγχος διατύπωσης.` : '.'
-  }`;
+  }${factorSentence}`;
 
   // 2. Albert Scaffolding Impact
   let albertImpactText = 'Δεν καταγράφηκε χρήση βοήθειας Αλβέρτου σε αυτό το φύλλο εργασίας.';
@@ -853,6 +1189,18 @@ ONEWAY ScorePct BY ClassCode
 * 5. Pearson Correlations.
 CORRELATIONS
   /VARIABLES=ScorePct MeanAttempts AlbertTotalTurns.
+
+* 6. Exploratory Factor Analysis (PCA with Varimax Rotation + KMO & Bartlett).
+FACTOR
+  /VARIABLES ${qVars}
+  /MISSING LISTWISE
+  /ANALYSIS ${qVars}
+  /PRINT INITIAL KMO EXTRACTION ROTATION
+  /PLOT EIGEN
+  /CRITERIA MINEIGEN(1) ITERATE(25)
+  /EXTRACTION PC
+  /CRITERIA ITERATE(25)
+  /ROTATION VARIMAX.
 `;
 
   return { csvContent, spsContent, baseName: safeBase };
