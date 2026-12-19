@@ -1,0 +1,574 @@
+import React, { useMemo, useState } from 'react';
+import {
+  BarChart3,
+  Download,
+  FileCode2,
+  FlaskConical,
+  Loader2,
+  Sparkles,
+  Trash2,
+  TrendingUp,
+} from 'lucide-react';
+import type { WorksheetSubmission } from './types';
+import {
+  buildSpssExportFiles,
+  computeLongitudinalComparison,
+  computeWorksheetStatisticalReport,
+} from './psychometricsAndSpss';
+
+export interface StatisticalStudyPanelProps {
+  realSubmissions: WorksheetSubmission[];
+  demoSubmissions: WorksheetSubmission[];
+  dataSource: 'real' | 'demo';
+  onChangeDataSource: (src: 'real' | 'demo') => void;
+  isBusyDemo: boolean;
+  onGenerateDemo100: () => void;
+  onClearDemo: () => void;
+}
+
+function formatP(p: number): string {
+  if (p < 0.001) return '< .001';
+  return `= ${p.toFixed(3).replace(/^0/, '')}`;
+}
+
+function downloadTextFile(filename: string, content: string, mime: string) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export const StatisticalStudyPanel: React.FC<StatisticalStudyPanelProps> = ({
+  realSubmissions,
+  demoSubmissions,
+  dataSource,
+  onChangeDataSource,
+  isBusyDemo,
+  onGenerateDemo100,
+  onClearDemo,
+}) => {
+  const activeSubs = dataSource === 'demo' ? demoSubmissions : realSubmissions;
+
+  // Group submissions by worksheetSlug
+  const worksheetGroups = useMemo(() => {
+    const map = new Map<string, { slug: string; title: string; subs: WorksheetSubmission[] }>();
+    for (const s of activeSubs) {
+      const g = map.get(s.worksheetSlug);
+      if (g) g.subs.push(s);
+      else map.set(s.worksheetSlug, { slug: s.worksheetSlug, title: s.worksheetTitle, subs: [s] });
+    }
+    return Array.from(map.values()).sort((a, b) => b.subs.length - a.subs.length);
+  }, [activeSubs]);
+
+  const [selectedSlug, setSelectedSlug] = useState<string>('');
+  const currentGroup =
+    worksheetGroups.find((g) => g.slug === selectedSlug) || worksheetGroups[0] || null;
+
+  const report = useMemo(
+    () => (currentGroup ? computeWorksheetStatisticalReport(currentGroup.subs) : null),
+    [currentGroup]
+  );
+
+  // Longitudinal comparison when 2+ worksheets exist in the active dataset
+  const longitudinal = useMemo(() => {
+    if (worksheetGroups.length < 2) return null;
+    // Order oldest -> newest by earliest createdAt
+    const ordered = [...worksheetGroups].sort((a, b) =>
+      (a.subs[0]?.createdAt || '').localeCompare(b.subs[0]?.createdAt || '')
+    );
+    return computeLongitudinalComparison(ordered[0].subs, ordered[1].subs);
+  }, [worksheetGroups]);
+
+  const handleExportSpssCsv = () => {
+    if (!currentGroup) return;
+    const { csvContent, baseName } = buildSpssExportFiles(currentGroup.title, currentGroup.subs);
+    downloadTextFile(`${baseName}.csv`, csvContent, 'text/csv;charset=utf-8;');
+  };
+
+  const handleExportSpssSyntax = () => {
+    if (!currentGroup) return;
+    const { spsContent, baseName } = buildSpssExportFiles(currentGroup.title, currentGroup.subs);
+    downloadTextFile(`${baseName}.sps`, spsContent, 'text/plain;charset=utf-8;');
+  };
+
+  const maxHistCount = report ? Math.max(1, ...report.histogramBins.map((b) => b.count)) : 1;
+
+  return (
+    <div className="space-y-4 text-[#1b2a4a]">
+      {/* Isolated Demo Sandbox Control Bar */}
+      <div className="rounded-xl bg-[#f7f5f0]/95 border border-[#dfd8cb] p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex items-center p-0.5 rounded-lg bg-[#e6e1d7] border border-[#d5cbb8] text-xs">
+            <button
+              type="button"
+              onClick={() => onChangeDataSource('real')}
+              className={`px-3 py-1.5 rounded-md font-bold transition cursor-pointer ${
+                dataSource === 'real'
+                  ? 'bg-[#1b2a4a] text-white shadow-xs'
+                  : 'text-[#4a6278] hover:text-[#1b2a4a]'
+              }`}
+            >
+              Πραγματικά ({realSubmissions.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeDataSource('demo')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md font-bold transition cursor-pointer ${
+                dataSource === 'demo'
+                  ? 'bg-[#5b3f8c] text-white shadow-xs'
+                  : 'text-[#4a6278] hover:text-[#1b2a4a]'
+              }`}
+            >
+              <FlaskConical className="w-3.5 h-3.5" />
+              <span>Demo Sandbox ({demoSubmissions.length})</span>
+            </button>
+          </div>
+          <span className="text-[11px] text-[#5c768d]">
+            {dataSource === 'demo'
+              ? 'Ξεχωριστή συλλογή demo_worksheet_submissions — 0% ανάμειξη με πραγματικούς μαθητές.'
+              : 'Εμφάνιση πραγματικών υποβολών μαθητών.'}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={isBusyDemo}
+            onClick={onGenerateDemo100}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1b2a4a] hover:bg-[#234978] disabled:opacity-55 text-white text-xs font-bold transition cursor-pointer shadow-xs"
+          >
+            {isBusyDemo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+            <span>Δημιουργία 100 Demo Μαθητών (2 Φύλλα)</span>
+          </button>
+          {demoSubmissions.length > 0 && (
+            <button
+              type="button"
+              disabled={isBusyDemo}
+              onClick={onClearDemo}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 text-xs font-bold transition cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Καθαρισμός Demo</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Empty State */}
+      {!currentGroup || !report ? (
+        <div className="rounded-xl bg-white/85 border border-[#e6e0d5] p-10 text-center space-y-2.5">
+          <BarChart3 className="w-8 h-8 text-[#5c768d] mx-auto" />
+          <div className="text-sm font-extrabold text-[#1b2a4a]">
+            {dataSource === 'demo'
+              ? 'Το Demo Sandbox είναι άδειο'
+              : 'Δεν υπάρχουν ακόμα αρκετές υποβολές για στατιστική μελέτη'}
+          </div>
+          <p className="text-xs text-[#5c768d] max-w-md mx-auto">
+            Πάτα «Δημιουργία 100 Demo Μαθητών (2 Φύλλα)» για να δεις αμέσως ραβδογράμματα, Cronbach&apos;s α, t-test Αλβέρτου, ANOVA τμημάτων, διαχρονική σύγκριση &amp; εξαγωγή SPSS.
+          </p>
+        </div>
+      ) : (
+        <>
+          {/* Worksheet Picker + SPSS Export Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {worksheetGroups.map((g) => (
+                <button
+                  key={g.slug}
+                  type="button"
+                  onClick={() => setSelectedSlug(g.slug)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                    g.slug === currentGroup.slug
+                      ? 'bg-[#1b2a4a] text-white border-[#1b2a4a]'
+                      : 'bg-white text-[#4a6278] border-[#dfd8cb] hover:border-[#234978]'
+                  }`}
+                >
+                  {g.title} ({g.subs.length})
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleExportSpssCsv}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#e8eef6] hover:bg-[#dce6f3] border border-[#b9c9dd] text-[#1b2a4a] text-xs font-bold transition cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>SPSS Data (.csv)</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleExportSpssSyntax}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-[#f7f5f0] border border-[#dfd8cb] text-[#1b2a4a] text-xs font-bold transition cursor-pointer"
+              >
+                <FileCode2 className="w-3.5 h-3.5" />
+                <span>SPSS Syntax (.sps)</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 5 Psychometric KPI Cards */}
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5">
+            <div className="rounded-xl bg-white border border-[#e6e0d5] p-3">
+              <div className="text-[10.5px] font-bold text-[#5c768d]">ΔΕΙΓΜΑ &amp; ΔΙΑΜΕΣΟΣ</div>
+              <div className="text-lg font-black text-[#1b2a4a] mt-0.5 tabular-nums">
+                N = {report.descPct.n}
+              </div>
+              <div className="text-[10.5px] text-[#5c768d] mt-0.5">
+                Median {report.descPct.median.toFixed(1)}% · IQR {report.descPct.iqr.toFixed(1)}
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-white border border-[#e6e0d5] p-3">
+              <div className="text-[10.5px] font-bold text-[#5c768d]">ΜΕΣΟΣ ΟΡΟΣ ± SD</div>
+              <div className="text-lg font-black text-[#1b2a4a] mt-0.5 tabular-nums">
+                {report.descPct.mean.toFixed(1)}% ± {report.descPct.sd.toFixed(1)}
+              </div>
+              <div className="text-[10.5px] text-[#5c768d] mt-0.5">
+                Skew {report.descPct.skewness.toFixed(2)} · Kurt {report.descPct.kurtosis.toFixed(2)}
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-white border border-[#e6e0d5] p-3">
+              <div className="text-[10.5px] font-bold text-[#5c768d]">CRONBACH&apos;S ALPHA (α)</div>
+              <div className="text-lg font-black text-[#1b2a4a] mt-0.5 tabular-nums">
+                {report.cronbachAlpha !== null ? `α = ${report.cronbachAlpha.toFixed(3)}` : '—'}
+              </div>
+              <div className="text-[10.5px] text-[#5c768d] mt-0.5">
+                {report.cronbachAlpha === null
+                  ? 'Χρειάζονται ≥ 5 μαθητές'
+                  : report.cronbachAlpha >= 0.8
+                  ? 'Πολύ καλή αξιοπιστία'
+                  : report.cronbachAlpha >= 0.7
+                  ? 'Καλή αξιοπιστία (α ≥ 0.70)'
+                  : report.cronbachAlpha >= 0.6
+                  ? 'Αποδεκτή (διερευνητική)'
+                  : 'Χαμηλή συνοχή ερωτήσεων'}
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-white border border-[#e6e0d5] p-3">
+              <div className="text-[10.5px] font-bold text-[#5c768d]">ΕΠΙΔΡΑΣΗ ΑΛΒΕΡΤΟΥ</div>
+              {report.albertEffectTTest ? (
+                <>
+                  <div className="text-lg font-black text-[#234978] mt-0.5 tabular-nums">
+                    d = {report.albertEffectTTest.cohensD.toFixed(2)}
+                  </div>
+                  <div className="text-[10.5px] text-[#5c768d] mt-0.5 tabular-nums">
+                    t = {report.albertEffectTTest.t.toFixed(2)}, p {formatP(report.albertEffectTTest.pApprox)}
+                  </div>
+                </>
+              ) : (
+                <div className="text-xs text-[#5c768d] mt-1">Χωρίς χρήση Αλβέρτου ακόμα</div>
+              )}
+            </div>
+
+            <div className="rounded-xl bg-white border border-[#e6e0d5] p-3">
+              <div className="text-[10.5px] font-bold text-[#5c768d]">ANOVA ΤΜΗΜΑΤΩΝ</div>
+              {report.classAnova ? (
+                <>
+                  <div className="text-lg font-black text-[#1b2a4a] mt-0.5 tabular-nums">
+                    F = {report.classAnova.f.toFixed(2)}
+                  </div>
+                  <div className="text-[10.5px] text-[#5c768d] mt-0.5 tabular-nums">
+                    p {formatP(report.classAnova.pApprox)} · η² = {report.classAnova.etaSquared.toFixed(3)}
+                  </div>
+                </>
+              ) : (
+                <div className="text-xs text-[#5c768d] mt-1">Χρειάζονται ≥ 2 τμήματα</div>
+              )}
+            </div>
+          </div>
+
+          {/* 2x2 Charts Grid */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+            {/* Chart 1: Score Distribution Histogram */}
+            <div className="rounded-xl bg-white border border-[#e6e0d5] p-3.5 space-y-2">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-extrabold text-[#1b2a4a]">
+                  Κατανομή Βαθμολογιών (Ιστόγραμμα 0–100%)
+                </h4>
+                <span className="text-[10.5px] font-bold text-[#234978]">
+                  Μ.Ο. = {report.descPct.mean.toFixed(1)}%
+                </span>
+              </div>
+              <div className="h-[150px] flex items-end gap-1.5 pt-4 pb-1 px-1">
+                {report.histogramBins.map((b) => {
+                  const hPct = Math.round((b.count / maxHistCount) * 100);
+                  return (
+                    <div key={b.label} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
+                      <span className="text-[9.5px] font-bold text-[#4a6278] tabular-nums">
+                        {b.count > 0 ? b.count : ''}
+                      </span>
+                      <div
+                        style={{ height: `${Math.max(b.count > 0 ? 6 : 1, hPct)}%` }}
+                        className="w-full rounded-t-md bg-[#234978]/85 hover:bg-[#1b2a4a] transition-all"
+                        title={`${b.label}%: ${b.count} μαθητές`}
+                      />
+                      <span className="text-[8.5px] font-semibold text-[#5c768d] truncate">
+                        {b.min}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Chart 2: Item Difficulty Bar Chart */}
+            <div className="rounded-xl bg-white border border-[#e6e0d5] p-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-xs font-extrabold text-[#1b2a4a]">
+                  Ποσοστό Επιτυχίας ανά Ερώτηση (Item Difficulty p)
+                </h4>
+                <div className="flex items-center gap-2 text-[9.5px] font-bold">
+                  <span className="inline-flex items-center gap-1 text-[#234978]">
+                    <span className="w-2 h-2 rounded-[3px] bg-[#234978]" /> Κανονική
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[#0d9488]">
+                    <span className="w-2 h-2 rounded-[3px] bg-[#0d9488]" /> Hint
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[#6d28d9]">
+                    <span className="w-2 h-2 rounded-[3px] bg-[#6d28d9]" /> Αλβέρτος AI
+                  </span>
+                </div>
+              </div>
+              <div className="h-[150px] flex items-end gap-1.5 pt-4 pb-1 px-1">
+                {report.itemAnalysis.map((it) => {
+                  const pct = Math.round(it.difficultyP * 100);
+                  const barColor =
+                    it.agentPct > 0
+                      ? 'bg-[#6d28d9]'
+                      : it.hintPct > 0
+                      ? 'bg-[#0d9488]'
+                      : 'bg-[#234978]/80';
+                  return (
+                    <div
+                      key={it.stepNumber}
+                      className="flex-1 flex flex-col items-center gap-1 h-full justify-end"
+                      title={`Βήμα ${it.stepNumber} · ${it.title}: ${pct}% επιτυχία (r=${it.discriminationR.toFixed(2)})`}
+                    >
+                      <span className="text-[9.5px] font-bold text-[#4a6278] tabular-nums">
+                        {pct}%
+                      </span>
+                      <div
+                        style={{ height: `${Math.max(4, pct)}%` }}
+                        className={`w-full rounded-t-md ${barColor} transition-all`}
+                      />
+                      <span className="text-[9px] font-bold text-[#1b2a4a]">Q{it.stepNumber}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Chart 3: Albert Scaffolding Comparison */}
+            <div className="rounded-xl bg-white border border-[#e6e0d5] p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-xs font-extrabold text-[#1b2a4a]">
+                  Επίδραση Αλβέρτου (Χωρίς vs Hint vs Αλβέρτος AI)
+                </h4>
+                {report.attemptsScoreCorr && (
+                  <span className="text-[10px] font-bold text-[#5c768d]">
+                    r(προσπ., βαθμός) = {report.attemptsScoreCorr.r.toFixed(2)}
+                  </span>
+                )}
+              </div>
+              <div className="space-y-2.5 pt-1">
+                {report.scaffoldingGroups.map((g) => {
+                  const color =
+                    g.mode === 'agent'
+                      ? 'bg-[#6d28d9]'
+                      : g.mode === 'hint'
+                      ? 'bg-[#0d9488]'
+                      : 'bg-[#64748b]';
+                  return (
+                    <div key={g.mode} className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="font-bold text-[#1b2a4a]">
+                          {g.labelEl}{' '}
+                          <span className="text-[#5c768d] font-medium">(n = {g.nResponses})</span>
+                        </span>
+                        <span className="font-extrabold text-[#1b2a4a] tabular-nums">
+                          {g.nResponses > 0 ? `${g.successPct.toFixed(1)}%` : '—'}{' '}
+                          {g.nResponses > 0 && (
+                            <span className="text-[10px] font-medium text-[#5c768d]">
+                              · {g.meanAttempts.toFixed(2)} προσπ.
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                      <div className="h-3 rounded-md bg-[#f1ede4] overflow-hidden">
+                        <div
+                          style={{ width: `${Math.min(100, Math.round(g.successPct))}%` }}
+                          className={`h-full rounded-md ${color} transition-all`}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Chart 4: Class Comparison (M ± SD) */}
+            <div className="rounded-xl bg-white border border-[#e6e0d5] p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-xs font-extrabold text-[#1b2a4a]">
+                  Σύγκριση Τμημάτων (Μέσος Όρος ± SD)
+                </h4>
+                {report.classAnova && (
+                  <span className="text-[10px] font-bold text-[#5c768d] tabular-nums">
+                    F({report.classAnova.dfBetween}, {report.classAnova.dfWithin}) = {report.classAnova.f.toFixed(2)}, p {formatP(report.classAnova.pApprox)}
+                  </span>
+                )}
+              </div>
+              <div className="space-y-2.5 pt-1">
+                {report.classGroups.map((cg) => (
+                  <div key={cg.className} className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-bold text-[#1b2a4a]">
+                        Τμήμα {cg.className}{' '}
+                        <span className="text-[#5c768d] font-medium">(n = {cg.n})</span>
+                      </span>
+                      <span className="font-extrabold text-[#1b2a4a] tabular-nums">
+                        {cg.meanPct.toFixed(1)}% ± {cg.sdPct.toFixed(1)}
+                      </span>
+                    </div>
+                    <div className="h-3 rounded-md bg-[#f1ede4] overflow-hidden">
+                      <div
+                        style={{ width: `${Math.min(100, Math.round(cg.meanPct))}%` }}
+                        className="h-full rounded-md bg-[#234978] transition-all"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Longitudinal Multi-Worksheet Comparison (when 2+ worksheets share same student cohort) */}
+          {longitudinal && (
+            <div className="rounded-xl bg-[#eef4fa]/80 border border-[#bfd1e6] p-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-lg bg-[#1b2a4a] text-white flex items-center justify-center shrink-0">
+                  <TrendingUp className="w-4.5 h-4.5" />
+                </div>
+                <div>
+                  <div className="text-xs font-extrabold text-[#1b2a4a]">
+                    Διαχρονική Μελέτη Ιδίου Δείγματος (Matched N = {longitudinal.matchedN} μαθητές)
+                  </div>
+                  <div className="text-[11px] text-[#4a6278]">
+                    {longitudinal.ws1Title} ({longitudinal.mean1.toFixed(1)}%) → {longitudinal.ws2Title} ({longitudinal.mean2.toFixed(1)}%)
+                  </div>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold tabular-nums">
+                <span
+                  className={`px-2.5 py-1 rounded-lg border ${
+                    longitudinal.deltaMean >= 0
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : 'bg-rose-50 text-rose-800 border-rose-200'
+                  }`}
+                >
+                  Δ = {longitudinal.deltaMean >= 0 ? '+' : ''}
+                  {longitudinal.deltaMean.toFixed(1)}%
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-white border border-[#cbd5e1] text-[#1b2a4a]">
+                  Paired t = {longitudinal.pairedT.toFixed(2)} (p {formatP(longitudinal.pApprox)})
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-white border border-[#cbd5e1] text-[#234978]">
+                  Cohen&apos;s dz = {longitudinal.cohensDz.toFixed(2)} · r = {longitudinal.pearsonR.toFixed(2)}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Psychometric Item Analysis Table */}
+          <div className="rounded-xl bg-white border border-[#e6e0d5] overflow-hidden">
+            <div className="px-3.5 py-2.5 bg-[#f7f5f0] border-b border-[#e6e0d5] flex items-center justify-between">
+              <h4 className="text-xs font-extrabold text-[#1b2a4a]">
+                Ψυχομετρική Ανάλυση Ερωτήσεων (Item Analysis · SPSS Style)
+              </h4>
+              <span className="text-[10.5px] text-[#5c768d]">
+                p: Δυσκολία (0.35–0.85 ιδανικό) · r_pb: Δείκτης Διάκρισης (&gt; 0.20 καλό)
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left border-collapse">
+                <thead>
+                  <tr className="bg-[#faf8f4] border-b border-[#e6e0d5] text-[10.5px] text-[#5c768d]">
+                    <th className="py-2 px-3 font-bold">Ερώτηση</th>
+                    <th className="py-2 px-2.5 font-bold text-center">Δυσκολία (p)</th>
+                    <th className="py-2 px-2.5 font-bold text-center">Διάκριση (r_pb)</th>
+                    <th className="py-2 px-2.5 font-bold text-center">Μ.Ο. Προσπ.</th>
+                    <th className="py-2 px-2.5 font-bold text-center">Hint %</th>
+                    <th className="py-2 px-2.5 font-bold text-center">Αλβέρτος AI</th>
+                    <th className="py-2 px-3 font-bold text-right">Κρίση</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.itemAnalysis.map((it) => (
+                    <tr key={it.stepNumber} className="border-b border-[#f0ece3] last:border-0 hover:bg-[#faf8f4]">
+                      <td className="py-2 px-3 font-bold text-[#1b2a4a]">
+                        Q{it.stepNumber} · {it.title}
+                      </td>
+                      <td className="py-2 px-2.5 text-center font-bold tabular-nums">
+                        {it.difficultyP.toFixed(2)} ({Math.round(it.difficultyP * 100)}%)
+                      </td>
+                      <td
+                        className={`py-2 px-2.5 text-center font-bold tabular-nums ${
+                          it.discriminationR >= 0.25
+                            ? 'text-emerald-700'
+                            : it.discriminationR >= 0.15
+                            ? 'text-[#234978]'
+                            : 'text-rose-700'
+                        }`}
+                      >
+                        {it.discriminationR.toFixed(2)}
+                      </td>
+                      <td className="py-2 px-2.5 text-center tabular-nums">
+                        {it.meanAttempts.toFixed(2)}
+                      </td>
+                      <td className="py-2 px-2.5 text-center tabular-nums">
+                        {it.hintPct > 0 ? `${Math.round(it.hintPct)}%` : '—'}
+                      </td>
+                      <td className="py-2 px-2.5 text-center tabular-nums">
+                        {it.agentPct > 0
+                          ? `${Math.round(it.agentPct)}% (${it.meanAlbertTurns.toFixed(1)} ερωτ.)`
+                          : '—'}
+                      </td>
+                      <td className="py-2 px-3 text-right">
+                        <span
+                          className={`inline-block px-2 py-0.5 rounded-[5px] text-[10px] font-bold ${
+                            it.verdict === 'ideal'
+                              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                              : it.verdict === 'easy'
+                              ? 'bg-sky-50 text-sky-800 border border-sky-200'
+                              : it.verdict === 'hard'
+                              ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                              : 'bg-rose-50 text-rose-800 border border-rose-200'
+                          }`}
+                        >
+                          {it.verdict === 'ideal'
+                            ? 'Ιδανική'
+                            : it.verdict === 'easy'
+                            ? 'Εύκολη'
+                            : it.verdict === 'hard'
+                            ? 'Δύσκολη'
+                            : 'Θέλει έλεγχο'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+};

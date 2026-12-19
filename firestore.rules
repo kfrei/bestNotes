@@ -236,6 +236,14 @@ rules_version = '2';
 //   - updatedAt: string (required, 1..100 chars) - ISO timestamp of last progress update
 //   - createdAt: string (required, 1..100 chars, immutable) - ISO timestamp of initial creation
 //
+// Collection: demo_worksheet_submissions
+// Document ID: {submissionId} (must match data.id, immutable)
+// Purpose: Isolated sandbox collection for fake/demo statistical testing that can be wiped
+//   cleanly without touching real student `worksheet_submissions`.
+// Fields:
+//   - Exact same schema as `worksheet_submissions` (validated via `isValidWorksheetSubmission`).
+//   - Access restricted exclusively to authenticated teachers for their own `teacherUid` or Admin.
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -1028,6 +1036,29 @@ service cloud.firestore {
         (isAuthenticated() && resource.data.teacherUid == request.auth.uid);
       allow create: if isValidWorksheetSubmission(request.resource.data, submissionId);
       allow update: if isValidWorksheetSubmission(request.resource.data, submissionId) &&
+        areImmutableFieldsUnchanged([
+          'id',
+          'teacherUid',
+          'worksheetSlug',
+          'studentCodeNorm',
+          'createdAt'
+        ]);
+      allow delete: if isAdmin() ||
+        (isAuthenticated() && resource.data.teacherUid == request.auth.uid);
+    }
+
+    // Isolated sandbox collection for fake/demo statistical testing.
+    // Mirrors the `worksheet_submissions` schema via `isValidWorksheetSubmission` so teachers/admins
+    // can seed, inspect, and cleanly wipe demo statistics without touching real student `worksheet_submissions`.
+    match /demo_worksheet_submissions/{submissionId} {
+      allow read: if isAdmin() ||
+        (isAuthenticated() && resource.data.teacherUid == request.auth.uid);
+      allow create: if isAuthenticated() &&
+        (isAdmin() || request.resource.data.teacherUid == request.auth.uid) &&
+        isValidWorksheetSubmission(request.resource.data, submissionId);
+      allow update: if isAuthenticated() &&
+        (isAdmin() || resource.data.teacherUid == request.auth.uid) &&
+        isValidWorksheetSubmission(request.resource.data, submissionId) &&
         areImmutableFieldsUnchanged([
           'id',
           'teacherUid',

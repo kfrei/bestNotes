@@ -4,12 +4,14 @@ import type { Notebook } from '../../types/note';
 import { isNotebookPublishedAsLivePdf } from '../livePdf/livePdfCloudService';
 import {
   ArrowLeft,
+  BarChart3,
   BookOpen,
   Check,
   CheckCircle2,
   ClipboardList,
   Copy,
   FileSpreadsheet,
+  FlaskConical,
   GraduationCap,
   LayoutDashboard,
   Loader2,
@@ -29,13 +31,19 @@ import {
   saveTeacherProfileWithUniqueNickname,
 } from './teacherPortalService';
 import {
+  clearDemoSandboxSubmissions,
+  generateDemo100StudentsSandbox,
+  listDemoSandboxSubmissions,
+} from './demoSandboxService';
+import { StatisticalStudyPanel } from './StatisticalStudyPanel';
+import {
   normalizeClassSection,
   normalizeTeacherNickname,
   type TeacherProfile,
   type WorksheetSubmission,
 } from './types';
 
-export type TeacherPortalTab = 'overview' | 'worksheets' | 'students' | 'profile';
+export type TeacherPortalTab = 'overview' | 'worksheets' | 'students' | 'stats' | 'profile';
 
 export interface TeacherPortalViewProps {
   currentUser: User | null;
@@ -54,8 +62,14 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<TeacherPortalTab>('overview');
   const [profile, setProfile] = useState<TeacherProfile | null>(null);
-  const [submissions, setSubmissions] = useState<WorksheetSubmission[]>([]);
+  const [realSubmissions, setRealSubmissions] = useState<WorksheetSubmission[]>([]);
+  const [demoSubmissions, setDemoSubmissions] = useState<WorksheetSubmission[]>([]);
+  const [dataSource, setDataSource] = useState<'real' | 'demo'>('real');
+  const [isBusyDemo, setIsBusyDemo] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+
+  const submissions = dataSource === 'demo' ? demoSubmissions : realSubmissions;
+  const setSubmissions = dataSource === 'demo' ? setDemoSubmissions : setRealSubmissions;
 
   // Profile editor state
   const [firstNameDraft, setFirstNameDraft] = useState('');
@@ -80,12 +94,14 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
     if (!currentUser?.uid) return;
     setIsLoading(true);
     try {
-      const [prof, subs] = await Promise.all([
+      const [prof, subs, demoSubs] = await Promise.all([
         fetchTeacherProfile(currentUser.uid),
         fetchTeacherSubmissions(currentUser.uid),
+        listDemoSandboxSubmissions(currentUser.uid).catch(() => [] as WorksheetSubmission[]),
       ]);
       setProfile(prof);
-      setSubmissions(subs);
+      setRealSubmissions(subs);
+      setDemoSubmissions(demoSubs);
       if (prof) {
         const parts = (prof.displayName || currentUser.displayName || '').trim().split(/\s+/).filter(Boolean);
         setFirstNameDraft(parts[0] || '');
@@ -427,6 +443,42 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
     document.body.removeChild(a);
   };
 
+  const handleGenerateDemo100 = async () => {
+    if (!currentUser?.uid || isBusyDemo) return;
+    setIsBusyDemo(true);
+    try {
+      const { createdCount } = await generateDemo100StudentsSandbox({
+        teacherUid: currentUser.uid,
+        teacherNickname: profile?.nickname || 'demo',
+      });
+      const freshDemo = await listDemoSandboxSubmissions(currentUser.uid);
+      setDemoSubmissions(freshDemo);
+      setDataSource('demo');
+      showToast?.(
+        `✨ Δημιουργήθηκαν ${createdCount} δοκιμαστικές υποβολές (100 μαθητές × 2 φύλλα) στο απομονωμένο Demo Sandbox!`
+      );
+    } catch (err: any) {
+      showToast?.(`⚠️ Σφάλμα δημιουργίας Demo Sandbox: ${err?.message || 'Δοκίμασε ξανά.'}`);
+    } finally {
+      setIsBusyDemo(false);
+    }
+  };
+
+  const handleClearDemoSandbox = async () => {
+    if (!currentUser?.uid || isBusyDemo) return;
+    setIsBusyDemo(true);
+    try {
+      const deleted = await clearDemoSandboxSubmissions(currentUser.uid);
+      setDemoSubmissions([]);
+      setDataSource('real');
+      showToast?.(`🗑️ Καθαρίστηκαν ${deleted} demo εγγραφές — τα πραγματικά δεδομένα έμειναν ανέπαφα.`);
+    } catch (err: any) {
+      showToast?.(`⚠️ Σφάλμα καθαρισμού Demo Sandbox: ${err?.message || 'Δοκίμασε ξανά.'}`);
+    } finally {
+      setIsBusyDemo(false);
+    }
+  };
+
   const navItems: Array<{
     id: TeacherPortalTab;
     label: string;
@@ -446,6 +498,11 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
       label: 'Μαθητές',
       icon: <Users className="w-4 h-4" />,
       badge: kpis.uniqueStudents || undefined,
+    },
+    {
+      id: 'stats',
+      label: 'Στατιστική Μελέτη (SPSS)',
+      icon: <BarChart3 className="w-4 h-4" />,
     },
   ];
 
@@ -556,8 +613,22 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
                 (selectedStudent
                   ? `Μαθητής: ${selectedStudent.studentCode} (${selectedStudent.classSection})`
                   : 'Μαθητές & Ατομική Πρόοδος')}
+              {activeTab === 'stats' && 'Στατιστική Μελέτη & Ψυχομετρική Ανάλυση (SPSS)'}
               {activeTab === 'profile' && 'Προφίλ Καθηγητή & Μοναδικό Nickname'}
             </h2>
+            {dataSource === 'demo' && activeTab !== 'stats' && (
+              <div className="inline-flex items-center gap-1.5 mt-1 px-2 py-0.5 rounded-[5px] bg-[#efe9f7] border border-[#d4c4eb] text-[10.5px] font-bold text-[#4b3178]">
+                <FlaskConical className="w-3 h-3" />
+                <span>Προβολή Demo Sandbox (100 δοκιμαστικοί μαθητές)</span>
+                <button
+                  type="button"
+                  onClick={() => setDataSource('real')}
+                  className="underline ml-1 cursor-pointer"
+                >
+                  Επιστροφή στα πραγματικά
+                </button>
+              </div>
+            )}
             <p className="text-xs text-[#5a7691] mt-0.5">
               {profile?.school || profile?.specialty
                 ? [profile.displayName, profile.specialty, profile.school].filter(Boolean).join(' · ')
@@ -640,6 +711,23 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
         )}
 
         {/* ==================== TAB 1: OVERVIEW ==================== */}
+        {activeTab === 'stats' && (
+          <StatisticalStudyPanel
+            realSubmissions={realSubmissions}
+            demoSubmissions={demoSubmissions}
+            dataSource={dataSource}
+            onChangeDataSource={(src) => {
+              setDataSource(src);
+              setSelectedWorksheetSlug(null);
+              setSelectedStudentKey(null);
+              setClassFilter('ALL');
+            }}
+            isBusyDemo={isBusyDemo}
+            onGenerateDemo100={() => void handleGenerateDemo100()}
+            onClearDemo={() => void handleClearDemoSandbox()}
+          />
+        )}
+
         {activeTab === 'overview' && (
           <div className="space-y-6">
             {/* KPI Grid */}
