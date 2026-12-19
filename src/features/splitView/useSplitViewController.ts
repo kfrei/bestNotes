@@ -90,11 +90,12 @@ export function useSplitViewController(params: UseSplitViewControllerParams) {
     if (!splitState.active || !activeNotebookId) return;
     setSplitState((prev) => {
       if (!prev.active) return prev;
-      // If user clicked the other split notebook's tab, just flip activeSide!
-      if (prev.activeSide === 'left' && activeNotebookId === prev.rightNotebookId) {
+      const isSameDocSplit = prev.leftNotebookId === prev.rightNotebookId;
+      // If user clicked the other split notebook's tab (when showing 2 different docs), just flip activeSide!
+      if (!isSameDocSplit && prev.activeSide === 'left' && activeNotebookId === prev.rightNotebookId) {
         return { ...prev, activeSide: 'right' };
       }
-      if (prev.activeSide === 'right' && activeNotebookId === prev.leftNotebookId) {
+      if (!isSameDocSplit && prev.activeSide === 'right' && activeNotebookId === prev.leftNotebookId) {
         return { ...prev, activeSide: 'left' };
       }
       if (prev.activeSide === 'left' && prev.leftNotebookId !== activeNotebookId) {
@@ -113,11 +114,6 @@ export function useSplitViewController(params: UseSplitViewControllerParams) {
       const currentActiveId = activeNotebookId || notebooks[0]?.id || '';
       if (!currentActiveId) return;
 
-      if (targetNotebookId === currentActiveId) {
-        showToast('ℹ️ Επίλεξε ένα διαφορετικό αρχείο για προβολή δίπλα-δίπλα.');
-        return;
-      }
-
       if (!openNotebookIds.includes(targetNotebookId)) {
         setOpenNotebookIds((prev) => (prev.includes(targetNotebookId) ? prev : [...prev, targetNotebookId]));
       }
@@ -131,7 +127,7 @@ export function useSplitViewController(params: UseSplitViewControllerParams) {
       }));
       setShowSplitPicker(false);
     },
-    [activeNotebookId, notebooks, openNotebookIds, setOpenNotebookIds, showToast]
+    [activeNotebookId, notebooks, openNotebookIds, setOpenNotebookIds]
   );
 
   const openSplitWithNewBlankNotebook = useCallback(() => {
@@ -168,16 +164,17 @@ export function useSplitViewController(params: UseSplitViewControllerParams) {
   const switchActiveSplitSide = useCallback(
     (nextSide: SplitSide, clickedPageIndex?: number) => {
       if (!splitState.active || splitState.activeSide === nextSide) return;
+      const outgoingSide = splitState.activeSide;
       const outgoingId =
-        splitState.activeSide === 'left'
+        outgoingSide === 'left'
           ? splitState.leftNotebookId
           : splitState.rightNotebookId;
       const incomingId =
         nextSide === 'left' ? splitState.leftNotebookId : splitState.rightNotebookId;
-      if (!incomingId || incomingId === outgoingId) return;
+      if (!incomingId) return;
 
-      // Save outgoing active pane view state
-      paneViewStateRef.current.set(outgoingId, {
+      // Save outgoing active pane view state keyed by side+notebookId (supports same notebook open twice!)
+      paneViewStateRef.current.set(`${outgoingSide}:${outgoingId}`, {
         pageIndex: activePageIndex,
         scrollTop: Math.max(0, -(panRef.current?.y || 0)),
         zoom: zoomRef.current || 1,
@@ -185,14 +182,16 @@ export function useSplitViewController(params: UseSplitViewControllerParams) {
 
       pauseAndReleaseSimulationsRef.current({ closingTab: false });
 
-      const savedIncoming = paneViewStateRef.current.get(incomingId);
+      const savedIncoming = paneViewStateRef.current.get(`${nextSide}:${incomingId}`);
       const nextPageIdx =
         typeof clickedPageIndex === 'number' && clickedPageIndex >= 0
           ? clickedPageIndex
           : savedIncoming?.pageIndex ?? 0;
 
       setSplitState((prev) => ({ ...prev, activeSide: nextSide }));
-      setActiveNotebookId(incomingId);
+      if (incomingId !== activeNotebookId) {
+        setActiveNotebookId(incomingId);
+      }
       setActivePageIndex(nextPageIdx);
       activeDrawingPageIndexRef.current = nextPageIdx;
       if (savedIncoming && Number.isFinite(savedIncoming.zoom)) {
@@ -210,6 +209,7 @@ export function useSplitViewController(params: UseSplitViewControllerParams) {
     },
     [
       activeDrawingPageIndexRef,
+      activeNotebookId,
       activePageIndex,
       panRef,
       pauseAndReleaseSimulationsRef,

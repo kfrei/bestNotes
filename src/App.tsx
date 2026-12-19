@@ -8541,11 +8541,18 @@ export default function App() {
                 } min-w-0 h-full pt-[56px] overflow-hidden`}
               >
                 <SplitSecondaryDocumentPane
+                  key={`${splitState.activeSide === 'left' ? 'right' : 'left'}:${secondaryNotebook.id}`}
                   notebook={secondaryNotebook}
-                  initialScrollTop={splitPaneViewStateRef.current.get(secondaryNotebook.id)?.scrollTop || 0}
+                  initialScrollTop={
+                    splitPaneViewStateRef.current.get(
+                      `${splitState.activeSide === 'left' ? 'right' : 'left'}:${secondaryNotebook.id}`
+                    )?.scrollTop || 0
+                  }
                   onScrollChange={(st) => {
-                    const prev = splitPaneViewStateRef.current.get(secondaryNotebook.id);
-                    splitPaneViewStateRef.current.set(secondaryNotebook.id, {
+                    const secSide = splitState.activeSide === 'left' ? 'right' : 'left';
+                    const key = `${secSide}:${secondaryNotebook.id}`;
+                    const prev = splitPaneViewStateRef.current.get(key);
+                    splitPaneViewStateRef.current.set(key, {
                       pageIndex: prev?.pageIndex ?? 0,
                       scrollTop: st,
                       zoom: prev?.zoom ?? 1,

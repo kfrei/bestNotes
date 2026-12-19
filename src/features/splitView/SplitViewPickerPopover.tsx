@@ -114,6 +114,16 @@ export const SplitViewPickerPopover: React.FC<SplitViewPickerPopoverProps> = ({
             <span>Κλείσιμο Διπλής Προβολής (1 Αρχείο)</span>
           </button>
         )}
+        {activeNotebookId && (
+          <button
+            type="button"
+            onClick={() => onSelectNotebook(activeNotebookId)}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#1b2a4a] hover:bg-[#234978] border border-[#1b2a4a] text-white text-xs font-bold transition cursor-pointer"
+          >
+            <Columns2 className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            <span>Άνοιγμα Ιδίου Αρχείου Δίπλα (2η Προβολή)</span>
+          </button>
+        )}
         {!isAdminViewerMode && onCreateNewBlankRight && (
           <button
             type="button"
