@@ -18,7 +18,12 @@ import {
   computeLongitudinalComparison,
   computeWorksheetStatisticalReport,
 } from './psychometricsAndSpss';
-import { computeLongitudinalCohortStudy } from './longitudinalStudyEngine';
+import {
+  computeLongitudinalCohortStudy,
+  WORKSHEET_ROLE_LABELS,
+  WORKSHEET_ROLE_ORDER,
+  type WorksheetStudyRole,
+} from './longitudinalStudyEngine';
 import { LongitudinalTrajectoryCard } from './LongitudinalTrajectoryCard';
 import { computeEquityAndSubgroupReport } from './equityAndSubgroupEngine';
 import { EquityModerationCard } from './EquityModerationCard';
@@ -99,8 +104,85 @@ export const StatisticalStudyPanel: React.FC<StatisticalStudyPanelProps> = ({
 
   const [selectedSlug, setSelectedSlug] = useState<string>('');
   const [copiedSummary, setCopiedSummary] = useState(false);
+
+  // Retroactive per-worksheet study role overrides (Pre-test / Intervention / Post-test / Delayed / Excluded)
+  const rolesStorageKey = `explainboards_spss_ws_roles_v1_${dataSource}`;
+  const [roleOverrides, setRoleOverrides] = useState<Record<string, WorksheetStudyRole>>(() => {
+    if (typeof window === 'undefined') return {};
+    try {
+      const raw = localStorage.getItem(rolesStorageKey);
+      return raw ? (JSON.parse(raw) as Record<string, WorksheetStudyRole>) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  // Sync overrides when switching between Real and Demo data sources
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const raw = localStorage.getItem(rolesStorageKey);
+      setRoleOverrides(raw ? (JSON.parse(raw) as Record<string, WorksheetStudyRole>) : {});
+    } catch {
+      setRoleOverrides({});
+    }
+  }, [rolesStorageKey]);
+
+  const setWorksheetRole = (slug: string, role: WorksheetStudyRole) => {
+    setRoleOverrides((prev) => {
+      const next = { ...prev, [slug]: role };
+      try {
+        localStorage.setItem(rolesStorageKey, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const resetWorksheetRoles = () => {
+    setRoleOverrides({});
+    try {
+      localStorage.removeItem(rolesStorageKey);
+    } catch {
+      // ignore
+    }
+  };
+
+  // Resolve effective role for every worksheet (explicit override -> title heuristic -> chronological position)
+  const worksheetGroupsWithRoles = useMemo(() => {
+    const n = worksheetGroups.length;
+    return worksheetGroups.map((g, idx) => {
+      const explicit = roleOverrides[g.slug];
+      if (explicit) return { ...g, role: explicit };
+      const low = g.title.toLowerCase();
+      if (/delayed|διατήρησ|επαναληπτ/.test(low)) return { ...g, role: 'delayed_posttest' as WorksheetStudyRole };
+      if (/pre[\s-]*test|αρχικ|προ[\s-]*τεστ/.test(low)) return { ...g, role: 'pretest' as WorksheetStudyRole };
+      if (/post[\s-]*test|τελικ|μετα[\s-]*τεστ/.test(low)) return { ...g, role: 'posttest' as WorksheetStudyRole };
+      if (n >= 2 && idx === 0) return { ...g, role: 'pretest' as WorksheetStudyRole };
+      if (n >= 2 && idx === n - 1) return { ...g, role: 'posttest' as WorksheetStudyRole };
+      return { ...g, role: 'intervention' as WorksheetStudyRole };
+    });
+  }, [worksheetGroups, roleOverrides]);
+
+  // Included worksheets ordered by role priority (Pre-test -> Intervention -> Post-test -> Delayed)
+  const orderedStudyGroups = useMemo(
+    () =>
+      worksheetGroupsWithRoles
+        .filter((g) => g.role !== 'excluded')
+        .sort((a, b) => {
+          const ra = WORKSHEET_ROLE_ORDER[a.role];
+          const rb = WORKSHEET_ROLE_ORDER[b.role];
+          if (ra !== rb) return ra - rb;
+          return a.earliest.localeCompare(b.earliest);
+        }),
+    [worksheetGroupsWithRoles]
+  );
+
   const currentGroup =
-    worksheetGroups.find((g) => g.slug === selectedSlug) || worksheetGroups[0] || null;
+    worksheetGroupsWithRoles.find((g) => g.slug === selectedSlug) ||
+    worksheetGroupsWithRoles[0] ||
+    null;
 
   const report = useMemo(
     () => (currentGroup ? computeWorksheetStatisticalReport(currentGroup.subs) : null),
@@ -109,24 +191,24 @@ export const StatisticalStudyPanel: React.FC<StatisticalStudyPanelProps> = ({
 
   // Full multi-wave Longitudinal Cohort Study (T1 Pre-test -> Intervention -> Tk Post-test)
   const longitudinalStudy = useMemo(
-    () => computeLongitudinalCohortStudy(worksheetGroups),
-    [worksheetGroups]
+    () => computeLongitudinalCohortStudy(worksheetGroupsWithRoles),
+    [worksheetGroupsWithRoles]
   );
 
   // Equity & Subgroup Moderation Analysis (Gender, School/Class Socio-Geographic Profile, Home Language)
   const equityReport = useMemo(
-    () => computeEquityAndSubgroupReport(worksheetGroups, teacherResearchProfile),
-    [worksheetGroups, teacherResearchProfile]
+    () => computeEquityAndSubgroupReport(orderedStudyGroups, teacherResearchProfile),
+    [orderedStudyGroups, teacherResearchProfile]
   );
 
   // Pairwise Pre-test vs Post-test comparison for Qualitative Summary card
   const longitudinal = useMemo(() => {
-    if (worksheetGroups.length < 2) return null;
+    if (orderedStudyGroups.length < 2) return null;
     return computeLongitudinalComparison(
-      worksheetGroups[0].subs,
-      worksheetGroups[worksheetGroups.length - 1].subs
+      orderedStudyGroups[0].subs,
+      orderedStudyGroups[orderedStudyGroups.length - 1].subs
     );
-  }, [worksheetGroups]);
+  }, [orderedStudyGroups]);
 
   const qualitativeSummary = useMemo(
     () =>
@@ -234,20 +316,39 @@ export const StatisticalStudyPanel: React.FC<StatisticalStudyPanelProps> = ({
           {/* Worksheet Picker + SPSS Export Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-1.5">
-              {worksheetGroups.map((g) => (
-                <button
-                  key={g.slug}
-                  type="button"
-                  onClick={() => setSelectedSlug(g.slug)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
-                    g.slug === currentGroup.slug
-                      ? 'bg-[#1b2a4a] text-white border-[#1b2a4a]'
-                      : 'bg-white text-[#4a6278] border-[#dfd8cb] hover:border-[#234978]'
-                  }`}
-                >
-                  {g.title} ({g.subs.length})
-                </button>
-              ))}
+              {worksheetGroupsWithRoles.map((g) => {
+                const roleTone =
+                  g.role === 'pretest'
+                    ? 'bg-sky-100 text-sky-900'
+                    : g.role === 'posttest' || g.role === 'delayed_posttest'
+                    ? 'bg-emerald-100 text-emerald-900'
+                    : g.role === 'excluded'
+                    ? 'bg-slate-200 text-slate-600'
+                    : 'bg-[#efe9f7] text-[#5b21b6]';
+                return (
+                  <button
+                    key={g.slug}
+                    type="button"
+                    onClick={() => setSelectedSlug(g.slug)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                      g.slug === currentGroup.slug
+                        ? 'bg-[#1b2a4a] text-white border-[#1b2a4a]'
+                        : 'bg-white text-[#4a6278] border-[#dfd8cb] hover:border-[#234978]'
+                    }`}
+                  >
+                    <span
+                      className={`px-1.5 py-0.5 rounded-[4px] text-[9.5px] font-extrabold ${
+                        g.slug === currentGroup.slug ? 'bg-white/20 text-white' : roleTone
+                      }`}
+                    >
+                      {WORKSHEET_ROLE_LABELS[g.role]}
+                    </span>
+                    <span>
+                      {g.title} ({g.subs.length})
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
             <div className="flex items-center gap-2">
@@ -269,6 +370,52 @@ export const StatisticalStudyPanel: React.FC<StatisticalStudyPanelProps> = ({
               </button>
             </div>
           </div>
+
+          {/* Retroactive Study Role Assigner (Pre-test / Intervention / Post-test / Delayed / Excluded) */}
+          {worksheetGroupsWithRoles.length >= 2 && (
+            <div className="rounded-xl bg-[#faf8f4] border border-[#dfd8cb] px-3.5 py-2.5 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-[11px] font-extrabold text-[#1b2a4a]">
+                  Ρόλος Φύλλων στη Διαχρονική Μελέτη (Αναδρομική Δήλωση: Pre-test / Παρέμβαση / Post-test)
+                </div>
+                {Object.keys(roleOverrides).length > 0 && (
+                  <button
+                    type="button"
+                    onClick={resetWorksheetRoles}
+                    className="text-[10.5px] font-bold text-[#234978] hover:underline cursor-pointer"
+                  >
+                    Επαναφορά αυτόματης ανίχνευσης
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {worksheetGroupsWithRoles.map((g) => (
+                  <div
+                    key={g.slug}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-white border border-[#e2dcd0] px-2.5 py-1 text-[11px]"
+                  >
+                    <span className="font-bold text-[#1b2a4a] max-w-[180px] truncate" title={g.title}>
+                      {g.title.replace(/\s*\[DEMO[^\]]*\]/gi, '')}
+                    </span>
+                    <select
+                      aria-label={`Ρόλος φύλλου ${g.title}`}
+                      value={g.role}
+                      onChange={(e) =>
+                        setWorksheetRole(g.slug, e.target.value as WorksheetStudyRole)
+                      }
+                      className="px-1.5 py-0.5 rounded-[5px] bg-[#eef4fa] border border-[#c8d6e5] text-[10.5px] font-extrabold text-[#1b2a4a] cursor-pointer focus:outline-none focus:border-[#234978]"
+                    >
+                      <option value="pretest">Pre-test</option>
+                      <option value="intervention">Παρέμβαση</option>
+                      <option value="posttest">Post-test</option>
+                      <option value="delayed_posttest">Delayed Post</option>
+                      <option value="excluded">Εκτός Μελέτης</option>
+                    </select>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* 5 Psychometric KPI Cards */}
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5">

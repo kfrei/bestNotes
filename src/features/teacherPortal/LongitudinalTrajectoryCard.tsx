@@ -287,11 +287,7 @@ export const LongitudinalTrajectoryCard: React.FC<LongitudinalTrajectoryCardProp
                       fontWeight="500"
                       fill="#5c768d"
                     >
-                      {i === 0
-                        ? 'Pre-test'
-                        : i === k - 1
-                        ? 'Post-test'
-                        : `Φύλλο ${i}`}
+                      {w.roleAxisLabel}
                     </text>
                   </g>
                 );

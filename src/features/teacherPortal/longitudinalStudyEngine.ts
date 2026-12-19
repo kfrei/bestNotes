@@ -1,8 +1,33 @@
 import type { WorksheetSubmission } from './types';
 
+export type WorksheetStudyRole =
+  | 'pretest'
+  | 'intervention'
+  | 'posttest'
+  | 'delayed_posttest'
+  | 'excluded';
+
+export const WORKSHEET_ROLE_ORDER: Record<WorksheetStudyRole, number> = {
+  pretest: 0,
+  intervention: 1,
+  posttest: 2,
+  delayed_posttest: 3,
+  excluded: 99,
+};
+
+export const WORKSHEET_ROLE_LABELS: Record<WorksheetStudyRole, string> = {
+  pretest: 'Pre-test',
+  intervention: 'Παρέμβαση',
+  posttest: 'Post-test',
+  delayed_posttest: 'Delayed Post',
+  excluded: 'Εκτός Μελέτης',
+};
+
 export interface LongitudinalWaveMeta {
   index: number; // 0-based (T1 = 0, T2 = 1, ...)
   label: string; // T1, T2, ...
+  role: Exclude<WorksheetStudyRole, 'excluded'>;
+  roleAxisLabel: string; // e.g. Pre-test, Παρέμβαση 1, Post-test, Delayed Post
   slug: string;
   title: string;
   shortTitle: string;
@@ -280,12 +305,18 @@ function shortenWorksheetTitle(title: string, idx: number): string {
  * and Group x Time Gain-Score Interaction ANOVA.
  */
 export function computeLongitudinalCohortStudy(
-  worksheetGroups: Array<{ slug: string; title: string; subs: WorksheetSubmission[] }>
+  worksheetGroups: Array<{
+    slug: string;
+    title: string;
+    subs: WorksheetSubmission[];
+    role?: WorksheetStudyRole;
+  }>
 ): LongitudinalCohortStudy | null {
-  if (worksheetGroups.length < 2) return null;
+  const included = worksheetGroups.filter((g) => g.role !== 'excluded');
+  if (included.length < 2) return null;
 
-  // Chronological order by earliest createdAt in each worksheet
-  const ordered = [...worksheetGroups]
+  // Order by explicit role priority first (Pre-test -> Intervention -> Post-test -> Delayed), then chronologically
+  const ordered = [...included]
     .map((g) => {
       let earliest = '9999';
       for (const s of g.subs) {
@@ -293,17 +324,40 @@ export function computeLongitudinalCohortStudy(
       }
       return { ...g, earliest };
     })
-    .sort((a, b) => a.earliest.localeCompare(b.earliest));
+    .sort((a, b) => {
+      const ra = a.role ? WORKSHEET_ROLE_ORDER[a.role] : 1;
+      const rb = b.role ? WORKSHEET_ROLE_ORDER[b.role] : 1;
+      if (ra !== rb) return ra - rb;
+      return a.earliest.localeCompare(b.earliest);
+    });
 
-  const waves: LongitudinalWaveMeta[] = ordered.map((g, idx) => ({
-    index: idx,
-    label: `T${idx + 1}`,
-    slug: g.slug,
-    title: g.title,
-    shortTitle: shortenWorksheetTitle(g.title, idx),
-    earliestIso: g.earliest,
-    nTotal: g.subs.length,
-  }));
+  let interventionCounter = 0;
+  const waves: LongitudinalWaveMeta[] = ordered.map((g, idx) => {
+    const resolvedRole: Exclude<WorksheetStudyRole, 'excluded'> =
+      g.role && g.role !== 'excluded'
+        ? g.role
+        : idx === 0
+        ? 'pretest'
+        : idx === ordered.length - 1
+        ? 'posttest'
+        : 'intervention';
+    let roleAxisLabel = WORKSHEET_ROLE_LABELS[resolvedRole];
+    if (resolvedRole === 'intervention') {
+      interventionCounter += 1;
+      roleAxisLabel = `Παρέμβαση ${interventionCounter}`;
+    }
+    return {
+      index: idx,
+      label: `T${idx + 1}`,
+      role: resolvedRole,
+      roleAxisLabel,
+      slug: g.slug,
+      title: g.title,
+      shortTitle: shortenWorksheetTitle(g.title, idx),
+      earliestIso: g.earliest,
+      nTotal: g.subs.length,
+    };
+  });
 
   // Index each wave by normalized student key
   const waveMaps = ordered.map((g) => {
