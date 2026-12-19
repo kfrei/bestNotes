@@ -244,6 +244,7 @@ export function useAdminViewerController(params: UseAdminViewerControllerParams)
 
   return {
     canViewAdminWorkspace,
+    adminWorkspaceOwnerUid,
     isAdminViewerMode,
     isAdminViewerModeRef,
     isLoadingAdminViewer,

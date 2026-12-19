@@ -56,6 +56,8 @@ export type TeacherPortalTab = 'overview' | 'worksheets' | 'students' | 'stats' 
 
 export interface TeacherPortalViewProps {
   currentUser: User | null;
+  isAdminViewerMode?: boolean;
+  adminOwnerUid?: string;
   teacherWorksheets?: Notebook[];
   onOpenWorksheetNotebook?: (nb: Notebook) => void;
   onBackToLibrary: () => void;
@@ -64,6 +66,8 @@ export interface TeacherPortalViewProps {
 
 export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
   currentUser,
+  isAdminViewerMode = false,
+  adminOwnerUid,
   teacherWorksheets = [],
   onOpenWorksheetNotebook,
   onBackToLibrary,
@@ -101,13 +105,16 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
   const [selectedWorksheetSlug, setSelectedWorksheetSlug] = useState<string | null>(null);
   const [selectedStudentKey, setSelectedStudentKey] = useState<string | null>(null);
 
+  const effectiveRealOwnerUid =
+    isAdminViewerMode && adminOwnerUid ? adminOwnerUid : currentUser?.uid || '';
+
   const loadAll = async () => {
     if (!currentUser?.uid) return;
     setIsLoading(true);
     try {
       const [prof, subs, demoSubs] = await Promise.all([
-        fetchTeacherProfile(currentUser.uid),
-        fetchTeacherSubmissions(currentUser.uid),
+        fetchTeacherProfile(effectiveRealOwnerUid),
+        fetchTeacherSubmissions(effectiveRealOwnerUid).catch(() => [] as WorksheetSubmission[]),
         listDemoSandboxSubmissions(currentUser.uid).catch(() => [] as WorksheetSubmission[]),
       ]);
       setProfile(prof);
@@ -122,7 +129,7 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
         setNicknameDraft(prof.nickname || '');
         setClassesDraftText((prof.classes || []).join(', '));
         setResearchProfileDraft(prof.researchProfile || DEFAULT_RESEARCH_PROFILE);
-      } else {
+      } else if (!isAdminViewerMode) {
         const parts = (currentUser.displayName || '').trim().split(/\s+/).filter(Boolean);
         setFirstNameDraft(parts[0] || '');
         setLastNameDraft(parts.slice(1).join(' '));
@@ -136,7 +143,7 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
 
   useEffect(() => {
     void loadAll();
-  }, [currentUser?.uid]);
+  }, [currentUser?.uid, effectiveRealOwnerUid, isAdminViewerMode]);
 
   // Debounced live nickname uniqueness check
   useEffect(() => {
@@ -354,6 +361,10 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isAdminViewerMode) {
+      showToast?.('🔒 Admin View: Μόνο προβολή — δεν επιτρέπεται αλλαγή προφίλ Admin.');
+      return;
+    }
     if (!currentUser?.uid) return;
     setIsSavingProfile(true);
     try {
@@ -386,6 +397,10 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
   };
 
   const handleDeleteSubmission = async (subId: string) => {
+    if (isAdminViewerMode && dataSource === 'real') {
+      showToast?.('🔒 Admin View: Μόνο προβολή πραγματικών υποβολών — χρησιμοποίησε το Fake Data (Demo Sandbox) για δοκιμές.');
+      return;
+    }
     try {
       await deleteTeacherSubmission(subId);
       setSubmissions((prev) => prev.filter((s) => s.id !== subId));

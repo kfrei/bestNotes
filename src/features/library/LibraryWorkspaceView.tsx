@@ -66,6 +66,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
     addTagsToNotebook,
     canUseAutoTags,
     canViewAdminWorkspace,
+    adminWorkspaceOwnerUid,
     changeNotebookFolder,
     checkFileAndStorageOrOpenModal,
     commitRenamingNotebook,
@@ -340,6 +341,8 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
       >
         <LazyTeacherPortalView
           currentUser={currentUser}
+          isAdminViewerMode={Boolean(isAdminViewerMode)}
+          adminOwnerUid={isAdminViewerMode ? adminWorkspaceOwnerUid : undefined}
           teacherWorksheets={notebooks.filter(
             (n) =>
               !isShowcaseNotebook(n) &&

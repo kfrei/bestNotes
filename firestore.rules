@@ -284,7 +284,7 @@ service cloud.firestore {
     }
 
     // Check if the authenticated user has been explicitly granted read-only access
-    // by the Admin to view the Admin's workspace (users/{adminUid} and its notebooks)
+    // by the Admin to view the Admin's workspace (users/{adminUid}, its notebooks, and Admin's worksheet_submissions)
     function isAuthorizedAdminWorkspaceViewer(targetUserId) {
       return isAuthenticated() &&
         exists(/databases/$(database)/documents/user_profiles/$(request.auth.uid)) &&
@@ -1066,10 +1066,11 @@ service cloud.firestore {
         (resource.data.teacherUid == request.auth.uid || isAdmin());
     }
 
-    // Student Live Worksheet submissions (unauthenticated student create/update with strict schema & immutable keys; teacher/admin read & delete)
+    // Student Live Worksheet submissions (unauthenticated student create/update with strict schema & immutable keys; teacher/admin/authorized-admin-viewer read; teacher/admin delete)
     match /worksheet_submissions/{submissionId} {
       allow read: if isAdmin() ||
-        (isAuthenticated() && resource.data.teacherUid == request.auth.uid);
+        (isAuthenticated() && resource.data.teacherUid == request.auth.uid) ||
+        isAuthorizedAdminWorkspaceViewer(resource.data.teacherUid);
       allow create: if isValidWorksheetSubmission(request.resource.data, submissionId);
       allow update: if isValidWorksheetSubmission(request.resource.data, submissionId) &&
         areImmutableFieldsUnchanged([

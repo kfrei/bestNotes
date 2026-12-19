@@ -3487,6 +3487,7 @@ export default function App() {
 
   const {
     canViewAdminWorkspace,
+    adminWorkspaceOwnerUid,
     isAdminViewerMode,
     isAdminViewerModeRef,
     isLoadingAdminViewer,
@@ -8199,7 +8200,7 @@ export default function App() {
     isClientPointOnTextElementGlyphs, isConvertingHandwriting, isDirectNodeTool, isDirty,
     isForceSimAtIntegerValues, isFullBleedWidth, isGravityRunning, isIndexedDbLoaded,
     isKnownAuthenticated, isLightweightDocMode, isLivePdfMode, isLiveTvBroadcasting,
-    canViewAdminWorkspace, isAdminViewerMode, isLoadingAdminViewer, enterAdminViewerMode, exitAdminViewerMode,
+    canViewAdminWorkspace, adminWorkspaceOwnerUid, isAdminViewerMode, isLoadingAdminViewer, enterAdminViewerMode, exitAdminViewerMode,
     isLoadingExternalLivePdf, isExternalStudentViewer, isPublishingLivePdf,
     isMathGraphAnimating, isMoveOnlyLassoSelection, isMultiPageSpreadEnabledRef, explicitTwoPageSpreadRef,
     isNotebookDriveSynced, isPagePointOnTextGlyphs, isReadyMadeSimComponent, isShapeWithoutNodes,
