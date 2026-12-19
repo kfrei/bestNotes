@@ -65,6 +65,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
     activePlan,
     addTagsToNotebook,
     canUseAutoTags,
+    canViewAdminWorkspace,
     changeNotebookFolder,
     checkFileAndStorageOrOpenModal,
     commitRenamingNotebook,
@@ -85,7 +86,10 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
     driveSyncedRecords,
     driveSyncingAll,
     duplicateNotebookInLibraryRef,
+    enterAdminViewerMode,
     enterStudentLivePdfView,
+    isAdminViewerMode,
+    isLoadingAdminViewer,
     fileInputPdfOrDocRef,
     folderPickerNbId,
     formatNotebookSizeLabel,
@@ -1944,6 +1948,20 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                         <span>{activePlan ? `Πλάνο ${activePlan.name}` : 'Επισκέπτης'}</span>
                       </button>
 
+                      {canViewAdminWorkspace && !isAdminViewerMode && (
+                        <button
+                          type="button"
+                          disabled={isLoadingAdminViewer}
+                          onClick={() => void enterAdminViewerMode?.()}
+                          title="Άνοιγμα χώρου Admin σε λειτουργία μόνο προβολής & προσομοιώσεων (μακριά από τα δικά σου αρχεία)"
+                          className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg bg-[#1b2a4a] hover:bg-[#234978] border border-amber-300/60 text-white text-[11.5px] sm:text-[13.5px] font-bold whitespace-nowrap shadow-xs transition cursor-pointer disabled:opacity-50"
+                        >
+                          <Eye className="w-3.5 h-3.5 sm:w-[17px] sm:h-[17px] text-amber-300 shrink-0" />
+                          <span>{isLoadingAdminViewer ? 'Φόρτωση...' : 'Admin View'}</span>
+                        </button>
+                      )}
+
+                      {!isAdminViewerMode && (
                       <button
                         onClick={() => {
                           const rawTargetFolder = sanitizePersistedFolderPath(activeLibraryFolder);
@@ -2009,7 +2027,9 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                         <Plus className="w-3.5 h-3.5 sm:w-[17px] sm:h-[17px] text-white stroke-[2.5] shrink-0" />
                         <span>Νέα Σημείωση</span>
                       </button>
+                      )}
 
+                      {!isAdminViewerMode && (
                       <button
                         type="button"
                         onClick={() => {
@@ -2034,6 +2054,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                         <FolderPlus className="w-3.5 h-3.5 sm:w-[17px] sm:h-[17px] text-slate-600 stroke-[2] shrink-0" />
                         <span>Νέος Φάκελος</span>
                       </button>
+                      )}
 
                       <LanguageSwitcher variant="library" />
                     </div>

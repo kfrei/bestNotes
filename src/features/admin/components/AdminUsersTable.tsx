@@ -11,6 +11,8 @@ import {
   RefreshCw,
   Crown,
   GraduationCap,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import type { UserProfileStats } from '../types';
 import type { SubscriptionPlan } from '../../plans/types';
@@ -21,6 +23,7 @@ export interface AdminUsersTableProps {
   plans?: SubscriptionPlan[];
   onChangeUserPlan?: (user: UserProfileStats, nextPlanId: string) => Promise<void>;
   onChangeUserRole?: (user: UserProfileStats, nextRole: 'teacher' | 'student') => Promise<void>;
+  onToggleAdminViewer?: (user: UserProfileStats, enabled: boolean) => Promise<void>;
   onRefresh: () => void;
   isRefreshing?: boolean;
 }
@@ -32,6 +35,7 @@ export const AdminUsersTable: React.FC<AdminUsersTableProps> = ({
   plans = [],
   onChangeUserPlan,
   onChangeUserRole,
+  onToggleAdminViewer,
   onRefresh,
   isRefreshing,
 }) => {
@@ -40,6 +44,7 @@ export const AdminUsersTable: React.FC<AdminUsersTableProps> = ({
   const [sortAsc, setSortAsc] = useState<boolean>(false);
   const [updatingPlanUid, setUpdatingPlanUid] = useState<string | null>(null);
   const [updatingRoleUid, setUpdatingRoleUid] = useState<string | null>(null);
+  const [updatingViewerUid, setUpdatingViewerUid] = useState<string | null>(null);
   const [planStatusMsg, setPlanStatusMsg] = useState<string | null>(null);
 
   const filteredAndSortedUsers = useMemo(() => {
@@ -217,6 +222,12 @@ export const AdminUsersTable: React.FC<AdminUsersTableProps> = ({
                     <ArrowUpDown className="w-3 h-3" />
                   </button>
                 </th>
+                <th className="py-3 px-3 text-center whitespace-nowrap">
+                  <span className="inline-flex items-center gap-1 text-[#1b2a4a]" title="Δικαιώματα προβολής (μόνο ανάγνωση & προσομοιώσεις) του χώρου του Admin">
+                    <Eye className="w-3 h-3" />
+                    <span>Admin View</span>
+                  </span>
+                </th>
                 <th className="py-3 px-4">
                   <button
                     type="button"
@@ -272,7 +283,7 @@ export const AdminUsersTable: React.FC<AdminUsersTableProps> = ({
             <tbody className="divide-y divide-[#dfd8cb]/60">
               {filteredAndSortedUsers.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-slate-500 font-semibold">
+                  <td colSpan={9} className="py-8 text-center text-slate-500 font-semibold">
                     Δεν βρέθηκαν χρήστες που να ταιριάζουν με την αναζήτηση.
                   </td>
                 </tr>
@@ -446,6 +457,58 @@ export const AdminUsersTable: React.FC<AdminUsersTableProps> = ({
                               <RefreshCw className="w-3 h-3 animate-spin text-[#1b2a4a]" />
                             )}
                           </div>
+                        )}
+                      </td>
+
+                      {/* Admin Workspace Read-Only Viewer Toggle (Ματάκι) */}
+                      <td className="py-3 px-3 text-center whitespace-nowrap">
+                        {isAdminUser ? (
+                          <span className="text-[10.5px] font-bold text-slate-400">—</span>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={updatingViewerUid === u.uid || !onToggleAdminViewer}
+                            onClick={async () => {
+                              if (!onToggleAdminViewer) return;
+                              const nextEnabled = !Boolean(u.canViewAdminWorkspace);
+                              setUpdatingViewerUid(u.uid);
+                              setPlanStatusMsg(null);
+                              try {
+                                await onToggleAdminViewer(u, nextEnabled);
+                                setPlanStatusMsg(
+                                  nextEnabled
+                                    ? `👁️ Ενεργοποιήθηκε το Admin View (μόνο προβολή & Sim) για «${u.displayName || u.email}».`
+                                    : `🔒 Απενεργοποιήθηκε το Admin View για «${u.displayName || u.email}».`
+                                );
+                              } catch (err: any) {
+                                setPlanStatusMsg(
+                                  `⚠️ Σφάλμα αλλαγής Admin View: ${err?.message || 'Δοκίμασε ξανά.'}`
+                                );
+                              } finally {
+                                setUpdatingViewerUid(null);
+                              }
+                            }}
+                            title={
+                              u.canViewAdminWorkspace
+                                ? 'Ενεργό Admin View (Μόνο προβολή & Sim των αρχείων σου) — Κλικ για απενεργοποίηση'
+                                : 'Ανενεργό — Κλικ για να μπορεί ο χρήστης να βλέπει μόνο για ανάγνωση & Sim όλα τα δικά σου αρχεία'
+                            }
+                            aria-label={`Admin View για ${u.displayName || u.email}`}
+                            className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-extrabold transition cursor-pointer disabled:opacity-50 ${
+                              u.canViewAdminWorkspace
+                                ? 'bg-[#1b2a4a] text-white border-[#1b2a4a] shadow-xs hover:bg-[#234978]'
+                                : 'bg-[#fdfbf7]/85 text-slate-500 border-[#dfd8cb] hover:bg-white hover:text-[#1b2a4a] hover:border-[#1b2a4a]/40'
+                            }`}
+                          >
+                            {updatingViewerUid === u.uid ? (
+                              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                            ) : u.canViewAdminWorkspace ? (
+                              <Eye className="w-3.5 h-3.5" />
+                            ) : (
+                              <EyeOff className="w-3.5 h-3.5" />
+                            )}
+                            <span>{u.canViewAdminWorkspace ? 'ON' : 'OFF'}</span>
+                          </button>
                         )}
                       </td>
 

@@ -28,6 +28,8 @@ rules_version = '2';
 //   - aiWeekKey: string (optional, 0..16 chars) - current weekly AI quota window key (YYYY-Www)
 //   - aiWeekCount: int (optional, 0..1000000) - AI calls consumed in current week window
 //   - aiTotalCount: int (optional, 0..100000000) - lifetime AI calls consumed
+//   - canViewAdminWorkspace: bool (optional, admin-writable only; non-admin create must omit or set false) - grants strictly read-only access to the Admin's workspace
+//   - adminWorkspaceOwnerUid: string (optional, 0..128 chars, admin-writable only; non-admin create must omit or set '') - Admin's UID whose workspace the viewer is authorized to read
 //
 // Collection: app_plans
 // Document ID: {planId} (must match data.id, immutable; 'free', 'plus', 'ultra' cannot be deleted)
@@ -272,6 +274,28 @@ service cloud.firestore {
         request.auth.token.email_verified == true;
     }
 
+    // Validate viewer and target profile documents for read-only Admin workspace access
+    function isAuthorizedAdminWorkspaceViewerDocs(viewerData, targetData, targetUserId) {
+      return viewerData.get('canViewAdminWorkspace', false) == true &&
+        viewerData.get('adminWorkspaceOwnerUid', '') is string &&
+        viewerData.get('adminWorkspaceOwnerUid', '') == targetUserId &&
+        targetData.get('email', '') is string &&
+        targetData.get('email', '').lower() == 'freiderikoskostas@gmail.com';
+    }
+
+    // Check if the authenticated user has been explicitly granted read-only access
+    // by the Admin to view the Admin's workspace (users/{adminUid} and its notebooks)
+    function isAuthorizedAdminWorkspaceViewer(targetUserId) {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/user_profiles/$(request.auth.uid)) &&
+        exists(/databases/$(database)/documents/user_profiles/$(targetUserId)) &&
+        isAuthorizedAdminWorkspaceViewerDocs(
+          get(/databases/$(database)/documents/user_profiles/$(request.auth.uid)).data,
+          get(/databases/$(database)/documents/user_profiles/$(targetUserId)).data,
+          targetUserId
+        );
+    }
+
     // Validate required fields exist on the resulting document
     function hasRequiredFields(fields) {
       return request.resource.data.keys().hasAll(fields);
@@ -430,7 +454,9 @@ service cloud.firestore {
           'aiDayCount',
           'aiWeekKey',
           'aiWeekCount',
-          'aiTotalCount'
+          'aiTotalCount',
+          'canViewAdminWorkspace',
+          'adminWorkspaceOwnerUid'
         ]) &&
         hasRequiredFields([
           'uid',
@@ -465,7 +491,9 @@ service cloud.firestore {
         isValidOptionalIntRange('aiDayCount', 0, 1000000) &&
         isValidOptionalString('aiWeekKey', 0, 16) &&
         isValidOptionalIntRange('aiWeekCount', 0, 1000000) &&
-        isValidOptionalIntRange('aiTotalCount', 0, 100000000);
+        isValidOptionalIntRange('aiTotalCount', 0, 100000000) &&
+        isValidOptionalBool('canViewAdminWorkspace') &&
+        isValidOptionalString('adminWorkspaceOwnerUid', 0, 128);
     }
 
     function isValidUserDoc(data) {
@@ -894,18 +922,20 @@ service cloud.firestore {
       allow create: if isValidUserProfile(request.resource.data, userId) && (
         isAdmin() ||
         (isOwner(userId) &&
-          (!('planId' in request.resource.data) || request.resource.data.planId == 'free'))
+          (!('planId' in request.resource.data) || request.resource.data.planId == 'free') &&
+          (!('canViewAdminWorkspace' in request.resource.data) || request.resource.data.canViewAdminWorkspace == false) &&
+          (!('adminWorkspaceOwnerUid' in request.resource.data) || request.resource.data.adminWorkspaceOwnerUid == ''))
       );
       allow update: if isValidUserProfile(request.resource.data, userId) &&
         areImmutableFieldsUnchanged(['uid']) && (
         isAdmin() ||
-        (isOwner(userId) && areImmutableFieldsUnchanged(['planId']))
+        (isOwner(userId) && areImmutableFieldsUnchanged(['planId', 'canViewAdminWorkspace', 'adminWorkspaceOwnerUid']))
       );
       allow delete: if isOwner(userId) || isAdmin();
     }
 
     match /users/{userId} {
-      allow read: if isOwner(userId) || isAdmin();
+      allow read: if isOwner(userId) || isAdmin() || isAuthorizedAdminWorkspaceViewer(userId);
       allow create: if isOwner(userId) && isValidUserDoc(request.resource.data);
       allow update: if isOwner(userId) &&
         isValidUserDoc(request.resource.data) &&
@@ -917,7 +947,7 @@ service cloud.firestore {
       allow delete: if isOwner(userId);
 
       match /notebooks/{notebookId} {
-        allow read: if isOwner(userId) || isAdmin();
+        allow read: if isOwner(userId) || isAdmin() || isAuthorizedAdminWorkspaceViewer(userId);
         allow create: if isOwner(userId) && isValidNotebookDoc(request.resource.data, notebookId);
         allow update: if isOwner(userId) &&
           isValidNotebookDoc(request.resource.data, notebookId) &&

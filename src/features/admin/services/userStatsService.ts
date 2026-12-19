@@ -319,6 +319,58 @@ export async function assignUserAccountRoleInFirestore(
 }
 
 /**
+ * Admin: Grants or revokes read-only Admin Workspace Viewer access (`canViewAdminWorkspace`)
+ * for a specific user in Firestore `user_profiles/{uid}`.
+ * Enforced by Firestore Security Rules so only `isAdmin()` can toggle this flag.
+ */
+export async function assignUserAdminViewerAccessInFirestore(
+  targetUser: UserProfileStats,
+  enabled: boolean,
+  adminOwnerUid: string
+): Promise<void> {
+  if (!targetUser?.uid || !adminOwnerUid) return;
+  const { db, doc, getDoc, setDoc } = await loadFirebase();
+  const docRef = doc(db, 'user_profiles', targetUser.uid);
+  const nowIso = new Date().toISOString();
+  const existing = await getDoc(docRef);
+  if (existing.exists()) {
+    await setDoc(
+      docRef,
+      {
+        canViewAdminWorkspace: enabled,
+        adminWorkspaceOwnerUid: enabled ? adminOwnerUid : '',
+        updatedAt: nowIso,
+      },
+      { merge: true }
+    );
+  } else {
+    const safeEmail =
+      (targetUser.email && targetUser.email.trim()) ||
+      `${targetUser.uid}@explainboards.app`;
+    await setDoc(
+      docRef,
+      {
+        uid: targetUser.uid,
+        email: safeEmail.slice(0, 320),
+        displayName: (targetUser.displayName || 'Χρήστης').slice(0, 256),
+        ...(targetUser.photoURL ? { photoURL: targetUser.photoURL.slice(0, 2048) } : {}),
+        createdAt: targetUser.createdAt || nowIso,
+        lastSeenAt: targetUser.lastSeenAt || nowIso,
+        notebooksCount: Number(targetUser.notebooksCount) || 0,
+        totalSizeBytes: Number(targetUser.totalSizeBytes) || 0,
+        totalActiveSeconds: Number(targetUser.totalActiveSeconds) || 120,
+        activeDaysCount: Number(targetUser.activeDaysCount) || 1,
+        avgDailyMinutes: Number(targetUser.avgDailyMinutes) || 2,
+        canViewAdminWorkspace: enabled,
+        adminWorkspaceOwnerUid: enabled ? adminOwnerUid : '',
+        updatedAt: nowIso,
+      },
+      { merge: true }
+    );
+  }
+}
+
+/**
  * Computes high-level KPI aggregate metrics across all users
  */
 export function computeAdminMetrics(users: UserProfileStats[]): AdminAggregateMetrics {

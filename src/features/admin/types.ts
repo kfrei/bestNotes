@@ -23,6 +23,8 @@ export interface UserProfileStats {
   aiWeekKey?: string;      // YYYY-Www
   aiWeekCount?: number;    // AI calls used on aiWeekKey
   aiTotalCount?: number;   // cumulative AI calls
+  canViewAdminWorkspace?: boolean; // Read-only Admin Viewer permission (Admin-writable only)
+  adminWorkspaceOwnerUid?: string; // Admin UID whose workspace this user may inspect read-only
 }
 
 export type AdminTab = 'overview' | 'plans' | 'billing' | 'perf' | 'traffic' | 'ocr' | 'users' | 'storage' | 'activity';

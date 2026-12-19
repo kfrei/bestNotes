@@ -117,6 +117,7 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
     isDraggingSelectionRef,
     isDrawingRef,
     isLivePdfMode,
+    isAdminViewerMode,
     isMoveOnlyLassoSelection,
     isPagePointOnTextGlyphs,
     isPointNearStroke,
@@ -338,9 +339,9 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
 
       const hadActiveTextOnTouch = Boolean(selectedTextId || editingTextId);
 
-      // When Pencil-Only Mode is ON (or in Live PDF Student View), 1 finger on a simulation/selectable object interacts with it;
+      // When Pencil-Only Mode is ON (or in Live PDF Student View / Read-Only Admin Viewer), 1 finger on a simulation/selectable object interacts with it;
       // 1 finger on empty paper scrolls the page smoothly!
-      if (pencilOnlyMode || isLivePdfMode) {
+      if (pencilOnlyMode || isLivePdfMode || isAdminViewerMode) {
         if (isClientPointOnSelectableOrLasso(e.clientX, e.clientY, e.currentTarget)) {
           outsidePanDragRef.current = null;
           fingerEmptyTapTrackRef.current = null;
@@ -450,6 +451,12 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
     // 0a-0. Interactive Circuit Completion Proposal ("✨ Ολοκλήρωση"):
     //       1-Tap on "✓ Αποδοχή" check button, "✕" cancel button, or drag any of the 4 Corner Nodes (tl, tr, br, bl)!
     if (handleSimDown(e, pt, targetPage, pageIdx, effectiveTool, isPen)) return;
+
+    // Strictly Read-Only Admin Viewer Mode: all simulation interactions above are allowed,
+    // while canvas drawing, erasing, lasso editing, shapes, and text mutations are blocked.
+    if (isAdminViewerMode) {
+      return;
+    }
 
     // 0. Wave Axes ('wave-axes') Interactive Dashed Guide Handles ([ ↕ ] independent, [ ±A ] symmetric height, [ ⇅ ] parallel):
     // Allows moving the 2 dashed guide lines up/down independently, narrowing/widening height symmetrically (±A),

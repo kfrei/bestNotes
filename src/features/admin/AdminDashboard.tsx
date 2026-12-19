@@ -39,6 +39,7 @@ import {
   formatBytes,
   formatMinutesLabel,
   assignUserAccountRoleInFirestore,
+  assignUserAdminViewerAccessInFirestore,
 } from './services/userStatsService';
 import { fetchDailyTrafficHistory } from './services/trafficService';
 import { AdminSidebar } from './components/AdminSidebar';
@@ -134,6 +135,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     await assignUserAccountRoleInFirestore(targetUser, nextRole);
     setUsers((prev) =>
       prev.map((u) => (u.uid === targetUser.uid ? { ...u, accountRole: nextRole } : u))
+    );
+  };
+
+  const handleToggleAdminViewer = async (
+    targetUser: UserProfileStats,
+    enabled: boolean
+  ) => {
+    if (!currentUser?.uid) return;
+    await assignUserAdminViewerAccessInFirestore(targetUser, enabled, currentUser.uid);
+    setUsers((prev) =>
+      prev.map((u) =>
+        u.uid === targetUser.uid
+          ? {
+              ...u,
+              canViewAdminWorkspace: enabled,
+              adminWorkspaceOwnerUid: enabled ? currentUser.uid : '',
+            }
+          : u
+      )
     );
   };
 
@@ -493,6 +513,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 plans={plans}
                 onChangeUserPlan={handleChangeUserPlan}
                 onChangeUserRole={handleChangeUserRole}
+                onToggleAdminViewer={handleToggleAdminViewer}
                 onRefresh={loadData}
                 isRefreshing={isLoading}
               />
@@ -558,6 +579,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               plans={plans}
               onChangeUserPlan={handleChangeUserPlan}
               onChangeUserRole={handleChangeUserRole}
+              onToggleAdminViewer={handleToggleAdminViewer}
               onRefresh={loadData}
               isRefreshing={isLoading}
             />

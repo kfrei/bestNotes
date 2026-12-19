@@ -138,6 +138,7 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
     isDirectNodeTool,
     isLightweightDocMode,
     isLivePdfMode,
+    isAdminViewerMode,
     isMathGraphAnimating,
     isPagePointOnTextGlyphs,
     isReadyMadeSimComponent,
@@ -484,7 +485,7 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                       {renderSpreadInsertionBar(pageIdx)}
                       {!isCleanProjectorMode && isPreviewImgMounted && (
                         <div className="absolute -top-7 left-0 right-0 flex items-center justify-between px-1 select-none z-20 pointer-events-none">
-                          {multiPageSpreadCols > 1 && !isLightweightDocMode && !isLivePdfMode && reorderPageAtIndex && activeNotebook.pages.length > 1 ? (
+                          {multiPageSpreadCols > 1 && !isLightweightDocMode && !isLivePdfMode && !isAdminViewerMode && reorderPageAtIndex && activeNotebook.pages.length > 1 ? (
                             <div
                               onPointerDown={(e) => handlePageCardPointerDown(pageIdx, e, true)}
                               style={{
@@ -506,7 +507,7 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                               Σελίδα {pageIdx + 1} από {activeNotebook.pages.length} — {pageObj.title}
                             </span>
                           )}
-                          {!isLivePdfMode && activeNotebook.pages.length > 1 && (
+                          {!isLivePdfMode && !isAdminViewerMode && activeNotebook.pages.length > 1 && (
                             <div
                               onPointerEnter={triggerPageControlsVisibility}
                               onPointerDown={(e) => {
@@ -644,7 +645,7 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                       />
                     )}
                     {/* Word/Goodnotes Page Separator Header Badge + Quick Insert/Delete Page Actions (hidden in Lightweight PDF/Image Mode & Live PDF) */}
-                    {!isCleanProjectorMode && !isLivePdfMode && (
+                    {!isCleanProjectorMode && !isLivePdfMode && !isAdminViewerMode && (
                       <div className="absolute -top-7 left-0 right-0 flex items-center justify-between px-1 select-none z-20">
                         {multiPageSpreadCols > 1 && !isLightweightDocMode && reorderPageAtIndex && activeNotebook.pages.length > 1 ? (
                           <div
@@ -754,7 +755,7 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                     )}
 
                     {/* "+ Σελίδα Μετά" Button in the Bottom Space Below the Last Page — Hidden in Lightweight PDF/Image Mode & Live PDF */}
-                    {!isCleanProjectorMode && !isLightweightDocMode && !isLivePdfMode && pageIdx === activeNotebook.pages.length - 1 && (
+                    {!isCleanProjectorMode && !isLightweightDocMode && !isLivePdfMode && !isAdminViewerMode && pageIdx === activeNotebook.pages.length - 1 && (
                       <div
                         onPointerEnter={triggerPageControlsVisibility}
                         onPointerDown={(e) => {

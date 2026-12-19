@@ -252,6 +252,8 @@ const LazyStudentLivePdfHeader = React.lazy(loadStudentLivePdfHeader);
 import { runAuthBootstrapEffect } from './services/storage/authBootstrapEffect';
 import { runCloudFirestoreSyncEffect } from './services/storage/cloudFirestoreSyncEffect';
 import { runPublicShowcaseSyncEffect } from './services/storage/publicShowcaseSyncEffect';
+import { AdminViewerBanner } from './features/adminViewer/AdminViewerBanner';
+import { useAdminViewerController } from './features/adminViewer/useAdminViewerController';
 import {
   createInitialPullToAddPageState,
   createPullToAddPageController,
@@ -1777,6 +1779,7 @@ export default function App() {
   });
   const isLivePdfModeRef = useRef<boolean>(isLivePdfMode);
   isLivePdfModeRef.current = isLivePdfMode;
+  const isReadOnlyExternalViewRef = useRef<boolean>(isLivePdfMode);
   const livePdfSimButtonsRef = useRef<
     {
       x1: number;
@@ -3047,7 +3050,7 @@ export default function App() {
     }
   }, [currentUser, zoom, pan.y, buildCurrentSessionSnapshot]);
 
-  useEffect(() => runAppEffect_3({ activeNotebookId, activeNotebookLiveRef, activePageIndexLiveRef, buildCurrentSessionSnapshot, currentUser, initialAuthUid, isLivePdfModeRef, notebooks, notebooksRef }), [currentUser, buildCurrentSessionSnapshot, notebooks, activeNotebookId]);
+  useEffect(() => runAppEffect_3({ activeNotebookId, activeNotebookLiveRef, activePageIndexLiveRef, buildCurrentSessionSnapshot, currentUser, initialAuthUid, isLivePdfModeRef: isReadOnlyExternalViewRef, notebooks, notebooksRef }), [currentUser, buildCurrentSessionSnapshot, notebooks, activeNotebookId]);
 
   // Automatic New-Version Detector for iPad Home-Screen Web App ("ψευδο app") & Desktop tabs:
   // Whenever the app starts or wakes up from background, checks if a newer JS bundle hash exists on the server.
@@ -3482,10 +3485,42 @@ export default function App() {
   const customFoldersRef = useRef<CustomFolderMeta[]>(customFolders);
   customFoldersRef.current = customFolders;
 
+  const {
+    canViewAdminWorkspace,
+    isAdminViewerMode,
+    isAdminViewerModeRef,
+    isLoadingAdminViewer,
+    enterAdminViewerMode,
+    exitAdminViewerMode,
+  } = useAdminViewerController({
+    currentUser,
+    notebooksRef,
+    customFoldersRef,
+    openNotebookIds,
+    activeNotebookId,
+    activePageIndex,
+    activeLibraryFolder,
+    viewMode,
+    setNotebooks,
+    setCustomFolders,
+    setOpenNotebookIds,
+    setActiveNotebookId,
+    setActivePageIndex,
+    setActiveLibraryFolder,
+    setViewMode,
+    setIsLivePdfMode,
+    isLivePdfModeRef,
+    pauseAndReleaseSimulationsRef,
+    showToast,
+  });
+  isReadOnlyExternalViewRef.current = isLivePdfMode || isAdminViewerMode;
+
   const pushNotebookToCloudTracked = useCallback(
-    (...args: Parameters<ReturnType<typeof createPushNotebookToCloudTracked>>) =>
-      createPushNotebookToCloudTracked({ deviceIdRef, failedSyncRetryTimersRef, hasCompletedInitialCloudLoadRef, inFlightSavesMapRef, isAdminUserRef, lastSeenRemoteJsonMapRef, lastSyncedJsonMapRef, notebooksRef, publicShowcaseMetaRef, remoteDeletedIdsRef, remoteUpdatedAtMapRef, setIsDirty, setSyncStatus, showcaseFolderNameRef, showcaseMasterNotebooksRef, userEditedInSessionRef })(...args),
-    []
+    (...args: Parameters<ReturnType<typeof createPushNotebookToCloudTracked>>) => {
+      if (isAdminViewerModeRef.current) return;
+      return createPushNotebookToCloudTracked({ deviceIdRef, failedSyncRetryTimersRef, hasCompletedInitialCloudLoadRef, inFlightSavesMapRef, isAdminUserRef, lastSeenRemoteJsonMapRef, lastSyncedJsonMapRef, notebooksRef, publicShowcaseMetaRef, remoteDeletedIdsRef, remoteUpdatedAtMapRef, setIsDirty, setSyncStatus, showcaseFolderNameRef, showcaseMasterNotebooksRef, userEditedInSessionRef })(...args);
+    },
+    [isAdminViewerModeRef]
   );
 
   // Auto-backfill missing PDF page backgrounds for existing <=20-page PDFs so iPad <-> Mac Chrome sync renders every page
@@ -3503,13 +3538,21 @@ export default function App() {
   });
 
   const commitUserFoldersChange = useCallback(
-    (...args: Parameters<ReturnType<typeof createCommitUserFoldersChange>>) =>
-      createCommitUserFoldersChange({ currentUser, customFoldersRef, deviceIdRef, initialAuthUid, lastSyncedMetaRef, setCustomFolders, userEditedFoldersInSessionRef })(...args),
-    [currentUser, initialAuthUid]
+    (...args: Parameters<ReturnType<typeof createCommitUserFoldersChange>>) => {
+      if (isAdminViewerModeRef.current) return;
+      return createCommitUserFoldersChange({ currentUser, customFoldersRef, deviceIdRef, initialAuthUid, lastSyncedMetaRef, setCustomFolders, userEditedFoldersInSessionRef })(...args);
+    },
+    [currentUser, initialAuthUid, isAdminViewerModeRef]
   );
 
   const commitRenamingNotebook = useCallback(
     (nbId: string, draftTitle: string) => {
+      if (isAdminViewerModeRef.current) {
+        setRenamingNotebookId(null);
+        setRenamingNotebookContext(null);
+        showToast('🔒 Admin View: Μόνο προβολή — δεν επιτρέπεται μετονομασία.');
+        return;
+      }
       const trimmed = draftTitle.trim();
       setRenamingNotebookId(null);
       setRenamingNotebookContext(null);
@@ -3679,7 +3722,7 @@ export default function App() {
   useEffect(() => runAppEffect_6({ changeNotebookFolder, confirmDeleteNotebookInLibraryRef, dragOverFolderNameRef, draggingLibraryNbIdRef, duplicateNotebookInLibraryRef, lastLibraryDragEndAtRef, libraryPointerDragRef, notebooksRef, setDragOverFolderName, setDraggingLibraryNbId, setFolderPickerNbId, setLibraryTagEditorNbId, setLibraryTouchDrag, viewMode }), [viewMode, changeNotebookFolder]);
 
   // 1. Real-Time Cloud Firestore Listener for Logged-In Users (syncs notebooks, folders & shapeLibrary across Mac Mini & iPad!)
-  useEffect(() => runCloudFirestoreSyncEffect({ activeNotebookLiveRef, allRemotePrimaryIdsRef, currentUser, customFoldersRef, deviceIdRef, driveSyncedFolderTimesRef, driveSyncedFoldersRef, driveSyncedRecordsRef, eraserDidModifyRef, failedSyncRetryTimersRef, hasCompletedInitialCloudLoadRef, hasLoadedUserDocRef, hasReceivedCloudFoldersRef, inFlightSavesMapRef, isActivelyErasingRef, isDrawingRef, lastPushedDriveSyncJsonRef, lastSeenRemoteJsonMapRef, lastSyncedJsonMapRef, lastSyncedMetaRef, localDeletedNotebooksRef, notebooksRef, pushDriveSyncMetaToCloud, pushNotebookToCloudTracked, rejectedDriveTokensRef, remoteDeletedIdsRef, remoteDriveSyncMetaUpdatedAtRef, remoteUpdatedAtMapRef, setCloudInitialLoaded, setCustomFolders, setDeletedCloudNotebooks, setDriveAccessToken, setDriveBasePath, setDriveEmail, setDriveOfflineLinked, setDriveSyncedFolders, setDriveSyncedRecords, setLastDriveAutoSyncAt, setNotebooks, setShapeLibrary, userEditedFoldersInSessionRef, userEditedInSessionRef, RESTORED_USER_FOLDERS_PRESET, createDefaultBlankNotebooks, ensureGymnasioArnaiasSubfolders, mergeCustomFoldersNewest, repairNotebookPagesAndMetrisiMazas }), [currentUser, pushNotebookToCloudTracked, pushDriveSyncMetaToCloud]);
+  useEffect(() => runCloudFirestoreSyncEffect({ activeNotebookLiveRef, allRemotePrimaryIdsRef, currentUser, customFoldersRef, deviceIdRef, driveSyncedFolderTimesRef, driveSyncedFoldersRef, driveSyncedRecordsRef, eraserDidModifyRef, failedSyncRetryTimersRef, hasCompletedInitialCloudLoadRef, hasLoadedUserDocRef, hasReceivedCloudFoldersRef, inFlightSavesMapRef, isActivelyErasingRef, isAdminViewerMode, isDrawingRef, lastPushedDriveSyncJsonRef, lastSeenRemoteJsonMapRef, lastSyncedJsonMapRef, lastSyncedMetaRef, localDeletedNotebooksRef, notebooksRef, pushDriveSyncMetaToCloud, pushNotebookToCloudTracked, rejectedDriveTokensRef, remoteDeletedIdsRef, remoteDriveSyncMetaUpdatedAtRef, remoteUpdatedAtMapRef, setCloudInitialLoaded, setCustomFolders, setDeletedCloudNotebooks, setDriveAccessToken, setDriveBasePath, setDriveEmail, setDriveOfflineLinked, setDriveSyncedFolders, setDriveSyncedRecords, setLastDriveAutoSyncAt, setNotebooks, setShapeLibrary, userEditedFoldersInSessionRef, userEditedInSessionRef, RESTORED_USER_FOLDERS_PRESET, createDefaultBlankNotebooks, ensureGymnasioArnaiasSubfolders, mergeCustomFoldersNewest, repairNotebookPagesAndMetrisiMazas }), [currentUser, isAdminViewerMode, pushNotebookToCloudTracked, pushDriveSyncMetaToCloud]);
 
   // =========================================================================
   // PUBLIC SHOWCASE / DEMO FOLDER (`Σημειώσεις`) LIVE SUBSCRIPTION & ADMIN SEED
@@ -3708,6 +3751,9 @@ export default function App() {
 
   const performCloudFirestoreSyncNow = useCallback(() => {
     clearPendingCloudSyncTimers();
+    if (isAdminViewerModeRef.current) {
+      return false;
+    }
     if (!currentUser || !hasLoadedIndexedDbRef.current || !hasCompletedInitialCloudLoadRef.current) {
       return false;
     }
@@ -3777,9 +3823,9 @@ export default function App() {
       pendulumStopwatchRunning ||
       heatStopwatchRunning
   );
-  useEffect(() => runAppEffect_8({ cloudIdleSyncTimerRef, cloudMaxWaitSyncTimerRef, currentUser, hasCompletedInitialCloudLoadRef, hasLoadedIndexedDbRef, hasPendingDrivePdfSyncRef, isAdminUserRef, isAnySimRunning: isAnySimRunningForSync, isLivePdfModeRef, lastSyncedJsonMapRef, notebooks, performCloudFirestoreSyncNow, setIsDirty, setSyncStatus, userEditedInSessionRef }), [currentUser, notebooks, performCloudFirestoreSyncNow, isAnySimRunningForSync]);
+  useEffect(() => runAppEffect_8({ cloudIdleSyncTimerRef, cloudMaxWaitSyncTimerRef, currentUser, hasCompletedInitialCloudLoadRef, hasLoadedIndexedDbRef, hasPendingDrivePdfSyncRef, isAdminUserRef, isAnySimRunning: isAnySimRunningForSync, isLivePdfModeRef: isReadOnlyExternalViewRef, lastSyncedJsonMapRef, notebooks, performCloudFirestoreSyncNow, setIsDirty, setSyncStatus, userEditedInSessionRef }), [currentUser, notebooks, performCloudFirestoreSyncNow, isAnySimRunningForSync]);
 
-  useEffect(() => runAppEffect_9({ commitUserFoldersChange, currentUser, customFoldersRef, driveSyncMetaPushTimerRef, inFlightSavesMapRef, isLivePdfModeRef, lastSyncedMetaRef, notebooksRef, performCloudFirestoreSyncNow, pushDriveSyncMetaToCloud, userEditedFoldersInSessionRef, userEditedInSessionRef }), [currentUser, performCloudFirestoreSyncNow, commitUserFoldersChange, pushDriveSyncMetaToCloud]);
+  useEffect(() => runAppEffect_9({ commitUserFoldersChange, currentUser, customFoldersRef, driveSyncMetaPushTimerRef, inFlightSavesMapRef, isLivePdfModeRef: isReadOnlyExternalViewRef, lastSyncedMetaRef, notebooksRef, performCloudFirestoreSyncNow, pushDriveSyncMetaToCloud, userEditedFoldersInSessionRef, userEditedInSessionRef }), [currentUser, performCloudFirestoreSyncNow, commitUserFoldersChange, pushDriveSyncMetaToCloud]);
 
   // Zero-cost Dirty Sync Watchdog: runs ONLY while isDirty === true (0% CPU & 0 Firestore ops when synced)
   // Guarantees that edits surviving an iPad sleep or transient Wi-Fi drop NEVER stay stuck unsynced!
@@ -7401,7 +7447,7 @@ export default function App() {
     updateActivePage, waveGuideColor, zoomRef,
   });
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>, pageIdx = activePageIndex) => createCanvasPointerDownHandler({ acceptCircuitCompletionProposal, activeAngleEditorRef, activeBezierNodeRef, activeCanvasRef, activeChemCorrectionRef, activeCtxRef, activeDeleteNodeRef, activeDrawingPageIndexRef, activeLayerId, activeNodeStrokeId, activeNotebook, activePage, activePageIndex, activePageIndexLiveRef, activePointerIdRef, activePointerTypeRef, activeTool, addNodeLongPressRef, atomOverlayHitRef, autoSwitchHitRef, autoSwitchHitsRef, cancelAddNodeLongPress, cancelCircuitCompletionProposal, cancelEndpointSnapPulse, cancelLaserTimers, cancelNodeMagnetTimer, cancelScrollMomentum, canvasRectRef, circuitProposal, clearActiveOverlay, computeHoverAddNodePoint, currentStrokePtsRef, draggingAngleArmRef, draggingAtomHandleRef, draggingForceHandleRef, draggingGravityGraphRef, draggingGravityGraphResizeRef, draggingProposalCornerRef, draggingSpringAmpHandleRef, draggingSpringGraphRef, draggingSpringGraphResizeRef, draggingSpringMassRef, draggingTextRef, drawEraserCursorOverlay, drawInitialDot, edgeMapRef, editingTextId, endpointTapDownRef, eraseAtPoints, eraserDidModifyRef, eraserUndoRecordedRef, findNearestStrokeEndpoint, findSelectableObjectAtPagePoint, fingerEmptyTapTrackRef, focusAndPlaceCaretInTextBox, forceOverlayHitRef, forceSimAnimRef, getActiveAtomSim, getActiveForceSim, getActiveSpringSim, getCanvasPointFromNative, getEffectiveTextBold, getEffectiveTextFontFamily, getEffectiveTextShadow, getSelectionBounds, getStrokeBounds, gravityOverlayHitRef, getTextCaretAndWordAtPoint, getValidFreehandKeyNodeIndices, handleAlignSelected, handleAtomSimAction, handleForceSimAction, handleGroupSelected, handleUngroupSelected, heatSim, hitTestMathGraphHandle, hitTestWaveAxesGuideHandle, holdAnchorPtRef, hoverAddNodePreviewRef, imageCropMode, imageElementsCacheRef, insertNodeAtHoverPreview, isActivelyErasingRef, isClientPointInLassoSelection, isClientPointOnSelectableOrLasso, isClientPointOnTextElementGlyphs, isDraggingSelectionRef, isDrawingRef, isLivePdfMode, isMoveOnlyLassoSelection, isPagePointOnTextGlyphs, isPointNearStroke, isReadyMadeSimComponent, isShapeWithoutNodes, isSimulating, isSpringPaused, isSpringSimulating, knifeCutPtsRef, knifeCutTargetId, laserPageIdRef, laserStrokesRef, lassoAdditiveRef, lassoPolygonRef, lastAngleTapRef, lastChemCorrectionClickTimeRef, lastCreatedShapeIdsRef, lastEraserPtRef, lastHoldMoveTimeRef, lastPenActivityTimeRef, lastRawCanvasPtRef, lastReactionTapRef, lastTextCreatedTimeRef, lastTextTapRef, livePdfSimButtonsRef, mathGraphDragRef, outsidePanDragRef, penTapTrackRef, pencilOnlyMode, pinchStateRef, proposalOverlayHitRef, pushUndoSnapshot, releaseActiveTextBox, renderLaserOverlay, renderStaticSceneRef, resetStudentLivePdfSandbox, resolveMathGraphDiagram, resolveTextResizeHandleFromRect, resolveWaveAxesDiagram, selectedGravityGraphKeys, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedReactionSimIdRef, selectedReactionSimIds, selectedReactionSimIdsRef, selectedSpringGraphKeys, selectedStrokeIds, selectedTextId, selectionTransformRef, setActiveAngleEditor, setActiveChemCorrection, setActiveNodeStrokeId, setActivePageIndex, setActiveTool, setDraggingNodeIdx, setEditingCaretRange, setEditingReactionSimId, setEditingTextId, setFocusedNodeUiSynced, setForceSimAnim, setHookeLineAnim, setImageCropMode, setIsSimulating, setIsSpringPaused, setIsSpringSimulating, setSelectedGravityGraphKeys, setSelectedHookeSpringId, setSelectedImageId, setSelectedImageIds, setSelectedLassoTextIds, setSelectedReactionSimId, setSelectedReactionSimIds, setSelectedSpringGraphKey, setSelectedSpringGraphKeys, setSelectedStrokeIds, setSelectedTextId, setShowToolSubBar, setSimCircuitSwitchClosed, setSpringGraphClearTick, setSqueezePalettePos, setTextAlign, setTextBold, setTextFontFamily, setTextFontSize, setTextShadow, setWaveGuideColor, shapePreset, shiftKeyPressedRef, showSimulationPanel, showToast, simActiveCategory, simCircuitSwitchClosed, snappedCurrentStrokeRef, springOverlayHitRef, springSimElapsedRef, springSimLastFrameTimeRef, squeezePalettePos, staticCanvasMapRef, staticCanvasRef, stopPullToAddPageHold, strokeColor, suppressNextUndoRecordRef, textAlign, textBold, textEditUndoRecordedForIdRef, textFontFamily, textFontSize, textShadow, unhookingDragStrokeIdsRef, updateActivePage, updateActiveSpringSimConfig, wakeSimCanvas, waveGuideDragRef, zoomRef, CANVAS_DPR })(e, pageIdx);
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>, pageIdx = activePageIndex) => createCanvasPointerDownHandler({ acceptCircuitCompletionProposal, activeAngleEditorRef, activeBezierNodeRef, activeCanvasRef, activeChemCorrectionRef, activeCtxRef, activeDeleteNodeRef, activeDrawingPageIndexRef, activeLayerId, activeNodeStrokeId, activeNotebook, activePage, activePageIndex, activePageIndexLiveRef, activePointerIdRef, activePointerTypeRef, activeTool, addNodeLongPressRef, atomOverlayHitRef, autoSwitchHitRef, autoSwitchHitsRef, cancelAddNodeLongPress, cancelCircuitCompletionProposal, cancelEndpointSnapPulse, cancelLaserTimers, cancelNodeMagnetTimer, cancelScrollMomentum, canvasRectRef, circuitProposal, clearActiveOverlay, computeHoverAddNodePoint, currentStrokePtsRef, draggingAngleArmRef, draggingAtomHandleRef, draggingForceHandleRef, draggingGravityGraphRef, draggingGravityGraphResizeRef, draggingProposalCornerRef, draggingSpringAmpHandleRef, draggingSpringGraphRef, draggingSpringGraphResizeRef, draggingSpringMassRef, draggingTextRef, drawEraserCursorOverlay, drawInitialDot, edgeMapRef, editingTextId, endpointTapDownRef, eraseAtPoints, eraserDidModifyRef, eraserUndoRecordedRef, findNearestStrokeEndpoint, findSelectableObjectAtPagePoint, fingerEmptyTapTrackRef, focusAndPlaceCaretInTextBox, forceOverlayHitRef, forceSimAnimRef, getActiveAtomSim, getActiveForceSim, getActiveSpringSim, getCanvasPointFromNative, getEffectiveTextBold, getEffectiveTextFontFamily, getEffectiveTextShadow, getSelectionBounds, getStrokeBounds, gravityOverlayHitRef, getTextCaretAndWordAtPoint, getValidFreehandKeyNodeIndices, handleAlignSelected, handleAtomSimAction, handleForceSimAction, handleGroupSelected, handleUngroupSelected, heatSim, hitTestMathGraphHandle, hitTestWaveAxesGuideHandle, holdAnchorPtRef, hoverAddNodePreviewRef, imageCropMode, imageElementsCacheRef, insertNodeAtHoverPreview, isActivelyErasingRef, isClientPointInLassoSelection, isClientPointOnSelectableOrLasso, isClientPointOnTextElementGlyphs, isDraggingSelectionRef, isDrawingRef, isLivePdfMode, isAdminViewerMode, isMoveOnlyLassoSelection, isPagePointOnTextGlyphs, isPointNearStroke, isReadyMadeSimComponent, isShapeWithoutNodes, isSimulating, isSpringPaused, isSpringSimulating, knifeCutPtsRef, knifeCutTargetId, laserPageIdRef, laserStrokesRef, lassoAdditiveRef, lassoPolygonRef, lastAngleTapRef, lastChemCorrectionClickTimeRef, lastCreatedShapeIdsRef, lastEraserPtRef, lastHoldMoveTimeRef, lastPenActivityTimeRef, lastRawCanvasPtRef, lastReactionTapRef, lastTextCreatedTimeRef, lastTextTapRef, livePdfSimButtonsRef, mathGraphDragRef, outsidePanDragRef, penTapTrackRef, pencilOnlyMode, pinchStateRef, proposalOverlayHitRef, pushUndoSnapshot, releaseActiveTextBox, renderLaserOverlay, renderStaticSceneRef, resetStudentLivePdfSandbox, resolveMathGraphDiagram, resolveTextResizeHandleFromRect, resolveWaveAxesDiagram, selectedGravityGraphKeys, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedReactionSimIdRef, selectedReactionSimIds, selectedReactionSimIdsRef, selectedSpringGraphKeys, selectedStrokeIds, selectedTextId, selectionTransformRef, setActiveAngleEditor, setActiveChemCorrection, setActiveNodeStrokeId, setActivePageIndex, setActiveTool, setDraggingNodeIdx, setEditingCaretRange, setEditingReactionSimId, setEditingTextId, setFocusedNodeUiSynced, setForceSimAnim, setHookeLineAnim, setImageCropMode, setIsSimulating, setIsSpringPaused, setIsSpringSimulating, setSelectedGravityGraphKeys, setSelectedHookeSpringId, setSelectedImageId, setSelectedImageIds, setSelectedLassoTextIds, setSelectedReactionSimId, setSelectedReactionSimIds, setSelectedSpringGraphKey, setSelectedSpringGraphKeys, setSelectedStrokeIds, setSelectedTextId, setShowToolSubBar, setSimCircuitSwitchClosed, setSpringGraphClearTick, setSqueezePalettePos, setTextAlign, setTextBold, setTextFontFamily, setTextFontSize, setTextShadow, setWaveGuideColor, shapePreset, shiftKeyPressedRef, showSimulationPanel, showToast, simActiveCategory, simCircuitSwitchClosed, snappedCurrentStrokeRef, springOverlayHitRef, springSimElapsedRef, springSimLastFrameTimeRef, squeezePalettePos, staticCanvasMapRef, staticCanvasRef, stopPullToAddPageHold, strokeColor, suppressNextUndoRecordRef, textAlign, textBold, textEditUndoRecordedForIdRef, textFontFamily, textFontSize, textShadow, unhookingDragStrokeIdsRef, updateActivePage, updateActiveSpringSimConfig, wakeSimCanvas, waveGuideDragRef, zoomRef, CANVAS_DPR })(e, pageIdx);
 
   // Finalize Lasso Selection (called either automatically when the pencil comes close to the start point, or on pointerUp!)
   const finalizeLassoSelection = (rawPoly: { x: number; y: number }[], eventShiftKey = false) => createFinalizeLassoSelection({ activePage, activePointerIdRef, activePointerTypeRef, atomOverlayHitRef, clearActiveOverlay, getEffectiveTextBold, getEffectiveTextFontFamily, getEffectiveTextShadow, getStrokeBounds, getStrokeSamplePoints, getTextVisualBounds, gravityOverlayHitRef, heatSim, isDrawingRef, isPagePointOnTextGlyphs, isPointInPolygon, isPointNearSegment, isPointNearStroke, lassoAdditiveRef, lassoModeRef, lassoPolygonRef, lastLassoEmptyTapPtRef, pageHeight, pageWidth, pendulumPhysRef, selectedImageId, selectedImageIds, selectedLassoTextIds, selectedReactionSimIdRef, selectedReactionSimIds, selectedReactionSimIdsRef, selectedStrokeIds, setActiveNodeStrokeId, setEditingTextId, setSelectedGravityGraphKeys, setSelectedImageId, setSelectedImageIds, setSelectedLassoTextIds, setSelectedReactionSimId, setSelectedReactionSimIds, setSelectedSpringGraphKey, setSelectedSpringGraphKeys, setSelectedStrokeIds, setSelectedTextId, setShowToolSubBar, setStrokeColor, setTextAlign, setTextBold, setTextFontFamily, setTextFontSize, setTextShadow, shiftKeyPressedRef, showToast, springOverlayHitRef, updateActivePage })(rawPoly, eventShiftKey);
@@ -7586,14 +7632,20 @@ export default function App() {
   }, []);
 
   const handleCreateNewNoteTab = useCallback(
-    (...args: Parameters<ReturnType<typeof createHandleCreateNewNoteTab>>) =>
-      createHandleCreateNewNoteTab({ activeDrawingPageIndexRef, activeLibraryFolder, activeNotebook, checkFileAndStorageOrOpenModal, currentUser, getNextAvailableNoteTitle, isAdminUserRef, notebooksRef, panRef, pauseAndReleaseSimulationsRef, setActiveNotebookId, setActivePageIndex, setNotebooks, setOpenNotebookIds, setPan, setViewMode, showToast, showcaseFolderNameRef, showcaseMasterNotebooksRef, userEditedInSessionRef })(...args),
-    [notebooks.length, activeLibraryFolder, activeNotebook?.folder, showToast, currentUser, checkFileAndStorageOrOpenModal]
+    (...args: Parameters<ReturnType<typeof createHandleCreateNewNoteTab>>) => {
+      if (isAdminViewerModeRef.current) {
+        showToast('🔒 Admin View: Μόνο προβολή — δεν επιτρέπεται δημιουργία νέου αρχείου.');
+        return;
+      }
+      return createHandleCreateNewNoteTab({ activeDrawingPageIndexRef, activeLibraryFolder, activeNotebook, checkFileAndStorageOrOpenModal, currentUser, getNextAvailableNoteTitle, isAdminUserRef, notebooksRef, panRef, pauseAndReleaseSimulationsRef, setActiveNotebookId, setActivePageIndex, setNotebooks, setOpenNotebookIds, setPan, setViewMode, showToast, showcaseFolderNameRef, showcaseMasterNotebooksRef, userEditedInSessionRef })(...args);
+    },
+    [notebooks.length, activeLibraryFolder, activeNotebook?.folder, showToast, currentUser, checkFileAndStorageOrOpenModal, isAdminViewerModeRef]
   );
 
   const discardEmptyUntitledNotebookOnClose = useCallback(
-    (nb: Notebook | undefined | null): boolean =>
-      discardIfEmptyUntitledNotebook(nb, {
+    (nb: Notebook | undefined | null): boolean => {
+      if (isAdminViewerModeRef.current) return false;
+      return discardIfEmptyUntitledNotebook(nb, {
         currentUser,
         deviceIdRef,
         lastSyncedJsonMapRef,
@@ -7603,8 +7655,9 @@ export default function App() {
         setNotebooks,
         showToast,
         userEditedInSessionRef,
-      }),
-    [currentUser, showToast]
+      });
+    },
+    [currentUser, showToast, isAdminViewerModeRef]
   );
 
   const handleCloseCurrentTab = useCallback(
@@ -8146,6 +8199,7 @@ export default function App() {
     isClientPointOnTextElementGlyphs, isConvertingHandwriting, isDirectNodeTool, isDirty,
     isForceSimAtIntegerValues, isFullBleedWidth, isGravityRunning, isIndexedDbLoaded,
     isKnownAuthenticated, isLightweightDocMode, isLivePdfMode, isLiveTvBroadcasting,
+    canViewAdminWorkspace, isAdminViewerMode, isLoadingAdminViewer, enterAdminViewerMode, exitAdminViewerMode,
     isLoadingExternalLivePdf, isExternalStudentViewer, isPublishingLivePdf,
     isMathGraphAnimating, isMoveOnlyLassoSelection, isMultiPageSpreadEnabledRef, explicitTwoPageSpreadRef,
     isNotebookDriveSynced, isPagePointOnTextGlyphs, isReadyMadeSimComponent, isShapeWithoutNodes,
@@ -8270,6 +8324,14 @@ export default function App() {
         onChange={handlePdfOrDocFileChange}
       />
 
+      {isAdminViewerMode && (
+        <AdminViewerBanner
+          isLoading={isLoadingAdminViewer}
+          onRefresh={() => void enterAdminViewerMode()}
+          onExit={exitAdminViewerMode}
+        />
+      )}
+
       {!isInLibraryView && isLivePdfMode ? (
         <React.Suspense
           fallback={<div className="h-11 bg-[#1b2a4a] border-b border-white/15 shrink-0" />}
@@ -8291,8 +8353,20 @@ export default function App() {
               applyPaperTransformDirect(fitZ, 0, Math.round(24 * fitZ), true, true);
             }}
             onZoomIn={() => zoomAroundViewportCenter(zoomRef.current * 1.18)}
-            onPublishAndCopyLink={() => void handlePublishAndCopyLivePdfLink(activeNotebook)}
-            onUnpublishLivePdf={() => void handleUnpublishLivePdfLink(activeNotebook)}
+            onPublishAndCopyLink={() => {
+              if (isAdminViewerMode) {
+                showToast('🔒 Admin View: Μόνο προβολή.');
+                return;
+              }
+              void handlePublishAndCopyLivePdfLink(activeNotebook);
+            }}
+            onUnpublishLivePdf={() => {
+              if (isAdminViewerMode) {
+                showToast('🔒 Admin View: Μόνο προβολή.');
+                return;
+              }
+              void handleUnpublishLivePdfLink(activeNotebook);
+            }}
             onDownloadClassicPdf={() => void handleDownloadActiveNotebookPdf()}
             onExitTeacherPreview={exitTeacherLivePdfPreview}
           />

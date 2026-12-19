@@ -76,6 +76,12 @@ export function runCloudFirestoreSyncEffect(ctx: runCloudFirestoreSyncEffectCtx)
       return;
     }
 
+    // Pause personal Firestore listener while in Read-Only Admin Viewer mode so
+    // the user's own personal notes never overwrite the Admin workspace preview.
+    if (ctx.isAdminViewerMode) {
+      return;
+    }
+
     const uid = currentUser.uid;
     let cancelled = false;
     let innerCleanup: (() => void) | null = null;
