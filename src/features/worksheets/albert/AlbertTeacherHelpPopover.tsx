@@ -59,10 +59,12 @@ export const AlbertTeacherHelpPopover: React.FC<AlbertTeacherHelpPopoverProps> =
       if (st.mode === 'move') {
         setOffset({ x: Math.round(st.origX + dx), y: Math.round(st.origY + dy) });
       } else {
-        setSize({
-          w: Math.round(Math.max(290, Math.min(560, st.origW + dx))),
-          h: Math.round(Math.max(230, Math.min(520, st.origH + dy))),
-        });
+        const nextW = Math.round(Math.max(290, Math.min(560, st.origW + dx)));
+        const nextH = Math.round(Math.max(230, Math.min(520, st.origH + dy)));
+        const dw = nextW - st.origW;
+        // Compensate `right-1` anchoring so the left edge stays pinned and the bottom-right corner tracks the pointer 1:1
+        setOffset({ x: Math.round(st.origX + dw), y: st.origY });
+        setSize({ w: nextW, h: nextH });
       }
     };
     const onPointerUp = () => {
