@@ -44,6 +44,306 @@ interface DemoQuestionDef {
   wrongSummaries: string[];
 }
 
+const PRETEST_QUESTIONS: DemoQuestionDef[] = [
+  {
+    stepNumber: 1,
+    blockId: 'demo-pre-q1',
+    blockTitle: 'Έννοια Δύναμης (Αίτιο Μεταβολής)',
+    blockKind: 'multiple-choice',
+    difficulty: -0.25,
+    factorGroup: 1,
+    helpMode: 'none',
+    correctSummary: 'Αλληλεπίδραση που αλλάζει την κινητική κατάσταση ή παραμορφώνει ένα σώμα',
+    wrongSummaries: ['Ιδιότητα που υπάρχει μόνο σε κινούμενα σώματα', 'Ίδια έννοια με τη μάζα'],
+  },
+  {
+    stepNumber: 2,
+    blockId: 'demo-pre-q2',
+    blockTitle: 'Μονάδες S.I. Δύναμης & Εμβαδού',
+    blockKind: 'multiple-choice',
+    difficulty: -0.35,
+    factorGroup: 1,
+    helpMode: 'none',
+    correctSummary: 'Newton (N) και m²',
+    wrongSummaries: ['kg και cm', 'Joule και m³'],
+  },
+  {
+    stepNumber: 3,
+    blockId: 'demo-pre-q3',
+    blockTitle: 'Διαφορά Μάζας & Βάρους',
+    blockKind: 'true-false',
+    difficulty: 0.15,
+    factorGroup: 1,
+    helpMode: 'none',
+    correctSummary: 'Λάθος (η μάζα είναι σταθερή, το βάρος εξαρτάται από το g)',
+    wrongSummaries: ['Σωστό'],
+  },
+  {
+    stepNumber: 4,
+    blockId: 'demo-pre-q4',
+    blockTitle: 'Αρχική Ιδέα Πίεσης (Αιχμηρό vs Πλατύ)',
+    blockKind: 'multiple-choice',
+    difficulty: 0.35,
+    factorGroup: 2,
+    helpMode: 'none',
+    correctSummary: 'Το μικρότερο εμβαδόν ασκεί μεγαλύτερη πίεση για την ίδια δύναμη',
+    wrongSummaries: ['Το πλατύ ασκεί μεγαλύτερη πίεση', 'Ασκούν ακριβώς την ίδια πίεση'],
+  },
+  {
+    stepNumber: 5,
+    blockId: 'demo-pre-q5',
+    blockTitle: 'Ελαστική Παραμόρφωση Ελατηρίου',
+    blockKind: 'true-false',
+    difficulty: -0.1,
+    factorGroup: 1,
+    helpMode: 'none',
+    correctSummary: 'Σωστό',
+    wrongSummaries: ['Λάθος'],
+  },
+  {
+    stepNumber: 6,
+    blockId: 'demo-pre-q6',
+    blockTitle: 'Συνισταμένη Αντίρροπων Δυνάμεων',
+    blockKind: 'multiple-choice',
+    difficulty: 0.4,
+    factorGroup: 2,
+    helpMode: 'none',
+    correctSummary: 'Fολ = 12 N − 5 N = 7 N προς τη μεγαλύτερη δύναμη',
+    wrongSummaries: ['Fολ = 17 N', 'Fολ = 0 N'],
+  },
+  {
+    stepNumber: 7,
+    blockId: 'demo-pre-q7',
+    blockTitle: 'Ανάγνωση Γραφήματος Αναλογίας',
+    blockKind: 'multiple-choice',
+    difficulty: 0.65,
+    factorGroup: 2,
+    helpMode: 'none',
+    correctSummary: 'Ευθεία που διέρχεται από την αρχή των αξόνων (0,0)',
+    wrongSummaries: ['Οριζόντια ευθεία', 'Καμπύλη που μειώνεται'],
+  },
+  {
+    stepNumber: 8,
+    blockId: 'demo-pre-q8',
+    blockTitle: 'Πρόβλημα Μετατροπής & Λόγου F/A',
+    blockKind: 'multiple-choice',
+    difficulty: 0.75,
+    factorGroup: 2,
+    helpMode: 'none',
+    correctSummary: 'Διπλασιάζεται όταν το εμβαδόν υποδιπλασιάζεται',
+    wrongSummaries: ['Υποδιπλασιάζεται', 'Μένει αμετάβλητη'],
+  },
+];
+
+const NEWTON_QUESTIONS: DemoQuestionDef[] = [
+  {
+    stepNumber: 1,
+    blockId: 'demo-n-q1',
+    blockTitle: '1ος Νόμος Newton (Αδράνεια)',
+    blockKind: 'multiple-choice',
+    difficulty: -0.55,
+    factorGroup: 1,
+    helpMode: 'none',
+    correctSummary: 'Διατηρεί σταθερή ταχύτητα (ή ηρεμεί) όταν ΣF = 0',
+    wrongSummaries: ['Σταματάει αμέσως μόλις μηδενιστεί η δύναμη', 'Επιταχύνεται συνεχώς'],
+  },
+  {
+    stepNumber: 2,
+    blockId: 'demo-n-q2',
+    blockTitle: 'Κατεύθυνση Δύναμης Τριβής',
+    blockKind: 'true-false',
+    difficulty: -0.45,
+    factorGroup: 1,
+    helpMode: 'none',
+    correctSummary: 'Σωστό (αντίθετη της τάσης ή της φοράς κίνησης)',
+    wrongSummaries: ['Λάθος'],
+  },
+  {
+    stepNumber: 3,
+    blockId: 'demo-n-q3',
+    blockTitle: 'Υπολογισμός Επιτάχυνσης a = ΣF/m (Hint)',
+    blockKind: 'multiple-choice',
+    difficulty: 0.35,
+    factorGroup: 2,
+    helpMode: 'hint',
+    correctSummary: 'a = (20 N − 4 N) / 4 kg = 4 m/s²',
+    wrongSummaries: ['a = 5 m/s²', 'a = 6 m/s²'],
+  },
+  {
+    stepNumber: 4,
+    blockId: 'demo-n-q4',
+    blockTitle: '3ος Νόμος Newton (Δράση–Αντίδραση)',
+    blockKind: 'multiple-choice',
+    difficulty: -0.1,
+    factorGroup: 1,
+    helpMode: 'none',
+    correctSummary: 'Ίσου μέτρου, αντίθετης φοράς, σε διαφορετικά σώματα',
+    wrongSummaries: ['Ασκούνται στο ίδιο σώμα και αλληλοαναιρούνται', 'Η μεγαλύτερη μάζα ασκεί μεγαλύτερη δύναμη'],
+  },
+  {
+    stepNumber: 5,
+    blockId: 'demo-n-q5',
+    blockTitle: 'Εξάρτηση Τριβής από το Εμβαδόν',
+    blockKind: 'true-false',
+    difficulty: 0.15,
+    factorGroup: 1,
+    helpMode: 'none',
+    correctSummary: 'Λάθος (η τριβή ολίσθησης δεν εξαρτάται από το εμβαδόν επαφής)',
+    wrongSummaries: ['Σωστό'],
+  },
+  {
+    stepNumber: 6,
+    blockId: 'demo-n-q6',
+    blockTitle: 'Υπόθεση (Puzzle): ΣF ↔ Επιτάχυνση',
+    blockKind: 'hypothesis-puzzle',
+    difficulty: 0.2,
+    factorGroup: 2,
+    helpMode: 'none',
+    correctSummary: 'Όταν αυξάνεται η συνισταμένη δύναμη, τότε αυξάνεται ανάλογα η επιτάχυνση',
+    wrongSummaries: ['Όταν αυξάνεται η μάζα, τότε αυξάνεται η επιτάχυνση'],
+  },
+  {
+    stepNumber: 7,
+    blockId: 'demo-n-q7',
+    blockTitle: 'Πρόβλημα Κίνησης με Τριβή (Αλβέρτος AI)',
+    blockKind: 'multiple-choice',
+    difficulty: 0.7,
+    factorGroup: 2,
+    helpMode: 'agent',
+    correctSummary: 'F = T = μ·m·g = 0,2·5·10 = 10 N για σταθερή ταχύτητα',
+    wrongSummaries: ['F = 50 N', 'F = 25 N', 'F = 0 N'],
+  },
+  {
+    stepNumber: 8,
+    blockId: 'demo-n-q8',
+    blockTitle: 'Ερμηνεία Διαγράμματος Ταχύτητας–Χρόνου',
+    blockKind: 'multiple-choice',
+    difficulty: 0.45,
+    factorGroup: 2,
+    helpMode: 'none',
+    correctSummary: 'Οριζόντιο τμήμα σημαίνει ΣF = 0 (σταθερή ταχύτητα)',
+    wrongSummaries: ['Οριζόντιο τμήμα σημαίνει ότι το σώμα είναι ακίνητο', 'Η κλίση δίνει τη μάζα'],
+  },
+];
+
+const POSTTEST_QUESTIONS: DemoQuestionDef[] = [
+  {
+    stepNumber: 1,
+    blockId: 'demo-post-q1',
+    blockTitle: 'Σύνθεση Εννοιών Δύναμης & Πίεσης',
+    blockKind: 'multiple-choice',
+    difficulty: -0.25,
+    factorGroup: 1,
+    helpMode: 'none',
+    correctSummary: 'Η πίεση είναι p = F⊥/A (μονόμετρο σε Pa), η δύναμη διανυσματικό σε N',
+    wrongSummaries: ['Πίεση και δύναμη έχουν ίδιες μονάδες', 'Η πίεση αυξάνεται με το εμβαδόν'],
+  },
+  {
+    stepNumber: 2,
+    blockId: 'demo-post-q2',
+    blockTitle: 'Νόμος Hooke & Σταθερά k',
+    blockKind: 'multiple-choice',
+    difficulty: -0.35,
+    factorGroup: 1,
+    helpMode: 'none',
+    correctSummary: 'k = F / Δl σε N/m (χαρακτηριστικό του ελατηρίου)',
+    wrongSummaries: ['k = F · Δl', 'Εξαρτάται από τη δύναμη που κρεμάμε'],
+  },
+  {
+    stepNumber: 3,
+    blockId: 'demo-post-q3',
+    blockTitle: 'Νόμοι Newton & Ισορροπία',
+    blockKind: 'true-false',
+    difficulty: 0.15,
+    factorGroup: 1,
+    helpMode: 'none',
+    correctSummary: 'Σωστό (σταθερή ταχύτητα σε ευθεία σημαίνει ΣF = 0)',
+    wrongSummaries: ['Λάθος'],
+  },
+  {
+    stepNumber: 4,
+    blockId: 'demo-post-q4',
+    blockTitle: 'Μεταφορά Γνώσης: Πίεση σε Διαφορετικές Έδρες',
+    blockKind: 'multiple-choice',
+    difficulty: 0.35,
+    factorGroup: 2,
+    helpMode: 'none',
+    correctSummary: 'Μέγιστη πίεση όταν ακουμπά στη μικρότερη έδρα (ίδιο βάρος)',
+    wrongSummaries: ['Ίδια πίεση σε όλες τις έδρες', 'Μέγιστη πίεση στη μεγαλύτερη έδρα'],
+  },
+  {
+    stepNumber: 5,
+    blockId: 'demo-post-q5',
+    blockTitle: 'Δράση–Αντίδραση σε Σύγκρουση',
+    blockKind: 'true-false',
+    difficulty: -0.1,
+    factorGroup: 1,
+    helpMode: 'none',
+    correctSummary: 'Σωστό (οι δυνάμεις αλληλεπίδρασης έχουν πάντα ίσο μέτρο)',
+    wrongSummaries: ['Λάθος'],
+  },
+  {
+    stepNumber: 6,
+    blockId: 'demo-post-q6',
+    blockTitle: 'Σύγκριση 2 Ελατηρίων από Διάγραμμα F–x',
+    blockKind: 'multiple-choice',
+    difficulty: 0.4,
+    factorGroup: 2,
+    helpMode: 'none',
+    correctSummary: 'Το ελατήριο με μεγαλύτερη κλίση έχει μεγαλύτερη σταθερά k',
+    wrongSummaries: ['Έχει μικρότερη σταθερά k', 'Δεν εξαρτάται από την κλίση'],
+  },
+  {
+    stepNumber: 7,
+    blockId: 'demo-post-q7',
+    blockTitle: 'Υπολογισμός Συνισταμένης & Επιτάχυνσης με Τριβή',
+    blockKind: 'multiple-choice',
+    difficulty: 0.65,
+    factorGroup: 2,
+    helpMode: 'none',
+    correctSummary: 'a = (F − T) / m = (30 − 6) / 6 = 4 m/s²',
+    wrongSummaries: ['a = 5 m/s²', 'a = 6 m/s²'],
+  },
+  {
+    stepNumber: 8,
+    blockId: 'demo-post-q8',
+    blockTitle: 'Συνδυαστικό Πρόβλημα Πίεσης & Hooke',
+    blockKind: 'multiple-choice',
+    difficulty: 0.75,
+    factorGroup: 2,
+    helpMode: 'none',
+    correctSummary: 'p = (k·Δl) / A = (200·0,1) / 0,04 = 500 Pa',
+    wrongSummaries: ['p = 80 Pa', 'p = 200 Pa'],
+  },
+];
+
+const SAMPLE_NEWTON_DIALOGUES: AlbertRecordedTurn[][] = [
+  [
+    { role: 'student', text: 'Για να κινείται με σταθερή ταχύτητα δεν θέλει μεγαλύτερη δύναμη από την τριβή;' },
+    {
+      role: 'albert',
+      text: 'Πολύ συχνή απορία! Θυμήσου τον 1ο Νόμο του Newton: όταν η ταχύτητα είναι σταθερή, πόση πρέπει να είναι η συνισταμένη δύναμη ΣF;',
+    },
+    { role: 'student', text: 'Μηδέν! Άρα η δύναμη F πρέπει να ισούται με την τριβή T!' },
+    {
+      role: 'albert',
+      text: 'Ακριβώς! Υπολόγισε τώρα την τριβή T = μ·m·g και θα βρεις αμέσως το F.',
+    },
+  ],
+  [
+    { role: 'student', text: 'Πώς βρίσκω την κάθετη αντίδραση N;' },
+    {
+      role: 'albert',
+      text: 'Σε οριζόντιο επίπεδο χωρίς άλλες κατακόρυφες δυνάμεις, με ποια δύναμη εξισορροπείται η κάθετη αντίδραση N;',
+    },
+    { role: 'student', text: 'Με το βάρος B = m·g = 50 N!' },
+    {
+      role: 'albert',
+      text: 'Μπράβο! Τώρα πολλαπλασίασε το N με τον συντελεστή τριβής μ = 0,2.',
+    },
+  ],
+];
+
 const PRESSURE_QUESTIONS: DemoQuestionDef[] = [
   {
     stepNumber: 1,
@@ -308,9 +608,14 @@ function sigmoid(x: number): number {
 }
 
 /**
- * Generates 300 realistic demo students in a balanced 3-arm RCT design (100 None / 100 Hint / 100 AI Tutor)
- * across 2 worksheets ("Φύλλο Εργασίας AI - Πίεση" + "Νόμος του Hooke & Ελατήριο" = 600 submissions)
- * inside the isolated `demo_worksheet_submissions` collection (never touches real student `worksheet_submissions`).
+ * Generates 300 realistic demo students in a balanced 3-arm RCT longitudinal design
+ * (100 Control / 100 Hint / 100 Albert AI) across 5 chronological worksheets:
+ *   T1: Pre-test (baseline equivalence, NO help)
+ *   T2: Worksheet 1 — Pressure (intervention starts)
+ *   T3: Worksheet 2 — Hooke's Law (cumulative gain)
+ *   T4: Worksheet 3 — Newton's Laws (deepening)
+ *   T5: Post-test (retention/transfer assessment, NO help)
+ * Total = 1,500 submissions inside the isolated `demo_worksheet_submissions` collection.
  */
 export async function generateDemo100StudentsSandbox(params: {
   teacherUid: string;
@@ -329,23 +634,58 @@ export async function generateDemo100StudentsSandbox(params: {
     agent: { cls: 'ΟΜ.Γ', label: 'Ομ.Γ (Αλβέρτος AI)' },
   };
 
-  const worksheets = [
+  const worksheets: Array<{
+    slug: string;
+    title: string;
+    questions: DemoQuestionDef[];
+    targetSteps: Set<number>;
+    dialogues: AlbertRecordedTurn[][];
+    armWaveBoost: Record<Arm, number>;
+    dayOffset: number;
+  }> = [
     {
-      slug: 'demo-pressure-300',
-      title: 'Φύλλο Εργασίας AI - Πίεση [DEMO 300]',
-      questions: PRESSURE_QUESTIONS,
-      targetSteps: new Set([3, 7]), // 2 medium-hard questions receiving Hint or AI Tutor
-      dialogues: SAMPLE_PRESSURE_DIALOGUES,
-      waveBoost: 0,
-      dayOffset: 5,
+      slug: 'demo-t1-pretest-300',
+      title: 'T1 · Pre-test: Βασικές Έννοιες Μηχανικής [DEMO 300]',
+      questions: PRETEST_QUESTIONS,
+      targetSteps: new Set<number>(), // Pure Pre-test: NO scaffolding in any group (Baseline Equivalence!)
+      dialogues: [],
+      armWaveBoost: { none: 0.0, hint: 0.0, agent: 0.0 },
+      dayOffset: 28,
     },
     {
-      slug: 'demo-hooke-300',
-      title: 'Νόμος του Hooke & Ελατήριο [DEMO 300]',
+      slug: 'demo-t2-pressure-300',
+      title: 'T2 · Φύλλο 1: Πίεση & Υδροστατική [DEMO 300]',
+      questions: PRESSURE_QUESTIONS,
+      targetSteps: new Set([3, 7]),
+      dialogues: SAMPLE_PRESSURE_DIALOGUES,
+      armWaveBoost: { none: 0.14, hint: 0.36, agent: 0.58 },
+      dayOffset: 21,
+    },
+    {
+      slug: 'demo-t3-hooke-300',
+      title: 'T3 · Φύλλο 2: Νόμος του Hooke & Ελατήριο [DEMO 300]',
       questions: HOOKE_QUESTIONS,
-      targetSteps: new Set([2, 6]), // 2 medium-hard questions receiving Hint or AI Tutor
+      targetSteps: new Set([2, 6]),
       dialogues: SAMPLE_HOOKE_DIALOGUES,
-      waveBoost: 0.30, // longitudinal learning gain from Worksheet 1 -> Worksheet 2!
+      armWaveBoost: { none: 0.24, hint: 0.64, agent: 1.02 },
+      dayOffset: 14,
+    },
+    {
+      slug: 'demo-t4-newton-300',
+      title: 'T4 · Φύλλο 3: Νόμοι του Newton & Τριβή [DEMO 300]',
+      questions: NEWTON_QUESTIONS,
+      targetSteps: new Set([3, 7]),
+      dialogues: SAMPLE_NEWTON_DIALOGUES,
+      armWaveBoost: { none: 0.32, hint: 0.88, agent: 1.38 },
+      dayOffset: 7,
+    },
+    {
+      slug: 'demo-t5-posttest-300',
+      title: 'T5 · Post-test: Τελική Αποτίμηση Μηχανικής [DEMO 300]',
+      questions: POSTTEST_QUESTIONS,
+      targetSteps: new Set<number>(), // Pure Post-test: NO scaffolding (measures true retention & transfer!)
+      dialogues: [],
+      armWaveBoost: { none: 0.36, hint: 0.92, agent: 1.52 },
       dayOffset: 1,
     },
   ];
@@ -369,8 +709,9 @@ export async function generateDemo100StudentsSandbox(params: {
 
   for (const ws of worksheets) {
     for (const st of studentProfiles) {
-      const f1 = st.factor1 + ws.waveBoost + randNormal(rng) * 0.18;
-      const f2 = st.factor2 + ws.waveBoost + randNormal(rng) * 0.18;
+      const boost = ws.armWaveBoost[st.arm];
+      const f1 = st.factor1 + boost + randNormal(rng) * 0.18;
+      const f2 = st.factor2 + boost + randNormal(rng) * 0.18;
       const answers: Record<string, StepAnswerRecord> = {};
       let correctCount = 0;
 

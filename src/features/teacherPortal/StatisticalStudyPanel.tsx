@@ -18,6 +18,8 @@ import {
   computeLongitudinalComparison,
   computeWorksheetStatisticalReport,
 } from './psychometricsAndSpss';
+import { computeLongitudinalCohortStudy } from './longitudinalStudyEngine';
+import { LongitudinalTrajectoryCard } from './LongitudinalTrajectoryCard';
 
 export interface StatisticalStudyPanelProps {
   realSubmissions: WorksheetSubmission[];
@@ -55,15 +57,27 @@ export const StatisticalStudyPanel: React.FC<StatisticalStudyPanelProps> = ({
 }) => {
   const activeSubs = dataSource === 'demo' ? demoSubmissions : realSubmissions;
 
-  // Group submissions by worksheetSlug
+  // Group submissions by worksheetSlug (ordered chronologically: T1 Pre-test -> ... -> Tk Post-test)
   const worksheetGroups = useMemo(() => {
-    const map = new Map<string, { slug: string; title: string; subs: WorksheetSubmission[] }>();
+    const map = new Map<
+      string,
+      { slug: string; title: string; subs: WorksheetSubmission[]; earliest: string }
+    >();
     for (const s of activeSubs) {
       const g = map.get(s.worksheetSlug);
-      if (g) g.subs.push(s);
-      else map.set(s.worksheetSlug, { slug: s.worksheetSlug, title: s.worksheetTitle, subs: [s] });
+      if (g) {
+        g.subs.push(s);
+        if (s.createdAt && s.createdAt < g.earliest) g.earliest = s.createdAt;
+      } else {
+        map.set(s.worksheetSlug, {
+          slug: s.worksheetSlug,
+          title: s.worksheetTitle,
+          subs: [s],
+          earliest: s.createdAt || '9999',
+        });
+      }
     }
-    return Array.from(map.values()).sort((a, b) => b.subs.length - a.subs.length);
+    return Array.from(map.values()).sort((a, b) => a.earliest.localeCompare(b.earliest));
   }, [activeSubs]);
 
   const [selectedSlug, setSelectedSlug] = useState<string>('');
@@ -76,14 +90,19 @@ export const StatisticalStudyPanel: React.FC<StatisticalStudyPanelProps> = ({
     [currentGroup]
   );
 
-  // Longitudinal comparison when 2+ worksheets exist in the active dataset
+  // Full multi-wave Longitudinal Cohort Study (T1 Pre-test -> Intervention -> Tk Post-test)
+  const longitudinalStudy = useMemo(
+    () => computeLongitudinalCohortStudy(worksheetGroups),
+    [worksheetGroups]
+  );
+
+  // Pairwise Pre-test vs Post-test comparison for Qualitative Summary card
   const longitudinal = useMemo(() => {
     if (worksheetGroups.length < 2) return null;
-    // Order oldest -> newest by earliest createdAt
-    const ordered = [...worksheetGroups].sort((a, b) =>
-      (a.subs[0]?.createdAt || '').localeCompare(b.subs[0]?.createdAt || '')
+    return computeLongitudinalComparison(
+      worksheetGroups[0].subs,
+      worksheetGroups[worksheetGroups.length - 1].subs
     );
-    return computeLongitudinalComparison(ordered[0].subs, ordered[1].subs);
   }, [worksheetGroups]);
 
   const qualitativeSummary = useMemo(
@@ -153,7 +172,7 @@ export const StatisticalStudyPanel: React.FC<StatisticalStudyPanelProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1b2a4a] hover:bg-[#234978] disabled:opacity-55 text-white text-xs font-bold transition cursor-pointer shadow-xs"
           >
             {isBusyDemo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-            <span>Δημιουργία 300 Demo (3 Ομάδες × 2 Φύλλα)</span>
+            <span>Δημιουργία 300 Demo (5 Φύλλα: Pre → Post)</span>
           </button>
           {demoSubmissions.length > 0 && (
             <button
@@ -179,7 +198,7 @@ export const StatisticalStudyPanel: React.FC<StatisticalStudyPanelProps> = ({
               : 'Δεν υπάρχουν ακόμα αρκετές υποβολές για στατιστική μελέτη'}
           </div>
           <p className="text-xs text-[#5c768d] max-w-md mx-auto">
-            Πάτα «Δημιουργία 300 Demo (3 Ομάδες × 2 Φύλλα)» για να δεις αμέσως ραβδογράμματα, Cronbach&apos;s α, Παραγοντική Ανάλυση (EFA · Varimax), t-test Αλβέρτου, ANOVA τμημάτων, διαχρονική σύγκριση &amp; εξαγωγή SPSS.
+            Πάτα «Δημιουργία 300 Demo (5 Φύλλα: Pre → Post)» για να δεις αμέσως μαθησιακή πορεία 5 φύλλων (Pre-test → Παρέμβαση → Post-test), Hake Gain ⟨g⟩, Repeated Measures ANOVA, Παραγοντική Ανάλυση (EFA · Varimax), Cronbach&apos;s α &amp; εξαγωγή SPSS.
           </p>
         </div>
       ) : (
@@ -519,8 +538,10 @@ export const StatisticalStudyPanel: React.FC<StatisticalStudyPanelProps> = ({
             </div>
           )}
 
-          {/* Longitudinal Multi-Worksheet Comparison (when 2+ worksheets share same student cohort) */}
-          {longitudinal && (
+          {/* Full Multi-Wave Longitudinal Trajectory & Pre-Post Intervention Study */}
+          {longitudinalStudy ? (
+            <LongitudinalTrajectoryCard study={longitudinalStudy} />
+          ) : longitudinal ? (
             <div className="rounded-xl bg-[#eef4fa]/80 border border-[#bfd1e6] p-3.5 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-lg bg-[#1b2a4a] text-white flex items-center justify-center shrink-0">
@@ -554,7 +575,7 @@ export const StatisticalStudyPanel: React.FC<StatisticalStudyPanelProps> = ({
                 </span>
               </div>
             </div>
-          )}
+          ) : null}
 
           {/* Psychometric Item Analysis Table */}
           <div className="rounded-xl bg-white border border-[#e6e0d5] overflow-hidden">
