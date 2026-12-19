@@ -1,6 +1,7 @@
 import React from "react";
 import { AUTH_FLAG_STORAGE_KEY, AUTH_UID_STORAGE_KEY, SHOWCASE_ID_PREFIX, UI_SESSION_STORAGE_KEY, USER_EDITED_SESSION_STORAGE_KEY, isShowcaseNotebook } from "../../services/storage";
-import { ChevronLeft, ChevronRight, Cloud, Download, ExternalLink, Globe, GraduationCap, Home, LogIn, LogOut, Play, Plus, Redo2, RefreshCw, Share2, ShieldCheck, SlidersHorizontal, Square, Trash2, Undo2, User as UserIcon, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ChevronLeft, ChevronRight, Cloud, Columns2, Download, ExternalLink, Globe, GraduationCap, Home, LogIn, LogOut, Play, Plus, Redo2, RefreshCw, Share2, ShieldCheck, SlidersHorizontal, Square, Trash2, Undo2, User as UserIcon, X, ZoomIn, ZoomOut } from "lucide-react";
+import { SplitViewPickerPopover } from "../../features/splitView/SplitViewPickerPopover";
 import { isNotebookPublishedAsLivePdf } from "../../features/livePdf/livePdfCloudService";
 import { loadFirebase } from "../../services/firebaseLazy";
 import { isExplainBoardsBrand } from "../../utils/brand";
@@ -65,7 +66,15 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
     heatSimLiveRef,
     isAdminUser,
     isAdminUserRef,
+    isAdminViewerMode,
     isAuthResolved,
+    splitState,
+    secondaryNotebook,
+    showSplitPicker,
+    setShowSplitPicker,
+    openSplitWithNotebook,
+    openSplitWithNewBlankNotebook,
+    closeSplitView,
     isCleanProjectorMode,
     isDirty,
     isFullBleedWidth,
@@ -465,14 +474,51 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
             });
           })()}
           {viewMode === 'editor' && (
-            <button
-              type="button"
-              onClick={handleCreateNewNoteTab}
-              title="Νέα Σημείωση σε νέα καρτέλα (Ctrl+T / Alt+T / Cmd+T)"
-              className="mb-1 p-1.5 rounded-lg bg-[#263961] hover:bg-[#2f4573] text-slate-200 hover:text-white transition cursor-pointer shrink-0"
-            >
-              <Plus className="w-3.5 h-3.5" />
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={handleCreateNewNoteTab}
+                title="Νέα Σημείωση σε νέα καρτέλα (Ctrl+T / Alt+T / Cmd+T)"
+                className="mb-1 p-1.5 rounded-lg bg-[#263961] hover:bg-[#2f4573] text-slate-200 hover:text-white transition cursor-pointer shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+              <div className="relative mb-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShowSplitPicker?.((v: boolean) => !v);
+                  }}
+                  title={
+                    splitState?.active
+                      ? 'Διπλή Προβολή 2 Αρχείων (Ενεργή — Κλικ για αλλαγή ή κλείσιμο)'
+                      : 'Άνοιγμα 2ου αρχείου δίπλα-δίπλα (Split View)'
+                  }
+                  aria-label="Προβολή 2 αρχείων δίπλα-δίπλα"
+                  className={`p-1.5 rounded-lg border transition cursor-pointer flex items-center justify-center ${
+                    splitState?.active
+                      ? 'bg-[#fdfbf7] text-[#1b2a4a] border-white shadow-xs'
+                      : 'bg-[#263961] hover:bg-[#2f4573] text-slate-200 hover:text-white border-transparent'
+                  }`}
+                >
+                  <Columns2 className="w-3.5 h-3.5" />
+                </button>
+                <SplitViewPickerPopover
+                  isOpen={Boolean(showSplitPicker)}
+                  isSplitActive={Boolean(splitState?.active)}
+                  activeNotebookId={activeNotebook?.id || ''}
+                  secondaryNotebookId={secondaryNotebook?.id}
+                  openNotebookIds={openNotebookIds}
+                  notebooks={notebooks}
+                  isAdminViewerMode={Boolean(isAdminViewerMode)}
+                  onSelectNotebook={(nbId) => openSplitWithNotebook?.(nbId, 'right')}
+                  onCreateNewBlankRight={openSplitWithNewBlankNotebook}
+                  onCloseSplitView={() => closeSplitView?.()}
+                  onClosePopover={() => setShowSplitPicker?.(false)}
+                />
+              </div>
+            </>
           )}
         </div>
 

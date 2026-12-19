@@ -254,6 +254,8 @@ import { runCloudFirestoreSyncEffect } from './services/storage/cloudFirestoreSy
 import { runPublicShowcaseSyncEffect } from './services/storage/publicShowcaseSyncEffect';
 import { AdminViewerBanner } from './features/adminViewer/AdminViewerBanner';
 import { useAdminViewerController } from './features/adminViewer/useAdminViewerController';
+import { useSplitViewController } from './features/splitView/useSplitViewController';
+import { SplitSecondaryDocumentPane } from './features/splitView/SplitSecondaryDocumentPane';
 import {
   createInitialPullToAddPageState,
   createPullToAddPageController,
@@ -3515,6 +3517,67 @@ export default function App() {
     showToast,
   });
   isReadOnlyExternalViewRef.current = isLivePdfMode || isAdminViewerMode;
+
+  const {
+    splitState,
+    secondaryNotebook,
+    showSplitPicker,
+    setShowSplitPicker,
+    openSplitWithNotebook,
+    openSplitWithNewBlankNotebook,
+    switchActiveSplitSide,
+    closeSplitView,
+    setSplitRatio,
+    paneViewStateRef: splitPaneViewStateRef,
+  } = useSplitViewController({
+    notebooks,
+    activeNotebookId,
+    activePageIndex,
+    openNotebookIds,
+    viewMode,
+    zoomRef,
+    panRef,
+    setActiveNotebookId,
+    setActivePageIndex,
+    setOpenNotebookIds,
+    setPan,
+    setZoom,
+    activeDrawingPageIndexRef,
+    pauseAndReleaseSimulationsRef,
+    onCreateNewBlankForSplit: () => {
+      if (isAdminViewerModeRef.current) return null;
+      const newNb: Notebook = {
+        id: `nb-${Date.now()}`,
+        title: `Σημείωση ${String(notebooksRef.current.length + 1).padStart(2, '0')}`,
+        folder: '',
+        coverColor: '#0284c7',
+        updatedAt: new Date().toISOString(),
+        sourceFormat: '.bestnotes',
+        pages: [
+          {
+            id: `p-${Date.now()}`,
+            title: 'Σελίδα 1',
+            template: 'grid',
+            orientation: 'portrait',
+            layers: [
+              { id: 'layer-1', name: 'Σχήμα Άσκησης', visible: true, locked: false, opacity: 1 },
+              { id: 'layer-2', name: 'Πράξεις & Λύση', visible: true, locked: false, opacity: 1 },
+            ],
+            strokes: [],
+            texts: [],
+            images: [],
+            tapes: [],
+          },
+        ],
+      };
+      userEditedInSessionRef.current.add(newNb.id);
+      notebooksRef.current = [newNb, ...notebooksRef.current];
+      setNotebooks((prev) => [newNb, ...prev]);
+      setOpenNotebookIds((prev) => (prev.includes(newNb.id) ? prev : [...prev, newNb.id]));
+      return newNb;
+    },
+    showToast,
+  });
 
   const pushNotebookToCloudTracked = useCallback(
     (...args: Parameters<ReturnType<typeof createPushNotebookToCloudTracked>>) => {
@@ -8201,6 +8264,7 @@ export default function App() {
     isForceSimAtIntegerValues, isFullBleedWidth, isGravityRunning, isIndexedDbLoaded,
     isKnownAuthenticated, isLightweightDocMode, isLivePdfMode, isLiveTvBroadcasting,
     canViewAdminWorkspace, adminWorkspaceOwnerUid, isAdminViewerMode, isLoadingAdminViewer, enterAdminViewerMode, exitAdminViewerMode,
+    splitState, secondaryNotebook, showSplitPicker, setShowSplitPicker, openSplitWithNotebook, openSplitWithNewBlankNotebook, closeSplitView,
     isLoadingExternalLivePdf, isExternalStudentViewer, isPublishingLivePdf,
     isMathGraphAnimating, isMoveOnlyLassoSelection, isMultiPageSpreadEnabledRef, explicitTwoPageSpreadRef,
     isNotebookDriveSynced, isPagePointOnTextGlyphs, isReadyMadeSimComponent, isShapeWithoutNodes,
@@ -8388,17 +8452,36 @@ export default function App() {
             </div>
           )}
 
+          <div className="relative flex-1 flex min-h-0 overflow-hidden bg-[#f1f3f6]">
           <div
             ref={workspaceRef}
             data-editor-workspace="true"
+            style={
+              splitState.active && secondaryNotebook && !isLivePdfMode && !isCleanProjectorMode
+                ? {
+                    flexBasis: `${Math.round(
+                      (splitState.activeSide === 'left'
+                        ? splitState.splitRatio
+                        : 1 - splitState.splitRatio) * 100
+                    )}%`,
+                    flexGrow: 0,
+                    flexShrink: 0,
+                  }
+                : undefined
+            }
             onClick={() => {
+              if (showSplitPicker) setShowSplitPicker(false);
               if (isTvReceiverMode && !isBrowserFullscreen) {
                 const docEl = document.documentElement as any;
                 if (docEl.requestFullscreen) void docEl.requestFullscreen().catch(() => {});
                 else if (docEl.webkitRequestFullscreen) docEl.webkitRequestFullscreen();
               }
             }}
-            className={`relative flex-1 overflow-hidden bg-[#f1f3f6] flex justify-center items-start ${
+            className={`relative flex-1 min-w-0 overflow-hidden bg-[#f1f3f6] flex justify-center items-start ${
+              splitState.active && secondaryNotebook && !isLivePdfMode && !isCleanProjectorMode
+                ? `${splitState.activeSide === 'left' ? 'order-1' : 'order-3'} ring-2 ring-inset ring-[#1b2a4a]`
+                : ''
+            } ${
               isClosingDocument ? 'bn-fast-fade-out' : 'bn-fast-fade-in'
             } ${isCleanProjectorMode ? 'py-0' : isLivePdfMode ? 'py-2' : 'pt-[98px] pb-2'} px-0 touch-none`}
           >
@@ -8414,6 +8497,68 @@ export default function App() {
                 </React.Suspense>
               )
             )}
+          </div>
+
+          {splitState.active && secondaryNotebook && !isLivePdfMode && !isCleanProjectorMode && (
+            <>
+              <div
+                role="separator"
+                aria-orientation="vertical"
+                title="Σύρε για αλλαγή πλάτους"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  const container = e.currentTarget.parentElement;
+                  if (!container) return;
+                  const rect = container.getBoundingClientRect();
+                  const onMove = (ev: PointerEvent) => {
+                    if (rect.width <= 0) return;
+                    const ratio = (ev.clientX - rect.left) / rect.width;
+                    setSplitRatio(ratio);
+                  };
+                  const onUp = () => {
+                    window.removeEventListener('pointermove', onMove);
+                    window.removeEventListener('pointerup', onUp);
+                    window.removeEventListener('pointercancel', onUp);
+                  };
+                  window.addEventListener('pointermove', onMove);
+                  window.addEventListener('pointerup', onUp);
+                  window.addEventListener('pointercancel', onUp);
+                }}
+                className="order-2 w-1.5 bg-[#cbd5e1] hover:bg-[#1b2a4a]/60 active:bg-[#1b2a4a] cursor-col-resize shrink-0 transition-colors z-20"
+              />
+              <div
+                style={{
+                  flexBasis: `${Math.round(
+                    (splitState.activeSide === 'left'
+                      ? 1 - splitState.splitRatio
+                      : splitState.splitRatio) * 100
+                  )}%`,
+                  flexGrow: 0,
+                  flexShrink: 0,
+                }}
+                className={`${
+                  splitState.activeSide === 'left' ? 'order-3' : 'order-1'
+                } min-w-0 h-full pt-[56px] overflow-hidden`}
+              >
+                <SplitSecondaryDocumentPane
+                  notebook={secondaryNotebook}
+                  initialScrollTop={splitPaneViewStateRef.current.get(secondaryNotebook.id)?.scrollTop || 0}
+                  onScrollChange={(st) => {
+                    const prev = splitPaneViewStateRef.current.get(secondaryNotebook.id);
+                    splitPaneViewStateRef.current.set(secondaryNotebook.id, {
+                      pageIndex: prev?.pageIndex ?? 0,
+                      scrollTop: st,
+                      zoom: prev?.zoom ?? 1,
+                    });
+                  }}
+                  onActivate={(pIdx) =>
+                    switchActiveSplitSide(splitState.activeSide === 'left' ? 'right' : 'left', pIdx)
+                  }
+                  onCloseSplit={closeSplitView}
+                />
+              </div>
+            </>
+          )}
           </div>
 
           {!isLoadingExternalLivePdf && editorEnginesReady && (
