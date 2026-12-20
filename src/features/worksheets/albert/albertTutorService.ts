@@ -147,6 +147,32 @@ export function buildAlbertQuestionContext(
     };
   }
 
+  if (block.kind === 'variable-control') {
+    const varSummary = block.variables
+      .map((v) => `${v.name}${v.unit ? ` (${v.unit})` : ''}: [${v.sliderValues.join(', ')}]`)
+      .join('; ');
+    const expectedVar = block.expectedVaryVariableId
+      ? block.variables.find((v) => v.id === block.expectedVaryVariableId)?.name
+      : undefined;
+    return {
+      kind: 'variable-control',
+      title: block.title,
+      prompt: `${block.prompt} (${isEl ? 'Μετράμε' : 'Measured'}: ${block.measuredName}${block.measuredUnit ? ` ${block.measuredUnit}` : ''})`,
+      options: block.variables.map((v) => v.name),
+      correctAnswerSummary: expectedVar
+        ? isEl
+          ? `Μεταβάλλουμε μόνο «${expectedVar}» και κρατάμε σταθερές τις υπόλοιπες (${varSummary})`
+          : `Vary only "${expectedVar}" and keep all others constant (${varSummary})`
+        : isEl
+        ? `Δίκαιη δοκιμή: μεταβάλλουμε ακριβώς 1 μεταβλητή και κρατάμε σταθερές τις υπόλοιπες (${varSummary})`
+        : `Fair test: vary exactly 1 variable and keep all others constant (${varSummary})`,
+      teacherHint,
+      studentSelection,
+      ...pedMeta,
+      locale,
+    };
+  }
+
   return {
     kind: block.kind,
     title: block.title,

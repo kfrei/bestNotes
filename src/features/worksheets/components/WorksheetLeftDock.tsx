@@ -16,6 +16,7 @@ import {
   Loader2,
   Puzzle,
   Share2,
+  SlidersHorizontal,
   Sparkles,
   Table2,
   Trash2,
@@ -36,6 +37,7 @@ import {
   createDefaultStudentUploadBlock,
   createDefaultTableGraphBlock,
   createDefaultTrueFalseBlock,
+  createDefaultVariableControlBlock,
   createDefaultYouTubeBlock,
   type DataTableWorksheetBlock,
   type WorksheetBlockKind,
@@ -514,6 +516,8 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
       newBlock = createDefaultStudentUploadBlock(locale, x, y, layerId, zOrder);
     } else if (kind === 'hypothesis-puzzle') {
       newBlock = createDefaultHypothesisPuzzleBlock(locale, x, y, layerId, zOrder);
+    } else if (kind === 'variable-control') {
+      newBlock = createDefaultVariableControlBlock(locale, x, y, layerId, zOrder);
     } else {
       newBlock = createDefaultClozeBlock(locale, x, y, layerId, zOrder);
     }
@@ -848,6 +852,22 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
             </div>
             <div className="text-[10px] text-[#5c768d] leading-tight truncate">
               {isEl ? 'Κουμπώματα πρότασης' : 'Interlocking puzzle blocks'}
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleInsertBlock('variable-control')}
+          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#fdfbf7]/80 hover:bg-white border border-[#dfd8cb] shadow-[0_2px_8px_-4px_rgba(27,42,74,0.12),inset_0_1px_0_rgba(255,255,255,0.94)] text-left transition cursor-pointer"
+        >
+          <SlidersHorizontal className="w-4 h-4 text-[#1b2a4a] shrink-0" />
+          <div className="min-w-0">
+            <div className="text-[11.5px] font-bold leading-tight text-[#1b2a4a] truncate">
+              {isEl ? 'Έλεγχος Μεταβλητών' : 'Variable Control'}
+            </div>
+            <div className="text-[10px] text-[#5c768d] leading-tight truncate">
+              {isEl ? 'Σταθερές & sliders δοκιμών' : 'Constants & trial sliders'}
             </div>
           </div>
         </button>

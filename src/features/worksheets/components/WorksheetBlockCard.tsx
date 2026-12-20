@@ -28,6 +28,7 @@ import {
 } from './WorksheetTypographyPopover';
 import { StudentUploadBlockView } from './StudentUploadBlockView';
 import { HypothesisPuzzleBlockView } from './HypothesisPuzzleBlockView';
+import { VariableControlStrategyBlockView } from './VariableControlStrategyBlockView';
 import { AutoGrowTextarea } from './AutoGrowTextarea';
 import { AlbertTeacherHelpPopover } from '../albert/AlbertTeacherHelpPopover';
 import { AlbertStudentAssistant } from '../albert/AlbertStudentAssistant';
@@ -628,6 +629,8 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
       ? isEl ? 'ΑΝΕΒΑΣΜΑ / ΑΠΑΝΤΗΣΗ' : 'UPLOAD / RESPONSE'
       : block.kind === 'hypothesis-puzzle'
       ? isEl ? 'ΥΠΟΘΕΣΗ (PUZZLE)' : 'HYPOTHESIS PUZZLE'
+      : block.kind === 'variable-control'
+      ? isEl ? 'ΕΛΕΓΧΟΣ ΜΕΤΑΒΛΗΤΩΝ' : 'VARIABLE CONTROL'
       : isEl ? 'ΣΥΜΠΛΗΡΩΣΗ ΚΕΝΟΥ' : 'FILL IN THE BLANKS';
 
   // --- TABLE & GRAPH RENDERER ---
@@ -1392,6 +1395,8 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
       ? isEl ? 'Βίντεο / Δραστηριότητα' : 'Video / Embed'
       : block.kind === 'hypothesis-puzzle'
       ? isEl ? 'Διατύπωση Υπόθεσης' : 'Hypothesis'
+      : block.kind === 'variable-control'
+      ? isEl ? 'Στρατηγική Ελέγχου Μεταβλητών' : 'Variable Control Strategy'
       : block.kind === 'multiple-choice'
       ? isEl ? 'Ερώτηση Πολλαπλής Επιλογής' : 'Multiple Choice'
       : block.kind === 'true-false'
@@ -1910,6 +1915,14 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
           onUpdateBlock={(next, rec) => onUpdateBlock(next, rec)}
         />
       )}
+      {block.kind === 'variable-control' && (
+        <VariableControlStrategyBlockView
+          block={block}
+          locale={locale}
+          isStudentMode={isStudentMode}
+          onUpdateBlock={(next, rec) => onUpdateBlock(next, rec)}
+        />
+      )}
 
       {/* Albert ("Αλβέρτος") Student Guided-Inquiry Assistant (Hint or Open AI Tutor) */}
       {isStudentMode && isClosedEndedWorksheetBlock(block) && (block.helpMode || 'none') !== 'none' && (() => {
@@ -1944,6 +1957,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
         block.kind !== 'youtube-video' &&
         block.kind !== 'student-upload' &&
         block.kind !== 'hypothesis-puzzle' &&
+        block.kind !== 'variable-control' &&
         block.kind !== 'section-header' && (
         <div className="flex items-center justify-between gap-2 mt-2.5 pt-1.5 border-t border-[#dfd8cb]/70">
           <div className="flex items-center gap-1.5">

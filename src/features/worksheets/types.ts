@@ -13,6 +13,7 @@ export type WorksheetBlockKind =
   | 'true-false'
   | 'cloze-drag'
   | 'hypothesis-puzzle'
+  | 'variable-control'
   | 'student-upload';
 
 export interface WorksheetTableCell {
@@ -78,6 +79,7 @@ export const CLOSED_ENDED_WORKSHEET_KINDS: ReadonlySet<WorksheetBlockKind> = new
   'true-false',
   'cloze-drag',
   'hypothesis-puzzle',
+  'variable-control',
 ]);
 
 export function isClosedEndedWorksheetBlock(block: { kind: WorksheetBlockKind }): boolean {
@@ -190,6 +192,27 @@ export interface HypothesisPuzzleWorksheetBlock extends WorksheetBlockBase {
   gradingMode: 'check' | 'open';
 }
 
+export interface VariableControlItem {
+  id: string;
+  name: string;
+  unit: string;
+  /** Predefined discrete values for the slider configured by the teacher */
+  sliderValues: string[];
+}
+
+export interface VariableControlWorksheetBlock extends WorksheetBlockBase {
+  kind: 'variable-control';
+  /** Short inquiry question shown above the variables */
+  prompt: string;
+  /** Independent / controlled variables configured by the teacher */
+  variables: VariableControlItem[];
+  /** Dependent variable — what will be measured */
+  measuredName: string;
+  measuredUnit: string;
+  /** Optional target variable ID if the teacher requires a specific variable to be varied */
+  expectedVaryVariableId?: string;
+}
+
 export interface StudentUploadWorksheetBlock extends WorksheetBlockBase {
   kind: 'student-upload';
   prompt: string;
@@ -216,6 +239,7 @@ export type WorksheetBlockObject =
   | TrueFalseWorksheetBlock
   | ClozeDragWorksheetBlock
   | HypothesisPuzzleWorksheetBlock
+  | VariableControlWorksheetBlock
   | StudentUploadWorksheetBlock;
 
 /** Extract 11-char YouTube video ID from watch, youtu.be, shorts, or embed URLs */
@@ -808,6 +832,77 @@ export function createDefaultHypothesisPuzzleBlock(
       : ['decreases', 'stays constant'],
     variableAlternatives: isEl ? ['ο όγκος'] : ['the volume'],
     gradingMode: 'check',
+    layerId,
+    zOrder,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+export function createDefaultVariableControlBlock(
+  locale: 'el' | 'en',
+  x: number,
+  y: number,
+  layerId?: string,
+  zOrder?: number
+): VariableControlWorksheetBlock {
+  const isEl = locale === 'el';
+  return {
+    id: makeUid('ws-vc'),
+    version: 1,
+    kind: 'variable-control',
+    x,
+    y,
+    width: 640,
+    height: 360,
+    title: isEl ? 'Στρατηγική Ελέγχου Μεταβλητών' : 'Variable Control Strategy',
+    points: 2,
+    locale,
+    prompt: isEl
+      ? 'Διερεύνηση: Από τι εξαρτάται η περίοδος του απλού εκκρεμούς;'
+      : 'Investigation: What affects the period of a simple pendulum?',
+    variables: isEl
+      ? [
+          {
+            id: makeUid('vc-var'),
+            name: 'Μήκος νήματος',
+            unit: 'cm',
+            sliderValues: ['20', '40', '60', '80', '100'],
+          },
+          {
+            id: makeUid('vc-var'),
+            name: 'Μάζα σφαιριδίου',
+            unit: 'g',
+            sliderValues: ['50', '100', '150', '200'],
+          },
+          {
+            id: makeUid('vc-var'),
+            name: 'Γωνία εκτροπής',
+            unit: '°',
+            sliderValues: ['5', '10', '15', '20'],
+          },
+        ]
+      : [
+          {
+            id: makeUid('vc-var'),
+            name: 'String length',
+            unit: 'cm',
+            sliderValues: ['20', '40', '60', '80', '100'],
+          },
+          {
+            id: makeUid('vc-var'),
+            name: 'Bob mass',
+            unit: 'g',
+            sliderValues: ['50', '100', '150', '200'],
+          },
+          {
+            id: makeUid('vc-var'),
+            name: 'Release angle',
+            unit: '°',
+            sliderValues: ['5', '10', '15', '20'],
+          },
+        ],
+    measuredName: isEl ? 'Περίοδος ταλάντωσης T' : 'Oscillation period T',
+    measuredUnit: 's',
     layerId,
     zOrder,
     createdAt: new Date().toISOString(),

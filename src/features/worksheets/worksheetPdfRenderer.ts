@@ -14,6 +14,7 @@ import type {
   StudentUploadWorksheetBlock,
   TableGraphWorksheetBlock,
   TrueFalseWorksheetBlock,
+  VariableControlWorksheetBlock,
   YouTubeVideoWorksheetBlock,
 } from './types';
 import { computeNotebookWorksheetIndex } from './worksheetIndexUtils';
@@ -526,6 +527,78 @@ async function drawYouTubeOrEmbedBlock(
       ? `🌐 ${provider.host} · Διαδραστική εφαρμογή (άνοιγμα στο Live PDF)`
       : `🌐 ${provider.host} · Interactive embed (open in Live PDF)`;
   ctx.fillText(hint.slice(0, 62), innerX + 10, innerY + innerH - 13);
+  ctx.restore();
+}
+
+function drawVariableControlBlock(
+  ctx: CanvasRenderingContext2D,
+  block: VariableControlWorksheetBlock,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+): void {
+  drawCardShell(ctx, x, y, w, h);
+  const pad = 14;
+  const isEl = block.locale === 'el';
+  ctx.save();
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
+
+  // Prompt
+  ctx.font = '600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  ctx.fillStyle = '#1b2a4a';
+  const promptText = block.prompt || (isEl ? 'Στρατηγική Ελέγχου Μεταβλητών' : 'Variable Control Strategy');
+  ctx.fillText(promptText.slice(0, 86), x + pad, y + pad);
+
+  // Measured variable box on right
+  const rightW = Math.min(185, Math.max(120, Math.round(w * 0.32)));
+  const leftW = w - pad * 3 - rightW;
+  const topY = y + pad + 22;
+
+  ctx.fillStyle = '#f0fdfa';
+  ctx.strokeStyle = '#5eead4';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(x + pad * 2 + leftW, topY, rightW, 66, 8);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.font = '700 9px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  ctx.fillStyle = '#0f766e';
+  ctx.fillText(isEl ? 'ΜΕΤΡΩ (ΑΠΟΤΕΛΕΣΜΑ)' : 'MEASURE (RESULT)', x + pad * 2 + leftW + 10, topY + 10);
+
+  ctx.font = '700 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  ctx.fillStyle = '#134e4a';
+  const measuredLabel = `${block.measuredName}${block.measuredUnit ? ` (${block.measuredUnit})` : ''}`;
+  ctx.fillText(measuredLabel.slice(0, 26), x + pad * 2 + leftW + 10, topY + 28);
+
+  // Variable rows on left
+  let curY = topY;
+  const rowH = 44;
+  for (const v of block.variables) {
+    if (curY + rowH > y + h - 10) break;
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#dfd8cb';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(x + pad, curY, leftW, rowH - 6, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = '700 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.fillStyle = '#1b2a4a';
+    const vTitle = `${v.name}${v.unit ? ` (${v.unit})` : ''}`;
+    ctx.fillText(vTitle.slice(0, 34), x + pad + 10, curY + 7);
+
+    ctx.font = '500 9.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.fillStyle = '#64748b';
+    const valsLine = `${isEl ? 'Τιμές:' : 'Values:'} ${v.sliderValues.join(' · ')}`;
+    ctx.fillText(valsLine.slice(0, 48), x + pad + 10, curY + 22);
+
+    curY += rowH;
+  }
+
   ctx.restore();
 }
 
@@ -1170,6 +1243,9 @@ export async function drawPageWorksheetBlocksForPdf(
         break;
       case 'hypothesis-puzzle':
         drawHypothesisPuzzleBlock(ctx, block, x, y, w, h);
+        break;
+      case 'variable-control':
+        drawVariableControlBlock(ctx, block, x, y, w, h);
         break;
       case 'data-table':
         drawDataTableBlock(ctx, block, x, y, w, h);

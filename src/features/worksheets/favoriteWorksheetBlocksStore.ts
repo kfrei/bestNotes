@@ -53,6 +53,9 @@ export function deriveWorksheetBlockLabel(block: WorksheetBlockObject, locale: '
   if (block.kind === 'hypothesis-puzzle') {
     return (block.sentence || (isEl ? 'Υπόθεση (Puzzle)' : 'Hypothesis Puzzle')).slice(0, 42);
   }
+  if (block.kind === 'variable-control') {
+    return (block.prompt || (isEl ? 'Στρατηγική Ελέγχου Μεταβλητών' : 'Variable Control Strategy')).slice(0, 42);
+  }
   if (block.kind === 'section-header') {
     return (block.title || (isEl ? 'Ενότητα' : 'Section')).slice(0, 42);
   }

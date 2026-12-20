@@ -266,6 +266,54 @@ export function renderSvgWorksheetBlocksPreview(page?: NotePage | null): React.R
               </g>
             )}
 
+            {b.kind === 'variable-control' && (
+              <g>
+                {[0, 1, 2].map((ri) => {
+                  const ry = y + 42 + ri * 34;
+                  const lw = Math.max(80, w * 0.56);
+                  if (ry + 26 > y + h - 10) return null;
+                  return (
+                    <g key={ri}>
+                      <rect
+                        x={x + 14}
+                        y={ry}
+                        width={lw}
+                        height={26}
+                        rx={6}
+                        fill={ri === 0 ? '#fffbeb' : '#ffffff'}
+                        stroke={ri === 0 ? '#f59e0b' : '#dfd8cb'}
+                        strokeWidth={1.2}
+                      />
+                      <line
+                        x1={x + 24}
+                        y1={ry + 18}
+                        x2={x + lw}
+                        y2={ry + 18}
+                        stroke={ri === 0 ? '#f59e0b' : '#cbd5e1'}
+                        strokeWidth={2}
+                      />
+                      <circle
+                        cx={x + 24 + lw * (ri === 0 ? 0.5 : 0.35)}
+                        cy={ry + 18}
+                        r={4}
+                        fill={ri === 0 ? '#d97706' : '#1b2a4a'}
+                      />
+                    </g>
+                  );
+                })}
+                <rect
+                  x={x + w * 0.62}
+                  y={y + 42}
+                  width={Math.max(40, w * 0.34)}
+                  height={Math.min(54, h - 56)}
+                  rx={6}
+                  fill="#f0fdfa"
+                  stroke="#5eead4"
+                  strokeWidth={1.2}
+                />
+              </g>
+            )}
+
             {(b.kind === 'multiple-choice' ||
               b.kind === 'true-false' ||
               b.kind === 'cloze-drag' ||
