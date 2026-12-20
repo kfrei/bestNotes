@@ -7,6 +7,7 @@ import { loadFirebase } from '../../services/firebaseLazy';
 import {
   buildWorksheetSubmissionDocId,
   normalizeClassSection,
+  normalizeStudentCode,
   normalizeTeacherNickname,
   type ResolvedTeacherPublicInfo,
   type StepAnswerRecord,
@@ -357,4 +358,130 @@ export async function deleteTeacherSubmission(submissionId: string): Promise<voi
   if (!submissionId) return;
   const { db, doc, deleteDoc } = await loadFirebase();
   await deleteDoc(doc(db, 'worksheet_submissions', submissionId));
+  // Also free the claimed student nickname on this worksheet if present
+  try {
+    await deleteDoc(doc(db, 'student_nicknames', submissionId));
+  } catch {
+    // ignore if no claim doc existed
+  }
+}
+
+const STUDENT_DEVICE_TOKEN_KEY = 'eb_student_device_token_v1';
+
+export function getOrCreateStudentDeviceToken(): string {
+  if (typeof window === 'undefined') return 'server-device-token';
+  try {
+    const existing = window.localStorage.getItem(STUDENT_DEVICE_TOKEN_KEY);
+    if (existing && existing.length >= 12) return existing;
+    const fresh =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+    window.localStorage.setItem(STUDENT_DEVICE_TOKEN_KEY, fresh);
+    return fresh;
+  } catch {
+    return `dev-mem-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+}
+
+function normalizeStudentClaimParts(
+  teacherUid: string,
+  worksheetId: string,
+  studentCodeNorm: string
+): { safeT: string; safeW: string; safeS: string; claimId: string } {
+  const safeT = (teacherUid || 't').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48) || 't';
+  const safeW = (worksheetId || 'ws').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48) || 'ws';
+  const safeS = (studentCodeNorm || 'st').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48) || 'st';
+  return { safeT, safeW, safeS, claimId: `${safeT}__${safeW}__${safeS}` };
+}
+
+export async function checkStudentNicknameAvailability(
+  teacherUid: string,
+  worksheetId: string,
+  rawStudentCode: string
+): Promise<{
+  available: boolean;
+  isOwnDevice?: boolean;
+  normalized: string;
+  reason?: string;
+}> {
+  const normalized = normalizeStudentCode(rawStudentCode);
+  if (normalized.length < 2) {
+    return {
+      available: false,
+      normalized,
+      reason: 'Το nickname πρέπει να έχει τουλάχιστον 2 χαρακτήρες.',
+    };
+  }
+  if (!teacherUid || !worksheetId) {
+    return { available: true, normalized };
+  }
+  const { claimId } = normalizeStudentClaimParts(teacherUid, worksheetId, normalized);
+  const myDeviceToken = getOrCreateStudentDeviceToken();
+  try {
+    const { db, doc, getDoc } = await loadFirebase();
+    const snap = await getDoc(doc(db, 'student_nicknames', claimId));
+    if (!snap.exists()) {
+      return { available: true, isOwnDevice: false, normalized };
+    }
+    const data = snap.data() as { deviceToken?: string } | undefined;
+    if (data?.deviceToken && data.deviceToken === myDeviceToken) {
+      return { available: true, isOwnDevice: true, normalized };
+    }
+    return {
+      available: false,
+      isOwnDevice: false,
+      normalized,
+      reason: `Το nickname «${rawStudentCode.trim()}» χρησιμοποιείται ήδη σε αυτό το φύλλο εργασίας. Διάλεξε ένα διαφορετικό (π.χ. πρόσθεσε έναν αριθμό).`,
+    };
+  } catch (err) {
+    console.warn('[TeacherPortal] checkStudentNicknameAvailability error:', err);
+    // Graceful fallback if offline or rules not yet deployed
+    return { available: true, normalized };
+  }
+}
+
+export async function claimStudentNickname(
+  teacherUid: string,
+  worksheetId: string,
+  rawStudentCode: string
+): Promise<{ ok: boolean; reason?: string }> {
+  const normalized = normalizeStudentCode(rawStudentCode);
+  if (!teacherUid || !worksheetId || normalized.length < 2) {
+    return { ok: true };
+  }
+  const avail = await checkStudentNicknameAvailability(teacherUid, worksheetId, rawStudentCode);
+  if (!avail.available) {
+    return { ok: false, reason: avail.reason };
+  }
+  if (avail.isOwnDevice) {
+    return { ok: true };
+  }
+  const { safeT, safeW, safeS, claimId } = normalizeStudentClaimParts(
+    teacherUid,
+    worksheetId,
+    normalized
+  );
+  const deviceToken = getOrCreateStudentDeviceToken().slice(0, 80);
+  try {
+    const { db, doc, setDoc } = await loadFirebase();
+    await setDoc(doc(db, 'student_nicknames', claimId), {
+      teacherUid: safeT,
+      worksheetId: safeW,
+      studentCodeNorm: safeS,
+      deviceToken,
+      claimedAt: new Date().toISOString().slice(0, 40),
+    });
+    return { ok: true };
+  } catch (err: any) {
+    // If another student raced and claimed it a millisecond earlier, create fails with permission-denied
+    if (err?.code === 'permission-denied') {
+      return {
+        ok: false,
+        reason: `Το nickname «${rawStudentCode.trim()}» μόλις δεσμεύτηκε από άλλον μαθητή. Διάλεξε ένα διαφορετικό.`,
+      };
+    }
+    console.warn('[TeacherPortal] claimStudentNickname warning:', err);
+    return { ok: true };
+  }
 }

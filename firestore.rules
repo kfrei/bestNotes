@@ -218,6 +218,15 @@ rules_version = '2';
 //   - specialty: string (optional, 0..120 chars) - optional denormalized specialty label
 //   - updatedAt: string (required, 1..100 chars) - ISO timestamp of last update
 //
+// Collection: student_nicknames
+// Document ID: {claimId} (deterministic '${teacherUid}__${worksheetId}__${studentCodeNorm}', 5..160 chars, immutable)
+// Fields:
+//   - teacherUid: string (required, 1..128 chars, immutable) - owning teacher UID
+//   - worksheetId: string (required, 1..128 chars, immutable) - Live Worksheet identifier
+//   - studentCodeNorm: string (required, 1..60 chars, immutable) - normalized student nickname/code
+//   - deviceToken: string (required, 8..80 chars, immutable) - client device token distinguishing original claimant
+//   - claimedAt: string (required, 1..40 chars, immutable) - ISO timestamp when nickname was claimed
+//
 // Collection: worksheet_submissions
 // Document ID: {submissionId} (must match data.id, immutable)
 // Fields:
@@ -847,6 +856,32 @@ service cloud.firestore {
         validStringLength('updatedAt', 1, 100);
     }
 
+    function isValidStudentNicknameClaim(data, claimId) {
+      return hasOnlyAllowedFields([
+          'teacherUid',
+          'worksheetId',
+          'studentCodeNorm',
+          'deviceToken',
+          'claimedAt'
+        ]) &&
+        hasRequiredFields([
+          'teacherUid',
+          'worksheetId',
+          'studentCodeNorm',
+          'deviceToken',
+          'claimedAt'
+        ]) &&
+        claimId is string &&
+        claimId.size() >= 5 &&
+        claimId.size() <= 160 &&
+        validStringLength('teacherUid', 1, 128) &&
+        validStringLength('worksheetId', 1, 128) &&
+        validStringLength('studentCodeNorm', 1, 60) &&
+        validStringLength('deviceToken', 8, 80) &&
+        validStringLength('claimedAt', 1, 40) &&
+        claimId == data.teacherUid + '__' + data.worksheetId + '__' + data.studentCodeNorm;
+    }
+
     function isValidWorksheetSubmission(data, submissionId) {
       return hasOnlyAllowedFields([
           'id',
@@ -1064,6 +1099,16 @@ service cloud.firestore {
         areImmutableFieldsUnchanged(['teacherUid', 'nicknameLower']);
       allow delete: if isAuthenticated() &&
         (resource.data.teacherUid == request.auth.uid || isAdmin());
+    }
+
+    // Student Live Worksheet per-worksheet nickname claim lock (public single-doc get for uniqueness check, list denied to prevent enumeration, immutable once claimed, teacher/admin delete)
+    match /student_nicknames/{claimId} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isValidStudentNicknameClaim(request.resource.data, claimId);
+      allow update: if false;
+      allow delete: if isAdmin() ||
+        (isAuthenticated() && resource.data.teacherUid == request.auth.uid);
     }
 
     // Student Live Worksheet submissions (unauthenticated student create/update with strict schema & immutable keys; teacher/admin/authorized-admin-viewer read; teacher/admin delete)

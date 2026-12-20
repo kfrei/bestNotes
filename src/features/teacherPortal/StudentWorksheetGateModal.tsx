@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowRight, CheckCircle2, Eye, GraduationCap, Loader2, User, Users, XCircle } from 'lucide-react';
 import {
+  checkStudentNicknameAvailability,
+  claimStudentNickname,
   fetchTeacherProfile,
   resolveTeacherByNickname,
 } from './teacherPortalService';
@@ -19,6 +21,8 @@ import {
 } from './types';
 
 export interface StudentWorksheetGateModalProps {
+  /** Worksheet ID used to enforce unique student nicknames per live worksheet */
+  worksheetId?: string;
   worksheetTitle: string;
   /** Optional ownerUid from published Live PDF so we auto-prefill the teacher's nickname */
   publishedOwnerUid?: string | null;
@@ -28,6 +32,7 @@ export interface StudentWorksheetGateModalProps {
 }
 
 export const StudentWorksheetGateModal: React.FC<StudentWorksheetGateModalProps> = ({
+  worksheetId = '',
   worksheetTitle,
   publishedOwnerUid,
   workMode = 'individual',
@@ -46,6 +51,10 @@ export const StudentWorksheetGateModal: React.FC<StudentWorksheetGateModalProps>
   );
   const [resolvedTeacher, setResolvedTeacher] = useState<ResolvedTeacherPublicInfo | null>(null);
   const [lookupStatus, setLookupStatus] = useState<'idle' | 'loading' | 'found' | 'not-found'>('idle');
+  const [studentNickStatus, setStudentNickStatus] = useState<
+    'idle' | 'checking' | 'available' | 'own-device' | 'taken'
+  >('idle');
+  const [studentNickReason, setStudentNickReason] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Auto-prefill teacher nickname when opening a teacher's published Live Worksheet link
@@ -95,6 +104,38 @@ export const StudentWorksheetGateModal: React.FC<StudentWorksheetGateModalProps>
     return () => window.clearTimeout(t);
   }, [teacherNick, step]);
 
+  // Live uniqueness check for student nickname on this Live Worksheet
+  useEffect(() => {
+    if (step !== 'student-form') return;
+    const teacherUid = resolvedTeacher?.teacherUid || '';
+    const norm = normalizeStudentCode(studentCode);
+    if (!teacherUid || !worksheetId || norm.length < 2) {
+      setStudentNickStatus('idle');
+      setStudentNickReason(null);
+      return;
+    }
+    let cancelled = false;
+    setStudentNickStatus('checking');
+    setStudentNickReason(null);
+    const t = window.setTimeout(async () => {
+      const res = await checkStudentNicknameAvailability(teacherUid, worksheetId, studentCode);
+      if (cancelled) return;
+      if (res.available) {
+        setStudentNickStatus(res.isOwnDevice ? 'own-device' : 'available');
+        setStudentNickReason(null);
+      } else {
+        setStudentNickStatus('taken');
+        setStudentNickReason(
+          res.reason || 'Αυτό το nickname χρησιμοποιείται ήδη σε αυτό το φύλλο εργασίας.'
+        );
+      }
+    }, 350);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(t);
+    };
+  }, [resolvedTeacher?.teacherUid, step, studentCode, worksheetId]);
+
   const handleEnterAsGuest = () => {
     setActiveStudentIdentity({
       mode: 'guest',
@@ -133,6 +174,22 @@ export const StudentWorksheetGateModal: React.FC<StudentWorksheetGateModalProps>
           : 'Γράψε το δικό σου nickname / κωδικό μαθητή (τουλάχιστον 2 χαρακτήρες).'
       );
       return;
+    }
+
+    // Enforce unique student nickname per Live Worksheet before entering
+    if (worksheetId) {
+      setStudentNickStatus('checking');
+      const claim = await claimStudentNickname(teacher.teacherUid, worksheetId, rawStudent);
+      if (!claim.ok) {
+        setStudentNickStatus('taken');
+        const msg =
+          claim.reason ||
+          `Το nickname «${rawStudent}» χρησιμοποιείται ήδη σε αυτό το φύλλο εργασίας. Διάλεξε ένα διαφορετικό.`;
+        setStudentNickReason(msg);
+        setErrorMsg(msg);
+        return;
+      }
+      setStudentNickStatus('available');
     }
     const normClass = normalizeClassSection(classSection);
     const rp = teacher.researchProfile;
@@ -324,6 +381,35 @@ export const StudentWorksheetGateModal: React.FC<StudentWorksheetGateModalProps>
                   className="w-full pl-8 pr-3 py-2 rounded-lg bg-white border border-[#d6cfc2] text-xs font-bold text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
                 />
               </div>
+              {studentNickStatus === 'checking' && (
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#5a7691]">
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  <span>Έλεγχος μοναδικότητας nickname...</span>
+                </div>
+              )}
+              {studentNickStatus === 'available' && (
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#166534]">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {isGroup ? 'Διαθέσιμο όνομα ομάδας!' : 'Διαθέσιμο nickname!'}
+                  </span>
+                </div>
+              )}
+              {studentNickStatus === 'own-device' && (
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#166534]">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>Συνέχεια με το δικό σου nickname από αυτή τη συσκευή.</span>
+                </div>
+              )}
+              {studentNickStatus === 'taken' && (
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#881337]">
+                  <XCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {studentNickReason ||
+                      'Χρησιμοποιείται ήδη σε αυτό το φύλλο εργασίας — διάλεξε άλλο.'}
+                  </span>
+                </div>
+              )}
             </div>
 
             {isGroup && (

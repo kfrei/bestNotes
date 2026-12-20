@@ -345,6 +345,7 @@ export const StudentLivePdfHeader: React.FC<StudentLivePdfHeaderProps> = ({
       {showGateModal && isWorksheetNotebook && (
         <React.Suspense fallback={null}>
           <LazyStudentWorksheetGateModal
+            worksheetId={notebook.livePdfId || notebook.id || 'ws'}
             worksheetTitle={notebook.title || 'Φύλλο Εργασίας'}
             publishedOwnerUid={(notebook as any).livePdfOwnerUid || null}
             workMode={
