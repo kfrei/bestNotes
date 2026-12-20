@@ -187,6 +187,8 @@ export interface GravityLabConfig {
   graphOriginMode: GravityGraphOriginMode;
   /** Selected body for graphs & energy panel: specific body.strokeId, or 'system' for whole-system energy */
   trackedBodyId?: string;
+  /** Per-body mass overrides in kg keyed by body.strokeId (e.g. for exact m₁ = m₂ elastic collisions) */
+  bodyMassOverrides?: Record<string, number>;
   /** Spring bumper stiffness k in N/m (used when scene contains spring bumpers) */
   springK?: number;
   graphs: GravityGraphsConfig;

@@ -492,6 +492,87 @@ export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
         </div>
       )}
 
+      {/* Per-Body Mass Controls + 1-Click Equal Masses (m₁ = m₂) */}
+      {hasBoundScene && dynamicBodies.length >= 1 && (() => {
+        const getEffectiveMass = (bd: GravityBodyState) => {
+          const ov = config.bodyMassOverrides?.[bd.strokeId];
+          const val = ov !== undefined && Number.isFinite(ov) ? ov : bd.mass;
+          return Math.round(val * 10) / 10;
+        };
+        const firstMass = getEffectiveMass(dynamicBodies[0]);
+        const areAllEqual =
+          dynamicBodies.length >= 2 &&
+          dynamicBodies.every((bd) => Math.abs(getEffectiveMass(bd) - firstMass) < 0.05);
+
+        const handleEqualizeMasses = () => {
+          const target = Math.max(0.5, Math.min(10, Math.round(firstMass * 2) / 2 || 2));
+          setConfig((c) => {
+            const nextOverrides: Record<string, number> = { ...(c.bodyMassOverrides || {}) };
+            for (const bd of dynamicBodies) {
+              nextOverrides[bd.strokeId] = target;
+            }
+            return { ...c, bodyMassOverrides: nextOverrides };
+          });
+        };
+
+        return (
+          <div className="space-y-2 p-2.5 rounded-lg bg-white/60 border border-[#e3ddd2]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-bold text-[#1b2a4a] uppercase">
+                ΜΑΖΕΣ ΣΩΜΑΤΩΝ
+              </span>
+              {dynamicBodies.length >= 2 && (
+                <button
+                  type="button"
+                  onClick={handleEqualizeMasses}
+                  title="Ορισμός ίσων μαζών για πλήρη μεταφορά ορμής σε ελαστική κρούση"
+                  className={`px-2 py-0.5 rounded-[5px] text-[10px] font-bold border transition cursor-pointer ${
+                    areAllEqual
+                      ? 'bg-[#047857] text-white border-[#047857] shadow-2xs'
+                      : 'bg-[#eef4fa] text-[#1b2a4a] border-[#bfd1e6] hover:bg-[#1b2a4a] hover:text-white hover:border-[#1b2a4a]'
+                  }`}
+                >
+                  {areAllEqual ? '✓ m₁ = m₂' : 'm₁ = m₂'}
+                </button>
+              )}
+            </div>
+            <div className="space-y-1.5">
+              {dynamicBodies.map((bd) => {
+                const effM = getEffectiveMass(bd);
+                return (
+                  <div key={bd.strokeId} className="space-y-0.5">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-bold text-[#1b2a4a]">{bd.label}</span>
+                      <span className="font-bold text-[#234978] tabular-nums">
+                        {effM.toFixed(1)} kg
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.5}
+                      max={10}
+                      step={0.5}
+                      value={Math.max(0.5, Math.min(10, effM))}
+                      onChange={(e) => {
+                        const nextM = Number(e.target.value);
+                        setConfig((c) => ({
+                          ...c,
+                          bodyMassOverrides: {
+                            ...(c.bodyMassOverrides || {}),
+                            [bd.strokeId]: nextM,
+                          },
+                        }));
+                      }}
+                      className="w-full accent-[#1b2a4a] cursor-pointer"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Spring Bumper Stiffness Slider (shown when elastic energy or compound spring scene is active) */}
       {hasBoundScene && (energy.elasticJ !== undefined || (config.springK ?? 45) !== 45) && (
         <div className="space-y-1 p-2.5 rounded-lg bg-white/55 border border-[#e3ddd2]">

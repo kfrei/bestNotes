@@ -63,6 +63,10 @@ export function stepGravityScene(
   // while genuine air drops (wasOnGround === false) still bounce naturally!
   const wasOnGroundMap = new Map<string, boolean>();
   for (const b of bodies) {
+    const overrideMass = config.bodyMassOverrides?.[b.strokeId];
+    if (overrideMass !== undefined && Number.isFinite(overrideMass) && overrideMass >= 0.2) {
+      b.mass = overrideMass;
+    }
     wasOnGroundMap.set(b.strokeId, b.onGround);
     b.normalX = 0;
     b.normalY = 0;
@@ -625,8 +629,14 @@ export function stepGravityScene(
         const dist = Math.hypot(dx, dy);
         const minD = a.radius + b.radius;
         if (dist < minD && dist > 1e-4) {
-          const nx = dx / dist;
-          const ny = dy / dist;
+          // Central 1D horizontal collision when a pendulum strikes a floor body (or two bodies meet at nearly the same level):
+          // guarantees clean 100% momentum transfer so m₁ comes to a complete dead stop when m₁ = m₂ and e = 1!
+          const isPendulumFloorImpact =
+            (Boolean(a.tether) || Boolean(b.tether)) &&
+            Math.abs(dy) < minD * 0.78 &&
+            Math.abs(dx) > 1e-3;
+          const nx = isPendulumFloorImpact ? (dx >= 0 ? 1 : -1) : dx / dist;
+          const ny = isPendulumFloorImpact ? 0 : dy / dist;
           const overlap = minD - dist;
           const invA = 1 / a.mass;
           const invB = 1 / b.mass;
@@ -645,6 +655,17 @@ export function stepGravityScene(
             a.vy -= jImp * invA * ny;
             b.vx += jImp * invB * nx;
             b.vy += jImp * invB * ny;
+
+            // For equal-mass ideal elastic pendulum-floor impact, zero out tiny residual vertical velocity on the stopped striker
+            if (isPendulumFloorImpact && config.restitution >= 0.99 && Math.abs(a.mass - b.mass) < 0.02) {
+              if (a.tether && Math.abs(a.vx) < 6) {
+                a.vx = 0;
+                a.vy = 0;
+              } else if (b.tether && Math.abs(b.vx) < 6) {
+                b.vx = 0;
+                b.vy = 0;
+              }
+            }
           }
         }
       }
@@ -787,10 +808,15 @@ export function computeGravityEnergyStats(
   const targetBodies = trackedSingle ? [trackedSingle] : dynBodies;
 
   for (const b of targetBodies) {
+    const overrideMass = config.bodyMassOverrides?.[b.strokeId];
+    const effMass =
+      overrideMass !== undefined && Number.isFinite(overrideMass) && overrideMass >= 0.2
+        ? overrideMass
+        : b.mass;
     const speedMs = Math.hypot(b.vx, b.vy) / GRAVITY_PX_PER_M;
     const heightM = Math.max(0, (refFloorY - (b.cy + b.radius)) / GRAVITY_PX_PER_M);
-    kineticJ += 0.5 * b.mass * speedMs * speedMs;
-    potentialJ += b.mass * config.gravity * heightM;
+    kineticJ += 0.5 * effMass * speedMs * speedMs;
+    potentialJ += effMass * config.gravity * heightM;
     if (b.uFlashUntilMs && b.uFlashUntilMs > nowStatsMs) {
       const ratio = Math.min(1, (b.uFlashUntilMs - nowStatsMs) / 700);
       if (ratio > uFlashIntensity) uFlashIntensity = ratio;
