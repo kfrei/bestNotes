@@ -143,6 +143,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
 
   const [clozeAnswers, setClozeAnswers] = useState<Record<number, string>>({});
   const [selectedClozeWord, setSelectedClozeWord] = useState<string | null>(null);
+  const [vcSelectionSummary, setVcSelectionSummary] = useState<string>('');
 
   const cardRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -1921,6 +1922,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
           locale={locale}
           isStudentMode={isStudentMode}
           onUpdateBlock={(next, rec) => onUpdateBlock(next, rec)}
+          onStudentSelectionChange={setVcSelectionSummary}
         />
       )}
 
@@ -1941,6 +1943,8 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
         } else if (block.kind === 'cloze-drag') {
           const vals = Object.values(clozeAnswers).filter(Boolean);
           if (vals.length > 0) studentSelectionSummary = vals.join(', ');
+        } else if (block.kind === 'variable-control' && vcSelectionSummary) {
+          studentSelectionSummary = vcSelectionSummary;
         }
         return (
           <AlbertStudentAssistant

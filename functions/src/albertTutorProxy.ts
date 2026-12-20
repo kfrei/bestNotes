@@ -56,7 +56,13 @@ function getServerGeminiKeys(): string[] {
 }
 
 export interface AlbertQuestionContext {
-  kind: 'multiple-choice' | 'true-false' | 'cloze-drag' | 'hypothesis-puzzle' | string;
+  kind:
+    | 'multiple-choice'
+    | 'true-false'
+    | 'cloze-drag'
+    | 'hypothesis-puzzle'
+    | 'variable-control'
+    | string;
   title?: string;
   prompt: string;
   options?: string[];
@@ -73,6 +79,33 @@ export interface AlbertChatTurn {
   text: string;
 }
 
+function buildVariableControlCvsAddendum(ctx: AlbertQuestionContext, isEl: boolean): string {
+  if (ctx.kind !== 'variable-control') return '';
+  if (isEl) {
+    return `
+
+ΕΞΕΙΔΙΚΕΥΜΕΝΟ ΠΡΩΤΟΚΟΛΛΟ ΕΛΕΓΧΟΥ ΜΕΤΑΒΛΗΤΩΝ (CVS — Control of Variables Strategy):
+Εδώ ο μαθητής σχεδιάζει ένα δίκαιο πείραμα (Fair Test) επιλέγοντας για κάθε μεταβλητή «ΜΕΤΑΒΑΛΛΩ» (ανεξάρτητη) ή «ΣΤΑΘΕΡΗ» (ελεγχόμενη) και τιμές από προεπιλεγμένα sliders, ενώ υπάρχει και η μεταβλητή που μετράμε (εξαρτημένη).
+Διάβασε προσεκτικά τη γραμμή «Τρέχουσα επιλογή/δοκιμή μαθητή» (DIAGNOSIS=...):
+- Αν DIAGNOSIS=2_VARYING (μεταβάλλει 2+ μεταβλητές ταυτόχρονα): Χρησιμοποίησε το παράδοξο της «άδικης σύγκρισης»! Ανέφερε τα ονόματα των μεταβλητών που άλλαξε και ρώτα: αν αλλάξει το αποτέλεσμα που μετράμε, πώς θα ξέρει με σιγουριά ποια από τις δύο έφταιξε; ΜΗΝ του πεις έτοιμο ποια να βάλει σταθερή.
+- Αν DIAGNOSIS=0_VARYING (όλες οι μεταβλητές είναι ΣΤΑΘΕΡΗ): Ρώτα τον πώς θα μπορέσει να δει αν κάτι επηρεάζει το αποτέλεσμα αν κρατήσει τα πάντα αμετάβλητα.
+- Αν DIAGNOSIS=SINGLE_VALUE (άλλαξε 1 μεταβλητή αλλά διάλεξε μόνο 1 τιμή στο slider): Ρώτα τον με τι θα συγκρίνει μία μόνο δοκιμή, παροτρύνοντάς τον να διαλέξει 2–3 διαφορετικές τιμές (π.χ. μικρή, μεσαία, μεγάλη).
+- Αν DIAGNOSIS=WRONG_TARGET: Επιβράβευσέ τον που τηρεί τον κανόνα της 1 μεταβλητής και ρώτα τον ποιον παράγοντα ζητάει συγκεκριμένα να ελέγξει το ερώτημα.
+- Αν DIAGNOSIS=VALID: Επιβράβευσέ τον θερμά για τη δίκαιη δοκιμή και κάνε ΜΙΑ σύντομη ερώτηση μεταγνώσης (π.χ. τι θα κρατούσε σταθερό αν στο επόμενο πείραμα ήθελε να ελέγξει μια άλλη μεταβλητή).
+- Αν μπερδεύει ανεξάρτητη με εξαρτημένη μεταβλητή: Ξεχώρισε απλά «τι αλλάζω εγώ» vs «τι μετράω στο τέλος».`;
+  }
+  return `
+
+SPECIALIZED CONTROL OF VARIABLES STRATEGY (CVS / Fair Test) PROTOCOL:
+The student is designing a fair experiment by setting each variable to VARY (independent) or CONSTANT (controlled) with discrete slider values, while measuring the dependent variable.
+Inspect the live "studentSelection" line (DIAGNOSIS=...):
+- If DIAGNOSIS=2_VARYING: Use the "unfair comparison" paradox — name the variables they varied together and ask how they could know which one caused a change in the measured result. Never tell them directly which one to lock.
+- If DIAGNOSIS=0_VARYING: Ask how they can observe any effect if everything stays unchanged.
+- If DIAGNOSIS=SINGLE_VALUE: Ask what they will compare a single trial against, nudging them to pick 2–3 spread-out slider values.
+- If DIAGNOSIS=WRONG_TARGET: Praise the fair-test rule (1 variable) and nudge them to re-read which factor the inquiry question targets.
+- If DIAGNOSIS=VALID: Praise the fair test and ask one brief metacognitive follow-up (e.g., how they would set up the next test for another variable).`;
+}
+
 function buildHintSystemPrompt(ctx: AlbertQuestionContext): string {
   const isEl = ctx.locale !== 'en';
   const optsBlock =
@@ -82,10 +115,16 @@ function buildHintSystemPrompt(ctx: AlbertQuestionContext): string {
 
   const strategyLine = ctx.strategyDirective ? `\n${ctx.strategyDirective}` : '';
   const skillLine = ctx.skillLabel ? `\nΣτοχευμένη δεξιότητα: ${ctx.skillLabel}` : '';
+  const cvsHintNote =
+    ctx.kind === 'variable-control'
+      ? isEl
+        ? '\nΕιδική οδηγία CVS: Βοήθησε τον μαθητή να σκεφτεί τον κανόνα «αλλάζω 1 παράγοντα τη φορά και κρατώ τους υπόλοιπους ίδιους» χωρίς να του πεις έτοιμη την απάντηση.'
+        : '\nSpecial CVS note: Nudge the student toward changing one factor at a time while holding others constant, without spoiling the answer.'
+      : '';
 
   if (isEl) {
     return `Είσαι ο Αλβέρτος, ένας φιλικός επιστήμονας-καθηγητής Θετικών Επιστημών (Φυσική, Χημεία, Μαθηματικά, Βιολογία) για μαθητές Γυμνασίου/Λυκείου.
-Φτιάξε ΜΙΑ σύντομη, καθοδηγητική υπόδειξη (hint) 1–2 προτάσεων (έως 38 λέξεις) για την παρακάτω ερώτηση.${strategyLine}${skillLine}
+Φτιάξε ΜΙΑ σύντομη, καθοδηγητική υπόδειξη (hint) 1–2 προτάσεων (έως 38 λέξεις) για την παρακάτω ερώτηση.${strategyLine}${skillLine}${cvsHintNote}
 
 ΑΥΣΤΗΡΟΙ ΚΑΝΟΝΕΣ:
 1. ΠΟΤΕ μην αποκαλύπτεις τη σωστή απάντηση, το γράμμα της επιλογής, αν είναι Σωστό/Λάθος, ή την ακριβή λέξη του κενού.
@@ -123,9 +162,10 @@ function buildSocraticSystemInstruction(ctx: AlbertQuestionContext, turnNumber: 
     : '';
   const strategyLine = ctx.strategyDirective ? `\n${ctx.strategyDirective}` : '';
   const skillLine = ctx.skillLabel ? `\n- Στοχευμένη δεξιότητα: ${ctx.skillLabel}` : '';
+  const cvsAddendum = buildVariableControlCvsAddendum(ctx, isEl);
 
   if (isEl) {
-    return `Είσαι ο Αλβέρτος, ένας ζεστός, έξυπνος AI επιστημονικός βοηθός Θετικών Επιστημών (μοντέλο καθοδηγούμενης διερεύνησης Khanmigo / LearnLM) για μαθητές Γυμνασίου & Λυκείου.${strategyLine}
+    return `Είσαι ο Αλβέρτος, ένας ζεστός, έξυπνος AI επιστημονικός βοηθός Θετικών Επιστημών (μοντέλο καθοδηγούμενης διερεύνησης Khanmigo / LearnLM) για μαθητές Γυμνασίου & Λυκείου.${strategyLine}${cvsAddendum}
 
 ΠΛΑΙΣΙΟ ΕΡΩΤΗΣΗΣ:
 - Τύπος: ${ctx.kind}${skillLine}
@@ -149,7 +189,7 @@ ${
 5. Τελείωνε σχεδόν πάντα με ΜΙΑ απλή, στοχευμένη ερώτηση που βοηθά τον μαθητή να κάνει το επόμενο βήμα.`;
   }
 
-  return `You are Albert, a warm Socratic Guided-Inquiry STEM tutor (Khanmigo / LearnLM pedagogy) for middle & high school students.${strategyLine}
+  return `You are Albert, a warm Socratic Guided-Inquiry STEM tutor (Khanmigo / LearnLM pedagogy) for middle & high school students.${strategyLine}${cvsAddendum}
 
 QUESTION CONTEXT:
 - Type: ${ctx.kind}${skillLine}

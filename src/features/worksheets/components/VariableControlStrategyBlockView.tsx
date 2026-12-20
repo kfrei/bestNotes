@@ -32,6 +32,8 @@ export interface VariableControlStrategyBlockViewProps {
   locale: 'el' | 'en';
   isStudentMode: boolean;
   onUpdateBlock: (next: VariableControlWorksheetBlock, recordUndo: boolean) => void;
+  /** Live summary of student's current role/slider choices for Albert AI Tutor */
+  onStudentSelectionChange?: (summary: string) => void;
 }
 
 function makeVarId(): string {
@@ -58,7 +60,7 @@ function buildInitialChoices(
 
 export const VariableControlStrategyBlockView: React.FC<
   VariableControlStrategyBlockViewProps
-> = ({ block, locale, isStudentMode, onUpdateBlock }) => {
+> = ({ block, locale, isStudentMode, onUpdateBlock, onStudentSelectionChange }) => {
   const isEl = locale === 'el';
   const fontStyle = resolveWorksheetFontStyle(block.fontFamily, block.isBold ?? false);
 
@@ -112,6 +114,52 @@ export const VariableControlStrategyBlockView: React.FC<
       return next;
     });
   }, [block.variables]);
+
+  // Build live CVS diagnostic summary for Albert AI Tutor whenever student tweaks roles/sliders
+  const liveAlbertSelectionSummary = useMemo(() => {
+    const varyingParts: string[] = [];
+    const constantParts: string[] = [];
+    const varyingVars: VariableControlItem[] = [];
+
+    for (const v of block.variables) {
+      const ch = choices[v.id];
+      if (!ch) continue;
+      if (ch.role === 'vary') {
+        varyingVars.push(v);
+        const vals = ch.varyIndices
+          .map((i) => v.sliderValues[i])
+          .filter((x) => x !== undefined)
+          .join(', ');
+        varyingParts.push(`${v.name} [${vals}${v.unit ? ' ' + v.unit : ''}]`);
+      } else {
+        const val = v.sliderValues[ch.constantIdx] ?? v.sliderValues[0] ?? '—';
+        constantParts.push(`${v.name} = ${val}${v.unit ? ' ' + v.unit : ''}`);
+      }
+    }
+
+    let diagCode = 'VALID';
+    if (varyingVars.length === 0) {
+      diagCode = '0_VARYING';
+    } else if (varyingVars.length > 1) {
+      diagCode = '2_VARYING';
+    } else {
+      const chosen = varyingVars[0];
+      const count = choices[chosen.id]?.varyIndices.length || 0;
+      if (count < 2) {
+        diagCode = 'SINGLE_VALUE';
+      } else if (block.expectedVaryVariableId && chosen.id !== block.expectedVaryVariableId) {
+        diagCode = 'WRONG_TARGET';
+      }
+    }
+
+    const varyStr = varyingParts.length > 0 ? varyingParts.join(', ') : (isEl ? 'καμία' : 'none');
+    const constStr = constantParts.length > 0 ? constantParts.join(', ') : (isEl ? 'καμία' : 'none');
+    return `DIAGNOSIS=${diagCode} | ${isEl ? 'ΜΕΤΑΒΑΛΛΩ' : 'VARY'}: ${varyStr} | ${isEl ? 'ΣΤΑΘΕΡΗ' : 'CONSTANT'}: ${constStr}`;
+  }, [block.expectedVaryVariableId, block.variables, choices, isEl]);
+
+  useEffect(() => {
+    onStudentSelectionChange?.(liveAlbertSelectionSummary);
+  }, [liveAlbertSelectionSummary, onStudentSelectionChange]);
 
   const stopDrag = (e: React.PointerEvent | React.MouseEvent) => {
     e.stopPropagation();
