@@ -167,10 +167,20 @@ export function createImportFilesAsDocument(ctx: createImportFilesAsDocumentCtx)
       }
       const targetNbId = isNewDocMode ? `nb-doc-${Date.now()}` : activeNotebook.id;
       let hasPdf = false;
+      let hasPptx = false;
+      let hadLegacyPpt = false;
       let totalNativeBytes = 0;
       const importedPages: NotePage[] = [];
       for (const file of files) {
         const lower = file.name.toLowerCase();
+        if (lower.endsWith('.ppt') && !lower.endsWith('.pptx')) {
+          hadLegacyPpt = true;
+          continue;
+        }
+        const isPptx =
+          lower.endsWith('.pptx') ||
+          file.type ===
+            'application/vnd.openxmlformats-officedocument.presentationml.presentation';
         const isPdf = lower.endsWith('.pdf') || file.type === 'application/pdf';
         const isImg =
           file.type.startsWith('image/') ||
@@ -181,10 +191,20 @@ export function createImportFilesAsDocument(ctx: createImportFilesAsDocumentCtx)
           lower.endsWith('.webp') ||
           lower.endsWith('.bmp') ||
           lower.endsWith('.svg');
-        if (!isPdf && !isImg) continue;
+        if (!isPdf && !isImg && !isPptx) continue;
         totalNativeBytes += file.size || 0;
 
-        if (isPdf) {
+        if (isPptx) {
+          hasPptx = true;
+          setStatusBanner(`⏳ Φόρτωση PowerPoint "${file.name}"...`);
+          const { importPptxFileToPages } = await import('../../utils/pptx/pptxImporter');
+          const pptxPages = await importPptxFileToPages(file, (curr, total) => {
+            setStatusBanner(
+              `⏳ Φόρτωση PowerPoint "${file.name}": Διαφάνεια ${curr} από ${total}...`
+            );
+          });
+          importedPages.push(...pptxPages);
+        } else if (isPdf) {
           hasPdf = true;
           setStatusBanner(`⏳ Φόρτωση PDF "${file.name}"...`);
           const pdfPages = await renderPdfFileToPages(
@@ -206,7 +226,13 @@ export function createImportFilesAsDocument(ctx: createImportFilesAsDocumentCtx)
 
       if (importedPages.length === 0) {
         setStatusBanner(null);
-        showToast('⚠️ Επίλεξε αρχείο .bestNotes, .pdf, .png, .jpg ή .gif!');
+        if (hadLegacyPpt) {
+          showToast(
+            'ℹ️ Τα παλιά αρχεία .ppt (1997–2003) δεν διαβάζονται απευθείας — αποθήκευσέ το ως .pptx ή .pdf και εισήγαγέ το!'
+          );
+        } else {
+          showToast('⚠️ Επίλεξε αρχείο .bestNotes, .pdf, .pptx, .png, .jpg ή .gif!');
+        }
         return;
       }
 
@@ -221,7 +247,7 @@ export function createImportFilesAsDocument(ctx: createImportFilesAsDocumentCtx)
           });
           return;
         }
-        const baseTitle = files[0].name.replace(/\.(pdf|jpe?g|png|gif|webp|bmp|svg)$/i, '');
+        const baseTitle = files[0].name.replace(/\.(pdf|pptx|jpe?g|png|gif|webp|bmp|svg)$/i, '');
         const rawAssignedFolder =
           targetFolderOverride !== undefined ? targetFolderOverride : activeLibraryFolder || '';
         const isAssignedShowcase = isShowcaseFolderPath(
@@ -238,9 +264,9 @@ export function createImportFilesAsDocument(ctx: createImportFilesAsDocumentCtx)
           id: effectiveNewNbId,
           title: baseTitle,
           folder: assignedFolder,
-          coverColor: hasPdf ? '#dc2626' : '#0284c7',
+          coverColor: hasPptx ? '#d97706' : hasPdf ? '#dc2626' : '#0284c7',
           updatedAt: new Date().toISOString(),
-          sourceFormat: hasPdf ? '.pdf' : '.image',
+          sourceFormat: hasPptx ? '.pptx' : hasPdf ? '.pdf' : '.image',
           nativeFileSizeBytes: totalNativeBytes > 0 ? totalNativeBytes : undefined,
           ...(creatingShowcaseDoc ? { isShowcase: true } : {}),
           pages: importedPages,
@@ -266,7 +292,9 @@ export function createImportFilesAsDocument(ctx: createImportFilesAsDocumentCtx)
           setViewMode('editor');
           applyPaperTransformDirect(zoomRef.current, 0, 0, true);
           showToast(
-            `📄 Ανοίχτηκε το "${baseTitle}" (${importedPages.length} σελίδες) — Λειτουργία Ανάγνωσης & Υπογράμμισης!`
+            hasPptx
+              ? `📽️ Ανοίχτηκε η παρουσίαση "${baseTitle}" (${importedPages.length} διαφ.) — πάτα «Παρουσίαση» για πλήρη οθόνη!`
+              : `📄 Ανοίχτηκε το "${baseTitle}" (${importedPages.length} σελίδες) — Λειτουργία Ανάγνωσης & Υπογράμμισης!`
           );
         }
       } else {

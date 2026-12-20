@@ -3301,6 +3301,7 @@ export default function App() {
       activeNotebook.sourceFormat !== '.bestNotes' &&
       activeNotebook.sourceFormat !== '.bestnotes' &&
       (activeNotebook.sourceFormat === '.pdf' ||
+        activeNotebook.sourceFormat === '.pptx' ||
         activeNotebook.sourceFormat === '.image' ||
         activeNotebook.pages.some((p) => Boolean(p.pdfPageNumber || p.backgroundDataUrl)))
   );
@@ -8376,14 +8377,14 @@ export default function App() {
       <input
         ref={fileInputImageRef}
         type="file"
-        accept="image/*,.pdf,application/pdf,.bestNotes,.bestnotes,.goodnotes,.zip"
+        accept="image/*,.pdf,application/pdf,.pptx,.ppt,application/vnd.openxmlformats-officedocument.presentationml.presentation,.bestNotes,.bestnotes,.goodnotes,.zip"
         className="hidden"
         onChange={handleImageFileChange}
       />
       <input
         ref={fileInputPdfOrDocRef}
         type="file"
-        accept=".bestNotes,.bestnotes,.goodnotes,.zip,.pdf,application/pdf,image/*,.jpg,.jpeg,.png,.gif,.webp,.bmp,.svg"
+        accept=".bestNotes,.bestnotes,.goodnotes,.zip,.pdf,application/pdf,.pptx,.ppt,application/vnd.openxmlformats-officedocument.presentationml.presentation,image/*,.jpg,.jpeg,.png,.gif,.webp,.bmp,.svg"
         multiple
         className="hidden"
         onChange={handlePdfOrDocFileChange}

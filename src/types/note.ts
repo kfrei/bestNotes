@@ -537,7 +537,7 @@ export interface Notebook {
   favorite?: boolean;
   coverColor: string;
   updatedAt: string;
-  sourceFormat?: '.goodnotes' | '.bestnotes' | '.bestNotes' | '.pdf' | '.image';
+  sourceFormat?: '.goodnotes' | '.bestnotes' | '.bestNotes' | '.pdf' | '.image' | '.pptx';
   nativeFileSizeBytes?: number; // Exact original file size in bytes (e.g. 13.1 MB PDF stays 13.1 MB)
   isShowcase?: boolean; // Public read-only demo notebook managed by Admin (`public_showcase_notebooks`)
   tutorialVideoId?: string; // Optional linked walkthrough tutorial slug ('kyklos-nerou' | 'nomos-hooke' | 'diafora-dynamikou' | 'none')

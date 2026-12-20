@@ -1,5 +1,6 @@
-import React from "react";
-import { Calculator, Check, ChevronDown, ClipboardPaste, Copy, Download, Eraser, FileText, Group, Highlighter, Image as ImageIcon, Lasso, Layers, Magnet, Pause, Pen, Play, Radio, RefreshCw, RotateCcw, Ruler, Scissors, Shapes, Sparkles, Target, Trash2, Type, Ungroup, Upload, Wand2, X } from "lucide-react";
+import React, { useCallback, useState } from "react";
+import { createPortal } from "react-dom";
+import { Calculator, Check, ChevronDown, ClipboardPaste, Copy, Download, Eraser, FileText, Group, Highlighter, Image as ImageIcon, Lasso, Layers, Magnet, Pause, Pen, Play, Presentation, Radio, RefreshCw, RotateCcw, Ruler, Scissors, Shapes, Sparkles, Target, Trash2, Type, Ungroup, Upload, Wand2, X } from "lucide-react";
 import { HIGHLIGHTER_COLOR_SLOTS, HIGHLIGHTER_PRESET_COLORS, PRESET_COLORS, THICKNESS_PRESETS, areColorsSimilar, parseHexColor } from "../../canvas-tools";
 import { LassoOcrButtons } from "../../stem-engines";
 import { LineStyleType, ShapePresetType, TextFontStyle, TextObject, ToolType, getPageLogicalHeight, getPageLogicalWidth } from "../../types/note";
@@ -20,6 +21,10 @@ import { ShapesObjectsSubBar } from "./ShapesObjectsSubBar";
 import { LassoSelectionSubBar } from "./LassoSelectionSubBar";
 import { InfographicToolbarButton } from "./InfographicToolbarButton";
 import { WorksheetToolbarButton } from "../../features/worksheets/components/WorksheetToolbarButton";
+
+const LazyPresentationControlBar = React.lazy(
+  () => import("../panels/PresentationControlBar")
+);
 export interface EditorTopToolbarCtx {
   activePage: NotePage;
   selectedStrokeIds: string[];
@@ -35,9 +40,12 @@ export interface EditorTopToolbarCtx {
 
 export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }) => {
   const {
+    activeDrawingPageIndexRef,
     activeLayerId,
     activeNodeStrokeId,
+    activeNotebook,
     activePage,
+    activePageIndex = 0,
     activeTextRange,
     activeTextRangeRef,
     activeTool,
@@ -46,12 +54,14 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
     applyFillGradientToSelection,
     applyFillTransparencyToSelection,
     applyLineStyleToSelection,
+    applyPaperTransformDirect,
     applyStyleToTextRange,
     applyWidthToSelection,
     clearActiveOverlay,
     colorSlots,
     colorStripPage,
     colorStripRef,
+    computeFitWidthZoom,
     currentUser,
     editingTextId,
     eraserSize,
@@ -63,6 +73,10 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
     fillTransparency,
     focusAndPlaceCaretInTextBox,
     fontStripScrollLeftRef,
+    handleUndo,
+    PAGE_GAP = 40,
+    setActivePageIndex,
+    zoomRef,
     getActiveForceSim,
     getActiveRangeForText,
     getEffectiveTextBold,
@@ -224,6 +238,70 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
     MirrorVerticalIcon,
     RectSelectIcon
   } = ctx;
+
+  // Fullscreen Presentation (Slideshow) Mode — works for .pptx, .pdf & native notebooks with full PDF tool parity
+  const [isPresenting, setIsPresenting] = useState(false);
+  const [showFullToolbarInPres, setShowFullToolbarInPres] = useState(false);
+  const totalSlides = activeNotebook?.pages?.length || 1;
+
+  const navigateToSlide = useCallback(
+    (targetIdx: number) => {
+      const pages: NotePage[] = activeNotebook?.pages || [];
+      if (pages.length === 0) return;
+      const clamped = Math.max(0, Math.min(pages.length - 1, targetIdx));
+      setActivePageIndex?.(clamped);
+      if (activeDrawingPageIndexRef) activeDrawingPageIndexRef.current = clamped;
+      let topY = 0;
+      for (let i = 0; i < clamped; i++) {
+        topY += getPageLogicalHeight(pages[i]) + (PAGE_GAP || 40);
+      }
+      const targetPage = pages[clamped];
+      const pW = getPageLogicalWidth(targetPage);
+      const pH = getPageLogicalHeight(targetPage);
+      const vw = Math.max(320, window.innerWidth - 32);
+      const vh = Math.max(240, window.innerHeight - 96);
+      const fitZoom = Math.min(2.2, Math.max(0.4, Math.min(vw / pW, vh / pH)));
+      const nextZoom = Number.isFinite(fitZoom)
+        ? fitZoom
+        : computeFitWidthZoom?.() || zoomRef?.current || 1;
+      applyPaperTransformDirect?.(nextZoom, 0, -topY * nextZoom, true);
+    },
+    [
+      PAGE_GAP,
+      activeDrawingPageIndexRef,
+      activeNotebook,
+      applyPaperTransformDirect,
+      computeFitWidthZoom,
+      setActivePageIndex,
+      zoomRef,
+    ]
+  );
+
+  const handleStartPresentation = useCallback(() => {
+    setIsPresenting(true);
+    setShowFullToolbarInPres(false);
+    try {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        void document.documentElement.requestFullscreen().catch(() => {});
+      }
+    } catch {
+      // ignore if browser blocks fullscreen
+    }
+    window.setTimeout(() => navigateToSlide(activePageIndex || 0), 60);
+    showToast?.('📽️ Λειτουργία Παρουσίασης — Βελάκια ←/→ για αλλαγή διαφάνειας, Esc για έξοδο.');
+  }, [activePageIndex, navigateToSlide, showToast]);
+
+  const handleExitPresentation = useCallback(() => {
+    setIsPresenting(false);
+    setShowFullToolbarInPres(false);
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        void document.exitFullscreen().catch(() => {});
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
 
   return (
     <>
@@ -586,6 +664,20 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                       </span>
                     )}
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={isPresenting ? handleExitPresentation : handleStartPresentation}
+                    title="Λειτουργία Παρουσίασης Πλήρους Οθόνης (Slideshow με βελάκια ←/→ & εργαλεία PDF)"
+                    className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
+                      isPresenting
+                        ? 'bg-[#d97706] text-white shadow-xs'
+                        : 'bg-[#1b2a4a] hover:bg-[#234978] text-white shadow-xs'
+                    }`}
+                  >
+                    <Presentation className="w-3.5 h-3.5" />
+                    <span className="hidden lg:inline">Παρουσίαση</span>
+                  </button>
                 </>
               ) : (
                 <>
@@ -809,6 +901,26 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
               </div>
             );
           })()}
+
+      {isPresenting &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <React.Suspense fallback={null}>
+            <LazyPresentationControlBar
+              activePageIndex={activePageIndex || 0}
+              totalPages={totalSlides}
+              activeTool={activeTool}
+              showFullToolbar={showFullToolbarInPres}
+              onPrevSlide={() => navigateToSlide((activePageIndex || 0) - 1)}
+              onNextSlide={() => navigateToSlide((activePageIndex || 0) + 1)}
+              onSelectTool={(t) => setActiveTool(t)}
+              onUndo={() => handleUndo?.()}
+              onToggleFullToolbar={() => setShowFullToolbarInPres((v) => !v)}
+              onExit={handleExitPresentation}
+            />
+          </React.Suspense>,
+          document.body
+        )}
     </>
   );
 };

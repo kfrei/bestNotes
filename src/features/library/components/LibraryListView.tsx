@@ -501,7 +501,7 @@ export const LibraryListView: React.FC<{ ctx: LibraryWorkspaceViewCtx; viewCtx: 
                             void importFilesAsDocument(droppedFiles, true);
                           }
                         }}
-                        title="Σύρε (Drag & Drop) ή πάτα εδώ για άνοιγμα .bestNotes, .pdf, .png, .jpg, .gif"
+                        title="Σύρε (Drag & Drop) ή πάτα εδώ για άνοιγμα .bestNotes, .pdf, .pptx, .png, .jpg, .gif"
                         className={`flex items-center justify-between px-4 py-3.5 min-h-[76px] rounded-xl border border-dashed transition cursor-pointer select-none gap-3 ${
                           isLibraryDropZoneActive
                             ? 'bg-sky-100/90 border-[#234978] ring-2 ring-inset ring-[#234978]'
@@ -517,7 +517,7 @@ export const LibraryListView: React.FC<{ ctx: LibraryWorkspaceViewCtx; viewCtx: 
                               + Άνοιγμα Αρχείου (Drag &amp; Drop)
                             </p>
                             <p className="text-[11px] text-slate-500 mt-0.5 truncate">
-                              .bestNotes • .pdf • .png • .jpg • .gif
+                              .bestNotes • .pdf • .pptx • .png • .jpg • .gif
                             </p>
                           </div>
                         </div>
