@@ -241,7 +241,7 @@ export function buildWorksheetPagesFromDrafts(
       const blk = createDefaultSectionHeaderBlock(loc, marginX, cursorY, layerId, zOrder++);
       blk.width = contentW;
       blk.height = h;
-      blk.fontFamily = 'akrivi';
+      blk.fontFamily = 'calligraphic';
       blk.isBold = true;
       blk.titleColor = '#1b2a4a';
       blk.title = item.title || item.bodyText || (loc === 'el' ? 'Ενότητα' : 'Section');
@@ -278,7 +278,7 @@ export function buildWorksheetPagesFromDrafts(
         color: '#1b2a4a',
         fontSize: 15,
         lineHeight: 1.45,
-        fontFamily: 'akrivi',
+        fontFamily: 'calligraphic',
         bold: false,
         textAlign: 'left',
         layerId,
@@ -327,7 +327,7 @@ export function buildWorksheetPagesFromDrafts(
       const blk = createDefaultYouTubeBlock(loc, embedX, cursorY, layerId, zOrder++);
       blk.width = w;
       blk.height = h;
-      blk.fontFamily = 'akrivi';
+      blk.fontFamily = 'calligraphic';
       blk.title = item.title || resolved.label || 'Προσομοίωση / Βίντεο';
       blk.youtubeUrl = item.embedUrl;
       blk.videoId = resolved.videoId || '';
@@ -344,7 +344,7 @@ export function buildWorksheetPagesFromDrafts(
       const blk = createDefaultDataTableBlock(loc, marginX, cursorY, layerId, zOrder++);
       blk.width = contentW;
       blk.height = h;
-      blk.fontFamily = 'akrivi';
+      blk.fontFamily = 'calligraphic';
       blk.tolerancePct = 8;
       const compactCols = item.tableColumns.map((c) => compactColumnHeader(c));
       blk.columns = compactCols;
@@ -429,7 +429,7 @@ export function buildWorksheetPagesFromDrafts(
           const cBlk = createDefaultClozeBlock(loc, marginX, leftY, layerId, zOrder++);
           cBlk.width = leftW;
           cBlk.height = cH;
-          cBlk.fontFamily = 'akrivi';
+          cBlk.fontFamily = 'calligraphic';
           cBlk.title = cItem.title || (loc === 'el' ? 'Συμπλήρωση Κενών' : 'Fill in the Blanks');
           cBlk.template = cItem.clozeTemplate || cItem.bodyText;
           cBlk.distractors = (cItem.clozeDistractors || []).filter((w) => w && w.trim()).slice(0, 6);
@@ -443,7 +443,7 @@ export function buildWorksheetPagesFromDrafts(
         const gBlk = createDefaultGraphBlock(loc, rightX, cursorY, undefined, layerId, zOrder++);
         gBlk.width = rightW;
         gBlk.height = graphH;
-        gBlk.fontFamily = 'akrivi';
+        gBlk.fontFamily = 'calligraphic';
         gBlk.title = item.title || (loc === 'el' ? 'Διάγραμμα' : 'Graph');
         gBlk.allowSelfCheck = options.allowSelfCheck;
         gBlk.linkedTableId = linkedRealId;
@@ -468,7 +468,7 @@ export function buildWorksheetPagesFromDrafts(
       const blk = createDefaultGraphBlock(loc, marginX, cursorY, undefined, layerId, zOrder++);
       blk.width = contentW;
       blk.height = h;
-      blk.fontFamily = 'akrivi';
+      blk.fontFamily = 'calligraphic';
       blk.title = stripRedundantQuestionNumberPrefix(item.title || '') || (loc === 'el' ? 'Διάγραμμα' : 'Graph');
       blk.allowSelfCheck = options.allowSelfCheck;
       blk.linkedTableId = linkedRealId;
@@ -499,7 +499,7 @@ export function buildWorksheetPagesFromDrafts(
       const blk = createDefaultMultipleChoiceBlock(loc, marginX, cursorY, layerId, zOrder++);
       blk.width = contentW;
       blk.height = h;
-      blk.fontFamily = 'akrivi';
+      blk.fontFamily = 'calligraphic';
       blk.title = stripRedundantQuestionNumberPrefix(item.title || '');
       blk.prompt = item.bodyText || item.title;
       blk.allowSelfCheck = options.allowSelfCheck;
@@ -524,7 +524,7 @@ export function buildWorksheetPagesFromDrafts(
       const blk = createDefaultTrueFalseBlock(loc, marginX, cursorY, layerId, zOrder++);
       blk.width = contentW;
       blk.height = h;
-      blk.fontFamily = 'akrivi';
+      blk.fontFamily = 'calligraphic';
       blk.title = stripRedundantQuestionNumberPrefix(item.title || '');
       blk.statement = stmt;
       blk.correctAnswer = item.correctBoolean ?? true;
@@ -543,7 +543,7 @@ export function buildWorksheetPagesFromDrafts(
       const blk = createDefaultClozeBlock(loc, marginX, cursorY, layerId, zOrder++);
       blk.width = contentW;
       blk.height = h;
-      blk.fontFamily = 'akrivi';
+      blk.fontFamily = 'calligraphic';
       blk.title = stripRedundantQuestionNumberPrefix(item.title || '');
       blk.template = tmpl;
       blk.distractors = (item.clozeDistractors || []).filter((w) => w && w.trim()).slice(0, 6);
@@ -565,7 +565,7 @@ export function buildWorksheetPagesFromDrafts(
       const blk = createDefaultHypothesisPuzzleBlock(loc, marginX, cursorY, layerId, zOrder++);
       blk.width = contentW;
       blk.height = h;
-      blk.fontFamily = 'akrivi';
+      blk.fontFamily = 'calligraphic';
       blk.title = stripRedundantQuestionNumberPrefix(item.title || '') || (loc === 'el' ? 'Υπόθεση' : 'Hypothesis');
       blk.sentence = sentence;
       blk.pieces = pieces;
@@ -587,7 +587,7 @@ export function buildWorksheetPagesFromDrafts(
       const blk = createDefaultStudentUploadBlock(loc, marginX, cursorY, layerId, zOrder++);
       blk.width = contentW;
       blk.height = h;
-      blk.fontFamily = 'akrivi';
+      blk.fontFamily = 'calligraphic';
       blk.title = stripRedundantQuestionNumberPrefix(item.title || '');
       blk.prompt = prompt;
       blk.allowText = true;
