@@ -480,11 +480,13 @@ export const WorksheetFlowPageView: React.FC<WorksheetFlowPageViewProps> = ({
 
   return (
     <div
+      data-flow-page-scroll="true"
       onScroll={() => {
         // Keep the side WorksheetStudentNavOverlay active-step highlight synced while scrolling
         if (typeof window !== 'undefined') window.dispatchEvent(new Event('scroll'));
       }}
-      className="w-full min-h-full pb-28 pt-3 px-3 sm:px-6 overflow-y-auto"
+      style={{ WebkitOverflowScrolling: 'touch' }}
+      className="w-full h-full flex-1 min-h-0 pb-28 pt-3 px-3 sm:px-6 overflow-y-auto overscroll-contain touch-pan-y"
     >
       <div
         style={{ backgroundColor: currentFlowBg }}

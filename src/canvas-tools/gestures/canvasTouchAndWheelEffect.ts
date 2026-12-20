@@ -195,6 +195,9 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
       cancelScrollMomentum();
       const targetEl =
         e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement || null;
+      if (targetEl?.closest('[data-flow-page-scroll="true"]')) {
+        return;
+      }
 
       // Only block touch gestures if the Apple Pencil is physically touching the glass right now
       if (hasStylusTouch(e.touches) || (isDrawingRef.current && activePointerTypeRef.current === 'pen')) {
@@ -301,6 +304,9 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
     const onTouchMove = (e: TouchEvent) => {
       const targetEl =
         e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement || null;
+      if (targetEl?.closest('[data-flow-page-scroll="true"]')) {
+        return;
+      }
       if (hasStylusTouch(e.touches) || (isDrawingRef.current && activePointerTypeRef.current === 'pen')) {
         const isOnTextBoxNonButton =
           targetEl?.closest('[data-text-box="true"]') &&
@@ -482,6 +488,11 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
     };
 
     const onTouchEnd = (e: TouchEvent) => {
+      const targetEl =
+        e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement || null;
+      if (targetEl?.closest('[data-flow-page-scroll="true"]')) {
+        return;
+      }
       const changedDirectTouches = getDirectFingerTouches(e.changedTouches);
       if (changedDirectTouches.length === 0) {
         return;
@@ -675,7 +686,12 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
 
     const onWheel = (e: WheelEvent) => {
       const targetEl = e.target as HTMLElement | null;
-      if (targetEl && (targetEl.closest('[data-popover-panel]') || targetEl.closest('[data-ui-panel="true"]'))) {
+      if (
+        targetEl &&
+        (targetEl.closest('[data-popover-panel]') ||
+          targetEl.closest('[data-ui-panel="true"]') ||
+          targetEl.closest('[data-flow-page-scroll="true"]'))
+      ) {
         return;
       }
       e.preventDefault();
