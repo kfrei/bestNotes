@@ -6,6 +6,10 @@ import { adaptCircuitWiresOnComponentMove } from "../simulations";
 import { convertPlainTextToMathLatex } from "../utils/geometryAndAlgorithms";
 import { saveNotebooksToLocalAndIdb } from "../services/storage";
 import { trackFeatureUse } from "../utils/featureUsageTracker";
+import {
+  cloneWorksheetBlocksForPaste,
+  getCopiedWorksheetBlocks,
+} from "../features/worksheets/favoriteWorksheetBlocksStore";
 
 /** Deferred single-tap B (Battery) / G (Spring or Group/Ungroup) so BB / GG color shortcuts never trigger or flash the single-tap action. */
 let pendingShapeKeyTimer: number | null = null;
@@ -220,6 +224,33 @@ export function handleEditorKeyboardShortcuts(e: KeyboardEvent, ctxParams: Edito
         if (code === 'KeyV' || key === 'v' || key === 'ω') {
           if (e.repeat) {
             e.preventDefault();
+            return;
+          }
+          // If the user copied/cut worksheet block(s), paste them directly onto the active page (even on blank pages & Greek keyboard!)
+          const copiedWsBlocks = getCopiedWorksheetBlocks();
+          if (copiedWsBlocks.length > 0 && activePage && updateActivePage) {
+            e.preventDefault();
+            lastPasteHandledAtRef.current = performance.now();
+            const pW = getPageLogicalWidth(activePage);
+            const pH = getPageLogicalHeight(activePage);
+            const existing = activePage.worksheetBlocks || [];
+            const layerId = activeLayerId || activePage.layers?.[0]?.id || 'layer-1';
+            const pasted = cloneWorksheetBlocksForPaste(copiedWsBlocks, existing, pW, pH, layerId);
+            if (pasted.length > 0) {
+              if (suppressNextUndoRecordRef) suppressNextUndoRecordRef.current = false;
+              updateActivePage(
+                (p) => ({
+                  ...p,
+                  worksheetBlocks: [...(p.worksheetBlocks || []), ...pasted],
+                }),
+                true
+              );
+              showToast(
+                pasted.length > 1
+                  ? `📋 Επικολλήθηκαν ${pasted.length} αντικείμενα Φύλλου Εργασίας (1-κλικ Undo).`
+                  : '📋 Έγινε επικόλληση του αντικειμένου Φύλλου Εργασίας (1-κλικ Undo).'
+              );
+            }
             return;
           }
           // On macOS, pressing physical Control+V (ctrlKey without metaKey) does NOT fire the native 'paste' event,

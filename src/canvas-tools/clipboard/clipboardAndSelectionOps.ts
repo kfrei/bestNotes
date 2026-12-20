@@ -10,6 +10,7 @@ import {
   readPngDimensionsFromBlob,
   writeSelectionToSystemClipboard,
 } from "./copySelectionToSystemClipboard";
+import { clearCopiedWorksheetBlocks } from "../../features/worksheets/favoriteWorksheetBlocksStore";
 
 export interface createHandleCopySelectedCtx {
   activePage: NotePage;
@@ -44,6 +45,7 @@ export function createHandleCopySelected(fnCtx: createHandleCopySelectedCtx) {
         heatObjects: heatSim.handleCopy(),
         wasCut: false,
       };
+      clearCopiedWorksheetBlocks();
       hasExternalFocusSinceInternalCopyRef.current = false;
       try {
         void navigator.clipboard?.writeText?.('__EXPLAINBOARDS_INTERNAL__')?.catch(() => {});
@@ -114,6 +116,7 @@ export function createHandleCopySelected(fnCtx: createHandleCopySelectedCtx) {
       texts: selTexts.length > 0 ? structuredClone(selTexts) : undefined,
       wasCut: false,
     };
+    clearCopiedWorksheetBlocks();
     hasExternalFocusSinceInternalCopyRef.current = false;
     const allCopiedTexts = selTxt
       ? [selTxt, ...selTexts.filter((t) => t.id !== selTxt.id)]
@@ -189,6 +192,7 @@ export function createHandleCutSelected(fnCtx: createHandleCutSelectedCtx) {
         heatObjects: heatSim.handleCut(),
         wasCut: true,
       };
+      clearCopiedWorksheetBlocks();
       hasExternalFocusSinceInternalCopyRef.current = false;
       try {
         void navigator.clipboard?.writeText?.('__EXPLAINBOARDS_INTERNAL__')?.catch(() => {});
@@ -259,6 +263,7 @@ export function createHandleCutSelected(fnCtx: createHandleCutSelectedCtx) {
       texts: selTexts.length > 0 ? structuredClone(selTexts) : undefined,
       wasCut: true,
     };
+    clearCopiedWorksheetBlocks();
     hasExternalFocusSinceInternalCopyRef.current = false;
     const allCutTexts = selTxt
       ? [selTxt, ...selTexts.filter((t) => t.id !== selTxt.id)]

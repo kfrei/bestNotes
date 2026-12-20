@@ -7,9 +7,7 @@ import type { EditorPagesWorkspaceCtx } from '../../../components/workspace/Edit
 import { WorksheetBlockCard } from './WorksheetBlockCard';
 import type { StudentTableLiveValues, StudentTablesLiveMap } from './TableGraphAndVideoBlocks';
 import {
-  cloneWorksheetBlocksForPaste,
   copyWorksheetBlocksToClipboard,
-  getCopiedWorksheetBlocks,
   saveFavoriteWorksheetBlock,
 } from '../favoriteWorksheetBlocksStore';
 import { computeNotebookWorksheetIndex } from '../worksheetIndexUtils';
@@ -217,7 +215,7 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
         return;
       }
       if (selectedBlockIds.length === 0) return;
-      if ((e.metaKey || e.ctrlKey) && (e.key === 'a' || e.key === 'A')) {
+      if ((e.metaKey || e.ctrlKey) && (e.code === 'KeyA' || e.key === 'a' || e.key === 'A' || e.key === 'α' || e.key === 'Α')) {
         e.preventDefault();
         setSelectedBlockIds(blocks.map((b) => b.id));
         return;
@@ -225,15 +223,15 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
       const selBlocks = blocks.filter((b) => selectedBlockIds.includes(b.id));
       if (selBlocks.length === 0) return;
 
-      if ((e.metaKey || e.ctrlKey) && (e.key === 'c' || e.key === 'C')) {
+      if ((e.metaKey || e.ctrlKey) && (e.code === 'KeyC' || e.key === 'c' || e.key === 'C' || e.key === 'ψ' || e.key === 'Ψ')) {
         e.preventDefault();
         copyWorksheetBlocksToClipboard(selBlocks);
         showToast?.(
           locale === 'el'
-            ? `📋 Αντιγράφηκαν ${selBlocks.length} αντικείμενα — πάτα Επικόλληση σε όποια σελίδα θέλεις.`
+            ? `📋 Αντιγράφηκαν ${selBlocks.length} αντικείμενα — πάτα Cmd/Ctrl+V ή Επικόλληση σε όποια σελίδα θέλεις.`
             : `📋 Copied ${selBlocks.length} blocks.`
         );
-      } else if ((e.metaKey || e.ctrlKey) && (e.key === 'x' || e.key === 'X')) {
+      } else if ((e.metaKey || e.ctrlKey) && (e.code === 'KeyX' || e.key === 'x' || e.key === 'X' || e.key === 'χ' || e.key === 'Χ')) {
         e.preventDefault();
         copyWorksheetBlocksToClipboard(selBlocks);
         const delSet = new Set(selectedBlockIds);
@@ -532,41 +530,8 @@ export const PageWorksheetBlocksOverlay: React.FC<PageWorksheetBlocksOverlayProp
   };
 
   // Expose quick paste helper on Ctrl/Cmd+V when clipboard has worksheet blocks
-  useEffect(() => {
-    if (isStudentMode || !isCurrentActive) return;
-    const onPasteShortcut = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || (e.key !== 'v' && e.key !== 'V')) return;
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-      const copied = getCopiedWorksheetBlocks();
-      if (copied.length === 0) return;
-      e.preventDefault();
-      const pasted = cloneWorksheetBlocksForPaste(copied, blocks, pW, pH);
-      updateThisPage(
-        (p) => ({
-          ...p,
-          worksheetBlocks: [...(p.worksheetBlocks || []), ...pasted],
-        }),
-        true
-      );
-      setSelectedBlockIds(pasted.map((b) => b.id));
-      showToast?.(
-        locale === 'el'
-          ? `📋 Επικολλήθηκαν ${pasted.length} ${pasted.length === 1 ? 'αντικείμενο' : 'αντικείμενα'} (1-κλικ Undo).`
-          : `📋 Pasted ${pasted.length} block(s) (1-click Undo).`
-      );
-    };
-    window.addEventListener('keydown', onPasteShortcut);
-    return () => window.removeEventListener('keydown', onPasteShortcut);
-  }, [blocks, isCurrentActive, isStudentMode, locale, pH, pW, showToast]);
+  // Cmd+V / Ctrl+V paste for copied worksheet blocks is handled centrally in handleEditorKeyboardShortcuts.ts
+  // so it works on blank pages (without existing worksheet blocks) and with Greek keyboard layouts without double-pasting.
 
   const handleFavoriteBlock = (src: WorksheetBlockObject) => {
     saveFavoriteWorksheetBlock(src, locale);

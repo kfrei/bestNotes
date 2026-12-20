@@ -129,6 +129,16 @@ export function copyWorksheetBlockToClipboard(block: WorksheetBlockObject): void
   copyWorksheetBlocksToClipboard([block]);
 }
 
+export function clearCopiedWorksheetBlocks(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.removeItem(CLIPBOARD_STORAGE_KEY);
+    window.dispatchEvent(new CustomEvent(CLIP_EVENT));
+  } catch {
+    // ignore
+  }
+}
+
 export function getCopiedWorksheetBlocks(): WorksheetBlockObject[] {
   if (typeof window === 'undefined') return [];
   try {
