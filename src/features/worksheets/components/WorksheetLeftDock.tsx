@@ -826,13 +826,19 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
             <button
               type="button"
               onClick={async () => {
-                const { reconcileFlowRows } = await import('../flow/worksheetFlowHelpers');
-                const rows = reconcileFlowRows(curNb.worksheetFlowRows, curNb);
+                const { promoteLegacyCanvasMediaToFlowBlocks, reconcileFlowRows } = await import(
+                  '../flow/worksheetFlowHelpers'
+                );
+                const promotedNb = promoteLegacyCanvasMediaToFlowBlocks(curNb, locale);
+                const rows = reconcileFlowRows(
+                  promotedNb !== curNb ? undefined : promotedNb.worksheetFlowRows,
+                  promotedNb
+                );
                 setNbs((prev: Notebook[]) =>
                   prev.map((nb) =>
                     nb.id === curNb.id
                       ? {
-                          ...nb,
+                          ...promotedNb,
                           worksheetLayoutMode: 'flow-page',
                           worksheetFlowRows: rows,
                           updatedAt: getMonotonicIsoTimestamp(),

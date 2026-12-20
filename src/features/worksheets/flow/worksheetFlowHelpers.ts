@@ -4,10 +4,11 @@ import {
   type Notebook,
   type NotePage,
 } from '../../../types/note';
-import type {
-  WorksheetBlockObject,
-  WorksheetFlowRow,
-  WorksheetFlowRowLayout,
+import {
+  createDefaultRichMediaBlock,
+  type WorksheetBlockObject,
+  type WorksheetFlowRow,
+  type WorksheetFlowRowLayout,
 } from '../types';
 
 function makeFlowRowId(seed: number): string {
@@ -273,4 +274,69 @@ export function paginateFlowRowsToA4Pages(notebook: Notebook): NotePage[] {
 
   outPages.push(curPage);
   return outPages;
+}
+
+/**
+ * Promotes legacy canvas `page.texts` and `page.images` (e.g. from older A4 Word/PDF imports)
+ * into proper `rich-media` WorksheetBlocks positioned at their original `(x, y)` coordinates,
+ * so nothing is ever lost when switching a notebook into Continuous Flow Page mode.
+ */
+export function promoteLegacyCanvasMediaToFlowBlocks(
+  notebook: Notebook,
+  locale: 'el' | 'en' = 'el'
+): Notebook {
+  let changed = false;
+  const nextPages = (notebook.pages || []).map((page) => {
+    const texts = (page.texts || []).filter((t) => (t.text || '').trim().length > 0);
+    const images = (page.images || []).filter((img) => Boolean(img.dataUrl));
+    if (texts.length === 0 && images.length === 0) return page;
+
+    changed = true;
+    const existingBlocks = [...(page.worksheetBlocks || [])];
+    const existingIds = new Set(existingBlocks.map((b) => b.id));
+    const layerId = page.layers?.[0]?.id || 'layer-1';
+    let maxZ = existingBlocks.reduce((m, b) => Math.max(m, b.zOrder ?? 0), 10);
+
+    for (const t of texts) {
+      const targetId = `ws-media-txt-${t.id}`;
+      if (existingIds.has(targetId)) continue;
+      const blk = createDefaultRichMediaBlock(locale, t.x ?? 48, t.y ?? 48, layerId, ++maxZ);
+      blk.id = targetId;
+      blk.width = Math.max(320, Math.min(700, t.boxWidth || 620));
+      blk.height = 140;
+      blk.fontFamily = 'calligraphic';
+      blk.title = locale === 'el' ? 'Εκφώνηση / Πληροφορίες' : 'Prompt / Context';
+      blk.bodyText = t.text.trim();
+      existingBlocks.push(blk);
+      existingIds.add(targetId);
+    }
+
+    for (const img of images) {
+      const targetId = `ws-media-img-${img.id}`;
+      if (existingIds.has(targetId)) continue;
+      const blk = createDefaultRichMediaBlock(locale, img.x ?? 48, img.y ?? 48, layerId, ++maxZ);
+      blk.id = targetId;
+      blk.width = Math.max(320, Math.min(700, img.width || 560));
+      blk.height = Math.max(180, (img.height || 240) + 72);
+      blk.fontFamily = 'calligraphic';
+      blk.title = locale === 'el' ? 'Εικόνα / Σχήμα' : 'Figure / Image';
+      blk.bodyText = '';
+      blk.imageDataUrl = img.dataUrl;
+      existingBlocks.push(blk);
+      existingIds.add(targetId);
+    }
+
+    return {
+      ...page,
+      texts: [],
+      images: [],
+      worksheetBlocks: existingBlocks,
+    };
+  });
+
+  if (!changed) return notebook;
+  return {
+    ...notebook,
+    pages: nextPages,
+  };
 }

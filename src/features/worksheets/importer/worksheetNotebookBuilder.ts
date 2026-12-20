@@ -1,10 +1,8 @@
 import {
   A4_LONG_PX,
   A4_SHORT_PX,
-  type ImageObject,
   type NotePage,
   type PaperTemplateType,
-  type TextObject,
 } from '../../../types/note';
 import {
   createDefaultClozeBlock,
@@ -12,6 +10,7 @@ import {
   createDefaultGraphBlock,
   createDefaultHypothesisPuzzleBlock,
   createDefaultMultipleChoiceBlock,
+  createDefaultRichMediaBlock,
   createDefaultSectionHeaderBlock,
   createDefaultStudentUploadBlock,
   createDefaultTrueFalseBlock,
@@ -259,56 +258,72 @@ export function buildWorksheetPagesFromDrafts(
     if (item.kind === 'text') {
       const txt = (item.bodyText || item.title || '').trim();
       if (!txt) continue;
-      const h = estimateTextHeight(txt, contentW, 15);
-      // Avoid leaving a short intro text orphaned at the bottom of a page before a table/graph/embed
+
+      // Smart pairing: if the immediately following item is an image, pair text + image inside one RichMedia block!
       const nextItem = activeDrafts[i + 1];
+      const pairWithNextImage = Boolean(nextItem && nextItem.kind === 'image' && nextItem.imageDataUrl);
+
+      const textH = estimateTextHeight(txt, contentW - 28, 14);
+      let imgExtraH = 0;
+      if (pairWithNextImage && nextItem) {
+        const natW = nextItem.imageWidth || 480;
+        const natH = nextItem.imageHeight || 280;
+        const scale = Math.min(1, Math.min(contentW - 28, 520) / natW, 300 / natH);
+        imgExtraH = Math.max(90, Math.round(natH * scale)) + 20;
+      }
+      const h = Math.max(108, 66 + textH + imgExtraH);
+
+      // Avoid leaving a short intro text orphaned at the bottom of a page before a table/graph/embed
       const keepWithNextExtra =
+        !pairWithNextImage &&
         nextItem &&
         txt.length <= 220 &&
         (nextItem.kind === 'data-table' || nextItem.kind === 'graph' || nextItem.kind === 'embed')
           ? 180
           : 0;
       ensureSpace(h + keepWithNextExtra);
-      const textObj: TextObject = {
-        id: makeId('txt-ws'),
-        x: marginX,
-        y: cursorY,
-        boxWidth: contentW,
-        text: txt,
-        color: '#1b2a4a',
-        fontSize: 15,
-        lineHeight: 1.45,
-        fontFamily: 'calligraphic',
-        bold: false,
-        textAlign: 'left',
-        layerId,
-        zOrder: zOrder++,
-      };
-      currentPage.texts = [...currentPage.texts, textObj];
-      cursorY += h + 22;
+
+      const blk = createDefaultRichMediaBlock(loc, marginX, cursorY, layerId, zOrder++);
+      blk.width = contentW;
+      blk.height = h;
+      blk.fontFamily = 'calligraphic';
+      blk.title =
+        (item.title && item.title.trim() !== txt ? item.title.trim() : '') ||
+        (loc === 'el' ? 'Εκφώνηση / Πληροφορίες' : 'Prompt / Context');
+      blk.bodyText = txt;
+      if (pairWithNextImage && nextItem?.imageDataUrl) {
+        blk.imageDataUrl = nextItem.imageDataUrl;
+        blk.imageCaption = (nextItem.bodyText || nextItem.title || '').trim() || undefined;
+        i += 1; // consumed paired image
+      }
+      currentPage.worksheetBlocks = [...(currentPage.worksheetBlocks || []), blk];
+      draftIdToRealBlockId.set(item.id, blk.id);
+      if (pairWithNextImage && nextItem) {
+        draftIdToRealBlockId.set(nextItem.id, blk.id);
+      }
+      cursorY += h + gapY;
       continue;
     }
 
     if (item.kind === 'image' && item.imageDataUrl) {
       const natW = item.imageWidth || 480;
       const natH = item.imageHeight || 280;
-      const maxImgW = Math.min(contentW, 560);
+      const maxImgW = Math.min(contentW - 28, 560);
       const maxImgH = 340;
       const scale = Math.min(1, maxImgW / natW, maxImgH / natH);
-      const w = Math.max(120, Math.round(natW * scale));
-      const h = Math.max(80, Math.round(natH * scale));
+      const imgH = Math.max(96, Math.round(natH * scale));
+      const h = imgH + 74;
       ensureSpace(h);
-      const imgObj: ImageObject = {
-        id: makeId('img-ws'),
-        x: Math.round(marginX + (contentW - w) / 2),
-        y: cursorY,
-        width: w,
-        height: h,
-        dataUrl: item.imageDataUrl,
-        layerId,
-        zOrder: zOrder++,
-      };
-      currentPage.images = [...currentPage.images, imgObj];
+      const blk = createDefaultRichMediaBlock(loc, marginX, cursorY, layerId, zOrder++);
+      blk.width = contentW;
+      blk.height = h;
+      blk.fontFamily = 'calligraphic';
+      blk.title = item.title?.trim() || (loc === 'el' ? 'Εικόνα / Σχήμα' : 'Figure / Image');
+      blk.bodyText = '';
+      blk.imageDataUrl = item.imageDataUrl;
+      blk.imageCaption = (item.bodyText || '').trim() || undefined;
+      currentPage.worksheetBlocks = [...(currentPage.worksheetBlocks || []), blk];
+      draftIdToRealBlockId.set(item.id, blk.id);
       cursorY += h + gapY;
       continue;
     }
