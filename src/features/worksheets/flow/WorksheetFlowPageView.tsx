@@ -145,6 +145,23 @@ export const WorksheetFlowPageView: React.FC<WorksheetFlowPageViewProps> = ({
   const [picker, setPicker] = useState<FlowPickerState | null>(null);
   const [studentTablesMap, setStudentTablesMap] = useState<StudentTablesLiveMap>({});
 
+  const FLOW_BG_SWATCHES = [
+    { hex: '#ffffff', labelEl: 'Λευκό', labelEn: 'White' },
+    { hex: '#fdfbf7', labelEl: 'Μπεζ', labelEn: 'Warm Beige' },
+    { hex: '#f1f4f8', labelEl: 'Γκρι', labelEn: 'Soft Grey' },
+  ];
+  const currentFlowBg = notebook.pages[0]?.paperColor || '#fdfbf7';
+
+  const handleSelectFlowBg = (hex: string) => {
+    onUpdateNotebook(
+      (nb) => ({
+        ...nb,
+        pages: nb.pages.map((p, idx) => (idx === 0 ? { ...p, paperColor: hex } : p)),
+      }),
+      true
+    );
+  };
+
   const allBlocks = useMemo(
     () => collectAllNotebookWorksheetBlocks(notebook),
     [notebook]
@@ -463,7 +480,10 @@ export const WorksheetFlowPageView: React.FC<WorksheetFlowPageViewProps> = ({
 
   return (
     <div className="w-full min-h-full pb-28 pt-3 px-3 sm:px-6 overflow-y-auto">
-      <div className="max-w-[960px] mx-auto rounded-2xl bg-[#fdfbf7] border border-[#dfd8cb] shadow-[0_12px_36px_-14px_rgba(27,42,74,0.12)] p-4 sm:p-7 space-y-2">
+      <div
+        style={{ backgroundColor: currentFlowBg }}
+        className="max-w-[960px] mx-auto rounded-2xl border border-[#dfd8cb] shadow-[0_12px_36px_-14px_rgba(27,42,74,0.12)] p-4 sm:p-7 space-y-2 transition-colors"
+      >
         {/* Continuous Page Title Header */}
         <div className="pb-3 mb-2 border-b border-[#e8e2d6] flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -474,10 +494,41 @@ export const WorksheetFlowPageView: React.FC<WorksheetFlowPageViewProps> = ({
               {notebook.title || (isEl ? 'Φύλλο Εργασίας' : 'Worksheet')}
             </h1>
           </div>
-          <span className="px-2.5 py-1 rounded-md bg-[#f1ede4] border border-[#dfd8cb] text-[11px] font-bold text-[#1b2a4a]">
-            {Object.keys(numberByBlockId).length}{' '}
-            {isEl ? 'δραστηριότητες' : 'activities'}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {!isStudentMode && (
+              <div className="inline-flex items-center gap-1 px-1.5 py-1 rounded-lg bg-[#f7f5f0]/90 border border-[#dfd8cb]">
+                <span className="text-[10px] font-bold text-[#5c768d] px-1">
+                  {isEl ? 'ΦΟΝΤΟ:' : 'BG:'}
+                </span>
+                {FLOW_BG_SWATCHES.map((sw) => {
+                  const active = currentFlowBg.toLowerCase() === sw.hex;
+                  return (
+                    <button
+                      key={sw.hex}
+                      type="button"
+                      onClick={() => handleSelectFlowBg(sw.hex)}
+                      title={isEl ? sw.labelEl : sw.labelEn}
+                      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[5px] text-[10.5px] font-bold border transition cursor-pointer ${
+                        active
+                          ? 'bg-[#1b2a4a] text-white border-[#1b2a4a] shadow-xs'
+                          : 'bg-white text-[#475569] border-[#d6cfc0] hover:border-[#234978]'
+                      }`}
+                    >
+                      <span
+                        style={{ backgroundColor: sw.hex }}
+                        className="w-3 h-3 rounded-[3px] border border-[#cbd5e1] shrink-0"
+                      />
+                      <span>{isEl ? sw.labelEl : sw.labelEn}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <span className="px-2.5 py-1 rounded-md bg-[#f1ede4] border border-[#dfd8cb] text-[11px] font-bold text-[#1b2a4a]">
+              {Object.keys(numberByBlockId).length}{' '}
+              {isEl ? 'δραστηριότητες' : 'activities'}
+            </span>
+          </div>
         </div>
 
         {/* Empty State */}
