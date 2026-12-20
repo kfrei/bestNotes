@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -144,8 +144,36 @@ export const WorksheetFlowPageView: React.FC<WorksheetFlowPageViewProps> = ({
   onShowToast,
 }) => {
   const flowZoom = Math.min(2.0, Math.max(0.5, Number.isFinite(zoom) ? zoom : 1));
+  const isScaled = Math.abs(flowZoom - 1) > 0.005;
   const isEl = locale === 'el';
-  const zoomRef = useRef<number>(1);
+  const zoomRef = useRef<number>(flowZoom);
+  zoomRef.current = flowZoom;
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const [containerWidth, setContainerWidth] = useState<number>(960);
+  const [cardHeight, setCardHeight] = useState<number>(0);
+
+  useEffect(() => {
+    const scEl = scrollContainerRef.current;
+    const cdEl = cardRef.current;
+    if (!scEl && !cdEl) return;
+    const measure = () => {
+      if (scEl) {
+        const padX = window.innerWidth >= 640 ? 48 : 24;
+        setContainerWidth(Math.max(300, Math.min(960, scEl.clientWidth - padX)));
+      }
+      if (cdEl) {
+        setCardHeight(cdEl.offsetHeight);
+      }
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    if (scEl) ro.observe(scEl);
+    if (cdEl) ro.observe(cdEl);
+    return () => ro.disconnect();
+  }, []);
+
   const [picker, setPicker] = useState<FlowPickerState | null>(null);
   const [studentTablesMap, setStudentTablesMap] = useState<StudentTablesLiveMap>({});
 
@@ -482,22 +510,49 @@ export const WorksheetFlowPageView: React.FC<WorksheetFlowPageViewProps> = ({
     );
   };
 
+  const scaledWrapperStyle: React.CSSProperties | undefined = isScaled
+    ? {
+        width: Math.round(containerWidth * flowZoom),
+        height: cardHeight > 0 ? Math.ceil(cardHeight * flowZoom) : undefined,
+        marginLeft: 'auto',
+        marginRight: 'auto',
+        position: 'relative',
+      }
+    : undefined;
+
   return (
     <div
+      ref={scrollContainerRef}
       data-flow-page-scroll="true"
       onScroll={() => {
         // Keep the side WorksheetStudentNavOverlay active-step highlight synced while scrolling
         if (typeof window !== 'undefined') window.dispatchEvent(new Event('scroll'));
       }}
-      style={{ WebkitOverflowScrolling: 'touch' }}
-      className="w-full h-full flex-1 min-h-0 pb-28 pt-3 px-3 sm:px-6 overflow-y-auto overscroll-contain touch-pan-y"
+      style={{
+        WebkitOverflowScrolling: 'touch',
+        touchAction: flowZoom > 1.01 ? 'pan-x pan-y' : 'pan-y',
+      }}
+      className={`self-stretch w-full h-full flex-1 min-h-0 pb-28 pt-3 px-3 sm:px-6 overscroll-contain ${
+        flowZoom > 1.01 ? 'overflow-auto' : 'overflow-y-auto overflow-x-hidden'
+      }`}
     >
+      <div style={scaledWrapperStyle} className={isScaled ? '' : 'w-full'}>
       <div
+        ref={cardRef}
         style={{
           backgroundColor: currentFlowBg,
-          ...(Math.abs(flowZoom - 1) > 0.005 ? { zoom: flowZoom } : {}),
+          ...(isScaled
+            ? {
+                width: containerWidth,
+                transform: `scale(${flowZoom})`,
+                transformOrigin: 'top left',
+                willChange: 'transform',
+              }
+            : {}),
         }}
-        className="max-w-[960px] mx-auto rounded-2xl border border-[#dfd8cb] shadow-[0_12px_36px_-14px_rgba(27,42,74,0.12)] p-4 sm:p-7 space-y-2 transition-colors"
+        className={`${
+          isScaled ? '' : 'max-w-[960px] mx-auto'
+        } rounded-2xl border border-[#dfd8cb] shadow-[0_12px_36px_-14px_rgba(27,42,74,0.12)] p-4 sm:p-7 space-y-2 transition-colors`}
       >
         {/* Continuous Page Title Header */}
         <div className="pb-3 mb-2 border-b border-[#e8e2d6] flex flex-wrap items-center justify-between gap-2">
@@ -705,6 +760,7 @@ export const WorksheetFlowPageView: React.FC<WorksheetFlowPageViewProps> = ({
             </React.Fragment>
           );
         })}
+      </div>
       </div>
     </div>
   );

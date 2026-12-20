@@ -8482,13 +8482,17 @@ export default function App() {
                 else if (docEl.webkitRequestFullscreen) docEl.webkitRequestFullscreen();
               }
             }}
-            className={`relative flex-1 min-w-0 overflow-hidden bg-[#f1f3f6] flex justify-center items-start ${
+            className={`relative flex-1 min-w-0 overflow-hidden bg-[#f1f3f6] flex justify-center ${
+              activeNotebook?.worksheetLayoutMode === 'flow-page'
+                ? 'items-stretch touch-auto'
+                : 'items-start touch-none'
+            } ${
               splitState.active && secondaryNotebook && !isLivePdfMode && !isCleanProjectorMode
                 ? `${splitState.activeSide === 'left' ? 'order-1' : 'order-3'} ring-2 ring-inset ring-[#1b2a4a]`
                 : ''
             } ${
               isClosingDocument ? 'bn-fast-fade-out' : 'bn-fast-fade-in'
-            } ${isCleanProjectorMode ? 'py-0' : isLivePdfMode ? 'py-2' : 'pt-[98px] pb-2'} px-0 touch-none`}
+            } ${isCleanProjectorMode ? 'py-0' : isLivePdfMode ? 'py-2' : 'pt-[98px] pb-2'} px-0`}
           >
             {isLoadingExternalLivePdf ? (
               <div className="self-center ipados-liquid-glass bg-[#fdfbf7]/95 border border-[#dfd8cb] rounded-xl px-6 py-4 shadow-md flex items-center gap-3 text-[#1b2a4a] text-sm font-bold">

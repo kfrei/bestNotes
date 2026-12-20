@@ -191,11 +191,52 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
       };
     };
 
+    let flowPinch: {
+      scrollEl: HTMLElement;
+      initialDist: number;
+      initialZoom: number;
+      startMidX: number;
+      startMidY: number;
+      contentX: number;
+      contentY: number;
+    } | null = null;
+    let flowPinchRafId: number | null = null;
+
+    const scheduleFlowZoomCommit = () => {
+      if (flowPinchRafId !== null) return;
+      flowPinchRafId = window.requestAnimationFrame(() => {
+        flowPinchRafId = null;
+        setZoom(zoomRef.current);
+      });
+    };
+
     const onTouchStart = (e: TouchEvent) => {
       cancelScrollMomentum();
       const targetEl =
         e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement || null;
-      if (targetEl?.closest('[data-flow-page-scroll="true"]')) {
+      const flowScrollEl = targetEl?.closest('[data-flow-page-scroll="true"]') as HTMLElement | null;
+      if (flowScrollEl) {
+        const directFlowTouches = getDirectFingerTouches(e.touches);
+        if (directFlowTouches.length >= 2) {
+          if (e.cancelable) e.preventDefault();
+          const t1 = directFlowTouches[0];
+          const t2 = directFlowTouches[1];
+          const rect = flowScrollEl.getBoundingClientRect();
+          const midX = (t1.clientX + t2.clientX) / 2;
+          const midY = (t1.clientY + t2.clientY) / 2;
+          const curZ = Math.min(2.0, Math.max(0.5, Number.isFinite(zoomRef.current) ? zoomRef.current : 1));
+          flowPinch = {
+            scrollEl: flowScrollEl,
+            initialDist: Math.max(20, Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY)),
+            initialZoom: curZ,
+            startMidX: midX,
+            startMidY: midY,
+            contentX: (flowScrollEl.scrollLeft + (midX - rect.left)) / curZ,
+            contentY: (flowScrollEl.scrollTop + (midY - rect.top)) / curZ,
+          };
+        } else {
+          flowPinch = null;
+        }
         return;
       }
 
@@ -304,7 +345,42 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
     const onTouchMove = (e: TouchEvent) => {
       const targetEl =
         e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement || null;
-      if (targetEl?.closest('[data-flow-page-scroll="true"]')) {
+      const flowScrollEl = targetEl?.closest('[data-flow-page-scroll="true"]') as HTMLElement | null;
+      if (flowScrollEl) {
+        const directFlowTouches = getDirectFingerTouches(e.touches);
+        if (directFlowTouches.length >= 2) {
+          if (e.cancelable) e.preventDefault();
+          const t1 = directFlowTouches[0];
+          const t2 = directFlowTouches[1];
+          const rect = flowScrollEl.getBoundingClientRect();
+          const midX = (t1.clientX + t2.clientX) / 2;
+          const midY = (t1.clientY + t2.clientY) / 2;
+          const currDist = Math.max(20, Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY));
+          if (!flowPinch) {
+            const curZ = Math.min(2.0, Math.max(0.5, Number.isFinite(zoomRef.current) ? zoomRef.current : 1));
+            flowPinch = {
+              scrollEl: flowScrollEl,
+              initialDist: currDist,
+              initialZoom: curZ,
+              startMidX: midX,
+              startMidY: midY,
+              contentX: (flowScrollEl.scrollLeft + (midX - rect.left)) / curZ,
+              contentY: (flowScrollEl.scrollTop + (midY - rect.top)) / curZ,
+            };
+          }
+          const nextZoom = Math.min(
+            2.0,
+            Math.max(0.5, flowPinch.initialZoom * (currDist / flowPinch.initialDist))
+          );
+          zoomRef.current = nextZoom;
+          scheduleFlowZoomCommit();
+          const targetScrollLeft = Math.max(0, flowPinch.contentX * nextZoom - (midX - rect.left));
+          const targetScrollTop = Math.max(0, flowPinch.contentY * nextZoom - (midY - rect.top));
+          flowScrollEl.scrollLeft = targetScrollLeft;
+          flowScrollEl.scrollTop = targetScrollTop;
+        } else {
+          flowPinch = null;
+        }
         return;
       }
       if (hasStylusTouch(e.touches) || (isDrawingRef.current && activePointerTypeRef.current === 'pen')) {
@@ -490,8 +566,19 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
     const onTouchEnd = (e: TouchEvent) => {
       const targetEl =
         e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement || null;
-      if (targetEl?.closest('[data-flow-page-scroll="true"]')) {
-        return;
+      if (targetEl?.closest('[data-flow-page-scroll="true"]') || flowPinch) {
+        const remainingDirect = getDirectFingerTouches(e.touches);
+        if (remainingDirect.length < 2 && flowPinch) {
+          flowPinch = null;
+          if (flowPinchRafId !== null) {
+            window.cancelAnimationFrame(flowPinchRafId);
+            flowPinchRafId = null;
+          }
+          setZoom(zoomRef.current);
+        }
+        if (targetEl?.closest('[data-flow-page-scroll="true"]')) {
+          return;
+        }
       }
       const changedDirectTouches = getDirectFingerTouches(e.changedTouches);
       if (changedDirectTouches.length === 0) {
@@ -742,6 +829,10 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
     ws.addEventListener('wheel', onWheel, { passive: false });
 
     return () => {
+      if (flowPinchRafId !== null) {
+        window.cancelAnimationFrame(flowPinchRafId);
+        flowPinchRafId = null;
+      }
       stopPullToAddPageHold(false);
       ws.removeEventListener('touchstart', onTouchStart);
       ws.removeEventListener('touchmove', onTouchMove);
