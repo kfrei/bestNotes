@@ -665,19 +665,21 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                     )}
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={isPresenting ? handleExitPresentation : handleStartPresentation}
-                    title="Λειτουργία Παρουσίασης Πλήρους Οθόνης (Slideshow με βελάκια ←/→ & εργαλεία PDF)"
-                    className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
-                      isPresenting
-                        ? 'bg-[#d97706] text-white shadow-xs'
-                        : 'bg-[#1b2a4a] hover:bg-[#234978] text-white shadow-xs'
-                    }`}
-                  >
-                    <Presentation className="w-3.5 h-3.5" />
-                    <span className="hidden lg:inline">Παρουσίαση</span>
-                  </button>
+                  {activeNotebook?.sourceFormat === '.pptx' && (
+                    <button
+                      type="button"
+                      onClick={isPresenting ? handleExitPresentation : handleStartPresentation}
+                      title="Λειτουργία Παρουσίασης Πλήρους Οθόνης (Slideshow με βελάκια ←/→ & εργαλεία PDF)"
+                      className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
+                        isPresenting
+                          ? 'bg-[#d97706] text-white shadow-xs'
+                          : 'bg-[#1b2a4a] hover:bg-[#234978] text-white shadow-xs'
+                      }`}
+                    >
+                      <Presentation className="w-3.5 h-3.5" />
+                      <span className="hidden lg:inline">Παρουσίαση</span>
+                    </button>
+                  )}
                 </>
               ) : (
                 <>
