@@ -56,17 +56,63 @@ export function buildSpringBumperFromStroke(
   segments: GravitySegment[]
 ): GravitySpringBumper | null {
   if (!s.points || s.points.length < 2) return null;
-  const b = getStrokeBounds(s);
-  const isHoriz = b.w >= b.h;
-  const restLength = Math.max(28, isHoriz ? b.w : b.h);
-  const halfThickness = Math.max(8, Math.min(28, (isHoriz ? b.h : b.w) * 0.5));
 
-  const endA = isHoriz
-    ? { x: b.minX, y: b.cy }
-    : { x: b.cx, y: b.minY };
-  const endB = isHoriz
-    ? { x: b.maxX, y: b.cy }
-    : { x: b.cx, y: b.maxY };
+  const firstPt = s.points[0];
+  const lastPt = s.points[s.points.length - 1];
+  const epDx = lastPt.x - firstPt.x;
+  const epDy = lastPt.y - firstPt.y;
+  const epLen = Math.hypot(epDx, epDy);
+
+  let ux: number;
+  let uy: number;
+  if (epLen >= 24) {
+    // Exact axis from spring endpoints — preserves arbitrary incline angles (ramps, vertical, horizontal)!
+    ux = epDx / epLen;
+    uy = epDy / epLen;
+    // Snap tiny <2.5° hand-jitter to pure horizontal/vertical while leaving genuine inclines untouched
+    if (Math.abs(uy) < 0.044) {
+      ux = ux >= 0 ? 1 : -1;
+      uy = 0;
+    } else if (Math.abs(ux) < 0.044) {
+      ux = 0;
+      uy = uy >= 0 ? 1 : -1;
+    }
+  } else {
+    const b = getStrokeBounds(s);
+    const isHoriz = b.w >= b.h;
+    ux = isHoriz ? 1 : 0;
+    uy = isHoriz ? 0 : 1;
+  }
+
+  const pxAxis = -uy;
+  const pyAxis = ux;
+
+  // Project all stroke points onto the true spring axis (u) and perpendicular axis (p)
+  let minProj = Infinity;
+  let maxProj = -Infinity;
+  let minPerp = Infinity;
+  let maxPerp = -Infinity;
+  for (const pt of s.points) {
+    const proj = pt.x * ux + pt.y * uy;
+    const perp = pt.x * pxAxis + pt.y * pyAxis;
+    if (proj < minProj) minProj = proj;
+    if (proj > maxProj) maxProj = proj;
+    if (perp < minPerp) minPerp = perp;
+    if (perp > maxPerp) maxPerp = perp;
+  }
+
+  const midPerp = (minPerp + maxPerp) * 0.5;
+  const restLength = Math.max(28, maxProj - minProj);
+  const halfThickness = Math.max(8, Math.min(28, (maxPerp - minPerp) * 0.5));
+
+  const endA = {
+    x: ux * minProj + pxAxis * midPerp,
+    y: uy * minProj + pyAxis * midPerp,
+  };
+  const endB = {
+    x: ux * maxProj + pxAxis * midPerp,
+    y: uy * maxProj + pyAxis * midPerp,
+  };
 
   // Decide which endpoint is wall-anchored vs free bumper tip:
   // 1. Check proximity to a perpendicular wall segment, OR
@@ -149,14 +195,17 @@ export function applyGravitySpringBumpersSubStep(
       const perpY = sp.dirX;
       const perpDist = Math.abs(relX * perpX + relY * perpY);
 
+      const relBoxAngle = Math.atan2(sp.dirY, sp.dirX) - (b.angle || 0);
+      const cosRel = Math.abs(Math.cos(relBoxAngle));
+      const sinRel = Math.abs(Math.sin(relBoxAngle));
       const bodyHalfAlong =
         b.shapeKind === 'ball'
           ? b.radius
-          : Math.abs(sp.dirX) * b.halfW + Math.abs(sp.dirY) * b.halfH;
+          : cosRel * b.halfW + sinRel * b.halfH;
       const bodyHalfPerp =
         b.shapeKind === 'ball'
           ? b.radius
-          : Math.abs(perpX) * b.halfW + Math.abs(perpY) * b.halfH;
+          : sinRel * b.halfW + cosRel * b.halfH;
 
       // Body aligns vertically/laterally with the spring corridor?
       if (perpDist > sp.halfThickness + bodyHalfPerp + 6) continue;
