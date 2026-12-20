@@ -14,7 +14,7 @@ export const ADMIN_EMAIL_LOWER = 'freiderikoskostas@gmail.com';
 export const DEFAULT_PLANS: SubscriptionPlan[] = [
   {
     id: 'free',
-    name: 'FREE',
+    name: 'STARTER',
     description: 'Δωρεάν λογαριασμός εκκίνησης με βασικές δυνατότητες AI & Cloud.',
     badgeColor: '#64748b',
     order: 0,
@@ -155,9 +155,14 @@ export function mergePlansWithDefaults(fetched: SubscriptionPlan[]): Subscriptio
   for (const p of fetched) {
     if (!p || !p.id) continue;
     const builtIn = DEFAULT_PLANS.find((d) => d.id === p.id);
+    const normalizedName =
+      p.id === 'free' && (!p.name || p.name.trim().toUpperCase() === 'FREE')
+        ? 'STARTER'
+        : p.name;
     map.set(p.id, {
       ...builtIn,
       ...p,
+      ...(normalizedName ? { name: normalizedName } : {}),
       isBuiltIn: Boolean(builtIn || p.isBuiltIn),
     });
   }

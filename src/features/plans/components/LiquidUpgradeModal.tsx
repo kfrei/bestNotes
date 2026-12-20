@@ -42,7 +42,8 @@ function getReasonHeadline(ctx: UpgradeModalContext | null): {
   if (!ctx || ctx.reason === 'view_plans') {
     return {
       title: 'Πλάνα & Όρια ExplainBoards',
-      subtitle: 'Δες τις δυνατότητες και τα όρια κάθε πλάνου και επικοινώνησε μαζί μας για αναβάθμιση.',
+      subtitle:
+        'Όλα τα πλάνα είναι εντελώς δωρεάν και αφορούν μόνο τα όρια χρήσης της εφαρμογής. Επικοινώνησε μαζί μας για δωρεάν αναβάθμιση.',
     };
   }
   switch (ctx.reason) {
@@ -72,7 +73,7 @@ function getReasonHeadline(ctx: UpgradeModalContext | null): {
       return {
         title: 'Ο συγχρονισμός Google Drive είναι διαθέσιμος σε PLUS & ULTRA',
         subtitle:
-          'Η σύνδεση και ο αυτόματος συγχρονισμός σημειώσεων PDF με το Google Drive διατίθεται στα πλάνα PLUS και ULTRA (δεν περιλαμβάνεται σε Επισκέπτη ή FREE).',
+          'Η σύνδεση και ο αυτόματος συγχρονισμός σημειώσεων PDF με το Google Drive διατίθεται στα πλάνα PLUS και ULTRA (δεν περιλαμβάνεται σε Επισκέπτη ή STARTER).',
       };
     case 'live_broadcast':
       return {
@@ -219,6 +220,16 @@ export const LiquidUpgradeModal: React.FC<LiquidUpgradeModalProps> = ({
           </button>
         </div>
 
+        {/* Explicit Free-App & Usage-Limits Notice */}
+        <div className="px-4 py-3 rounded-2xl bg-emerald-50/90 border border-emerald-200/90 flex items-start gap-2.5 text-xs text-emerald-950 shadow-2xs">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+          <p className="leading-relaxed">
+            <strong className="font-extrabold">Όλα τα πλάνα (STARTER, PLUS &amp; ULTRA) είναι εντελώς δωρεάν</strong>{' '}
+            και αφορούν αποκλειστικά τα <strong>όρια χρήσης</strong> της εφαρμογής (αρχεία, σελίδες, χώρος &amp; κλήσεις AI).
+            Η εφαρμογή βρίσκεται <strong>υπό συνεχή ανάπτυξη</strong> και διατίθεται <strong>δωρεάν</strong>.
+          </p>
+        </div>
+
         {/* Live AI Usage Pill for signed-in non-unlimited users */}
         {isAuthenticated && currentPlan && !currentPlan.isUnlimited && aiUsage && (
           <div className="flex flex-wrap items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-[#eef3f8]/90 border border-[#1b2a4a]/15 text-xs">
@@ -243,7 +254,7 @@ export const LiquidUpgradeModal: React.FC<LiquidUpgradeModalProps> = ({
                 Επισκέπτης: {GUEST_LIMITS.maxFiles} προσωρινό αρχείο • έως {GUEST_LIMITS.maxPagesPerNativeFile} σελίδες • 0 AI • χωρίς αποθήκευση
               </p>
               <p className="text-slate-600">
-                Κάνε δωρεάν εγγραφή για να ξεκινήσεις αμέσως στο πλάνο <strong>FREE</strong> με Cloud αποθήκευση και AI κλήσεις!
+                Κάνε δωρεάν εγγραφή για να ξεκινήσεις αμέσως στο πλάνο <strong>STARTER</strong> με Cloud αποθήκευση και AI κλήσεις!
               </p>
             </div>
             {onSignInGoogle && (
