@@ -686,12 +686,17 @@ export function runCanvasTouchAndWheelEffect(ctx: runCanvasTouchAndWheelEffectCt
 
     const onWheel = (e: WheelEvent) => {
       const targetEl = e.target as HTMLElement | null;
-      if (
-        targetEl &&
-        (targetEl.closest('[data-popover-panel]') ||
-          targetEl.closest('[data-ui-panel="true"]') ||
-          targetEl.closest('[data-flow-page-scroll="true"]'))
-      ) {
+      if (targetEl && (targetEl.closest('[data-popover-panel]') || targetEl.closest('[data-ui-panel="true"]'))) {
+        return;
+      }
+      if (targetEl?.closest('[data-flow-page-scroll="true"]')) {
+        if (e.ctrlKey || e.metaKey) {
+          e.preventDefault();
+          const factor = Math.exp(-e.deltaY * 0.0035);
+          const nextZoom = Math.min(2.0, Math.max(0.5, zoomRef.current * factor));
+          zoomRef.current = nextZoom;
+          setZoom(nextZoom);
+        }
         return;
       }
       e.preventDefault();

@@ -356,6 +356,7 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
             notebook={activeNotebook}
             locale={getActiveCanvasLocale() === 'el' ? 'el' : 'en'}
             isStudentMode={Boolean(isLivePdfMode || flowStudentPreview)}
+            zoom={zoom}
             onUpdateNotebook={(updater, recordUndo) => {
               if (ctx.suppressNextUndoRecordRef && recordUndo) {
                 ctx.suppressNextUndoRecordRef.current = false;

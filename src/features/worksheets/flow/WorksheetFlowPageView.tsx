@@ -51,6 +51,8 @@ export interface WorksheetFlowPageViewProps {
   notebook: Notebook;
   locale: 'el' | 'en';
   isStudentMode: boolean;
+  /** Editor zoom level (0.5..2.0) synced with top toolbar & trackpad pinch-to-zoom */
+  zoom?: number;
   onUpdateNotebook: (updater: (nb: Notebook) => Notebook, recordUndo: boolean) => void;
   onShowToast?: (msg: string) => void;
 }
@@ -137,9 +139,11 @@ export const WorksheetFlowPageView: React.FC<WorksheetFlowPageViewProps> = ({
   notebook,
   locale,
   isStudentMode,
+  zoom = 1,
   onUpdateNotebook,
   onShowToast,
 }) => {
+  const flowZoom = Math.min(2.0, Math.max(0.5, Number.isFinite(zoom) ? zoom : 1));
   const isEl = locale === 'el';
   const zoomRef = useRef<number>(1);
   const [picker, setPicker] = useState<FlowPickerState | null>(null);
@@ -489,7 +493,10 @@ export const WorksheetFlowPageView: React.FC<WorksheetFlowPageViewProps> = ({
       className="w-full h-full flex-1 min-h-0 pb-28 pt-3 px-3 sm:px-6 overflow-y-auto overscroll-contain touch-pan-y"
     >
       <div
-        style={{ backgroundColor: currentFlowBg }}
+        style={{
+          backgroundColor: currentFlowBg,
+          ...(Math.abs(flowZoom - 1) > 0.005 ? { zoom: flowZoom } : {}),
+        }}
         className="max-w-[960px] mx-auto rounded-2xl border border-[#dfd8cb] shadow-[0_12px_36px_-14px_rgba(27,42,74,0.12)] p-4 sm:p-7 space-y-2 transition-colors"
       >
         {/* Continuous Page Title Header */}
