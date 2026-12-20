@@ -22,7 +22,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type { AiWorksheetGenerateRequest } from './aiWorksheetGenerator';
-import { AiWorksheetGenerateForm } from './AiWorksheetGenerateForm';
+import { AiWorksheetGenerateForm, type ScenarioTemplateApplyParams } from './AiWorksheetGenerateForm';
 import {
   clearWorksheetBgJob,
   getWorksheetBgState,
@@ -51,6 +51,7 @@ export interface WorksheetImportPreviewModalProps {
     docTitle: string,
     options: WorksheetImportOptions
   ) => boolean | void;
+  onApplyTemplate?: (params: ScenarioTemplateApplyParams) => void;
   showToast?: (msg: string) => void;
 }
 
@@ -117,6 +118,7 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
   mode = 'import',
   onClose,
   onConfirmImport,
+  onApplyTemplate,
   showToast,
 }) => {
   const isEl = locale === 'el';
@@ -315,11 +317,11 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
                 <h2 className="text-sm sm:text-base font-extrabold text-[#1b2a4a] truncate">
                   {isGenerateMode
                     ? isEl
-                      ? 'Δημιουργία Φύλλου Εργασίας με AI'
-                      : 'Generate Worksheet with AI'
+                      ? 'Δημιουργία Σεναρίου (Template ή AI)'
+                      : 'Create Scenario (Template or AI)'
                     : isEl
-                    ? 'Ζωντάνεμα Φύλλου Εργασίας (Word / PDF)'
-                    : 'Convert Word / PDF to Live Worksheet'}
+                    ? 'Ζωντάνεμα Σεναρίου (Word / PDF)'
+                    : 'Convert Word / PDF to Live Scenario'}
                 </h2>
                 {!isGenerateMode && (
                 <div className="inline-flex items-center p-0.5 rounded-lg bg-[#e6e1d7]/90 border border-[#d5cbb8] shrink-0">
@@ -359,10 +361,10 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
                   ? `${isGenerateMode ? '' : `${rawDoc.fileName} • ${rawDoc.pageCount} ${isEl ? 'σελ.' : 'pg.'} • `}${stats.included}/${stats.total} ${isEl ? 'στοιχεία' : 'items'} (${stats.interactive} ${isEl ? 'διαδραστικά' : 'interactive'})${isGenerateMode && generatedModel ? ` • ${generatedModel.replace('gemini-', 'Gemini ')}` : ''}`
                   : isGenerateMode
                   ? isEl
-                    ? 'Θέμα ή link βιβλίου → νέο διαδραστικό φύλλο με τα δικά μας εργαλεία (ελέγχεις πριν την εισαγωγή)'
-                    : 'Topic or textbook link → new interactive worksheet with our blocks (review before insert)'
+                    ? 'Θέμα ή link βιβλίου → νέο διαδραστικό σενάριο σε Ενιαία Σελίδα (Template χωρίς AI ή με AI)'
+                    : 'Topic or textbook link → new interactive scenario (Template without AI or with AI)'
                   : isEl
-                  ? 'Εισαγωγή .docx ή ψηφιακού .pdf → αυτόματη μετατροπή στα διάφανα εργαλεία ExplainBoards'
+                  ? 'Εισαγωγή .docx ή ψηφιακού .pdf → αυτόματη μετατροπή σε διαδραστικό σενάριο ExplainBoards'
                   : 'Import .docx or digital .pdf → automatic conversion into ExplainBoards blocks'}
               </p>
             </div>
@@ -398,6 +400,14 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
               locale={locale}
               initial={lastGenerateReqRef.current}
               onGenerate={(req) => void handleGenerate(req)}
+              onApplyTemplate={
+                onApplyTemplate
+                  ? (params) => {
+                      onApplyTemplate(params);
+                      onClose();
+                    }
+                  : undefined
+              }
             />
           )}
 
@@ -891,8 +901,8 @@ export const WorksheetImportPreviewModal: React.FC<WorksheetImportPreviewModalPr
               <Check className="w-3.5 h-3.5" />
               <span>
                 {isEl
-                  ? `Δημιουργία Φύλλου (${stats.included})`
-                  : `Create Worksheet (${stats.included})`}
+                  ? `Δημιουργία Σεναρίου (${stats.included})`
+                  : `Create Scenario (${stats.included})`}
               </span>
             </button>
           </div>

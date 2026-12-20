@@ -58,11 +58,11 @@ export const WorksheetToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = ({
             ? 'bg-[#4a6278] text-white shadow-xs'
             : 'bg-[#f4efe6]/85 hover:bg-[#e9e3d7] text-[#1b2a4a] border border-[#dfd8cb]'
         }`}
-        title={isEl ? 'Ψηφιακό Φύλλο Εργασίας (Εργαλειοθήκη Καθηγητή)' : 'Digital Worksheet Builder'}
-        aria-label={isEl ? 'Φύλλο Εργασίας' : 'Worksheet'}
+        title={isEl ? 'Διδακτικά Σενάρια (Εργαλειοθήκη Καθηγητή)' : 'Interactive Scenarios Builder'}
+        aria-label={isEl ? 'Σενάρια' : 'Scenarios'}
       >
         <ClipboardList className="w-3.5 h-3.5 shrink-0" />
-        <span className="hidden xl:inline">{isEl ? 'Φύλλο' : 'Sheet'}</span>
+        <span className="hidden xl:inline">{isEl ? 'Σενάρια' : 'Scenarios'}</span>
       </button>
 
       {isOpen && (

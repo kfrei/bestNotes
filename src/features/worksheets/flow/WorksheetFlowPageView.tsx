@@ -494,10 +494,10 @@ export const WorksheetFlowPageView: React.FC<WorksheetFlowPageViewProps> = ({
         <div className="pb-3 mb-2 border-b border-[#e8e2d6] flex flex-wrap items-center justify-between gap-2">
           <div>
             <span className="inline-block px-2 py-0.5 rounded-[5px] bg-[#e0eaf6] text-[#1b2a4a] text-[10px] font-bold tracking-wider">
-              {isEl ? 'ΕΝΙΑΙΑ ΣΕΛΙΔΑ ΦΥΛΛΟΥ ΕΡΓΑΣΙΑΣ' : 'CONTINUOUS FLOW WORKSHEET'}
+              {isEl ? 'ΕΝΙΑΙΑ ΣΕΛΙΔΑ ΣΕΝΑΡΙΟΥ' : 'CONTINUOUS FLOW SCENARIO'}
             </span>
             <h1 className="text-lg sm:text-xl font-extrabold text-[#1b2a4a] mt-1">
-              {notebook.title || (isEl ? 'Φύλλο Εργασίας' : 'Worksheet')}
+              {notebook.title || (isEl ? 'Διδακτικό Σενάριο' : 'Scenario')}
             </h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">

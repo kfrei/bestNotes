@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Compass, Link2, Sparkles, User, Users } from 'lucide-react';
+import { Compass, LayoutTemplate, Layers, Link2, Sparkles, User, Users } from 'lucide-react';
 import type { AiWorksheetGenerateRequest } from './aiWorksheetGenerator';
 import {
   PEDAGOGICAL_STRATEGIES,
@@ -9,11 +9,21 @@ import {
   type WorksheetSkillTag,
   type WorksheetWorkMode,
 } from '../pedagogicalStrategies';
+import type { ScenarioTemplateMode } from '../flow/scenarioTemplates';
+
+export interface ScenarioTemplateApplyParams {
+  topic: string;
+  strategy: WorksheetPedagogicalStrategy;
+  mode: ScenarioTemplateMode;
+  workMode: WorksheetWorkMode;
+  targetSkills: WorksheetSkillTag[];
+}
 
 interface AiWorksheetGenerateFormProps {
   locale: 'el' | 'en';
   initial?: Partial<AiWorksheetGenerateRequest> | null;
   onGenerate: (req: AiWorksheetGenerateRequest) => void;
+  onApplyTemplate?: (params: ScenarioTemplateApplyParams) => void;
 }
 
 const Stepper: React.FC<{
@@ -67,6 +77,7 @@ export const AiWorksheetGenerateForm: React.FC<AiWorksheetGenerateFormProps> = (
   locale,
   initial,
   onGenerate,
+  onApplyTemplate,
 }) => {
   const isEl = locale === 'el';
   const [topic, setTopic] = useState(initial?.topic || '');
@@ -287,7 +298,7 @@ export const AiWorksheetGenerateForm: React.FC<AiWorksheetGenerateFormProps> = (
 
       <div className="rounded-xl bg-[#f7f5f0]/80 border border-[#dfd8cb] p-3.5 space-y-2">
         <div className="text-[10px] font-bold tracking-wider text-[#5c768d]">
-          {isEl ? 'ΔΟΜΗ ΦΥΛΛΟΥ' : 'WORKSHEET STRUCTURE'}
+          {isEl ? 'ΔΟΜΗ ΣΕΝΑΡΙΟΥ (ΓΙΑ AI)' : 'SCENARIO STRUCTURE (FOR AI)'}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <Stepper label={isEl ? 'Πολλαπλής' : 'Multiple choice'} value={mcqCount} max={8} onChange={setMcqCount} />
@@ -301,6 +312,58 @@ export const AiWorksheetGenerateForm: React.FC<AiWorksheetGenerateFormProps> = (
           <Toggle label={isEl ? 'Ανοιχτή ερώτηση' : 'Open question'} checked={includeOpenQuestion} onChange={setIncludeOpenQuestion} />
         </div>
       </div>
+
+      {/* Ready-Made Templates (No AI, 0€) + AI Generation Bar */}
+      {onApplyTemplate && (
+        <div className="rounded-xl bg-[#eef3f8]/80 border border-[#c8d6e5] p-3 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="min-w-0">
+            <div className="text-[11px] font-extrabold text-[#1b2a4a]">
+              {isEl
+                ? 'Έτοιμο Template Σεναρίου (Χωρίς AI • Άμεσα σε Ενιαία Σελίδα)'
+                : 'Ready-Made Scenario Template (No AI • Instant Flow Page)'}
+            </div>
+            <div className="text-[10.5px] text-[#4a6278]">
+              {isEl
+                ? `Χρησιμοποιεί τις φάσεις της στρατηγικής «${activeStrategySpec.shortLabelEl}» και ρυθμίζει αυτόματα τον Αλβέρτο.`
+                : `Creates the phases of "${activeStrategySpec.shortLabelEl}" and configures Albert automatically.`}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() =>
+                onApplyTemplate({
+                  topic: topic.trim(),
+                  strategy: pedagogicalStrategy,
+                  mode: 'skeleton',
+                  workMode,
+                  targetSkills,
+                })
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-[#f7f5f0] border border-[#1b2a4a]/35 text-[#1b2a4a] text-[11px] font-extrabold shadow-2xs transition cursor-pointer"
+            >
+              <LayoutTemplate className="w-3.5 h-3.5" />
+              <span>{isEl ? '1. Καθαρός Σκελετός' : '1. Clean Skeleton'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                onApplyTemplate({
+                  topic: topic.trim(),
+                  strategy: pedagogicalStrategy,
+                  mode: 'with-starters',
+                  workMode,
+                  targetSkills,
+                })
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#234978] hover:bg-[#1b2a4a] text-white text-[11px] font-extrabold shadow-xs transition cursor-pointer"
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>{isEl ? '2. Σκελετός + Block Έναρξης' : '2. Skeleton + Starter Blocks'}</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[10.5px] text-[#5c768d] max-w-md leading-snug">
@@ -333,7 +396,7 @@ export const AiWorksheetGenerateForm: React.FC<AiWorksheetGenerateFormProps> = (
           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1b2a4a] hover:bg-[#234978] disabled:opacity-45 text-white text-xs font-bold shadow-xs transition cursor-pointer"
         >
           <Sparkles className="w-3.5 h-3.5" />
-          <span>{isEl ? 'Δημιουργία Φύλλου με AI' : 'Generate Worksheet with AI'}</span>
+          <span>{isEl ? 'Δημιουργία Σεναρίου με AI' : 'Generate Scenario with AI'}</span>
         </button>
       </div>
     </div>

@@ -50,7 +50,8 @@ export type WorksheetPedagogicalStrategy =
   | 'guided_poe'
   | 'deductive_cer'
   | 'procedural_scaffolding'
-  | 'conceptual_change';
+  | 'conceptual_change'
+  | 'classic_worksheet';
 
 export type WorksheetSkillTag =
   | 'conceptual'
@@ -155,6 +156,19 @@ export const PEDAGOGICAL_STRATEGIES: PedagogicalStrategySpec[] = [
     albertDirectiveEn:
       'TEACHING STRATEGY (Conceptual Change): Gently surface the student intuitive misconception and offer a vivid everyday counter-example so they revise their mental model.',
     defaultSkills: ['conceptual', 'transfer'],
+  },
+  {
+    id: 'classic_worksheet',
+    labelEl: 'Φύλλο Εργασίας (Κλασικό)',
+    shortLabelEl: 'Φύλλο Εργασίας',
+    summaryEl: 'Εισαγωγή & Στόχοι → Δραστηριότητες Κατανόησης → Εφαρμογές → Ανακεφαλαίωση',
+    generatorDirective:
+      'INSTRUCTIONAL STRATEGY: Classic Structured Classroom Worksheet. Sequence clearly from brief theory/objectives, to comprehension questions (MCQ, True/False, Fill-in-the-blanks), to applied exercises and a concise wrap-up reflection.',
+    albertDirectiveEl:
+      'ΣΤΡΑΤΗΓΙΚΗ ΜΑΘΗΜΑΤΟΣ (Φύλλο Εργασίας): Βοήθησε τον μαθητή να συνδέσει την ερώτηση με τη θεωρία του μαθήματος, με καθαρά, σύντομα καθοδηγητικά βήματα και ενθάρρυνση.',
+    albertDirectiveEn:
+      'TEACHING STRATEGY (Classic Worksheet): Help the student connect the question back to the lesson concepts using clear, concise guiding steps.',
+    defaultSkills: ['conceptual', 'procedural', 'transfer'],
   },
 ];
 

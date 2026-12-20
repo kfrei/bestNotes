@@ -80,6 +80,10 @@ import {
   buildWorksheetPagesFromDrafts,
   countGeneratedWorksheetBlocks,
 } from '../importer/worksheetNotebookBuilder';
+import type { ScenarioTemplateApplyParams } from '../importer/AiWorksheetGenerateForm';
+import { buildScenarioFromTemplate } from '../flow/scenarioTemplates';
+import { buildInitialFlowRowsFromNotebook } from '../flow/worksheetFlowHelpers';
+import { getPedagogicalStrategySpec } from '../pedagogicalStrategies';
 import type { WorksheetDraftItem, WorksheetImportOptions } from '../importer/types';
 import {
   getWorksheetBgState,
@@ -400,44 +404,28 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
 
       const totalBlocks = countGeneratedWorksheetBlocks(generatedPages);
 
-      // Single-page import into the active empty page: use updateActivePage so 1-click Undo works natively
-      if (isSingleEmptyPage && generatedPages.length === 1 && updateActivePage) {
-        if (suppressNextUndoRecordRef) suppressNextUndoRecordRef.current = false;
-        const gp = generatedPages[0];
-        updateActivePage(
-          (p) => ({
-            ...p,
-            texts: [...(p.texts || []), ...gp.texts],
-            images: [...(p.images || []), ...gp.images],
-            worksheetBlocks: [...(p.worksheetBlocks || []), ...(gp.worksheetBlocks || [])],
-          }),
-          true
-        );
-        showToast?.(
-          isEl
-            ? `📄 Εισήχθησαν ${totalBlocks} διαδραστικά στοιχεία από «${docTitle}»!`
-            : `📄 Imported ${totalBlocks} interactive blocks from "${docTitle}"!`
-        );
-        return true;
-      }
-
-      // Multi-page import: replace empty page 1 or append cleanly after existing pages
-      const targetPageIndex = isSingleEmptyPage ? 0 : curNb.pages.length;
+      // Default AI & imported scenarios to Continuous Flow Page (1-click toggle back to A4 Pages anytime)
       const nextPages = isSingleEmptyPage
         ? generatedPages
         : [...curNb.pages, ...generatedPages];
 
-      const isDefaultTitle = /^(?:νέα\s+σημείωση|φύλλο\s+εργασίας|χωρίς\s+τίτλο|untitled|new\s+note)/i.test(
+      const isDefaultTitle = /^(?:νέα\s+σημείωση|φύλλο\s+εργασίας|σενάριο|χωρίς\s+τίτλο|untitled|new\s+note)/i.test(
         (curNb.title || '').trim()
       );
       const nextTitle = isSingleEmptyPage && isDefaultTitle && docTitle ? docTitle.slice(0, 80) : curNb.title;
       const remoteTs = ctx.remoteUpdatedAtMapRef?.current?.get(curNb.id);
-      const updatedNb: Notebook = {
+      const draftNb: Notebook = {
         ...curNb,
         title: nextTitle,
         updatedAt: getMonotonicIsoTimestamp(curNb.updatedAt, remoteTs),
         pages: nextPages,
       };
+      const updatedNb: Notebook = {
+        ...draftNb,
+        worksheetLayoutMode: curNb.worksheetLayoutMode || 'flow-page',
+        worksheetFlowRows: buildInitialFlowRowsFromNotebook(draftNb),
+      };
+      const targetPageIndex = isSingleEmptyPage ? 0 : curNb.pages.length;
 
       const hasInAll = allNbs.some((n) => n.id === curNb.id);
       const nextList = hasInAll
@@ -478,6 +466,66 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
       );
       return false;
     }
+  };
+
+  const handleApplyScenarioTemplate = (params: ScenarioTemplateApplyParams) => {
+    const allNbs: Notebook[] = ctx.notebooksRef?.current || [];
+    const curNb: Notebook | undefined =
+      ctx.activeNotebookLiveRef?.current ||
+      allNbs.find((n) => n.id === ctx.activeNotebook?.id) ||
+      ctx.activeNotebook;
+    if (!curNb || !ctx.setNotebooks) return;
+
+    const firstPg = curNb.pages?.[0];
+    const layerId = firstPg?.layers?.[0]?.id || 'layer-1';
+    const { blocks, flowRows } = buildScenarioFromTemplate({
+      strategy: params.strategy,
+      mode: params.mode,
+      workMode: params.workMode,
+      targetSkills: params.targetSkills,
+      locale,
+      layerId,
+    });
+
+    const strategySpec = getPedagogicalStrategySpec(params.strategy);
+    const isDefaultTitle = /^(?:νέα\s+σημείωση|φύλλο\s+εργασίας|σενάριο|χωρίς\s+τίτλο|untitled|new\s+note)/i.test(
+      (curNb.title || '').trim()
+    );
+    const nextTitle =
+      params.topic ||
+      (isDefaultTitle && strategySpec ? strategySpec.labelEl : curNb.title);
+
+    const nextPages = curNb.pages.map((p, idx) =>
+      idx === 0
+        ? { ...p, worksheetBlocks: [...(p.worksheetBlocks || []), ...blocks] }
+        : p
+    );
+    const existingRows = curNb.worksheetFlowRows || [];
+    const updatedNb: Notebook = {
+      ...curNb,
+      title: nextTitle.slice(0, 80),
+      worksheetLayoutMode: 'flow-page',
+      worksheetFlowRows: [...existingRows, ...flowRows],
+      updatedAt: getMonotonicIsoTimestamp(curNb.updatedAt),
+      pages: nextPages,
+    };
+
+    const nextList = allNbs.some((n) => n.id === curNb.id)
+      ? allNbs.map((n) => (n.id === curNb.id ? updatedNb : n))
+      : [...allNbs, updatedNb];
+    if (ctx.notebooksRef) ctx.notebooksRef.current = nextList;
+    if (ctx.activeNotebookLiveRef) ctx.activeNotebookLiveRef.current = updatedNb;
+    markNotebookMetaDirty(curNb.id);
+    if (ctx.userEditedInSessionRef?.current) {
+      ctx.userEditedInSessionRef.current.add(curNb.id);
+      saveUserEditedSessionIds(ctx.userEditedInSessionRef.current);
+    }
+    ctx.setNotebooks(nextList);
+    showToast?.(
+      isEl
+        ? `✨ Εφαρμόστηκε το template «${strategySpec?.shortLabelEl || 'Σενάριο'}» σε Ενιαία Σελίδα!`
+        : `✨ Applied "${strategySpec?.shortLabelEl || 'Scenario'}" template in Flow Page!`
+    );
   };
 
   const handleInsertBlock = (kind: WorksheetBlockKind) => {
@@ -596,7 +644,7 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
           <GripVertical className="w-3.5 h-3.5 text-[#5c768d]/70 shrink-0" />
           <ClipboardList className="w-3.5 h-3.5 text-[#4a6278] shrink-0" />
           <span className="text-[11.5px] font-bold whitespace-nowrap">
-            {isEl ? 'Φύλλο Εργασίας' : 'Worksheet'}
+            {isEl ? 'Σενάρια' : 'Scenarios'}
           </span>
           <span className="px-1 py-0.5 rounded-[5px] text-[8.5px] font-bold bg-[#4a6278]/12 text-[#4a6278] border border-[#4a6278]/25 shrink-0">
             BETA
@@ -706,7 +754,7 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-1">
             <span className="text-[11.5px] font-extrabold leading-tight text-[#1b2a4a] truncate">
-              {isEl ? 'Δημιουργία με AI' : 'Create with AI'}
+              {isEl ? 'Νέο Σενάριο (Template / AI)' : 'New Scenario (Template / AI)'}
             </span>
             {bgWsStatus.generate === 'done' && (
               <span className="px-1 py-[1px] rounded-[5px] text-[9px] font-bold bg-emerald-600 text-white shrink-0">
@@ -738,7 +786,7 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
         return (
         <div className="rounded-xl bg-[#f7f5f0]/85 border border-[#dfd8cb] p-2 space-y-1.5">
           <div className="text-[10px] font-bold tracking-wider text-[#5c768d]">
-            {isEl ? 'ΜΟΡΦΗ ΦΥΛΛΟΥ ΕΡΓΑΣΙΑΣ' : 'WORKSHEET LAYOUT'}
+            {isEl ? 'ΜΟΡΦΗ ΣΕΝΑΡΙΟΥ' : 'SCENARIO LAYOUT'}
           </div>
           <div className="grid grid-cols-2 gap-1 bg-[#ece7dc] p-0.5 rounded-lg border border-[#dfd8cb]">
             <button
@@ -1152,6 +1200,7 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
             mode={importModalMode}
             onClose={() => setShowImportModal(false)}
             onConfirmImport={handleConfirmWorksheetDocImport}
+            onApplyTemplate={handleApplyScenarioTemplate}
             showToast={showToast}
           />
         </React.Suspense>
