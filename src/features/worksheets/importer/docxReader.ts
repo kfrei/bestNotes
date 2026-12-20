@@ -94,7 +94,9 @@ function measureImageDimensions(dataUrl: string): Promise<{ width: number; heigh
 /**
  * Pure client-side `.docx` (Word OpenXML) reader using `JSZip` + browser `DOMParser`.
  * Zero AI, zero external server — extracts headings, paragraphs, list nesting, tables,
- * OMML equations, hyperlinks (`word/_rels/document.xml.rels`), and embedded images (`word/media/*`).
+ * Word Text Boxes (`w:txbxContent` inside `mc:AlternateContent`/`w:drawing`/`w:pict`),
+ * 1-column / 1x1 layout-box tables, OMML equations, hyperlinks (`word/_rels/document.xml.rels`),
+ * Wingdings/Symbol checkboxes, and embedded images (`word/media/*`).
  */
 export async function readDocxWorksheetDocument(file: File): Promise<RawWorksheetDocument> {
   const JSZip = (await import('jszip')).default;
@@ -166,8 +168,43 @@ export async function readDocxWorksheetDocument(file: File): Promise<RawWorkshee
   const warnings: string[] = [];
   let pageIndex = 0;
   let seq = 0;
+  const emittedImageRidsInScope = new Set<string>();
 
-  const extractParagraphData = async (pEl: Element) => {
+  /** Collects embedded image rIds & nested `txbxContent` elements from a drawing/pict/AlternateContent subtree without duplicating Choice+Fallback */
+  const collectDrawingArtifacts = (
+    rootEl: Element,
+    imageRidsOut: string[],
+    txbxContentsOut: Element[]
+  ) => {
+    const walk = (el: Element) => {
+      const ln = el.localName;
+      if (ln === 'AlternateContent') {
+        const choice = Array.from(el.children).find((c) => c.localName === 'Choice');
+        const fallback = Array.from(el.children).find((c) => c.localName === 'Fallback');
+        if (choice) walk(choice);
+        else if (fallback) walk(fallback);
+        return;
+      }
+      if (ln === 'txbxContent') {
+        txbxContentsOut.push(el);
+        // Do not descend here: `processBlockContainer` will walk `txbxContent` in full order!
+        return;
+      }
+      if (ln === 'blip') {
+        const emb = el.getAttribute('r:embed') || el.getAttribute('embed');
+        if (emb) imageRidsOut.push(emb);
+      } else if (ln === 'imagedata') {
+        const rid = el.getAttribute('r:id') || el.getAttribute('id');
+        if (rid) imageRidsOut.push(rid);
+      }
+      for (let i = 0; i < el.children.length; i++) {
+        walk(el.children[i]);
+      }
+    };
+    walk(rootEl);
+  };
+
+  const extractParagraphData = (pEl: Element) => {
     let textParts = '';
     let boldChars = 0;
     let totalChars = 0;
@@ -175,6 +212,7 @@ export async function readDocxWorksheetDocument(file: File): Promise<RawWorkshee
     let listLevel: number | undefined;
     const urls: string[] = [];
     const embeddedImageRids: string[] = [];
+    const nestedTextBoxes: Element[] = [];
     let hasPageBreak = false;
 
     const pPr = Array.from(pEl.children).find((c) => c.localName === 'pPr');
@@ -202,6 +240,14 @@ export async function readDocxWorksheetDocument(file: File): Promise<RawWorkshee
       for (let i = 0; i < el.children.length; i++) {
         const ch = el.children[i];
         const ln = ch.localName;
+
+        if (ln === 'AlternateContent') {
+          const choice = Array.from(ch.children).find((c) => c.localName === 'Choice');
+          const fallback = Array.from(ch.children).find((c) => c.localName === 'Fallback');
+          if (choice) walkInline(choice);
+          else if (fallback) walkInline(fallback);
+          continue;
+        }
 
         if (ln === 'hyperlink') {
           const rId = ch.getAttribute('r:id') || ch.getAttribute('id') || '';
@@ -239,6 +285,21 @@ export async function readDocxWorksheetDocument(file: File): Promise<RawWorkshee
               const trimmedLen = t.trim().length;
               totalChars += trimmedLen;
               if (runBold) boldChars += trimmedLen;
+            } else if (rln === 'sym') {
+              // Preserve Word checkbox symbols (Wingdings 00A8 / 006F / 0071 / F06F / F0A8)
+              const font = (rc.getAttribute('w:font') || rc.getAttribute('font') || '').toLowerCase();
+              const charCode = (rc.getAttribute('w:char') || rc.getAttribute('char') || '').toUpperCase();
+              if (
+                font.includes('wingding') ||
+                charCode === 'F0A8' ||
+                charCode === 'F06F' ||
+                charCode === 'F071' ||
+                charCode === '2610' ||
+                charCode === '25A1'
+              ) {
+                textParts += ' ☐ ';
+                totalChars += 1;
+              }
             } else if (rln === 'tab') {
               textParts += ' ';
             } else if (rln === 'br') {
@@ -247,19 +308,15 @@ export async function readDocxWorksheetDocument(file: File): Promise<RawWorkshee
               else textParts += '\n';
             } else if (rln === 'lastRenderedPageBreak') {
               hasPageBreak = true;
-            } else if (rln === 'drawing' || rln === 'pict') {
-              const blips = rc.getElementsByTagNameNS('*', 'blip');
-              for (let k = 0; k < blips.length; k++) {
-                const emb = blips[k].getAttribute('r:embed') || blips[k].getAttribute('embed');
-                if (emb) embeddedImageRids.push(emb);
-              }
-              const imgDatas = rc.getElementsByTagNameNS('*', 'imagedata');
-              for (let k = 0; k < imgDatas.length; k++) {
-                const rid = imgDatas[k].getAttribute('r:id') || imgDatas[k].getAttribute('id');
-                if (rid) embeddedImageRids.push(rid);
-              }
+            } else if (rln === 'drawing' || rln === 'pict' || rln === 'AlternateContent') {
+              collectDrawingArtifacts(rc, embeddedImageRids, nestedTextBoxes);
             }
           }
+          continue;
+        }
+
+        if (ln === 'drawing' || ln === 'pict') {
+          collectDrawingArtifacts(ch, embeddedImageRids, nestedTextBoxes);
           continue;
         }
 
@@ -281,92 +338,169 @@ export async function readDocxWorksheetDocument(file: File): Promise<RawWorkshee
       listLevel,
       urls: allUrls,
       embeddedImageRids,
+      nestedTextBoxes,
       hasPageBreak,
     };
   };
 
-  for (let i = 0; i < body.children.length; i++) {
-    const child = body.children[i];
-    const ln = child.localName;
-
-    if (ln === 'p') {
-      const info = await extractParagraphData(child);
-      if (info.hasPageBreak && nodes.length > 0) {
-        pageIndex += 1;
-      }
-
-      if (info.text || info.urls.length > 0) {
-        const kind =
-          info.headingLevel > 0
-            ? 'heading'
-            : info.listLevel !== undefined
-            ? 'list-item'
-            : 'paragraph';
+  const emitImages = async (rIds: string[]) => {
+    for (const rId of rIds) {
+      const dedupKey = `${pageIndex}:${rId}`;
+      if (emittedImageRidsInScope.has(dedupKey)) continue;
+      const img = await loadEmbeddedImage(rId);
+      if (img && img.width >= 50 && img.height >= 40) {
+        emittedImageRidsInScope.add(dedupKey);
         nodes.push({
-          id: makeNodeId('docx-p', seq++),
-          kind,
+          id: makeNodeId('docx-img', seq++),
+          kind: 'image',
           pageIndex,
-          text: info.text || info.urls[0] || '',
-          isBold: info.isBold,
-          headingLevel: info.headingLevel || undefined,
-          listLevel: info.listLevel,
-          urls: info.urls.length > 0 ? info.urls : undefined,
-        });
-      }
-
-      for (const rId of info.embeddedImageRids) {
-        const img = await loadEmbeddedImage(rId);
-        if (img && img.width >= 60 && img.height >= 45) {
-          nodes.push({
-            id: makeNodeId('docx-img', seq++),
-            kind: 'image',
-            pageIndex,
-            text: '',
-            imageDataUrl: img.dataUrl,
-            imageWidth: img.width,
-            imageHeight: img.height,
-          });
-        }
-      }
-    } else if (ln === 'tbl') {
-      const rows: string[][] = [];
-      const trEls = Array.from(child.children).filter((c) => c.localName === 'tr');
-      for (const tr of trEls) {
-        const rowCells: string[] = [];
-        const tcEls = Array.from(tr.children).filter((c) => c.localName === 'tc');
-        for (const tc of tcEls) {
-          const cellParagraphs = Array.from(tc.children).filter((c) => c.localName === 'p');
-          const cellParts: string[] = [];
-          for (const cp of cellParagraphs) {
-            const pInfo = await extractParagraphData(cp);
-            if (pInfo.text) cellParts.push(pInfo.text);
-          }
-          rowCells.push(cleanText(cellParts.join(' ')));
-        }
-        if (rowCells.some((c) => c.length > 0) || rowCells.length >= 2) {
-          rows.push(rowCells);
-        }
-      }
-      if (rows.length >= 2) {
-        nodes.push({
-          id: makeNodeId('docx-tbl', seq++),
-          kind: 'table',
-          pageIndex,
-          text: rows[0].join(' | '),
-          tableRows: rows,
+          text: '',
+          imageDataUrl: img.dataUrl,
+          imageWidth: img.width,
+          imageHeight: img.height,
         });
       }
     }
-  }
+  };
 
-  const baseTitle = file.name.replace(/\.docx$/i, '').trim() || 'Φύλλο Εργασίας';
-  const firstHeading = nodes.find((n) => n.kind === 'heading' || (n.isBold && n.text.length <= 90));
+  /**
+   * Decides whether a `<w:tbl>` is a visual layout/border container (e.g. 1x1 page frame,
+   * 1-column worksheet box, or 1-row text+figure layout) that should be unwrapped into
+   * normal paragraphs/questions/images rather than treated as a numeric data table.
+   */
+  const isLayoutWrapperTable = (tblEl: Element): boolean => {
+    const trEls = Array.from(tblEl.children).filter((c) => c.localName === 'tr');
+    if (trEls.length === 0) return true;
+    const maxCols = Math.max(
+      ...trEls.map((tr) => Array.from(tr.children).filter((c) => c.localName === 'tc').length)
+    );
+    // 1-row OR 1-column tables are ALWAYS visual boxes/frames, never numeric data tables!
+    if (trEls.length <= 1 || maxCols <= 1) return true;
+    // If any cell contains a nested table, text box, or 4+ paragraphs, it is a worksheet layout grid
+    for (const tr of trEls) {
+      const tcEls = Array.from(tr.children).filter((c) => c.localName === 'tc');
+      for (const tc of tcEls) {
+        const directPs = Array.from(tc.children).filter((c) => c.localName === 'p');
+        const directTbls = Array.from(tc.children).filter((c) => c.localName === 'tbl');
+        if (directTbls.length > 0 || directPs.length >= 4) return true;
+        if (tc.getElementsByTagNameNS('*', 'txbxContent').length > 0) return true;
+      }
+    }
+    return false;
+  };
+
+  /** Recursively walks `w:body`, `w:txbxContent`, `w:tc` (layout tables), and `w:sdtContent` */
+  const processBlockContainer = async (containerEl: Element, depth = 0): Promise<void> => {
+    if (depth > 8) return;
+
+    for (let i = 0; i < containerEl.children.length; i++) {
+      const child = containerEl.children[i];
+      const ln = child.localName;
+
+      if (ln === 'p') {
+        const info = extractParagraphData(child);
+        if (info.hasPageBreak && nodes.length > 0 && depth === 0) {
+          pageIndex += 1;
+        }
+
+        // Skip pure dotted fill lines (e.g. "...........................") that waste prompt budget
+        const isDottedFillOnly =
+          info.text.length > 0 && /^[.\u2026_\-\s·•]+$/.test(info.text);
+
+        if ((info.text && !isDottedFillOnly) || info.urls.length > 0) {
+          const kind =
+            info.headingLevel > 0
+              ? 'heading'
+              : info.listLevel !== undefined
+              ? 'list-item'
+              : 'paragraph';
+          nodes.push({
+            id: makeNodeId('docx-p', seq++),
+            kind,
+            pageIndex,
+            text: info.text || info.urls[0] || '',
+            isBold: info.isBold,
+            headingLevel: info.headingLevel || undefined,
+            listLevel: info.listLevel,
+            urls: info.urls.length > 0 ? info.urls : undefined,
+          });
+        }
+
+        if (info.embeddedImageRids.length > 0) {
+          await emitImages(info.embeddedImageRids);
+        }
+
+        // Recursively extract ALL content inside Word Text Boxes (`w:txbxContent`)!
+        for (const txbx of info.nestedTextBoxes) {
+          await processBlockContainer(txbx, depth + 1);
+        }
+      } else if (ln === 'tbl') {
+        if (isLayoutWrapperTable(child)) {
+          const trEls = Array.from(child.children).filter((c) => c.localName === 'tr');
+          for (const tr of trEls) {
+            const tcEls = Array.from(tr.children).filter((c) => c.localName === 'tc');
+            for (const tc of tcEls) {
+              await processBlockContainer(tc, depth + 1);
+            }
+          }
+        } else {
+          const rows: string[][] = [];
+          const tableImageRids: string[] = [];
+          const trEls = Array.from(child.children).filter((c) => c.localName === 'tr');
+          for (const tr of trEls) {
+            const rowCells: string[] = [];
+            const tcEls = Array.from(tr.children).filter((c) => c.localName === 'tc');
+            for (const tc of tcEls) {
+              const cellParagraphs = Array.from(tc.children).filter((c) => c.localName === 'p');
+              const cellParts: string[] = [];
+              for (const cp of cellParagraphs) {
+                const pInfo = extractParagraphData(cp);
+                if (pInfo.text) cellParts.push(pInfo.text);
+                if (pInfo.embeddedImageRids.length > 0) {
+                  tableImageRids.push(...pInfo.embeddedImageRids);
+                }
+              }
+              rowCells.push(cleanText(cellParts.join(' ')));
+            }
+            if (rowCells.some((c) => c.length > 0) || rowCells.length >= 2) {
+              rows.push(rowCells);
+            }
+          }
+          if (rows.length >= 2) {
+            nodes.push({
+              id: makeNodeId('docx-tbl', seq++),
+              kind: 'table',
+              pageIndex,
+              text: rows[0].join(' | '),
+              tableRows: rows,
+            });
+          }
+          if (tableImageRids.length > 0) {
+            await emitImages(tableImageRids);
+          }
+        }
+      } else if (ln === 'sdt') {
+        const content = Array.from(child.children).find((c) => c.localName === 'sdtContent');
+        if (content) await processBlockContainer(content, depth + 1);
+      } else if (ln === 'sdtContent') {
+        await processBlockContainer(child, depth + 1);
+      }
+    }
+  };
+
+  await processBlockContainer(body, 0);
+
+  const firstHeading = nodes.find((n) => n.kind === 'heading' || n.isBold);
+  const title =
+    firstHeading?.text?.slice(0, 90) ||
+    file.name.replace(/\.docx$/i, '').trim() ||
+    'Φύλλο Εργασίας';
 
   return {
     fileName: file.name,
     sourceType: 'docx',
-    title: firstHeading?.text && firstHeading.text.length <= 85 ? firstHeading.text : baseTitle,
-    pageCount: pageIndex + 1,
+    title,
+    pageCount: Math.max(1, pageIndex + 1),
     warnings,
     nodes,
   };
