@@ -716,7 +716,7 @@ PASS 2 — Emit items in natural reading order, nothing skipped.
 
 STRICT RULES:
 1. Preserve the exact pedagogical language (${locale === 'el' ? 'Greek' : 'English'}); keep numbers, units and symbols exact (Δl, ΔL, F, k, I, V, R, Ω, mA, N/m, kg).
-2. NEVER omit numbered experimental steps, simulation setup instructions, theory definitions/formulas or ANY student question. Group consecutive procedure steps of the same part into one multi-line "text" block placed right before its table/simulation.
+2. NEVER omit ANY problem narrative, introductory story/scenario (e.g. "Ο Βασίλης χάρισε...", "Ο Βασίλης και ο Κώστας είναι 2 αδέρφια..."), numbered experimental steps, simulation setup instructions, theory definitions/formulas, or ANY student question. Every introductory story/scenario paragraph MUST be emitted verbatim as a "text" item placed RIGHT BEFORE the first question that refers to it (never jump straight to a question like "Ποιο από τα δύο..." or "Σε ποια επιφάνεια..." without first emitting the story that introduces the two objects!). Group consecutive procedure steps of the same part into one multi-line "text" block placed right before its table/simulation.
 3. EXCLUDE ONLY paper-admin lines ("Ονοματεπώνυμο", "Ημερομηνία", "Τμήμα", running headers/footers like "... | σελ. 2", decorative cover pages).
 4. Every PhET / YouTube / GeoGebra link → ONE "embed" item with the exact full URL (no duplicates).
 5. Questions → best interactive block:
@@ -733,7 +733,11 @@ STRICT RULES:
    - When a DETECTED TABLE GRID is listed for that page, the table MUST have exactly that many columns and exactly that many rows in "tableRows" (header excluded). Blank printed rows become rows of "" (or the computed answer key). A separate empty box next to a table (e.g. "Σχέδιο του κυκλώματος") is NOT a column — it is an "open-response".
    - Always set "pageNumber" (1-based PDF page) on EVERY item.
 7. GRAPHS: every empty millimeter grid / axis system → "graph" item. Use the axis titles printed on the grid as graphXLabel/graphYLabel and the largest printed axis numbers as graphXMax/graphYMax (e.g. Ένταση ρεύματος I (mA) up to 140, Τάση V (Volt) up to 14). If it plots a preceding table, set "linkToPreviousTable": true and graphXColIdx/graphYColIdx to the 0-based table columns matching the HORIZONTAL and VERTICAL axis quantities. Never emit the grid itself as an "image".
-8. FIGURES ("image"): Look at every FIGURE CANDIDATE. Emit an "image" item ONLY for real content figures (circuit diagrams, apparatus, photos, graphs with drawn lines/curves like the i–V lines (1),(2)), using only "figureIndex". Skip candidates that are empty grids, empty answer boxes, tables, logos or decorations. Place each figure right before the step/question that refers to it${sourceType === 'pdf' ? ', always on the SAME PDF page' : ''}.
+8. FIGURES ("image"): Look at every FIGURE CANDIDATE.${
+  sourceType === 'docx'
+    ? ` For Word (.docx) worksheets, EVERY embedded [FIGURE n] (including problem illustrations, clipart such as glasses, cups, toy cars, apparatus, photos, diagrams) is real pedagogical content — MUST emit an "image" item using its "figureIndex", placed right after the introductory "text" (or right before the question) that belongs to it. Do NOT skip problem illustrations as decorations!`
+    : ` Emit an "image" item ONLY for real content figures (circuit diagrams, apparatus, photos, illustrations, graphs with drawn lines/curves like the i–V lines (1),(2)), using only "figureIndex". Skip candidates that are empty grids, empty answer boxes, tables, logos or page-border decorations. Place each figure right after the introductory "text" or right before the step/question that refers to it, always on the SAME PDF page.`
+}
 9. Emit "section-header" items for the real headings (title, Θεωρητικές επισημάνσεις, Πειραματική διαδικασία, Εργασίες για το σπίτι, Ερωτήσεις, Άσκηση …).
 10. Return ONLY raw JSON — no markdown fences, no commentary.${linksHint}${figuresHint}`;
 }
@@ -1233,21 +1237,36 @@ export async function convertWorksheetWithGeminiAi(
     if (p && d.kind !== 'image') d.pageIndex = p - 1;
   }
 
-  // Word pictures are always real content: keep any the model forgot (appended, editable in preview)
+  // Word pictures are always real content: keep any the model forgot, inserted right into their source page!
   if (isDocx) {
     figures.forEach((f, fIdx) => {
       if (usedFigureIndices.has(fIdx)) return;
-      drafts.push({
+      const targetPageIdx = Math.max(0, f.pageNumber - 1);
+      const rescuedItem: WorksheetDraftItem = {
         id: makeAiDraftId('img', fIdx),
         kind: 'image',
-        pageIndex: f.pageNumber - 1,
+        pageIndex: targetPageIdx,
         included: true,
         title: 'Εικόνα από Word',
         bodyText: '',
         imageDataUrl: f.dataUrl,
         imageWidth: f.width,
         imageHeight: f.height,
-      });
+      };
+      // Insert right after the first 'text' or 'section-header' on the same page so it pairs cleanly with its scenario
+      const anchorIdx = drafts.findIndex(
+        (d) => d.pageIndex === targetPageIdx && (d.kind === 'text' || d.kind === 'section-header')
+      );
+      if (anchorIdx >= 0) {
+        drafts.splice(anchorIdx + 1, 0, rescuedItem);
+      } else {
+        const firstOnPage = drafts.findIndex((d) => d.pageIndex === targetPageIdx);
+        if (firstOnPage >= 0) {
+          drafts.splice(firstOnPage, 0, rescuedItem);
+        } else {
+          drafts.push(rescuedItem);
+        }
+      }
     });
   }
 
