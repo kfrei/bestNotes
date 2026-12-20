@@ -479,7 +479,13 @@ export const WorksheetFlowPageView: React.FC<WorksheetFlowPageViewProps> = ({
   };
 
   return (
-    <div className="w-full min-h-full pb-28 pt-3 px-3 sm:px-6 overflow-y-auto">
+    <div
+      onScroll={() => {
+        // Keep the side WorksheetStudentNavOverlay active-step highlight synced while scrolling
+        if (typeof window !== 'undefined') window.dispatchEvent(new Event('scroll'));
+      }}
+      className="w-full min-h-full pb-28 pt-3 px-3 sm:px-6 overflow-y-auto"
+    >
       <div
         style={{ backgroundColor: currentFlowBg }}
         className="max-w-[960px] mx-auto rounded-2xl border border-[#dfd8cb] shadow-[0_12px_36px_-14px_rgba(27,42,74,0.12)] p-4 sm:p-7 space-y-2 transition-colors"

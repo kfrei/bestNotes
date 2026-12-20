@@ -346,27 +346,40 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
   }, []);
 
   if (activeNotebook.worksheetLayoutMode === 'flow-page') {
+    const hasAnyWsBlocks = activeNotebook.pages.some(
+      (p) => (p.worksheetBlocks?.length || 0) > 0
+    );
     return (
-      <React.Suspense fallback={null}>
-        <LazyWorksheetFlowPageView
-          notebook={activeNotebook}
-          locale={getActiveCanvasLocale() === 'el' ? 'el' : 'en'}
-          isStudentMode={Boolean(isLivePdfMode || flowStudentPreview)}
-          onUpdateNotebook={(updater, recordUndo) => {
-            if (ctx.suppressNextUndoRecordRef && recordUndo) {
-              ctx.suppressNextUndoRecordRef.current = false;
-            }
-            ctx.setNotebooks?.((prev: Notebook[]) =>
-              prev.map((nb) =>
-                nb.id === activeNotebook.id
-                  ? { ...updater(nb), updatedAt: getMonotonicIsoTimestamp() }
-                  : nb
-              )
-            );
-          }}
-          onShowToast={ctx.showToast}
-        />
-      </React.Suspense>
+      <>
+        <React.Suspense fallback={null}>
+          <LazyWorksheetFlowPageView
+            notebook={activeNotebook}
+            locale={getActiveCanvasLocale() === 'el' ? 'el' : 'en'}
+            isStudentMode={Boolean(isLivePdfMode || flowStudentPreview)}
+            onUpdateNotebook={(updater, recordUndo) => {
+              if (ctx.suppressNextUndoRecordRef && recordUndo) {
+                ctx.suppressNextUndoRecordRef.current = false;
+              }
+              ctx.setNotebooks?.((prev: Notebook[]) =>
+                prev.map((nb) =>
+                  nb.id === activeNotebook.id
+                    ? { ...updater(nb), updatedAt: getMonotonicIsoTimestamp() }
+                    : nb
+                )
+              );
+            }}
+            onShowToast={ctx.showToast}
+          />
+        </React.Suspense>
+        {hasAnyWsBlocks && (
+          <React.Suspense fallback={null}>
+            <LazyWorkspaceWorksheetStudentNav
+              pages={activeNotebook.pages}
+              isLivePdfMode={Boolean(isLivePdfMode)}
+            />
+          </React.Suspense>
+        )}
+      </>
     );
   }
 
