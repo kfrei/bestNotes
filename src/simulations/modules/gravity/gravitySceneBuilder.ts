@@ -283,12 +283,18 @@ export function buildGravitySceneFromStrokes(
         }
         continue;
       }
+      const candW = candidate.halfW * 2;
       const candArea = candidate.halfW * candidate.halfH * 4;
-      const supportsSmallerAbove = bodies.some((other) => {
-        if (other.strokeId === candidate.strokeId || other.pinned) return false;
-        const otherArea = other.halfW * other.halfH * 4;
-        return candArea >= otherArea * 2.0 && candidate.initCy > other.initCy;
-      });
+      const isLargeEnoughForRamp = candW >= 115 || candArea >= 7500;
+      const supportsSmallerAbove =
+        isLargeEnoughForRamp &&
+        bodies.some((other) => {
+          if (other.strokeId === candidate.strokeId || other.pinned) return false;
+          const otherArea = other.halfW * other.halfH * 4;
+          const horizontallyAbove =
+            Math.abs(other.initCx - candidate.initCx) <= candidate.halfW + other.halfW + 18;
+          return candArea >= otherArea * 3.0 && candidate.initCy > other.initCy && horizontallyAbove;
+        });
       if (supportsSmallerAbove) {
         candidate.pinned = true;
         consumedStrokeIds.delete(candidate.strokeId);
