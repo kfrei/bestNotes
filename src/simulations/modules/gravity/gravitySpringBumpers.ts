@@ -5,7 +5,7 @@ import type {
   GravitySegment,
   GravitySpringBumper,
 } from './types';
-import { GRAVITY_PX_PER_M, getStrokeBounds } from './gravityGeometry';
+import { GRAVITY_PX_PER_M } from './gravityGeometry';
 
 const springsByBodiesRef = new WeakMap<GravityBodyState[], GravitySpringBumper[]>();
 
@@ -57,61 +57,81 @@ export function buildSpringBumperFromStroke(
 ): GravitySpringBumper | null {
   if (!s.points || s.points.length < 2) return null;
 
-  const firstPt = s.points[0];
-  const lastPt = s.points[s.points.length - 1];
-  const epDx = lastPt.x - firstPt.x;
-  const epDy = lastPt.y - firstPt.y;
-  const epLen = Math.hypot(epDx, epDy);
+  // Compute true principal (long) axis of the spring via closed-form 2D PCA on all stroke points:
+  // works identically for horizontal, vertical, and arbitrarily rotated inclined springs!
+  let meanX = 0;
+  let meanY = 0;
+  for (const pt of s.points) {
+    meanX += pt.x;
+    meanY += pt.y;
+  }
+  meanX /= s.points.length;
+  meanY /= s.points.length;
 
-  let ux: number;
-  let uy: number;
-  if (epLen >= 24) {
-    // Exact axis from spring endpoints — preserves arbitrary incline angles (ramps, vertical, horizontal)!
-    ux = epDx / epLen;
-    uy = epDy / epLen;
-    // Snap tiny <2.5° hand-jitter to pure horizontal/vertical while leaving genuine inclines untouched
-    if (Math.abs(uy) < 0.044) {
-      ux = ux >= 0 ? 1 : -1;
-      uy = 0;
-    } else if (Math.abs(ux) < 0.044) {
-      ux = 0;
-      uy = uy >= 0 ? 1 : -1;
+  let cxx = 0;
+  let cxy = 0;
+  let cyy = 0;
+  for (const pt of s.points) {
+    const dx = pt.x - meanX;
+    const dy = pt.y - meanY;
+    cxx += dx * dx;
+    cxy += dx * dy;
+    cyy += dy * dy;
+  }
+
+  let theta = 0.5 * Math.atan2(2 * cxy, cxx - cyy);
+  let ux = Math.cos(theta);
+  let uy = Math.sin(theta);
+
+  // Snap tiny <2.5° hand-jitter to pure horizontal/vertical while leaving genuine inclines untouched
+  if (Math.abs(uy) < 0.044) {
+    ux = 1;
+    uy = 0;
+  } else if (Math.abs(ux) < 0.044) {
+    ux = 0;
+    uy = 1;
+  }
+
+  const measureExtents = (axX: number, axY: number) => {
+    const pX = -axY;
+    const pY = axX;
+    let minP = Infinity;
+    let maxP = -Infinity;
+    let minPerp = Infinity;
+    let maxPerp = -Infinity;
+    for (const pt of s.points) {
+      const proj = pt.x * axX + pt.y * axY;
+      const perp = pt.x * pX + pt.y * pY;
+      if (proj < minP) minP = proj;
+      if (proj > maxP) maxP = proj;
+      if (perp < minPerp) minPerp = perp;
+      if (perp > maxPerp) maxPerp = perp;
     }
-  } else {
-    const b = getStrokeBounds(s);
-    const isHoriz = b.w >= b.h;
-    ux = isHoriz ? 1 : 0;
-    uy = isHoriz ? 0 : 1;
+    return { minP, maxP, minPerp, maxPerp, spanP: maxP - minP, spanPerp: maxPerp - minPerp };
+  };
+
+  let ext = measureExtents(ux, uy);
+  // Guarantee the chosen axis is strictly the LONG axis (never perpendicular!)
+  if (ext.spanPerp > ext.spanP) {
+    const prevUx = ux;
+    ux = -uy;
+    uy = prevUx;
+    ext = measureExtents(ux, uy);
   }
 
   const pxAxis = -uy;
   const pyAxis = ux;
-
-  // Project all stroke points onto the true spring axis (u) and perpendicular axis (p)
-  let minProj = Infinity;
-  let maxProj = -Infinity;
-  let minPerp = Infinity;
-  let maxPerp = -Infinity;
-  for (const pt of s.points) {
-    const proj = pt.x * ux + pt.y * uy;
-    const perp = pt.x * pxAxis + pt.y * pyAxis;
-    if (proj < minProj) minProj = proj;
-    if (proj > maxProj) maxProj = proj;
-    if (perp < minPerp) minPerp = perp;
-    if (perp > maxPerp) maxPerp = perp;
-  }
-
-  const midPerp = (minPerp + maxPerp) * 0.5;
-  const restLength = Math.max(28, maxProj - minProj);
-  const halfThickness = Math.max(8, Math.min(28, (maxPerp - minPerp) * 0.5));
+  const midPerp = (ext.minPerp + ext.maxPerp) * 0.5;
+  const restLength = Math.max(28, ext.spanP);
+  const halfThickness = Math.max(8, Math.min(28, ext.spanPerp * 0.5));
 
   const endA = {
-    x: ux * minProj + pxAxis * midPerp,
-    y: uy * minProj + pyAxis * midPerp,
+    x: ux * ext.minP + pxAxis * midPerp,
+    y: uy * ext.minP + pyAxis * midPerp,
   };
   const endB = {
-    x: ux * maxProj + pxAxis * midPerp,
-    y: uy * maxProj + pyAxis * midPerp,
+    x: ux * ext.maxP + pxAxis * midPerp,
+    y: uy * ext.maxP + pyAxis * midPerp,
   };
 
   // Decide which endpoint is wall-anchored vs free bumper tip:
