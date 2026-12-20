@@ -791,13 +791,19 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
           <div className="grid grid-cols-2 gap-1 bg-[#ece7dc] p-0.5 rounded-lg border border-[#dfd8cb]">
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
+                const { paginateFlowRowsToA4Pages } = await import('../flow/worksheetFlowHelpers');
+                const paginatedPages =
+                  curNb.worksheetLayoutMode === 'flow-page'
+                    ? paginateFlowRowsToA4Pages(curNb)
+                    : curNb.pages;
                 setNbs((prev: Notebook[]) =>
                   prev.map((nb) =>
                     nb.id === curNb.id
                       ? {
                           ...nb,
                           worksheetLayoutMode: 'canvas-pages',
+                          pages: paginatedPages,
                           updatedAt: getMonotonicIsoTimestamp(),
                         }
                       : nb
@@ -805,8 +811,8 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
                 );
                 showToast?.(
                   isEl
-                    ? '📄 Προβολή σε Σελίδες A4 (με ελεύθερο καμβά).'
-                    : '📄 Switched to A4 Pages layout.'
+                    ? `📄 Σελιδοποιήθηκε σε ${paginatedPages.length} ${paginatedPages.length === 1 ? 'σελίδα' : 'σελίδες'} A4 (με διατήρηση στηλών)!`
+                    : `📄 Paginated into ${paginatedPages.length} A4 page(s)!`
                 );
               }}
               className={`px-2 py-1 rounded-md text-[10.5px] font-bold transition cursor-pointer ${

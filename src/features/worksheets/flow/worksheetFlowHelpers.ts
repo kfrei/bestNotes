@@ -1,4 +1,9 @@
-import type { Notebook } from '../../../types/note';
+import {
+  A4_LONG_PX,
+  A4_SHORT_PX,
+  type Notebook,
+  type NotePage,
+} from '../../../types/note';
 import type {
   WorksheetBlockObject,
   WorksheetFlowRow,
@@ -144,4 +149,128 @@ export function getFlowRowColSpans(layout: WorksheetFlowRowLayout): number[] {
     default:
       return [12];
   }
+}
+
+function estimateBlockA4Height(blk: WorksheetBlockObject): number {
+  if (blk.kind === 'section-header') return 68;
+  if (blk.kind === 'true-false') return 155;
+  if (blk.kind === 'rich-media') return blk.imageDataUrl ? 340 : 155;
+  if (blk.kind === 'sketch-pad') return Math.max(260, (blk.canvasHeight || 220) + 95);
+  if (blk.kind === 'variable-control') return Math.max(330, 140 + (blk.variables?.length || 3) * 72);
+  if (blk.kind === 'hypothesis-puzzle') return 220;
+  if (blk.kind === 'multiple-choice') return Math.max(195, 95 + (blk.options?.length || 4) * 38);
+  if (blk.kind === 'cloze-drag') return 200;
+  if (blk.kind === 'data-table') return Math.max(210, 95 + (blk.rows?.length || 4) * 36);
+  if (blk.kind === 'graph') return 300;
+  if (blk.kind === 'youtube-video') return 320;
+  if (blk.kind === 'student-upload') return 210;
+  return Math.max(180, blk.height || 220);
+}
+
+/**
+ * Cleanly paginates a Flow Page scenario into crisp A4 portrait pages (943 x 1334 px):
+ * - Preserves exact Flow row order and 1/1, 1/2|1/2, 1/3|2/3, 2/3|1/3 column proportions
+ * - Never slices a block across page boundaries (leaves clean natural margin at bottom)
+ * - Keeps section headers paired with the following row (orphan protection)
+ */
+export function paginateFlowRowsToA4Pages(notebook: Notebook): NotePage[] {
+  const rows = reconcileFlowRows(notebook.worksheetFlowRows, notebook);
+  const allBlocks = collectAllNotebookWorksheetBlocks(notebook);
+  const byId = new Map<string, WorksheetBlockObject>();
+  for (const b of allBlocks) byId.set(b.id, b);
+
+  const firstPg = notebook.pages[0];
+  const template = firstPg?.template || 'grid';
+  const paperColor = firstPg?.paperColor;
+  const layerId = firstPg?.layers?.[0]?.id || 'layer-1';
+
+  const pageW = A4_SHORT_PX; // 943px
+  const pageH = A4_LONG_PX; // 1334px
+  const marginX = 36;
+  const gapX = 20;
+  const usableW = pageW - marginX * 2; // 871px
+  const topStartY = 48;
+  const bottomLimitY = pageH - 54;
+  const rowGapY = 22;
+
+  const makeBlankPage = (pageNum: number): NotePage => ({
+    id:
+      pageNum === 1 && firstPg?.id
+        ? firstPg.id
+        : `a4-p-${Date.now().toString(36)}-${pageNum}-${Math.random().toString(36).slice(2, 5)}`,
+    title: `Σελίδα ${pageNum}`,
+    template,
+    ...(paperColor ? { paperColor } : {}),
+    orientation: 'portrait',
+    layers: firstPg?.layers?.length
+      ? firstPg.layers.map((l) => ({ ...l }))
+      : [{ id: layerId, name: 'Layer 1', visible: true, locked: false, opacity: 1 }],
+    strokes: pageNum === 1 ? [...(firstPg?.strokes || [])] : [],
+    texts: pageNum === 1 ? [...(firstPg?.texts || [])] : [],
+    images: pageNum === 1 ? [...(firstPg?.images || [])] : [],
+    tapes: pageNum === 1 ? [...(firstPg?.tapes || [])] : [],
+    worksheetBlocks: [],
+  });
+
+  if (rows.length === 0) {
+    return notebook.pages.length > 0 ? notebook.pages : [makeBlankPage(1)];
+  }
+
+  const outPages: NotePage[] = [];
+  let curPage = makeBlankPage(1);
+  let cursorY = topStartY;
+  let zCursor = 130;
+
+  const flushAndNewPage = () => {
+    outPages.push(curPage);
+    curPage = makeBlankPage(outPages.length + 1);
+    cursorY = topStartY;
+  };
+
+  for (let rIdx = 0; rIdx < rows.length; rIdx++) {
+    const row = rows[rIdx];
+    const spans = getFlowRowColSpans(row.layout);
+    const rowBlocks = row.blockIds.map((id) => (id ? byId.get(id) : undefined));
+    const nonEmpty = rowBlocks.filter(Boolean) as WorksheetBlockObject[];
+    if (nonEmpty.length === 0) continue;
+
+    const rowHeight = Math.max(...nonEmpty.map((b) => estimateBlockA4Height(b)));
+    const isSectionOnly = nonEmpty.length === 1 && nonEmpty[0].kind === 'section-header';
+
+    // Orphan protection: if a section header would sit alone at the very bottom, push it to next A4 page
+    const effectiveNeededH = isSectionOnly ? rowHeight + 190 : rowHeight;
+    if (cursorY > topStartY && cursorY + effectiveNeededH > bottomLimitY) {
+      flushAndNewPage();
+    }
+
+    // Compute exact column X & width for 1/1, 1/2|1/2, 1/3|2/3, 2/3|1/3
+    const colCount = spans.length;
+    const totalGap = gapX * (colCount - 1);
+    let colX = marginX;
+
+    spans.forEach((span, sIdx) => {
+      const colW = Math.round(((usableW - totalGap) * span) / 12);
+      const blk = rowBlocks[sIdx];
+      if (blk) {
+        const estH = estimateBlockA4Height(blk);
+        const placed: WorksheetBlockObject = {
+          ...blk,
+          x: colX,
+          y: Math.round(cursorY),
+          width: colW,
+          height: estH,
+          scale: 1,
+          layerId,
+          zOrder: zCursor++,
+        };
+        curPage.worksheetBlocks = [...(curPage.worksheetBlocks || []), placed];
+      }
+      colX += colW + gapX;
+    });
+
+    cursorY += rowHeight + rowGapY;
+  }
+
+  outPages.push(curPage);
+  return outPages;
 }
