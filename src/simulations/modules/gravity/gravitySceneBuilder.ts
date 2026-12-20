@@ -1,11 +1,18 @@
 import type { ImageObject, StrokeObject } from '../../../types/note';
-import type { GravityBodyState, GravityLabConfig, GravitySegment } from './types';
+import type {
+  GravityBodyState,
+  GravitySegment,
+  GravitySpringBumper,
+} from './types';
 import {
-  GRAVITY_PX_PER_M,
   getStrokeBounds,
   getOrientedHalfExtents,
   sampleStrokeToSegments,
 } from './gravityGeometry';
+import {
+  buildSpringBumperFromStroke,
+  setGravitySpringsForBodies,
+} from './gravitySpringBumpers';
 
 export function buildGravitySceneFromStrokes(
   strokes: StrokeObject[],
@@ -14,6 +21,7 @@ export function buildGravitySceneFromStrokes(
 ): {
   bodies: GravityBodyState[];
   segments: GravitySegment[];
+  springs: GravitySpringBumper[];
   consumedStrokeIds: Set<string>;
 } {
   const bodies: GravityBodyState[] = [];
@@ -21,6 +29,7 @@ export function buildGravitySceneFromStrokes(
   const consumedStrokeIds = new Set<string>();
   const arrows: StrokeObject[] = [];
   const stickmen: StrokeObject[] = [];
+  const springStrokes: StrokeObject[] = [];
   const potentialTethers: StrokeObject[] = [];
   const staticCandidates: StrokeObject[] = [];
 
@@ -30,6 +39,10 @@ export function buildGravitySceneFromStrokes(
     if (!s.points || s.points.length < 2) continue;
     if (s.shapeType === 'stickman' || s.shapeType === 'stickman-3d') {
       stickmen.push(s);
+      continue;
+    }
+    if (s.shapeType === 'spring') {
+      springStrokes.push(s);
       continue;
     }
     if (s.shapeType === 'title-box' || s.tool === 'highlighter') {
@@ -303,17 +316,23 @@ export function buildGravitySceneFromStrokes(
         if (bd.pinned || bd.tether) continue;
         const d0 = Math.hypot(p0.x - bd.initCx, p0.y - bd.initCy);
         const d1 = Math.hypot(p1.x - bd.initCx, p1.y - bd.initCy);
-        // Strict pendulum tether binding: ONLY when the sphere's CENTER is very close to the
-        // endpoint of a straight 2-point line segment (e.g. magnetically snapped there), so a ball
-        // merely resting on top of an inclined ramp (center >= radius away) NEVER turns the ramp into a pendulum!
-        const tol = Math.max(8, Math.min(12, bd.radius * 0.55));
-        if (d0 <= tol && d1 > d0 + 18) {
+        // Pendulum tether binding:
+        // Accept either center-snapped (<= 12px) OR rim-touching (<= radius + 18px) when the OTHER
+        // endpoint (pivot) is clearly ABOVE the sphere (pivotY < initCy - 18), so an inclined ramp
+        // below a ball NEVER turns into a pendulum while a hand-drawn pendulum string always binds!
+        const centerTol = Math.max(8, Math.min(12, bd.radius * 0.55));
+        const rimTol = bd.radius + 18;
+        const p0Attaches = (d0 <= centerTol || (d0 <= rimTol && p1.y < bd.initCy - 18)) && d1 > d0 + 18;
+        const p1Attaches = (d1 <= centerTol || (d1 <= rimTol && p0.y < bd.initCy - 18)) && d0 > d1 + 18;
+        if (p0Attaches) {
           bd.tether = { strokeId: line.id, pivotX: p1.x, pivotY: p1.y, length: Math.hypot(bd.initCx - p1.x, bd.initCy - p1.y) };
+          bd.label = 'Εκκρεμές';
           consumedStrokeIds.add(line.id);
           boundAsTether = true;
           break;
-        } else if (d1 <= tol && d0 > d1 + 18) {
+        } else if (p1Attaches) {
           bd.tether = { strokeId: line.id, pivotX: p0.x, pivotY: p0.y, length: Math.hypot(bd.initCx - p0.x, bd.initCy - p0.y) };
+          bd.label = 'Εκκρεμές';
           consumedStrokeIds.add(line.id);
           boundAsTether = true;
           break;
@@ -447,7 +466,28 @@ export function buildGravitySceneFromStrokes(
     }
   }
 
-  return { bodies, segments, consumedStrokeIds };
+  // Build compressible Spring Bumpers (horizontal/vertical springs anchored to walls/floors)
+  const springs: GravitySpringBumper[] = [];
+  for (const spStroke of springStrokes) {
+    const bumper = buildSpringBumperFromStroke(spStroke, dynamicBodies, segments);
+    if (bumper) {
+      springs.push(bumper);
+      consumedStrokeIds.add(spStroke.id);
+    }
+  }
+  setGravitySpringsForBodies(bodies, springs);
+
+  // Give clean m₁ / m₂ labels when 2+ dynamic bodies coexist (e.g. Pendulum + Floor Block!)
+  if (dynamicBodies.length >= 2) {
+    const subs = ['₁', '₂', '₃', '₄', '₅', '₆'];
+    dynamicBodies.forEach((bd, idx) => {
+      const sub = subs[idx] || String(idx + 1);
+      const role = bd.tether ? 'Εκκρεμές' : bd.shapeKind === 'ball' ? 'Σφαίρα' : 'Σώμα';
+      bd.label = `m${sub} · ${role}`;
+    });
+  }
+
+  return { bodies, segments, springs, consumedStrokeIds };
 }
 
 /**

@@ -14,6 +14,31 @@ export interface GravityTether {
   length: number;
 }
 
+export interface GravitySpringBumper {
+  strokeId: string;
+  /** Wall/fixed anchored endpoint */
+  anchorX: number;
+  anchorY: number;
+  /** Unit vector pointing from anchor -> free tip */
+  dirX: number;
+  dirY: number;
+  /** Natural uncompressed length in px */
+  restLength: number;
+  /** Live length in px (shrinks when compressed by a body) */
+  currentLength: number;
+  /** Minimum coil-bind length in px */
+  minLength: number;
+  /** Half-width of the spring coils perpendicular to axis */
+  halfThickness: number;
+  /** Spring constant k in N/m */
+  k: number;
+  color: string;
+  lineWidth: number;
+  coils: number;
+  /** Live elastic potential energy U_el = 0.5 * k * dx^2 in Joules */
+  elasticEnergyJ: number;
+}
+
 export interface GravityPusher {
   strokeId: string;
   dir: 1 | -1; // auto-detected from torso lean (+1 = right →, -1 = left ←)
@@ -86,6 +111,18 @@ export interface GravityGraphsConfig {
   ku: GravityGraphItemConfig;
 }
 
+export interface GravityBodyGraphTelemetry {
+  x: number;
+  y: number;
+  xGround: number;
+  yGround: number;
+  u: number;
+  ux: number;
+  uy: number;
+  k: number;
+  uPot: number;
+}
+
 export interface GravityGraphSample {
   t: number;
   x: number;       // horizontal displacement from start in meters (m)
@@ -96,7 +133,11 @@ export interface GravityGraphSample {
   ux: number;      // horizontal velocity in m/s
   uy: number;      // vertical velocity in m/s (positive upwards)
   k: number;       // kinetic energy K in Joules (J)
-  uPot: number;    // potential energy U in Joules (J)
+  uPot: number;    // gravitational potential energy U in Joules (J)
+  /** Elastic potential energy stored in spring bumpers (J) */
+  uElastic?: number;
+  /** Per-body telemetry snapshots keyed by body.strokeId so switching tracked body updates all graphs retroactively */
+  byBody?: Record<string, GravityBodyGraphTelemetry>;
 }
 
 export interface GravityGraphHitBox {
@@ -144,6 +185,10 @@ export interface GravityLabConfig {
   showEnergy: boolean;
   showApexLevel: boolean;
   graphOriginMode: GravityGraphOriginMode;
+  /** Selected body for graphs & energy panel: specific body.strokeId, or 'system' for whole-system energy */
+  trackedBodyId?: string;
+  /** Spring bumper stiffness k in N/m (used when scene contains spring bumpers) */
+  springK?: number;
   graphs: GravityGraphsConfig;
 }
 
@@ -166,6 +211,8 @@ export const DEFAULT_GRAVITY_CONFIG: GravityLabConfig = {
   showEnergy: true,
   showApexLevel: false,
   graphOriginMode: 'bottom-left',
+  trackedBodyId: undefined,
+  springK: 45,
   graphs: {
     xt: { visible: false },
     yt: { visible: false },
@@ -179,6 +226,7 @@ export const DEFAULT_GRAVITY_CONFIG: GravityLabConfig = {
 export interface GravityEnergyStats {
   kineticJ: number;
   potentialJ: number;
+  elasticJ?: number;
   totalJ: number;
   speedMs: number;
   heightM: number;

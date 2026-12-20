@@ -1,4 +1,5 @@
 import type {
+  GravityBodyGraphTelemetry,
   GravityBodyState,
   GravityGraphHitBox,
   GravityGraphKey,
@@ -9,6 +10,7 @@ import type {
   GravitySegment,
 } from './types';
 import { GRAVITY_PX_PER_M } from './gravityGeometry';
+import { getGravitySpringsForBodies } from './gravitySpringBumpers';
 
 const GRAPH_KEYS_ORDER: GravityGraphKey[] = ['xt', 'yt', 'ut', 'uxt', 'uyt', 'ku'];
 
@@ -18,16 +20,30 @@ export function sampleGravityGraphPoint(
   potentialJ: number,
   elapsedSec: number,
   segments: GravitySegment[] = [],
-  refFloorY?: number
+  refFloorY?: number,
+  gravityAccel = 9.8
 ): GravityGraphSample {
-  const dyn = bodies.find((b) => !b.pinned);
+  const dynBodies = bodies.filter((b) => !b.pinned);
+  const springs = getGravitySpringsForBodies(bodies);
+  let uElastic = 0;
+  for (const sp of springs) uElastic += sp.elasticEnergyJ;
+
+  const dyn = dynBodies[0];
   if (!dyn) {
-    return { t: elapsedSec, x: 0, y: 0, xGround: 0, yGround: 0, u: 0, ux: 0, uy: 0, k: kineticJ, uPot: potentialJ };
+    return {
+      t: elapsedSec,
+      x: 0,
+      y: 0,
+      xGround: 0,
+      yGround: 0,
+      u: 0,
+      ux: 0,
+      uy: 0,
+      k: kineticJ,
+      uPot: potentialJ,
+      uElastic,
+    };
   }
-  const dxM = (dyn.cx - dyn.initCx) / GRAVITY_PX_PER_M;
-  const dyM = (dyn.initCy - dyn.cy) / GRAVITY_PX_PER_M; // positive upwards
-  const vxMs = dyn.vx / GRAVITY_PX_PER_M;
-  const vyMs = -dyn.vy / GRAVITY_PX_PER_M; // positive upwards
 
   // Compute leftmost & lowest scene bounds for (0,0) = bottom-left origin mode
   let minSceneX = dyn.initCx - dyn.radius;
@@ -39,30 +55,58 @@ export function sampleGravityGraphPoint(
     if (seg.ay > maxSceneY) maxSceneY = seg.ay;
     if (seg.by > maxSceneY) maxSceneY = seg.by;
   }
-  const xGround = Math.max(0, (dyn.cx - minSceneX) / GRAVITY_PX_PER_M);
-  const yGround = Math.max(0, (maxSceneY - (dyn.cy + dyn.radius)) / GRAVITY_PX_PER_M);
 
-  const speedMs = Math.hypot(vxMs, vyMs);
-  let uVal: number;
-  if (Math.abs(vxMs) >= 0.05) {
-    uVal = (vxMs >= 0 ? 1 : -1) * speedMs;
-  } else if (Math.abs(vyMs) >= 0.05) {
-    uVal = (vyMs >= 0 ? 1 : -1) * speedMs;
-  } else {
-    uVal = 0;
+  const computeForBody = (b: GravityBodyState): GravityBodyGraphTelemetry => {
+    const dxM = (b.cx - b.initCx) / GRAVITY_PX_PER_M;
+    const dyM = (b.initCy - b.cy) / GRAVITY_PX_PER_M;
+    const vxMs = b.vx / GRAVITY_PX_PER_M;
+    const vyMs = -b.vy / GRAVITY_PX_PER_M;
+    const xGround = Math.max(0, (b.cx - minSceneX) / GRAVITY_PX_PER_M);
+    const yGround = Math.max(0, (maxSceneY - (b.cy + b.radius)) / GRAVITY_PX_PER_M);
+    const speedMs = Math.hypot(vxMs, vyMs);
+    let uVal = 0;
+    if (Math.abs(vxMs) >= 0.05) uVal = (vxMs >= 0 ? 1 : -1) * speedMs;
+    else if (Math.abs(vyMs) >= 0.05) uVal = (vyMs >= 0 ? 1 : -1) * speedMs;
+    const kBody = 0.5 * b.mass * speedMs * speedMs;
+    const uBody = b.mass * gravityAccel * yGround;
+    return {
+      x: dxM,
+      y: dyM,
+      xGround,
+      yGround,
+      u: uVal,
+      ux: vxMs,
+      uy: vyMs,
+      k: Math.max(0, kBody),
+      uPot: Math.max(0, uBody),
+    };
+  };
+
+  const byBody: Record<string, GravityBodyGraphTelemetry> = {};
+  let totalSysK = 0;
+  let totalSysU = 0;
+  for (const b of dynBodies) {
+    const tel = computeForBody(b);
+    byBody[b.strokeId] = tel;
+    totalSysK += tel.k;
+    totalSysU += tel.uPot;
   }
+
+  const primary = byBody[dyn.strokeId];
 
   return {
     t: elapsedSec,
-    x: dxM,
-    y: dyM,
-    xGround,
-    yGround,
-    u: uVal,
-    ux: vxMs,
-    uy: vyMs,
-    k: Math.max(0, kineticJ),
-    uPot: Math.max(0, potentialJ),
+    x: primary.x,
+    y: primary.y,
+    xGround: primary.xGround,
+    yGround: primary.yGround,
+    u: primary.u,
+    ux: primary.ux,
+    uy: primary.uy,
+    k: Math.max(0, dynBodies.length > 1 ? totalSysK : kineticJ),
+    uPot: Math.max(0, dynBodies.length > 1 ? totalSysU : potentialJ),
+    uElastic: Math.max(0, uElastic),
+    byBody,
   };
 }
 
@@ -139,6 +183,28 @@ export function renderGravityGraphsOverlay(params: RenderGravityGraphsParams): v
   const tSpan = Math.max(0.001, windowSec);
 
   const useBottomLeftOrigin = (config.graphOriginMode ?? 'bottom-left') === 'bottom-left';
+  const trackedId = config.trackedBodyId;
+  const isSystemMode = trackedId === 'system';
+  const activeBodyId =
+    !isSystemMode && trackedId && dynBodies.some((b) => b.strokeId === trackedId)
+      ? trackedId
+      : dynBodies[0]?.strokeId;
+
+  const readSample = (s: GravityGraphSample) => {
+    const bTel = activeBodyId && s.byBody ? s.byBody[activeBodyId] : undefined;
+    return {
+      x: bTel ? bTel.x : s.x,
+      y: bTel ? bTel.y : (s.y ?? 0),
+      xGround: bTel ? bTel.xGround : (s.xGround ?? s.x),
+      yGround: bTel ? bTel.yGround : (s.yGround ?? s.y ?? 0),
+      u: bTel ? bTel.u : s.u,
+      ux: bTel ? bTel.ux : (s.ux ?? 0),
+      uy: bTel ? bTel.uy : (s.uy ?? 0),
+      k: isSystemMode ? s.k : (bTel ? bTel.k : s.k),
+      uPot: isSystemMode ? s.uPot : (bTel ? bTel.uPot : s.uPot),
+      uElastic: isSystemMode || dynBodies.length === 1 ? (s.uElastic ?? 0) : 0,
+    };
+  };
 
   // Auto-scales computed from recorded samples so curves fill the envelope cleanly
   let maxAbsX = 1.0;
@@ -147,14 +213,16 @@ export function renderGravityGraphsOverlay(params: RenderGravityGraphsParams): v
   let maxAbsUx = 2.0;
   let maxAbsUy = 2.0;
   let maxEnergy = 5.0;
+  let hasAnyElastic = false;
   for (let i = 0; i < samples.length; i++) {
-    const s = samples[i];
-    if (s.t < tStart - 0.1) continue;
-    const ax = Math.abs(useBottomLeftOrigin ? (s.xGround ?? s.x) : s.x);
-    const ay = Math.abs(useBottomLeftOrigin ? (s.yGround ?? s.y ?? 0) : (s.y ?? 0));
+    const raw = samples[i];
+    if (raw.t < tStart - 0.1) continue;
+    const s = readSample(raw);
+    const ax = Math.abs(useBottomLeftOrigin ? s.xGround : s.x);
+    const ay = Math.abs(useBottomLeftOrigin ? s.yGround : s.y);
     const au = Math.abs(s.u);
-    const aux = Math.abs(s.ux ?? 0);
-    const auy = Math.abs(s.uy ?? 0);
+    const aux = Math.abs(s.ux);
+    const auy = Math.abs(s.uy);
     if (ax > maxAbsX) maxAbsX = ax;
     if (ay > maxAbsY) maxAbsY = ay;
     if (au > maxAbsU) maxAbsU = au;
@@ -162,7 +230,9 @@ export function renderGravityGraphsOverlay(params: RenderGravityGraphsParams): v
     if (auy > maxAbsUy) maxAbsUy = auy;
     if (s.k > maxEnergy) maxEnergy = s.k;
     if (s.uPot > maxEnergy) maxEnergy = s.uPot;
-    if (s.k + s.uPot > maxEnergy) maxEnergy = s.k + s.uPot;
+    if (s.uElastic > 0.05) hasAnyElastic = true;
+    if (s.uElastic > maxEnergy) maxEnergy = s.uElastic;
+    if (s.k + s.uPot + s.uElastic > maxEnergy) maxEnergy = s.k + s.uPot + s.uElastic;
   }
   // Gentle headroom so peak doesn't clip
   maxAbsX *= 1.08;
@@ -470,7 +540,10 @@ export function renderGravityGraphsOverlay(params: RenderGravityGraphsParams): v
     const posSpanH = Math.max(16, axisMidY - yEnvTop);
     if (gKey === 'xt') {
       drawCurve(
-        (s) => (useBottomLeftOrigin ? (s.xGround ?? s.x) : s.x),
+        (raw) => {
+          const s = readSample(raw);
+          return useBottomLeftOrigin ? s.xGround : s.x;
+        },
         '#92400e',
         (v) =>
           isPositiveOnly
@@ -479,7 +552,10 @@ export function renderGravityGraphsOverlay(params: RenderGravityGraphsParams): v
       );
     } else if (gKey === 'yt') {
       drawCurve(
-        (s) => (useBottomLeftOrigin ? (s.yGround ?? s.y ?? 0) : (s.y ?? 0)),
+        (raw) => {
+          const s = readSample(raw);
+          return useBottomLeftOrigin ? s.yGround : s.y;
+        },
         '#0d9488',
         (v) =>
           isPositiveOnly
@@ -488,31 +564,38 @@ export function renderGravityGraphsOverlay(params: RenderGravityGraphsParams): v
       );
     } else if (gKey === 'ut') {
       drawCurve(
-        (s) => s.u,
+        (raw) => readSample(raw).u,
         '#9333ea',
         (v) => axisMidY - Math.max(-1, Math.min(1, v / maxAbsU)) * envHalfH
       );
     } else if (gKey === 'uxt') {
       drawCurve(
-        (s) => s.ux ?? 0,
+        (raw) => readSample(raw).ux,
         '#4f46e5',
         (v) => axisMidY - Math.max(-1, Math.min(1, v / maxAbsUx)) * envHalfH
       );
     } else if (gKey === 'uyt') {
       drawCurve(
-        (s) => s.uy ?? 0,
+        (raw) => readSample(raw).uy,
         '#db2777',
         (v) => axisMidY - Math.max(-1, Math.min(1, v / maxAbsUy)) * envHalfH
       );
     } else {
-      // Draw U first, then K on top so both remain crisp
+      // Draw U_el (orange, if present), then U_grav (green), then K (blue) on top
+      if (hasAnyElastic) {
+        drawCurve(
+          (raw) => readSample(raw).uElastic,
+          '#ea580c',
+          (v) => axisMidY - Math.max(0, Math.min(1, v / maxEnergy)) * posSpanH
+        );
+      }
       drawCurve(
-        (s) => s.uPot,
+        (raw) => readSample(raw).uPot,
         '#059669',
         (v) => axisMidY - Math.max(0, Math.min(1, v / maxEnergy)) * posSpanH
       );
       drawCurve(
-        (s) => s.k,
+        (raw) => readSample(raw).k,
         '#2563eb',
         (v) => axisMidY - Math.max(0, Math.min(1, v / maxEnergy)) * posSpanH
       );

@@ -1,5 +1,9 @@
 import type { GravityBodyState, GravityLabConfig } from './types';
 import { GRAVITY_PX_PER_M } from './gravityGeometry';
+import {
+  getGravitySpringsForBodies,
+  renderGravitySpringBumpers,
+} from './gravitySpringBumpers';
 
 function drawVectorArrow(
   ctx: CanvasRenderingContext2D,
@@ -59,6 +63,16 @@ export function renderGravityOverlay(
   v0FlashIntensity = 0
 ): void {
   ctx.save();
+
+  // Render dynamically compressing Spring Bumpers (horizontal/vertical springs)
+  const springs = getGravitySpringsForBodies(bodies);
+  if (springs.length > 0) {
+    renderGravitySpringBumpers(ctx, springs);
+  }
+
+  const dynBodies = bodies.filter((b) => !b.pinned);
+  const showBodyBadges = dynBodies.length >= 2;
+  const subs = ['₁', '₂', '₃', '₄', '₅', '₆'];
 
   for (const b of bodies) {
     if (b.pinned) {
@@ -504,6 +518,32 @@ export function renderGravityOverlay(
         ctx.fillText(badgeText, b.cx, badgeY + 0.5);
         ctx.restore();
       }
+    }
+
+    // Multi-body m₁ / m₂ identifier pill so students & teachers immediately see which body is tracked
+    if (showBodyBadges && !b.pinned) {
+      const dynIdx = dynBodies.indexOf(b);
+      const isTracked =
+        config.trackedBodyId === b.strokeId ||
+        (!config.trackedBodyId && dynIdx === 0);
+      const tagText = `m${subs[dynIdx] || dynIdx + 1}`;
+      const bx = b.cx;
+      const by = b.cy - (b.shapeKind === 'ball' ? b.radius : b.halfH) - 14;
+      ctx.save();
+      ctx.font = 'bold 10px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const tw = ctx.measureText(tagText).width + 10;
+      ctx.fillStyle = isTracked ? '#1b2a4a' : 'rgba(253, 251, 247, 0.90)';
+      ctx.strokeStyle = isTracked ? '#1b2a4a' : '#94a3b8';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.roundRect(bx - tw / 2, by - 7.5, tw, 15, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = isTracked ? '#ffffff' : '#334155';
+      ctx.fillText(tagText, bx, by + 0.5);
+      ctx.restore();
     }
   }
 

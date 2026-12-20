@@ -1,0 +1,291 @@
+import type { StrokeObject } from '../../../types/note';
+import type {
+  GravityBodyState,
+  GravityLabConfig,
+  GravitySegment,
+  GravitySpringBumper,
+} from './types';
+import { GRAVITY_PX_PER_M, getStrokeBounds } from './gravityGeometry';
+
+const springsByBodiesRef = new WeakMap<GravityBodyState[], GravitySpringBumper[]>();
+
+export function setGravitySpringsForBodies(
+  bodies: GravityBodyState[],
+  springs: GravitySpringBumper[]
+): void {
+  springsByBodiesRef.set(bodies, springs);
+}
+
+export function getGravitySpringsForBodies(
+  bodies: GravityBodyState[]
+): GravitySpringBumper[] {
+  return springsByBodiesRef.get(bodies) || [];
+}
+
+export function resetGravitySpringsForBodies(bodies: GravityBodyState[]): void {
+  const springs = springsByBodiesRef.get(bodies);
+  if (!springs) return;
+  for (const sp of springs) {
+    sp.currentLength = sp.restLength;
+    sp.elasticEnergyJ = 0;
+  }
+}
+
+function minDistToSegments(x: number, y: number, segments: GravitySegment[]): number {
+  let best = Infinity;
+  for (const seg of segments) {
+    const abx = seg.bx - seg.ax;
+    const aby = seg.by - seg.ay;
+    const lenSq = abx * abx + aby * aby;
+    const t =
+      lenSq > 1e-4 ? Math.max(0, Math.min(1, ((x - seg.ax) * abx + (y - seg.ay) * aby) / lenSq)) : 0;
+    const d = Math.hypot(x - (seg.ax + t * abx), y - (seg.ay + t * aby));
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+/**
+ * Converts a `shapeType === 'spring'` stroke into a compressible `GravitySpringBumper`.
+ * Automatically determines which endpoint is anchored to a wall (or furthest from dynamic bodies)
+ * and which endpoint is the free bumper tip facing incoming bodies.
+ */
+export function buildSpringBumperFromStroke(
+  s: StrokeObject,
+  dynamicBodies: GravityBodyState[],
+  segments: GravitySegment[]
+): GravitySpringBumper | null {
+  if (!s.points || s.points.length < 2) return null;
+  const b = getStrokeBounds(s);
+  const isHoriz = b.w >= b.h;
+  const restLength = Math.max(28, isHoriz ? b.w : b.h);
+  const halfThickness = Math.max(8, Math.min(28, (isHoriz ? b.h : b.w) * 0.5));
+
+  const endA = isHoriz
+    ? { x: b.minX, y: b.cy }
+    : { x: b.cx, y: b.minY };
+  const endB = isHoriz
+    ? { x: b.maxX, y: b.cy }
+    : { x: b.cx, y: b.maxY };
+
+  // Decide which endpoint is wall-anchored vs free bumper tip:
+  // 1. Check proximity to a perpendicular wall segment, OR
+  // 2. Whichever endpoint is FURTHER from the dynamic bodies is the anchored wall end!
+  const wallDistA = minDistToSegments(endA.x, endA.y, segments);
+  const wallDistB = minDistToSegments(endB.x, endB.y, segments);
+
+  let anchor = endB;
+  let freeTip = endA;
+
+  if (dynamicBodies.length > 0) {
+    let bodyDistA = Infinity;
+    let bodyDistB = Infinity;
+    for (const bd of dynamicBodies) {
+      const da = Math.hypot(bd.initCx - endA.x, bd.initCy - endA.y);
+      const db = Math.hypot(bd.initCx - endB.x, bd.initCy - endB.y);
+      if (da < bodyDistA) bodyDistA = da;
+      if (db < bodyDistB) bodyDistB = db;
+    }
+    if (bodyDistA <= bodyDistB) {
+      // Dynamic body is closer to endA -> endA is free tip, endB is anchored wall end
+      anchor = endB;
+      freeTip = endA;
+    } else {
+      anchor = endA;
+      freeTip = endB;
+    }
+  } else if (wallDistA < wallDistB) {
+    anchor = endA;
+    freeTip = endB;
+  }
+
+  const dx = freeTip.x - anchor.x;
+  const dy = freeTip.y - anchor.y;
+  const len = Math.max(1, Math.hypot(dx, dy));
+
+  return {
+    strokeId: s.id,
+    anchorX: anchor.x,
+    anchorY: anchor.y,
+    dirX: dx / len,
+    dirY: dy / len,
+    restLength,
+    currentLength: restLength,
+    minLength: Math.max(14, restLength * 0.24),
+    halfThickness,
+    k: 45,
+    color: s.color || '#1b2a4a',
+    lineWidth: Math.max(2, Math.min(4, s.width || 2.5)),
+    coils: Math.max(5, Math.min(12, Math.round(restLength / 13))),
+    elasticEnergyJ: 0,
+  };
+}
+
+/**
+ * Symplectic sub-step (480Hz) for all spring bumpers in the Mechanics scene.
+ * Computes exact Hooke restoring force F = k * Δx, coil-bind protection, and live U_el = 0.5*k*Δx².
+ */
+export function applyGravitySpringBumpersSubStep(
+  bodies: GravityBodyState[],
+  springs: GravitySpringBumper[],
+  config: GravityLabConfig,
+  subDt: number
+): void {
+  if (springs.length === 0) return;
+
+  for (const sp of springs) {
+    const k = Math.max(5, config.springK ?? sp.k);
+    sp.k = k;
+    let maxCompressionPx = 0;
+
+    for (const b of bodies) {
+      if (b.pinned) continue;
+      const relX = b.cx - sp.anchorX;
+      const relY = b.cy - sp.anchorY;
+      // Projection along spring axis (0 = anchor wall, restLength = uncompressed free tip)
+      const along = relX * sp.dirX + relY * sp.dirY;
+      // Perpendicular distance from spring centerline
+      const perpX = -sp.dirY;
+      const perpY = sp.dirX;
+      const perpDist = Math.abs(relX * perpX + relY * perpY);
+
+      const bodyHalfAlong =
+        b.shapeKind === 'ball'
+          ? b.radius
+          : Math.abs(sp.dirX) * b.halfW + Math.abs(sp.dirY) * b.halfH;
+      const bodyHalfPerp =
+        b.shapeKind === 'ball'
+          ? b.radius
+          : Math.abs(perpX) * b.halfW + Math.abs(perpY) * b.halfH;
+
+      // Body aligns vertically/laterally with the spring corridor?
+      if (perpDist > sp.halfThickness + bodyHalfPerp + 6) continue;
+
+      const bodyContactAlong = along - bodyHalfAlong;
+      // Contact occurs when the body's front face enters [0, restLength] from the free-tip side
+      if (bodyContactAlong < sp.restLength && along > -bodyHalfAlong * 0.5) {
+        const compressionPx = Math.max(0, sp.restLength - bodyContactAlong);
+        if (compressionPx > maxCompressionPx) {
+          maxCompressionPx = compressionPx;
+        }
+        const maxComp = sp.restLength - sp.minLength;
+        const clampedCompPx = Math.min(compressionPx, maxComp);
+        const compM = clampedCompPx / GRAVITY_PX_PER_M;
+
+        // Hooke restoring force pushing body along +dir (away from anchor)
+        const forceN = k * compM;
+        const accelPx = (forceN / Math.max(0.2, b.mass)) * GRAVITY_PX_PER_M;
+        b.vx += sp.dirX * accelPx * subDt;
+        b.vy += sp.dirY * accelPx * subDt;
+
+        // Hard coil-bind wall if compressed past minLength so body never tunnels through wall
+        if (bodyContactAlong < sp.minLength) {
+          const pushOut = sp.minLength - bodyContactAlong;
+          b.cx += sp.dirX * pushOut;
+          b.cy += sp.dirY * pushOut;
+          const vAlong = b.vx * sp.dirX + b.vy * sp.dirY;
+          if (vAlong < 0) {
+            const e = Math.max(0.2, config.restitution);
+            b.vx -= (1 + e) * vAlong * sp.dirX;
+            b.vy -= (1 + e) * vAlong * sp.dirY;
+          }
+        }
+        // Reset rest timer whenever spring is actively pushing the body
+        b.restSeconds = 0;
+      }
+    }
+
+    if (maxCompressionPx > 0) {
+      const clampedComp = Math.min(maxCompressionPx, sp.restLength - sp.minLength);
+      sp.currentLength = sp.restLength - clampedComp;
+      const compM = clampedComp / GRAVITY_PX_PER_M;
+      sp.elasticEnergyJ = 0.5 * k * compM * compM;
+    } else {
+      // Smooth elastic recovery when unloaded
+      sp.currentLength += (sp.restLength - sp.currentLength) * Math.min(1, subDt * 35);
+      if (Math.abs(sp.restLength - sp.currentLength) < 0.3) {
+        sp.currentLength = sp.restLength;
+      }
+      sp.elasticEnergyJ = 0;
+    }
+  }
+}
+
+/**
+ * Renders live dynamically compressing coil springs in the Mechanics canvas overlay.
+ */
+export function renderGravitySpringBumpers(
+  ctx: CanvasRenderingContext2D,
+  springs: GravitySpringBumper[]
+): void {
+  if (springs.length === 0) return;
+
+  for (const sp of springs) {
+    const compRatio = Math.max(
+      0,
+      Math.min(1, (sp.restLength - sp.currentLength) / Math.max(1, sp.restLength - sp.minLength))
+    );
+    const angle = Math.atan2(sp.dirY, sp.dirX);
+    const L = Math.max(sp.minLength, sp.currentLength);
+    const lead = Math.min(10, L * 0.14);
+    const coilSpan = Math.max(6, L - lead * 2);
+    const amp = sp.halfThickness * 0.92;
+    const coils = sp.coils;
+
+    ctx.save();
+    ctx.translate(sp.anchorX, sp.anchorY);
+    ctx.rotate(angle);
+
+    // Subtle orange glow when compressed
+    ctx.strokeStyle = compRatio > 0.04 ? '#c2410c' : sp.color;
+    ctx.lineWidth = sp.lineWidth;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Anchor foot bar (wall contact)
+    ctx.beginPath();
+    ctx.moveTo(0, -amp * 0.95);
+    ctx.lineTo(0, amp * 0.95);
+    ctx.stroke();
+
+    // Lead-in segment -> smooth coiled loops -> free-tip lead-out
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(lead, 0);
+
+    const steps = coils * 16;
+    for (let i = 1; i <= steps; i++) {
+      const u = i / steps; // 0..1
+      const theta = u * coils * Math.PI * 2;
+      // Classic 3D helical spring projection
+      const loopR = Math.min(amp * 0.32, (coilSpan / coils) * 0.36);
+      const px = lead + u * coilSpan + Math.sin(theta) * loopR;
+      const py = -Math.sin(theta) * amp;
+      ctx.lineTo(px, py);
+    }
+
+    ctx.lineTo(L, 0);
+    ctx.stroke();
+
+    // Small bumper cap on the free end
+    ctx.beginPath();
+    ctx.moveTo(L, -amp * 0.6);
+    ctx.lineTo(L, amp * 0.6);
+    ctx.stroke();
+
+    // Live k & compression readout badge when compressed
+    ctx.rotate(-angle);
+    if (compRatio > 0.02) {
+      const compCm = Math.round(((sp.restLength - sp.currentLength) / GRAVITY_PX_PER_M) * 100);
+      ctx.font = 'bold 10.5px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = '#c2410c';
+      ctx.textAlign = 'center';
+      ctx.fillText(
+        `Uελ = ${sp.elasticEnergyJ.toFixed(1)} J (Δx=${compCm} cm)`,
+        (sp.dirX * L) * 0.5,
+        -amp - 10
+      );
+    }
+    ctx.restore();
+  }
+}

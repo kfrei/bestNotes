@@ -11,6 +11,10 @@ export { stepGravityScene, computeGravityEnergyStats } from './gravityPhysicsSte
 export { renderGravityOverlay } from './gravityRenderer';
 export { renderGravityGraphsOverlay, sampleGravityGraphPoint } from './gravityGraphsRenderer';
 export {
+  getGravitySpringsForBodies,
+  resetGravitySpringsForBodies,
+} from './gravitySpringBumpers';
+export {
   createGravityStepHistory,
   clearGravityStepHistory,
   recordGravitySnapshot,

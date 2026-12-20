@@ -5069,7 +5069,7 @@ export default function App() {
       const effImageIds = imageIdsArg ?? gravityBoundImageIdsRef.current;
       const imgIdSet = new Set(effImageIds);
       const targetImages = (curPage.images || []).filter((im) => imgIdSet.has(im.id));
-      const { bodies, segments } = gravityEng.buildGravitySceneFromStrokes(
+      const { bodies, segments, springs } = gravityEng.buildGravitySceneFromStrokes(
         targetStrokes,
         ov,
         targetImages
@@ -5089,6 +5089,9 @@ export default function App() {
         if (!b.pinned && b.tether) {
           gravityHiddenStrokeIdsRef.current.add(b.tether.strokeId);
         }
+      }
+      for (const sp of springs) {
+        gravityHiddenStrokeIdsRef.current.add(sp.strokeId);
       }
       setGravityBodiesUi(bodies.map((b) => ({ ...b })));
       setGravitySegmentCount(segments.length);
@@ -5207,6 +5210,7 @@ export default function App() {
     const pH = curPage ? getPageLogicalHeight(curPage) : 1123;
     const gravityEngV0 = getCachedGravityEngine();
     if (gravityEngV0) {
+      gravityEngV0.resetGravitySpringsForBodies(gravityBodiesRef.current);
       setGravityEnergyStats(
         gravityEngV0.computeGravityEnergyStats(
           gravityBodiesRef.current,

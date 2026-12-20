@@ -5,6 +5,10 @@ import type {
   GravitySegment,
 } from './types';
 import { GRAVITY_PX_PER_M, MAX_TRAIL_PTS } from './gravityGeometry';
+import {
+  applyGravitySpringBumpersSubStep,
+  getGravitySpringsForBodies,
+} from './gravitySpringBumpers';
 
 function doSegmentsIntersect(
   p1x: number,
@@ -72,8 +76,14 @@ export function stepGravityScene(
   const preStepSpeedSqMap = new Map<string, number>();
   const hasExternalPushMap = new Map<string, boolean>();
   const dynamicBodyCount = bodies.reduce((acc, b) => acc + (b.pinned ? 0 : 1), 0);
+  const springs = getGravitySpringsForBodies(bodies);
 
   for (let step = 0; step < SUB_STEPS; step++) {
+    // 0. Apply compressible Spring Bumpers (Hooke F = k * Δx)
+    if (springs.length > 0) {
+      applyGravitySpringBumpersSubStep(bodies, springs, config, subDt);
+    }
+
     // 1. Apply Gravity, Stickman Pushing Force F & Air Drag + integrate velocity & position
     for (const b of bodies) {
       if (b.pinned) continue;
@@ -755,6 +765,17 @@ export function computeGravityEnergyStats(
     if (maxSegY > 0) refFloorY = maxSegY;
   }
 
+  const springs = getGravitySpringsForBodies(bodies);
+  let elasticJ = 0;
+  for (const sp of springs) elasticJ += sp.elasticEnergyJ;
+
+  const dynBodies = bodies.filter((b) => !b.pinned);
+  const trackedId = config.trackedBodyId;
+  const trackedSingle =
+    trackedId && trackedId !== 'system'
+      ? dynBodies.find((b) => b.strokeId === trackedId) || null
+      : null;
+
   let kineticJ = 0;
   let potentialJ = 0;
   let primarySpeed = 0;
@@ -763,8 +784,9 @@ export function computeGravityEnergyStats(
   let uFlashIntensity = 0;
   const nowStatsMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
-  for (const b of bodies) {
-    if (b.pinned) continue;
+  const targetBodies = trackedSingle ? [trackedSingle] : dynBodies;
+
+  for (const b of targetBodies) {
     const speedMs = Math.hypot(b.vx, b.vy) / GRAVITY_PX_PER_M;
     const heightM = Math.max(0, (refFloorY - (b.cy + b.radius)) / GRAVITY_PX_PER_M);
     kineticJ += 0.5 * b.mass * speedMs * speedMs;
@@ -780,10 +802,13 @@ export function computeGravityEnergyStats(
     }
   }
 
+  const includedElastic = trackedSingle ? 0 : elasticJ;
+
   return {
     kineticJ,
     potentialJ,
-    totalJ: kineticJ + potentialJ,
+    elasticJ: includedElastic,
+    totalJ: kineticJ + potentialJ + includedElastic,
     speedMs: primarySpeed,
     heightM: primaryHeight,
     refFloorY,

@@ -92,7 +92,8 @@ export function runAppEffect_18(fnCtx: Record<string, any> & {
                 eStats.potentialJ,
                 gravityElapsedSecRef.current,
                 gravitySegmentsRef.current,
-                eStats.refFloorY
+                eStats.refFloorY,
+                gravityConfigRef.current.gravity
               )
             );
             if (samplesArr.length > 900) {

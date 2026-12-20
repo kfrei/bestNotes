@@ -74,9 +74,21 @@ export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
   const [speedDraft, setSpeedDraft] = React.useState('');
   const [flashBadge, setFlashBadge] = React.useState(false);
   const [stepSec, setStepSec] = React.useState(0.05);
-  const maxE = Math.max(0.5, energy.totalJ, energy.kineticJ + energy.potentialJ);
+  const maxE = Math.max(
+    0.5,
+    energy.totalJ,
+    energy.kineticJ + energy.potentialJ + (energy.elasticJ || 0)
+  );
   const kPct = Math.min(100, (energy.kineticJ / maxE) * 100);
   const uPct = Math.min(100, (energy.potentialJ / maxE) * 100);
+  const uElPct = Math.min(100, ((energy.elasticJ || 0) / maxE) * 100);
+  const dynamicBodies = bodies.filter((b) => !b.pinned);
+  const activeTrackedId =
+    config.trackedBodyId === 'system'
+      ? 'system'
+      : config.trackedBodyId && dynamicBodies.some((b) => b.strokeId === config.trackedBodyId)
+      ? config.trackedBodyId
+      : dynamicBodies[0]?.strokeId || 'system';
 
   const commitSpeedEdit = () => {
     setEditingSpeed(false);
@@ -441,6 +453,66 @@ export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
         </div>
       </div>
 
+      {/* Multi-Body Tracked Selector (Pendulum m₁ vs Floor Block m₂ vs Whole System) */}
+      {dynamicBodies.length >= 2 && (
+        <div className="space-y-1.5 p-2.5 rounded-lg bg-[#eef4fa]/80 border border-[#bfd1e6]">
+          <div className="text-[10px] font-bold text-[#234978] uppercase">
+            ΣΩΜΑ ΔΙΑΓΡΑΜΜΑΤΩΝ &amp; ΕΝΕΡΓΕΙΑΣ
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {dynamicBodies.map((bd) => {
+              const active = activeTrackedId === bd.strokeId;
+              return (
+                <button
+                  key={bd.strokeId}
+                  type="button"
+                  onClick={() => setConfig((c) => ({ ...c, trackedBodyId: bd.strokeId }))}
+                  className={`px-2 py-1 rounded-md text-[10.5px] font-bold border transition cursor-pointer ${
+                    active
+                      ? 'bg-[#1b2a4a] text-white border-[#1b2a4a] shadow-2xs'
+                      : 'bg-white text-[#1b2a4a] border-[#c8d6e5] hover:border-[#234978]'
+                  }`}
+                >
+                  {bd.label}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setConfig((c) => ({ ...c, trackedBodyId: 'system' }))}
+              className={`px-2 py-1 rounded-md text-[10.5px] font-bold border transition cursor-pointer ${
+                activeTrackedId === 'system'
+                  ? 'bg-[#5b21b6] text-white border-[#5b21b6] shadow-2xs'
+                  : 'bg-white text-[#5b21b6] border-[#d4c4eb] hover:border-[#5b21b6]'
+              }`}
+            >
+              Σύστημα (Ε ολ.)
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Spring Bumper Stiffness Slider (shown when elastic energy or compound spring scene is active) */}
+      {hasBoundScene && (energy.elasticJ !== undefined || (config.springK ?? 45) !== 45) && (
+        <div className="space-y-1 p-2.5 rounded-lg bg-white/55 border border-[#e3ddd2]">
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="font-semibold text-[#c2410c]">Σταθερά Ελατηρίου (k)</span>
+            <span className="font-bold text-[#1b2a4a] tabular-nums">
+              {Math.round(config.springK ?? 45)} N/m
+            </span>
+          </div>
+          <input
+            type="range"
+            min={10}
+            max={160}
+            step={5}
+            value={Math.round(config.springK ?? 45)}
+            onChange={(e) => setConfig((c) => ({ ...c, springK: Number(e.target.value) }))}
+            className="w-full accent-[#c2410c] cursor-pointer"
+          />
+        </div>
+      )}
+
       {/* Live Energy Bars (K, U, E) */}
       {config.showEnergy && (
         <div className="space-y-1.5 p-2.5 rounded-lg bg-white/55 border border-[#e3ddd2]">
@@ -491,6 +563,19 @@ export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
                 </div>
               );
             })()}
+            {(energy.elasticJ || 0) > 0.01 && (
+              <div className="flex items-center gap-2 text-[10px]">
+                <span className="w-12 text-[#ea580c] font-bold">
+                  Uελ = {(energy.elasticJ || 0).toFixed(1)}
+                </span>
+                <div className="flex-1 h-2 rounded bg-[#ece7dc] overflow-hidden">
+                  <div
+                    className="h-full bg-[#ea580c] transition-all duration-75"
+                    style={{ width: `${uElPct}%` }}
+                  />
+                </div>
+              </div>
+            )}
           </div>
           <div className="flex items-center justify-between pt-1.5 border-t border-[#ece7dc]">
             <label className="flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer">
