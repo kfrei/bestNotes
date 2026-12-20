@@ -20,7 +20,11 @@ export type WorksheetSkillTag =
   | 'procedural'
   | 'deductive'
   | 'experimental'
-  | 'transfer';
+  | 'transfer'
+  | 'critical_thinking'
+  | 'creativity'
+  | 'collaboration'
+  | 'communication';
 
 export interface PedagogicalStrategySpec {
   id: WorksheetPedagogicalStrategy;
@@ -52,8 +56,8 @@ export const PEDAGOGICAL_STRATEGIES: PedagogicalStrategySpec[] = [
   },
   {
     id: 'pedaste_inquiry',
-    labelEl: 'Κύκλος Διερεύνησης (Pedaste)',
-    shortLabelEl: 'Pedaste (5 Φάσεις)',
+    labelEl: 'Κύκλος Διερεύνησης Pedaste',
+    shortLabelEl: 'Κύκλος Διερεύνησης Pedaste',
     summaryEl: 'Προσανατολισμός → Εννοιολόγηση (Υπόθεση) → Διερεύνηση (Έλεγχος Μεταβλητών) → Συμπεράσματα → Συζήτηση',
     generatorDirective:
       'INSTRUCTIONAL STRATEGY: Pedaste et al. (2015) Inquiry-Based Learning Cycle (5 Phases: 1. Orientation -> 2. Conceptualization [Questioning & Hypothesis Generation] -> 3. Investigation [Exploration, Experimentation / Control of Variables, Data Interpretation] -> 4. Conclusion [comparing evidence against the hypothesis] -> 5. Discussion [Communication & Reflection]). Organize the worksheet sections explicitly along these 5 phases, pairing Conceptualization with a hypothesis-puzzle, Investigation with experimental design/data-table/graph, Conclusion with evidence-based verification of the hypothesis, and Discussion with a brief reflection/communication prompt.',
@@ -150,6 +154,30 @@ export const SKILL_TAG_SPECS: Record<
     labelEl: 'Μεταφορά στη Ζωή',
     shortEl: 'Εφαρμογή',
     badgeCls: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  },
+  critical_thinking: {
+    id: 'critical_thinking',
+    labelEl: 'Κριτική Σκέψη (4C)',
+    shortEl: 'Κριτική Σκέψη',
+    badgeCls: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+  },
+  creativity: {
+    id: 'creativity',
+    labelEl: 'Δημιουργικότητα (4C)',
+    shortEl: 'Δημιουργικότητα',
+    badgeCls: 'bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200',
+  },
+  collaboration: {
+    id: 'collaboration',
+    labelEl: 'Συνεργασία (4C)',
+    shortEl: 'Συνεργασία',
+    badgeCls: 'bg-sky-50 text-sky-800 border-sky-200',
+  },
+  communication: {
+    id: 'communication',
+    labelEl: 'Επικοινωνία (4C)',
+    shortEl: 'Επικοινωνία',
+    badgeCls: 'bg-rose-50 text-rose-800 border-rose-200',
   },
 };
 

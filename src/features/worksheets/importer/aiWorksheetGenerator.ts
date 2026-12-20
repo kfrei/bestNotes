@@ -136,7 +136,7 @@ export function buildGeneratePrompt(
   const pedagogyBlock = `\nPEDAGOGICAL TARGETING (CRITICAL — shape every question around this):
 - ${strategySpec ? strategySpec.generatorDirective : 'INSTRUCTIONAL STRATEGY: Balanced Inquiry & Conceptual Understanding.'}
 - TARGET SKILLS TO DEVELOP: ${skillsStr}.
-- For every closed-ended question (multiple-choice, true-false, cloze-drag, hypothesis-puzzle), set "skillTag" to one of: "conceptual" | "procedural" | "deductive" | "experimental" | "transfer".${
+- For every closed-ended question (multiple-choice, true-false, cloze-drag, hypothesis-puzzle), set "skillTag" to one of: "conceptual" | "procedural" | "deductive" | "experimental" | "transfer" | "critical_thinking" | "creativity" | "collaboration" | "communication".${
     req.autoConfigureAlbert !== false
       ? `
 - ALBERT SCAFFOLDING: Assign "helpMode": "hint" (with a 1-sentence non-spoiling "hintText") on 1–2 medium questions, "helpMode": "agent" (with a brief guiding "hintText" describing what Albert should emphasize) on 1–2 challenging/reasoning/calculation questions, and "helpMode": "none" on easy recall questions.`
@@ -191,7 +191,7 @@ Return ONLY raw JSON:
       "graphXLabel": "…", "graphYLabel": "…", "graphXColIdx": 1, "graphYColIdx": 2,
       "simId": "phet-…",
       "simFit": "exact" | "partial",
-      "skillTag": "conceptual" | "procedural" | "deductive" | "experimental" | "transfer",
+      "skillTag": "conceptual" | "procedural" | "deductive" | "experimental" | "transfer" | "critical_thinking" | "creativity" | "collaboration" | "communication",
       "helpMode": "none" | "hint" | "agent",
       "hintText": "Optional short non-spoiling guiding hint in ${lang}"
     }
