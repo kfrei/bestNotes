@@ -477,6 +477,33 @@ export function buildGravitySceneFromStrokes(
   }
   setGravitySpringsForBodies(bodies, springs);
 
+  // Magnetic alignment: if a floor body (m₂) sits near a pendulum's equilibrium contact point,
+  // snap it cleanly onto the exact tangent point (pivotX ± (r₁ + halfW₂)) so equal-mass elastic
+  // collisions leave m₁ at a complete dead stop (θ = 0°, u₁ = 0 m/s)!
+  const pendulumBodies = dynamicBodies.filter(
+    (bd) => bd.tether && Math.abs(bd.cx - bd.tether.pivotX) > 10
+  );
+  for (const pBody of pendulumBodies) {
+    if (!pBody.tether) continue;
+    const pivotX = pBody.tether.pivotX;
+    const eqY = pBody.tether.pivotY + pBody.tether.length;
+    const approachDir = pBody.cx < pivotX ? 1 : -1;
+    const r1 = pBody.shapeKind === 'box' ? pBody.halfW : pBody.radius;
+    for (const target of dynamicBodies) {
+      if (target === pBody || target.tether) continue;
+      const rx2 = target.shapeKind === 'box' ? target.halfW : target.radius;
+      const ry2 = target.shapeKind === 'box' ? target.halfH : target.radius;
+      if (Math.abs(target.cy - eqY) > Math.max(pBody.radius, ry2) + 34) continue;
+      const idealX = pivotX + approachDir * (r1 + rx2);
+      const distToIdeal = Math.abs(target.cx - idealX);
+      const distToPivot = Math.abs(target.cx - pivotX);
+      if (distToIdeal <= 46 || distToPivot <= rx2 + 28) {
+        target.cx = idealX;
+        target.trail = [{ x: target.cx, y: target.cy }];
+      }
+    }
+  }
+
   // Give clean m₁ / m₂ labels when 2+ dynamic bodies coexist (e.g. Pendulum + Floor Block!)
   if (dynamicBodies.length >= 2) {
     const subs = ['₁', '₂', '₃', '₄', '₅', '₆'];

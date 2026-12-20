@@ -628,16 +628,24 @@ export function stepGravityScene(
         const dy = b.cy - a.cy;
         const dist = Math.hypot(dx, dy);
         const minD = a.radius + b.radius;
-        if (dist < minD && dist > 1e-4) {
-          // Central 1D horizontal collision when a pendulum strikes a floor body (or two bodies meet at nearly the same level):
+        const effRxA = a.shapeKind === 'box' ? a.halfW : a.radius;
+        const effRxB = b.shapeKind === 'box' ? b.halfW : b.radius;
+        const effRyA = a.shapeKind === 'box' ? a.halfH : a.radius;
+        const effRyB = b.shapeKind === 'box' ? b.halfH : b.radius;
+        const minDX = effRxA + effRxB;
+        const isPendulumFloorImpact =
+          (Boolean(a.tether) || Boolean(b.tether)) &&
+          Math.abs(dy) < effRyA + effRyB + 10 &&
+          Math.abs(dx) > 1e-3;
+        const hit = isPendulumFloorImpact
+          ? Math.abs(dx) < minDX
+          : dist < minD && dist > 1e-4;
+        if (hit) {
+          // Central 1D horizontal collision when a pendulum strikes a floor body (using exact box halfW):
           // guarantees clean 100% momentum transfer so m₁ comes to a complete dead stop when m₁ = m₂ and e = 1!
-          const isPendulumFloorImpact =
-            (Boolean(a.tether) || Boolean(b.tether)) &&
-            Math.abs(dy) < minD * 0.78 &&
-            Math.abs(dx) > 1e-3;
           const nx = isPendulumFloorImpact ? (dx >= 0 ? 1 : -1) : dx / dist;
           const ny = isPendulumFloorImpact ? 0 : dy / dist;
-          const overlap = minD - dist;
+          const overlap = isPendulumFloorImpact ? minDX - Math.abs(dx) : minD - dist;
           const invA = 1 / a.mass;
           const invB = 1 / b.mass;
           const invSum = invA + invB;
@@ -656,14 +664,23 @@ export function stepGravityScene(
             b.vx += jImp * invB * nx;
             b.vy += jImp * invB * ny;
 
-            // For equal-mass ideal elastic pendulum-floor impact, zero out tiny residual vertical velocity on the stopped striker
+            // For equal-mass ideal elastic pendulum-floor impact near equilibrium (θ ≈ 0°),
+            // lock the stopped pendulum cleanly at (pivotX, pivotY + length) with zero residual oscillation!
             if (isPendulumFloorImpact && config.restitution >= 0.99 && Math.abs(a.mass - b.mass) < 0.02) {
-              if (a.tether && Math.abs(a.vx) < 6) {
+              if (a.tether && Math.abs(a.vx) < 8) {
                 a.vx = 0;
                 a.vy = 0;
-              } else if (b.tether && Math.abs(b.vx) < 6) {
+                if (Math.abs(a.cx - a.tether.pivotX) <= 10) {
+                  a.cx = a.tether.pivotX;
+                  a.cy = a.tether.pivotY + a.tether.length;
+                }
+              } else if (b.tether && Math.abs(b.vx) < 8) {
                 b.vx = 0;
                 b.vy = 0;
+                if (Math.abs(b.cx - b.tether.pivotX) <= 10) {
+                  b.cx = b.tether.pivotX;
+                  b.cy = b.tether.pivotY + b.tether.length;
+                }
               }
             }
           }

@@ -334,8 +334,60 @@ export function renderGravityOverlay(
       }
     }
 
-    // 2. Live Pendulum / String Tether
+    // 2. Live Pendulum / String Tether (+ subtle equilibrium ghost guide before launch!)
     if (b.tether) {
+      if (!isRunning && b.trail.length <= 1 && Math.abs(b.cx - b.tether.pivotX) > 8) {
+        const eqX = b.tether.pivotX;
+        const eqY = b.tether.pivotY + b.tether.length;
+        const r1 = b.shapeKind === 'box' ? b.halfW : b.radius;
+        const approachDir = b.cx < eqX ? 1 : -1;
+        const contactX = eqX + approachDir * r1;
+        const hasAlignedTarget = bodies.some((other) => {
+          if (other === b || other.pinned || other.tether) return false;
+          const rx2 = other.shapeKind === 'box' ? other.halfW : other.radius;
+          const ry2 = other.shapeKind === 'box' ? other.halfH : other.radius;
+          const idealOtherX = contactX + approachDir * rx2;
+          return (
+            Math.abs(other.cx - idealOtherX) <= 4 &&
+            Math.abs(other.cy - eqY) <= Math.max(b.radius, ry2) + 34
+          );
+        });
+
+        ctx.save();
+        // Faint vertical equilibrium string
+        ctx.strokeStyle = 'rgba(35, 73, 120, 0.24)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(eqX, b.tether.pivotY);
+        ctx.lineTo(eqX, eqY);
+        ctx.stroke();
+
+        // Faint equilibrium bob outline (ghost m₁ at θ = 0°)
+        ctx.fillStyle = hasAlignedTarget
+          ? 'rgba(5, 150, 105, 0.06)'
+          : 'rgba(35, 73, 120, 0.05)';
+        ctx.strokeStyle = hasAlignedTarget
+          ? 'rgba(5, 150, 105, 0.34)'
+          : 'rgba(35, 73, 120, 0.24)';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.arc(eqX, eqY, b.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Subtle green tangent contact dot when m₂ is magnetically locked for exact elastic transfer
+        if (hasAlignedTarget) {
+          ctx.setLineDash([]);
+          ctx.fillStyle = 'rgba(5, 150, 105, 0.85)';
+          ctx.beginPath();
+          ctx.arc(contactX, eqY, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
       ctx.save();
       ctx.strokeStyle = '#334155';
       ctx.lineWidth = 2;
