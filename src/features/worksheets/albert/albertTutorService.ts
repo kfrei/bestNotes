@@ -154,6 +154,12 @@ export function buildAlbertQuestionContext(
     const expectedVar = block.expectedVaryVariableId
       ? block.variables.find((v) => v.id === block.expectedVaryVariableId)?.name
       : undefined;
+    const cvsDirective = isEl
+      ? 'ΕΞΕΙΔΙΚΕΥΜΕΝΟ ΠΡΩΤΟΚΟΛΛΟ ΕΛΕΓΧΟΥ ΜΕΤΑΒΛΗΤΩΝ (CVS): Διάβασε τη γραμμή studentSelection (DIAGNOSIS=...). Αν DIAGNOSIS=2_VARYING (2+ μεταβλητές σε ΜΕΤΑΒΑΛΛΩ), χρησιμοποίησε το παράδοξο της «άδικης σύγκρισης» (πώς θα ξέρεις ποια από τις δύο προκάλεσε την αλλαγή;). Αν DIAGNOSIS=0_VARYING, ρώτα πώς θα δεις αλλαγή αν όλα μένουν ίδια. Αν DIAGNOSIS=SINGLE_VALUE, ρώτα με τι θα συγκρίνεις 1 μόνο τιμή στο slider. Αν DIAGNOSIS=WRONG_TARGET, επιβράβευσε τον κανόνα της 1 μεταβλητής και στρέψε τον στο ερώτημα. Αν DIAGNOSIS=VALID, επιβράβευσε τη δίκαιη δοκιμή και κάνε 1 σύντομη ερώτηση μεταγνώσης.'
+      : 'SPECIALIZED CVS (Fair Test) PROTOCOL: Read studentSelection (DIAGNOSIS=...). For 2_VARYING use the unfair comparison paradox; for 0_VARYING ask how any effect can be observed if nothing changes; for SINGLE_VALUE ask what a single trial can be compared against; for WRONG_TARGET praise the 1-variable rule and point back to the inquiry question; for VALID praise the fair test and ask 1 brief metacognitive follow-up.';
+    const combinedDirective = strategyDirective
+      ? `${strategyDirective}\n${cvsDirective}`
+      : cvsDirective;
     return {
       kind: 'variable-control',
       title: block.title,
@@ -169,6 +175,7 @@ export function buildAlbertQuestionContext(
       teacherHint,
       studentSelection,
       ...pedMeta,
+      strategyDirective: combinedDirective,
       locale,
     };
   }
