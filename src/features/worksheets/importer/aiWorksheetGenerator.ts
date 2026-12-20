@@ -8,8 +8,10 @@ import { resolveSmartEmbedUrl } from '../types';
 import {
   getPedagogicalStrategySpec,
   SKILL_TAG_SPECS,
+  WORK_MODE_SPECS,
   type WorksheetPedagogicalStrategy,
   type WorksheetSkillTag,
+  type WorksheetWorkMode,
 } from '../pedagogicalStrategies';
 import { buildPhetSimUrl, findCandidatePhetSims, PHET_SIM_CATALOG, type PhetSimEntry } from './phetSimCatalog';
 import type { RawWorksheetDocument, WorksheetDraftItem } from './types';
@@ -40,6 +42,7 @@ export interface AiWorksheetGenerateRequest {
   includeOpenQuestion: boolean;
   pedagogicalStrategy?: WorksheetPedagogicalStrategy;
   targetSkills?: WorksheetSkillTag[];
+  workMode?: WorksheetWorkMode;
   autoConfigureAlbert?: boolean;
   locale: 'el' | 'en';
 }
@@ -128,6 +131,7 @@ export function buildGeneratePrompt(
     : '';
 
   const strategySpec = getPedagogicalStrategySpec(req.pedagogicalStrategy);
+  const workModeSpec = WORK_MODE_SPECS[req.workMode === 'group' ? 'group' : 'individual'];
   const skillsStr =
     req.targetSkills && req.targetSkills.length > 0
       ? req.targetSkills.map((s) => `${s} (${SKILL_TAG_SPECS[s]?.labelEl || s})`).join(', ')
@@ -135,6 +139,7 @@ export function buildGeneratePrompt(
 
   const pedagogyBlock = `\nPEDAGOGICAL TARGETING (CRITICAL — shape every question around this):
 - ${strategySpec ? strategySpec.generatorDirective : 'INSTRUCTIONAL STRATEGY: Balanced Inquiry & Conceptual Understanding.'}
+- ${workModeSpec.generatorDirective}
 - TARGET SKILLS TO DEVELOP: ${skillsStr}.
 - For every closed-ended question (multiple-choice, true-false, cloze-drag, hypothesis-puzzle), set "skillTag" to one of: "conceptual" | "procedural" | "deductive" | "experimental" | "transfer" | "critical_thinking" | "creativity" | "collaboration" | "communication".${
     req.autoConfigureAlbert !== false
@@ -468,6 +473,7 @@ export function postProcessGeneratedItems(
       bodyText,
       ...(req.pedagogicalStrategy ? { pedagogicalStrategy: req.pedagogicalStrategy } : {}),
       ...(validSkill ? { skillTag: validSkill } : {}),
+      ...(req.workMode ? { workMode: req.workMode } : {}),
       ...(validHelpMode ? { helpMode: validHelpMode } : {}),
       ...(hintText ? { hintText } : {}),
     };

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRight, CheckCircle2, Eye, GraduationCap, Loader2, User, XCircle } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Eye, GraduationCap, Loader2, User, Users, XCircle } from 'lucide-react';
 import {
   fetchTeacherProfile,
   resolveTeacherByNickname,
@@ -22,18 +22,23 @@ export interface StudentWorksheetGateModalProps {
   worksheetTitle: string;
   /** Optional ownerUid from published Live PDF so we auto-prefill the teacher's nickname */
   publishedOwnerUid?: string | null;
+  /** Individual vs collaborative group worksheet */
+  workMode?: 'individual' | 'group';
   onDone: () => void;
 }
 
 export const StudentWorksheetGateModal: React.FC<StudentWorksheetGateModalProps> = ({
   worksheetTitle,
   publishedOwnerUid,
+  workMode = 'individual',
   onDone,
 }) => {
+  const isGroup = workMode === 'group';
   const saved = readSavedStudentPrefs();
   const [step, setStep] = useState<'choice' | 'student-form'>('choice');
   const [teacherNick, setTeacherNick] = useState(saved.teacherNickname || '');
   const [studentCode, setStudentCode] = useState(saved.studentCode || '');
+  const [groupMembers, setGroupMembers] = useState('');
   const [classSection, setClassSection] = useState(saved.classSection || '');
   const [studentGender, setStudentGender] = useState<StudentGender>(saved.gender || 'unspecified');
   const [studentHomeLang, setStudentHomeLang] = useState<StudentHomeLanguage>(
@@ -117,10 +122,16 @@ export const StudentWorksheetGateModal: React.FC<StudentWorksheetGateModalProps>
       setErrorMsg('Δεν βρέθηκε καθηγητής με αυτό το nickname. Έλεγξε τον κωδικό καθηγητή.');
       return;
     }
-    const cleanStudent = studentCode.trim();
-    const studentNorm = normalizeStudentCode(cleanStudent);
+    const rawStudent = studentCode.trim();
+    const cleanMembers = isGroup ? groupMembers.trim() : '';
+    const cleanStudent = cleanMembers ? `${rawStudent} (${cleanMembers})` : rawStudent;
+    const studentNorm = normalizeStudentCode(rawStudent);
     if (studentNorm.length < 2) {
-      setErrorMsg('Γράψε το δικό σου nickname / κωδικό μαθητή (τουλάχιστον 2 χαρακτήρες).');
+      setErrorMsg(
+        isGroup
+          ? 'Γράψε το όνομα της ομάδας (τουλάχιστον 2 χαρακτήρες).'
+          : 'Γράψε το δικό σου nickname / κωδικό μαθητή (τουλάχιστον 2 χαρακτήρες).'
+      );
       return;
     }
     const normClass = normalizeClassSection(classSection);
@@ -293,23 +304,42 @@ export const StudentWorksheetGateModal: React.FC<StudentWorksheetGateModalProps>
               )}
             </div>
 
-            {/* Student Nickname / Code */}
+            {/* Student Nickname / Code (or Group Name + Members) */}
             <div className="space-y-1">
               <label className="block text-[11.5px] font-extrabold text-[#1b2a4a]">
-                Δικό σου Nickname / Κωδικός Μαθητή *
+                {isGroup ? 'Όνομα Ομάδας *' : 'Δικό σου Nickname / Κωδικός Μαθητή *'}
               </label>
               <div className="relative">
-                <User className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                {isGroup ? (
+                  <Users className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                ) : (
+                  <User className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                )}
                 <input
                   type="text"
                   required
                   value={studentCode}
                   onChange={(e) => setStudentCode(e.target.value)}
-                  placeholder="π.χ. nikos14 ή Μαρία Κ."
+                  placeholder={isGroup ? 'π.χ. Ομάδα Α ή Οι Φυσικοί' : 'π.χ. nikos14 ή Μαρία Κ.'}
                   className="w-full pl-8 pr-3 py-2 rounded-lg bg-white border border-[#d6cfc2] text-xs font-bold text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
                 />
               </div>
             </div>
+
+            {isGroup && (
+              <div className="space-y-1">
+                <label className="block text-[11.5px] font-extrabold text-[#1b2a4a]">
+                  Μέλη Ομάδας (προαιρετικό)
+                </label>
+                <input
+                  type="text"
+                  value={groupMembers}
+                  onChange={(e) => setGroupMembers(e.target.value)}
+                  placeholder="π.χ. Μαρία Κ., Νίκος Π., Ελένη Δ."
+                  className="w-full px-3 py-2 rounded-lg bg-white border border-[#d6cfc2] text-xs font-bold text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
+                />
+              </div>
+            )}
 
             {/* Optional 1-time Anonymous Student Demographic Fields (only when enabled in Teacher Research Profile) */}
             {(resolvedTeacher?.researchProfile?.askStudentGenderOnce ||

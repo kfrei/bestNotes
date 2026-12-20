@@ -7,6 +7,43 @@
  * 2. Albert's live Socratic dialogue persona & questioning style per question
  */
 
+export type WorksheetWorkMode = 'individual' | 'group';
+
+export interface WorkModeSpec {
+  id: WorksheetWorkMode;
+  labelEl: string;
+  labelEn: string;
+  summaryEl: string;
+  generatorDirective: string;
+  albertDirectiveEl: string;
+  albertDirectiveEn: string;
+}
+
+export const WORK_MODE_SPECS: Record<WorksheetWorkMode, WorkModeSpec> = {
+  individual: {
+    id: 'individual',
+    labelEl: 'Ατομικό',
+    labelEn: 'Individual',
+    summaryEl: 'Προσωπική εργασία μαθητή (β\' ενικό)',
+    generatorDirective:
+      'WORK MODE: Individual student worksheet. Address the student directly in 2nd-person singular (Greek β\' ενικό: «Πρόβλεψε…», «Μέτρησε…», «Σύγκρινε…»).',
+    albertDirectiveEl: '',
+    albertDirectiveEn: '',
+  },
+  group: {
+    id: 'group',
+    labelEl: 'Ομαδικό (2–4)',
+    labelEn: 'Group (2–4)',
+    summaryEl: 'Ομαδική διερεύνηση (β\' πληθυντικό, ρόλοι & συμφωνία ομάδας)',
+    generatorDirective:
+      'WORK MODE: Collaborative Group Worksheet (2–4 students sharing 1 device/bench). Address the team in 2nd-person plural (Greek β\' πληθυντικό: «Συζητήστε στην ομάδα…», «Αποφασίστε μαζί…», «Συμφωνήστε…»). In the opening orientation/intro, suggest concise team roles (Πειραματιστής, Καταγραφέας, Αναλυτής, Εκπρόσωπος) and include at least one brief team-consensus or class-presentation prompt at the end.',
+    albertDirectiveEl:
+      'ΜΟΡΦΗ ΕΡΓΑΣΙΑΣ (Ομαδική 2–4 μαθητών): Απευθύνσου στην ομάδα σε β\' πληθυντικό («Συζητήστε…», «Συμφωνείτε όλοι…;») και ενθάρρυνε τα μέλη να ακούσουν ο ένας το επιχείρημα του άλλου πριν αποφασίσουν.',
+    albertDirectiveEn:
+      'WORK MODE (Collaborative Group of 2–4): Address the group together ("Discuss as a team…", "Do you all agree…?") and encourage members to share and compare their reasoning before locking in an answer.',
+  },
+};
+
 export type WorksheetPedagogicalStrategy =
   | 'inquiry_5e'
   | 'pedaste_inquiry'

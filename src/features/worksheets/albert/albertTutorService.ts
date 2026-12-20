@@ -5,6 +5,7 @@ import {
 import {
   getPedagogicalStrategySpec,
   SKILL_TAG_SPECS,
+  WORK_MODE_SPECS,
 } from '../pedagogicalStrategies';
 
 export const ALBERT_AVATAR_URL = '/images/albert-avatar.webp';
@@ -42,11 +43,20 @@ export function buildAlbertQuestionContext(
   const isEl = locale === 'el';
   const teacherHint = block.hintText?.trim() || undefined;
   const strategySpec = getPedagogicalStrategySpec(block.pedagogicalStrategy);
-  const strategyDirective = strategySpec
+  const baseStrategyDirective = strategySpec
     ? isEl
       ? strategySpec.albertDirectiveEl
       : strategySpec.albertDirectiveEn
     : undefined;
+  const workModeDirective =
+    block.workMode === 'group'
+      ? isEl
+        ? WORK_MODE_SPECS.group.albertDirectiveEl
+        : WORK_MODE_SPECS.group.albertDirectiveEn
+      : undefined;
+  const strategyDirective = [baseStrategyDirective, workModeDirective]
+    .filter(Boolean)
+    .join('\n') || undefined;
   const skillLabel = block.skillTag ? SKILL_TAG_SPECS[block.skillTag]?.labelEl : undefined;
   const pedMeta = {
     ...(strategyDirective ? { strategyDirective } : {}),

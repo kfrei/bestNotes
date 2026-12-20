@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { Compass, Link2, Sparkles } from 'lucide-react';
+import { Compass, Link2, Sparkles, User, Users } from 'lucide-react';
 import type { AiWorksheetGenerateRequest } from './aiWorksheetGenerator';
 import {
   PEDAGOGICAL_STRATEGIES,
   SKILL_TAG_SPECS,
+  WORK_MODE_SPECS,
   type WorksheetPedagogicalStrategy,
   type WorksheetSkillTag,
+  type WorksheetWorkMode,
 } from '../pedagogicalStrategies';
 
 interface AiWorksheetGenerateFormProps {
@@ -88,6 +90,18 @@ export const AiWorksheetGenerateForm: React.FC<AiWorksheetGenerateFormProps> = (
   const [autoConfigureAlbert, setAutoConfigureAlbert] = useState(
     initial?.autoConfigureAlbert ?? true
   );
+  const [workMode, setWorkMode] = useState<WorksheetWorkMode>(
+    initial?.workMode || 'individual'
+  );
+
+  const handleSelectWorkMode = (nextMode: WorksheetWorkMode) => {
+    setWorkMode(nextMode);
+    if (nextMode === 'group') {
+      setTargetSkills((prev) =>
+        prev.includes('collaboration') ? prev : [...prev, 'collaboration']
+      );
+    }
+  };
 
   const activeStrategySpec =
     PEDAGOGICAL_STRATEGIES.find((s) => s.id === pedagogicalStrategy) || PEDAGOGICAL_STRATEGIES[0];
@@ -181,8 +195,46 @@ export const AiWorksheetGenerateForm: React.FC<AiWorksheetGenerateFormProps> = (
           </label>
         </div>
 
-        {/* 5 Instructional Strategies */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+        {/* Work Mode: Individual vs Group (2-4) */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-[#c8d6e5]/60">
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-bold tracking-wider text-[#5c768d]">
+              {isEl ? 'ΜΟΡΦΗ ΕΡΓΑΣΙΑΣ:' : 'WORK MODE:'}
+            </span>
+            <div className="inline-flex bg-white/90 p-0.5 rounded-lg border border-[#c8d6e5]">
+              <button
+                type="button"
+                onClick={() => handleSelectWorkMode('individual')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-extrabold transition cursor-pointer ${
+                  workMode === 'individual'
+                    ? 'bg-[#1b2a4a] text-white shadow-xs'
+                    : 'text-[#4a6278] hover:text-[#1b2a4a]'
+                }`}
+              >
+                <User className="w-3 h-3" />
+                <span>{isEl ? WORK_MODE_SPECS.individual.labelEl : WORK_MODE_SPECS.individual.labelEn}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectWorkMode('group')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-extrabold transition cursor-pointer ${
+                  workMode === 'group'
+                    ? 'bg-[#1b2a4a] text-white shadow-xs'
+                    : 'text-[#4a6278] hover:text-[#1b2a4a]'
+                }`}
+              >
+                <Users className="w-3 h-3" />
+                <span>{isEl ? WORK_MODE_SPECS.group.labelEl : WORK_MODE_SPECS.group.labelEn}</span>
+              </button>
+            </div>
+          </div>
+          <span className="text-[10.5px] text-[#4a6278]">
+            {WORK_MODE_SPECS[workMode].summaryEl}
+          </span>
+        </div>
+
+        {/* Instructional Strategies */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
           {PEDAGOGICAL_STRATEGIES.map((st) => {
             const active = st.id === pedagogicalStrategy;
             return (
@@ -273,6 +325,7 @@ export const AiWorksheetGenerateForm: React.FC<AiWorksheetGenerateFormProps> = (
               includeOpenQuestion,
               pedagogicalStrategy,
               targetSkills,
+              workMode,
               autoConfigureAlbert,
               locale,
             })

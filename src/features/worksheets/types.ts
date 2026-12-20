@@ -1,6 +1,7 @@
 import type {
   WorksheetPedagogicalStrategy,
   WorksheetSkillTag,
+  WorksheetWorkMode,
 } from './pedagogicalStrategies';
 
 export type WorksheetBlockKind =
@@ -115,6 +116,8 @@ export interface WorksheetBlockBase {
   pedagogicalStrategy?: WorksheetPedagogicalStrategy;
   /** Target cognitive/scientific skill measured by this question (for construct validity & SPSS) */
   skillTag?: WorksheetSkillTag;
+  /** Whether this block belongs to an individual or collaborative group worksheet */
+  workMode?: WorksheetWorkMode;
   points: number;
   locale: 'el' | 'en';
   /** Future-proof metadata for Community Block Sharing & Subject Library */

@@ -222,6 +222,7 @@ export function buildWorksheetPagesFromDrafts(
   const applyPedagogicalMeta = (blk: any, item: WorksheetDraftItem) => {
     if (item.pedagogicalStrategy) blk.pedagogicalStrategy = item.pedagogicalStrategy;
     if (item.skillTag) blk.skillTag = item.skillTag;
+    if (item.workMode) blk.workMode = item.workMode;
     if (item.helpMode && item.helpMode !== 'none') blk.helpMode = item.helpMode;
     if (item.hintText) blk.hintText = item.hintText;
   };

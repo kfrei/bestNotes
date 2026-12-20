@@ -1,6 +1,7 @@
 import type {
   WorksheetPedagogicalStrategy,
   WorksheetSkillTag,
+  WorksheetWorkMode,
 } from '../pedagogicalStrategies';
 import type { WorksheetHelpMode } from '../types';
 
@@ -95,6 +96,7 @@ export interface WorksheetDraftItem {
   /** Pedagogical metadata & automatic Albert scaffolding from AI generator */
   pedagogicalStrategy?: WorksheetPedagogicalStrategy;
   skillTag?: WorksheetSkillTag;
+  workMode?: WorksheetWorkMode;
   helpMode?: WorksheetHelpMode;
   hintText?: string;
 }
