@@ -56,6 +56,12 @@ export function deriveWorksheetBlockLabel(block: WorksheetBlockObject, locale: '
   if (block.kind === 'variable-control') {
     return (block.prompt || (isEl ? 'Στρατηγική Ελέγχου Μεταβλητών' : 'Variable Control Strategy')).slice(0, 42);
   }
+  if (block.kind === 'rich-media') {
+    return (block.bodyText || (isEl ? 'Κείμενο / Εικόνα' : 'Text / Image')).slice(0, 42);
+  }
+  if (block.kind === 'sketch-pad') {
+    return (block.prompt || (isEl ? 'Πενάκι / Καμβάς' : 'Sketch Pad')).slice(0, 42);
+  }
   if (block.kind === 'section-header') {
     return (block.title || (isEl ? 'Ενότητα' : 'Section')).slice(0, 42);
   }

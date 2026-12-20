@@ -2,7 +2,7 @@ import type { HeatSimConfig, HeatObject } from '../simulations/modules/heat/type
 import type { GravityGraphsConfig, GravityGraphOriginMode } from '../simulations/modules/gravity/types';
 export type { HeatSimConfig, HeatObject, GravityGraphsConfig, GravityGraphOriginMode };
 
-import type { WorksheetBlockObject } from '../features/worksheets/types';
+import type { WorksheetBlockObject, WorksheetFlowRow } from '../features/worksheets/types';
 
 export type ToolType =
   | 'pen'
@@ -544,6 +544,10 @@ export interface Notebook {
   livePdfId?: string; // Published public Live PDF document ID in `public_live_pdfs/{livePdfId}`
   livePdfSlug?: string; // Clean URL slug for `https://explainboards.web.app/?live=<livePdfSlug>`
   livePdfPublishedAt?: string; // ISO timestamp when Live PDF link was published/updated (undefined when unpublished)
+  /** Presentation mode for Digital Worksheets: classic A4 pages vs continuous WordPress/Notion-style Flow Page */
+  worksheetLayoutMode?: 'canvas-pages' | 'flow-page';
+  /** Ordered 1-column / 2-column rows used when worksheetLayoutMode === 'flow-page' */
+  worksheetFlowRows?: WorksheetFlowRow[];
   pages: NotePage[];
 }
 

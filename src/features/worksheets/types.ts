@@ -15,7 +15,18 @@ export type WorksheetBlockKind =
   | 'cloze-drag'
   | 'hypothesis-puzzle'
   | 'variable-control'
+  | 'rich-media'
+  | 'sketch-pad'
   | 'student-upload';
+
+export type WorksheetFlowRowLayout = '1' | '1-1' | '1-2' | '2-1';
+
+export interface WorksheetFlowRow {
+  id: string;
+  layout: WorksheetFlowRowLayout;
+  /** Length 1 for '1', length 2 for '1-1' | '1-2' | '2-1'. Null means empty column slot. */
+  blockIds: Array<string | null>;
+}
 
 export interface WorksheetTableCell {
   value: string;
@@ -216,6 +227,34 @@ export interface VariableControlWorksheetBlock extends WorksheetBlockBase {
   expectedVaryVariableId?: string;
 }
 
+export interface RichMediaWorksheetBlock extends WorksheetBlockBase {
+  kind: 'rich-media';
+  /** Explanatory text, theory note, or activity instructions */
+  bodyText: string;
+  /** Optional embedded image (base64 dataUrl or URL) */
+  imageDataUrl?: string;
+  /** Optional caption under the image */
+  imageCaption?: string;
+}
+
+export interface SketchPadStroke {
+  color: string;
+  width: number;
+  points: Array<{ x: number; y: number }>;
+}
+
+export interface SketchPadWorksheetBlock extends WorksheetBlockBase {
+  kind: 'sketch-pad';
+  /** Prompt / drawing instruction shown above the pad */
+  prompt: string;
+  /** Logical canvas height in px (default 240) */
+  canvasHeight: number;
+  /** Optional background grid style */
+  gridStyle?: 'blank' | 'dots' | 'grid';
+  /** Optional strokes drawn by teacher as template/starter */
+  strokes: SketchPadStroke[];
+}
+
 export interface StudentUploadWorksheetBlock extends WorksheetBlockBase {
   kind: 'student-upload';
   prompt: string;
@@ -243,6 +282,8 @@ export type WorksheetBlockObject =
   | ClozeDragWorksheetBlock
   | HypothesisPuzzleWorksheetBlock
   | VariableControlWorksheetBlock
+  | RichMediaWorksheetBlock
+  | SketchPadWorksheetBlock
   | StudentUploadWorksheetBlock;
 
 /** Extract 11-char YouTube video ID from watch, youtu.be, shorts, or embed URLs */
@@ -906,6 +947,65 @@ export function createDefaultVariableControlBlock(
         ],
     measuredName: isEl ? 'Περίοδος ταλάντωσης T' : 'Oscillation period T',
     measuredUnit: 's',
+    layerId,
+    zOrder,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+export function createDefaultRichMediaBlock(
+  locale: 'el' | 'en',
+  x: number,
+  y: number,
+  layerId?: string,
+  zOrder?: number
+): RichMediaWorksheetBlock {
+  const isEl = locale === 'el';
+  return {
+    id: makeUid('ws-media'),
+    version: 1,
+    kind: 'rich-media',
+    x,
+    y,
+    width: 560,
+    height: 180,
+    title: isEl ? 'Κείμενο / Εικόνα' : 'Text / Image',
+    points: 0,
+    locale,
+    bodyText: isEl
+      ? 'Παρατήρησε το φαινόμενο και σημείωσε τις βασικές σου παρατηρήσεις πριν ξεκινήσεις τη διερεύνηση.'
+      : 'Observe the phenomenon and note your initial observations before starting the investigation.',
+    layerId,
+    zOrder,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+export function createDefaultSketchPadBlock(
+  locale: 'el' | 'en',
+  x: number,
+  y: number,
+  layerId?: string,
+  zOrder?: number
+): SketchPadWorksheetBlock {
+  const isEl = locale === 'el';
+  return {
+    id: makeUid('ws-sketch'),
+    version: 1,
+    kind: 'sketch-pad',
+    x,
+    y,
+    width: 560,
+    height: 290,
+    title: isEl ? 'Πενάκι / Καμβάς' : 'Sketch Pad',
+    points: 1,
+    locale,
+    prompt: isEl
+      ? 'Σχεδίασε με το πενάκι σου το διάγραμμα δυνάμεων ή τη διάταξη του πειράματος:'
+      : 'Sketch the force diagram or experimental setup below:',
+    canvasHeight: 220,
+    gridStyle: 'dots',
+    strokes: [],
     layerId,
     zOrder,
     createdAt: new Date().toISOString(),

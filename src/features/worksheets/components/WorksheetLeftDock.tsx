@@ -8,12 +8,14 @@ import {
   ClipboardPaste,
   Copy,
   ExternalLink,
+  FileText,
   FileUp,
   GripVertical,
   Heart,
   LineChart,
   ListChecks,
   Loader2,
+  PenTool,
   Puzzle,
   Share2,
   SlidersHorizontal,
@@ -33,7 +35,9 @@ import {
   createDefaultGraphBlock,
   createDefaultHypothesisPuzzleBlock,
   createDefaultMultipleChoiceBlock,
+  createDefaultRichMediaBlock,
   createDefaultSectionHeaderBlock,
+  createDefaultSketchPadBlock,
   createDefaultStudentUploadBlock,
   createDefaultTableGraphBlock,
   createDefaultTrueFalseBlock,
@@ -518,6 +522,10 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
       newBlock = createDefaultHypothesisPuzzleBlock(locale, x, y, layerId, zOrder);
     } else if (kind === 'variable-control') {
       newBlock = createDefaultVariableControlBlock(locale, x, y, layerId, zOrder);
+    } else if (kind === 'rich-media') {
+      newBlock = createDefaultRichMediaBlock(locale, x, y, layerId, zOrder);
+    } else if (kind === 'sketch-pad') {
+      newBlock = createDefaultSketchPadBlock(locale, x, y, layerId, zOrder);
     } else {
       newBlock = createDefaultClozeBlock(locale, x, y, layerId, zOrder);
     }
@@ -722,6 +730,81 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
         </div>
       </button>
 
+      {/* Layout Mode Toggle: Classic A4 Pages vs Continuous Flow Page */}
+      {(() => {
+        const curNb = ctx.activeNotebook as Notebook | undefined;
+        const setNbs = ctx.setNotebooks as React.Dispatch<React.SetStateAction<Notebook[]>> | undefined;
+        if (!curNb || !setNbs) return null;
+        return (
+        <div className="rounded-xl bg-[#f7f5f0]/85 border border-[#dfd8cb] p-2 space-y-1.5">
+          <div className="text-[10px] font-bold tracking-wider text-[#5c768d]">
+            {isEl ? 'ΜΟΡΦΗ ΦΥΛΛΟΥ ΕΡΓΑΣΙΑΣ' : 'WORKSHEET LAYOUT'}
+          </div>
+          <div className="grid grid-cols-2 gap-1 bg-[#ece7dc] p-0.5 rounded-lg border border-[#dfd8cb]">
+            <button
+              type="button"
+              onClick={() => {
+                setNbs((prev: Notebook[]) =>
+                  prev.map((nb) =>
+                    nb.id === curNb.id
+                      ? {
+                          ...nb,
+                          worksheetLayoutMode: 'canvas-pages',
+                          updatedAt: getMonotonicIsoTimestamp(),
+                        }
+                      : nb
+                  )
+                );
+                showToast?.(
+                  isEl
+                    ? '📄 Προβολή σε Σελίδες A4 (με ελεύθερο καμβά).'
+                    : '📄 Switched to A4 Pages layout.'
+                );
+              }}
+              className={`px-2 py-1 rounded-md text-[10.5px] font-bold transition cursor-pointer ${
+                curNb.worksheetLayoutMode !== 'flow-page'
+                  ? 'bg-[#1b2a4a] text-white shadow-xs'
+                  : 'text-[#475569] hover:text-[#1b2a4a]'
+              }`}
+            >
+              {isEl ? 'Σελίδες A4' : 'A4 Pages'}
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                const { reconcileFlowRows } = await import('../flow/worksheetFlowHelpers');
+                const rows = reconcileFlowRows(curNb.worksheetFlowRows, curNb);
+                setNbs((prev: Notebook[]) =>
+                  prev.map((nb) =>
+                    nb.id === curNb.id
+                      ? {
+                          ...nb,
+                          worksheetLayoutMode: 'flow-page',
+                          worksheetFlowRows: rows,
+                          updatedAt: getMonotonicIsoTimestamp(),
+                        }
+                      : nb
+                  )
+                );
+                showToast?.(
+                  isEl
+                    ? '✨ Ενιαία Σελίδα (Flow) — πρόσθεσε blocks ανάμεσα & στήλες 1/2 ή 1/3!'
+                    : '✨ Continuous Flow Page enabled!'
+                );
+              }}
+              className={`px-2 py-1 rounded-md text-[10.5px] font-bold transition cursor-pointer ${
+                curNb.worksheetLayoutMode === 'flow-page'
+                  ? 'bg-[#1b2a4a] text-white shadow-xs'
+                  : 'text-[#475569] hover:text-[#1b2a4a]'
+              }`}
+            >
+              {isEl ? 'Ενιαία Σελίδα' : 'Flow Page'}
+            </button>
+          </div>
+        </div>
+        );
+      })()}
+
       {/* Insert Interactive Blocks */}
       <div className="space-y-1.5">
         <div className="text-[10px] font-bold tracking-wider text-[#5c768d] px-1">
@@ -740,6 +823,38 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
             </div>
             <div className="text-[10px] text-[#4a6278] leading-tight truncate">
               {isEl ? 'Εισαγωγή, Πείραμα, κ.λπ.' : 'Intro, Experiment, etc.'}
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleInsertBlock('rich-media')}
+          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#fdfbf7]/80 hover:bg-white border border-[#dfd8cb] shadow-[0_2px_8px_-4px_rgba(27,42,74,0.12),inset_0_1px_0_rgba(255,255,255,0.94)] text-left transition cursor-pointer"
+        >
+          <FileText className="w-4 h-4 text-[#1b2a4a] shrink-0" />
+          <div className="min-w-0">
+            <div className="text-[11.5px] font-bold leading-tight text-[#1b2a4a] truncate">
+              {isEl ? 'Κείμενο / Εικόνα' : 'Text / Image'}
+            </div>
+            <div className="text-[10px] text-[#5c768d] leading-tight truncate">
+              {isEl ? 'Θεωρία, εκφώνηση & φωτό' : 'Theory, prompt & image'}
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleInsertBlock('sketch-pad')}
+          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#fdfbf7]/80 hover:bg-white border border-[#dfd8cb] shadow-[0_2px_8px_-4px_rgba(27,42,74,0.12),inset_0_1px_0_rgba(255,255,255,0.94)] text-left transition cursor-pointer"
+        >
+          <PenTool className="w-4 h-4 text-[#1b2a4a] shrink-0" />
+          <div className="min-w-0">
+            <div className="text-[11.5px] font-bold leading-tight text-[#1b2a4a] truncate">
+              {isEl ? 'Πενάκι / Καμβάς' : 'Sketch Pad'}
+            </div>
+            <div className="text-[10px] text-[#5c768d] leading-tight truncate">
+              {isEl ? 'Ελεύθερη γραφή & σχέδιο' : 'Freehand pen & drawing'}
             </div>
           </div>
         </button>

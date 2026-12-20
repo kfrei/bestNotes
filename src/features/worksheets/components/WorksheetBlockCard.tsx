@@ -29,6 +29,8 @@ import {
 import { StudentUploadBlockView } from './StudentUploadBlockView';
 import { HypothesisPuzzleBlockView } from './HypothesisPuzzleBlockView';
 import { VariableControlStrategyBlockView } from './VariableControlStrategyBlockView';
+import { RichMediaBlockView } from './RichMediaBlockView';
+import { SketchPadBlockView } from './SketchPadBlockView';
 import { AutoGrowTextarea } from './AutoGrowTextarea';
 import { AlbertTeacherHelpPopover } from '../albert/AlbertTeacherHelpPopover';
 import { AlbertStudentAssistant } from '../albert/AlbertStudentAssistant';
@@ -75,6 +77,8 @@ export interface WorksheetBlockCardProps {
   groupPeerTextIds?: string[];
   /** Select / unselect this card (touch-friendly alternative to Shift+Click) */
   onToggleSelect?: (block: WorksheetBlockObject) => void;
+  /** When true, card renders in responsive relative Flow Page grid (no absolute positioning) */
+  isFlowMode?: boolean;
 }
 
 export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
@@ -104,6 +108,7 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
   groupPeerBlockIds,
   groupPeerTextIds,
   onToggleSelect,
+  isFlowMode = false,
 }) => {
   const isEl = locale === 'el';
   const [copiedFlash, setCopiedFlash] = useState(false);
@@ -632,6 +637,10 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
       ? isEl ? 'ΥΠΟΘΕΣΗ (PUZZLE)' : 'HYPOTHESIS PUZZLE'
       : block.kind === 'variable-control'
       ? isEl ? 'ΕΛΕΓΧΟΣ ΜΕΤΑΒΛΗΤΩΝ' : 'VARIABLE CONTROL'
+      : block.kind === 'rich-media'
+      ? isEl ? 'ΚΕΙΜΕΝΟ / ΕΙΚΟΝΑ' : 'TEXT / IMAGE'
+      : block.kind === 'sketch-pad'
+      ? isEl ? 'ΠΕΝΑΚΙ / ΚΑΜΒΑΣ' : 'SKETCH PAD'
       : isEl ? 'ΣΥΜΠΛΗΡΩΣΗ ΚΕΝΟΥ' : 'FILL IN THE BLANKS';
 
   // --- TABLE & GRAPH RENDERER ---
@@ -1398,6 +1407,10 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
       ? isEl ? 'Διατύπωση Υπόθεσης' : 'Hypothesis'
       : block.kind === 'variable-control'
       ? isEl ? 'Στρατηγική Ελέγχου Μεταβλητών' : 'Variable Control Strategy'
+      : block.kind === 'rich-media'
+      ? isEl ? 'Κείμενο / Εικόνα' : 'Text / Image'
+      : block.kind === 'sketch-pad'
+      ? isEl ? 'Πενάκι / Καμβάς' : 'Sketch Pad'
       : block.kind === 'multiple-choice'
       ? isEl ? 'Ερώτηση Πολλαπλής Επιλογής' : 'Multiple Choice'
       : block.kind === 'true-false'
@@ -1421,16 +1434,25 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
         }
         ev.stopPropagation();
       }}
-      style={{
-        position: 'absolute',
-        left: `${boxX}px`,
-        top: `${boxY + (isStudentMode ? studentYOffset : 0)}px`,
-        width: `${boxW}px`,
-        transform: boxScale !== 1 ? `scale(${boxScale})` : undefined,
-        transformOrigin: 'top left',
-        zIndex: showStylePopover || showAlbertPopover ? 90 : isSelected ? 35 : 27,
-        background: 'transparent',
-      }}
+      style={
+        isFlowMode
+          ? {
+              position: 'relative',
+              width: '100%',
+              zIndex: showStylePopover || showAlbertPopover ? 90 : isSelected ? 35 : 10,
+              background: '#ffffff',
+            }
+          : {
+              position: 'absolute',
+              left: `${boxX}px`,
+              top: `${boxY + (isStudentMode ? studentYOffset : 0)}px`,
+              width: `${boxW}px`,
+              transform: boxScale !== 1 ? `scale(${boxScale})` : undefined,
+              transformOrigin: 'top left',
+              zIndex: showStylePopover || showAlbertPopover ? 90 : isSelected ? 35 : 27,
+              background: 'transparent',
+            }
+      }
       className={`rounded-xl pointer-events-auto ${
         isTimelineStudentCard
           ? 'pl-4 pr-1 py-1'
@@ -1925,6 +1947,22 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
           onStudentSelectionChange={setVcSelectionSummary}
         />
       )}
+      {block.kind === 'rich-media' && (
+        <RichMediaBlockView
+          block={block}
+          locale={locale}
+          isStudentMode={isStudentMode}
+          onUpdateBlock={(next, rec) => onUpdateBlock(next, rec)}
+        />
+      )}
+      {block.kind === 'sketch-pad' && (
+        <SketchPadBlockView
+          block={block}
+          locale={locale}
+          isStudentMode={isStudentMode}
+          onUpdateBlock={(next, rec) => onUpdateBlock(next, rec)}
+        />
+      )}
 
       {/* Albert ("Αλβέρτος") Student Guided-Inquiry Assistant (Hint or Open AI Tutor) */}
       {isStudentMode && isClosedEndedWorksheetBlock(block) && (block.helpMode || 'none') !== 'none' && (() => {
@@ -1962,6 +2000,8 @@ export const WorksheetBlockCard: React.FC<WorksheetBlockCardProps> = ({
         block.kind !== 'student-upload' &&
         block.kind !== 'hypothesis-puzzle' &&
         block.kind !== 'variable-control' &&
+        block.kind !== 'rich-media' &&
+        block.kind !== 'sketch-pad' &&
         block.kind !== 'section-header' && (
         <div className="flex items-center justify-between gap-2 mt-2.5 pt-1.5 border-t border-[#dfd8cb]/70">
           <div className="flex items-center gap-1.5">

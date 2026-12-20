@@ -14,7 +14,12 @@ import type { ShadingStyle3D } from "../../utils/extrude3DRenderer";
 import { computeFreehandKeyNodeIndices, convertPlainTextToMathLatex, splitAndCleanMathLatexLines } from "../../utils/geometryAndAlgorithms";
 import { findAngleVertexAtPoint, isSameAngleEditor } from "../../utils/interactiveAngleTool";
 import { getCachedKatex, loadKatex } from "../../utils/lazyKatex";
-import { saveNotebooksToLocalAndIdb } from "../../services/storage";
+import { getMonotonicIsoTimestamp, saveNotebooksToLocalAndIdb } from "../../services/storage";
+import { getActiveCanvasLocale } from "../../i18n/canvasLocale";
+import {
+  getWorksheetStudentPreviewMode,
+  WORKSHEET_PREVIEW_EVENT,
+} from "../../features/worksheets/components/PageWorksheetBlocksOverlay";
 import { validateAndCorrectChemicalEquation } from "../../utils/periodicTableData";
 import { LivePdfPageBadgeOverlay } from "../../features/livePdf/LivePdfPageBadgeOverlay";
 import { buildLivePdfShareUrl, isNotebookPublishedAsLivePdf } from "../../features/livePdf/livePdfCloudService";
@@ -34,6 +39,9 @@ import { PageSelectionAndStudioOverlays } from "./PageSelectionAndStudioOverlays
 
 const LazyPageWorksheetBlocksOverlay = React.lazy(
   () => import("../../features/worksheets/components/PageWorksheetBlocksOverlay")
+);
+const LazyWorksheetFlowPageView = React.lazy(
+  () => import("../../features/worksheets/flow/WorksheetFlowPageView")
 );
 const LazyWorkspaceWorksheetStudentNav = React.lazy(
   () => import("../../features/worksheets/components/WorksheetStudentNavOverlay")
@@ -327,6 +335,40 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
     }
     syncVisiblePdfWindow(pdfKey, visibleNums, curPage.pdfPageNumber, prefetchQuality);
   }, [activeNotebook.id, activeNotebook.pages.length, activePageIndex, multiPageSpreadCols]);
+
+  const [flowStudentPreview, setFlowStudentPreview] = React.useState<boolean>(() =>
+    getWorksheetStudentPreviewMode()
+  );
+  React.useEffect(() => {
+    const onToggle = () => setFlowStudentPreview(getWorksheetStudentPreviewMode());
+    window.addEventListener(WORKSHEET_PREVIEW_EVENT, onToggle);
+    return () => window.removeEventListener(WORKSHEET_PREVIEW_EVENT, onToggle);
+  }, []);
+
+  if (activeNotebook.worksheetLayoutMode === 'flow-page') {
+    return (
+      <React.Suspense fallback={null}>
+        <LazyWorksheetFlowPageView
+          notebook={activeNotebook}
+          locale={getActiveCanvasLocale() === 'el' ? 'el' : 'en'}
+          isStudentMode={Boolean(isLivePdfMode || flowStudentPreview)}
+          onUpdateNotebook={(updater, recordUndo) => {
+            if (ctx.suppressNextUndoRecordRef && recordUndo) {
+              ctx.suppressNextUndoRecordRef.current = false;
+            }
+            ctx.setNotebooks?.((prev: Notebook[]) =>
+              prev.map((nb) =>
+                nb.id === activeNotebook.id
+                  ? { ...updater(nb), updatedAt: getMonotonicIsoTimestamp() }
+                  : nb
+              )
+            );
+          }}
+          onShowToast={ctx.showToast}
+        />
+      </React.Suspense>
+    );
+  }
 
   return (
     <>
