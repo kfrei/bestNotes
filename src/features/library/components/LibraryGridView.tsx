@@ -543,7 +543,7 @@ export const LibraryGridView: React.FC<{ ctx: LibraryWorkspaceViewCtx; viewCtx: 
                                 void importFilesAsDocument(droppedFiles, true);
                               }
                             }}
-                            title="Σύρε (Drag & Drop) ή πάτα εδώ για άνοιγμα .bestNotes, .pdf, .pptx, .png, .jpg, .gif"
+                            title="Σύρε (Drag & Drop) ή πάτα εδώ για άνοιγμα .bestNotes, .pdf, .docx, .pptx, .png, .jpg, .gif"
                             className="group cursor-pointer flex flex-col items-stretch w-full"
                           >
                             <div
@@ -588,7 +588,7 @@ export const LibraryGridView: React.FC<{ ctx: LibraryWorkspaceViewCtx; viewCtx: 
                                     : 'text-slate-400 group-hover:text-slate-600'
                                 }`}
                               >
-                                .bestNotes • .pdf • .pptx • .png • .jpg • .gif
+                                .bestNotes • .pdf • .docx • .pptx • .png • .jpg • .gif
                               </span>
                               <span className="mt-3 px-2.5 py-1 rounded-lg bg-white/70 border border-slate-300/60 text-[10px] font-semibold text-slate-400 group-hover:text-slate-600">
                                 + Άνοιγμα Αρχείου
@@ -933,6 +933,8 @@ export const LibraryGridView: React.FC<{ ctx: LibraryWorkspaceViewCtx; viewCtx: 
                                       >
                                         {isShowcaseNotebook(nb) && !isAdminUser
                                           ? 'Demo'
+                                          : nb.sourceFormat === '.docx'
+                                          ? '.docx'
                                           : nb.sourceFormat === '.pptx'
                                           ? '.pptx'
                                           : nb.sourceFormat === '.pdf'

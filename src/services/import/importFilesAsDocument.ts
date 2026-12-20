@@ -168,7 +168,9 @@ export function createImportFilesAsDocument(ctx: createImportFilesAsDocumentCtx)
       const targetNbId = isNewDocMode ? `nb-doc-${Date.now()}` : activeNotebook.id;
       let hasPdf = false;
       let hasPptx = false;
+      let hasDocx = false;
       let hadLegacyPpt = false;
+      let hadLegacyDoc = false;
       let totalNativeBytes = 0;
       const importedPages: NotePage[] = [];
       for (const file of files) {
@@ -177,6 +179,14 @@ export function createImportFilesAsDocument(ctx: createImportFilesAsDocumentCtx)
           hadLegacyPpt = true;
           continue;
         }
+        if (lower.endsWith('.doc') && !lower.endsWith('.docx')) {
+          hadLegacyDoc = true;
+          continue;
+        }
+        const isDocx =
+          lower.endsWith('.docx') ||
+          file.type ===
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
         const isPptx =
           lower.endsWith('.pptx') ||
           file.type ===
@@ -191,10 +201,20 @@ export function createImportFilesAsDocument(ctx: createImportFilesAsDocumentCtx)
           lower.endsWith('.webp') ||
           lower.endsWith('.bmp') ||
           lower.endsWith('.svg');
-        if (!isPdf && !isImg && !isPptx) continue;
+        if (!isPdf && !isImg && !isPptx && !isDocx) continue;
         totalNativeBytes += file.size || 0;
 
-        if (isPptx) {
+        if (isDocx) {
+          hasDocx = true;
+          setStatusBanner(`⏳ Φόρτωση Word "${file.name}"...`);
+          const { importDocxFileToPages } = await import('../../utils/docx/docxCanvasImporter');
+          const docxPages = await importDocxFileToPages(file, (curr, total) => {
+            setStatusBanner(
+              `⏳ Φόρτωση Word "${file.name}": Σελίδα ${curr} από ${total}...`
+            );
+          });
+          importedPages.push(...docxPages);
+        } else if (isPptx) {
           hasPptx = true;
           setStatusBanner(`⏳ Φόρτωση PowerPoint "${file.name}"...`);
           const { importPptxFileToPages } = await import('../../utils/pptx/pptxImporter');
@@ -226,12 +246,16 @@ export function createImportFilesAsDocument(ctx: createImportFilesAsDocumentCtx)
 
       if (importedPages.length === 0) {
         setStatusBanner(null);
-        if (hadLegacyPpt) {
+        if (hadLegacyDoc) {
+          showToast(
+            'ℹ️ Τα παλιά αρχεία .doc (1997–2003) δεν διαβάζονται απευθείας — αποθήκευσέ το ως .docx ή .pdf και εισήγαγέ το!'
+          );
+        } else if (hadLegacyPpt) {
           showToast(
             'ℹ️ Τα παλιά αρχεία .ppt (1997–2003) δεν διαβάζονται απευθείας — αποθήκευσέ το ως .pptx ή .pdf και εισήγαγέ το!'
           );
         } else {
-          showToast('⚠️ Επίλεξε αρχείο .bestNotes, .pdf, .pptx, .png, .jpg ή .gif!');
+          showToast('⚠️ Επίλεξε αρχείο .bestNotes, .pdf, .docx, .pptx, .png, .jpg ή .gif!');
         }
         return;
       }
@@ -247,7 +271,7 @@ export function createImportFilesAsDocument(ctx: createImportFilesAsDocumentCtx)
           });
           return;
         }
-        const baseTitle = files[0].name.replace(/\.(pdf|pptx|jpe?g|png|gif|webp|bmp|svg)$/i, '');
+        const baseTitle = files[0].name.replace(/\.(pdf|docx|pptx|jpe?g|png|gif|webp|bmp|svg)$/i, '');
         const rawAssignedFolder =
           targetFolderOverride !== undefined ? targetFolderOverride : activeLibraryFolder || '';
         const isAssignedShowcase = isShowcaseFolderPath(
@@ -264,9 +288,9 @@ export function createImportFilesAsDocument(ctx: createImportFilesAsDocumentCtx)
           id: effectiveNewNbId,
           title: baseTitle,
           folder: assignedFolder,
-          coverColor: hasPptx ? '#d97706' : hasPdf ? '#dc2626' : '#0284c7',
+          coverColor: hasDocx ? '#2563eb' : hasPptx ? '#d97706' : hasPdf ? '#dc2626' : '#0284c7',
           updatedAt: new Date().toISOString(),
-          sourceFormat: hasPptx ? '.pptx' : hasPdf ? '.pdf' : '.image',
+          sourceFormat: hasDocx ? '.docx' : hasPptx ? '.pptx' : hasPdf ? '.pdf' : '.image',
           nativeFileSizeBytes: totalNativeBytes > 0 ? totalNativeBytes : undefined,
           ...(creatingShowcaseDoc ? { isShowcase: true } : {}),
           pages: importedPages,
