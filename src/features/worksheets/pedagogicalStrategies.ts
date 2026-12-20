@@ -9,6 +9,7 @@
 
 export type WorksheetPedagogicalStrategy =
   | 'inquiry_5e'
+  | 'pedaste_inquiry'
   | 'guided_poe'
   | 'deductive_cer'
   | 'procedural_scaffolding'
@@ -48,6 +49,19 @@ export const PEDAGOGICAL_STRATEGIES: PedagogicalStrategySpec[] = [
     albertDirectiveEn:
       'TEACHING STRATEGY (5E Inquiry): Guide the student to inspect evidence/data, control one variable at a time, and connect observations back to their hypothesis.',
     defaultSkills: ['experimental', 'conceptual', 'transfer'],
+  },
+  {
+    id: 'pedaste_inquiry',
+    labelEl: 'Κύκλος Διερεύνησης (Pedaste)',
+    shortLabelEl: 'Pedaste (5 Φάσεις)',
+    summaryEl: 'Προσανατολισμός → Εννοιολόγηση (Υπόθεση) → Διερεύνηση (Έλεγχος Μεταβλητών) → Συμπεράσματα → Συζήτηση',
+    generatorDirective:
+      'INSTRUCTIONAL STRATEGY: Pedaste et al. (2015) Inquiry-Based Learning Cycle (5 Phases: 1. Orientation -> 2. Conceptualization [Questioning & Hypothesis Generation] -> 3. Investigation [Exploration, Experimentation / Control of Variables, Data Interpretation] -> 4. Conclusion [comparing evidence against the hypothesis] -> 5. Discussion [Communication & Reflection]). Organize the worksheet sections explicitly along these 5 phases, pairing Conceptualization with a hypothesis-puzzle, Investigation with experimental design/data-table/graph, Conclusion with evidence-based verification of the hypothesis, and Discussion with a brief reflection/communication prompt.',
+    albertDirectiveEl:
+      'ΣΤΡΑΤΗΓΙΚΗ ΜΑΘΗΜΑΤΟΣ (Κύκλος Διερεύνησης Pedaste — 5 Φάσεις): Καθοδήγησε τον μαθητή ανάλογα με τη φάση διερεύνησης: στον Προσανατολισμό ενεργοποίησε την απορία, στην Εννοιολόγηση βοήθησε να διατυπώσει ελέγξιμη υπόθεση, στη Διερεύνηση τήρησε τον έλεγχο μεταβλητών (1 μεταβλητή τη φορά) & ανάγνωση δεδομένων, στα Συμπεράσματα σύνδεσε τα δεδομένα με την αρχική υπόθεση («Επιβεβαιώθηκε ή διαψεύστηκε η υπόθεσή σου;») και στη Συζήτηση ενθάρρυνε σύντομο αναστοχασμό.',
+    albertDirectiveEn:
+      'TEACHING STRATEGY (Pedaste et al. 2015 Inquiry Cycle — 5 Phases): Scaffold the student through Orientation (curiosity/problem), Conceptualization (testable question & hypothesis), Investigation (fair-test variable control & data interpretation), Conclusion (reconciling findings with the hypothesis), and Discussion (communication & reflection).',
+    defaultSkills: ['experimental', 'conceptual', 'deductive', 'transfer'],
   },
   {
     id: 'guided_poe',
