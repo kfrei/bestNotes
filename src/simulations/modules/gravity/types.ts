@@ -37,6 +37,8 @@ export interface GravitySpringBumper {
   coils: number;
   /** Live elastic potential energy U_el = 0.5 * k * dx^2 in Joules */
   elasticEnergyJ: number;
+  /** Original stroke points in spring-local coordinates (u along anchor->tip, v perpendicular) to preserve exact user shape! */
+  localPoints?: Array<{ u: number; v: number }>;
 }
 
 export interface GravityPusher {

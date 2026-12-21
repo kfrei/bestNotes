@@ -168,13 +168,28 @@ export function buildSpringBumperFromStroke(
   const dx = freeTip.x - anchor.x;
   const dy = freeTip.y - anchor.y;
   const len = Math.max(1, Math.hypot(dx, dy));
+  const dirX = dx / len;
+  const dirY = dy / len;
+  const perpDirX = -dirY;
+  const perpDirY = dirX;
+
+  // Store exact original stroke points in spring-local frame (u: 0..restLength, v: perpendicular offset)
+  // so the spring keeps 100% of its authentic drawn shape at any angle and compresses smoothly along its axis!
+  const localPoints = s.points.map((pt) => {
+    const rx = pt.x - anchor.x;
+    const ry = pt.y - anchor.y;
+    return {
+      u: rx * dirX + ry * dirY,
+      v: rx * perpDirX + ry * perpDirY,
+    };
+  });
 
   return {
     strokeId: s.id,
     anchorX: anchor.x,
     anchorY: anchor.y,
-    dirX: dx / len,
-    dirY: dy / len,
+    dirX,
+    dirY,
     restLength,
     currentLength: restLength,
     minLength: Math.max(14, restLength * 0.24),
@@ -184,6 +199,7 @@ export function buildSpringBumperFromStroke(
     lineWidth: Math.max(2, Math.min(4, s.width || 2.5)),
     coils: Math.max(5, Math.min(12, Math.round(restLength / 13))),
     elasticEnergyJ: 0,
+    localPoints,
   };
 }
 
@@ -296,65 +312,56 @@ export function renderGravitySpringBumpers(
     );
     const angle = Math.atan2(sp.dirY, sp.dirX);
     const L = Math.max(sp.minLength, sp.currentLength);
-    const lead = Math.min(10, L * 0.14);
-    const coilSpan = Math.max(6, L - lead * 2);
+    const scaleL = L / Math.max(1, sp.restLength);
     const amp = sp.halfThickness * 0.92;
-    const coils = sp.coils;
 
     ctx.save();
     ctx.translate(sp.anchorX, sp.anchorY);
     ctx.rotate(angle);
 
-    // Subtle orange glow when compressed
+    // Subtle orange tint while actively compressed
     ctx.strokeStyle = compRatio > 0.04 ? '#c2410c' : sp.color;
     ctx.lineWidth = sp.lineWidth;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    // Anchor foot bar (wall contact)
-    ctx.beginPath();
-    ctx.moveTo(0, -amp * 0.95);
-    ctx.lineTo(0, amp * 0.95);
-    ctx.stroke();
-
-    // Lead-in segment -> smooth coiled loops -> free-tip lead-out
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(lead, 0);
-
-    const steps = coils * 16;
-    for (let i = 1; i <= steps; i++) {
-      const u = i / steps; // 0..1
-      const theta = u * coils * Math.PI * 2;
-      // Classic 3D helical spring projection
-      const loopR = Math.min(amp * 0.32, (coilSpan / coils) * 0.36);
-      const px = lead + u * coilSpan + Math.sin(theta) * loopR;
-      const py = -Math.sin(theta) * amp;
-      ctx.lineTo(px, py);
+    if (sp.localPoints && sp.localPoints.length >= 2) {
+      // Preserve 100% of the original drawn spring geometry, compressing cleanly along its axis
+      ctx.beginPath();
+      for (let i = 0; i < sp.localPoints.length; i++) {
+        const pt = sp.localPoints[i];
+        const px = pt.u * scaleL;
+        const py = pt.v;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    } else {
+      const lead = Math.min(10, L * 0.14);
+      const coilSpan = Math.max(6, L - lead * 2);
+      const coils = sp.coils;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(lead, 0);
+      const steps = coils * 16;
+      for (let i = 1; i <= steps; i++) {
+        const u = i / steps;
+        const theta = u * coils * Math.PI * 2;
+        const loopR = Math.min(amp * 0.36, (coilSpan / coils) * 0.38);
+        const px = lead + u * coilSpan - Math.cos(theta) * loopR + loopR;
+        const py = -Math.sin(theta) * amp;
+        ctx.lineTo(px, py);
+      }
+      ctx.lineTo(L, 0);
+      ctx.stroke();
     }
 
-    ctx.lineTo(L, 0);
-    ctx.stroke();
-
-    // Small bumper cap on the free end
+    // Small perpendicular bumper cap on the free contact end only
     ctx.beginPath();
     ctx.moveTo(L, -amp * 0.6);
     ctx.lineTo(L, amp * 0.6);
     ctx.stroke();
 
-    // Live k & compression readout badge when compressed
-    ctx.rotate(-angle);
-    if (compRatio > 0.02) {
-      const compCm = Math.round(((sp.restLength - sp.currentLength) / GRAVITY_PX_PER_M) * 100);
-      ctx.font = 'bold 10.5px system-ui, -apple-system, sans-serif';
-      ctx.fillStyle = '#c2410c';
-      ctx.textAlign = 'center';
-      ctx.fillText(
-        `Uελ = ${sp.elasticEnergyJ.toFixed(1)} J (Δx=${compCm} cm)`,
-        (sp.dirX * L) * 0.5,
-        -amp - 10
-      );
-    }
     ctx.restore();
   }
 }
