@@ -2153,41 +2153,48 @@
         drawFlowSheetBase('Διδακτικό Σενάριο — Πίεση (Β΄ Γυμνασίου)', sceneIdx >= 6 ? 10 : 6);
 
         if (sceneIdx === 0) {
-          // Scene 1: Cursor clicks each of the 3 creation paths in left dock -> each card appears on click!
-          const hlCycle = u < 0.25 ? 'none' : u < 0.52 ? 'blocks' : u < 0.76 ? 'ai' : 'import';
+          // Scene 1 (Real Screen-Capture style): Authentic blank Flow Page + real left Σενάρια dock with live cursor hovering/highlighting the 3 real creation buttons!
+          const hlCycle = u < 0.22 ? 'none' : u < 0.50 ? 'blocks' : u < 0.76 ? 'ai' : 'import';
           dockOpts = { flowMode: true, highlight: hlCycle === 'ai' ? 'ai' : hlCycle === 'import' ? 'import' : undefined, highlightBlockIdx: hlCycle === 'blocks' ? 0 : -1 };
-          const cards = [
-            ['1. Χειροκίνητα με Εργαλεία', 'Πλήρης έλεγχος blocks, στηλών & Αλβέρτου', '#1b2a4a', 0.28],
-            ['2. Αυτόματα με AI & Στρατηγικές', 'Θέμα ή link βιβλίου → δομημένο σενάριο', '#7c3aed', 0.54],
-            ['3. Ζωντάνεμα Word / PDF', 'Έτοιμο αρχείο → διαδραστικές ασκήσεις', '#0284c7', 0.78],
-          ];
-          cards.forEach(([t0, d0, col, showAt], i) => {
-            const a = easeOutBack(prog(u, showAt, showAt + 0.14));
-            if (a <= 0.01) return;
-            const cy = 220 + i * 165;
-            ctx.save(); ctx.globalAlpha = clamp01(a);
-            ctx.fillStyle = '#ffffff'; ctx.strokeStyle = col; ctx.lineWidth = 1.8;
-            ctx.beginPath(); ctx.roundRect(PAPER.x + 60, cy, PAPER.w - 120, 128, 14); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(PAPER.x + 60, cy, 10, 128, [14, 0, 0, 14]); ctx.fill();
-            ctx.fillStyle = '#1b2a4a'; ctx.font = '900 18px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-            ctx.fillText(t0, PAPER.x + 92, cy + 48);
-            ctx.fillStyle = '#475569'; ctx.font = '600 13.5px system-ui, sans-serif';
-            ctx.fillText(d0, PAPER.x + 92, cy + 82);
-            ctx.restore();
-          });
-          drawScenarioLeftDock(prog(u, 0.04, 0.18), dockOpts);
+          // Authentic empty Flow Page "+ Προσθήκη Block" canvas state (just like a real new Scenario!)
+          ctx.save();
+          ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 5]);
+          ctx.beginPath(); ctx.roundRect(PAPER.x + 28, 430, PAPER.w - 56, 128, 12); ctx.fill(); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#234978'; ctx.font = '800 14.5px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('+ Επίλεξε εργαλείο από το αριστερό μενού «Σενάρια»', PAPER.x + PAPER.w / 2, 480);
+          ctx.fillStyle = '#64748b'; ctx.font = '600 12px system-ui, sans-serif';
+          ctx.fillText('Χειροκίνητα blocks · Νέο Σενάριο (Template / AI) · Εισαγωγή Word / PDF', PAPER.x + PAPER.w / 2, 508);
+          // Authentic active-button callout tooltip next to the hovered left-dock button
+          const callout =
+            hlCycle === 'blocks' ? { y: 372, title: '1. Χειροκίνητα με Εργαλεία', sub: 'Πρόσθεσε blocks, στήλες & ρυθμίσεις Αλβέρτου' } :
+            hlCycle === 'ai' ? { y: 240, title: '2. Νέο Σενάριο (Template / AI)', sub: 'Δημιουργία από θέμα ή link σχολικού βιβλίου' } :
+            hlCycle === 'import' ? { y: 194, title: '3. Εισαγωγή Word / PDF', sub: 'Μετατροπή έτοιμου φύλλου σε διαδραστικό σενάριο' } : null;
+          if (callout) {
+            ctx.shadowColor = 'rgba(27,42,74,0.18)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 6;
+            ctx.fillStyle = '#1b2a4a';
+            ctx.beginPath(); ctx.roundRect(242, callout.y - 26, 310, 52, 10); ctx.fill();
+            ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+            ctx.beginPath(); ctx.moveTo(234, callout.y); ctx.lineTo(243, callout.y - 7); ctx.lineTo(243, callout.y + 7); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#ffffff'; ctx.font = '800 12px system-ui, sans-serif'; ctx.textAlign = 'left';
+            ctx.fillText(callout.title, 256, callout.y - 7);
+            ctx.fillStyle = '#cbd5e1'; ctx.font = '600 10.5px system-ui, sans-serif';
+            ctx.fillText(callout.sub, 256, callout.y + 11);
+          }
+          ctx.restore();
+          drawScenarioLeftDock(prog(u, 0.04, 0.16), dockOpts);
           if (u < 0.48) {
-            const p = arcPoint(420, 380, 120, 372, prog(u, 0.14, 0.27), 24);
-            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.26 && u <= 0.31 };
-            if (u >= 0.27 && u <= 0.36) ripple = { x: 120, y: 372, p: prog(u, 0.27, 0.36) };
+            const p = arcPoint(420, 380, 120, 372, prog(u, 0.12, 0.24), 24);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.23 && u <= 0.28 };
+            if (u >= 0.24 && u <= 0.34) ripple = { x: 120, y: 372, p: prog(u, 0.24, 0.34) };
           } else if (u < 0.72) {
-            const p = arcPoint(120, 372, 120, 240, prog(u, 0.48, 0.53), 14);
-            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.52 && u <= 0.57 };
-            if (u >= 0.53 && u <= 0.62) ripple = { x: 120, y: 240, p: prog(u, 0.53, 0.62) };
+            const p = arcPoint(120, 372, 120, 240, prog(u, 0.48, 0.54), 14);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.53 && u <= 0.58 };
+            if (u >= 0.54 && u <= 0.64) ripple = { x: 120, y: 240, p: prog(u, 0.54, 0.64) };
           } else {
-            const p = arcPoint(120, 240, 120, 194, prog(u, 0.72, 0.77), 12);
-            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.76 && u <= 0.81 };
-            if (u >= 0.77 && u <= 0.86) ripple = { x: 120, y: 194, p: prog(u, 0.77, 0.86) };
+            const p = arcPoint(120, 240, 120, 194, prog(u, 0.72, 0.78), 12);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.77 && u <= 0.82 };
+            if (u >= 0.78 && u <= 0.88) ripple = { x: 120, y: 194, p: prog(u, 0.78, 0.88) };
           }
         } else if (sceneIdx === 1) {
           // Scene 2: Cursor clicks Ενιαία Σελίδα -> clicks 1/2 | 1/2 pill -> ONLY THEN row splits into 2 columns!

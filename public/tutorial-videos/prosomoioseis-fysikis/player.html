@@ -2425,6 +2425,22 @@
         ctx.lineTo(cx + w / 2, baseY - h + 6);
         ctx.lineTo(cx + w / 2 + 4, baseY - h);
         ctx.stroke();
+        // Graduated ml tick marks on glass beaker (matching real ExplainBoards Heat Lab glassware)
+        ctx.strokeStyle = 'rgba(27, 42, 74, 0.35)'; ctx.lineWidth = 1.1;
+        for (let ti = 1; ti <= 4; ti++) {
+          const ty = baseY - (h * 0.16 * ti);
+          const tickW = ti % 2 === 0 ? 14 : 8;
+          ctx.beginPath();
+          ctx.moveTo(cx - w / 2 + 5, ty);
+          ctx.lineTo(cx - w / 2 + 5 + tickW, ty);
+          ctx.stroke();
+        }
+        // Subtle meniscus highlight on top of liquid
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx - w / 2 + 7, baseY - liqH + 2);
+        ctx.quadraticCurveTo(cx, baseY - liqH + 6, cx + w / 2 - 7, baseY - liqH + 2);
+        ctx.stroke();
         // Temp badge
         ctx.fillStyle = '#ffffff';
         ctx.beginPath(); ctx.roundRect(cx - 34, baseY - liqH * 0.56 - 13, 68, 26, 7); ctx.fill();
@@ -2586,175 +2602,161 @@
             if (segU > 0.40 && segU < 0.72) ripple = { x: tp.x, y: tp.y, p: prog(segU, 0.40, 0.72) };
           }
         } else if (sceneIdx === 1) {
-          // Scene 2: Cursor clicks Circuits -> Forces -> Atom -> Mechanics tabs -> each card appears on click!
-          drawTitleBanner('Προσομοιώσεις Φυσικής', 'Κυκλώματα · Δυνάμεις · Άτομο · Μηχανική', 1);
+          // Scene 2 (Real Screen-Capture style): Clicking each Sim tab shows the REAL live simulation directly on the notebook paper (no artificial presentation cards!)
           simOpen = true;
           const s2Tabs = [
-            { tab: 'circuits', tabIdx: 0 },
-            { tab: 'forces', tabIdx: 2 },
-            { tab: 'atom', tabIdx: 4 },
-            { tab: 'gravity', tabIdx: 5 },
+            { tab: 'circuits', tabIdx: 0, title: 'Ηλεκτρικά Κυκλώματα', sub: 'Μπαταρία, λαμπτήρας, διακόπτης & φορά ηλεκτρονίων' },
+            { tab: 'forces', tabIdx: 2, title: 'Δυνάμεις & Διανύσματα', sub: 'Βάρος W, κάθετη αντίδραση N, δύναμη F & τριβή T' },
+            { tab: 'atom', tabIdx: 4, title: 'Άτομο & Χημεία (Bohr)', sub: 'Πυρήνας p⁺/n⁰, στιβάδες K, L & χημικές αντιδράσεις' },
+            { tab: 'gravity', tabIdx: 5, title: 'Μηχανική & Κρούσεις', sub: 'Εκκρεμές m₁, σώμα m₂, ελαστική κρούση & ελατήριο' },
           ];
           const step = Math.min(3, Math.floor(u * 4));
           const localU = u * 4 - step;
-          const tp = simTabPos(s2Tabs[step].tabIdx);
+          const curLab = s2Tabs[step];
+          drawTitleBanner(curLab.title, curLab.sub, easeInOut(clamp01(localU * 3.5)));
+
+          const tp = simTabPos(curLab.tabIdx);
           const prevTp = step > 0 ? simTabPos(s2Tabs[step - 1].tabIdx) : simTabPos(0);
-          const cp = arcPoint(prevTp.x, prevTp.y, tp.x, tp.y, easeInOut(clamp01(localU * 2.4)), 14);
-          cursor = { x: cp.x, y: cp.y, mode: 'pointer', clicking: localU >= 0.32 && localU <= 0.48 };
-          if (localU >= 0.34 && localU <= 0.65) ripple = { x: tp.x, y: tp.y, p: prog(localU, 0.34, 0.65) };
+          const cp = arcPoint(prevTp.x, prevTp.y, tp.x, tp.y, easeInOut(clamp01(localU * 2.5)), 14);
+          cursor = { x: cp.x, y: cp.y, mode: 'pointer', clicking: localU >= 0.22 && localU <= 0.36 };
+          if (localU >= 0.24 && localU <= 0.52) ripple = { x: tp.x, y: tp.y, p: prog(localU, 0.24, 0.52) };
 
-          const cards = [
-            { x: 210, y: 224, title: '⚡ Ηλεκτρικά Κυκλώματα', sub: 'Μπαταρία, λαμπτήρας & φορά ρεύματος', showAt: 0.08 },
-            { x: 560, y: 224, title: '↗ Δυνάμεις & Διανύσματα', sub: 'Βάρος, κάθετη αντίδραση & συνισταμένη', showAt: 0.33 },
-            { x: 210, y: 470, title: '⚛ Άτομο & Χημεία', sub: 'Τροχιές Bohr & χημικές αντιδράσεις', showAt: 0.58 },
-            { x: 560, y: 470, title: '⚙ Μηχανική & Κρούσεις', sub: 'Εκκρεμή, κεκλιμένα επίπεδα & ελατήρια', showAt: 0.83 },
-          ];
-          cards.forEach((c, idx) => {
-            const a = easeOutBack(prog(u, c.showAt, c.showAt + 0.14));
-            if (a <= 0.01) return;
+          // Full-size live ExplainBoards simulation directly on the notebook paper!
+          const mcx = 540, mcy = 445;
+          const sceneFade = clamp01(prog(localU, 0.04, 0.20));
+          ctx.save();
+          ctx.globalAlpha = sceneFade;
+          if (step === 0) {
+            // Full-scale authentic ExplainBoards Circuit on notebook paper
+            const rx = 310, ry = 310, rw = 440, rh = 240;
+            ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 4.2; ctx.lineJoin = 'round';
+            ctx.strokeRect(rx, ry, rw, rh);
+            const perim = 2 * (rw + rh);
+            for (let ei = 0; ei < 14; ei++) {
+              const d = ((ei / 14) * perim + t * 88) % perim;
+              let ex = rx, ey = ry;
+              if (d < rw) { ex = rx + d; ey = ry; }
+              else if (d < rw + rh) { ex = rx + rw; ey = ry + (d - rw); }
+              else if (d < 2 * rw + rh) { ex = rx + rw - (d - rw - rh); ey = ry + rh; }
+              else { ex = rx; ey = ry + rh - (d - 2 * rw - rh); }
+              ctx.fillStyle = '#2563eb';
+              ctx.beginPath(); ctx.arc(ex, ey, 6.2, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#ffffff'; ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+              ctx.fillText('−', ex, ey + 0.5);
+            }
+            // Authentic 2-tone battery on left wire
+            ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.roundRect(rx - 24, mcy - 52, 48, 88, 6); ctx.fill();
+            ctx.fillStyle = '#d97706'; ctx.beginPath(); ctx.roundRect(rx - 24, mcy - 52, 48, 26, [6, 6, 0, 0]); ctx.fill();
+            ctx.fillStyle = '#94a3b8'; ctx.fillRect(rx - 9, mcy - 60, 18, 8);
+            ctx.fillStyle = '#ffffff'; ctx.font = 'bold 14px system-ui'; ctx.textAlign = 'center';
+            ctx.fillText('+', rx, mcy - 38); ctx.fillText('−', rx, mcy + 16);
+            ctx.fillStyle = '#1b2a4a'; ctx.font = '700 12px ExplainBoardsPen, system-ui';
+            ctx.fillText('9 V', rx - 46, mcy - 8);
+            // Glowing lightbulb on top wire
+            const bx = rx + rw * 0.52, by = ry;
+            const glow = ctx.createRadialGradient(bx, by - 8, 4, bx, by - 8, 64);
+            glow.addColorStop(0, 'rgba(251, 191, 36, 0.78)');
+            glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+            ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(bx, by - 8, 64, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#fef3c7'; ctx.strokeStyle = '#d97706'; ctx.lineWidth = 2.4;
+            ctx.beginPath(); ctx.arc(bx, by - 14, 24, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#64748b'; ctx.fillRect(bx - 10, by + 8, 20, 11);
+            // Closed green switch on bottom wire
+            ctx.fillStyle = '#059669';
+            ctx.beginPath(); ctx.arc(rx + rw * 0.42, ry + rh, 6, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(rx + rw * 0.58, ry + rh, 6, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#059669'; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.moveTo(rx + rw * 0.42, ry + rh); ctx.lineTo(rx + rw * 0.58, ry + rh); ctx.stroke();
+          } else if (step === 1) {
+            // Full-scale authentic ExplainBoards Forces & Vectors directly on notebook paper
+            const drawVec = (vx0, vy0, vx1, vy1, col, lbl, ldx = 12, ldy = 0) => {
+              ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 4; ctx.lineCap = 'round';
+              ctx.beginPath(); ctx.moveTo(vx0, vy0); ctx.lineTo(vx1, vy1); ctx.stroke();
+              const a0 = Math.atan2(vy1 - vy0, vx1 - vx0);
+              ctx.beginPath();
+              ctx.moveTo(vx1, vy1);
+              ctx.lineTo(vx1 - 14 * Math.cos(a0 - 0.40), vy1 - 14 * Math.sin(a0 - 0.40));
+              ctx.lineTo(vx1 - 14 * Math.cos(a0 + 0.40), vy1 - 14 * Math.sin(a0 + 0.40));
+              ctx.closePath(); ctx.fill();
+              ctx.font = '800 15px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+              ctx.fillText(lbl, vx1 + ldx, vy1 + ldy);
+            };
+            ctx.strokeStyle = '#1b2a4a'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(260, mcy + 54); ctx.lineTo(820, mcy + 54); ctx.stroke();
+            const bg = ctx.createLinearGradient(mcx - 48, mcy - 22, mcx + 48, mcy + 54);
+            bg.addColorStop(0, '#64748b'); bg.addColorStop(1, '#1e293b');
+            ctx.fillStyle = bg; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.4;
+            ctx.beginPath(); ctx.roundRect(mcx - 48, mcy - 22, 96, 76, 7); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#ffffff'; ctx.font = '800 15px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('m = 2 kg', mcx, mcy + 16);
+            drawVec(mcx, mcy + 16, mcx, mcy + 148, '#dc2626', 'W = 20 N', 42, -6);
+            drawVec(mcx, mcy + 16, mcx, mcy - 118, '#059669', 'N = 20 N', 42, 6);
+            drawVec(mcx + 20, mcy + 16, mcx + 210, mcy + 16, '#2563eb', 'F = 18 N', -18, -20);
+            drawVec(mcx - 20, mcy + 16, mcx - 146, mcy + 16, '#d97706', 'T = 6 N', 12, -20);
+          } else if (step === 2) {
+            // Full-scale authentic ExplainBoards Bohr Atom directly on notebook paper
+            ctx.strokeStyle = 'rgba(100,116,139,0.58)'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(mcx, mcy, 72, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.arc(mcx, mcy, 128, 0, Math.PI * 2); ctx.stroke();
+            ctx.fillStyle = '#475569'; ctx.font = '800 13px system-ui'; ctx.textAlign = 'center';
+            ctx.fillText('K (2 e⁻)', mcx, mcy - 80); ctx.fillText('L (4 e⁻)', mcx, mcy - 136);
+            const nuc = [[-9,-7,'#dc2626'],[9,-8,'#64748b'],[-10,8,'#64748b'],[10,7,'#dc2626'],[0,-12,'#dc2626'],[0,11,'#dc2626'],[0,0,'#475569'],[-14,0,'#dc2626'],[14,0,'#64748b']];
+            nuc.forEach(([nx, ny, col]) => {
+              ctx.fillStyle = col; ctx.beginPath(); ctx.arc(mcx + nx, mcy + ny, 9.5, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.arc(mcx + nx - 2.8, mcy + ny - 2.8, 3, 0, Math.PI * 2); ctx.fill();
+            });
+            const ang = t * 1.8;
+            for (let k = 0; k < 2; k++) {
+              const ea = ang + k * Math.PI;
+              const ex = mcx + Math.cos(ea) * 72, ey = mcy + Math.sin(ea) * 72;
+              ctx.fillStyle = '#2563eb'; ctx.beginPath(); ctx.arc(ex, ey, 8.5, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#ffffff'; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+              ctx.fillText('−', ex, ey + 0.5);
+            }
+            for (let l = 0; l < 4; l++) {
+              const ea = -ang * 0.65 + l * (Math.PI * 0.5);
+              const ex = mcx + Math.cos(ea) * 128, ey = mcy + Math.sin(ea) * 128;
+              ctx.fillStyle = '#2563eb'; ctx.beginPath(); ctx.arc(ex, ey, 8.5, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#ffffff'; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+              ctx.fillText('−', ex, ey + 0.5);
+            }
+            ctx.fillStyle = '#eef4fa'; ctx.strokeStyle = '#bfdbfe'; ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.roundRect(710, 290, 146, 44, 10); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#1b2a4a'; ctx.font = '800 14px system-ui'; ctx.textAlign = 'center';
+            ctx.fillText('⁶C · Άνθρακας', 783, 312);
+          } else {
+            // Full-scale authentic ExplainBoards Mechanics directly on notebook paper
+            const floorY = 580;
+            ctx.strokeStyle = '#1b2a4a'; ctx.lineWidth = 2.8;
+            ctx.beginPath(); ctx.moveTo(230, floorY); ctx.lineTo(845, floorY); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(845, floorY - 54); ctx.lineTo(845, floorY); ctx.stroke();
+            const px = 400, py = 280, pL = floorY - py - 22;
+            ctx.beginPath(); ctx.moveTo(px - 68, py); ctx.lineTo(px + 68, py); ctx.stroke();
             ctx.save();
-            ctx.globalAlpha = clamp01(a);
-            ctx.fillStyle = '#ffffff'; ctx.strokeStyle = step === idx ? '#234978' : '#d6cfc0'; ctx.lineWidth = step === idx ? 2 : 1.4;
-            ctx.beginPath(); ctx.roundRect(c.x, c.y, 326, 214, 14); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = '#1b2a4a'; ctx.font = '800 14px system-ui, sans-serif'; ctx.textAlign = 'left';
-            ctx.fillText(c.title, c.x + 16, c.y + 26);
-            ctx.fillStyle = '#64748b'; ctx.font = '600 11px system-ui, sans-serif';
-            ctx.fillText(c.sub, c.x + 16, c.y + 44);
-            // Authentic miniature ExplainBoards simulations inside each card!
-            const mcx = c.x + 163, mcy = c.y + 132;
-            // Subtle warm paper grid inside card preview area
-            ctx.save();
-            ctx.fillStyle = '#fdfbf7';
-            ctx.strokeStyle = '#e7e2d8';
-            ctx.lineWidth = 1;
-            ctx.beginPath(); ctx.roundRect(c.x + 14, c.y + 56, 298, 144, 10); ctx.fill(); ctx.stroke();
-            ctx.clip();
-            ctx.strokeStyle = 'rgba(203,213,225,0.32)'; ctx.lineWidth = 0.7;
-            for (let gx = c.x + 30; gx < c.x + 310; gx += 18) {
-              ctx.beginPath(); ctx.moveTo(gx, c.y + 56); ctx.lineTo(gx, c.y + 200); ctx.stroke();
-            }
-            for (let gy = c.y + 72; gy < c.y + 200; gy += 18) {
-              ctx.beginPath(); ctx.moveTo(c.x + 14, gy); ctx.lineTo(c.x + 312, gy); ctx.stroke();
-            }
-
-            if (idx === 0) {
-              const rx = mcx - 96, ry = mcy - 38, rw = 192, rh = 82;
-              ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 3.2; ctx.lineJoin = 'round';
-              ctx.strokeRect(rx, ry, rw, rh);
-              const perim = 2 * (rw + rh);
-              for (let ei = 0; ei < 10; ei++) {
-                const d = ((ei / 10) * perim + t * 48) % perim;
-                let ex = rx, ey = ry;
-                if (d < rw) { ex = rx + d; ey = ry; }
-                else if (d < rw + rh) { ex = rx + rw; ey = ry + (d - rw); }
-                else if (d < 2 * rw + rh) { ex = rx + rw - (d - rw - rh); ey = ry + rh; }
-                else { ex = rx; ey = ry + rh - (d - 2 * rw - rh); }
-                ctx.fillStyle = '#2563eb';
-                ctx.beginPath(); ctx.arc(ex, ey, 3.6, 0, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = '#ffffff'; ctx.font = 'bold 5.5px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                ctx.fillText('−', ex, ey + 0.3);
-              }
-              ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.roundRect(rx - 14, mcy - 18, 28, 42, 4); ctx.fill();
-              ctx.fillStyle = '#d97706'; ctx.beginPath(); ctx.roundRect(rx - 14, mcy - 18, 28, 12, [4, 4, 0, 0]); ctx.fill();
-              ctx.fillStyle = '#94a3b8'; ctx.fillRect(rx - 5, mcy - 22, 10, 4);
-              ctx.fillStyle = '#ffffff'; ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center';
-              ctx.fillText('+', rx, mcy - 11.5); ctx.fillText('−', rx, mcy + 14);
-              const bx = mcx + 6, by = ry;
-              const glow = ctx.createRadialGradient(bx, by - 4, 2, bx, by - 4, 30);
-              glow.addColorStop(0, 'rgba(251, 191, 36, 0.72)');
-              glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
-              ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(bx, by - 4, 30, 0, Math.PI * 2); ctx.fill();
-              ctx.fillStyle = '#fef3c7'; ctx.strokeStyle = '#d97706'; ctx.lineWidth = 1.6;
-              ctx.beginPath(); ctx.arc(bx, by - 6, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-              ctx.fillStyle = '#64748b'; ctx.fillRect(bx - 5, by + 6, 10, 6);
-              ctx.fillStyle = '#059669';
-              ctx.beginPath(); ctx.arc(mcx - 16, ry + rh, 3.5, 0, Math.PI * 2); ctx.fill();
-              ctx.beginPath(); ctx.arc(mcx + 16, ry + rh, 3.5, 0, Math.PI * 2); ctx.fill();
-              ctx.strokeStyle = '#059669'; ctx.lineWidth = 2.6;
-              ctx.beginPath(); ctx.moveTo(mcx - 16, ry + rh); ctx.lineTo(mcx + 16, ry + rh); ctx.stroke();
-            } else if (idx === 1) {
-              const drawVec = (vx0, vy0, vx1, vy1, col, lbl, ldx = 8, ldy = 0) => {
-                ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2.8; ctx.lineCap = 'round';
-                ctx.beginPath(); ctx.moveTo(vx0, vy0); ctx.lineTo(vx1, vy1); ctx.stroke();
-                const a0 = Math.atan2(vy1 - vy0, vx1 - vx0);
-                ctx.beginPath();
-                ctx.moveTo(vx1, vy1);
-                ctx.lineTo(vx1 - 9 * Math.cos(a0 - 0.42), vy1 - 9 * Math.sin(a0 - 0.42));
-                ctx.lineTo(vx1 - 9 * Math.cos(a0 + 0.42), vy1 - 9 * Math.sin(a0 + 0.42));
-                ctx.closePath(); ctx.fill();
-                ctx.font = '800 10.5px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                ctx.fillText(lbl, vx1 + ldx, vy1 + ldy);
-              };
-              ctx.strokeStyle = '#1b2a4a'; ctx.lineWidth = 2;
-              ctx.beginPath(); ctx.moveTo(c.x + 36, mcy + 26); ctx.lineTo(c.x + 290, mcy + 26); ctx.stroke();
-              const bg = ctx.createLinearGradient(mcx - 24, mcy - 12, mcx + 24, mcy + 26);
-              bg.addColorStop(0, '#64748b'); bg.addColorStop(1, '#1e293b');
-              ctx.fillStyle = bg; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.6;
-              ctx.beginPath(); ctx.roundRect(mcx - 24, mcy - 12, 48, 38, 4); ctx.fill(); ctx.stroke();
-              drawVec(mcx, mcy + 7, mcx, mcy + 58, '#dc2626', 'W', 13, -4);
-              drawVec(mcx, mcy + 7, mcx, mcy - 50, '#059669', 'N', 13, 4);
-              drawVec(mcx + 8, mcy + 7, mcx + 88, mcy + 7, '#2563eb', 'F = 18 N', -10, -13);
-              drawVec(mcx - 8, mcy + 7, mcx - 64, mcy + 7, '#d97706', 'T', 0, -12);
-            } else if (idx === 2) {
-              ctx.strokeStyle = 'rgba(100,116,139,0.55)'; ctx.lineWidth = 1.3;
-              ctx.beginPath(); ctx.arc(mcx, mcy, 30, 0, Math.PI * 2); ctx.stroke();
-              ctx.beginPath(); ctx.arc(mcx, mcy, 52, 0, Math.PI * 2); ctx.stroke();
-              ctx.fillStyle = '#64748b'; ctx.font = '700 8.5px system-ui'; ctx.textAlign = 'center';
-              ctx.fillText('K', mcx, mcy - 34); ctx.fillText('L', mcx, mcy - 56);
-              const nuc = [[-4,-3,'#dc2626'],[4,-4,'#64748b'],[-5,4,'#64748b'],[5,3,'#dc2626'],[0,-6,'#dc2626'],[0,5,'#dc2626'],[0,0,'#475569']];
-              nuc.forEach(([nx, ny, col]) => {
-                ctx.fillStyle = col; ctx.beginPath(); ctx.arc(mcx + nx, mcy + ny, 4.4, 0, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.arc(mcx + nx - 1.3, mcy + ny - 1.3, 1.4, 0, Math.PI * 2); ctx.fill();
-              });
-              const ang = t * 1.9;
-              for (let k = 0; k < 2; k++) {
-                const ea = ang + k * Math.PI;
-                const ex = mcx + Math.cos(ea) * 30, ey = mcy + Math.sin(ea) * 30;
-                ctx.fillStyle = '#2563eb'; ctx.beginPath(); ctx.arc(ex, ey, 4.2, 0, Math.PI * 2); ctx.fill();
-              }
-              for (let l = 0; l < 4; l++) {
-                const ea = -ang * 0.65 + l * (Math.PI * 0.5);
-                const ex = mcx + Math.cos(ea) * 52, ey = mcy + Math.sin(ea) * 52;
-                ctx.fillStyle = '#2563eb'; ctx.beginPath(); ctx.arc(ex, ey, 4.2, 0, Math.PI * 2); ctx.fill();
-              }
-              ctx.fillStyle = '#eef4fa'; ctx.strokeStyle = '#bfdbfe'; ctx.lineWidth = 1;
-              ctx.beginPath(); ctx.roundRect(c.x + 236, c.y + 66, 66, 22, 6); ctx.fill(); ctx.stroke();
-              ctx.fillStyle = '#1b2a4a'; ctx.font = '800 10px system-ui'; ctx.textAlign = 'center';
-              ctx.fillText('⁶C (2,4)', c.x + 269, c.y + 77.5);
-            } else {
-              const floorY = mcy + 46;
-              ctx.strokeStyle = '#1b2a4a'; ctx.lineWidth = 2.2;
-              ctx.beginPath(); ctx.moveTo(c.x + 28, floorY); ctx.lineTo(c.x + 294, floorY); ctx.stroke();
-              ctx.beginPath(); ctx.moveTo(c.x + 294, floorY - 30); ctx.lineTo(c.x + 294, floorY); ctx.stroke();
-              const px = c.x + 92, py = c.y + 76, pL = floorY - py - 12;
-              ctx.beginPath(); ctx.moveTo(px - 28, py); ctx.lineTo(px + 28, py); ctx.stroke();
-              ctx.save();
-              ctx.strokeStyle = 'rgba(220,38,38,0.45)'; ctx.lineWidth = 1.4; ctx.setLineDash([3, 3]);
-              ctx.beginPath(); ctx.arc(px, py, pL, Math.PI * 0.5, Math.PI * 0.72); ctx.stroke();
-              ctx.restore();
-              const swing = -0.35 + 0.35 * Math.sin(t * 2.4);
-              const bx = px + Math.sin(Math.min(0, swing)) * pL;
-              const by = py + Math.cos(Math.min(0, swing)) * pL;
-              ctx.strokeStyle = '#1b2a4a'; ctx.lineWidth = 1.8;
-              ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(bx, by); ctx.stroke();
-              ctx.fillStyle = '#234978'; ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
-              ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(bx, by, 10, 0, Math.PI * 2); ctx.fill();
-              ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.roundRect(bx - 11, by - 25, 22, 13, 4); ctx.fill();
-              ctx.fillStyle = '#ffffff'; ctx.font = 'bold 8.5px system-ui'; ctx.textAlign = 'center';
-              ctx.fillText('m₁', bx, by - 18.2);
-              const m2g = ctx.createLinearGradient(c.x + 128, floorY - 22, c.x + 154, floorY);
-              m2g.addColorStop(0, '#64748b'); m2g.addColorStop(1, '#1e293b');
-              ctx.fillStyle = m2g; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.3;
-              ctx.beginPath(); ctx.roundRect(c.x + 128, floorY - 22, 26, 22, 3); ctx.fill(); ctx.stroke();
-              ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 0.9;
-              ctx.beginPath(); ctx.roundRect(c.x + 130, floorY - 38, 22, 13, 4); ctx.fill(); ctx.stroke();
-              ctx.fillStyle = '#1b2a4a'; ctx.fillText('m₂', c.x + 141, floorY - 31.2);
-              drawHelicalSpringSegment(c.x + 294, floorY - 12, c.x + 218, floorY - 12, 8, 9, '#1b2a4a', 1.8);
-            }
+            ctx.strokeStyle = 'rgba(220,38,38,0.48)'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+            ctx.beginPath(); ctx.arc(px, py, pL, Math.PI * 0.5, Math.PI * 0.72); ctx.stroke();
             ctx.restore();
-            ctx.restore();
-          });
-          drawSimHostPanel(1, s2Tabs[step].tab, { running: true });
+            const swing = -0.35 + 0.35 * Math.sin(t * 2.6);
+            const bx = px + Math.sin(Math.min(0, swing)) * pL;
+            const by = py + Math.cos(Math.min(0, swing)) * pL;
+            ctx.strokeStyle = '#1b2a4a'; ctx.lineWidth = 2.4;
+            ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(bx, by); ctx.stroke();
+            ctx.fillStyle = '#234978'; ctx.beginPath(); ctx.arc(px, py, 5.5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(bx, by, 20, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.roundRect(bx - 16, by - 46, 32, 20, 6); ctx.fill();
+            ctx.fillStyle = '#ffffff'; ctx.font = '800 11.5px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('m₁', bx, by - 36);
+            const m2g = ctx.createLinearGradient(452, floorY - 44, 500, floorY);
+            m2g.addColorStop(0, '#64748b'); m2g.addColorStop(1, '#1e293b');
+            ctx.fillStyle = m2g; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.8;
+            ctx.beginPath(); ctx.roundRect(452, floorY - 44, 48, 44, 5); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.roundRect(460, floorY - 70, 32, 20, 6); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#1b2a4a'; ctx.fillText('m₂', 476, floorY - 60);
+            drawHelicalSpringSegment(845, floorY - 22, 710, floorY - 22, 9, 17, '#1b2a4a', 2.6);
+          }
+          ctx.restore();
+          drawSimHostPanel(1, curLab.tab, { running: true });
         } else if (sceneIdx === 2) {
           // Scene 3: Click Shapes (△□○) -> Click Spring in sub-bar -> Drag onto page -> Click Weight -> Place under spring!
           drawTitleBanner('1. Απλή Αρμονική Ταλάντωση', 'Ελατήριο & μαγνητικό βαρίδι από το υπομενού Σχημάτων', 1);
