@@ -777,9 +777,17 @@ export function stepGravityScene(
           const targetAngle = Math.atan2(nx, -ny);
           const curAngle = b.angle ?? b.initAngle ?? 0;
           let delta = targetAngle - curAngle;
-          // Shortest path modulo PI (symmetric box)
-          while (delta > Math.PI * 0.5) delta -= Math.PI;
-          while (delta <= -Math.PI * 0.5) delta += Math.PI;
+          const isNearSquare =
+            Math.abs(b.halfW - b.halfH) <= Math.max(b.halfW, b.halfH) * 0.22;
+          if (isNearSquare) {
+            // 4-fold symmetric square: snap to nearest flat face (never flip > 45°)
+            while (delta > Math.PI * 0.25) delta -= Math.PI * 0.5;
+            while (delta <= -Math.PI * 0.25) delta += Math.PI * 0.5;
+          } else {
+            // Shortest path modulo PI (rectangular box)
+            while (delta > Math.PI * 0.5) delta -= Math.PI;
+            while (delta <= -Math.PI * 0.5) delta += Math.PI;
+          }
           b.angle = curAngle + delta * rotBlend;
         }
       }

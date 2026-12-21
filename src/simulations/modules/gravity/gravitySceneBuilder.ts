@@ -436,6 +436,49 @@ export function buildGravitySceneFromStrokes(
     }
   }
 
+  // Base-axis disambiguation for dynamic boxes: `getOrientedHalfExtents` picks the longest side
+  // as `longAxisAngle`, which for a square or slightly taller-than-wide block sitting on an
+  // inclined plane can be perpendicular (90° off) to the slope! Align `(initAngle, angle)` to
+  // whichever of the box's two orthogonal axes matches the underlying slope (or horizontal),
+  // swapping `halfW`/`halfH` accordingly so the box never does a sudden 90° flip on frame 1!
+  const wrapHalfPi = (a: number): number => {
+    let r = a;
+    while (r > Math.PI * 0.5) r -= Math.PI;
+    while (r <= -Math.PI * 0.5) r += Math.PI;
+    return r;
+  };
+  const imageIdSet = new Set(images.map((im) => im.id));
+  for (const bd of dynamicBodies) {
+    if (bd.shapeKind !== 'box' || imageIdSet.has(bd.strokeId)) continue;
+    let refAngle = 0;
+    let bestSegDist = Math.max(bd.halfW, bd.halfH) + 36;
+    for (const seg of segments) {
+      const abx = seg.bx - seg.ax;
+      const aby = seg.by - seg.ay;
+      const lenSq = abx * abx + aby * aby;
+      if (lenSq < 1e-4) continue;
+      const t = Math.max(0, Math.min(1, ((bd.cx - seg.ax) * abx + (bd.cy - seg.ay) * aby) / lenSq));
+      const dx = bd.cx - (seg.ax + t * abx);
+      const dy = bd.cy - (seg.ay + t * aby);
+      const dist = Math.hypot(dx, dy);
+      if (dist > 1e-4 && dist < bestSegDist && dy / dist < -0.15) {
+        bestSegDist = dist;
+        refAngle = Math.atan2(dx / dist, -(dy / dist));
+      }
+    }
+    const ang1 = bd.initAngle ?? 0;
+    const ang2 = wrapHalfPi(ang1 + Math.PI * 0.5);
+    const diff1 = Math.abs(wrapHalfPi(refAngle - ang1));
+    const diff2 = Math.abs(wrapHalfPi(refAngle - ang2));
+    if (diff2 + 1e-4 < diff1) {
+      bd.initAngle = ang2;
+      bd.angle = ang2;
+      const prevW = bd.halfW;
+      bd.halfW = bd.halfH;
+      bd.halfH = prevW;
+    }
+  }
+
   // Visual-contact seating at t = 0: if a resting body (no v0, no tether) is placed visually
   // touching a curve/ramp (within <= 8.5px of its stroke edge), seat it cleanly onto the surface
   // so it glides smoothly instead of doing a tiny micro-drop pinball bounce!
