@@ -2,7 +2,12 @@ import type { Notebook } from '../../types/note';
 import type { TutorialTopicIconId } from './TutorialTopicIcons';
 import { getTutorialVideoLocale, type AppLocale } from '../../i18n/types';
 
-export type TutorialVideoId = 'kyklos-nerou' | 'nomos-hooke' | 'diafora-dynamikou';
+export type TutorialVideoId =
+  | 'kyklos-nerou'
+  | 'nomos-hooke'
+  | 'diafora-dynamikou'
+  | 'prosomoioseis-fysikis'
+  | 'dimiourgia-senariou';
 
 export const TUTORIAL_VIDEO_NONE = 'none';
 
@@ -72,6 +77,38 @@ export const TUTORIAL_VIDEOS_CATALOG: readonly TutorialVideoEntry[] = [
     thumbUrl: '/tutorial-videos/nomos-hooke/thumb.jpg',
     thumbWideUrl: '/tutorial-videos/nomos-hooke/thumb-wide.jpg?v=2',
   },
+  {
+    id: 'prosomoioseis-fysikis',
+    title: 'Προσομοιώσεις Φυσικής — Ταλάντωση, Θερμική Ισορροπία & 6 Εργαστήρια',
+    shortTitle: 'Προσομοιώσεις Φυσικής',
+    sourceNotebookTitles: ['Προσομοιώσεις Φυσικής'],
+    badge: 'Προσομοίωση',
+    topicIcon: 'oscillation',
+    cardSubtitle: 'Ταλάντωση, θερμική ισορροπία & 6 εργαστήρια',
+    durationLabel: '2:49',
+    sizeLabel: '~0,79 MB',
+    description:
+      'Αναλυτική παρουσίαση των 6 εργαστηρίων του πάνελ Sim με πλήρη παραδείγματα: Απλή Αρμονική Ταλάντωση με live διαγράμματα, Θερμική Ισορροπία με θερμόμετρο και Μηχανική.',
+    playerUrl: '/tutorial-videos/prosomoioseis-fysikis/player.html?embed=1&v=1',
+    thumbUrl: '/tutorial-videos/prosomoioseis-fysikis/thumb.jpg?v=1',
+    thumbWideUrl: '/tutorial-videos/prosomoioseis-fysikis/thumb-wide.jpg?v=1',
+  },
+  {
+    id: 'dimiourgia-senariou',
+    title: 'Δημιουργία Σεναρίου — Εργαλεία, AI, Word/PDF & Στρατηγικές',
+    shortTitle: 'Δημιουργία Σεναρίου',
+    sourceNotebookTitles: ['Δημιουργία Σεναρίου'],
+    badge: 'Σενάρια',
+    topicIcon: 'worksheet',
+    cardSubtitle: 'Χειροκίνητα, με AI, Word/PDF & στρατηγικές',
+    durationLabel: '2:55',
+    sizeLabel: '~0,81 MB',
+    description:
+      'Πλήρης οδηγός δημιουργίας διαδραστικού σεναρίου: χειροκίνητα blocks & στήλες, αυτόματη δημιουργία με AI & διδακτικές στρατηγικές, εισαγωγή Word/PDF, Αλβέρτος AI & Live PDF.',
+    playerUrl: '/tutorial-videos/dimiourgia-senariou/player.html?embed=1&v=1',
+    thumbUrl: '/tutorial-videos/dimiourgia-senariou/thumb.jpg?v=1',
+    thumbWideUrl: '/tutorial-videos/dimiourgia-senariou/thumb-wide.jpg?v=1',
+  },
 ] as const;
 
 export const TUTORIAL_VIDEOS_EN_OVERRIDES: Readonly<
@@ -133,6 +170,26 @@ export const TUTORIAL_VIDEOS_EN_OVERRIDES: Readonly<
     thumbUrl: '/tutorial-videos/hookes-law-en/thumb.jpg?v=1',
     thumbWideUrl: '/tutorial-videos/hookes-law-en/thumb-wide.jpg?v=1',
   },
+  'prosomoioseis-fysikis': {
+    title: 'Physics Simulations — Oscillation, Thermal Equilibrium & 6 Labs',
+    shortTitle: 'Physics Simulations',
+    badge: 'Simulation',
+    cardSubtitle: 'Oscillation, thermal equilibrium & 6 labs',
+    durationLabel: '2:49',
+    sizeLabel: '~0.79 MB',
+    description:
+      'Detailed walkthrough of all 6 Sim panel labs, including Simple Harmonic Oscillation with live graphs, Thermal Equilibrium with thermometer, and Mechanics.',
+  },
+  'dimiourgia-senariou': {
+    title: 'Scenario Creation — Tools, AI, Word/PDF & Strategies',
+    shortTitle: 'Scenario Creation',
+    badge: 'Scenarios',
+    cardSubtitle: 'Manual, AI, Word/PDF & teaching strategies',
+    durationLabel: '2:55',
+    sizeLabel: '~0.81 MB',
+    description:
+      'Complete guide to building interactive scenarios: manual blocks & columns, AI generation with teaching strategies & target skills, Word/PDF import, Albert AI & Live PDF.',
+  },
 };
 
 /**
@@ -176,6 +233,10 @@ const EXACT_NOTEBOOK_TITLE_TO_VIDEO: Readonly<Record<string, TutorialVideoId>> =
   'διαφορα δυναμικου': 'diafora-dynamikou',
   'potential difference': 'diafora-dynamikou',
   '2026-11-11 φυσικη, ταση': 'diafora-dynamikou',
+  'προσομοιωσεις φυσικης': 'prosomoioseis-fysikis',
+  'physics simulations': 'prosomoioseis-fysikis',
+  'δημιουργια σεναριου': 'dimiourgia-senariou',
+  'scenario creation': 'dimiourgia-senariou',
 };
 
 /**

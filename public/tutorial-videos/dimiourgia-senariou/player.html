@@ -1,0 +1,2792 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8" />
+  <title>ExplainBoards — Δημιουργία Σεναρίου · Εργαλεία, AI, Word/PDF &amp; Διδακτικές Στρατηγικές</title>
+  <style>
+    @font-face {
+      font-family: 'ExplainBoardsPen';
+      src: url('/fonts/ExplainBoardsPen.otf') format('opentype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: block;
+    }
+    @font-face {
+      font-family: 'ExplainBoardsPenBold';
+      src: url('/fonts/ExplainBoardsPenBold.otf') format('opentype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: block;
+    }
+    :root {
+      --background: #f5f3ee;
+      --foreground: #0f172a;
+      --card: #fdfbf7;
+      --border: #dfd8cb;
+      --primary: #1b2a4a;
+      --primary-foreground: #ffffff;
+      --secondary: #ede8dd;
+      --secondary-foreground: #1e293b;
+      --muted-foreground: #64748b;
+    }
+    body {
+      background: var(--background);
+      color: var(--foreground);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+      margin: 0;
+      padding: 16px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .eb-shell { max-width: 1024px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .eb-bar { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; box-shadow: 0 2px 10px rgba(15,23,42,0.04); }
+    .eb-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .eb-btn { border: 1px solid transparent; border-radius: 12px; padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: opacity 0.15s, transform 0.12s; }
+    .eb-btn:hover { opacity: 0.92; }
+    .eb-btn-primary { background: #1b2a4a; color: #ffffff; }
+    .eb-btn-secondary { background: #ede8dd; color: #1e293b; border-color: #dfd8cb; }
+    .eb-btn-muted { background: #f3efe6; color: #64748b; border-color: #e5e0d5; }
+    .eb-stage-wrap { position: relative; border-radius: 18px; overflow: hidden; border: 1px solid var(--border); box-shadow: 0 14px 34px rgba(15,23,42,0.10); background: #f3f4f6; }
+    .eb-canvas { width: 100%; height: auto; display: block; }
+    .eb-unlock { position: absolute; inset: 0; background: rgba(15,23,42,0.26); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; z-index: 20; cursor: pointer; }
+    .eb-unlock.hidden { display: none !important; }
+    .eb-stream-pill { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(35,73,120,0.22); background: rgba(35,73,120,0.08); color: #234978; white-space: nowrap; }
+    .yt-only { display: none; }
+    body.eb-embed { padding: 0 !important; margin: 0 !important; width: 100vw; height: 100vh; overflow: hidden; background: #0f172a; }
+    body.eb-embed .eb-shell { max-width: 100% !important; width: 100vw; height: 100vh; margin: 0; gap: 0; }
+    body.eb-embed .eb-bar { display: none !important; }
+    body.eb-embed .eb-stage-wrap { width: 100%; height: 100%; border-radius: 0 !important; border: 0 !important; box-shadow: none !important; background: #0f172a; display: flex; align-items: center; justify-content: center; }
+    body.eb-embed .eb-canvas { width: 100%; height: 100%; object-fit: contain; display: block; cursor: pointer; }
+    body.eb-embed #soundUnlockOverlay { display: none !important; }
+    body.eb-embed .yt-only { display: flex; }
+
+    /* Centered YouTube-style circular Play button when paused */
+    .yt-center-play {
+      position: absolute;
+      inset: 0;
+      align-items: center;
+      justify-content: center;
+      background: rgba(15, 23, 42, 0.22);
+      z-index: 25;
+      cursor: pointer;
+      opacity: 1;
+      transition: opacity 220ms ease;
+    }
+    .yt-center-play.yt-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .yt-center-circle {
+      width: 78px;
+      height: 78px;
+      border-radius: 999px;
+      border: 2.5px solid rgba(255, 255, 255, 0.94);
+      background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+      transition: transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1), background 180ms ease;
+    }
+    .yt-center-play:hover .yt-center-circle {
+      transform: scale(1.1);
+      background: rgba(15, 23, 42, 0.72);
+    }
+
+    /* YouTube-style transparent bottom gradient overlay bar */
+    .yt-controls {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      padding: 28px 54px 12px 16px;
+      background: linear-gradient(to top, rgba(15, 23, 42, 0.84) 0%, rgba(15, 23, 42, 0.42) 58%, rgba(15, 23, 42, 0) 100%);
+      flex-direction: row;
+      align-items: center;
+      gap: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 220ms ease;
+    }
+    .yt-controls.yt-visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .yt-icon-btn {
+      background: transparent;
+      border: 0;
+      color: #ffffff;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+      transition: background 150ms ease, transform 150ms ease, opacity 150ms ease;
+    }
+    .yt-icon-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      transform: scale(1.06);
+    }
+    .yt-scrubber-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .yt-range {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.32);
+      outline: none;
+      cursor: pointer;
+      transition: height 140ms ease;
+    }
+    .yt-range:hover {
+      height: 6px;
+    }
+    .yt-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 999px;
+      background: #ef4444;
+      box-shadow: 0 0 0 2px rgba(255,255,255,0.92);
+      cursor: pointer;
+      transition: transform 140ms ease;
+    }
+    .yt-range:hover::-webkit-slider-thumb {
+      transform: scale(1.18);
+    }
+    .yt-range::-moz-range-thumb {
+      width: 13px;
+      height: 13px;
+      border: 2px solid rgba(255,255,255,0.92);
+      border-radius: 999px;
+      background: #ef4444;
+      cursor: pointer;
+    }
+    .yt-time {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.94);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+    }
+    .yt-cc-btn {
+      position: relative;
+      background: transparent;
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      color: #ffffff;
+      height: 26px;
+      padding: 0 7px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      opacity: 0.62;
+      transition: opacity 160ms ease, background 160ms ease, transform 150ms ease;
+    }
+    .yt-cc-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      opacity: 1;
+      transform: scale(1.05);
+    }
+    .yt-cc-btn.yt-cc-on {
+      opacity: 1;
+      background: rgba(255, 255, 255, 0.14);
+    }
+    .yt-cc-btn.yt-cc-on::after {
+      content: '';
+      position: absolute;
+      left: 3px;
+      right: 3px;
+      bottom: -5px;
+      height: 2.5px;
+      border-radius: 999px;
+      background: #ef4444;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 m-0 select-none">
+  <div class="eb-shell max-w-5xl mx-auto space-y-3">
+    <!-- Top Player & Audio Controls Card -->
+    <div class="eb-bar bg-[var(--card)] border border-[var(--border)] rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="eb-group flex flex-wrap items-center gap-2">
+        <button id="btnPlay" class="eb-btn eb-btn-primary">
+          <span id="playIcon">⏸</span>
+          <span id="playLabel">Παύση</span>
+        </button>
+        <button id="btnRestart" class="eb-btn eb-btn-secondary">
+          ↺ Από την αρχή
+        </button>
+
+        <button id="btnVoice" class="eb-btn eb-btn-primary">
+          <span>🎙</span><span id="lblVoice">Φωνή: ON</span>
+        </button>
+        <button id="btnMusic" class="eb-btn eb-btn-primary">
+          <span>🎵</span><span id="lblMusic">Μουσική &amp; Εφέ: ON</span>
+        </button>
+        <button id="btnSubs" class="eb-btn eb-btn-secondary">
+          <span>💬</span><span id="lblSubs">Υπότιτλοι: ON</span>
+        </button>
+        <button id="btnWordHl" class="eb-btn eb-btn-primary" title="Πορτοκαλί τονισμός της λέξης που εκφωνείται">
+          <span style="color:#fb923c;">●</span><span id="lblWordHl">Πορτοκαλί Λέξη: ON</span>
+        </button>
+
+        <div class="eb-group" style="font-size:12px;color:#64748b;padding-left:4px;">
+          <span>Ταχ.:</span>
+          <button data-speed="1" class="spd-btn eb-btn eb-btn-primary" style="padding:4px 8px;border-radius:8px;">1×</button>
+          <button data-speed="1.25" class="spd-btn eb-btn eb-btn-secondary" style="padding:4px 8px;border-radius:8px;">1.25×</button>
+          <button data-speed="1.5" class="spd-btn eb-btn eb-btn-secondary" style="padding:4px 8px;border-radius:8px;">1.5×</button>
+        </div>
+      </div>
+
+      <div class="eb-group">
+        <span id="streamBadge" class="eb-stream-pill" title="Σταδιακή φόρτωση ήχου ανά σκηνή (~50 KB/σκηνή)">⚡ Streaming</span>
+        <span id="stepBadge" style="font-size:12px;font-weight:600;color:#64748b;">1/7 · Χειρόγραφο, OCR &amp; Πλαίσιο Διαβάθμισης</span>
+        <button id="btnRecord" class="eb-btn eb-btn-secondary">
+          <span style="width:8px;height:8px;border-radius:999px;background:#f43f5e;display:inline-block;"></span>
+          <span id="recLabel">Εγγραφή .webm (60fps + Φωνή + Εφέ)</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Scrubber Bar -->
+    <div class="eb-bar" style="padding:8px 16px;font-size:12px;">
+      <span id="timeCur" style="font-family:ui-monospace,monospace;color:#64748b;width:46px;">00.0s</span>
+      <input id="scrubber" type="range" min="0" max="1000" value="0" style="flex:1;accent-color:#1b2a4a;cursor:pointer;" />
+      <span id="timeTot" style="font-family:ui-monospace,monospace;color:#64748b;width:46px;text-align:right;">90.4s</span>
+    </div>
+
+    <!-- Recorded Viewport Canvas -->
+    <div class="eb-stage-wrap">
+      <canvas id="stage" width="1280" height="926" class="eb-canvas"></canvas>
+      <div id="ytCenterPlay" class="yt-only yt-center-play" aria-label="Αναπαραγωγή">
+        <div class="yt-center-circle">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="#ffffff" style="margin-left:3px;">
+            <polygon points="6,4 20,12 6,20"></polygon>
+          </svg>
+        </div>
+      </div>
+      <div id="ytControls" class="yt-only yt-controls">
+        <button id="ytBtnPlay" type="button" class="yt-icon-btn" title="Αναπαραγωγή / Παύση" aria-label="Αναπαραγωγή / Παύση">
+          <svg id="ytIconPlay" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="6,4 20,12 6,20"></polygon>
+          </svg>
+          <svg id="ytIconPause" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="display:none;">
+            <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+            <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+          </svg>
+        </button>
+        <div class="yt-scrubber-wrap">
+          <input id="ytScrubber" class="yt-range" type="range" min="0" max="1000" value="0" aria-label="Μπάρα χρόνου" />
+          <span id="ytTime" class="yt-time">0:00 / 2:55</span>
+        </div>
+        <button id="ytBtnCC" type="button" class="yt-cc-btn yt-cc-on" title="Υπότιτλοι ON / OFF" aria-label="Υπότιτλοι ON / OFF">CC</button>
+      </div>
+      <div id="soundUnlockOverlay" class="eb-unlock hidden">
+        <div style="background:rgba(253,251,247,0.96);border:1px solid #fff;box-shadow:0 24px 48px rgba(15,23,42,0.24);border-radius:24px;padding:20px 28px;display:flex;align-items:center;gap:16px;">
+          <div style="width:48px;height:48px;border-radius:16px;background:#1b2a4a;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;">🔊</div>
+          <div>
+            <div style="font-size:14px;font-weight:700;color:#1b2a4a;">Πατήστε για Αναπαραγωγή — Δημιουργία Διαδραστικού Σεναρίου</div>
+            <div style="font-size:12px;color:#475569;margin-top:2px;">Χειροκίνητα Blocks · AI &amp; Στρατηγικές · Εισαγωγή Word/PDF · Αλβέρτος AI &amp; Live PDF</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      let isEmbedMode = false;
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('embed') === '1') {
+          isEmbedMode = true;
+          document.body.classList.add('eb-embed');
+        }
+      } catch (_) {}
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1280;
+      const H = 926;
+      const STAGE_H = 926;
+      
+      const TOTAL_DUR = 175.05;
+      const VO_CLIPS = [{"id": "s1", "tag": "1/11 · Πάνελ Σενάρια: 3 Τρόποι Δημιουργίας", "subA": "Στο ExplainBoards μπορούμε να φτιάξουμε ολοκληρωμένα διαδραστικά διδακτικά σενάρια με τρεις διαφορετικούς τρόπους: χειροκίνητα", "subB": "με τα εργαλεία μας, αυτόματα με AI, ή ζωντανεύοντας ένα έτοιμο αρχείο Word ή PDF.", "voStart": 0.5, "voEnd": 16.02, "duration": 15.52, "sceneStart": 0.0, "sceneEnd": 16.27, "audioUrl": "./s1.m4a"}, {"id": "s2", "tag": "2/11 · Ενιαία Σελίδα vs Σελίδες A4 & Στήλες", "subA": "Πατώντας το κουμπί Σενάρια ανοίγει το αριστερό μενού. Επιλέγουμε ανάμεσα σε Σελίδες A4 ή Ενιαία Σελίδα, όπου", "subB": "κάθε σειρά χωρίζεται εύκολα σε μία ή δύο στήλες, ώστε κείμενο, εικόνα και ερωτήσεις να στέκονται αρμονικά δίπλα-δίπλα.", "voStart": 16.57, "voEnd": 33.39, "duration": 16.82, "sceneStart": 16.27, "sceneEnd": 33.64, "audioUrl": "./s2.m4a"}, {"id": "s3", "tag": "3/11 · Χειροκίνητη Εισαγωγή Blocks", "subA": "Από την ενότητα Εισαγωγή στη Σελίδα προσθέτουμε επικεφαλίδες, κείμενο με εικόνα, ερωτήσεις πολλαπλής", "subB": "επιλογής, σωστό ή λάθος, συμπλήρωση κενού, παζλ υπόθεσης, πίνακες τιμών, διαγράμματα ή ενσωματωμένες προσομοιώσεις.", "voStart": 33.94, "voEnd": 51.6, "duration": 17.66, "sceneStart": 33.64, "sceneEnd": 51.85, "audioUrl": "./s3.m4a"}, {"id": "s4", "tag": "4/11 · Ρύθμιση Ψηφιακού Βοηθού «Αλβέρτος»", "subA": "Σε κάθε κλειστού τύπου ερώτηση, ο εκπαιδευτικός ορίζει το επίπεδο βοήθειας του Αλβέρτου: καμία βοήθεια, ένα σύντομο", "subB": "Hint, ή ανοιχτό καθοδηγητικό διάλογο AI που βοηθά τον μαθητή χωρίς να του δίνει έτοιμη τη λύση.", "voStart": 52.15, "voEnd": 69.32, "duration": 17.17, "sceneStart": 51.85, "sceneEnd": 69.57, "audioUrl": "./s4.m4a"}, {"id": "s5", "tag": "5/11 · Νέο Σενάριο με AI (Θέμα ή Link Βιβλίου)", "subA": "Αν θέλουμε να κερδίσουμε χρόνο, πατάμε Νέο Σενάριο με AI. Γράφουμε απλώς το θέμα του μαθήματος —", "subB": "ή επικολλάμε απευθείας τον σύνδεσμο από το σχολικό βιβλίο — και ορίζουμε τη βαθμίδα και τη διάρκεια.", "voStart": 69.87, "voEnd": 84.72, "duration": 14.85, "sceneStart": 69.57, "sceneEnd": 84.97, "audioUrl": "./s5.m4a"}, {"id": "s6", "tag": "6/11 · Διδακτική Στρατηγική & Στοχευμένες Δεξιότητες", "subA": "Εδώ βρίσκεται το πιο δυνατό παιδαγωγικό εργαλείο: επιλέγουμε τη διδακτική στρατηγική — όπως διερευνητική μάθηση", "subB": "ή καθοδηγούμενη ανακάλυψη — και τις δεξιότητες που στοχεύουμε, όπως πειραματικό σχεδιασμό, πράξεις ή παραγωγικό συλλογισμό.", "voStart": 85.27, "voEnd": 101.45, "duration": 16.18, "sceneStart": 84.97, "sceneEnd": 101.7, "audioUrl": "./s6.m4a"}, {"id": "s7", "tag": "7/11 · Αυτόματη Δομή & Προσαρμογή Αλβέρτου", "subA": "Το σενάριο χτίζεται αυτόματα ακολουθώντας τις φάσεις της στρατηγικής που διαλέξαμε, ενώ", "subB": "ταυτόχρονα ο Αλβέρτος προσαρμόζει τις ερωτήσεις καθοδήγησης του μαθητή πάνω στις ίδιες δεξιότητες.", "voStart": 102.0, "voEnd": 114.7, "duration": 12.7, "sceneStart": 101.7, "sceneEnd": 114.95, "audioUrl": "./s7.m4a"}, {"id": "s8", "tag": "8/11 · Ζωντάνεμα Έτοιμου Word / PDF", "subA": "Έχουμε ήδη ένα έτοιμο φύλλο εργασίας σε Word ή PDF; Πατώντας Εισαγωγή Word / PDF, το ανεβάζουμε", "subB": "και η εφαρμογή μετατρέπει αυτόματα τις εκφωνήσεις, τις εικόνες, τους πίνακες και τις ασκήσεις σε επεξεργάσιμα διαδραστικά στοιχεία.", "voStart": 115.25, "voEnd": 132.26, "duration": 17.01, "sceneStart": 114.95, "sceneEnd": 132.51, "audioUrl": "./s8.m4a"}, {"id": "s9", "tag": "9/11 · Προεπισκόπηση Μαθητή & Διάλογος Αλβέρτου", "subA": "Κάθε στοιχείο παραμένει πλήρως επεξεργάσιμο με κείμενο, αλλαγή σειράς και αναίρεση. Με την επιλογή Μαθητής", "subB": "στο επάνω μέρος του μενού, δοκιμάζουμε αμέσως το σενάριο όπως ακριβώς θα το δει η τάξη.", "voStart": 132.81, "voEnd": 147.43, "duration": 14.62, "sceneStart": 132.51, "sceneEnd": 147.68, "audioUrl": "./s9.m4a"}, {"id": "s10", "tag": "10/11 · Διανομή Live PDF & Πύλη Καθηγητή", "subA": "Μόλις είμαστε έτοιμοι, πατάμε Διανομή Live PDF για να στείλουμε τον σύνδεσμο στους μαθητές. Όλες", "subB": "οι απαντήσεις, οι διάλογοι με τον Αλβέρτο και η στατιστική ανάλυση συγκεντρώνονται αυτόματα στην Πύλη Καθηγητή.", "voStart": 147.98, "voEnd": 161.89, "duration": 13.91, "sceneStart": 147.68, "sceneEnd": 162.14, "audioUrl": "./s10.m4a"}, {"id": "s11", "tag": "11/11 · Ολοκληρωμένο Διαδραστικό Σενάριο", "subA": "Έτσι, σε λίγα λεπτά σχεδιάζουμε στοχευμένα, διαδραστικά σενάρια που", "subB": "συνδυάζουν την παιδαγωγική μας προσέγγιση με την άμεση ανατροφοδότηση.", "voStart": 162.44, "voEnd": 172.7, "duration": 10.26, "sceneStart": 162.14, "sceneEnd": 175.05, "audioUrl": "./s11.m4a"}];
+      const KARAOKE_PHRASES = [{"t0": 0.44, "t1": 3.28, "words": [{"text": "Στο", "t0": 0.5, "t1": 0.86}, {"text": "ExplainBoards", "t0": 0.86, "t1": 1.69}, {"text": "μπορούμε", "t0": 1.69, "t1": 2.16}, {"text": "να", "t0": 2.16, "t1": 2.36}, {"text": "φτιάξουμε", "t0": 2.36, "t1": 3.14}]}, {"t0": 3.08, "t1": 6.16, "words": [{"text": "ολοκληρωμένα", "t0": 3.14, "t1": 3.83}, {"text": "διαδραστικά", "t0": 3.83, "t1": 4.65}, {"text": "διδακτικά", "t0": 4.65, "t1": 5.32}, {"text": "σενάρια", "t0": 5.32, "t1": 6.02}]}, {"t0": 5.96, "t1": 9.33, "words": [{"text": "με", "t0": 6.02, "t1": 6.27}, {"text": "τρεις", "t0": 6.27, "t1": 6.66}, {"text": "διαφορετικούς", "t0": 6.66, "t1": 8.56}, {"text": "τρόπους:", "t0": 8.56, "t1": 9.19}]}, {"t0": 9.13, "t1": 11.83, "words": [{"text": "χειροκίνητα", "t0": 9.19, "t1": 9.88}, {"text": "με", "t0": 9.88, "t1": 10.53}, {"text": "τα", "t0": 10.53, "t1": 10.77}, {"text": "εργαλεία", "t0": 10.77, "t1": 11.26}, {"text": "μας,", "t0": 11.26, "t1": 11.69}]}, {"t0": 11.63, "t1": 13.08, "words": [{"text": "αυτόματα", "t0": 11.69, "t1": 12.19}, {"text": "με", "t0": 12.19, "t1": 12.3}, {"text": "AI,", "t0": 12.3, "t1": 12.94}]}, {"t0": 12.88, "t1": 15.24, "words": [{"text": "ή", "t0": 12.94, "t1": 13.03}, {"text": "ζωντανεύοντας", "t0": 13.03, "t1": 13.97}, {"text": "ένα", "t0": 13.97, "t1": 14.17}, {"text": "έτοιμο", "t0": 14.17, "t1": 14.59}, {"text": "αρχείο", "t0": 14.59, "t1": 15.1}]}, {"t0": 15.04, "t1": 16.16, "words": [{"text": "Word", "t0": 15.1, "t1": 15.46}, {"text": "ή", "t0": 15.46, "t1": 15.54}, {"text": "PDF.", "t0": 15.54, "t1": 16.02}]}, {"t0": 16.51, "t1": 18.78, "words": [{"text": "Πατώντας", "t0": 16.57, "t1": 17.19}, {"text": "το", "t0": 17.19, "t1": 17.31}, {"text": "κουμπί", "t0": 17.31, "t1": 17.69}, {"text": "Σενάρια", "t0": 17.69, "t1": 18.11}, {"text": "ανοίγει", "t0": 18.11, "t1": 18.64}]}, {"t0": 18.58, "t1": 20.66, "words": [{"text": "το", "t0": 18.64, "t1": 18.81}, {"text": "αριστερό", "t0": 18.81, "t1": 19.34}, {"text": "μενού.", "t0": 19.34, "t1": 20.52}]}, {"t0": 20.46, "t1": 22.6, "words": [{"text": "Επιλέγουμε", "t0": 20.52, "t1": 21.13}, {"text": "ανάμεσα", "t0": 21.13, "t1": 21.59}, {"text": "σε", "t0": 21.59, "t1": 21.75}, {"text": "Σελίδες", "t0": 21.75, "t1": 22.34}, {"text": "A4", "t0": 22.34, "t1": 22.46}]}, {"t0": 22.4, "t1": 23.94, "words": [{"text": "ή", "t0": 22.46, "t1": 22.75}, {"text": "Ενιαία", "t0": 22.75, "t1": 23.17}, {"text": "Σελίδα,", "t0": 23.17, "t1": 23.8}]}, {"t0": 23.74, "t1": 26.58, "words": [{"text": "όπου", "t0": 23.8, "t1": 24.04}, {"text": "κάθε", "t0": 24.04, "t1": 24.3}, {"text": "σειρά", "t0": 24.3, "t1": 25.28}, {"text": "χωρίζεται", "t0": 25.28, "t1": 25.99}, {"text": "εύκολα", "t0": 25.99, "t1": 26.44}]}, {"t0": 26.38, "t1": 27.73, "words": [{"text": "σε", "t0": 26.44, "t1": 26.56}, {"text": "μία", "t0": 26.56, "t1": 26.81}, {"text": "ή", "t0": 26.81, "t1": 26.93}, {"text": "δύο", "t0": 26.93, "t1": 27.13}, {"text": "στήλες,", "t0": 27.13, "t1": 27.59}]}, {"t0": 27.53, "t1": 29.09, "words": [{"text": "ώστε", "t0": 27.59, "t1": 27.88}, {"text": "κείμενο,", "t0": 27.88, "t1": 28.95}]}, {"t0": 28.89, "t1": 31.96, "words": [{"text": "εικόνα", "t0": 28.95, "t1": 29.53}, {"text": "και", "t0": 29.53, "t1": 29.71}, {"text": "ερωτήσεις", "t0": 29.71, "t1": 30.59}, {"text": "να", "t0": 30.59, "t1": 30.82}, {"text": "στέκονται", "t0": 30.82, "t1": 31.82}]}, {"t0": 31.76, "t1": 33.53, "words": [{"text": "αρμονικά", "t0": 31.82, "t1": 32.37}, {"text": "δίπλα-δίπλα.", "t0": 32.37, "t1": 33.39}]}, {"t0": 33.88, "t1": 35.98, "words": [{"text": "Από", "t0": 33.94, "t1": 34.42}, {"text": "την", "t0": 34.42, "t1": 34.61}, {"text": "ενότητα", "t0": 34.61, "t1": 35.28}, {"text": "Εισαγωγή", "t0": 35.28, "t1": 35.84}]}, {"t0": 35.78, "t1": 38.9, "words": [{"text": "στη", "t0": 35.84, "t1": 36.03}, {"text": "Σελίδα", "t0": 36.03, "t1": 36.45}, {"text": "προσθέτουμε", "t0": 36.45, "t1": 37.57}, {"text": "επικεφαλίδες,", "t0": 37.57, "t1": 38.76}]}, {"t0": 38.7, "t1": 40.35, "words": [{"text": "κείμενο", "t0": 38.76, "t1": 39.54}, {"text": "με", "t0": 39.54, "t1": 39.66}, {"text": "εικόνα,", "t0": 39.66, "t1": 40.21}]}, {"t0": 40.15, "t1": 42.82, "words": [{"text": "ερωτήσεις", "t0": 40.21, "t1": 41.25}, {"text": "πολλαπλής", "t0": 41.25, "t1": 41.94}, {"text": "επιλογής,", "t0": 41.94, "t1": 42.68}]}, {"t0": 42.62, "t1": 44.21, "words": [{"text": "σωστό", "t0": 42.68, "t1": 43.46}, {"text": "ή", "t0": 43.46, "t1": 43.54}, {"text": "λάθος,", "t0": 43.54, "t1": 44.07}]}, {"t0": 44.01, "t1": 45.55, "words": [{"text": "συμπλήρωση", "t0": 44.07, "t1": 44.95}, {"text": "κενού,", "t0": 44.95, "t1": 45.41}]}, {"t0": 45.35, "t1": 47.0, "words": [{"text": "παζλ", "t0": 45.41, "t1": 46.15}, {"text": "υπόθεσης,", "t0": 46.15, "t1": 46.86}]}, {"t0": 46.8, "t1": 48.28, "words": [{"text": "πίνακες", "t0": 46.86, "t1": 47.62}, {"text": "τιμών,", "t0": 47.62, "t1": 48.14}]}, {"t0": 48.08, "t1": 51.74, "words": [{"text": "διαγράμματα", "t0": 48.14, "t1": 49.24}, {"text": "ή", "t0": 49.24, "t1": 49.38}, {"text": "ενσωματωμένες", "t0": 49.38, "t1": 50.47}, {"text": "προσομοιώσεις.", "t0": 50.47, "t1": 51.6}]}, {"t0": 52.09, "t1": 55.2, "words": [{"text": "Σε", "t0": 52.15, "t1": 52.38}, {"text": "κάθε", "t0": 52.38, "t1": 52.75}, {"text": "κλειστού", "t0": 52.75, "t1": 53.49}, {"text": "τύπου", "t0": 53.49, "t1": 53.99}, {"text": "ερώτηση,", "t0": 53.99, "t1": 55.06}]}, {"t0": 55.0, "t1": 57.75, "words": [{"text": "ο", "t0": 55.06, "t1": 55.27}, {"text": "εκπαιδευτικός", "t0": 55.27, "t1": 56.32}, {"text": "ορίζει", "t0": 56.32, "t1": 56.81}, {"text": "το", "t0": 56.81, "t1": 56.93}, {"text": "επίπεδο", "t0": 56.93, "t1": 57.61}]}, {"t0": 57.55, "t1": 60.17, "words": [{"text": "βοήθειας", "t0": 57.61, "t1": 58.82}, {"text": "του", "t0": 58.82, "t1": 59.01}, {"text": "Αλβέρτου:", "t0": 59.01, "t1": 60.03}]}, {"t0": 59.97, "t1": 61.12, "words": [{"text": "καμία", "t0": 60.03, "t1": 60.36}, {"text": "βοήθεια,", "t0": 60.36, "t1": 60.98}]}, {"t0": 60.92, "t1": 62.88, "words": [{"text": "ένα", "t0": 60.98, "t1": 61.33}, {"text": "σύντομο", "t0": 61.33, "t1": 62.2}, {"text": "Hint,", "t0": 62.2, "t1": 62.74}]}, {"t0": 62.68, "t1": 65.59, "words": [{"text": "ή", "t0": 62.74, "t1": 62.86}, {"text": "ανοιχτό", "t0": 62.86, "t1": 63.48}, {"text": "καθοδηγητικό", "t0": 63.48, "t1": 64.39}, {"text": "διάλογο", "t0": 64.39, "t1": 65.32}, {"text": "AI", "t0": 65.32, "t1": 65.45}]}, {"t0": 65.39, "t1": 67.6, "words": [{"text": "που", "t0": 65.45, "t1": 65.63}, {"text": "βοηθά", "t0": 65.63, "t1": 65.96}, {"text": "τον", "t0": 65.96, "t1": 66.5}, {"text": "μαθητή", "t0": 66.5, "t1": 66.99}, {"text": "χωρίς", "t0": 66.99, "t1": 67.46}]}, {"t0": 67.4, "t1": 68.85, "words": [{"text": "να", "t0": 67.46, "t1": 67.71}, {"text": "του", "t0": 67.71, "t1": 67.9}, {"text": "δίνει", "t0": 67.9, "t1": 68.29}, {"text": "έτοιμη", "t0": 68.29, "t1": 68.71}]}, {"t0": 68.65, "t1": 69.46, "words": [{"text": "τη", "t0": 68.71, "t1": 68.9}, {"text": "λύση.", "t0": 68.9, "t1": 69.32}]}, {"t0": 69.81, "t1": 72.5, "words": [{"text": "Αν", "t0": 69.87, "t1": 70.34}, {"text": "θέλουμε", "t0": 70.34, "t1": 70.8}, {"text": "να", "t0": 70.8, "t1": 70.99}, {"text": "κερδίσουμε", "t0": 70.99, "t1": 71.61}, {"text": "χρόνο,", "t0": 71.61, "t1": 72.36}]}, {"t0": 72.3, "t1": 74.07, "words": [{"text": "πατάμε", "t0": 72.36, "t1": 72.78}, {"text": "Νέο", "t0": 72.78, "t1": 73.15}, {"text": "Σενάριο", "t0": 73.15, "t1": 73.59}, {"text": "με", "t0": 73.59, "t1": 73.7}, {"text": "AI.", "t0": 73.7, "t1": 73.93}]}, {"t0": 73.87, "t1": 75.35, "words": [{"text": "Γράφουμε", "t0": 73.93, "t1": 74.48}, {"text": "απλώς", "t0": 74.48, "t1": 74.84}, {"text": "το", "t0": 74.84, "t1": 74.96}, {"text": "θέμα", "t0": 74.96, "t1": 75.21}]}, {"t0": 75.15, "t1": 77.34, "words": [{"text": "του", "t0": 75.21, "t1": 76.27}, {"text": "μαθήματος", "t0": 76.27, "t1": 77.12}, {"text": "—", "t0": 77.12, "t1": 77.2}]}, {"t0": 77.14, "t1": 80.1, "words": [{"text": "ή", "t0": 77.2, "t1": 77.33}, {"text": "επικολλάμε", "t0": 77.33, "t1": 78.22}, {"text": "απευθείας", "t0": 78.22, "t1": 79.12}, {"text": "τον", "t0": 79.12, "t1": 79.44}, {"text": "σύνδεσμο", "t0": 79.44, "t1": 79.96}]}, {"t0": 79.9, "t1": 81.62, "words": [{"text": "από", "t0": 79.96, "t1": 80.26}, {"text": "το", "t0": 80.26, "t1": 80.45}, {"text": "σχολικό", "t0": 80.45, "t1": 80.88}, {"text": "βιβλίο", "t0": 80.88, "t1": 81.38}, {"text": "—", "t0": 81.38, "t1": 81.48}]}, {"t0": 81.42, "t1": 83.34, "words": [{"text": "και", "t0": 81.48, "t1": 81.73}, {"text": "ορίζουμε", "t0": 81.73, "t1": 82.59}, {"text": "τη", "t0": 82.59, "t1": 82.7}, {"text": "βαθμίδα", "t0": 82.7, "t1": 83.2}]}, {"t0": 83.14, "t1": 84.86, "words": [{"text": "και", "t0": 83.2, "t1": 83.55}, {"text": "τη", "t0": 83.55, "t1": 83.74}, {"text": "διάρκεια.", "t0": 83.74, "t1": 84.72}]}, {"t0": 85.21, "t1": 86.93, "words": [{"text": "Εδώ", "t0": 85.27, "t1": 85.42}, {"text": "βρίσκεται", "t0": 85.42, "t1": 86.02}, {"text": "το", "t0": 86.02, "t1": 86.18}, {"text": "πιο", "t0": 86.18, "t1": 86.43}, {"text": "δυνατό", "t0": 86.43, "t1": 86.79}]}, {"t0": 86.73, "t1": 88.24, "words": [{"text": "παιδαγωγικό", "t0": 86.79, "t1": 87.5}, {"text": "εργαλείο:", "t0": 87.5, "t1": 88.1}]}, {"t0": 88.04, "t1": 91.33, "words": [{"text": "επιλέγουμε", "t0": 88.1, "t1": 89.32}, {"text": "τη", "t0": 89.32, "t1": 89.45}, {"text": "διδακτική", "t0": 89.45, "t1": 90.21}, {"text": "στρατηγική", "t0": 90.21, "t1": 91.05}, {"text": "—", "t0": 91.05, "t1": 91.19}]}, {"t0": 91.13, "t1": 93.96, "words": [{"text": "όπως", "t0": 91.19, "t1": 91.53}, {"text": "διερευνητική", "t0": 91.53, "t1": 92.32}, {"text": "μάθηση", "t0": 92.32, "t1": 92.7}, {"text": "ή", "t0": 92.7, "t1": 92.79}, {"text": "καθοδηγούμενη", "t0": 92.79, "t1": 93.82}]}, {"t0": 93.76, "t1": 94.63, "words": [{"text": "ανακάλυψη", "t0": 93.82, "t1": 94.35}, {"text": "—", "t0": 94.35, "t1": 94.49}]}, {"t0": 94.43, "t1": 97.49, "words": [{"text": "και", "t0": 94.49, "t1": 95.14}, {"text": "τις", "t0": 95.14, "t1": 95.34}, {"text": "δεξιότητες", "t0": 95.34, "t1": 96.15}, {"text": "που", "t0": 96.15, "t1": 96.39}, {"text": "στοχεύουμε,", "t0": 96.39, "t1": 97.35}]}, {"t0": 97.29, "t1": 99.58, "words": [{"text": "όπως", "t0": 97.35, "t1": 97.77}, {"text": "πειραματικό", "t0": 97.77, "t1": 98.56}, {"text": "σχεδιασμό,", "t0": 98.56, "t1": 99.44}]}, {"t0": 99.38, "t1": 101.59, "words": [{"text": "πράξεις", "t0": 99.44, "t1": 99.87}, {"text": "ή", "t0": 99.87, "t1": 100.0}, {"text": "παραγωγικό", "t0": 100.0, "t1": 100.68}, {"text": "συλλογισμό.", "t0": 100.68, "t1": 101.45}]}, {"t0": 101.94, "t1": 104.82, "words": [{"text": "Το", "t0": 102.0, "t1": 102.16}, {"text": "σενάριο", "t0": 102.16, "t1": 102.52}, {"text": "χτίζεται", "t0": 102.52, "t1": 102.99}, {"text": "αυτόματα", "t0": 102.99, "t1": 103.57}, {"text": "ακολουθώντας", "t0": 103.57, "t1": 104.68}]}, {"t0": 104.62, "t1": 106.56, "words": [{"text": "τις", "t0": 104.68, "t1": 104.85}, {"text": "φάσεις", "t0": 104.85, "t1": 105.22}, {"text": "της", "t0": 105.22, "t1": 105.47}, {"text": "στρατηγικής", "t0": 105.47, "t1": 106.22}, {"text": "που", "t0": 106.22, "t1": 106.42}]}, {"t0": 106.36, "t1": 109.49, "words": [{"text": "διαλέξαμε,", "t0": 106.42, "t1": 107.34}, {"text": "ενώ", "t0": 107.34, "t1": 108.18}, {"text": "ταυτόχρονα", "t0": 108.18, "t1": 108.82}, {"text": "ο", "t0": 108.82, "t1": 108.9}, {"text": "Αλβέρτος", "t0": 108.9, "t1": 109.35}]}, {"t0": 109.29, "t1": 111.74, "words": [{"text": "προσαρμόζει", "t0": 109.35, "t1": 110.11}, {"text": "τις", "t0": 110.11, "t1": 110.27}, {"text": "ερωτήσεις", "t0": 110.27, "t1": 110.87}, {"text": "καθοδήγησης", "t0": 110.87, "t1": 111.6}]}, {"t0": 111.54, "t1": 113.74, "words": [{"text": "του", "t0": 111.6, "t1": 111.76}, {"text": "μαθητή", "t0": 111.76, "t1": 112.32}, {"text": "πάνω", "t0": 112.32, "t1": 112.94}, {"text": "στις", "t0": 112.94, "t1": 113.23}, {"text": "ίδιες", "t0": 113.23, "t1": 113.6}]}, {"t0": 113.54, "t1": 114.84, "words": [{"text": "δεξιότητες.", "t0": 113.6, "t1": 114.7}]}, {"t0": 115.19, "t1": 117.32, "words": [{"text": "Έχουμε", "t0": 115.25, "t1": 115.73}, {"text": "ήδη", "t0": 115.73, "t1": 115.98}, {"text": "ένα", "t0": 115.98, "t1": 116.26}, {"text": "έτοιμο", "t0": 116.26, "t1": 116.71}, {"text": "φύλλο", "t0": 116.71, "t1": 117.18}]}, {"t0": 117.12, "t1": 118.66, "words": [{"text": "εργασίας", "t0": 117.18, "t1": 117.71}, {"text": "σε", "t0": 117.71, "t1": 117.84}, {"text": "Word", "t0": 117.84, "t1": 118.07}, {"text": "ή", "t0": 118.07, "t1": 118.17}, {"text": "PDF;", "t0": 118.17, "t1": 118.52}]}, {"t0": 118.46, "t1": 121.61, "words": [{"text": "Πατώντας", "t0": 118.52, "t1": 119.25}, {"text": "Εισαγωγή", "t0": 119.25, "t1": 120.7}, {"text": "Word", "t0": 120.7, "t1": 121.11}, {"text": "/", "t0": 121.11, "t1": 121.2}, {"text": "PDF,", "t0": 121.2, "t1": 121.47}]}, {"t0": 121.41, "t1": 123.78, "words": [{"text": "το", "t0": 121.47, "t1": 121.59}, {"text": "ανεβάζουμε", "t0": 121.59, "t1": 122.4}, {"text": "και", "t0": 122.4, "t1": 122.66}, {"text": "η", "t0": 122.66, "t1": 122.75}, {"text": "εφαρμογή", "t0": 122.75, "t1": 123.64}]}, {"t0": 123.58, "t1": 126.32, "words": [{"text": "μετατρέπει", "t0": 123.64, "t1": 124.45}, {"text": "αυτόματα", "t0": 124.45, "t1": 125.02}, {"text": "τις", "t0": 125.02, "t1": 125.19}, {"text": "εκφωνήσεις,", "t0": 125.19, "t1": 126.18}]}, {"t0": 126.12, "t1": 127.26, "words": [{"text": "τις", "t0": 126.18, "t1": 126.44}, {"text": "εικόνες,", "t0": 126.44, "t1": 127.12}]}, {"t0": 127.06, "t1": 129.5, "words": [{"text": "τους", "t0": 127.12, "t1": 127.52}, {"text": "πίνακες", "t0": 127.52, "t1": 128.14}, {"text": "και", "t0": 128.14, "t1": 128.48}, {"text": "τις", "t0": 128.48, "t1": 128.74}, {"text": "ασκήσεις", "t0": 128.74, "t1": 129.36}]}, {"t0": 129.3, "t1": 132.4, "words": [{"text": "σε", "t0": 129.36, "t1": 129.59}, {"text": "επεξεργάσιμα", "t0": 129.59, "t1": 130.67}, {"text": "διαδραστικά", "t0": 130.67, "t1": 131.45}, {"text": "στοιχεία.", "t0": 131.45, "t1": 132.26}]}, {"t0": 132.75, "t1": 135.86, "words": [{"text": "Κάθε", "t0": 132.81, "t1": 133.12}, {"text": "στοιχείο", "t0": 133.12, "t1": 133.71}, {"text": "παραμένει", "t0": 133.71, "t1": 134.41}, {"text": "πλήρως", "t0": 134.41, "t1": 134.76}, {"text": "επεξεργάσιμο", "t0": 134.76, "t1": 135.72}]}, {"t0": 135.66, "t1": 136.63, "words": [{"text": "με", "t0": 135.72, "t1": 135.83}, {"text": "κείμενο,", "t0": 135.83, "t1": 136.49}]}, {"t0": 136.43, "t1": 138.55, "words": [{"text": "αλλαγή", "t0": 136.49, "t1": 137.12}, {"text": "σειράς", "t0": 137.12, "t1": 137.54}, {"text": "και", "t0": 137.54, "t1": 137.73}, {"text": "αναίρεση.", "t0": 137.73, "t1": 138.41}]}, {"t0": 138.35, "t1": 141.15, "words": [{"text": "Με", "t0": 138.41, "t1": 138.52}, {"text": "την", "t0": 138.52, "t1": 138.73}, {"text": "επιλογή", "t0": 138.73, "t1": 140.44}, {"text": "Μαθητής", "t0": 140.44, "t1": 141.01}]}, {"t0": 140.95, "t1": 143.18, "words": [{"text": "στο", "t0": 141.01, "t1": 141.39}, {"text": "επάνω", "t0": 141.39, "t1": 142.03}, {"text": "μέρος", "t0": 142.03, "t1": 142.4}, {"text": "του", "t0": 142.4, "t1": 142.57}, {"text": "μενού,", "t0": 142.57, "t1": 143.04}]}, {"t0": 142.98, "t1": 145.58, "words": [{"text": "δοκιμάζουμε", "t0": 143.04, "t1": 144.19}, {"text": "αμέσως", "t0": 144.19, "t1": 144.55}, {"text": "το", "t0": 144.55, "t1": 144.68}, {"text": "σενάριο", "t0": 144.68, "t1": 145.22}, {"text": "όπως", "t0": 145.22, "t1": 145.44}]}, {"t0": 145.38, "t1": 147.04, "words": [{"text": "ακριβώς", "t0": 145.44, "t1": 146.24}, {"text": "θα", "t0": 146.24, "t1": 146.38}, {"text": "το", "t0": 146.38, "t1": 146.51}, {"text": "δει", "t0": 146.51, "t1": 146.82}, {"text": "η", "t0": 146.82, "t1": 146.9}]}, {"t0": 146.84, "t1": 147.57, "words": [{"text": "τάξη.", "t0": 146.9, "t1": 147.43}]}, {"t0": 147.92, "t1": 149.64, "words": [{"text": "Μόλις", "t0": 147.98, "t1": 148.29}, {"text": "είμαστε", "t0": 148.29, "t1": 148.72}, {"text": "έτοιμοι,", "t0": 148.72, "t1": 149.5}]}, {"t0": 149.44, "t1": 150.78, "words": [{"text": "πατάμε", "t0": 149.5, "t1": 149.94}, {"text": "Διανομή", "t0": 149.94, "t1": 150.29}, {"text": "Live", "t0": 150.29, "t1": 150.49}, {"text": "PDF", "t0": 150.49, "t1": 150.64}]}, {"t0": 150.58, "t1": 152.73, "words": [{"text": "για", "t0": 150.64, "t1": 150.79}, {"text": "να", "t0": 150.79, "t1": 150.89}, {"text": "στείλουμε", "t0": 150.89, "t1": 151.83}, {"text": "τον", "t0": 151.83, "t1": 152.09}, {"text": "σύνδεσμο", "t0": 152.09, "t1": 152.59}]}, {"t0": 152.53, "t1": 153.57, "words": [{"text": "στους", "t0": 152.59, "t1": 152.92}, {"text": "μαθητές.", "t0": 152.92, "t1": 153.43}]}, {"t0": 153.37, "t1": 155.62, "words": [{"text": "Όλες", "t0": 153.43, "t1": 153.71}, {"text": "οι", "t0": 153.71, "t1": 153.88}, {"text": "απαντήσεις,", "t0": 153.88, "t1": 155.48}]}, {"t0": 155.42, "t1": 157.15, "words": [{"text": "οι", "t0": 155.48, "t1": 155.64}, {"text": "διάλογοι", "t0": 155.64, "t1": 156.11}, {"text": "με", "t0": 156.11, "t1": 156.43}, {"text": "τον", "t0": 156.43, "t1": 156.61}, {"text": "Αλβέρτο", "t0": 156.61, "t1": 157.01}]}, {"t0": 156.95, "t1": 159.97, "words": [{"text": "και", "t0": 157.01, "t1": 157.2}, {"text": "η", "t0": 157.2, "t1": 157.28}, {"text": "στατιστική", "t0": 157.28, "t1": 158.07}, {"text": "ανάλυση", "t0": 158.07, "t1": 158.73}, {"text": "συγκεντρώνονται", "t0": 158.73, "t1": 159.83}]}, {"t0": 159.77, "t1": 162.03, "words": [{"text": "αυτόματα", "t0": 159.83, "t1": 160.32}, {"text": "στην", "t0": 160.32, "t1": 160.72}, {"text": "Πύλη", "t0": 160.72, "t1": 161.07}, {"text": "Καθηγητή.", "t0": 161.07, "t1": 161.89}]}, {"t0": 162.38, "t1": 164.84, "words": [{"text": "Έτσι,", "t0": 162.44, "t1": 162.83}, {"text": "σε", "t0": 162.83, "t1": 163.03}, {"text": "λίγα", "t0": 163.03, "t1": 163.27}, {"text": "λεπτά", "t0": 163.27, "t1": 163.67}, {"text": "σχεδιάζουμε", "t0": 163.67, "t1": 164.7}]}, {"t0": 164.64, "t1": 168.51, "words": [{"text": "στοχευμένα,", "t0": 164.7, "t1": 165.6}, {"text": "διαδραστικά", "t0": 165.6, "t1": 166.55}, {"text": "σενάρια", "t0": 166.55, "t1": 167.16}, {"text": "που", "t0": 167.16, "t1": 167.34}, {"text": "συνδυάζουν", "t0": 167.34, "t1": 168.37}]}, {"t0": 168.31, "t1": 170.5, "words": [{"text": "την", "t0": 168.37, "t1": 168.56}, {"text": "παιδαγωγική", "t0": 168.56, "t1": 169.32}, {"text": "μας", "t0": 169.32, "t1": 169.61}, {"text": "προσέγγιση", "t0": 169.61, "t1": 170.36}]}, {"t0": 170.3, "t1": 172.84, "words": [{"text": "με", "t0": 170.36, "t1": 170.49}, {"text": "την", "t0": 170.49, "t1": 171.01}, {"text": "άμεση", "t0": 171.01, "t1": 171.39}, {"text": "ανατροφοδότηση.", "t0": 171.39, "t1": 172.7}]}];
+      const PAPER = { x: 244, y: 102, w: 988, h: 794, grid: 20 };
+      const LEFT_PILL = { x: 162, y: 40, w: 584, h: 38 };
+      const RIGHT_PILL = { x: 786, y: 40, w: 460, h: 38 };
+      const SUBBAR_TITLEBOX_X = 170;
+      const SUBBAR_BULB_X = 746;
+      const SUBBAR_BATTERY_X = 798;
+      const SUBBAR_Y = 109;
+      const DOCK = { x: 14, y: 96, w: 208, h: 742 };
+      const TOOLS = [
+        { id: 'pen', x: 184, label: 'Μολύβι' },
+        { id: 'eraser', x: 213, label: 'Σβήστρα' },
+        { id: 'highlighter', x: 242, label: 'Μαρκαδόρος' },
+        { id: 'shape', x: 271, label: 'Σχήματα & Αντικείμενα' },
+        { id: 'text', x: 300, label: 'Κείμενο' },
+        { id: 'rectSelect', x: 329, label: 'Ορθογώνια Επιλογή' },
+        { id: 'lasso', x: 358, label: 'Ελεύθερο Λάσο' },
+        { id: 'nodes', x: 387, label: 'Επεξεργασία Κόμβων' },
+        { id: 'connectors', x: 416, label: 'Συνδέσεις' },
+        { id: 'laser', x: 445, label: 'Λέιζερ' },
+        { id: 'export', x: 484, label: 'Εξαγωγή' },
+        { id: 'paste', x: 513, label: 'Επικόλληση' },
+        { id: 'image', x: 542, label: 'Εικόνα' },
+        { id: 'ruler', x: 571, label: 'Χάρακας' },
+        { id: 'calc', x: 600, label: 'Υπολογιστής' },
+        { id: 'layers', x: 629, label: 'Επίπεδα' },
+      ];
+
+      const SWATCHES = [
+        { id: 'black', x: 982, color: '#1e293b' },
+        { id: 'red', x: 1004, color: '#e14141' },
+        { id: 'blue', x: 1026, color: '#3b78f6' },
+        { id: 'green', x: 1048, color: '#22a559' },
+        { id: 'purple', x: 1070, color: '#9b51e0' },
+      ];
+
+      const clamp01 = (v) => Math.max(0, Math.min(1, v));
+      const prog = (t, t0, t1) => clamp01((t - t0) / Math.max(0.0001, t1 - t0));
+      const easeInOut = (u) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
+      const smootherstep = (u) => {
+        const x = clamp01(u);
+        return x * x * x * (x * (x * 6 - 15) + 10);
+      };
+      const easeOutBack = (u) => {
+        const c1 = 1.55;
+        const c3 = c1 + 1;
+        const x = clamp01(u);
+        return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+      };
+      const lerp = (a, b, u) => a + (b - a) * u;
+
+      function b64ToArrayBuffer(b64) {
+        const bin = atob(b64);
+        const len = bin.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes.buffer;
+      }
+
+      let hlSpans = [
+        { x0: 472, x1: 682, y: 552 },
+        { x0: 368, x1: 428, y: 594 },
+        { x0: 386, x1: 866, y: 636 },
+      ];
+
+      function recomputeHighlighterSpans() {}
+
+      async function loadCustomPenFonts() {
+        try {
+          if (typeof FontFace !== 'undefined' && document.fonts) {
+            const fReg = new FontFace('ExplainBoardsPen', 'url(/fonts/ExplainBoardsPen.otf)', {
+              weight: '400',
+              style: 'normal',
+            });
+            const fBold = new FontFace('ExplainBoardsPenBold', 'url(/fonts/ExplainBoardsPenBold.otf)', {
+              weight: '700',
+              style: 'normal',
+            });
+            const [loadedReg, loadedBold] = await Promise.all([fReg.load(), fBold.load()]);
+            document.fonts.add(loadedReg);
+            document.fonts.add(loadedBold);
+            await document.fonts.ready;
+          }
+        } catch (_) {}
+        recomputeHighlighterSpans();
+      }
+
+      const S = VO_CLIPS;
+      const st = (idx, frac) => lerp(S[idx].sceneStart, S[idx].sceneEnd, frac);
+
+      // =========================================================================
+      // DECLARATIVE INTERACTION TIMELINE: CLICKS, SNAPS & MAGIC OCR SFX!
+      // =========================================================================
+      const INTERACTION_EVENTS = [
+        { t: st(0, 0.12), x: 118, y: 120, kind: 'click', badge: null, badgePos: 'below' },
+        { t: st(1, 0.44), x: 410, y: 210, kind: 'click', badge: null, badgePos: 'below' },
+        { t: st(3, 0.38), x: 1020, y: 310, kind: 'click', badge: null, badgePos: 'below' },
+        { t: st(4, 0.08), x: 118, y: 235, kind: 'click', badge: null, badgePos: 'below' },
+        { t: st(5, 0.45), x: 640, y: 360, kind: 'click', badge: null, badgePos: 'below' },
+        { t: st(6, 0.10), x: 640, y: 400, kind: 'ocr', badge: null, badgePos: 'below' },
+        { t: st(7, 0.08), x: 118, y: 185, kind: 'click', badge: null, badgePos: 'below' },
+        { t: st(8, 0.55), x: 1160, y: 230, kind: 'snap', badge: null, badgePos: 'below' },
+        { t: st(9, 0.12), x: 118, y: 810, kind: 'click', badge: null, badgePos: 'below' },
+      ];
+
+      // =========================================================================
+      // ULTRA-SMOOTH CINEMA CAMERA KEYFRAMES (OPEN ~1.36x-1.42x WRITING + HANN FILTER!)
+      // =========================================================================
+
+      const CAM_KEYFRAMES = [
+        { t: 0.0, cx: 640, cy: 463, s: 1.00 },
+        { t: 175.05, cx: 640, cy: 463, s: 1.00 },
+      ];
+
+      function arcPoint(x0, y0, x1, y1, rawU, liftPx = 34) {
+        const u = smootherstep(clamp01(rawU));
+        const mx = (x0 + x1) * 0.5;
+        const my = (y0 + y1) * 0.5 - liftPx;
+        const inv = 1 - u;
+        return {
+          x: inv * inv * x0 + 2 * inv * u * mx + u * u * x1,
+          y: inv * inv * y0 + 2 * inv * u * my + u * u * y1,
+        };
+      }
+
+      function getRawCameraAt(t) {
+        if (t <= CAM_KEYFRAMES[0].t) return CAM_KEYFRAMES[0];
+        const last = CAM_KEYFRAMES[CAM_KEYFRAMES.length - 1];
+        if (t >= last.t) return last;
+        for (let i = 0; i < CAM_KEYFRAMES.length - 1; i++) {
+          const a = CAM_KEYFRAMES[i];
+          const b = CAM_KEYFRAMES[i + 1];
+          if (t >= a.t && t <= b.t) {
+            const u = smootherstep((t - a.t) / Math.max(0.001, b.t - a.t));
+            return { cx: lerp(a.cx, b.cx, u), cy: lerp(a.cy, b.cy, u), s: lerp(a.s, b.s, u) };
+          }
+        }
+        return last;
+      }
+
+      function getCameraAt(t) {
+        const half = 0.42;
+        const taps = 9;
+        let sw = 0, cx = 0, cy = 0, s = 0;
+        for (let i = 0; i < taps; i++) {
+          const f = i / (taps - 1);
+          const off = (f - 0.5) * 2 * half;
+          const w = 0.5 * (1 - Math.cos(2 * Math.PI * f)) + 0.08;
+          const c = getRawCameraAt(Math.max(0, Math.min(TOTAL_DUR, t + off)));
+          cx += c.cx * w; cy += c.cy * w; s += c.s * w; sw += w;
+        }
+        return { cx: cx / sw, cy: cy / sw, s: s / sw };
+      }
+      function synthesizeNeutralMusicAndSfx(sampleRate) {
+        const totalSamples = Math.ceil(TOTAL_DUR * sampleRate);
+        const buf = audioCtx.createBuffer(2, totalSamples, sampleRate);
+        const L = buf.getChannelData(0);
+        const R = buf.getChannelData(1);
+
+        const chords = [
+          [130.81, 196.00, 246.94, 293.66, 329.63],
+          [110.00, 164.81, 220.00, 246.94, 261.63],
+          [87.31,  174.61, 220.00, 261.63, 329.63],
+          [98.00,  196.00, 246.94, 293.66, 329.63],
+          [130.81, 196.00, 246.94, 293.66, 329.63],
+          [110.00, 164.81, 220.00, 246.94, 261.63],
+          [87.31,  174.61, 220.00, 261.63, 329.63],
+          [130.81, 196.00, 261.63, 293.66, 329.63],
+        ];
+        const chordSpan = TOTAL_DUR / chords.length;
+        const overlap = 2.0;
+
+        chords.forEach((freqs, ci) => {
+          const tStart = Math.max(0, ci * chordSpan - (ci > 0 ? overlap * 0.5 : 0));
+          const tEnd = Math.min(TOTAL_DUR, (ci + 1) * chordSpan + (ci < chords.length - 1 ? overlap * 0.5 : 0));
+          const s0 = Math.floor(tStart * sampleRate);
+          const s1 = Math.min(totalSamples, Math.ceil(tEnd * sampleRate));
+          const dur = (s1 - s0) / sampleRate;
+
+          for (let fi = 0; fi < freqs.length; fi++) {
+            const fBase = freqs[fi];
+            const fL = fBase * (1 - 0.0009 * (fi % 2 === 0 ? 1 : -1));
+            const fR = fBase * (1 + 0.0009 * (fi % 2 === 0 ? 1 : -1));
+            const noteAmp = fi === 0 ? 0.046 : 0.025 / Math.sqrt(fi);
+            let phL = fi * 1.1;
+            let phR = fi * 1.1 + 0.45;
+            const dPhL = (2 * Math.PI * fL) / sampleRate;
+            const dPhR = (2 * Math.PI * fR) / sampleRate;
+
+            for (let s = s0; s < s1; s++) {
+              const localT = (s - s0) / sampleRate;
+              let env = 1.0;
+              const fadeIn = ci === 0 ? 0.85 : overlap;
+              const fadeOut = ci === chords.length - 1 ? 2.0 : overlap;
+              if (localT < fadeIn) env *= 0.5 - 0.5 * Math.cos((Math.PI * localT) / fadeIn);
+              if (dur - localT < fadeOut) env *= 0.5 - 0.5 * Math.cos((Math.PI * Math.max(0, dur - localT)) / fadeOut);
+
+              const feltHarm = 0.11 * Math.exp(-localT * 0.85);
+              L[s] += (Math.sin(phL) + feltHarm * Math.sin(phL * 2)) * noteAmp * env;
+              R[s] += (Math.sin(phR) + feltHarm * Math.sin(phR * 2)) * noteAmp * env;
+              phL += dPhL;
+              phR += dPhR;
+            }
+          }
+        });
+
+        const dropletScale = [523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 392.00];
+        let dropIdx = 0;
+        for (let tDrop = 1.0; tDrop < TOTAL_DUR - 1.8; tDrop += 2.7) {
+          const freq = dropletScale[dropIdx % dropletScale.length];
+          const panL = dropIdx % 2 === 0 ? 0.70 : 0.40;
+          const panR = dropIdx % 2 === 0 ? 0.40 : 0.70;
+          dropIdx++;
+          const s0 = Math.floor(tDrop * sampleRate);
+          const sLen = Math.min(totalSamples - s0, Math.floor(2.1 * sampleRate));
+          const dPh = (2 * Math.PI * freq) / sampleRate;
+          let ph = 0;
+          for (let i = 0; i < sLen; i++) {
+            const lt = i / sampleRate;
+            const atk = lt < 0.035 ? lt / 0.035 : 1.0;
+            const dec = Math.exp(-lt * 2.4);
+            const sample = (Math.sin(ph) + 0.07 * Math.sin(ph * 2) * Math.exp(-lt * 6)) * 0.019 * atk * dec;
+            L[s0 + i] += sample * panL;
+            R[s0 + i] += sample * panR;
+            ph += dPh;
+          }
+        }
+
+        for (let s = 0; s < totalSamples; s++) {
+          const t = s / sampleRate;
+          let duck = 0.70;
+          for (let k = 0; k < VO_CLIPS.length; k++) {
+            const vs = VO_CLIPS[k].voStart;
+            const ve = VO_CLIPS[k].voEnd;
+            if (t >= vs - 0.35 && t <= ve + 0.35) {
+              let w = 1.0;
+              if (t < vs) w = clamp01((t - (vs - 0.35)) / 0.35);
+              else if (t > ve) w = clamp01(((ve + 0.35) - t) / 0.35);
+              const smoothW = 0.5 - 0.5 * Math.cos(Math.PI * w);
+              duck = Math.min(duck, lerp(0.70, 0.31, smoothW));
+            }
+          }
+          if (t < 0.5) duck *= t / 0.5;
+          if (t > TOTAL_DUR - 1.8) {
+            const rem = clamp01((TOTAL_DUR - t) / 1.8);
+            duck *= 0.5 - 0.5 * Math.cos(Math.PI * rem);
+          }
+          L[s] *= duck;
+          R[s] *= duck;
+        }
+
+        const rc = 1 / (2 * Math.PI * 920);
+        const dt = 1 / sampleRate;
+        const alpha = dt / (rc + dt);
+        let prevL = 0;
+        let prevR = 0;
+        for (let s = 0; s < totalSamples; s++) {
+          prevL = prevL + alpha * (L[s] - prevL);
+          prevR = prevR + alpha * (R[s] - prevR);
+          L[s] = prevL;
+          R[s] = prevR;
+        }
+
+        const randNoise = (i) => Math.sin(i * 12.9898 + 78.233) * 43758.5453 % 1;
+        for (const ev of INTERACTION_EVENTS) {
+          if (ev.kind === 'click') {
+            const subClicks = [
+              { offset: 0.000, amp: 0.23, f1: 1950, f2: 820, dur: 0.022 },
+              { offset: 0.046, amp: 0.10, f1: 2450, f2: 1180, dur: 0.015 },
+            ];
+            for (const sc of subClicks) {
+              const s0 = Math.floor((ev.t + sc.offset) * sampleRate);
+              const sLen = Math.min(totalSamples - s0, Math.floor(sc.dur * sampleRate));
+              for (let i = 0; i < sLen; i++) {
+                if (s0 + i < 0) continue;
+                const lt = i / sampleRate;
+                const env = Math.exp(-lt * 210);
+                const crisp = (
+                  0.58 * Math.sin(2 * Math.PI * sc.f1 * lt) +
+                  0.32 * Math.sin(2 * Math.PI * sc.f2 * lt) +
+                  0.22 * (randNoise(i) - 0.5) * Math.exp(-lt * 450)
+                ) * sc.amp * env;
+                L[s0 + i] += crisp;
+                R[s0 + i] += crisp;
+              }
+            }
+          } else if (ev.kind === 'ocr') {
+            const sClick = Math.floor(ev.t * sampleRate);
+            const cLen = Math.min(totalSamples - sClick, Math.floor(0.018 * sampleRate));
+            for (let i = 0; i < cLen; i++) {
+              if (sClick + i < 0) continue;
+              const lt = i / sampleRate;
+              const v = Math.sin(2 * Math.PI * 1800 * lt) * 0.18 * Math.exp(-lt * 220);
+              L[sClick + i] += v;
+              R[sClick + i] += v;
+            }
+            const magicNotes = [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98, 1975.53];
+            magicNotes.forEach((nf, ni) => {
+              const noteStart = ev.t + 0.04 + ni * 0.046;
+              const s0 = Math.floor(noteStart * sampleRate);
+              const sLen = Math.min(totalSamples - s0, Math.floor(0.72 * sampleRate));
+              const panL = 0.5 + 0.32 * Math.sin(ni * 1.3);
+              const panR = 1.0 - panL * 0.45;
+              let phL = 0;
+              let phR = 0.3;
+              const dPhL = (2 * Math.PI * nf) / sampleRate;
+              const dPhR = (2 * Math.PI * (nf * 1.0025)) / sampleRate;
+              for (let i = 0; i < sLen; i++) {
+                if (s0 + i < 0) continue;
+                const lt = i / sampleRate;
+                const atk = lt < 0.008 ? lt / 0.008 : 1.0;
+                const dec = Math.exp(-lt * (5.2 + ni * 0.35));
+                const bellL = Math.sin(phL) + 0.28 * Math.sin(phL * 2) * Math.exp(-lt * 11) + 0.12 * Math.sin(phL * 3) * Math.exp(-lt * 18);
+                const bellR = Math.sin(phR) + 0.28 * Math.sin(phR * 2) * Math.exp(-lt * 11) + 0.12 * Math.sin(phR * 3) * Math.exp(-lt * 18);
+                const gain = 0.070 * atk * dec;
+                L[s0 + i] += bellL * gain * panL;
+                R[s0 + i] += bellR * gain * panR;
+                phL += dPhL;
+                phR += dPhR;
+              }
+            });
+          } else if (ev.kind === 'snap') {
+            const s0 = Math.floor(ev.t * sampleRate);
+            const sLen = Math.min(totalSamples - s0, Math.floor(0.085 * sampleRate));
+            let ph = 0;
+            for (let i = 0; i < sLen; i++) {
+              if (s0 + i < 0) continue;
+              const lt = i / sampleRate;
+              const freq = lerp(280, 660, Math.min(1, lt / 0.055));
+              ph += (2 * Math.PI * freq) / sampleRate;
+              const env = Math.sin((Math.PI * Math.min(i, sLen - 1)) / sLen) * Math.exp(-lt * 26);
+              const lockTick = Math.sin(2 * Math.PI * 1520 * lt) * Math.exp(-lt * 140) * 0.35;
+              const v = (Math.sin(ph) + lockTick) * 0.14 * env;
+              L[s0 + i] += v;
+              R[s0 + i] += v;
+            }
+          }
+        }
+
+        return buf;
+      }
+
+      // =========================================================================
+      // PROGRESSIVE PER-SCENE AAC (.M4A) STREAMING ENGINE (0 KB IDLE, <80ms START)
+      // =========================================================================
+      const clipBuffers = new Array(VO_CLIPS.length).fill(null);
+      const clipLoadingPromises = new Array(VO_CLIPS.length).fill(null);
+      let activeVoiceSrcs = [];
+      let loadedClipsCount = 0;
+      let bgPreloadStarted = false;
+      const streamBadgeEl = document.getElementById('streamBadge');
+
+      function updateStreamBadge() {
+        if (!streamBadgeEl) return;
+        if (loadedClipsCount >= VO_CLIPS.length) {
+          streamBadgeEl.textContent = '✓ HD Ήχος';
+          streamBadgeEl.style.color = '#059669';
+          streamBadgeEl.style.background = 'rgba(16,185,129,0.10)';
+          streamBadgeEl.style.borderColor = 'rgba(16,185,129,0.28)';
+        } else {
+          streamBadgeEl.textContent = '⚡ Φόρτωση ' + loadedClipsCount + '/' + VO_CLIPS.length;
+          streamBadgeEl.style.color = '#234978';
+          streamBadgeEl.style.background = 'rgba(35,73,120,0.08)';
+          streamBadgeEl.style.borderColor = 'rgba(35,73,120,0.22)';
+        }
+      }
+
+      function scheduleSingleVoiceClip(idx, anchorT, anchorCtxTime) {
+        const buf = clipBuffers[idx];
+        if (!buf || !audioCtx || !voiceGainNode) return;
+        // Avoid duplicate scheduling for the same scene index
+        for (let k = 0; k < activeVoiceSrcs.length; k++) {
+          if (activeVoiceSrcs[k].idx === idx) return;
+        }
+        const clip = VO_CLIPS[idx];
+        const clipDur = buf.duration;
+        const clipStartT = clip.voStart;
+        const clipEndT = clipStartT + clipDur;
+        const nowCtx = audioCtx.currentTime;
+        const curPlayT = anchorT + Math.max(0, nowCtx - anchorCtxTime) * speed;
+        if (clipEndT <= curPlayT + 0.015) return;
+
+        const vSrc = audioCtx.createBufferSource();
+        vSrc.buffer = buf;
+        vSrc.playbackRate.value = speed;
+        vSrc.connect(voiceGainNode);
+
+        if (clipStartT >= curPlayT) {
+          const whenCtx = anchorCtxTime + (clipStartT - anchorT) / speed;
+          vSrc.start(Math.max(nowCtx + 0.005, whenCtx), 0);
+        } else {
+          const offsetInClip = Math.max(0, curPlayT - clipStartT);
+          if (offsetInClip < clipDur - 0.015) {
+            vSrc.start(nowCtx + 0.005, offsetInClip);
+          } else {
+            return;
+          }
+        }
+        activeVoiceSrcs.push({ idx, node: vSrc });
+      }
+
+      async function loadSingleClipBuffer(idx) {
+        if (idx < 0 || idx >= VO_CLIPS.length) return null;
+        if (clipBuffers[idx]) return clipBuffers[idx];
+        if (clipLoadingPromises[idx]) return clipLoadingPromises[idx];
+        clipLoadingPromises[idx] = (async () => {
+          try {
+            const res = await fetch(VO_CLIPS[idx].audioUrl);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const arr = await res.arrayBuffer();
+            const decoded = await audioCtx.decodeAudioData(arr);
+            const ch = decoded.getChannelData(0);
+            const fadeSamples = Math.min(360, Math.floor(ch.length * 0.05));
+            for (let i = 0; i < ch.length; i++) {
+              let gain = 0.96;
+              if (i < fadeSamples) gain *= i / fadeSamples;
+              else if (ch.length - i < fadeSamples) gain *= (ch.length - i) / fadeSamples;
+              ch[i] *= gain;
+            }
+            clipBuffers[idx] = decoded;
+            loadedClipsCount++;
+
+            // Populate RMS envelope slice for this scene
+            const sr = decoded.sampleRate;
+            const win = Math.max(1, Math.floor(sr / RMS_FPS));
+            const fStart = Math.max(0, Math.floor(VO_CLIPS[idx].voStart * RMS_FPS));
+            const clipFrames = Math.ceil((ch.length / sr) * RMS_FPS);
+            for (let lf = 0; lf < clipFrames; lf++) {
+              const f = fStart + lf;
+              if (f >= voiceRmsEnvelope.length) break;
+              const s0 = lf * win;
+              if (s0 >= ch.length) break;
+              const s1 = Math.min(ch.length, s0 + win);
+              let sumSq = 0;
+              for (let s = s0; s < s1; s++) sumSq += ch[s] * ch[s];
+              voiceRmsEnvelope[f] = Math.min(1, Math.sqrt(sumSq / Math.max(1, s1 - s0)) * 4.6);
+            }
+
+            updateStreamBadge();
+            if (audioPlaying && audioCtx && audioCtx.state === 'running') {
+              scheduleSingleVoiceClip(idx, audioAnchorT, audioAnchorCtxTime);
+            }
+            return decoded;
+          } catch (err) {
+            clipLoadingPromises[idx] = null;
+            return null;
+          }
+        })();
+        return clipLoadingPromises[idx];
+      }
+
+      async function preloadRemainingClips() {
+        if (bgPreloadStarted) return;
+        bgPreloadStarted = true;
+        for (let k = 1; k < VO_CLIPS.length; k++) {
+          await loadSingleClipBuffer(k);
+        }
+      }
+
+      // iOS / iPadOS Safari & Chrome (WebKit) synchronous audio-session + AudioContext unlocker.
+      // Must be invoked synchronously inside a user-gesture stack (BEFORE any `await`),
+      // and plays a 1-sample silent <audio playsinline> WAV + sets navigator.audioSession='playback'
+      // so audio plays audibly even when the iPhone/iPad Silent/Ringer switch is ON.
+      let iosSessionAudioEl = null;
+      let iosSessionUnlocked = false;
+      function unlockIosAudioSessionSync() {
+        try {
+          if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+            navigator.audioSession.type = 'playback';
+          }
+        } catch (_) {}
+        if (iosSessionUnlocked) return;
+        try {
+          if (!iosSessionAudioEl) {
+            iosSessionAudioEl = document.createElement('audio');
+            iosSessionAudioEl.setAttribute('playsinline', '');
+            iosSessionAudioEl.setAttribute('webkit-playsinline', '');
+            iosSessionAudioEl.preload = 'auto';
+            iosSessionAudioEl.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+          }
+          const p = iosSessionAudioEl.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => { iosSessionUnlocked = true; }).catch(() => {});
+          } else {
+            iosSessionUnlocked = true;
+          }
+        } catch (_) {}
+      }
+
+      function ensureAudioContextSync() {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        if (!audioCtx) {
+          audioCtx = new AC();
+          try {
+            if (typeof audioCtx.createMediaStreamDestination === 'function') {
+              mediaStreamDest = audioCtx.createMediaStreamDestination();
+            }
+          } catch (_) {
+            mediaStreamDest = null;
+          }
+
+          voiceGainNode = audioCtx.createGain();
+          musicGainNode = audioCtx.createGain();
+          voiceGainNode.gain.value = voiceEnabled ? 1.0 : 0.0;
+          musicGainNode.gain.value = musicEnabled ? 1.0 : 0.0;
+
+          voiceGainNode.connect(audioCtx.destination);
+          musicGainNode.connect(audioCtx.destination);
+          if (mediaStreamDest) {
+            try { voiceGainNode.connect(mediaStreamDest); } catch (_) {}
+            try { musicGainNode.connect(mediaStreamDest); } catch (_) {}
+          }
+
+          musicMasterBuffer = synthesizeNeutralMusicAndSfx(audioCtx.sampleRate);
+        }
+        return audioCtx;
+      }
+
+      function unlockAudioSync() {
+        unlockIosAudioSessionSync();
+        const ctx = ensureAudioContextSync();
+        if (!ctx) return null;
+        if (ctx.state !== 'running') {
+          try {
+            const p = ctx.resume();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          } catch (_) {}
+        }
+        try {
+          const silent = ctx.createBuffer(1, 1, ctx.sampleRate || 24000);
+          const src = ctx.createBufferSource();
+          src.buffer = silent;
+          src.connect(ctx.destination);
+          src.start(0);
+        } catch (_) {}
+        return ctx;
+      }
+
+      const __isSilentPreviewUrl = new URLSearchParams(window.location.search).get('preview') === '1';
+      function onAnyUserGestureUnlock() {
+        if (__isSilentPreviewUrl) return;
+        const ctx = unlockAudioSync();
+        if (ctx && isPlaying && audioReady && !audioPlaying) {
+          if (ctx.state === 'running') {
+            startAudioAt(currentT);
+          } else {
+            try {
+              ctx.resume().then(() => {
+                if (isPlaying && audioReady && !audioPlaying && ctx.state === 'running') {
+                  startAudioAt(currentT);
+                }
+              }).catch(() => {});
+            } catch (_) {}
+          }
+        }
+      }
+      document.addEventListener('touchstart', onAnyUserGestureUnlock, { capture: true, passive: true });
+      document.addEventListener('pointerdown', onAnyUserGestureUnlock, { capture: true, passive: true });
+      document.addEventListener('click', onAnyUserGestureUnlock, { capture: true, passive: true });
+
+      async function initAudioEngine() {
+        if (audioCtx && audioReady) return;
+        if (!ensureAudioContextSync()) return;
+
+        updateStreamBadge();
+        // Fetch ONLY Scene 1 (~48 KB) before starting playback -> instant <80ms start!
+        await loadSingleClipBuffer(0);
+        audioReady = true;
+        // Stream remaining scenes sequentially in the background while Scene 1 plays
+        void preloadRemainingClips();
+      }
+
+      function stopAudioNodes() {
+        if (activeVoiceSrcs.length > 0) {
+          for (const item of activeVoiceSrcs) {
+            try { item.node.stop(); } catch (_) {}
+            try { item.node.disconnect(); } catch (_) {}
+          }
+          activeVoiceSrcs = [];
+        }
+        if (activeMusicSrc) {
+          try { activeMusicSrc.stop(); } catch (_) {}
+          try { activeMusicSrc.disconnect(); } catch (_) {}
+          activeMusicSrc = null;
+        }
+        audioPlaying = false;
+      }
+
+      function startAudioAt(offsetSec) {
+        stopAudioNodes();
+        if (!audioReady || !audioCtx || audioCtx.state !== 'running') return;
+        const clamped = Math.max(0, Math.min(TOTAL_DUR - 0.02, offsetSec));
+
+        const mSrc = audioCtx.createBufferSource();
+        mSrc.buffer = musicMasterBuffer;
+        mSrc.playbackRate.value = speed;
+        mSrc.connect(musicGainNode);
+
+        const nowCtx = audioCtx.currentTime + 0.01;
+        mSrc.start(nowCtx, clamped);
+
+        activeMusicSrc = mSrc;
+        audioAnchorT = clamped;
+        audioAnchorCtxTime = nowCtx;
+        audioPlaying = true;
+
+        // Schedule all already-decoded clips, and prioritize fetching the active/upcoming clip if user scrubbed ahead!
+        for (let i = 0; i < VO_CLIPS.length; i++) {
+          if (clipBuffers[i]) {
+            scheduleSingleVoiceClip(i, clamped, nowCtx);
+          } else if (VO_CLIPS[i].sceneEnd >= clamped) {
+            void loadSingleClipBuffer(i);
+          }
+        }
+      }
+
+      function getVoiceRms(t) {
+        if (!voiceEnabled) return 0;
+        const idx = Math.floor(clamp01(t / TOTAL_DUR) * TOTAL_DUR * RMS_FPS);
+        return voiceRmsEnvelope[idx] || 0;
+      }
+
+      // =========================================================================
+      // VECTOR STROKE-BY-STROKE "MESSY HUMAN HANDWRITING" ENGINE (PRE-OCR)
+      // =========================================================================
+      const GLYPHS = {
+        'Α': [[[0.06,1],[0.48,0.04],[0.92,1]], [[0.2,0.66],[0.78,0.63]]],
+        'Β': [[[0.15,0.05],[0.13,1.0]], [[0.15,0.06],[0.74,0.1],[0.82,0.3],[0.64,0.48],[0.15,0.5],[0.78,0.56],[0.85,0.8],[0.68,0.98],[0.13,1.0]]],
+        'Γ': [[[0.16,1.0],[0.18,0.06],[0.88,0.05]]],
+        'Δ': [[[0.06,1],[0.48,0.04],[0.92,0.98],[0.04,1.02]]],
+        'Ε': [[[0.85,0.06],[0.16,0.08],[0.12,0.98],[0.88,0.96]], [[0.15,0.52],[0.72,0.5]]],
+        'Η': [[[0.14,0.04],[0.1,1]], [[0.84,0.03],[0.82,1.02]], [[0.12,0.52],[0.85,0.48]]],
+        'Ι': [[[0.48,0.05],[0.45,1.0]]],
+        'Κ': [[[0.16,0.04],[0.14,1.0]], [[0.84,0.06],[0.18,0.54],[0.86,0.99]]],
+        'Λ': [[[0.08,1],[0.48,0.04],[0.9,1.02]]],
+        'Μ': [[[0.08,1],[0.16,0.05],[0.5,0.62],[0.84,0.04],[0.92,1.02]]],
+        'Ν': [[[0.1,1],[0.14,0.05],[0.84,0.98],[0.88,0.03]]],
+        'Ο': [[[0.52,0.06],[0.16,0.28],[0.12,0.76],[0.46,1.0],[0.84,0.78],[0.86,0.28],[0.5,0.08]]],
+        'Π': [[[0.14,1],[0.16,0.08],[0.86,0.06],[0.84,1.02]]],
+        'Ρ': [[[0.16,1.02],[0.18,0.06],[0.76,0.1],[0.84,0.34],[0.68,0.52],[0.16,0.54]]],
+        'Σ': [[[0.86,0.08],[0.16,0.1],[0.56,0.52],[0.14,0.96],[0.88,0.98]]],
+        'Τ': [[[0.06,0.08],[0.94,0.05]], [[0.5,0.07],[0.47,1.02]]],
+        'Υ': [[[0.1,0.06],[0.48,0.52],[0.88,0.05]], [[0.48,0.52],[0.46,1.02]]],
+        'Φ': [[[0.5,0.04],[0.48,1.02]], [[0.5,0.2],[0.16,0.36],[0.16,0.68],[0.5,0.82],[0.84,0.68],[0.84,0.36],[0.5,0.2]]],
+        'α': [[[0.84,0.4],[0.55,0.35],[0.2,0.48],[0.14,0.82],[0.42,1.0],[0.72,0.78],[0.88,0.38],[0.82,0.96],[0.96,0.98]]],
+        'β': [[[0.2,1.32],[0.22,0.12],[0.64,0.06],[0.78,0.24],[0.52,0.46],[0.82,0.64],[0.72,0.94],[0.32,0.98],[0.22,0.88]]],
+        'γ': [[[0.12,0.38],[0.46,0.92],[0.54,1.34],[0.36,1.32],[0.44,0.95],[0.86,0.36]]],
+        'δ': [[[0.78,0.04],[0.32,0.22],[0.68,0.48],[0.82,0.78],[0.52,1.0],[0.18,0.84],[0.22,0.54],[0.62,0.46]]],
+        'ε': [[[0.78,0.42],[0.34,0.38],[0.2,0.54],[0.64,0.66],[0.18,0.82],[0.32,1.0],[0.82,0.94]]],
+        'ζ': [[[0.22,0.12],[0.78,0.1],[0.28,0.56],[0.24,0.88],[0.66,1.02],[0.74,1.24],[0.48,1.34]]],
+        'η': [[[0.14,0.4],[0.12,0.98]], [[0.14,0.54],[0.48,0.38],[0.76,0.46],[0.74,1.32]]],
+        'θ': [[[0.5,0.1],[0.18,0.38],[0.16,0.84],[0.48,1.0],[0.8,0.82],[0.82,0.36],[0.5,0.1]], [[0.2,0.56],[0.8,0.54]]],
+        'ι': [[[0.46,0.38],[0.42,0.96],[0.58,0.98]]],
+        'κ': [[[0.16,0.34],[0.14,1.0]], [[0.78,0.38],[0.2,0.68],[0.82,0.98]]],
+        'λ': [[[0.18,0.06],[0.84,1.0]], [[0.52,0.52],[0.12,1.0]]],
+        'μ': [[[0.14,1.34],[0.18,0.38],[0.22,0.92],[0.52,0.96],[0.76,0.4],[0.76,0.98],[0.9,1.0]]],
+        'ν': [[[0.12,0.4],[0.46,0.98],[0.86,0.36]]],
+        'ξ': [[[0.74,0.08],[0.26,0.18],[0.66,0.42],[0.24,0.62],[0.72,0.86],[0.58,1.26],[0.34,1.32]]],
+        'ο': [[[0.5,0.38],[0.18,0.54],[0.18,0.86],[0.5,1.0],[0.8,0.84],[0.78,0.52],[0.48,0.38]]],
+        'π': [[[0.08,0.42],[0.92,0.38]], [[0.3,0.42],[0.26,0.98]], [[0.72,0.4],[0.7,0.99]]],
+        'ρ': [[[0.18,1.34],[0.18,0.52],[0.48,0.38],[0.8,0.52],[0.76,0.84],[0.44,0.96],[0.18,0.88]]],
+        'σ': [[[0.92,0.4],[0.38,0.38],[0.14,0.56],[0.18,0.88],[0.5,1.0],[0.76,0.82],[0.72,0.52],[0.44,0.4]]],
+        'ς': [[[0.78,0.4],[0.28,0.46],[0.2,0.72],[0.62,0.92],[0.68,1.16],[0.36,1.3]]],
+        'τ': [[[0.1,0.42],[0.88,0.38]], [[0.48,0.4],[0.44,0.96],[0.62,0.98]]],
+        'υ': [[[0.16,0.4],[0.2,0.84],[0.48,1.0],[0.78,0.82],[0.8,0.38]]],
+        'φ': [[[0.5,0.44],[0.16,0.58],[0.2,0.86],[0.52,0.94],[0.84,0.82],[0.82,0.54],[0.5,0.44]], [[0.52,0.22],[0.46,1.34]]],
+        'χ': [[[0.16,0.38],[0.82,1.26]], [[0.82,0.38],[0.16,1.26]]],
+        'ψ': [[[0.16,0.4],[0.22,0.84],[0.5,0.92],[0.78,0.82],[0.82,0.4]], [[0.5,0.22],[0.48,1.32]]],
+        'ω': [[[0.14,0.42],[0.16,0.88],[0.38,0.98],[0.5,0.62],[0.64,0.98],[0.86,0.86],[0.84,0.4]]],
+        '(': [[[0.66,0.04],[0.32,0.48],[0.64,1.08]]],
+        ')': [[[0.34,0.04],[0.68,0.48],[0.36,1.08]]],
+        ',': [[[0.52,0.88],[0.4,1.18]]],
+        '.': [[[0.46,0.9],[0.54,0.94]]],
+      };
+
+      const ACCENTED_BASE = {
+        'ά': 'α', 'έ': 'ε', 'ή': 'η', 'ί': 'ι', 'ό': 'ο', 'ύ': 'υ', 'ώ': 'ω',
+        'ϊ': 'ι', 'ϋ': 'υ', 'ΐ': 'ι', 'ΰ': 'υ',
+        'Ά': 'Α', 'Έ': 'Ε', 'Ή': 'Η', 'Ί': 'Ι', 'Ό': 'Ο', 'Ύ': 'Υ', 'Ώ': 'Ω',
+      };
+
+
+      function drawHeaderAndToolbar(activeTool, activeSwatch, simOpen, shapesSubOpen) {
+        ctx.save();
+        // Top Navy Header Bar
+        ctx.fillStyle = '#172b4d';
+        ctx.fillRect(0, 0, W, 32);
+
+        // App icon + Home icon
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect(10, 6, 20, 20, 5);
+        ctx.fill();
+        ctx.fillStyle = '#172b4d';
+        ctx.font = '900 10px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('E?', 20, 16.5);
+
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(41, 15); ctx.lineTo(47, 10); ctx.lineTo(53, 15);
+        ctx.moveTo(43, 14); ctx.lineTo(43, 21); ctx.lineTo(51, 21); ctx.lineTo(51, 14);
+        ctx.stroke();
+
+        // Active Tab Pill
+        ctx.fillStyle = '#fdfbf7';
+        ctx.beginPath();
+        ctx.roundRect(62, 4, 178, 28, [7, 7, 0, 0]);
+        ctx.fill();
+        ctx.fillStyle = '#64748b';
+        ctx.font = '600 7.8px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText('📁 Πρόχειρα · Σενάρια', 70, 13);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 9.2px system-ui, sans-serif';
+        ctx.fillText('Σενάριο — Πίεση   ×', 70, 24);
+
+        // '+' new tab pill
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+        ctx.beginPath();
+        ctx.roundRect(246, 7, 18, 18, 5);
+        ctx.fill();
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = 'bold 12px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('+', 255, 20);
+
+        const pills = ['140%', '1/1', 'Synced', '⬇ Λήψη', '• Live TV', 'Live PDF', 'Share'];
+        let px = 766;
+        for (const pl of pills) {
+          const pw = pl.length * 6.0 + 18;
+          ctx.fillStyle = 'rgba(255,255,255,0.12)';
+          ctx.beginPath();
+          ctx.roundRect(px, 6, pw, 20, 6);
+          ctx.fill();
+          ctx.fillStyle = pl === 'Synced' ? '#34d399' : '#e2e8f0';
+          ctx.font = 'bold 9.2px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(pl, px + pw / 2, 19);
+          px += pw + 6;
+        }
+
+        // Cream Toolbar Background Strip
+        ctx.fillStyle = '#faf8f3';
+        ctx.fillRect(0, 32, W, 54);
+        ctx.strokeStyle = '#e7e2d8';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, 86);
+        ctx.lineTo(W, 86);
+        ctx.stroke();
+
+        // Far-Left "Pencil Only" Navy Pill (matching real ExplainBoards toolbar)
+        ctx.fillStyle = '#1e3a5f';
+        ctx.beginPath();
+        ctx.roundRect(14, 46, 86, 26, 8);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(23, 62); ctx.lineTo(29, 56); ctx.lineTo(31, 58); ctx.lineTo(25, 64); ctx.closePath();
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 9.2px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Pencil Only', 35, 59.5);
+
+        // Main Center & Right Liquid Glass Toolbar Pills
+        ctx.shadowColor = 'rgba(15,23,42,0.06)';
+        ctx.shadowBlur = 8;
+        ctx.fillStyle = 'rgba(253, 251, 247, 0.97)';
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.roundRect(LEFT_PILL.x, LEFT_PILL.y, LEFT_PILL.w, LEFT_PILL.h, 11);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.roundRect(RIGHT_PILL.x, RIGHT_PILL.y, RIGHT_PILL.w, RIGHT_PILL.h, 11);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.shadowColor = 'transparent';
+
+        // Vertical Divider inside Left Pill (between Laser and Export)
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(465, 48);
+        ctx.lineTo(465, 70);
+        ctx.stroke();
+
+        // Exact 16 Real ExplainBoards Tool Icons (Zero placeholder circles!)
+        for (const tl of TOOLS) {
+          const isAct = tl.id === activeTool || (tl.id === 'shape' && shapesSubOpen);
+          if (isAct) {
+            ctx.fillStyle = '#1e3a5f';
+            ctx.beginPath();
+            ctx.roundRect(tl.x - 13, 45, 26, 28, 7);
+            ctx.fill();
+          }
+          ctx.strokeStyle = isAct ? '#ffffff' : '#334155';
+          ctx.fillStyle = isAct ? '#ffffff' : '#334155';
+          ctx.lineWidth = 1.45;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          const cx = tl.x;
+          const cy = 59;
+
+          if (tl.id === 'pen') {
+            ctx.beginPath();
+            ctx.moveTo(cx - 5.5, cy + 5.5);
+            ctx.lineTo(cx - 4.2, cy + 1.5);
+            ctx.lineTo(cx + 3.2, cy - 5.8);
+            ctx.lineTo(cx + 5.8, cy - 3.2);
+            ctx.lineTo(cx - 1.5, cy + 4.2);
+            ctx.closePath();
+            ctx.stroke();
+          } else if (tl.id === 'eraser') {
+            ctx.beginPath();
+            ctx.moveTo(cx - 1.5, cy + 5);
+            ctx.lineTo(cx - 5.5, cy + 1);
+            ctx.lineTo(cx + 1.2, cy - 5.5);
+            ctx.lineTo(cx + 5.8, cy - 1);
+            ctx.lineTo(cx + 0.5, cy + 5);
+            ctx.closePath();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(cx - 2.5, cy + 5.2);
+            ctx.lineTo(cx + 5.5, cy + 5.2);
+            ctx.stroke();
+          } else if (tl.id === 'highlighter') {
+            ctx.beginPath();
+            ctx.moveTo(cx - 5, cy + 5);
+            ctx.lineTo(cx - 2.5, cy + 1);
+            ctx.lineTo(cx + 3.2, cy - 5.2);
+            ctx.lineTo(cx + 5.8, cy - 2.6);
+            ctx.lineTo(cx, cy + 3.6);
+            ctx.closePath();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(cx - 5.5, cy + 5.5);
+            ctx.lineTo(cx - 1, cy + 5.5);
+            ctx.stroke();
+          } else if (tl.id === 'shape') {
+            // Real ExplainBoards Shapes & Objects Icon: Triangle top, Square bottom-left, Circle bottom-right!
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - 6.2);
+            ctx.lineTo(cx - 3.2, cy - 1.2);
+            ctx.lineTo(cx + 3.2, cy - 1.2);
+            ctx.closePath();
+            ctx.stroke();
+            ctx.strokeRect(cx - 5.8, cy + 1.2, 4.6, 4.6);
+            ctx.beginPath();
+            ctx.arc(cx + 3.4, cy + 3.5, 2.5, 0, Math.PI * 2);
+            ctx.stroke();
+          } else if (tl.id === 'text') {
+            ctx.font = 'bold 13px Georgia, serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('T', cx, cy + 0.5);
+          } else if (tl.id === 'rectSelect') {
+            ctx.save();
+            ctx.setLineDash([2.5, 2.2]);
+            ctx.strokeRect(cx - 5.2, cy - 5.2, 10.4, 10.4);
+            ctx.restore();
+            for (const [dx, dy] of [[-5.2,-5.2],[5.2,-5.2],[-5.2,5.2],[5.2,5.2]]) {
+              ctx.beginPath();
+              ctx.arc(cx + dx, cy + dy, 1.3, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          } else if (tl.id === 'lasso') {
+            ctx.beginPath();
+            ctx.ellipse(cx + 0.5, cy - 0.5, 5.8, 4.6, -0.25, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx - 3.2, cy + 3.2, 1.6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(cx - 3.2, cy + 4.8);
+            ctx.quadraticCurveTo(cx - 2.5, cy + 7.2, cx - 0.5, cy + 7.2);
+            ctx.stroke();
+          } else if (tl.id === 'nodes') {
+            ctx.beginPath();
+            ctx.moveTo(cx - 4.8, cy + 4.2);
+            ctx.quadraticCurveTo(cx, cy - 7, cx + 4.8, cy + 4.2);
+            ctx.stroke();
+            ctx.strokeRect(cx - 1.5, cy - 5.8, 3, 3);
+            ctx.strokeRect(cx - 6.2, cy + 2.8, 3, 3);
+            ctx.strokeRect(cx + 3.2, cy + 2.8, 3, 3);
+          } else if (tl.id === 'connectors') {
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - 6); ctx.lineTo(cx, cy + 6);
+            ctx.moveTo(cx - 5, cy - 2.5); ctx.lineTo(cx + 4, cy - 2.5); ctx.lineTo(cx + 5.5, cy - 1); ctx.lineTo(cx + 4, cy + 0.5); ctx.lineTo(cx - 5, cy + 0.5);
+            ctx.moveTo(cx + 5, cy + 2); ctx.lineTo(cx - 4, cy + 2); ctx.lineTo(cx - 5.5, cy + 3.5); ctx.lineTo(cx - 4, cy + 5); ctx.lineTo(cx + 5, cy + 5);
+            ctx.stroke();
+          } else if (tl.id === 'laser') {
+            ctx.beginPath();
+            ctx.arc(cx, cy, 1.4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(cx, cy, 4, -0.7, 0.7);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx, cy, 4, Math.PI - 0.7, Math.PI + 0.7);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx, cy, 6.8, -0.75, 0.75);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx, cy, 6.8, Math.PI - 0.75, Math.PI + 0.75);
+            ctx.stroke();
+          } else if (tl.id === 'export') {
+            ctx.beginPath();
+            ctx.moveTo(cx, cy + 1.5); ctx.lineTo(cx, cy - 5.5);
+            ctx.moveTo(cx - 3, cy - 2.5); ctx.lineTo(cx, cy - 5.5); ctx.lineTo(cx + 3, cy - 2.5);
+            ctx.moveTo(cx - 5.5, cy + 1.5); ctx.lineTo(cx - 5.5, cy + 5.2); ctx.lineTo(cx + 5.5, cy + 5.2); ctx.lineTo(cx + 5.5, cy + 1.5);
+            ctx.stroke();
+          } else if (tl.id === 'paste') {
+            ctx.strokeRect(cx - 4.8, cy - 4.2, 8.6, 10);
+            ctx.strokeRect(cx - 2.5, cy - 6, 4, 2.2);
+            ctx.beginPath();
+            ctx.moveTo(cx, cy + 1.5); ctx.lineTo(cx + 6, cy + 1.5);
+            ctx.moveTo(cx + 3.8, cy - 0.8); ctx.lineTo(cx + 6, cy + 1.5); ctx.lineTo(cx + 3.8, cy + 3.8);
+            ctx.stroke();
+          } else if (tl.id === 'image') {
+            ctx.beginPath();
+            ctx.roundRect(cx - 5.8, cy - 5.2, 11.6, 10.4, 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx - 2.2, cy - 1.8, 1.1, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(cx - 5.2, cy + 3.8); ctx.lineTo(cx - 1.5, cy + 0.5); ctx.lineTo(cx + 1.2, cy + 2.8); ctx.lineTo(cx + 3.5, cy + 0.2); ctx.lineTo(cx + 5.4, cy + 3.8);
+            ctx.stroke();
+          } else if (tl.id === 'ruler') {
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(-Math.PI / 4);
+            ctx.strokeRect(-7, -2.8, 14, 5.6);
+            ctx.beginPath();
+            ctx.moveTo(-3.5, -2.8); ctx.lineTo(-3.5, -0.4);
+            ctx.moveTo(0, -2.8); ctx.lineTo(0, 0.2);
+            ctx.moveTo(3.5, -2.8); ctx.lineTo(3.5, -0.4);
+            ctx.stroke();
+            ctx.restore();
+          } else if (tl.id === 'calc') {
+            ctx.beginPath();
+            ctx.roundRect(cx - 4.8, cy - 5.8, 9.6, 11.6, 1.8);
+            ctx.stroke();
+            ctx.strokeRect(cx - 3, cy - 4, 6, 2.5);
+            for (const bx of [-2.4, 0, 2.4]) {
+              for (const by of [1, 3.4]) {
+                ctx.beginPath();
+                ctx.arc(cx + bx, cy + by, 0.75, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          } else if (tl.id === 'layers') {
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - 5.8); ctx.lineTo(cx + 6.2, cy - 2.4); ctx.lineTo(cx, cy + 1); ctx.lineTo(cx - 6.2, cy - 2.4); ctx.closePath();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(cx - 6.2, cy + 0.8); ctx.lineTo(cx, cy + 4.2); ctx.lineTo(cx + 6.2, cy + 0.8);
+            ctx.moveTo(cx - 6.2, cy + 3.6); ctx.lineTo(cx, cy + 6.8); ctx.lineTo(cx + 6.2, cy + 3.6);
+            ctx.stroke();
+          }
+        }
+
+        // Real "▶ Sim" Pill Button (matching Screenshots 4 & 5!)
+        ctx.fillStyle = simOpen ? '#1e3a5f' : '#f3efe6';
+        ctx.strokeStyle = simOpen ? '#1e3a5f' : '#dfd8cb';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(654, 46, 80, 26, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = simOpen ? '#ffffff' : '#334155';
+        ctx.fillStyle = simOpen ? '#ffffff' : '#334155';
+        ctx.lineWidth = 1.35;
+        ctx.beginPath();
+        ctx.arc(673, 59, 6.2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(671.5, 56.2); ctx.lineTo(676.2, 59); ctx.lineTo(671.5, 61.8); ctx.closePath();
+        ctx.fill();
+        ctx.font = 'bold 10.5px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Sim', 686, 59.5);
+
+        // Right Pill: 3 Thickness Dots + 2.5px + Line Style + Swatches + Rainbow + Διάφανο + 90%
+        const activeColor = (SWATCHES.find((s) => s.id === activeSwatch) || SWATCHES[0]).color;
+        ctx.strokeStyle = activeColor;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(808, 59, 10, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(808, 59, 2.0, 0, Math.PI * 2);
+        ctx.arc(832, 59, 2.9, 0, Math.PI * 2);
+        ctx.arc(854, 59, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // "2.5px" pill
+        ctx.fillStyle = '#f3efe6';
+        ctx.beginPath();
+        ctx.roundRect(870, 48, 38, 22, 6);
+        ctx.fill();
+        ctx.fillStyle = '#334155';
+        ctx.font = 'bold 9.2px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('2.5px', 889, 59.5);
+
+        // Line style pill
+        ctx.fillStyle = '#f3efe6';
+        ctx.beginPath();
+        ctx.roundRect(914, 48, 40, 22, 6);
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(923, 59); ctx.lineTo(945, 59);
+        ctx.stroke();
+
+        // Divider
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(963, 48); ctx.lineTo(963, 70);
+        ctx.stroke();
+
+        // 5 Color Swatches
+        for (const sw of SWATCHES) {
+          const sel = sw.id === activeSwatch;
+          if (sel) {
+            ctx.strokeStyle = sw.color;
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.arc(sw.x, 59, 10.2, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.fillStyle = sw.color;
+          ctx.beginPath();
+          ctx.arc(sw.x, 59, 7.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Rainbow Color Picker Swatch
+        const rbGrad = ctx.createLinearGradient(1084, 51, 1100, 67);
+        rbGrad.addColorStop(0, '#06b6d4');
+        rbGrad.addColorStop(0.35, '#a855f7');
+        rbGrad.addColorStop(0.7, '#f97316');
+        rbGrad.addColorStop(1, '#facc15');
+        ctx.fillStyle = rbGrad;
+        ctx.beginPath();
+        ctx.arc(1092, 59, 7.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Divider
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(1108, 48); ctx.lineTo(1108, 70);
+        ctx.stroke();
+
+        // "Διάφανο" button
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.roundRect(1116, 47, 58, 24, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 9.2px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Διάφανο', 1145, 59.5);
+
+        // "90% ▾" pill
+        ctx.fillStyle = '#f3efe6';
+        ctx.beginPath();
+        ctx.roundRect(1180, 47, 46, 24, 6);
+        ctx.fill();
+        ctx.fillStyle = '#334155';
+        ctx.font = 'bold 9.2px system-ui, sans-serif';
+        ctx.fillText('90% ▾', 1203, 59.5);
+
+        ctx.restore();
+      }
+
+
+      function drawStylusCursor(x, y, mode = 'pen', clicking = false, tNow = 0) {
+        if (x < -20 || y < -20) return;
+        const dx = x - prevCursorPos.x;
+        const dy = y - prevCursorPos.y;
+        prevCursorPos = { x, y };
+
+        ctx.save();
+        const spd = Math.hypot(dx, dy);
+        ctx.translate(x, y);
+        if (clicking) ctx.scale(0.88, 0.88);
+
+        if (mode === 'pointer') {
+          ctx.shadowColor = 'rgba(0,0,0,0.28)';
+          ctx.shadowBlur = 6;
+          ctx.fillStyle = '#0f172a';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(0, 18);
+          ctx.lineTo(4.8, 13.8);
+          ctx.lineTo(8.4, 21);
+          ctx.lineTo(11.2, 19.5);
+          ctx.lineTo(7.6, 12.4);
+          ctx.lineTo(13.2, 12.4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = mode === 'highlighter' ? 'rgba(250, 204, 21, 0.45)' : 'rgba(37, 99, 235, 0.24)';
+          ctx.beginPath();
+          ctx.arc(0, 0, mode === 'highlighter' ? 6.2 : 3.6, 0, Math.PI * 2);
+          ctx.fill();
+
+          const rawTilt = Math.abs(dx) < 35 ? Math.max(-0.06, Math.min(0.06, dx * 0.009)) : 0;
+          smoothedStylusTilt = lerp(smoothedStylusTilt, rawTilt, 0.14);
+          const writeRock = spd > 0.15 && spd < 35 ? 0.010 * Math.sin(tNow * 13) : 0;
+          ctx.rotate(-0.62 + smoothedStylusTilt + writeRock);
+          ctx.shadowColor = 'rgba(15, 23, 42, 0.24)';
+          ctx.shadowBlur = 8;
+          ctx.shadowOffsetX = 2;
+          ctx.shadowOffsetY = 4;
+          ctx.fillStyle = mode === 'highlighter' ? '#eab308' : '#334155';
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(3.2, -9);
+          ctx.lineTo(-3.2, -9);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillRect(-3.4, -14, 6.8, 5);
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect(-3.8, -56, 7.6, 42, 3);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      
+      // =========================================================================
+      // PRO CINEMA KARAOKE SUBTITLES (LARGE WHITE + SHADOW + ORANGE ACTIVE WORD!)
+      // Toggled live via `subsEnabled` ("Υπότιτλοι: ON/OFF") & `wordHlEnabled` ("Πορτοκαλί Λέξη: ON/OFF")!
+      // =========================================================================
+      function drawKaraokeSubtitles(t) {
+        if (!subsEnabled) return;
+        let activePhrase = null;
+        for (let i = 0; i < KARAOKE_PHRASES.length; i++) {
+          const p = KARAOKE_PHRASES[i];
+          if (t >= p.t0 && t <= p.t1) {
+            activePhrase = p;
+            break;
+          }
+        }
+        if (!activePhrase || !activePhrase.words || activePhrase.words.length === 0) return;
+
+        const fadeIn = clamp01((t - activePhrase.t0) / 0.11);
+        const fadeOut = clamp01((activePhrase.t1 - t) / 0.14);
+        const alpha = Math.min(fadeIn, fadeOut);
+        if (alpha <= 0.01) return;
+
+        let activeWordIdx = -1;
+        if (wordHlEnabled) {
+          for (let i = 0; i < activePhrase.words.length; i++) {
+            const w = activePhrase.words[i];
+            const nextT0 = i < activePhrase.words.length - 1 ? activePhrase.words[i + 1].t0 : w.t1 + 0.20;
+            if (t >= w.t0 - 0.03 && t < nextT0) {
+              activeWordIdx = i;
+              break;
+            }
+          }
+          if (activeWordIdx === -1 && t >= activePhrase.words[activePhrase.words.length - 1].t0) {
+            activeWordIdx = activePhrase.words.length - 1;
+          }
+        }
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        const fontSpec = '800 38px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif';
+        ctx.font = fontSpec;
+        ctx.textBaseline = 'alphabetic';
+        ctx.textAlign = 'left';
+
+        const spaceW = ctx.measureText(' ').width * 1.65;
+        const wordWidths = activePhrase.words.map((w) => ctx.measureText(w.text).width);
+        let totalW = 0;
+        for (let i = 0; i < wordWidths.length; i++) {
+          totalW += wordWidths[i] + (i < wordWidths.length - 1 ? spaceW : 0);
+        }
+
+        const maxLineW = W - 110;
+        const fitScale = totalW > maxLineW ? maxLineW / totalW : 1.0;
+        const centerX = W / 2;
+        const baseY = H - 96;
+
+        ctx.translate(centerX, baseY);
+        ctx.scale(fitScale, fitScale);
+        ctx.translate(-centerX, -baseY);
+
+        // Pure Floating Letters (NO background pill/ellipse!):
+        // Crisp Black Contour + Subtle Soft Grey Shadow + Pure White / Warm Orange Active Word!
+        let curX = centerX - totalW / 2;
+        const activeOrangeGrad = ctx.createLinearGradient(0, baseY - 28, 0, baseY + 4);
+        activeOrangeGrad.addColorStop(0, '#fbbf24');
+        activeOrangeGrad.addColorStop(0.45, '#f59e0b');
+        activeOrangeGrad.addColorStop(1, '#ea580c');
+
+        for (let i = 0; i < activePhrase.words.length; i++) {
+          const w = activePhrase.words[i];
+          const ww = wordWidths[i];
+          const isAct = i === activeWordIdx;
+
+          ctx.save();
+          if (isAct) {
+            const popU = clamp01((t - w.t0) / 0.09);
+            const microScale = 1 + 0.042 * Math.sin(popU * Math.PI * 0.5);
+            const wCx = curX + ww / 2;
+            const wCy = baseY - 11;
+            ctx.translate(wCx, wCy);
+            ctx.scale(microScale, microScale);
+            ctx.translate(-wCx, -wCy);
+          }
+
+          // Pass A: Thin subtle soft grey drop-shadow + crisp black outline
+          ctx.shadowColor = 'rgba(15, 23, 42, 0.32)';
+          ctx.shadowBlur = 5.5;
+          ctx.shadowOffsetX = 0;
+          ctx.shadowOffsetY = 2.0;
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 4.4;
+          ctx.lineJoin = 'round';
+          ctx.miterLimit = 2;
+          ctx.strokeText(w.text, curX, baseY);
+
+          // Pass B: Luminous fill (Vibrant Warm Orange for active spoken word, Pure White otherwise)
+          ctx.shadowBlur = 0;
+          ctx.shadowOffsetY = 0;
+          ctx.fillStyle = isAct ? activeOrangeGrad : '#ffffff';
+          ctx.fillText(w.text, curX, baseY);
+
+          ctx.restore();
+          curX += ww + spaceW;
+        }
+
+        ctx.restore();
+      }
+
+      function drawCinemaSubtitleBar(t, sceneIdx) {
+        if (!subsEnabled) return;
+        const sc = S[sceneIdx] || S[0];
+        const fadeIn = clamp01((t - sc.sceneStart) / 0.25);
+        const fadeOut = clamp01((sc.sceneEnd - t) / 0.25);
+        const textAlpha = Math.min(fadeIn, fadeOut);
+        const midVo = lerp(sc.voStart, sc.voEnd, 0.50);
+        const activeSub = t < midVo ? sc.subA : sc.subB;
+
+        ctx.save();
+        const bx = 92;
+        const by = 918;
+        const bw = 1096;
+        const bh = 52;
+
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 14;
+        ctx.shadowOffsetY = 3;
+        ctx.fillStyle = 'rgba(253, 251, 247, 0.97)';
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, bw, bh, 15);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.shadowColor = 'transparent';
+
+        const tagText = sc.tag;
+        ctx.font = 'bold 11.5px system-ui, -apple-system, sans-serif';
+        const tagW = ctx.measureText(tagText).width + 44;
+        ctx.fillStyle = '#1b2a4a';
+        ctx.beginPath();
+        ctx.roundRect(bx + 10, by + 9, tagW, 34, 10);
+        ctx.fill();
+
+        const rms = getVoiceRms(t);
+        const barBaseX = bx + 22;
+        const barMidY = by + 26;
+        for (let b = 0; b < 4; b++) {
+          const wave = 0.45 + 0.55 * Math.abs(Math.sin(t * 14 + b * 1.15));
+          const h = 4 + rms * 16 * wave;
+          ctx.fillStyle = rms > 0.06 ? '#60a5fa' : '#94a3b8';
+          ctx.beginPath();
+          ctx.roundRect(barBaseX + b * 4.5, barMidY - h / 2, 2.8, h, 1.4);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tagText, bx + 45, by + 26.5);
+
+        ctx.globalAlpha = 0.25 + 0.75 * textAlpha;
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '600 14.2px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        const subX = bx + tagW + 20;
+        const maxSubW = bw - tagW - 34;
+        if (ctx.measureText(activeSub).width <= maxSubW) {
+          ctx.fillText(activeSub, subX, by + 26.5);
+        } else {
+          const words = activeSub.split(' ');
+          let l1 = '';
+          let l2 = '';
+          for (const w of words) {
+            const cand = l1 ? l1 + ' ' + w : w;
+            if (!l2 && ctx.measureText(cand).width <= maxSubW) l1 = cand;
+            else l2 = l2 ? l2 + ' ' + w : w;
+          }
+          ctx.fillText(l1, subX, by + 18);
+          ctx.fillText(l2, subX, by + 35.5, maxSubW);
+        }
+
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // MAIN 7-SCENE RENDERER: DIAFORA DYNAMIKOU MASTERCLASS
+      // =========================================================================
+
+
+      // Authentic Left Dock: "Σενάρια BETA" (matches real WorksheetLeftDock.tsx 1-to-1)
+      function drawScenarioLeftDock(alpha, opts = {}) {
+        if (alpha <= 0.01) return;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        const { x, y, w, h } = DOCK;
+        ctx.shadowColor = 'rgba(27,42,74,0.12)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+        ctx.fillStyle = 'rgba(253,251,247,0.96)';
+        ctx.beginPath(); ctx.roundRect(x, y, w, h, 14); ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1.1; ctx.stroke();
+
+        // Header
+        ctx.fillStyle = '#1b2a4a'; ctx.font = '800 12px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText('📋 Σενάρια', x + 12, y + 18);
+        ctx.fillStyle = '#e0eaf6'; ctx.beginPath(); ctx.roundRect(x + 84, y + 10, 34, 15, 4); ctx.fill();
+        ctx.fillStyle = '#234978'; ctx.font = '800 8.5px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('BETA', x + 101, y + 18);
+
+        // Teacher / Student segmented toggle
+        const isStu = Boolean(opts.studentMode);
+        ctx.fillStyle = '#ece7dc'; ctx.beginPath(); ctx.roundRect(x + 10, y + 34, w - 20, 26, 7); ctx.fill();
+        ctx.fillStyle = !isStu ? '#1b2a4a' : 'transparent';
+        ctx.beginPath(); ctx.roundRect(x + 12, y + 36, (w - 24) / 2, 22, 6); ctx.fill();
+        ctx.fillStyle = isStu ? '#1b2a4a' : 'transparent';
+        ctx.beginPath(); ctx.roundRect(x + 12 + (w - 24) / 2, y + 36, (w - 24) / 2, 22, 6); ctx.fill();
+        ctx.font = '800 10.5px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillStyle = !isStu ? '#ffffff' : '#475569';
+        ctx.fillText('Καθηγητής', x + 12 + (w - 24) * 0.25, y + 47);
+        ctx.fillStyle = isStu ? '#ffffff' : '#475569';
+        ctx.fillText('Μαθητής', x + 12 + (w - 24) * 0.75, y + 47);
+
+        // 2 primary import/AI cards
+        const drawActionTile = (ty, bg, border, title, sub, active) => {
+          ctx.fillStyle = active ? '#1b2a4a' : bg;
+          ctx.strokeStyle = active ? '#1b2a4a' : border;
+          ctx.lineWidth = active ? 1.8 : 1;
+          ctx.beginPath(); ctx.roundRect(x + 10, ty, w - 20, 42, 9); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = active ? '#ffffff' : '#1b2a4a';
+          ctx.font = '800 10.5px system-ui, sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText(title, x + 20, ty + 15);
+          ctx.fillStyle = active ? '#cbd5e1' : '#5c768d';
+          ctx.font = '600 9px system-ui, sans-serif';
+          ctx.fillText(sub, x + 20, ty + 30);
+        };
+        drawActionTile(y + 70, '#eef4fa', '#c5d7ec', '📄 Εισαγωγή Word / PDF', 'Ζωντάνεμα έτοιμου φύλλου', opts.highlight === 'import');
+        drawActionTile(y + 118, '#f4effa', '#d7c6ee', '✨ Νέο Σενάριο (Template / AI)', 'Από θέμα ή link βιβλίου', opts.highlight === 'ai');
+
+        // Layout Mode toggle: Σελίδες A4 | Ενιαία Σελίδα
+        ctx.fillStyle = '#5c768d'; ctx.font = '800 8.5px system-ui, sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText('ΜΟΡΦΗ ΣΕΝΑΡΙΟΥ', x + 12, y + 176);
+        const isFlow = opts.flowMode !== false;
+        ctx.fillStyle = '#ece7dc'; ctx.beginPath(); ctx.roundRect(x + 10, y + 186, w - 20, 26, 7); ctx.fill();
+        ctx.fillStyle = !isFlow ? '#1b2a4a' : 'transparent';
+        ctx.beginPath(); ctx.roundRect(x + 12, y + 188, (w - 24) / 2, 22, 6); ctx.fill();
+        ctx.fillStyle = isFlow ? '#1b2a4a' : 'transparent';
+        ctx.beginPath(); ctx.roundRect(x + 12 + (w - 24) / 2, y + 188, (w - 24) / 2, 22, 6); ctx.fill();
+        ctx.font = '800 9.8px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillStyle = !isFlow ? '#ffffff' : '#475569';
+        ctx.fillText('Σελίδες A4', x + 12 + (w - 24) * 0.25, y + 199);
+        ctx.fillStyle = isFlow ? '#ffffff' : '#475569';
+        ctx.fillText('Ενιαία Σελίδα', x + 12 + (w - 24) * 0.75, y + 199);
+
+        // Insert block palette
+        ctx.fillStyle = '#5c768d'; ctx.font = '800 8.5px system-ui, sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText('ΕΙΣΑΓΩΓΗ ΣΤΗ ΣΕΛΙΔΑ', x + 12, y + 228);
+        const items = [
+          ['🔖 Επικεφαλίδα Ενότητας', 'Εισαγωγή, Πείραμα, κ.λπ.'],
+          ['🖼 Κείμενο / Εικόνα', 'Θεωρία, εκφώνηση & φωτό'],
+          ['📊 Πίνακας Τιμών', 'Στήλες, τιμές & κενά'],
+          ['📈 Διάγραμμα', 'Σύνδεση με πίνακα / Drag'],
+          ['🎬 Προσομοίωση / Βίντεο', 'PhET, GeoGebra, YouTube'],
+          ['☑ Πολλαπλής Επιλογής', 'Αυτόματη βαθμολόγηση'],
+          ['✓ Σωστό / Λάθος', 'Έλεγχος δήλωσης'],
+          ['🧩 Υπόθεση (Puzzle)', 'Κουμπώματα πρότασης'],
+          ['⬆ Ανέβασμα / Απάντηση', 'Κείμενο, φωνή ή φωτό'],
+        ];
+        items.forEach(([t0, d0], i) => {
+          const ry = y + 238 + i * 48;
+          const hl = opts.highlightBlockIdx === i;
+          ctx.fillStyle = hl ? '#e0eaf6' : '#ffffff';
+          ctx.strokeStyle = hl ? '#234978' : '#e6e0d4';
+          ctx.lineWidth = hl ? 1.5 : 1;
+          ctx.beginPath(); ctx.roundRect(x + 10, ry, w - 20, 42, 8); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#1b2a4a'; ctx.font = '700 10.5px system-ui, sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText(t0, x + 18, ry + 15);
+          ctx.fillStyle = '#64748b'; ctx.font = '600 8.8px system-ui, sans-serif';
+          ctx.fillText(d0, x + 18, ry + 30);
+        });
+
+        // Bottom Live PDF Share button
+        ctx.fillStyle = opts.highlight === 'share' ? '#047857' : '#234978';
+        ctx.beginPath(); ctx.roundRect(x + 10, y + h - 44, w - 20, 34, 8); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = '800 11px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('🔗 Διανομή (Live PDF)', x + w / 2, y + h - 27);
+        ctx.restore();
+      }
+
+      function drawFlowSheetBase(title, activityCount, opts = {}) {
+        ctx.fillStyle = '#f1f3f6';
+        ctx.fillRect(0, 0, W, STAGE_H);
+        const sx = PAPER.x, sy = PAPER.y, sw = PAPER.w, sh = PAPER.h;
+        ctx.save();
+        ctx.shadowColor = 'rgba(27,42,74,0.09)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fillStyle = '#fdfbf7';
+        ctx.beginPath(); ctx.roundRect(sx, sy, sw, sh, 16); ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.roundRect(sx, sy, sw, sh, 16); ctx.stroke();
+
+        // Top badge + title
+        ctx.fillStyle = '#e0eaf6'; ctx.beginPath(); ctx.roundRect(sx + 24, sy + 20, 148, 20, 5); ctx.fill();
+        ctx.fillStyle = '#1b2a4a'; ctx.font = '800 9.5px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText('ΕΝΙΑΙΑ ΣΕΛΙΔΑ ΣΕΝΑΡΙΟΥ', sx + 32, sy + 30);
+        ctx.fillStyle = '#1b2a4a'; ctx.font = '900 20px system-ui, sans-serif';
+        ctx.fillText(title, sx + 24, sy + 58);
+
+        // Activity count pill
+        ctx.fillStyle = '#f1ede4'; ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.roundRect(sx + sw - 150, sy + 42, 126, 26, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#1b2a4a'; ctx.font = '800 10.5px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(activityCount + ' δραστηριότητες', sx + sw - 87, sy + 55);
+
+        ctx.strokeStyle = '#e8e2d6'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(sx + 24, sy + 80); ctx.lineTo(sx + sw - 24, sy + 80); ctx.stroke();
+      }
+
+      function drawFlowRowHeader(x, y, w, rowNum, activeLayout = '1/1') {
+        ctx.save();
+        ctx.fillStyle = '#64748b'; ctx.font = '800 9.5px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText('ΣΕΙΡΑ ' + rowNum + ':', x + 8, y + 12);
+        const layouts = ['1/1', '1/2 | 1/2', '1/3 | 2/3', '2/3 | 1/3'];
+        let lx = x + 64;
+        for (const ly of layouts) {
+          const lw = ly.length * 5.8 + 14;
+          const act = ly === activeLayout;
+          ctx.fillStyle = act ? '#234978' : '#ffffff';
+          ctx.strokeStyle = act ? '#234978' : '#dfd8cb';
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.roundRect(lx, y + 2, lw, 20, 5); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = act ? '#ffffff' : '#64748b';
+          ctx.font = '800 9.5px system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(ly, lx + lw / 2, y + 12);
+          lx += lw + 5;
+        }
+        ctx.restore();
+      }
+
+      function drawMcqCard(x, y, w, h, num, promptText, options, selectedIdx, albertLabel = 'Αλβέρτος', showCheck = true, checkedCorrect = false) {
+        ctx.save();
+        ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.roundRect(x, y, w, h, 12); ctx.fill(); ctx.stroke();
+        // Header row
+        ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.roundRect(x + 14, y + 12, 20, 20, 5); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = '800 10.5px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(String(num), x + 24, y + 22);
+        ctx.fillStyle = '#e0eaf6'; ctx.beginPath(); ctx.roundRect(x + 40, y + 13, 118, 18, 5); ctx.fill();
+        ctx.fillStyle = '#1b2a4a'; ctx.font = '800 9px system-ui, sans-serif';
+        ctx.fillText('ΠΟΛΛΑΠΛΗΣ ΕΠΙΛΟΓΗΣ', x + 99, y + 22);
+
+        // Right toolbar pills: Albert + Check
+        const isAlbActive = albertLabel !== 'Αλβέρτος';
+        ctx.fillStyle = isAlbActive ? '#1b2a4a' : '#f7f5f0';
+        ctx.strokeStyle = isAlbActive ? '#1b2a4a' : '#d6cfc0';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.roundRect(x + w - 186, y + 10, 102, 22, 6); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = isAlbActive ? '#ffffff' : '#1b2a4a';
+        ctx.font = '800 10px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('🧑‍🔬 ' + albertLabel, x + w - 135, y + 21);
+
+        if (showCheck) {
+          ctx.fillStyle = checkedCorrect ? '#047857' : '#eef4fa';
+          ctx.strokeStyle = checkedCorrect ? '#047857' : '#bfd1e6';
+          ctx.beginPath(); ctx.roundRect(x + w - 76, y + 10, 64, 22, 6); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = checkedCorrect ? '#ffffff' : '#1b2a4a';
+          ctx.font = '800 10px system-ui, sans-serif';
+          ctx.fillText('✓ Έλεγχος', x + w - 44, y + 21);
+        }
+
+        // Question text
+        ctx.fillStyle = '#1b2a4a'; ctx.font = '700 13.5px ExplainBoardsPen, system-ui, sans-serif';
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText(promptText, x + 16, y + 52);
+
+        // Options
+        options.forEach((opt, i) => {
+          const oy = y + 72 + i * 32;
+          const isSel = selectedIdx === i;
+          ctx.fillStyle = isSel ? '#ecfdf5' : '#faf8f4';
+          ctx.strokeStyle = isSel ? '#059669' : '#e5dfd3';
+          ctx.lineWidth = isSel ? 1.5 : 1;
+          ctx.beginPath(); ctx.roundRect(x + 14, oy, w - 28, 26, 7); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = isSel ? '#059669' : '#ffffff';
+          ctx.strokeStyle = isSel ? '#059669' : '#cbd5e1';
+          ctx.beginPath(); ctx.roundRect(x + 22, oy + 6, 14, 14, 4); ctx.fill(); ctx.stroke();
+          if (isSel) {
+            ctx.fillStyle = '#ffffff'; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'center';
+            ctx.fillText('✓', x + 29, oy + 13.5);
+          }
+          ctx.fillStyle = '#1e293b'; ctx.font = '600 12px ExplainBoardsPen, system-ui, sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText(opt, x + 44, oy + 13.5);
+        });
+        ctx.restore();
+      }
+
+      function drawModalBackdrop(alpha) {
+        ctx.save();
+        ctx.fillStyle = `rgba(15, 23, 42, ${0.36 * alpha})`;
+        ctx.fillRect(0, 0, W, STAGE_H);
+        ctx.restore();
+      }
+
+      function drawAiStrategyModal(alpha, opts = {}) {
+        if (alpha <= 0.01) return;
+        drawModalBackdrop(alpha);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        const mx = 230, my = 120, mw = 820, mh = 664;
+        ctx.shadowColor = 'rgba(15,23,42,0.28)'; ctx.shadowBlur = 32; ctx.shadowOffsetY = 12;
+        ctx.fillStyle = 'rgba(253,251,247,0.97)';
+        ctx.beginPath(); ctx.roundRect(mx, my, mw, mh, 18); ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
+
+        // Modal Header
+        ctx.fillStyle = '#1b2a4a'; ctx.font = '900 18px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText('✨ Δημιουργία Σεναρίου με AI — Παιδαγωγική Στόχευση', mx + 24, my + 34);
+        ctx.fillStyle = '#64748b'; ctx.font = '600 11.5px system-ui, sans-serif';
+        ctx.fillText('Δώσε θέμα ή σύνδεσμο από το σχολικό βιβλίο, επίλεξε στρατηγική & δεξιότητες.', mx + 24, my + 56);
+
+        // Topic / Link input
+        ctx.fillStyle = '#5c768d'; ctx.font = '800 10px system-ui, sans-serif';
+        ctx.fillText('ΘΕΜΑ ΜΑΘΗΜΑΤΟΣ Ή LINK ΒΙΒΛΙΟΥ (ebooks.edu.gr)', mx + 24, my + 88);
+        ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#234978'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.roundRect(mx + 24, my + 100, mw - 48, 38, 9); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#1b2a4a'; ctx.font = '700 13px system-ui, sans-serif';
+        const typed = opts.topicText || 'Φυσική Β΄ Γυμνασίου — Πίεση (ebooks.edu.gr/ebooks/v/html/.../index4_1.html)';
+        ctx.fillText(typed, mx + 36, my + 119);
+
+        // Grade & Duration pills
+        const metaPills = ['Βαθμίδα: Β΄ Γυμνασίου', 'Διάρκεια: 45 λεπτά', 'Τρόπος: Ενιαία Σελίδα', 'Βοηθός: Αλβέρτος AI'];
+        let px = mx + 24;
+        for (const mp of metaPills) {
+          const pw = mp.length * 6.4 + 20;
+          ctx.fillStyle = '#eef4fa'; ctx.strokeStyle = '#bfd1e6'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.roundRect(px, my + 150, pw, 26, 6); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#1b2a4a'; ctx.font = '700 10.5px system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(mp, px + pw / 2, my + 163);
+          px += pw + 8;
+        }
+
+        // Pedagogical Strategy Grid (highlight in Scene 6!)
+        ctx.fillStyle = '#1b2a4a'; ctx.font = '800 11px system-ui, sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText('1. ΔΙΔΑΚΤΙΚΗ ΣΤΡΑΤΗΓΙΚΗ (ΔΟΜΗ ΣΕΝΑΡΙΟΥ & ΚΑΘΟΔΗΓΗΣΗ ΑΛΒΕΡΤΟΥ)', mx + 24, my + 202);
+        const strategies = [
+          ['Διερευνητική Μάθηση', 'Υπόθεση → Πείραμα → Συμπέρασμα', opts.strategy === 0],
+          ['Καθοδηγούμενη Ανακάλυψη', 'Κλιμακωτές ερωτήσεις & έλεγχος', opts.strategy === 1],
+          ['Πειραματικός Σχεδιασμός', 'Έλεγχος μεταβλητών & μετρήσεις', opts.strategy === 2],
+          ['Επίλυση Προβλημάτων', 'Βήμα-βήμα μαθηματική μοντελοποίηση', opts.strategy === 3],
+        ];
+        strategies.forEach(([stTitle, stDesc, act], i) => {
+          const col = i % 2, row = Math.floor(i / 2);
+          const bx = mx + 24 + col * 392, by = my + 218 + row * 68;
+          ctx.fillStyle = act ? '#1b2a4a' : '#ffffff';
+          ctx.strokeStyle = act ? '#1b2a4a' : '#d6cfc0';
+          ctx.lineWidth = act ? 2 : 1;
+          ctx.beginPath(); ctx.roundRect(bx, by, 380, 58, 10); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = act ? '#ffffff' : '#1b2a4a'; ctx.font = '800 12.5px system-ui, sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText((act ? '✓ ' : '') + stTitle, bx + 14, by + 22);
+          ctx.fillStyle = act ? '#cbd5e1' : '#64748b'; ctx.font = '600 10.5px system-ui, sans-serif';
+          ctx.fillText(stDesc, bx + 14, by + 41);
+        });
+
+        // Target Skills Chips
+        ctx.fillStyle = '#1b2a4a'; ctx.font = '800 11px system-ui, sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText('2. ΣΤΟΧΕΥΜΕΝΕΣ ΔΕΞΙΟΤΗΤΕΣ ΜΑΘΗΤΩΝ', mx + 24, my + 374);
+        const skills = [
+          ['Πειραματικός Σχεδιασμός', true],
+          ['Παραγωγικός Συλλογισμός', Boolean(opts.skillsStep >= 1)],
+          ['Πράξεις & Εφαρμογή Τύπων', Boolean(opts.skillsStep >= 2)],
+          ['Έλεγχος Μεταβλητών', Boolean(opts.skillsStep >= 1)],
+          ['Ανάγνωση Διαγραμμάτων', false],
+          ['Επιστημονική Αιτιολόγηση', Boolean(opts.skillsStep >= 2)],
+        ];
+        let sx0 = mx + 24, sy0 = my + 392;
+        skills.forEach(([sk, sel], i) => {
+          const sw = sk.length * 6.8 + 26;
+          if (sx0 + sw > mx + mw - 24) { sx0 = mx + 24; sy0 += 36; }
+          ctx.fillStyle = sel ? '#047857' : '#ffffff';
+          ctx.strokeStyle = sel ? '#047857' : '#d6cfc0';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.roundRect(sx0, sy0, sw, 28, 7); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = sel ? '#ffffff' : '#1b2a4a'; ctx.font = '700 11px system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText((sel ? '✓ ' : '+ ') + sk, sx0 + sw / 2, sy0 + 14);
+          sx0 += sw + 8;
+        });
+
+        // Albert sync preview strip
+        ctx.fillStyle = '#eef4fa'; ctx.strokeStyle = '#bfd1e6'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.roundRect(mx + 24, my + 480, mw - 48, 86, 12); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#1b2a4a'; ctx.font = '800 12px system-ui, sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText('🧑‍🔬 Αυτόματη Προσαρμογή Ψηφιακού Βοηθού «Αλβέρτος AI»', mx + 38, my + 504);
+        ctx.fillStyle = '#334155'; ctx.font = '600 11px system-ui, sans-serif';
+        ctx.fillText('Ο Αλβέρτος θα καθοδηγεί τον μαθητή με σωκρατικές ερωτήσεις πάνω στη Διερευνητική Μάθηση', mx + 38, my + 528);
+        ctx.fillText('και στον Παραγωγικό Συλλογισμό, χωρίς να αποκαλύπτει ποτέ έτοιμη τη σωστή απάντηση.', mx + 38, my + 546);
+
+        // Primary CTA button
+        ctx.fillStyle = '#1b2a4a';
+        ctx.beginPath(); ctx.roundRect(mx + mw - 236, my + mh - 56, 212, 38, 10); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = '800 12.5px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('✨ Δημιουργία Σεναρίου', mx + mw - 130, my + mh - 37);
+        ctx.restore();
+      }
+
+      function drawWordPdfImportModal(alpha, u) {
+        if (alpha <= 0.01) return;
+        drawModalBackdrop(alpha);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        const mx = 230, my = 128, mw = 820, mh = 640;
+        ctx.fillStyle = 'rgba(253,251,247,0.97)';
+        ctx.beginPath(); ctx.roundRect(mx, my, mw, mh, 18); ctx.fill();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
+
+        ctx.fillStyle = '#1b2a4a'; ctx.font = '900 17px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText('📄 Ζωντάνεμα Σεναρίου (Word / PDF)', mx + 24, my + 34);
+        ctx.fillStyle = '#64748b'; ctx.font = '600 11px system-ui, sans-serif';
+        ctx.fillText('3-Προβλήματα Σχεδιασμού πειραμάτων.docx · 3 σελ. · 14/14 στοιχεία (εκφωνήσεις, εικόνες & ερωτήσεις)', mx + 24, my + 56);
+
+        // Mode toggle badge
+        ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.roundRect(mx + mw - 146, my + 20, 122, 26, 7); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = '800 10.5px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('✨ Έξυπνη (AI)', mx + mw - 85, my + 33);
+
+        const extracted = [
+          ['ΚΕΦΑΛΙΔΑ', 'Πρόβλημα σχεδιασμού-1: Απορρόφηση ακτινοβολίας', '#1b2a4a'],
+          ['ΚΕΙΜΕΝΟ / ΕΙΚΟΝΑ', 'Ο Βασίλης χάρισε στη μητέρα του δύο όμοια ποτήρια (άσπρο & μαύρο) + [Εικόνα Word]', '#0284c7'],
+          ['ΠΟΛΛΑΠΛΗΣ', 'Ποιο από τα δύο θα κρατήσει περισσότερη ώρα δροσερό το αναψυκτικό;', '#047857'],
+          ['ΑΝΟΙΧΤΗ', 'Σχεδιάστε (περιγράψτε) ένα πείραμα για να ελέγξετε την πρόβλεψή σας.', '#7c3aed'],
+          ['ΠΙΝΑΚΑΣ ΤΙΜΩΝ', 'Καταγραφή μετρήσεων θερμοκρασίας ανά 2 λεπτά (Άσπρο vs Μαύρο)', '#d97706'],
+        ];
+        extracted.forEach(([tag, desc, col], i) => {
+          const a = easeOutBack(prog(u, i * 0.12, i * 0.12 + 0.25));
+          if (a <= 0.01) return;
+          const ry = my + 96 + i * 86;
+          ctx.save(); ctx.globalAlpha = alpha * clamp01(a);
+          ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.roundRect(mx + 24, ry, mw - 48, 74, 11); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(mx + 40, ry + 14, 116, 20, 5); ctx.fill();
+          ctx.fillStyle = '#ffffff'; ctx.font = '800 9.5px system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(tag, mx + 98, ry + 24);
+          ctx.fillStyle = '#1b2a4a'; ctx.font = '700 12.5px system-ui, sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText(desc, mx + 40, ry + 52);
+          ctx.restore();
+        });
+
+        ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.roundRect(mx + mw - 236, my + mh - 54, 212, 36, 9); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = '800 12px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('✓ Δημιουργία Σεναρίου (14)', mx + mw - 130, my + mh - 36);
+        ctx.restore();
+      }
+
+      function renderSceneAt(t) {
+        const cam = getCameraAt(t);
+        const sIdx = VO_CLIPS.findIndex((c) => t >= c.sceneStart && t < c.sceneEnd);
+        const sceneIdx = sIdx >= 0 ? sIdx : VO_CLIPS.length - 1;
+        const sc = VO_CLIPS[sceneIdx];
+        const u = prog(t, sc.sceneStart, sc.sceneEnd);
+
+        ctx.save();
+        ctx.clearRect(0, 0, W, STAGE_H);
+        ctx.translate(W * 0.5, STAGE_H * 0.5);
+        ctx.scale(cam.s, cam.s);
+        ctx.translate(-cam.cx, -cam.cy);
+
+        let dockOpts = { flowMode: true };
+        let cursor = null;
+
+        drawFlowSheetBase('Διδακτικό Σενάριο — Πίεση (Β΄ Γυμνασίου)', sceneIdx >= 6 ? 10 : 6);
+
+        if (sceneIdx === 0) {
+          // Scene 1: Highlight the 3 creation paths in the left dock
+          const hlCycle = u < 0.35 ? 'none' : u < 0.58 ? 'blocks' : u < 0.80 ? 'ai' : 'import';
+          dockOpts = { flowMode: true, highlight: hlCycle === 'ai' ? 'ai' : hlCycle === 'import' ? 'import' : undefined, highlightBlockIdx: hlCycle === 'blocks' ? 0 : -1 };
+          // 3 visual summary cards on canvas
+          const cards = [
+            ['1. Χειροκίνητα με Εργαλεία', 'Πλήρης έλεγχος blocks, στηλών & Αλβέρτου', '#1b2a4a'],
+            ['2. Αυτόματα με AI & Στρατηγικές', 'Θέμα ή link βιβλίου → δομημένο σενάριο', '#7c3aed'],
+            ['3. Ζωντάνεμα Word / PDF', 'Έτοιμο αρχείο → διαδραστικές ασκήσεις', '#0284c7'],
+          ];
+          cards.forEach(([t0, d0, col], i) => {
+            const a = easeOutBack(prog(u, 0.25 + i * 0.20, 0.45 + i * 0.20));
+            if (a <= 0.01) return;
+            const cy = 220 + i * 165;
+            ctx.save(); ctx.globalAlpha = clamp01(a);
+            ctx.fillStyle = '#ffffff'; ctx.strokeStyle = col; ctx.lineWidth = 1.8;
+            ctx.beginPath(); ctx.roundRect(PAPER.x + 60, cy, PAPER.w - 120, 128, 14); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(PAPER.x + 60, cy, 10, 128, [14, 0, 0, 14]); ctx.fill();
+            ctx.fillStyle = '#1b2a4a'; ctx.font = '900 18px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+            ctx.fillText(t0, PAPER.x + 92, cy + 48);
+            ctx.fillStyle = '#475569'; ctx.font = '600 13.5px system-ui, sans-serif';
+            ctx.fillText(d0, PAPER.x + 92, cy + 82);
+            ctx.restore();
+          });
+          drawScenarioLeftDock(prog(u, 0.05, 0.20), dockOpts);
+        } else if (sceneIdx === 1) {
+          // Scene 2: Flow Page vs A4 Pages + 2-column layout (1/2 | 1/2)
+          const layout = u < 0.45 ? '1/1' : '1/2 | 1/2';
+          drawFlowRowHeader(PAPER.x + 28, 198, PAPER.w - 56, 1, layout);
+          if (layout === '1/1') {
+            drawMcqCard(PAPER.x + 28, 226, PAPER.w - 56, 200, 1, 'Πώς ορίζεται η πίεση που ασκείται σε μια επιφάνεια;', ['Ως το πηλίκο της κάθετης δύναμης προς το εμβαδόν', 'Ως το γινόμενο δύναμης επί εμβαδόν', 'Ως η συνολική μάζα του σώματος'], 0);
+          } else {
+            const halfW = (PAPER.w - 72) / 2;
+            // Left: Theory / Image block
+            ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.roundRect(PAPER.x + 28, 226, halfW, 220, 12); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#e0eaf6'; ctx.beginPath(); ctx.roundRect(PAPER.x + 42, 238, 114, 18, 5); ctx.fill();
+            ctx.fillStyle = '#1b2a4a'; ctx.font = '800 9px system-ui, sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText('ΚΕΙΜΕΝΟ / ΕΙΚΟΝΑ', PAPER.x + 99, 247);
+            ctx.fillStyle = '#1b2a4a'; ctx.font = '600 12.5px ExplainBoardsPen, system-ui, sans-serif'; ctx.textAlign = 'left';
+            ctx.fillText('Όσο μικρότερο είναι το εμβαδόν επαφής,', PAPER.x + 42, 280);
+            ctx.fillText('τόσο μεγαλύτερη η πίεση (P = F / A).', PAPER.x + 42, 304);
+            // Right: MCQ block side-by-side!
+            drawMcqCard(PAPER.x + 44 + halfW, 226, halfW, 220, 1, 'Γιατί τα χιονοπέδιλα είναι φαρδιά;', ['Μειώνουν την πίεση στο χιόνι', 'Αυξάνουν το βάρος του σκιέρ', 'Μηδενίζουν τη βαρύτητα'], 0);
+          }
+          drawScenarioLeftDock(1, { flowMode: true });
+        } else if (sceneIdx === 2) {
+          // Scene 3: Manual insertion of multiple block types
+          const hlIdx = Math.min(8, Math.floor(u * 9));
+          drawScenarioLeftDock(1, { flowMode: true, highlightBlockIdx: hlIdx });
+          drawFlowRowHeader(PAPER.x + 28, 196, PAPER.w - 56, 1, '1/1');
+          // Section header card
+          ctx.fillStyle = '#f1f5f9'; ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.roundRect(PAPER.x + 28, 224, PAPER.w - 56, 48, 10); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#1b2a4a'; ctx.font = '800 14px system-ui, sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText('🔖 Ενότητα 1: Διερεύνηση Πίεσης & Εμβαδού', PAPER.x + 44, 248);
+          if (u > 0.25) {
+            drawMcqCard(PAPER.x + 28, 286, PAPER.w - 56, 185, 1, 'Ποια είναι η μονάδα μέτρησης της πίεσης στο S.I.;', ['1 Pascal (1 N/m²)', '1 Newton (1 N)', '1 Joule (1 J)'], 0);
+          }
+          if (u > 0.55) {
+            // Hypothesis Puzzle + Data Table preview
+            ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.roundRect(PAPER.x + 28, 486, PAPER.w - 56, 130, 12); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#f3e8ff'; ctx.beginPath(); ctx.roundRect(PAPER.x + 44, 498, 118, 18, 5); ctx.fill();
+            ctx.fillStyle = '#6b21a8'; ctx.font = '800 9px system-ui, sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText('ΥΠΟΘΕΣΗ (PUZZLE)', PAPER.x + 103, 507);
+            ctx.fillStyle = '#1b2a4a'; ctx.font = '700 13px system-ui, sans-serif'; ctx.textAlign = 'left';
+            ctx.fillText('[ Αν αυξήσουμε το εμβαδόν A ]  +  [ με σταθερή δύναμη F ]  →  [ η πίεση P μειώνεται ]', PAPER.x + 44, 558);
+          }
+        } else if (sceneIdx === 3) {
+          // Scene 4: Albert Tutor popover (3 levels: None / Albert Hint / Albert AI)
+          drawScenarioLeftDock(1, { flowMode: true });
+          const modeLabel = u < 0.38 ? 'Αλβέρτος' : u < 0.68 ? 'Αλβέρτος Hint' : 'Αλβέρτος AI';
+          drawMcqCard(PAPER.x + 28, 210, PAPER.w - 56, 200, 1, 'Γιατί οι χιονοδρόμοι φορούν χιονοπέδιλα με φαρδιά πέλματα;', ['Για να αυξήσουν το εμβαδόν και να μειώσουν την πίεση', 'Για να αυξήσουν τη δύναμη στο χιόνι', 'Για να μειώσουν τη μάζα τους'], 0, modeLabel);
+          // Authentic Liquid Glass Albert Popover
+          const px = PAPER.x + PAPER.w - 360, py = 252, pw = 316, ph = 246;
+          ctx.save();
+          ctx.shadowColor = 'rgba(27,42,74,0.22)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 10;
+          ctx.fillStyle = 'rgba(253,251,247,0.96)';
+          ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 14); ctx.fill();
+          ctx.shadowBlur = 0; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4; ctx.stroke();
+          ctx.fillStyle = '#1b2a4a'; ctx.font = '800 12px system-ui, sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText('🧑‍🔬 Επίπεδο Βοήθειας — Αλβέρτος', px + 14, py + 24);
+          const modes = [
+            ['Χωρίς βοήθεια', 'Αυτόνομη απάντηση μαθητή', u < 0.38],
+            ['Αλβέρτος Hint', '1 στοχευμένη υπόδειξη πριν απαντήσει', u >= 0.38 && u < 0.68],
+            ['Αλβέρτος AI (5–10 ανταλλαγές)', 'Σωκρατικός καθοδηγητικός διάλογος', u >= 0.68],
+          ];
+          modes.forEach(([mT, mD, act], i) => {
+            const my = py + 44 + i * 62;
+            ctx.fillStyle = act ? '#1b2a4a' : '#f7f5f0';
+            ctx.strokeStyle = act ? '#1b2a4a' : '#dfd8cb';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.roundRect(px + 14, my, pw - 28, 52, 9); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = act ? '#ffffff' : '#1b2a4a'; ctx.font = '800 11.5px system-ui, sans-serif';
+            ctx.fillText((act ? '✓ ' : '') + mT, px + 26, my + 19);
+            ctx.fillStyle = act ? '#cbd5e1' : '#64748b'; ctx.font = '600 10px system-ui, sans-serif';
+            ctx.fillText(mD, px + 26, my + 37);
+          });
+          ctx.restore();
+        } else if (sceneIdx === 4) {
+          // Scene 5: AI Scenario modal — topic & textbook link
+          drawScenarioLeftDock(1, { flowMode: true, highlight: 'ai' });
+          drawAiStrategyModal(prog(u, 0.05, 0.22), { strategy: 0, skillsStep: 0 });
+        } else if (sceneIdx === 5) {
+          // Scene 6: Selecting Pedagogical Strategy + Target Skills
+          drawScenarioLeftDock(1, { flowMode: true, highlight: 'ai' });
+          const strat = u < 0.45 ? 0 : 1;
+          const skStep = u < 0.35 ? 0 : u < 0.68 ? 1 : 2;
+          drawAiStrategyModal(1, { strategy: strat, skillsStep: skStep });
+        } else if (sceneIdx === 6) {
+          // Scene 7: Generated strategy-aligned scenario with phases + Albert AI
+          drawScenarioLeftDock(1, { flowMode: true });
+          const phases = [
+            ['ΦΑΣΗ 1 · ΕΙΣΑΓΩΓΗ & ΠΡΟΒΛΗΜΑΤΙΣΜΟΣ', 'Παρατήρηση φαινομένου πίεσης (χιονοπέδιλα vs τακούνι)'],
+            ['ΦΑΣΗ 2 · ΥΠΟΘΕΣΗ & ΠΕΙΡΑΜΑΤΙΣΜΟΣ', 'Διαδραστικό παζλ υπόθεσης + ενσωματωμένη προσομοίωση PhET'],
+            ['ΦΑΣΗ 3 · ΕΛΕΓΧΟΣ & ΑΛΒΕΡΤΟΣ AI', 'Ερωτήσεις παραγωγικού συλλογισμού με σωκρατικό διάλογο'],
+            ['ΦΑΣΗ 4 · ΣΥΜΠΕΡΑΣΜΑ & ΜΕΤΑΦΟΡΑ', 'Σύνθεση γνώσης και εφαρμογή στην καθημερινή ζωή'],
+          ];
+          phases.forEach(([phT, phD], i) => {
+            const a = easeOutBack(prog(u, i * 0.16, i * 0.16 + 0.25));
+            if (a <= 0.01) return;
+            const py = 204 + i * 124;
+            ctx.save(); ctx.globalAlpha = clamp01(a);
+            ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#bfd1e6'; ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.roundRect(PAPER.x + 28, py, PAPER.w - 56, 108, 12); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.roundRect(PAPER.x + 44, py + 14, 290, 22, 6); ctx.fill();
+            ctx.fillStyle = '#ffffff'; ctx.font = '800 10px system-ui, sans-serif'; ctx.textAlign = 'left';
+            ctx.fillText(phT, PAPER.x + 54, py + 25);
+            ctx.fillStyle = '#1e293b'; ctx.font = '700 13.5px ExplainBoardsPen, system-ui, sans-serif';
+            ctx.fillText(phD, PAPER.x + 44, py + 62);
+            ctx.fillStyle = '#047857'; ctx.font = '700 10.5px system-ui, sans-serif';
+            ctx.fillText('🧑‍🔬 Αλβέρτος AI: συντονισμένος με Διερευνητική Μάθηση & Παραγωγικό Συλλογισμό', PAPER.x + 44, py + 88);
+            ctx.restore();
+          });
+        } else if (sceneIdx === 7) {
+          // Scene 8: Word / PDF Import modal
+          drawScenarioLeftDock(1, { flowMode: true, highlight: 'import' });
+          drawWordPdfImportModal(prog(u, 0.05, 0.22), u);
+        } else if (sceneIdx === 8) {
+          // Scene 9: Student Preview mode + Interactive Check + Albert AI Chat window
+          drawScenarioLeftDock(1, { flowMode: true, studentMode: true });
+          drawMcqCard(PAPER.x + 28, 210, PAPER.w - 56, 198, 1, 'Πώς μεταβάλλεται η πίεση αν διπλασιάσουμε το εμβαδόν επιφάνειας;', ['Υποδιπλασιάζεται (P / 2)', 'Διπλασιάζεται (2P)', 'Μένει σταθερή'], u > 0.35 ? 0 : -1, 'Αλβέρτος AI', true, u > 0.55);
+          // Albert AI Student Chat Card
+          const chatA = easeOutBack(prog(u, 0.32, 0.52));
+          if (chatA > 0.01) {
+            const cx = PAPER.x + 120, cy = 430, cw = PAPER.w - 240, ch = 264;
+            ctx.save(); ctx.globalAlpha = clamp01(chatA);
+            ctx.shadowColor = 'rgba(27,42,74,0.18)'; ctx.shadowBlur = 22; ctx.shadowOffsetY = 8;
+            ctx.fillStyle = 'rgba(253,251,247,0.97)';
+            ctx.beginPath(); ctx.roundRect(cx, cy, cw, ch, 16); ctx.fill();
+            ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; ctx.shadowColor = 'transparent'; ctx.strokeStyle = '#bfd1e6'; ctx.lineWidth = 1.5; ctx.stroke();
+            ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.roundRect(cx, cy, cw, 40, [16, 16, 0, 0]); ctx.fill();
+            ctx.fillStyle = '#ffffff'; ctx.font = '800 12.5px system-ui, sans-serif'; ctx.textAlign = 'left';
+            ctx.fillText('🧑‍🔬 Αλβέρτος AI — Καθοδηγούμενη Διερεύνηση (1/5)', cx + 18, cy + 20);
+            // Student bubble
+            ctx.fillStyle = '#e0eaf6'; ctx.beginPath(); ctx.roundRect(cx + cw - 330, cy + 56, 310, 42, 10); ctx.fill();
+            ctx.fillStyle = '#1b2a4a'; ctx.font = '600 11.5px system-ui, sans-serif';
+            ctx.fillText('Μπερδεύομαι αν η πίεση αυξάνεται ή μειώνεται...', cx + cw - 316, cy + 77);
+            // Albert Socratic bubble
+            ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.roundRect(cx + 18, cy + 114, cw - 80, 74, 10); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#1b2a4a'; ctx.font = '700 11.5px system-ui, sans-serif';
+            ctx.fillText('Σκέψου τον τύπο P = F / A: όταν το ίδιο βάρος F μοιράζεται σε', cx + 32, cy + 138);
+            ctx.fillText('διπλάσια επιφάνεια (2A), τι παθαίνει το κλάσμα F / (2A);', cx + 32, cy + 160);
+            ctx.restore();
+          }
+        } else if (sceneIdx === 9) {
+          // Scene 10: Live PDF Share + Teacher Portal Analytics
+          drawScenarioLeftDock(1, { flowMode: true, highlight: 'share' });
+          // Teacher Portal card
+          const px = PAPER.x + 28, py = 204, pw = PAPER.w - 56, ph = 520;
+          ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 14); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#1b2a4a'; ctx.font = '900 16px system-ui, sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText('📊 Πύλη Καθηγητή — Αποτελέσματα, Διάλογοι Αλβέρτου & Στατιστική (SPSS)', px + 22, py + 32);
+          ctx.fillStyle = '#047857'; ctx.font = '700 11.5px system-ui, sans-serif';
+          ctx.fillText('🔗 Live PDF: explainboards.web.app/?live=... · 28 μαθητές υπέβαλαν απαντήσεις', px + 22, py + 56);
+          // Bar chart per question (Normal vs Hint vs Albert AI)
+          const bars = [
+            ['Q1', 0.68, '#47658a'], ['Q2', 0.64, '#47658a'], ['Q3 (Hint)', 0.82, '#0d9488'],
+            ['Q4', 0.56, '#47658a'], ['Q5 (AI)', 0.89, '#7c3aed'], ['Q6', 0.72, '#47658a'],
+          ];
+          bars.forEach(([lbl, val, col], i) => {
+            const bx = px + 48 + i * 140;
+            const maxH = 220;
+            const bh = maxH * val * easeInOut(prog(u, 0.15, 0.70));
+            ctx.fillStyle = col;
+            ctx.beginPath(); ctx.roundRect(bx, py + 330 - bh, 76, bh, [8, 8, 0, 0]); ctx.fill();
+            ctx.fillStyle = '#1b2a4a'; ctx.font = '800 12px system-ui, sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText(Math.round(val * 100) + '%', bx + 38, py + 318 - bh);
+            ctx.fillStyle = '#475569'; ctx.font = '700 11px system-ui, sans-serif';
+            ctx.fillText(lbl, bx + 38, py + 350);
+          });
+          // Qualitative summary strip
+          ctx.fillStyle = '#eef4fa'; ctx.beginPath(); ctx.roundRect(px + 22, py + 388, pw - 44, 108, 10); ctx.fill();
+          ctx.fillStyle = '#1b2a4a'; ctx.font = '800 12px system-ui, sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText('✓ Καταγεγραμμένοι διάλογοι Αλβέρτου AI · Δείκτης Cronbach α · Παραγοντική Ανάλυση (EFA)', px + 36, py + 416);
+          ctx.fillStyle = '#334155'; ctx.font = '600 11.5px system-ui, sans-serif';
+          ctx.fillText('Οι ερωτήσεις με καθοδήγηση Αλβέρτου (Hint & AI) εμφάνισαν +24% υψηλότερη επιτυχία', px + 36, py + 446);
+          ctx.fillText('και μετρήσιμη βελτίωση στον παραγωγικό συλλογισμό της τάξης.', px + 36, py + 468);
+        } else {
+          // Scene 11: Final crisp overview
+          drawScenarioLeftDock(1, { flowMode: true });
+          drawFlowRowHeader(PAPER.x + 28, 198, PAPER.w - 56, 1, '1/2 | 1/2');
+          drawMcqCard(PAPER.x + 28, 228, PAPER.w - 56, 196, 1, 'Πώς ορίζεται η πίεση που ασκείται σε μια επιφάνεια;', ['Ως το πηλίκο της κάθετης δύναμης προς το εμβαδόν', 'Ως το γινόμενο δύναμης επί εμβαδόν', 'Ως η συνολική μάζα του σώματος'], 0, 'Αλβέρτος AI', true, true);
+          drawMcqCard(PAPER.x + 28, 444, PAPER.w - 56, 196, 2, 'Ποια είναι η θεμελιώδης μονάδα μέτρησης της πίεσης στο S.I.;', ['1 Pascal (1 N/m²)', '1 Newton (1 N)', '1 Joule (1 J)'], 0, 'Αλβέρτος Hint', true, true);
+        }
+
+        drawHeaderAndToolbar('pen', 'black', false, false);
+        if (cursor) {
+          drawStylusCursor(cursor.x, cursor.y, cursor.mode, cursor.clicking, t);
+        }
+        ctx.restore();
+
+        if (subsEnabled) {
+          drawKaraokeSubtitles(t);
+        }
+      }
+      let currentT = 0;
+      let isPlaying = false;
+      let speed = 1;
+      let lastWallMs = performance.now();
+
+      const btnPlay = document.getElementById('btnPlay');
+      const playIcon = document.getElementById('playIcon');
+      const playLabel = document.getElementById('playLabel');
+      const btnRestart = document.getElementById('btnRestart');
+      const btnVoice = document.getElementById('btnVoice');
+      const lblVoice = document.getElementById('lblVoice');
+      const btnMusic = document.getElementById('btnMusic');
+      const lblMusic = document.getElementById('lblMusic');
+      const btnSubs = document.getElementById('btnSubs');
+      const lblSubs = document.getElementById('lblSubs');
+      const scrubber = document.getElementById('scrubber');
+      const timeCur = document.getElementById('timeCur');
+      const btnRecord = document.getElementById('btnRecord');
+      const recLabel = document.getElementById('recLabel');
+      const unlockOverlay = document.getElementById('soundUnlockOverlay');
+
+      function syncPlayUi() {
+        playIcon.textContent = isPlaying ? '⏸' : '▶';
+        playLabel.textContent = isPlaying ? 'Παύση' : 'Αναπαραγωγή';
+      }
+
+      async function ensureAudioUnlockedAndStart(offsetSec) {
+        // CRITICAL for iOS/iPadOS Safari & Chrome: unlock synchronously BEFORE any `await`!
+        unlockAudioSync();
+        await initAudioEngine();
+        if (audioCtx && audioCtx.state !== 'running') {
+          try { await audioCtx.resume(); } catch (_) {}
+        }
+        unlockOverlay.classList.add('hidden');
+        if (isPlaying) startAudioAt(offsetSec);
+      }
+
+      unlockOverlay.addEventListener('click', async () => {
+        isPlaying = true;
+        syncPlayUi();
+        await ensureAudioUnlockedAndStart(currentT >= TOTAL_DUR - 0.05 ? 0 : currentT);
+      });
+
+      btnPlay.addEventListener('click', async () => {
+        if (currentT >= TOTAL_DUR - 0.05) currentT = 0;
+        isPlaying = !isPlaying;
+        syncPlayUi();
+        lastWallMs = performance.now();
+        if (isPlaying) await ensureAudioUnlockedAndStart(currentT);
+        else stopAudioNodes();
+      });
+
+      btnRestart.addEventListener('click', async () => {
+        currentT = 0;
+        isPlaying = true;
+        syncPlayUi();
+        lastWallMs = performance.now();
+        await ensureAudioUnlockedAndStart(0);
+      });
+
+      btnVoice.addEventListener('click', () => {
+        voiceEnabled = !voiceEnabled;
+        if (voiceGainNode) voiceGainNode.gain.value = voiceEnabled ? 1.0 : 0.0;
+        lblVoice.textContent = voiceEnabled ? 'Φωνή: ON' : 'Φωνή: OFF';
+        btnVoice.className = voiceEnabled ? 'eb-btn eb-btn-primary' : 'eb-btn eb-btn-muted';
+      });
+
+      btnMusic.addEventListener('click', () => {
+        musicEnabled = !musicEnabled;
+        if (musicGainNode) musicGainNode.gain.value = musicEnabled ? 1.0 : 0.0;
+        lblMusic.textContent = musicEnabled ? 'Μουσική & Εφέ: ON' : 'Μουσική & Εφέ: OFF';
+        btnMusic.className = musicEnabled ? 'eb-btn eb-btn-primary' : 'eb-btn eb-btn-muted';
+      });
+
+      btnSubs.addEventListener('click', () => {
+        subsEnabled = !subsEnabled;
+        lblSubs.textContent = subsEnabled ? 'Υπότιτλοι: ON' : 'Υπότιτλοι: OFF';
+        btnSubs.className = subsEnabled ? 'eb-btn eb-btn-secondary' : 'eb-btn eb-btn-muted';
+        renderSceneAt(currentT);
+      });
+      const btnWordHl = document.getElementById('btnWordHl');
+      const lblWordHl = document.getElementById('lblWordHl');
+      if (btnWordHl) {
+        btnWordHl.addEventListener('click', () => {
+          wordHlEnabled = !wordHlEnabled;
+          lblWordHl.textContent = wordHlEnabled ? 'Πορτοκαλί Λέξη: ON' : 'Πορτοκαλί Λέξη: OFF';
+          btnWordHl.className = wordHlEnabled ? 'eb-btn eb-btn-primary' : 'eb-btn eb-btn-muted';
+          renderSceneAt(currentT);
+        });
+      }
+
+      scrubber.addEventListener('input', () => {
+        currentT = (Number(scrubber.value) / 1000) * TOTAL_DUR;
+        timeCur.textContent = currentT.toFixed(1).padStart(4, '0') + 's';
+        if (isPlaying && audioReady) startAudioAt(currentT);
+        renderSceneAt(currentT);
+      });
+
+      document.querySelectorAll('.spd-btn').forEach((b) => {
+        b.addEventListener('click', () => {
+          speed = Number(b.dataset.speed || 1);
+          document.querySelectorAll('.spd-btn').forEach((x) => {
+            x.className = 'spd-btn eb-btn eb-btn-secondary';
+          });
+          b.className = 'spd-btn eb-btn eb-btn-primary';
+          if (isPlaying && audioReady) startAudioAt(currentT);
+        });
+      });
+
+      let activeRecorder = null;
+      btnRecord.addEventListener('click', async () => {
+        if (activeRecorder && activeRecorder.state === 'recording') {
+          activeRecorder.stop();
+          return;
+        }
+        await initAudioEngine();
+        if (audioCtx && audioCtx.state === 'suspended') await audioCtx.resume();
+        unlockOverlay.classList.add('hidden');
+
+        const canvasStream = canvas.captureStream(60);
+        const combinedTracks = [...canvasStream.getVideoTracks()];
+        if (mediaStreamDest) {
+          combinedTracks.push(...mediaStreamDest.stream.getAudioTracks());
+        }
+        const mixedStream = new MediaStream(combinedTracks);
+
+        const mimeCandidates = [
+          'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+          'video/mp4',
+          'video/webm;codecs=vp9,opus',
+          'video/webm;codecs=vp8,opus',
+          'video/webm',
+        ];
+        const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || 'video/webm';
+        const chunks = [];
+        const rec = new MediaRecorder(mixedStream, {
+          mimeType,
+          videoBitsPerSecond: 6_500_000,
+          audioBitsPerSecond: 128_000,
+        });
+        activeRecorder = rec;
+        rec.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data);
+        };
+        rec.onstop = () => {
+          const blob = new Blob(chunks, { type: mimeType });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'explainboards-diafora-dynamikou-kykloma.' + (mime.includes('mp4') ? 'mp4' : 'webm');
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 10000);
+          recLabel.textContent = 'Εγγραφή .webm (60fps + Φωνή + Εφέ)';
+          activeRecorder = null;
+        };
+
+        currentT = 0;
+        isPlaying = true;
+        syncPlayUi();
+        recLabel.textContent = 'Εγγραφή σε εξέλιξη... (Κλικ για διακοπή)';
+        rec.start(200);
+        startAudioAt(0);
+      });
+
+      function tick(nowMs) {
+        const dt = Math.min(0.1, (nowMs - lastWallMs) / 1000);
+        lastWallMs = nowMs;
+
+        if (isPlaying) {
+          if (audioPlaying && audioCtx && audioCtx.state === 'running') {
+            const elapsedAudio = Math.max(0, audioCtx.currentTime - audioAnchorCtxTime) * speed;
+            currentT = audioAnchorT + elapsedAudio;
+          } else {
+            currentT += dt * speed;
+          }
+          if (currentT >= TOTAL_DUR) {
+            currentT = TOTAL_DUR;
+            isPlaying = false;
+            stopAudioNodes();
+            syncPlayUi();
+            if (activeRecorder && activeRecorder.state === 'recording') {
+              activeRecorder.stop();
+            }
+          }
+          scrubber.value = String(Math.round((currentT / TOTAL_DUR) * 1000));
+          timeCur.textContent = currentT.toFixed(1).padStart(4, '0') + 's';
+        }
+
+        renderSceneAt(currentT);
+        requestAnimationFrame(tick);
+      }
+
+      (async () => {
+        await loadCustomPenFonts();
+        const previewTParam = new URLSearchParams(window.location.search).get('previewT');
+        if (previewTParam !== null && !Number.isNaN(Number(previewTParam))) {
+          isPlaying = false;
+          currentT = Math.max(0, Math.min(TOTAL_DUR, Number(previewTParam)));
+          if (unlockOverlay) unlockOverlay.classList.add('hidden');
+          const ytCenter = document.getElementById('ytCenterPlay');
+          const ytBar = document.getElementById('ytBottomBar');
+          if (ytCenter) ytCenter.style.display = 'none';
+          if (ytBar) ytBar.style.display = 'none';
+          renderSceneAt(currentT);
+          return;
+        }
+        renderSceneAt(0);
+        lastWallMs = performance.now();
+        requestAnimationFrame(tick);
+        try {
+          await initAudioEngine();
+          if (audioCtx && audioCtx.state === 'suspended') {
+            try { await audioCtx.resume(); } catch (_) {}
+          }
+          if (audioCtx && audioCtx.state === 'running') {
+            isPlaying = true;
+            syncPlayUi();
+            startAudioAt(0);
+          } else {
+            currentT = st(0, 0.85);
+            renderSceneAt(currentT);
+            unlockOverlay.classList.remove('hidden');
+          }
+        } catch (_) {
+          isPlaying = true;
+          syncPlayUi();
+        }
+      })();
+
+
+
+
+
+      window.__ebTotalDur = TOTAL_DUR;
+      window.__ebSeekForExport = async function(t) {
+        isPlaying = false;
+        stopAudioNodes();
+        if (unlockOverlay) unlockOverlay.classList.add('hidden');
+        currentT = Math.max(0, Math.min(TOTAL_DUR, t));
+        scrubber.value = String(Math.round((currentT / TOTAL_DUR) * 1000));
+        timeCur.textContent = currentT.toFixed(1).padStart(4, '0') + 's';
+        renderSceneAt(currentT);
+      };
+      window.__ebRenderMasterWavBlob = async function() {
+        const sr = 24000;
+        const totalSamples = Math.ceil(TOTAL_DUR * sr);
+        const offCtx = new OfflineAudioContext(2, totalSamples, sr);
+        const prevCtx = audioCtx;
+        audioCtx = offCtx;
+        const mBuf = synthesizeNeutralMusicAndSfx(sr);
+        audioCtx = prevCtx;
+
+        const outL = new Float32Array(mBuf.getChannelData(0));
+        const outR = new Float32Array(mBuf.getChannelData(1));
+
+        for (const clip of VO_CLIPS) {
+          let arr;
+          if (clip.audioB64) {
+            arr = b64ToArrayBuffer(clip.audioB64);
+          } else if (clip.audioUrl) {
+            const r = await fetch(clip.audioUrl);
+            arr = await r.arrayBuffer();
+          } else {
+            continue;
+          }
+          const decoded = await offCtx.decodeAudioData(arr);
+          const src = decoded.getChannelData(0);
+          const ratio = decoded.sampleRate / sr;
+          const outLen = Math.floor(src.length / ratio);
+          const dstStart = Math.floor(clip.voStart * sr);
+          const copyLen = Math.min(outLen, totalSamples - dstStart);
+          const fadeSamples = Math.min(360, Math.floor(copyLen * 0.05));
+          for (let i = 0; i < copyLen; i++) {
+            let g = 0.96;
+            if (i < fadeSamples) g *= i / fadeSamples;
+            else if (copyLen - i < fadeSamples) g *= (copyLen - i) / fadeSamples;
+            const sIdx = ratio === 1 ? i : Math.min(src.length - 1, Math.floor(i * ratio));
+            const v = src[sIdx] * g;
+            outL[dstStart + i] += v;
+            outR[dstStart + i] += v;
+          }
+        }
+
+        const numChannels = 2;
+        const bytesPerSample = 2;
+        const dataBytes = totalSamples * numChannels * bytesPerSample;
+        const buf = new ArrayBuffer(44 + dataBytes);
+        const view = new DataView(buf);
+        const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + dataBytes, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, numChannels, true);
+        view.setUint32(24, sr, true);
+        view.setUint32(28, sr * numChannels * bytesPerSample, true);
+        view.setUint16(32, numChannels * bytesPerSample, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        view.setUint32(40, dataBytes, true);
+        let off = 44;
+        for (let i = 0; i < totalSamples; i++) {
+          const sL = Math.max(-1, Math.min(1, outL[i]));
+          const sR = Math.max(-1, Math.min(1, outR[i]));
+          view.setInt16(off, sL < 0 ? sL * 0x8000 : sL * 0x7FFF, true);
+          view.setInt16(off + 2, sR < 0 ? sR * 0x8000 : sR * 0x7FFF, true);
+          off += 4;
+        }
+        return new Blob([buf], { type: 'audio/wav' });
+      };
+
+
+      // =========================================================================
+      // YOUTUBE-STYLE EMBED OVERLAY CONTROLS (PLAY/PAUSE, SCRUBBER, CC ONLY)
+      // =========================================================================
+      (function initYtEmbedControls() {
+        if (!isEmbedMode) return;
+        const stageWrap = document.querySelector('.eb-stage-wrap');
+        const ytCenter = document.getElementById('ytCenterPlay');
+        const ytControls = document.getElementById('ytControls');
+        const ytBtnPlay = document.getElementById('ytBtnPlay');
+        const ytIconPlay = document.getElementById('ytIconPlay');
+        const ytIconPause = document.getElementById('ytIconPause');
+        const ytScrubber = document.getElementById('ytScrubber');
+        const ytTime = document.getElementById('ytTime');
+        const ytBtnCC = document.getElementById('ytBtnCC');
+        if (!stageWrap || !ytControls || !ytScrubber) return;
+
+        let hideTimer = null;
+        let controlsVisible = true;
+        let lastPointerType = 'mouse';
+
+        const fmtMinSec = (sec) => {
+          const s = Math.max(0, Math.floor(sec || 0));
+          const m = Math.floor(s / 60);
+          const r = s % 60;
+          return m + ':' + String(r).padStart(2, '0');
+        };
+
+        const setControlsVisible = (vis) => {
+          controlsVisible = vis;
+          ytControls.classList.toggle('yt-visible', vis);
+        };
+
+        const scheduleAutoHide = (ms) => {
+          if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+          if (isPlaying) {
+            hideTimer = setTimeout(() => {
+              if (isPlaying) setControlsVisible(false);
+            }, ms);
+          }
+        };
+
+        const syncYtUi = () => {
+          const pct = Math.max(0, Math.min(100, (currentT / Math.max(0.01, TOTAL_DUR)) * 100));
+          ytScrubber.value = String(Math.round(pct * 10));
+          ytScrubber.style.background =
+            'linear-gradient(to right, #ef4444 0%, #ef4444 ' + pct.toFixed(2) + '%, rgba(255,255,255,0.34) ' + pct.toFixed(2) + '%, rgba(255,255,255,0.34) 100%)';
+          ytTime.textContent = fmtMinSec(currentT) + ' / ' + fmtMinSec(TOTAL_DUR);
+          if (ytIconPlay && ytIconPause) {
+            ytIconPlay.style.display = isPlaying ? 'none' : 'block';
+            ytIconPause.style.display = isPlaying ? 'block' : 'none';
+          }
+          if (ytCenter) {
+            ytCenter.classList.toggle('yt-hidden', isPlaying);
+          }
+          if (!isPlaying) {
+            setControlsVisible(true);
+            if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+          }
+          if (ytBtnCC) {
+            ytBtnCC.classList.toggle('yt-cc-on', Boolean(subsEnabled));
+          }
+        };
+
+        // Sync UI smoothly with playback
+        setInterval(syncYtUi, 120);
+        syncYtUi();
+
+        const triggerPlayToggle = () => {
+          const origPlay = document.getElementById('btnPlay');
+          if (origPlay) origPlay.click();
+          setTimeout(() => {
+            syncYtUi();
+            if (isPlaying) scheduleAutoHide(lastPointerType === 'touch' ? 2400 : 1800);
+          }, 40);
+        };
+
+        if (ytCenter) {
+          ytCenter.addEventListener('click', (e) => {
+            e.stopPropagation();
+            triggerPlayToggle();
+          });
+        }
+
+        if (ytBtnPlay) {
+          ytBtnPlay.addEventListener('click', (e) => {
+            e.stopPropagation();
+            triggerPlayToggle();
+          });
+        }
+
+        ytControls.addEventListener('click', (e) => e.stopPropagation());
+        ytControls.addEventListener('pointerdown', (e) => e.stopPropagation());
+
+        ytScrubber.addEventListener('input', (e) => {
+          e.stopPropagation();
+          const origScrubber = document.getElementById('scrubber');
+          if (origScrubber) {
+            origScrubber.value = ytScrubber.value;
+            origScrubber.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+          syncYtUi();
+          scheduleAutoHide(2400);
+        });
+
+        if (ytBtnCC) {
+          ytBtnCC.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const origSubs = document.getElementById('btnSubs');
+            if (origSubs) origSubs.click();
+            syncYtUi();
+            scheduleAutoHide(2200);
+          });
+        }
+
+        // Desktop: hover shows transparent controls, leaving or pausing mouse hides them
+        stageWrap.addEventListener('pointerenter', (e) => {
+          lastPointerType = e.pointerType || 'mouse';
+          if (lastPointerType !== 'touch') {
+            setControlsVisible(true);
+            scheduleAutoHide(2200);
+          }
+        });
+        stageWrap.addEventListener('pointermove', (e) => {
+          lastPointerType = e.pointerType || 'mouse';
+          if (lastPointerType !== 'touch') {
+            setControlsVisible(true);
+            scheduleAutoHide(2200);
+          }
+        });
+        stageWrap.addEventListener('pointerleave', (e) => {
+          if ((e.pointerType || 'mouse') !== 'touch' && isPlaying) {
+            setControlsVisible(false);
+          }
+        });
+
+        // iPad & Mobile touch: tapping video toggles controls on/off (instead of immediately pausing)
+        canvas.addEventListener('pointerdown', (e) => {
+          lastPointerType = e.pointerType || 'mouse';
+        }, true);
+        canvas.addEventListener('click', (e) => {
+          if (lastPointerType === 'touch') {
+            e.stopImmediatePropagation();
+            if (!isPlaying) {
+              triggerPlayToggle();
+              return;
+            }
+            const nextVis = !controlsVisible;
+            setControlsVisible(nextVis);
+            if (nextVis) scheduleAutoHide(3000);
+          } else {
+            // Desktop click on video toggles play/pause smoothly and updates overlay
+            setTimeout(() => {
+              syncYtUi();
+              if (isPlaying) scheduleAutoHide(1800);
+            }, 40);
+          }
+        }, true);
+      })();
+
+      // Silent full-bleed preview mode for iPadOS Welcome Screen (`?preview=1&start=<sec>`)
+      try {
+        const previewParams = new URLSearchParams(window.location.search);
+        if (previewParams.get('preview') === '1') {
+          voiceEnabled = false;
+          musicEnabled = false;
+          subsEnabled = false;
+          const styleEl = document.createElement('style');
+          styleEl.textContent =
+            'html,body{margin:0!important;padding:0!important;overflow:hidden!important;background:transparent!important;width:100%!important;height:100%!important;}' +
+            '.eb-bar,.yt-only,#ytCenterPlay,#ytOverlay,#soundUnlockOverlay,header,footer{display:none!important;}' +
+            '.eb-shell{max-width:none!important;width:100vw!important;height:100vh!important;margin:0!important;padding:0!important;background:transparent!important;}' +
+            '.eb-stage-wrap{width:100vw!important;height:100vh!important;max-width:none!important;border-radius:0!important;box-shadow:none!important;border:0!important;margin:0!important;background:transparent!important;}' +
+            '#stage,canvas{width:100%!important;height:100%!important;object-fit:contain!important;display:block!important;pointer-events:none!important;background:transparent!important;}';
+          document.head.appendChild(styleEl);
+          const startSec = Number(previewParams.get('start') || 0);
+          currentT = Number.isFinite(startSec) ? Math.max(0, Math.min(TOTAL_DUR - 1, startSec)) : 0;
+          lastWallMs = performance.now();
+          isPlaying = true;
+          renderSceneAt(currentT);
+          setTimeout(() => renderSceneAt(currentT), 120);
+        }
+      } catch (_) {}
+
+    })();
+  </script>
+</body>
+</html>
+
