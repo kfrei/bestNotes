@@ -2522,6 +2522,17 @@
         ctx.restore();
       }
 
+      function drawClickRipple(x, y, p) {
+        if (p <= 0 || p >= 1) return;
+        ctx.save();
+        ctx.strokeStyle = `rgba(35, 73, 120, ${(1 - p) * 0.72})`;
+        ctx.lineWidth = 2.4 * (1 - p * 0.5);
+        ctx.beginPath();
+        ctx.arc(x, y, 6 + p * 22, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       function renderSceneAt(t) {
         const cam = getCameraAt(t);
         const sIdx = VO_CLIPS.findIndex((c) => t >= c.sceneStart && t < c.sceneEnd);
@@ -2543,37 +2554,67 @@
         let shapesSubOpen = false;
         let shapesSelected = null;
         let cursor = null;
+        let ripple = null;
+
+        // Exact coordinates of Sim tabs & buttons for authentic click choreography
+        const simTabPos = (idx) => {
+          const tw = (SIMP.w - 28 - 10) / 3;
+          const col = idx % 3, row = Math.floor(idx / 3);
+          return { x: SIMP.x + 14 + col * (tw + 5) + tw * 0.5, y: SIMP.y + 38 + row * 30 + 12.5 };
+        };
 
         if (sceneIdx === 0) {
-          // Scene 1: Click Sim button -> Panel opens -> highlight all 6 labs
-          drawTitleBanner('Προσομοιώσεις Φυσικής', '6 Διαδραστικά Εργαστήρια πάνω στο τετράδιο', easeInOut(prog(u, 0.05, 0.28)));
-          const clickU = prog(u, 0.12, 0.30);
-          simOpen = u >= 0.28;
-          const hlIdx = u >= 0.35 ? Math.min(5, Math.floor(((u - 0.35) / 0.60) * 6)) : -1;
+          // Scene 1: Click Sim button -> Panel opens -> cursor visits all 6 real tabs
+          drawTitleBanner('Προσομοιώσεις Φυσικής', '6 Διαδραστικά Εργαστήρια πάνω στο τετράδιο', easeInOut(prog(u, 0.04, 0.22)));
+          const clickU = prog(u, 0.06, 0.24);
+          simOpen = u >= 0.24;
           const tabIds = ['circuits', 'springs', 'forces', 'heat', 'atom', 'gravity'];
+          const hlIdx = u >= 0.30 ? Math.min(5, Math.floor(((u - 0.30) / 0.68) * 6)) : 0;
           if (simOpen) {
-            drawSimHostPanel(prog(u, 0.28, 0.40), 'overview', { highlightTab: tabIds[hlIdx], highlightIdx: hlIdx });
+            drawSimHostPanel(prog(u, 0.24, 0.34), tabIds[hlIdx], { running: false });
           }
-          if (clickU < 1) {
+          if (u < 0.28) {
             const p = arcPoint(540, 380, SIM_BTN.x, SIM_BTN.y, clickU, 42);
-            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: clickU > 0.85 };
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.21 && u <= 0.26 };
+            if (u >= 0.22 && u <= 0.34) ripple = { x: SIM_BTN.x, y: SIM_BTN.y, p: prog(u, 0.22, 0.34) };
+          } else {
+            const tp = simTabPos(hlIdx);
+            const prevTp = hlIdx > 0 ? simTabPos(hlIdx - 1) : SIM_BTN;
+            const segU = ((u - 0.30) / 0.68) * 6 - hlIdx;
+            const p = arcPoint(prevTp.x, prevTp.y, tp.x, tp.y, easeInOut(clamp01(segU * 2.2)), 14);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: segU > 0.38 && segU < 0.54 };
+            if (segU > 0.40 && segU < 0.72) ripple = { x: tp.x, y: tp.y, p: prog(segU, 0.40, 0.72) };
           }
         } else if (sceneIdx === 1) {
-          // Scene 2: 2x2 overview cards of Circuits, Forces, Atom, Mechanics
+          // Scene 2: Cursor clicks Circuits -> Forces -> Atom -> Mechanics tabs -> each card appears on click!
           drawTitleBanner('Προσομοιώσεις Φυσικής', 'Κυκλώματα · Δυνάμεις · Άτομο · Μηχανική', 1);
           simOpen = true;
+          const s2Tabs = [
+            { tab: 'circuits', tabIdx: 0 },
+            { tab: 'forces', tabIdx: 2 },
+            { tab: 'atom', tabIdx: 4 },
+            { tab: 'gravity', tabIdx: 5 },
+          ];
+          const step = Math.min(3, Math.floor(u * 4));
+          const localU = u * 4 - step;
+          const tp = simTabPos(s2Tabs[step].tabIdx);
+          const prevTp = step > 0 ? simTabPos(s2Tabs[step - 1].tabIdx) : simTabPos(0);
+          const cp = arcPoint(prevTp.x, prevTp.y, tp.x, tp.y, easeInOut(clamp01(localU * 2.4)), 14);
+          cursor = { x: cp.x, y: cp.y, mode: 'pointer', clicking: localU >= 0.32 && localU <= 0.48 };
+          if (localU >= 0.34 && localU <= 0.65) ripple = { x: tp.x, y: tp.y, p: prog(localU, 0.34, 0.65) };
+
           const cards = [
-            { x: 210, y: 224, title: '⚡ Ηλεκτρικά Κυκλώματα', sub: 'Μπαταρία, λαμπτήρας & φορά ρεύματος' },
-            { x: 560, y: 224, title: '↗ Δυνάμεις & Διανύσματα', sub: 'Βάρος, κάθετη αντίδραση & συνισταμένη' },
-            { x: 210, y: 470, title: '⚛ Άτομο & Χημεία', sub: 'Τροχιές Bohr & χημικές αντιδράσεις' },
-            { x: 560, y: 470, title: '⚙ Μηχανική & Κρούσεις', sub: 'Εκκρεμή, κεκλιμένα επίπεδα & ελατήρια' },
+            { x: 210, y: 224, title: '⚡ Ηλεκτρικά Κυκλώματα', sub: 'Μπαταρία, λαμπτήρας & φορά ρεύματος', showAt: 0.08 },
+            { x: 560, y: 224, title: '↗ Δυνάμεις & Διανύσματα', sub: 'Βάρος, κάθετη αντίδραση & συνισταμένη', showAt: 0.33 },
+            { x: 210, y: 470, title: '⚛ Άτομο & Χημεία', sub: 'Τροχιές Bohr & χημικές αντιδράσεις', showAt: 0.58 },
+            { x: 560, y: 470, title: '⚙ Μηχανική & Κρούσεις', sub: 'Εκκρεμή, κεκλιμένα επίπεδα & ελατήρια', showAt: 0.83 },
           ];
           cards.forEach((c, idx) => {
-            const a = easeOutBack(prog(u, idx * 0.14, idx * 0.14 + 0.25));
+            const a = easeOutBack(prog(u, c.showAt, c.showAt + 0.14));
             if (a <= 0.01) return;
             ctx.save();
             ctx.globalAlpha = clamp01(a);
-            ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#d6cfc0'; ctx.lineWidth = 1.4;
+            ctx.fillStyle = '#ffffff'; ctx.strokeStyle = step === idx ? '#234978' : '#d6cfc0'; ctx.lineWidth = step === idx ? 2 : 1.4;
             ctx.beginPath(); ctx.roundRect(c.x, c.y, 326, 214, 14); ctx.fill(); ctx.stroke();
             ctx.fillStyle = '#1b2a4a'; ctx.font = '800 14px system-ui, sans-serif'; ctx.textAlign = 'left';
             ctx.fillText(c.title, c.x + 16, c.y + 26);
@@ -2597,11 +2638,9 @@
             }
 
             if (idx === 0) {
-              // Authentic ExplainBoards Circuit: dark wire track + 2-tone battery + glowing glass bulb + switch + blue e⁻
               const rx = mcx - 96, ry = mcy - 38, rw = 192, rh = 82;
               ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 3.2; ctx.lineJoin = 'round';
               ctx.strokeRect(rx, ry, rw, rh);
-              // Animated blue electrons around the rectangular loop
               const perim = 2 * (rw + rh);
               for (let ei = 0; ei < 10; ei++) {
                 const d = ((ei / 10) * perim + t * 48) % perim;
@@ -2615,13 +2654,11 @@
                 ctx.fillStyle = '#ffffff'; ctx.font = 'bold 5.5px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
                 ctx.fillText('−', ex, ey + 0.3);
               }
-              // Battery on left wire (gold + cap, dark navy body)
               ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.roundRect(rx - 14, mcy - 18, 28, 42, 4); ctx.fill();
               ctx.fillStyle = '#d97706'; ctx.beginPath(); ctx.roundRect(rx - 14, mcy - 18, 28, 12, [4, 4, 0, 0]); ctx.fill();
               ctx.fillStyle = '#94a3b8'; ctx.fillRect(rx - 5, mcy - 22, 10, 4);
               ctx.fillStyle = '#ffffff'; ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center';
               ctx.fillText('+', rx, mcy - 11.5); ctx.fillText('−', rx, mcy + 14);
-              // Glowing glass lightbulb on top wire
               const bx = mcx + 6, by = ry;
               const glow = ctx.createRadialGradient(bx, by - 4, 2, bx, by - 4, 30);
               glow.addColorStop(0, 'rgba(251, 191, 36, 0.72)');
@@ -2630,14 +2667,12 @@
               ctx.fillStyle = '#fef3c7'; ctx.strokeStyle = '#d97706'; ctx.lineWidth = 1.6;
               ctx.beginPath(); ctx.arc(bx, by - 6, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
               ctx.fillStyle = '#64748b'; ctx.fillRect(bx - 5, by + 6, 10, 6);
-              // Closed switch on bottom wire
               ctx.fillStyle = '#059669';
               ctx.beginPath(); ctx.arc(mcx - 16, ry + rh, 3.5, 0, Math.PI * 2); ctx.fill();
               ctx.beginPath(); ctx.arc(mcx + 16, ry + rh, 3.5, 0, Math.PI * 2); ctx.fill();
               ctx.strokeStyle = '#059669'; ctx.lineWidth = 2.6;
               ctx.beginPath(); ctx.moveTo(mcx - 16, ry + rh); ctx.lineTo(mcx + 16, ry + rh); ctx.stroke();
             } else if (idx === 1) {
-              // Authentic ExplainBoards Forces & Vectors: shaded block + labeled arrow vectors (W, N, F, Fολ)
               const drawVec = (vx0, vy0, vx1, vy1, col, lbl, ldx = 8, ldy = 0) => {
                 ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2.8; ctx.lineCap = 'round';
                 ctx.beginPath(); ctx.moveTo(vx0, vy0); ctx.lineTo(vx1, vy1); ctx.stroke();
@@ -2650,34 +2685,27 @@
                 ctx.font = '800 10.5px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
                 ctx.fillText(lbl, vx1 + ldx, vy1 + ldy);
               };
-              // Floor line
               ctx.strokeStyle = '#1b2a4a'; ctx.lineWidth = 2;
               ctx.beginPath(); ctx.moveTo(c.x + 36, mcy + 26); ctx.lineTo(c.x + 290, mcy + 26); ctx.stroke();
-              // Shaded block
               const bg = ctx.createLinearGradient(mcx - 24, mcy - 12, mcx + 24, mcy + 26);
               bg.addColorStop(0, '#64748b'); bg.addColorStop(1, '#1e293b');
               ctx.fillStyle = bg; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.6;
               ctx.beginPath(); ctx.roundRect(mcx - 24, mcy - 12, 48, 38, 4); ctx.fill(); ctx.stroke();
-              // W (red down), N (emerald up), F (blue right), T (amber left)
               drawVec(mcx, mcy + 7, mcx, mcy + 58, '#dc2626', 'W', 13, -4);
               drawVec(mcx, mcy + 7, mcx, mcy - 50, '#059669', 'N', 13, 4);
               drawVec(mcx + 8, mcy + 7, mcx + 88, mcy + 7, '#2563eb', 'F = 18 N', -10, -13);
               drawVec(mcx - 8, mcy + 7, mcx - 64, mcy + 7, '#d97706', 'T', 0, -12);
             } else if (idx === 2) {
-              // Authentic ExplainBoards Bohr Atom (⁶C): clustered protons/neutrons + K,L shells + glowing e⁻ + badge
               ctx.strokeStyle = 'rgba(100,116,139,0.55)'; ctx.lineWidth = 1.3;
               ctx.beginPath(); ctx.arc(mcx, mcy, 30, 0, Math.PI * 2); ctx.stroke();
               ctx.beginPath(); ctx.arc(mcx, mcy, 52, 0, Math.PI * 2); ctx.stroke();
-              // Shell labels K, L
               ctx.fillStyle = '#64748b'; ctx.font = '700 8.5px system-ui'; ctx.textAlign = 'center';
               ctx.fillText('K', mcx, mcy - 34); ctx.fillText('L', mcx, mcy - 56);
-              // Clustered nucleus (protons red, neutrons slate)
               const nuc = [[-4,-3,'#dc2626'],[4,-4,'#64748b'],[-5,4,'#64748b'],[5,3,'#dc2626'],[0,-6,'#dc2626'],[0,5,'#dc2626'],[0,0,'#475569']];
               nuc.forEach(([nx, ny, col]) => {
                 ctx.fillStyle = col; ctx.beginPath(); ctx.arc(mcx + nx, mcy + ny, 4.4, 0, Math.PI * 2); ctx.fill();
                 ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.arc(mcx + nx - 1.3, mcy + ny - 1.3, 1.4, 0, Math.PI * 2); ctx.fill();
               });
-              // Orbiting electrons (2 in K, 4 in L)
               const ang = t * 1.9;
               for (let k = 0; k < 2; k++) {
                 const ea = ang + k * Math.PI;
@@ -2689,20 +2717,17 @@
                 const ex = mcx + Math.cos(ea) * 52, ey = mcy + Math.sin(ea) * 52;
                 ctx.fillStyle = '#2563eb'; ctx.beginPath(); ctx.arc(ex, ey, 4.2, 0, Math.PI * 2); ctx.fill();
               }
-              // Element pill badge
               ctx.fillStyle = '#eef4fa'; ctx.strokeStyle = '#bfdbfe'; ctx.lineWidth = 1;
               ctx.beginPath(); ctx.roundRect(c.x + 236, c.y + 66, 66, 22, 6); ctx.fill(); ctx.stroke();
               ctx.fillStyle = '#1b2a4a'; ctx.font = '800 10px system-ui'; ctx.textAlign = 'center';
               ctx.fillText('⁶C (2,4)', c.x + 269, c.y + 77.5);
             } else {
-              // Authentic ExplainBoards Mechanics: ceiling + pivot + pendulum m₁ + red arc + m₂ block + 9-coil spring + wall!
               const floorY = mcy + 46;
               ctx.strokeStyle = '#1b2a4a'; ctx.lineWidth = 2.2;
               ctx.beginPath(); ctx.moveTo(c.x + 28, floorY); ctx.lineTo(c.x + 294, floorY); ctx.stroke();
               ctx.beginPath(); ctx.moveTo(c.x + 294, floorY - 30); ctx.lineTo(c.x + 294, floorY); ctx.stroke();
               const px = c.x + 92, py = c.y + 76, pL = floorY - py - 12;
               ctx.beginPath(); ctx.moveTo(px - 28, py); ctx.lineTo(px + 28, py); ctx.stroke();
-              // Dashed red pendulum arc
               ctx.save();
               ctx.strokeStyle = 'rgba(220,38,38,0.45)'; ctx.lineWidth = 1.4; ctx.setLineDash([3, 3]);
               ctx.beginPath(); ctx.arc(px, py, pL, Math.PI * 0.5, Math.PI * 0.72); ctx.stroke();
@@ -2714,7 +2739,6 @@
               ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(bx, by); ctx.stroke();
               ctx.fillStyle = '#234978'; ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
               ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(bx, by, 10, 0, Math.PI * 2); ctx.fill();
-              // m₁ & m₂ badges
               ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.roundRect(bx - 11, by - 25, 22, 13, 4); ctx.fill();
               ctx.fillStyle = '#ffffff'; ctx.font = 'bold 8.5px system-ui'; ctx.textAlign = 'center';
               ctx.fillText('m₁', bx, by - 18.2);
@@ -2725,67 +2749,87 @@
               ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 0.9;
               ctx.beginPath(); ctx.roundRect(c.x + 130, floorY - 38, 22, 13, 4); ctx.fill(); ctx.stroke();
               ctx.fillStyle = '#1b2a4a'; ctx.fillText('m₂', c.x + 141, floorY - 31.2);
-              // Real 9-coil helical spring on right wall
               drawHelicalSpringSegment(c.x + 294, floorY - 12, c.x + 218, floorY - 12, 8, 9, '#1b2a4a', 1.8);
             }
             ctx.restore();
             ctx.restore();
           });
-          const s2Tabs = ['circuits', 'forces', 'atom', 'gravity'];
-          drawSimHostPanel(1, s2Tabs[Math.min(3, Math.floor(u * 4))], { running: true });
+          drawSimHostPanel(1, s2Tabs[step].tab, { running: true });
         } else if (sceneIdx === 2) {
-          // Scene 3: Simple Harmonic Oscillation setup — Shapes sub-bar -> spring + weight
+          // Scene 3: Click Shapes (△□○) -> Click Spring in sub-bar -> Drag onto page -> Click Weight -> Place under spring!
           drawTitleBanner('1. Απλή Αρμονική Ταλάντωση', 'Ελατήριο & μαγνητικό βαρίδι από το υπομενού Σχημάτων', 1);
-          activeTool = 'shape';
-          shapesSubOpen = u >= 0.14 && u <= 0.85;
-          const spPop = easeOutBack(prog(u, 0.34, 0.54));
-          const wtPop = easeOutBack(prog(u, 0.62, 0.82));
+          activeTool = u >= 0.14 ? 'shape' : 'pen';
+          shapesSubOpen = u >= 0.14 && u <= 0.90;
+          const spPop = easeOutBack(prog(u, 0.36, 0.56));
+          const wtPop = easeOutBack(prog(u, 0.72, 0.88));
           if (spPop > 0.01) {
             drawVerticalSpring(430, 230, 175 * clamp01(spPop), 9, 17);
           }
           if (wtPop > 0.01) {
             drawWeightBlock(430, 230 + 175, 56 * clamp01(wtPop), 44 * clamp01(wtPop), '0.6 kg');
           }
-          const p = u < 0.35
-            ? arcPoint(540, 420, 271, 59, prog(u, 0.02, 0.30), 36)
-            : arcPoint(271, 59, 430, 390, prog(u, 0.35, 0.78), 32);
-          cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: (u > 0.25 && u < 0.34) || (u > 0.72 && u < 0.80) };
+          // Step-by-step cursor: toolbar Shapes (271,59) -> sub-bar Spring (468,108) -> drag to (430,320) -> sub-bar Weight (512,108) -> place at (430,425)
+          if (u < 0.16) {
+            const p = arcPoint(540, 380, 271, 59, prog(u, 0.0, 0.14), 32);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.12 };
+            if (u >= 0.13) ripple = { x: 271, y: 59, p: prog(u, 0.13, 0.22) };
+          } else if (u < 0.36) {
+            const p = arcPoint(271, 59, 468, 108, prog(u, 0.16, 0.32), 18);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.30 };
+            if (u >= 0.31) ripple = { x: 468, y: 108, p: prog(u, 0.31, 0.40) };
+          } else if (u < 0.56) {
+            const p = arcPoint(468, 108, 430, 395, prog(u, 0.36, 0.54), 16);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.38 && u <= 0.53 };
+          } else if (u < 0.72) {
+            const p = arcPoint(430, 395, 512, 108, prog(u, 0.56, 0.68), 24);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.66 };
+            if (u >= 0.67) ripple = { x: 512, y: 108, p: prog(u, 0.67, 0.76) };
+          } else {
+            const p = arcPoint(512, 108, 430, 425, prog(u, 0.72, 0.86), 20);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.74 && u <= 0.85 };
+            if (u >= 0.84 && u <= 0.96) ripple = { x: 430, y: 405, p: prog(u, 0.84, 0.96) };
+          }
         } else if (sceneIdx === 3) {
-          // Scene 4: Sim -> Springs -> Start -> Equilibrium -> Drag down -> Oscillate
+          // Scene 4: Click Springs tab -> Click Start -> Equilibrium -> Drag weight down -> Release to oscillate
           drawTitleBanner('1. Απλή Αρμονική Ταλάντωση', 'Θέση ισορροπίας (Θ.Ι.) & αρχικό πλάτος Α', 1);
           simOpen = true;
           const eqLen = 225;
           let curLen = 175;
-          if (u < 0.32) {
-            curLen = lerp(175, eqLen, easeInOut(prog(u, 0.12, 0.32)));
-          } else if (u < 0.62) {
-            curLen = lerp(eqLen, eqLen + 78, easeInOut(prog(u, 0.34, 0.60)));
+          if (u < 0.36) {
+            curLen = lerp(175, eqLen, easeInOut(prog(u, 0.16, 0.36)));
+          } else if (u < 0.66) {
+            curLen = lerp(eqLen, eqLen + 78, easeInOut(prog(u, 0.40, 0.64)));
           } else {
-            const dtOsc = (t - (sc.sceneStart + (sc.sceneEnd - sc.sceneStart) * 0.62));
+            const dtOsc = (t - (sc.sceneStart + (sc.sceneEnd - sc.sceneStart) * 0.66));
             curLen = eqLen + 78 * Math.cos(dtOsc * 4.2);
           }
-          // Equilibrium dashed line
           ctx.save();
           ctx.strokeStyle = 'rgba(5, 150, 105, 0.65)'; ctx.lineWidth = 1.6; ctx.setLineDash([5, 5]);
           ctx.beginPath(); ctx.moveTo(310, 230 + eqLen + 22); ctx.lineTo(560, 230 + eqLen + 22); ctx.stroke();
           ctx.fillStyle = '#047857'; ctx.font = '800 11.5px system-ui, sans-serif'; ctx.textAlign = 'left';
           ctx.fillText('Θ.Ι. (y = 0)', 568, 230 + eqLen + 26);
           ctx.restore();
-          drawVerticalSpring(430, 230, curLen, 10, 17);
+          drawVerticalSpring(430, 230, curLen, 9, 17);
           drawWeightBlock(430, 230 + curLen, 56, 44, '0.6 kg');
-          drawSimHostPanel(1, 'springs', { running: u >= 0.14, k: 30, m: 0.6, graphsOn: false, kPct: 0.45, uPct: 0.55 });
-          if (u < 0.64) {
-            const p = u < 0.25
-              ? arcPoint(650, 320, SIMP.x + 120, SIMP.y + 128, prog(u, 0.0, 0.20), 30)
-              : arcPoint(SIMP.x + 120, SIMP.y + 128, 430, 230 + curLen + 22, prog(u, 0.28, 0.58), 24);
-            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u > 0.36 && u < 0.60 };
+          drawSimHostPanel(1, 'springs', { running: u >= 0.16, k: 30, m: 0.6, graphsOn: false, kPct: 0.45, uPct: 0.55 });
+          const startBtn = { x: SIMP.x + 120, y: SIMP.y + 193 };
+          if (u < 0.18) {
+            const p = arcPoint(650, 320, startBtn.x, startBtn.y, prog(u, 0.0, 0.15), 24);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.14 };
+            if (u >= 0.15) ripple = { x: startBtn.x, y: startBtn.y, p: prog(u, 0.15, 0.25) };
+          } else if (u < 0.68) {
+            const p = u < 0.40
+              ? arcPoint(startBtn.x, startBtn.y, 430, 230 + eqLen + 22, prog(u, 0.20, 0.38), 24)
+              : { x: 430, y: 230 + curLen + 22 };
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.40 && u <= 0.64 };
           }
         } else if (sceneIdx === 4) {
-          // Scene 5: Live k/m adjustment + real-time y-t and K,U-t graphs
+          // Scene 5: Cursor drags k slider -> drags m slider -> clicks y-t & K,U-t checkboxes -> ONLY THEN do graphs appear!
           drawTitleBanner('1. Απλή Αρμονική Ταλάντωση', 'Ρύθμιση k, m & ζωντανά διαγράμματα y–t, K, U', 1);
           simOpen = true;
-          const kVal = lerp(30, 50, easeInOut(prog(u, 0.12, 0.45)));
-          const mVal = lerp(0.6, 1.0, easeInOut(prog(u, 0.45, 0.72)));
+          const kVal = lerp(30, 50, easeInOut(prog(u, 0.08, 0.32)));
+          const mVal = lerp(0.6, 1.0, easeInOut(prog(u, 0.36, 0.56)));
+          const graphsOn = u >= 0.66;
           const omega = Math.sqrt(kVal / mVal) * 0.62;
           const eqLen = 225;
           const phase = t * omega;
@@ -2797,50 +2841,100 @@
           ctx.strokeStyle = 'rgba(5, 150, 105, 0.55)'; ctx.lineWidth = 1.4; ctx.setLineDash([5, 5]);
           ctx.beginPath(); ctx.moveTo(230, 230 + eqLen + 22); ctx.lineTo(410, 230 + eqLen + 22); ctx.stroke();
           ctx.restore();
-          drawVerticalSpring(315, 230, curLen, 10, 17);
+          drawVerticalSpring(315, 230, curLen, 9, 17);
           drawWeightBlock(315, 230 + curLen, 58, 44, mVal.toFixed(1) + ' kg');
-          const gProg = prog(u, 0.18, 0.96);
-          drawLiveGraphBox(440, 224, 466, 196, 'Διάγραμμα Απομάκρυνσης y - t', 'y (m)', [
-            { dashedY: 0.5, color: '#94a3b8' },
-            { color: '#2563eb', fn: (xU) => 0.5 + 0.38 * Math.cos(xU * Math.PI * 5.2) },
-          ], gProg);
-          drawLiveGraphBox(440, 442, 466, 196, 'Ενέργειες Ταλάντωσης K, U - t', 'E (J)', [
-            { color: '#2563eb', fn: (xU) => 0.12 + 0.72 * Math.pow(Math.sin(xU * Math.PI * 5.2), 2) },
-            { color: '#059669', fn: (xU) => 0.12 + 0.72 * Math.pow(Math.cos(xU * Math.PI * 5.2), 2) },
-          ], gProg);
-          drawSimHostPanel(1, 'springs', { running: true, k: kVal, m: mVal, graphsOn: u >= 0.16, kPct, uPct });
+          if (graphsOn) {
+            const gA = easeOutBack(prog(u, 0.66, 0.76));
+            const gProg = prog(u, 0.68, 0.98);
+            ctx.save(); ctx.globalAlpha = clamp01(gA);
+            drawLiveGraphBox(440, 224, 466, 196, 'Διάγραμμα Απομάκρυνσης y - t', 'y (m)', [
+              { dashedY: 0.5, color: '#94a3b8' },
+              { color: '#2563eb', fn: (xU) => 0.5 + 0.38 * Math.cos(xU * Math.PI * 5.2) },
+            ], gProg);
+            drawLiveGraphBox(440, 442, 466, 196, 'Ενέργειες Ταλάντωσης K, U - t', 'E (J)', [
+              { color: '#2563eb', fn: (xU) => 0.12 + 0.72 * Math.pow(Math.sin(xU * Math.PI * 5.2), 2) },
+              { color: '#059669', fn: (xU) => 0.12 + 0.72 * Math.pow(Math.cos(xU * Math.PI * 5.2), 2) },
+            ], gProg);
+            ctx.restore();
+          }
+          drawSimHostPanel(1, 'springs', { running: true, k: kVal, m: mVal, graphsOn, kPct, uPct });
+          // Cursor drags k slider -> m slider -> clicks graphs checkbox
+          const kX = SIMP.x + 16 + (SIMP.w - 32) * ((kVal - 10) / 70);
+          const mX = SIMP.x + 16 + (SIMP.w - 32) * ((mVal - 0.2) / 1.8);
+          if (u < 0.34) {
+            cursor = { x: kX, y: SIMP.y + 237, mode: 'pointer', clicking: u >= 0.08 && u <= 0.32 };
+          } else if (u < 0.58) {
+            cursor = { x: mX, y: SIMP.y + 271, mode: 'pointer', clicking: u >= 0.36 && u <= 0.56 };
+          } else if (u < 0.78) {
+            const p = arcPoint(mX, SIMP.y + 271, SIMP.x + 28, SIMP.y + 352, prog(u, 0.58, 0.65), 14);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.64 && u <= 0.70 };
+            if (u >= 0.65 && u <= 0.76) ripple = { x: SIMP.x + 28, y: SIMP.y + 352, p: prog(u, 0.65, 0.76) };
+          }
         } else if (sceneIdx === 5) {
-          // Scene 6: Thermal Equilibrium — 2 beakers (Hot 80C + Cold 20C)
-          drawTitleBanner('2. Θερμική Ισορροπία', 'Δύο δοχεία νερού σε διαφορετικές θερμοκρασίες', 1);
-          activeTool = 'shape';
-          shapesSubOpen = u >= 0.10 && u <= 0.55;
-          const b1 = easeOutBack(prog(u, 0.25, 0.52));
-          const b2 = easeOutBack(prog(u, 0.52, 0.80));
-          if (b1 > 0.01) drawBeaker(390, 560, 148 * clamp01(b1), 175 * clamp01(b1), 80.0, 'Ζεστό νερό (0.5 kg)', 1);
-          if (b2 > 0.01) drawBeaker(690, 560, 148 * clamp01(b2), 175 * clamp01(b2), 20.0, 'Κρύο νερό (0.5 kg)', 0);
+          // Scene 6: Heat tab -> Cursor clicks Beaker in Heat Apparatus Ribbon -> places Beaker 1 -> clicks Beaker again -> places Beaker 2!
+          drawTitleBanner('2. Θερμική Ισορροπία', 'Δύο δοχεία νερού από τη μπάρα της Θερμότητας', 1);
+          simOpen = true;
+          const b1 = easeOutBack(prog(u, 0.30, 0.50));
+          const b2 = easeOutBack(prog(u, 0.66, 0.86));
+          if (b1 > 0.01) drawBeaker(380, 560, 148 * clamp01(b1), 175 * clamp01(b1), 80.0, 'Ζεστό νερό (0.5 kg)', 1);
+          if (b2 > 0.01) drawBeaker(640, 560, 148 * clamp01(b2), 175 * clamp01(b2), 20.0, 'Κρύο νερό (0.5 kg)', 0);
+          drawSimHostPanel(1, 'heat', { running: false, t1: 80, t2: 20 });
+          const beakerBtn = { x: SIMP.x + 195, y: SIMP.y + 264 };
+          if (u < 0.30) {
+            const p = arcPoint(620, 380, beakerBtn.x, beakerBtn.y, prog(u, 0.05, 0.26), 24);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.25 };
+            if (u >= 0.26) ripple = { x: beakerBtn.x, y: beakerBtn.y, p: prog(u, 0.26, 0.36) };
+          } else if (u < 0.52) {
+            const p = arcPoint(beakerBtn.x, beakerBtn.y, 380, 480, prog(u, 0.30, 0.48), 26);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.44 && u <= 0.50 };
+          } else if (u < 0.66) {
+            const p = arcPoint(380, 480, beakerBtn.x, beakerBtn.y, prog(u, 0.52, 0.63), 24);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.62 };
+            if (u >= 0.63) ripple = { x: beakerBtn.x, y: beakerBtn.y, p: prog(u, 0.63, 0.72) };
+          } else {
+            const p = arcPoint(beakerBtn.x, beakerBtn.y, 640, 480, prog(u, 0.66, 0.84), 22);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.80 && u <= 0.86 };
+          }
         } else if (sceneIdx === 6) {
-          // Scene 7: Sim -> Heat tab -> Set 80C and 20C
+          // Scene 7: Cursor clicks ✎ on Beaker 1 -> sets 80 °C -> clicks ✎ on Beaker 2 -> sets 20 °C!
           drawTitleBanner('2. Θερμική Ισορροπία', 'Ρύθμιση μάζας, υλικού & αρχικής θερμοκρασίας', 1);
           simOpen = true;
-          const t1 = lerp(55, 80, easeInOut(prog(u, 0.15, 0.52)));
-          const t2 = lerp(35, 20, easeInOut(prog(u, 0.52, 0.85)));
+          const t1 = lerp(50, 80, easeInOut(prog(u, 0.16, 0.48)));
+          const t2 = lerp(40, 20, easeInOut(prog(u, 0.56, 0.86)));
           drawBeaker(365, 560, 148, 175, t1, 'Δοχείο 1 · Νερό', 1);
           drawBeaker(645, 560, 148, 175, t2, 'Δοχείο 2 · Νερό', 0);
-          drawSimHostPanel(1, 'heat', { running: false, t1, t2, contactOn: false, graphOn: false });
+          // Authentic ✎ action buttons next to beakers
+          [[448, 412, u < 0.50], [728, 412, u >= 0.50]].forEach(([ex, ey, act]) => {
+            ctx.fillStyle = act ? '#234978' : '#ffffff'; ctx.strokeStyle = act ? '#234978' : '#cbd5e1'; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.arc(ex, ey, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = act ? '#ffffff' : '#475569'; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('✎', ex, ey);
+          });
+          drawSimHostPanel(1, 'heat', { running: false, t1, t2 });
+          if (u < 0.50) {
+            const p = arcPoint(540, 440, 448, 412, prog(u, 0.02, 0.16), 18);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.14 && u <= 0.22 };
+            if (u >= 0.14 && u <= 0.26) ripple = { x: 448, y: 412, p: prog(u, 0.14, 0.26) };
+          } else {
+            const p = arcPoint(448, 412, 728, 412, prog(u, 0.50, 0.60), 22);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.58 && u <= 0.66 };
+            if (u >= 0.58 && u <= 0.70) ripple = { x: 728, y: 412, p: prog(u, 0.58, 0.70) };
+          }
         } else if (sceneIdx === 7) {
-          // Scene 8: Bring into thermal contact -> Start -> Heat flow Q + live thermometer
+          // Scene 8: Cursor drags beakers into thermal contact -> clicks 🌡 Θερμ. in ribbon -> thermometer appears -> clicks ▶ Εκκίνηση!
           drawTitleBanner('2. Θερμική Ισορροπία', 'Θερμική επαφή · ροή θερμότητας Q & θερμόμετρο', 1);
           simOpen = true;
-          const approach = easeInOut(prog(u, 0.05, 0.28));
+          const approach = easeInOut(prog(u, 0.06, 0.28));
           const x1 = lerp(365, 428, approach);
           const x2 = lerp(645, 582, approach);
-          const coolU = easeInOut(prog(u, 0.30, 0.96));
+          const thermA = easeOutBack(prog(u, 0.42, 0.52));
+          const runningHeat = u >= 0.60;
+          const coolU = runningHeat ? easeInOut(prog(u, 0.60, 0.98)) : 0;
           const t1 = 50 + 30 * Math.exp(-coolU * 2.4);
           const t2 = 50 - 30 * Math.exp(-coolU * 2.4);
           drawBeaker(x1, 560, 148, 175, t1, 'Δοχείο 1', 1 - coolU);
           drawBeaker(x2, 560, 148, 175, t2, 'Δοχείο 2', 0);
-          // Heat flow arrow Q from hot to cold
-          if (u > 0.28 && (t1 - t2) > 4) {
+          if (runningHeat && (t1 - t2) > 4) {
             ctx.save();
             ctx.strokeStyle = '#ea580c'; ctx.fillStyle = '#ea580c'; ctx.lineWidth = 3.5;
             ctx.beginPath(); ctx.moveTo(465, 470); ctx.lineTo(542, 470); ctx.stroke();
@@ -2849,83 +2943,140 @@
             ctx.fillText('Ροή Q', 506, 456);
             ctx.restore();
           }
-          drawThermometer(742, 370, 185, t2);
-          drawSimHostPanel(1, 'heat', { running: u >= 0.28, t1, t2, contactOn: true, graphOn: false });
+          if (thermA > 0.01) {
+            ctx.save(); ctx.globalAlpha = clamp01(thermA);
+            drawThermometer(742, 370, 185, t2);
+            ctx.restore();
+          }
+          drawSimHostPanel(1, 'heat', { running: runningHeat, t1, t2 });
+          const thermBtn = { x: SIMP.x + 114, y: SIMP.y + 284 };
+          const heatPlayBtn = { x: SIMP.x + 68, y: SIMP.y + 164 };
+          if (u < 0.28) {
+            cursor = { x: x2, y: 470, mode: 'pointer', clicking: u >= 0.06 && u <= 0.26 };
+          } else if (u < 0.44) {
+            const p = arcPoint(582, 470, thermBtn.x, thermBtn.y, prog(u, 0.28, 0.41), 24);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.40 };
+            if (u >= 0.41) ripple = { x: thermBtn.x, y: thermBtn.y, p: prog(u, 0.41, 0.50) };
+          } else if (u < 0.64) {
+            const p = arcPoint(thermBtn.x, thermBtn.y, heatPlayBtn.x, heatPlayBtn.y, prog(u, 0.44, 0.59), 18);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.58 };
+            if (u >= 0.59) ripple = { x: heatPlayBtn.x, y: heatPlayBtn.y, p: prog(u, 0.59, 0.68) };
+          }
         } else if (sceneIdx === 8) {
-          // Scene 9: Live Temperature-Time Graph converging to T_eq = 50 °C
+          // Scene 9: Cursor clicks 📈 button on beaker -> ONLY THEN does T-t graph appear!
           drawTitleBanner('2. Θερμική Ισορροπία', 'Καμπύλες θερμοκρασίας–χρόνου (T₁, T₂ → Tισ = 50 °C)', 1);
           simOpen = true;
-          const conv = easeInOut(prog(u, 0.05, 0.92));
-          const t1 = 50 + 12 * Math.exp(-conv * 3.5);
-          const t2 = 50 - 12 * Math.exp(-conv * 3.5);
+          const graphShow = u >= 0.16;
+          const conv = graphShow ? easeInOut(prog(u, 0.16, 0.94)) : 0;
+          const t1 = 50 + 18 * Math.exp(-conv * 3.5);
+          const t2 = 50 - 18 * Math.exp(-conv * 3.5);
           drawBeaker(285, 580, 128, 150, t1, 'Δοχείο 1', 0);
           drawBeaker(420, 580, 128, 150, t2, 'Δοχείο 2', 0);
-          drawLiveGraphBox(510, 232, 404, 240, 'Διάγραμμα Θερμοκρασίας T - t', 'T (°C)', [
-            { dashedY: 0.50, color: '#047857', label: 'Tισ = 50 °C' },
-            { color: '#dc2626', fn: (xU) => 0.50 + 0.34 * Math.exp(-xU * 3.8) },
-            { color: '#2563eb', fn: (xU) => 0.50 - 0.34 * Math.exp(-xU * 3.8) },
-          ], conv);
-          drawSimHostPanel(1, 'heat', { running: true, t1, t2, contactOn: true, graphOn: true });
+          // Authentic 📈 action button next to Beaker 2
+          ctx.fillStyle = graphShow ? '#234978' : '#ffffff'; ctx.strokeStyle = '#234978'; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.arc(492, 466, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = graphShow ? '#ffffff' : '#234978'; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('📈', 492, 466);
+          if (graphShow) {
+            const ga = easeOutBack(prog(u, 0.16, 0.26));
+            ctx.save(); ctx.globalAlpha = clamp01(ga);
+            drawLiveGraphBox(510, 232, 404, 240, 'Διάγραμμα Θερμοκρασίας T - t', 'T (°C)', [
+              { dashedY: 0.50, color: '#047857', label: 'Tισ = 50 °C' },
+              { color: '#dc2626', fn: (xU) => 0.50 + 0.34 * Math.exp(-xU * 3.8) },
+              { color: '#2563eb', fn: (xU) => 0.50 - 0.34 * Math.exp(-xU * 3.8) },
+            ], conv);
+            ctx.restore();
+          }
+          drawSimHostPanel(1, 'heat', { running: true, t1, t2 });
+          if (u < 0.24) {
+            const p = arcPoint(640, 420, 492, 466, prog(u, 0.0, 0.15), 22);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.14 && u <= 0.19 };
+            if (u >= 0.15 && u <= 0.24) ripple = { x: 492, y: 466, p: prog(u, 0.15, 0.24) };
+          }
         } else if (sceneIdx === 9) {
-          // Scene 10: Mechanics (Pendulum m1 + m2 + Spring bumper, m1 = m2) + close Sim panel
+          // Scene 10: Click Φόρτωση από Λάσο -> Click Έναρξη -> Pendulum strikes m2 -> Spring compresses -> Click × to freeze!
           drawTitleBanner('Μηχανική · Εκκρεμές, Κρούση & Ελατήριο', 'Ίσες μάζες (m₁ = m₂) & πάγωμα προσομοίωσης στη σελίδα', 1);
-          const closeAlpha = 1 - prog(u, 0.78, 0.92);
+          const closeAlpha = 1 - prog(u, 0.84, 0.94);
           simOpen = closeAlpha > 0.02;
-          // Floor + ceiling + right spring anchor wall
           ctx.strokeStyle = '#1b2a4a'; ctx.lineWidth = 2.6;
           ctx.beginPath(); ctx.moveTo(220, 580); ctx.lineTo(860, 580); ctx.stroke();
           ctx.beginPath(); ctx.moveTo(860, 526); ctx.lineTo(860, 580); ctx.stroke();
           ctx.beginPath(); ctx.moveTo(310, 270); ctx.lineTo(470, 270); ctx.stroke();
-          // Animate pendulum -> impact at u=0.35 -> m2 slides -> spring compresses
+          // Dashed lasso selection box before clicking Φόρτωση από Λάσο
+          if (u < 0.16) {
+            ctx.save();
+            ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.6; ctx.setLineDash([6, 5]);
+            ctx.strokeRect(212, 260, 660, 330);
+            ctx.restore();
+          }
           const px = 390, py = 270, L = 286;
           let m1Angle = -0.62;
           let m2X = 436;
           let spComp = 0;
-          if (u < 0.35) {
-            const k = easeInOut(prog(u, 0.05, 0.35));
+          const simStarted = u >= 0.28;
+          if (simStarted && u < 0.50) {
+            const k = easeInOut(prog(u, 0.28, 0.50));
             m1Angle = lerp(-0.62, 0, k);
-          } else if (u < 0.70) {
-            m1Angle = 0; // dead stop!
-            const k = easeInOut(prog(u, 0.35, 0.65));
+          } else if (u >= 0.50 && u < 0.72) {
+            m1Angle = 0;
+            const k = easeInOut(prog(u, 0.50, 0.72));
             m2X = lerp(436, 710, k);
             spComp = Math.max(0, (m2X - 650) * 0.7);
-          } else {
+          } else if (u >= 0.72) {
             m1Angle = 0;
-            const k = easeInOut(prog(u, 0.70, 0.95));
+            const k = easeInOut(prog(u, 0.72, 0.84));
             m2X = lerp(710, 620, k);
             spComp = Math.max(0, (m2X - 650) * 0.7);
           }
-          // Authentic dashed red pendulum trail + green apex ghost circle
-          ctx.save();
-          ctx.strokeStyle = 'rgba(220, 38, 38, 0.50)'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
-          ctx.beginPath(); ctx.arc(px, py, L, Math.PI * 0.5, Math.PI * 0.5 + 0.62); ctx.stroke();
-          ctx.strokeStyle = 'rgba(5, 150, 105, 0.42)'; ctx.lineWidth = 1.4; ctx.setLineDash([4, 3]);
-          ctx.beginPath(); ctx.arc(px + Math.sin(-0.62) * L, py + Math.cos(-0.62) * L, 20, 0, Math.PI * 2); ctx.stroke();
-          ctx.restore();
+          if (simStarted) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(220, 38, 38, 0.50)'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+            ctx.beginPath(); ctx.arc(px, py, L, Math.PI * 0.5, Math.PI * 0.5 + 0.62); ctx.stroke();
+            ctx.strokeStyle = 'rgba(5, 150, 105, 0.42)'; ctx.lineWidth = 1.4; ctx.setLineDash([4, 3]);
+            ctx.beginPath(); ctx.arc(px + Math.sin(-0.62) * L, py + Math.cos(-0.62) * L, 20, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+          }
           const bx = px + Math.sin(m1Angle) * L;
           const by = py + Math.cos(m1Angle) * L;
           ctx.strokeStyle = '#1b2a4a'; ctx.lineWidth = 2.4;
           ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(bx, by); ctx.stroke();
           ctx.fillStyle = '#234978'; ctx.beginPath(); ctx.arc(px, py, 5.5, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(bx, by, 20, 0, Math.PI * 2); ctx.fill();
-          // Authentic m₁ badge
-          ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.roundRect(bx - 16, by - 46, 32, 20, 6); ctx.fill();
-          ctx.fillStyle = '#ffffff'; ctx.font = '800 11.5px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillText('m₁', bx, by - 36);
-          // Authentic shaded m₂ box + badge
+          if (u >= 0.16) {
+            ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.roundRect(bx - 16, by - 46, 32, 20, 6); ctx.fill();
+            ctx.fillStyle = '#ffffff'; ctx.font = '800 11.5px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('m₁', bx, by - 36);
+          }
           const m2g = ctx.createLinearGradient(m2X - 24, 536, m2X + 24, 580);
           m2g.addColorStop(0, '#64748b'); m2g.addColorStop(1, '#1e293b');
           ctx.fillStyle = m2g; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.8;
           ctx.beginPath(); ctx.roundRect(m2X - 24, 536, 48, 44, 5); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.2;
-          ctx.beginPath(); ctx.roundRect(m2X - 16, 510, 32, 20, 6); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#1b2a4a'; ctx.fillText('m₂', m2X, 520);
-          // Authentic 9-coil horizontal helical spring on right wall
+          if (u >= 0.16) {
+            ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.roundRect(m2X - 16, 510, 32, 20, 6); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#1b2a4a'; ctx.fillText('m₂', m2X, 520);
+          }
           const spLen = Math.max(48, 136 - spComp);
           drawHelicalSpringSegment(860, 558, 860 - spLen, 558, 9, 17, spComp > 4 ? '#c2410c' : '#1b2a4a', 2.6);
           ctx.strokeStyle = spComp > 4 ? '#c2410c' : '#1b2a4a'; ctx.lineWidth = 2.4;
           ctx.beginPath(); ctx.moveTo(860 - spLen, 546); ctx.lineTo(860 - spLen, 570); ctx.stroke();
-          drawSimHostPanel(closeAlpha, 'gravity', { running: u < 0.78 });
+          drawSimHostPanel(closeAlpha, 'gravity', { running: simStarted && u < 0.84 });
+          const lassoBtn = { x: SIMP.x + SIMP.w * 0.5, y: SIMP.y + 121 };
+          const playBtn = { x: SIMP.x + 120, y: SIMP.y + 155 };
+          const closeBtn = { x: SIMP.x + SIMP.w - 18, y: SIMP.y + 20 };
+          if (u < 0.18) {
+            const p = arcPoint(640, 420, lassoBtn.x, lassoBtn.y, prog(u, 0.02, 0.15), 24);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.14 };
+            if (u >= 0.15) ripple = { x: lassoBtn.x, y: lassoBtn.y, p: prog(u, 0.15, 0.23) };
+          } else if (u < 0.30) {
+            const p = arcPoint(lassoBtn.x, lassoBtn.y, playBtn.x, playBtn.y, prog(u, 0.18, 0.27), 10);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.26 };
+            if (u >= 0.27) ripple = { x: playBtn.x, y: playBtn.y, p: prog(u, 0.27, 0.35) };
+          } else if (u >= 0.76 && u < 0.90) {
+            const p = arcPoint(playBtn.x, playBtn.y, closeBtn.x, closeBtn.y, prog(u, 0.76, 0.83), 18);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.82 && u <= 0.86 };
+            if (u >= 0.83) ripple = { x: closeBtn.x, y: closeBtn.y, p: prog(u, 0.83, 0.91) };
+          }
         } else {
           // Scene 11: Final full-page summary zoom-out
           drawTitleBanner('Προσομοιώσεις Φυσικής', 'Ζωντανό Εργαστήριο έτοιμο για την τάξη & το σπίτι', 1);
@@ -2946,6 +3097,9 @@
         drawHeaderAndToolbar(activeTool, 'black', simOpen, shapesSubOpen);
         if (shapesSubOpen) {
           drawShapesSubBar(1, 'physics', shapesSelected);
+        }
+        if (ripple) {
+          drawClickRipple(ripple.x, ripple.y, ripple.p);
         }
         if (cursor) {
           drawStylusCursor(cursor.x, cursor.y, cursor.mode, cursor.clicking, t);

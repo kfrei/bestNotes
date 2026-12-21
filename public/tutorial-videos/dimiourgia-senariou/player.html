@@ -2122,6 +2122,17 @@
         ctx.restore();
       }
 
+      function drawClickRipple(x, y, p) {
+        if (p <= 0 || p >= 1) return;
+        ctx.save();
+        ctx.strokeStyle = `rgba(35, 73, 120, ${(1 - p) * 0.72})`;
+        ctx.lineWidth = 2.4 * (1 - p * 0.5);
+        ctx.beginPath();
+        ctx.arc(x, y, 6 + p * 22, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       function renderSceneAt(t) {
         const cam = getCameraAt(t);
         const sIdx = VO_CLIPS.findIndex((c) => t >= c.sceneStart && t < c.sceneEnd);
@@ -2137,21 +2148,21 @@
 
         let dockOpts = { flowMode: true };
         let cursor = null;
+        let ripple = null;
 
         drawFlowSheetBase('Διδακτικό Σενάριο — Πίεση (Β΄ Γυμνασίου)', sceneIdx >= 6 ? 10 : 6);
 
         if (sceneIdx === 0) {
-          // Scene 1: Highlight the 3 creation paths in the left dock
-          const hlCycle = u < 0.35 ? 'none' : u < 0.58 ? 'blocks' : u < 0.80 ? 'ai' : 'import';
+          // Scene 1: Cursor clicks each of the 3 creation paths in left dock -> each card appears on click!
+          const hlCycle = u < 0.25 ? 'none' : u < 0.52 ? 'blocks' : u < 0.76 ? 'ai' : 'import';
           dockOpts = { flowMode: true, highlight: hlCycle === 'ai' ? 'ai' : hlCycle === 'import' ? 'import' : undefined, highlightBlockIdx: hlCycle === 'blocks' ? 0 : -1 };
-          // 3 visual summary cards on canvas
           const cards = [
-            ['1. Χειροκίνητα με Εργαλεία', 'Πλήρης έλεγχος blocks, στηλών & Αλβέρτου', '#1b2a4a'],
-            ['2. Αυτόματα με AI & Στρατηγικές', 'Θέμα ή link βιβλίου → δομημένο σενάριο', '#7c3aed'],
-            ['3. Ζωντάνεμα Word / PDF', 'Έτοιμο αρχείο → διαδραστικές ασκήσεις', '#0284c7'],
+            ['1. Χειροκίνητα με Εργαλεία', 'Πλήρης έλεγχος blocks, στηλών & Αλβέρτου', '#1b2a4a', 0.28],
+            ['2. Αυτόματα με AI & Στρατηγικές', 'Θέμα ή link βιβλίου → δομημένο σενάριο', '#7c3aed', 0.54],
+            ['3. Ζωντάνεμα Word / PDF', 'Έτοιμο αρχείο → διαδραστικές ασκήσεις', '#0284c7', 0.78],
           ];
-          cards.forEach(([t0, d0, col], i) => {
-            const a = easeOutBack(prog(u, 0.25 + i * 0.20, 0.45 + i * 0.20));
+          cards.forEach(([t0, d0, col, showAt], i) => {
+            const a = easeOutBack(prog(u, showAt, showAt + 0.14));
             if (a <= 0.01) return;
             const cy = 220 + i * 165;
             ctx.save(); ctx.globalAlpha = clamp01(a);
@@ -2164,16 +2175,30 @@
             ctx.fillText(d0, PAPER.x + 92, cy + 82);
             ctx.restore();
           });
-          drawScenarioLeftDock(prog(u, 0.05, 0.20), dockOpts);
+          drawScenarioLeftDock(prog(u, 0.04, 0.18), dockOpts);
+          if (u < 0.48) {
+            const p = arcPoint(420, 380, 120, 372, prog(u, 0.14, 0.27), 24);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.26 && u <= 0.31 };
+            if (u >= 0.27 && u <= 0.36) ripple = { x: 120, y: 372, p: prog(u, 0.27, 0.36) };
+          } else if (u < 0.72) {
+            const p = arcPoint(120, 372, 120, 240, prog(u, 0.48, 0.53), 14);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.52 && u <= 0.57 };
+            if (u >= 0.53 && u <= 0.62) ripple = { x: 120, y: 240, p: prog(u, 0.53, 0.62) };
+          } else {
+            const p = arcPoint(120, 240, 120, 194, prog(u, 0.72, 0.77), 12);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.76 && u <= 0.81 };
+            if (u >= 0.77 && u <= 0.86) ripple = { x: 120, y: 194, p: prog(u, 0.77, 0.86) };
+          }
         } else if (sceneIdx === 1) {
-          // Scene 2: Flow Page vs A4 Pages + 2-column layout (1/2 | 1/2)
-          const layout = u < 0.45 ? '1/1' : '1/2 | 1/2';
+          // Scene 2: Cursor clicks Ενιαία Σελίδα -> clicks 1/2 | 1/2 pill -> ONLY THEN row splits into 2 columns!
+          const layout = u < 0.48 ? '1/1' : '1/2 | 1/2';
           drawFlowRowHeader(PAPER.x + 28, 198, PAPER.w - 56, 1, layout);
           if (layout === '1/1') {
             drawMcqCard(PAPER.x + 28, 226, PAPER.w - 56, 200, 1, 'Πώς ορίζεται η πίεση που ασκείται σε μια επιφάνεια;', ['Ως το πηλίκο της κάθετης δύναμης προς το εμβαδόν', 'Ως το γινόμενο δύναμης επί εμβαδόν', 'Ως η συνολική μάζα του σώματος'], 0);
           } else {
             const halfW = (PAPER.w - 72) / 2;
-            // Left: Theory / Image block
+            const splitA = easeOutBack(prog(u, 0.48, 0.62));
+            ctx.save(); ctx.globalAlpha = clamp01(splitA);
             ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1.2;
             ctx.beginPath(); ctx.roundRect(PAPER.x + 28, 226, halfW, 220, 12); ctx.fill(); ctx.stroke();
             ctx.fillStyle = '#e0eaf6'; ctx.beginPath(); ctx.roundRect(PAPER.x + 42, 238, 114, 18, 5); ctx.fill();
@@ -2182,25 +2207,44 @@
             ctx.fillStyle = '#1b2a4a'; ctx.font = '600 12.5px ExplainBoardsPen, system-ui, sans-serif'; ctx.textAlign = 'left';
             ctx.fillText('Όσο μικρότερο είναι το εμβαδόν επαφής,', PAPER.x + 42, 280);
             ctx.fillText('τόσο μεγαλύτερη η πίεση (P = F / A).', PAPER.x + 42, 304);
-            // Right: MCQ block side-by-side!
             drawMcqCard(PAPER.x + 44 + halfW, 226, halfW, 220, 1, 'Γιατί τα χιονοπέδιλα είναι φαρδιά;', ['Μειώνουν την πίεση στο χιόνι', 'Αυξάνουν το βάρος του σκιέρ', 'Μηδενίζουν τη βαρύτητα'], 0);
+            ctx.restore();
           }
           drawScenarioLeftDock(1, { flowMode: true });
+          const flowBtn = { x: 162, y: 314 };
+          const splitBtn = { x: PAPER.x + 148, y: 207 };
+          if (u < 0.28) {
+            const p = arcPoint(340, 340, flowBtn.x, flowBtn.y, prog(u, 0.04, 0.20), 22);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.19 && u <= 0.24 };
+            if (u >= 0.20) ripple = { x: flowBtn.x, y: flowBtn.y, p: prog(u, 0.20, 0.28) };
+          } else if (u < 0.62) {
+            const p = arcPoint(flowBtn.x, flowBtn.y, splitBtn.x, splitBtn.y, prog(u, 0.30, 0.46), 24);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.45 && u <= 0.50 };
+            if (u >= 0.46 && u <= 0.56) ripple = { x: splitBtn.x, y: splitBtn.y, p: prog(u, 0.46, 0.56) };
+          }
         } else if (sceneIdx === 2) {
-          // Scene 3: Manual insertion of multiple block types
-          const hlIdx = Math.min(8, Math.floor(u * 9));
+          // Scene 3: Click Επικεφαλίδα -> appears -> Click Πολλαπλής -> appears -> Click Υπόθεση (Puzzle) -> appears!
+          const hlIdx = u < 0.30 ? 0 : u < 0.62 ? 5 : 7;
           drawScenarioLeftDock(1, { flowMode: true, highlightBlockIdx: hlIdx });
           drawFlowRowHeader(PAPER.x + 28, 196, PAPER.w - 56, 1, '1/1');
-          // Section header card
-          ctx.fillStyle = '#f1f5f9'; ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1;
-          ctx.beginPath(); ctx.roundRect(PAPER.x + 28, 224, PAPER.w - 56, 48, 10); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#1b2a4a'; ctx.font = '800 14px system-ui, sans-serif'; ctx.textAlign = 'left';
-          ctx.fillText('🔖 Ενότητα 1: Διερεύνηση Πίεσης & Εμβαδού', PAPER.x + 44, 248);
-          if (u > 0.25) {
-            drawMcqCard(PAPER.x + 28, 286, PAPER.w - 56, 185, 1, 'Ποια είναι η μονάδα μέτρησης της πίεσης στο S.I.;', ['1 Pascal (1 N/m²)', '1 Newton (1 N)', '1 Joule (1 J)'], 0);
+          if (u >= 0.14) {
+            const a1 = easeOutBack(prog(u, 0.14, 0.24));
+            ctx.save(); ctx.globalAlpha = clamp01(a1);
+            ctx.fillStyle = '#f1f5f9'; ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.roundRect(PAPER.x + 28, 224, PAPER.w - 56, 48, 10); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#1b2a4a'; ctx.font = '800 14px system-ui, sans-serif'; ctx.textAlign = 'left';
+            ctx.fillText('🔖 Ενότητα 1: Διερεύνηση Πίεσης & Εμβαδού', PAPER.x + 44, 248);
+            ctx.restore();
           }
-          if (u > 0.55) {
-            // Hypothesis Puzzle + Data Table preview
+          if (u >= 0.44) {
+            const a2 = easeOutBack(prog(u, 0.44, 0.54));
+            ctx.save(); ctx.globalAlpha = clamp01(a2);
+            drawMcqCard(PAPER.x + 28, 286, PAPER.w - 56, 185, 1, 'Ποια είναι η μονάδα μέτρησης της πίεσης στο S.I.;', ['1 Pascal (1 N/m²)', '1 Newton (1 N)', '1 Joule (1 J)'], 0);
+            ctx.restore();
+          }
+          if (u >= 0.76) {
+            const a3 = easeOutBack(prog(u, 0.76, 0.86));
+            ctx.save(); ctx.globalAlpha = clamp01(a3);
             ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1.2;
             ctx.beginPath(); ctx.roundRect(PAPER.x + 28, 486, PAPER.w - 56, 130, 12); ctx.fill(); ctx.stroke();
             ctx.fillStyle = '#f3e8ff'; ctx.beginPath(); ctx.roundRect(PAPER.x + 44, 498, 118, 18, 5); ctx.fill();
@@ -2208,48 +2252,106 @@
             ctx.fillText('ΥΠΟΘΕΣΗ (PUZZLE)', PAPER.x + 103, 507);
             ctx.fillStyle = '#1b2a4a'; ctx.font = '700 13px system-ui, sans-serif'; ctx.textAlign = 'left';
             ctx.fillText('[ Αν αυξήσουμε το εμβαδόν A ]  +  [ με σταθερή δύναμη F ]  →  [ η πίεση P μειώνεται ]', PAPER.x + 44, 558);
+            ctx.restore();
+          }
+          if (u < 0.30) {
+            const p = arcPoint(340, 320, 120, 372, prog(u, 0.0, 0.13), 20);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.12 && u <= 0.17 };
+            if (u >= 0.13 && u <= 0.22) ripple = { x: 120, y: 372, p: prog(u, 0.13, 0.22) };
+          } else if (u < 0.62) {
+            const p = arcPoint(120, 372, 120, 602, prog(u, 0.30, 0.43), 18);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.42 && u <= 0.47 };
+            if (u >= 0.43 && u <= 0.52) ripple = { x: 120, y: 602, p: prog(u, 0.43, 0.52) };
+          } else {
+            const p = arcPoint(120, 602, 120, 694, prog(u, 0.62, 0.75), 14);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.74 && u <= 0.79 };
+            if (u >= 0.75 && u <= 0.84) ripple = { x: 120, y: 694, p: prog(u, 0.75, 0.84) };
           }
         } else if (sceneIdx === 3) {
-          // Scene 4: Albert Tutor popover (3 levels: None / Albert Hint / Albert AI)
+          // Scene 4: Click Αλβέρτος button -> ONLY THEN popover opens -> Click Hint -> Click AI!
           drawScenarioLeftDock(1, { flowMode: true });
-          const modeLabel = u < 0.38 ? 'Αλβέρτος' : u < 0.68 ? 'Αλβέρτος Hint' : 'Αλβέρτος AI';
+          const popOpen = u >= 0.18;
+          const modeLabel = u < 0.46 ? 'Αλβέρτος' : u < 0.72 ? 'Αλβέρτος Hint' : 'Αλβέρτος AI';
           drawMcqCard(PAPER.x + 28, 210, PAPER.w - 56, 200, 1, 'Γιατί οι χιονοδρόμοι φορούν χιονοπέδιλα με φαρδιά πέλματα;', ['Για να αυξήσουν το εμβαδόν και να μειώσουν την πίεση', 'Για να αυξήσουν τη δύναμη στο χιόνι', 'Για να μειώσουν τη μάζα τους'], 0, modeLabel);
-          // Authentic Liquid Glass Albert Popover
+          const albertBtn = { x: PAPER.x + PAPER.w - 178, y: 229 };
           const px = PAPER.x + PAPER.w - 360, py = 252, pw = 316, ph = 246;
-          ctx.save();
-          ctx.shadowColor = 'rgba(27,42,74,0.22)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 10;
-          ctx.fillStyle = 'rgba(253,251,247,0.96)';
-          ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 14); ctx.fill();
-          ctx.shadowBlur = 0; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4; ctx.stroke();
-          ctx.fillStyle = '#1b2a4a'; ctx.font = '800 12px system-ui, sans-serif'; ctx.textAlign = 'left';
-          ctx.fillText('🧑‍🔬 Επίπεδο Βοήθειας — Αλβέρτος', px + 14, py + 24);
-          const modes = [
-            ['Χωρίς βοήθεια', 'Αυτόνομη απάντηση μαθητή', u < 0.38],
-            ['Αλβέρτος Hint', '1 στοχευμένη υπόδειξη πριν απαντήσει', u >= 0.38 && u < 0.68],
-            ['Αλβέρτος AI (5–10 ανταλλαγές)', 'Σωκρατικός καθοδηγητικός διάλογος', u >= 0.68],
-          ];
-          modes.forEach(([mT, mD, act], i) => {
-            const my = py + 44 + i * 62;
-            ctx.fillStyle = act ? '#1b2a4a' : '#f7f5f0';
-            ctx.strokeStyle = act ? '#1b2a4a' : '#dfd8cb';
-            ctx.lineWidth = 1.2;
-            ctx.beginPath(); ctx.roundRect(px + 14, my, pw - 28, 52, 9); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = act ? '#ffffff' : '#1b2a4a'; ctx.font = '800 11.5px system-ui, sans-serif';
-            ctx.fillText((act ? '✓ ' : '') + mT, px + 26, my + 19);
-            ctx.fillStyle = act ? '#cbd5e1' : '#64748b'; ctx.font = '600 10px system-ui, sans-serif';
-            ctx.fillText(mD, px + 26, my + 37);
-          });
-          ctx.restore();
+          if (popOpen) {
+            const pa = easeOutBack(prog(u, 0.18, 0.28));
+            ctx.save(); ctx.globalAlpha = clamp01(pa);
+            ctx.shadowColor = 'rgba(27,42,74,0.22)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 10;
+            ctx.fillStyle = 'rgba(253,251,247,0.98)';
+            ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 14); ctx.fill();
+            ctx.shadowBlur = 0; ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1.4; ctx.stroke();
+            ctx.fillStyle = '#1b2a4a'; ctx.font = '800 12px system-ui, sans-serif'; ctx.textAlign = 'left';
+            ctx.fillText('🧑‍🔬 Επίπεδο Βοήθειας — Αλβέρτος', px + 14, py + 24);
+            const modes = [
+              ['Χωρίς βοήθεια', 'Αυτόνομη απάντηση μαθητή', u < 0.46],
+              ['Αλβέρτος Hint', '1 στοχευμένη υπόδειξη πριν απαντήσει', u >= 0.46 && u < 0.72],
+              ['Αλβέρτος AI (5–10 ανταλλαγές)', 'Σωκρατικός καθοδηγητικός διάλογος', u >= 0.72],
+            ];
+            modes.forEach(([mT, mD, act], i) => {
+              const my = py + 44 + i * 62;
+              ctx.fillStyle = act ? '#1b2a4a' : '#f7f5f0';
+              ctx.strokeStyle = act ? '#1b2a4a' : '#dfd8cb';
+              ctx.lineWidth = 1.2;
+              ctx.beginPath(); ctx.roundRect(px + 14, my, pw - 28, 52, 9); ctx.fill(); ctx.stroke();
+              ctx.fillStyle = act ? '#ffffff' : '#1b2a4a'; ctx.font = '800 11.5px system-ui, sans-serif';
+              ctx.fillText((act ? '✓ ' : '') + mT, px + 26, my + 19);
+              ctx.fillStyle = act ? '#cbd5e1' : '#64748b'; ctx.font = '600 10px system-ui, sans-serif';
+              ctx.fillText(mD, px + 26, my + 37);
+            });
+            ctx.restore();
+          }
+          if (u < 0.30) {
+            const p = arcPoint(620, 380, albertBtn.x, albertBtn.y, prog(u, 0.02, 0.17), 22);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.16 && u <= 0.21 };
+            if (u >= 0.17 && u <= 0.26) ripple = { x: albertBtn.x, y: albertBtn.y, p: prog(u, 0.17, 0.26) };
+          } else if (u < 0.60) {
+            const p = arcPoint(albertBtn.x, albertBtn.y, px + 140, py + 132, prog(u, 0.34, 0.45), 14);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.44 && u <= 0.49 };
+            if (u >= 0.45 && u <= 0.54) ripple = { x: px + 140, y: py + 132, p: prog(u, 0.45, 0.54) };
+          } else {
+            const p = arcPoint(px + 140, py + 132, px + 140, py + 194, prog(u, 0.62, 0.71), 10);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.70 && u <= 0.75 };
+            if (u >= 0.71 && u <= 0.80) ripple = { x: px + 140, y: py + 194, p: prog(u, 0.71, 0.80) };
+          }
         } else if (sceneIdx === 4) {
-          // Scene 5: AI Scenario modal — topic & textbook link
+          // Scene 5: Click ✨ Νέο Σενάριο (Template / AI) -> ONLY THEN AI modal opens!
           drawScenarioLeftDock(1, { flowMode: true, highlight: 'ai' });
-          drawAiStrategyModal(prog(u, 0.05, 0.22), { strategy: 0, skillsStep: 0 });
+          if (u >= 0.18) {
+            drawAiStrategyModal(prog(u, 0.18, 0.30), { strategy: 0, skillsStep: 0 });
+          }
+          const aiDockBtn = { x: 120, y: 240 };
+          if (u < 0.24) {
+            const p = arcPoint(420, 360, aiDockBtn.x, aiDockBtn.y, prog(u, 0.02, 0.17), 26);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.16 && u <= 0.21 };
+            if (u >= 0.17) ripple = { x: aiDockBtn.x, y: aiDockBtn.y, p: prog(u, 0.17, 0.26) };
+          } else {
+            const p = arcPoint(aiDockBtn.x, aiDockBtn.y, 480, 220, prog(u, 0.28, 0.44), 22);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.42 && u <= 0.48 };
+          }
         } else if (sceneIdx === 5) {
-          // Scene 6: Selecting Pedagogical Strategy + Target Skills
+          // Scene 6: Click Pedaste -> Click 4C skills -> Click ✨ Δημιουργία Σεναρίου με AI!
           drawScenarioLeftDock(1, { flowMode: true, highlight: 'ai' });
-          const strat = u < 0.45 ? 0 : 1;
-          const skStep = u < 0.35 ? 0 : u < 0.68 ? 1 : 2;
+          const strat = u < 0.36 ? 0 : 1;
+          const skStep = u < 0.50 ? 0 : u < 0.72 ? 1 : 2;
           drawAiStrategyModal(1, { strategy: strat, skillsStep: skStep });
+          const pedasteBtn = { x: 580, y: 396 };
+          const skillBtn1 = { x: 380, y: 552 };
+          const createBtn = { x: 926, y: 750 };
+          if (u < 0.42) {
+            const p = arcPoint(380, 396, pedasteBtn.x, pedasteBtn.y, prog(u, 0.16, 0.34), 16);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.33 && u <= 0.39 };
+            if (u >= 0.34) ripple = { x: pedasteBtn.x, y: pedasteBtn.y, p: prog(u, 0.34, 0.42) };
+          } else if (u < 0.76) {
+            const p = arcPoint(pedasteBtn.x, pedasteBtn.y, skillBtn1.x, skillBtn1.y, prog(u, 0.42, 0.50), 18);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: (u >= 0.49 && u <= 0.54) || (u >= 0.70 && u <= 0.75) };
+            if (u >= 0.50 && u <= 0.58) ripple = { x: skillBtn1.x, y: skillBtn1.y, p: prog(u, 0.50, 0.58) };
+          } else {
+            const p = arcPoint(skillBtn1.x, skillBtn1.y, createBtn.x, createBtn.y, prog(u, 0.76, 0.90), 22);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.89 };
+            if (u >= 0.90) ripple = { x: createBtn.x, y: createBtn.y, p: prog(u, 0.90, 0.99) };
+          }
         } else if (sceneIdx === 6) {
           // Scene 7: Generated strategy-aligned scenario with phases + Albert AI
           drawScenarioLeftDock(1, { flowMode: true });
@@ -2276,16 +2378,32 @@
             ctx.restore();
           });
         } else if (sceneIdx === 7) {
-          // Scene 8: Word / PDF Import modal
+          // Scene 8: Click 📄 Εισαγωγή Word / PDF -> ONLY THEN import modal opens -> Click Create!
           drawScenarioLeftDock(1, { flowMode: true, highlight: 'import' });
-          drawWordPdfImportModal(prog(u, 0.05, 0.22), u);
+          if (u >= 0.16) {
+            drawWordPdfImportModal(prog(u, 0.16, 0.28), prog(u, 0.22, 0.90));
+          }
+          const impBtn = { x: 120, y: 194 };
+          const impCreateBtn = { x: 920, y: 732 };
+          if (u < 0.24) {
+            const p = arcPoint(420, 360, impBtn.x, impBtn.y, prog(u, 0.02, 0.15), 24);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.14 && u <= 0.19 };
+            if (u >= 0.15) ripple = { x: impBtn.x, y: impBtn.y, p: prog(u, 0.15, 0.24) };
+          } else if (u >= 0.74) {
+            const p = arcPoint(540, 480, impCreateBtn.x, impCreateBtn.y, prog(u, 0.74, 0.88), 22);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.87 };
+            if (u >= 0.88) ripple = { x: impCreateBtn.x, y: impCreateBtn.y, p: prog(u, 0.88, 0.98) };
+          }
         } else if (sceneIdx === 8) {
-          // Scene 9: Student Preview mode + Interactive Check + Albert AI Chat window
-          drawScenarioLeftDock(1, { flowMode: true, studentMode: true });
-          drawMcqCard(PAPER.x + 28, 210, PAPER.w - 56, 198, 1, 'Πώς μεταβάλλεται η πίεση αν διπλασιάσουμε το εμβαδόν επιφάνειας;', ['Υποδιπλασιάζεται (P / 2)', 'Διπλασιάζεται (2P)', 'Μένει σταθερή'], u > 0.35 ? 0 : -1, 'Αλβέρτος AI', true, u > 0.55);
-          // Albert AI Student Chat Card
-          const chatA = easeOutBack(prog(u, 0.32, 0.52));
-          if (chatA > 0.01) {
+          // Scene 9: Click Μαθητής tab -> selects option 1 -> clicks Αλβέρτος AI -> ONLY THEN chat opens -> clicks Έλεγχος!
+          const stuMode = u >= 0.14;
+          drawScenarioLeftDock(1, { flowMode: true, studentMode: stuMode });
+          const optPicked = u >= 0.34;
+          const chatOpen = u >= 0.52;
+          const checked = u >= 0.78;
+          drawMcqCard(PAPER.x + 28, 210, PAPER.w - 56, 198, 1, 'Πώς μεταβάλλεται η πίεση αν διπλασιάσουμε το εμβαδόν επιφάνειας;', ['Υποδιπλασιάζεται (P / 2)', 'Διπλασιάζεται (2P)', 'Μένει σταθερή'], optPicked ? 0 : -1, 'Αλβέρτος AI', true, checked);
+          if (chatOpen) {
+            const chatA = easeOutBack(prog(u, 0.52, 0.64));
             const cx = PAPER.x + 120, cy = 430, cw = PAPER.w - 240, ch = 264;
             ctx.save(); ctx.globalAlpha = clamp01(chatA);
             ctx.shadowColor = 'rgba(27,42,74,0.18)'; ctx.shadowBlur = 22; ctx.shadowOffsetY = 8;
@@ -2295,11 +2413,9 @@
             ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.roundRect(cx, cy, cw, 40, [16, 16, 0, 0]); ctx.fill();
             ctx.fillStyle = '#ffffff'; ctx.font = '800 12.5px system-ui, sans-serif'; ctx.textAlign = 'left';
             ctx.fillText('🧑‍🔬 Αλβέρτος AI — Καθοδηγούμενη Διερεύνηση (1/5)', cx + 18, cy + 20);
-            // Student bubble
             ctx.fillStyle = '#e0eaf6'; ctx.beginPath(); ctx.roundRect(cx + cw - 330, cy + 56, 310, 42, 10); ctx.fill();
             ctx.fillStyle = '#1b2a4a'; ctx.font = '600 11.5px system-ui, sans-serif';
             ctx.fillText('Μπερδεύομαι αν η πίεση αυξάνεται ή μειώνεται...', cx + cw - 316, cy + 77);
-            // Albert Socratic bubble
             ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1;
             ctx.beginPath(); ctx.roundRect(cx + 18, cy + 114, cw - 80, 74, 10); ctx.fill(); ctx.stroke();
             ctx.fillStyle = '#1b2a4a'; ctx.font = '700 11.5px system-ui, sans-serif';
@@ -2307,40 +2423,69 @@
             ctx.fillText('διπλάσια επιφάνεια (2A), τι παθαίνει το κλάσμα F / (2A);', cx + 32, cy + 160);
             ctx.restore();
           }
+          const stuBtn = { x: 162, y: 150 };
+          const opt1Btn = { x: PAPER.x + 140, y: 294 };
+          const albBtn = { x: PAPER.x + PAPER.w - 178, y: 229 };
+          const chkBtn = { x: PAPER.x + PAPER.w - 86, y: 229 };
+          if (u < 0.20) {
+            const p = arcPoint(380, 320, stuBtn.x, stuBtn.y, prog(u, 0.02, 0.13), 22);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.12 && u <= 0.16 };
+            if (u >= 0.13) ripple = { x: stuBtn.x, y: stuBtn.y, p: prog(u, 0.13, 0.21) };
+          } else if (u < 0.40) {
+            const p = arcPoint(stuBtn.x, stuBtn.y, opt1Btn.x, opt1Btn.y, prog(u, 0.20, 0.33), 24);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.32 && u <= 0.36 };
+            if (u >= 0.33) ripple = { x: opt1Btn.x, y: opt1Btn.y, p: prog(u, 0.33, 0.41) };
+          } else if (u < 0.60) {
+            const p = arcPoint(opt1Btn.x, opt1Btn.y, albBtn.x, albBtn.y, prog(u, 0.40, 0.51), 20);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.50 && u <= 0.54 };
+            if (u >= 0.51) ripple = { x: albBtn.x, y: albBtn.y, p: prog(u, 0.51, 0.59) };
+          } else if (u >= 0.68 && u < 0.88) {
+            const p = arcPoint(albBtn.x, albBtn.y, chkBtn.x, chkBtn.y, prog(u, 0.68, 0.77), 10);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.76 && u <= 0.81 };
+            if (u >= 0.77) ripple = { x: chkBtn.x, y: chkBtn.y, p: prog(u, 0.77, 0.86) };
+          }
         } else if (sceneIdx === 9) {
-          // Scene 10: Live PDF Share + Teacher Portal Analytics
+          // Scene 10: Click 🔗 Διανομή (Live PDF) in left dock -> ONLY THEN Teacher Portal & Live PDF panel opens!
           drawScenarioLeftDock(1, { flowMode: true, highlight: 'share' });
-          // Teacher Portal card
-          const px = PAPER.x + 28, py = 204, pw = PAPER.w - 56, ph = 520;
-          ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.4;
-          ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 14); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#1b2a4a'; ctx.font = '900 16px system-ui, sans-serif'; ctx.textAlign = 'left';
-          ctx.fillText('📊 Πύλη Καθηγητή — Αποτελέσματα, Διάλογοι Αλβέρτου & Στατιστική (SPSS)', px + 22, py + 32);
-          ctx.fillStyle = '#047857'; ctx.font = '700 11.5px system-ui, sans-serif';
-          ctx.fillText('🔗 Live PDF: explainboards.web.app/?live=... · 28 μαθητές υπέβαλαν απαντήσεις', px + 22, py + 56);
-          // Bar chart per question (Normal vs Hint vs Albert AI)
-          const bars = [
-            ['Q1', 0.68, '#47658a'], ['Q2', 0.64, '#47658a'], ['Q3 (Hint)', 0.82, '#0d9488'],
-            ['Q4', 0.56, '#47658a'], ['Q5 (AI)', 0.89, '#7c3aed'], ['Q6', 0.72, '#47658a'],
-          ];
-          bars.forEach(([lbl, val, col], i) => {
-            const bx = px + 48 + i * 140;
-            const maxH = 220;
-            const bh = maxH * val * easeInOut(prog(u, 0.15, 0.70));
-            ctx.fillStyle = col;
-            ctx.beginPath(); ctx.roundRect(bx, py + 330 - bh, 76, bh, [8, 8, 0, 0]); ctx.fill();
-            ctx.fillStyle = '#1b2a4a'; ctx.font = '800 12px system-ui, sans-serif'; ctx.textAlign = 'center';
-            ctx.fillText(Math.round(val * 100) + '%', bx + 38, py + 318 - bh);
-            ctx.fillStyle = '#475569'; ctx.font = '700 11px system-ui, sans-serif';
-            ctx.fillText(lbl, bx + 38, py + 350);
-          });
-          // Qualitative summary strip
-          ctx.fillStyle = '#eef4fa'; ctx.beginPath(); ctx.roundRect(px + 22, py + 388, pw - 44, 108, 10); ctx.fill();
-          ctx.fillStyle = '#1b2a4a'; ctx.font = '800 12px system-ui, sans-serif'; ctx.textAlign = 'left';
-          ctx.fillText('✓ Καταγεγραμμένοι διάλογοι Αλβέρτου AI · Δείκτης Cronbach α · Παραγοντική Ανάλυση (EFA)', px + 36, py + 416);
-          ctx.fillStyle = '#334155'; ctx.font = '600 11.5px system-ui, sans-serif';
-          ctx.fillText('Οι ερωτήσεις με καθοδήγηση Αλβέρτου (Hint & AI) εμφάνισαν +24% υψηλότερη επιτυχία', px + 36, py + 446);
-          ctx.fillText('και μετρήσιμη βελτίωση στον παραγωγικό συλλογισμό της τάξης.', px + 36, py + 468);
+          if (u >= 0.16) {
+            const pa = easeOutBack(prog(u, 0.16, 0.28));
+            ctx.save(); ctx.globalAlpha = clamp01(pa);
+            const px = PAPER.x + 28, py = 204, pw = PAPER.w - 56, ph = 520;
+            ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 14); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#1b2a4a'; ctx.font = '900 16px system-ui, sans-serif'; ctx.textAlign = 'left';
+            ctx.fillText('📊 Πύλη Καθηγητή — Αποτελέσματα, Διάλογοι Αλβέρτου & Στατιστική (SPSS)', px + 22, py + 32);
+            ctx.fillStyle = '#047857'; ctx.font = '700 11.5px system-ui, sans-serif';
+            ctx.fillText('🔗 Live PDF: explainboards.web.app/?live=... · 28 μαθητές υπέβαλαν απαντήσεις', px + 22, py + 56);
+            const bars = [
+              ['Q1', 0.68, '#47658a'], ['Q2', 0.64, '#47658a'], ['Q3 (Hint)', 0.82, '#0d9488'],
+              ['Q4', 0.56, '#47658a'], ['Q5 (AI)', 0.89, '#7c3aed'], ['Q6', 0.72, '#47658a'],
+            ];
+            bars.forEach(([lbl, val, col], i) => {
+              const bx = px + 48 + i * 140;
+              const maxH = 220;
+              const bh = maxH * val * easeInOut(prog(u, 0.22, 0.76));
+              ctx.fillStyle = col;
+              ctx.beginPath(); ctx.roundRect(bx, py + 330 - bh, 76, bh, [8, 8, 0, 0]); ctx.fill();
+              ctx.fillStyle = '#1b2a4a'; ctx.font = '800 12px system-ui, sans-serif'; ctx.textAlign = 'center';
+              ctx.fillText(Math.round(val * 100) + '%', bx + 38, py + 318 - bh);
+              ctx.fillStyle = '#475569'; ctx.font = '700 11px system-ui, sans-serif';
+              ctx.fillText(lbl, bx + 38, py + 350);
+            });
+            ctx.fillStyle = '#eef4fa'; ctx.beginPath(); ctx.roundRect(px + 22, py + 388, pw - 44, 108, 10); ctx.fill();
+            ctx.fillStyle = '#1b2a4a'; ctx.font = '800 12px system-ui, sans-serif'; ctx.textAlign = 'left';
+            ctx.fillText('✓ Καταγεγραμμένοι διάλογοι Αλβέρτου AI · Δείκτης Cronbach α · Παραγοντική Ανάλυση (EFA)', px + 36, py + 416);
+            ctx.fillStyle = '#334155'; ctx.font = '600 11.5px system-ui, sans-serif';
+            ctx.fillText('Οι ερωτήσεις με καθοδήγηση Αλβέρτου (Hint & AI) εμφάνισαν +24% υψηλότερη επιτυχία', px + 36, py + 446);
+            ctx.fillText('και μετρήσιμη βελτίωση στον παραγωγικό συλλογισμό της τάξης.', px + 36, py + 468);
+            ctx.restore();
+          }
+          if (u < 0.24) {
+            const shareBtn = { x: 120, y: 780 };
+            const p = arcPoint(420, 480, shareBtn.x, shareBtn.y, prog(u, 0.02, 0.15), 28);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.14 && u <= 0.19 };
+            if (u >= 0.15) ripple = { x: shareBtn.x, y: shareBtn.y, p: prog(u, 0.15, 0.24) };
+          }
         } else {
           // Scene 11: Final crisp overview
           drawScenarioLeftDock(1, { flowMode: true });
@@ -2350,6 +2495,9 @@
         }
 
         drawHeaderAndToolbar('pen', 'black', false, false);
+        if (ripple) {
+          drawClickRipple(ripple.x, ripple.y, ripple.p);
+        }
         if (cursor) {
           drawStylusCursor(cursor.x, cursor.y, cursor.mode, cursor.clicking, t);
         }
