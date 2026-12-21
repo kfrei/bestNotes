@@ -488,6 +488,28 @@
         }
         return { cx: cx / sw, cy: cy / sw, s: s / sw };
       }
+      // =========================================================================
+      // WEBAUDIO ENGINE: VOICE + DUCKED NEUTRAL MUSIC + CRISP CLICK & FANTASY OCR SFX!
+      // =========================================================================
+      let audioCtx = null;
+      let mediaStreamDest = null;
+      let voiceMasterBuffer = null;
+      let musicMasterBuffer = null;
+      let voiceGainNode = null;
+      let musicGainNode = null;
+      let activeVoiceSrc = null;
+      let activeMusicSrc = null;
+      let audioReady = false;
+      let audioPlaying = false;
+      let audioAnchorT = 0;
+      let audioAnchorCtxTime = 0;
+      let voiceEnabled = true;
+      let musicEnabled = true;
+      let subsEnabled = true;
+      let wordHlEnabled = true;
+      const RMS_FPS = 60;
+      const voiceRmsEnvelope = new Float32Array(Math.ceil(TOTAL_DUR * RMS_FPS) + 10);
+
       function synthesizeNeutralMusicAndSfx(sampleRate) {
         const totalSamples = Math.ceil(TOTAL_DUR * sampleRate);
         const buf = audioCtx.createBuffer(2, totalSamples, sampleRate);
@@ -1743,6 +1765,8 @@
       }
 
 
+      let prevCursorPos = { x: 640, y: 455 };
+      let smoothedStylusTilt = 0;
       function drawStylusCursor(x, y, mode = 'pen', clicking = false, tNow = 0) {
         if (x < -20 || y < -20) return;
         const dx = x - prevCursorPos.x;
