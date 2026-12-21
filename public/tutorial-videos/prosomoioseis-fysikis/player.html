@@ -1082,15 +1082,14 @@
           'arrow', 'incline', 'spring', 'weight', 'div',
           'resistor', 'bulb', 'battery', 'voltage', 'fan',
         ];
-        const items = mode === 'circuit' ? circuitItems : titleboxItems;
+        const isPhysicsOrCircuit = mode === 'circuit' || mode === 'physics';
+        const items = isPhysicsOrCircuit ? circuitItems : titleboxItems;
         // Align so:
         // - in 'titlebox' mode: index 0 ('titlebox') center = SUBBAR_TITLEBOX_X (170) -> startX = 148
-        // - in 'circuit' mode: index 16 ('bulb') center = SUBBAR_BULB_X (746), index 17 ('battery') center = SUBBAR_BATTERY_X (798)
-        // Compute exact x for each item (dividers take 14px instead of 52px)
-        let curX = mode === 'circuit' ? 14 : SUBBAR_TITLEBOX_X - tileW / 2;
-        if (mode === 'circuit') {
-          // 14 normal tiles before 'resistor' + 2 dividers = 14*52 + 2*14 = 756 -> resistor at x=672 -> startX = 672 - 14*52 - 2*14 + ... let's compute directly
-          curX = SUBBAR_BULB_X - tileW / 2 - (14 * step + 2 * 14); // places 'bulb' center EXACTLY at SUBBAR_BULB_X (746) and 'battery' at 798!
+        // - in 'circuit'/'physics' mode: 'spring' center = 576, 'weight' center = 628, 'bulb' center = 746, 'battery' = 798
+        let curX = isPhysicsOrCircuit ? 14 : SUBBAR_TITLEBOX_X - tileW / 2;
+        if (isPhysicsOrCircuit) {
+          curX = SUBBAR_BULB_X - tileW / 2 - (14 * step + 2 * 14);
         }
 
         let selectedTileCx = null;
@@ -2465,6 +2464,50 @@
         ctx.restore();
       }
 
+      function drawWideBasin(cx, baseY, w, h, tempC, label, waterRisePx = 0) {
+        ctx.save();
+        const frac = clamp01((tempC - 15) / 70);
+        const r = Math.round(lerp(56, 239, frac));
+        const g = Math.round(lerp(152, 83, frac));
+        const b = Math.round(lerp(245, 68, frac));
+        const liqH = Math.min(h - 14, h * 0.56 + waterRisePx);
+        ctx.fillStyle = `rgba(${r},${g},${b},0.48)`;
+        ctx.beginPath();
+        ctx.roundRect(cx - w / 2 + 4, baseY - liqH, w - 8, liqH - 3, [4, 4, 10, 10]);
+        ctx.fill();
+        // Meniscus highlight
+        ctx.strokeStyle = 'rgba(255,255,255,0.62)'; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx - w / 2 + 8, baseY - liqH + 2);
+        ctx.quadraticCurveTo(cx, baseY - liqH + 5, cx + w / 2 - 8, baseY - liqH + 2);
+        ctx.stroke();
+        // Glass walls of wide basin
+        ctx.strokeStyle = '#1b2a4a'; ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(cx - w / 2 - 6, baseY - h);
+        ctx.lineTo(cx - w / 2, baseY - h + 7);
+        ctx.lineTo(cx - w / 2, baseY - 10);
+        ctx.quadraticCurveTo(cx - w / 2, baseY, cx - w / 2 + 10, baseY);
+        ctx.lineTo(cx + w / 2 - 10, baseY);
+        ctx.quadraticCurveTo(cx + w / 2, baseY, cx + w / 2, baseY - 10);
+        ctx.lineTo(cx + w / 2, baseY - h + 7);
+        ctx.lineTo(cx + w / 2 + 6, baseY - h);
+        ctx.stroke();
+        // Temp badge on left side of basin so it never collides with submerged inner beaker
+        const badgeX = cx - w / 2 + 44;
+        const badgeY = baseY - liqH * 0.45;
+        ctx.fillStyle = 'rgba(255,255,255,0.95)';
+        ctx.beginPath(); ctx.roundRect(badgeX - 33, badgeY - 12, 66, 24, 6); ctx.fill();
+        ctx.fillStyle = `rgb(${Math.max(20, r - 40)},${Math.max(20, g - 40)},${Math.max(20, b - 40)})`;
+        ctx.font = '900 12.5px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(tempC.toFixed(1) + ' °C', badgeX, badgeY);
+        if (label) {
+          ctx.fillStyle = '#1b2a4a'; ctx.font = '700 13px ExplainBoardsPen, system-ui, sans-serif';
+          ctx.fillText(label, cx, baseY + 22);
+        }
+        ctx.restore();
+      }
+
       function drawThermometer(x, topY, h, tempC) {
         ctx.save();
         ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 2;
@@ -2725,7 +2768,7 @@
             ctx.fillStyle = '#1b2a4a'; ctx.font = '800 14px system-ui'; ctx.textAlign = 'center';
             ctx.fillText('⁶C · Άνθρακας', 783, 312);
           } else {
-            // Full-scale authentic ExplainBoards Mechanics directly on notebook paper
+            // Full-scale authentic ExplainBoards Mechanics: REAL elastic collision (m1 strikes m2 -> stops dead -> m2 compresses spring -> rebounds!)
             const floorY = 580;
             ctx.strokeStyle = '#1b2a4a'; ctx.lineWidth = 2.8;
             ctx.beginPath(); ctx.moveTo(230, floorY); ctx.lineTo(845, floorY); ctx.stroke();
@@ -2734,11 +2777,32 @@
             ctx.beginPath(); ctx.moveTo(px - 68, py); ctx.lineTo(px + 68, py); ctx.stroke();
             ctx.save();
             ctx.strokeStyle = 'rgba(220,38,38,0.48)'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
-            ctx.beginPath(); ctx.arc(px, py, pL, Math.PI * 0.5, Math.PI * 0.72); ctx.stroke();
+            ctx.beginPath(); ctx.arc(px, py, pL, Math.PI * 0.5, Math.PI * 0.5 + 0.52); ctx.stroke();
             ctx.restore();
-            const swing = -0.35 + 0.35 * Math.sin(t * 2.6);
-            const bx = px + Math.sin(Math.min(0, swing)) * pL;
-            const by = py + Math.cos(Math.min(0, swing)) * pL;
+            // Authentic 4-phase elastic collision cycle within localU (0..1):
+            // 0.00..0.30: m1 swings down from -0.52 -> 0 and hits m2 (at x=444, touching m1 right edge 420!)
+            // 0.30..0.62: m1 stays dead-stopped at 0 while m2 slides right to 695 compressing spring
+            // 0.62..0.82: spring launches m2 back left to 444 hitting m1
+            // 0.82..1.00: m2 stops dead at 444 while m1 swings back left!
+            let m1Ang = -0.52;
+            let m2Cx = 444;
+            let spComp = 0;
+            if (localU < 0.30) {
+              m1Ang = lerp(-0.52, 0, easeInOut(prog(localU, 0.0, 0.30)));
+            } else if (localU < 0.62) {
+              m1Ang = 0;
+              m2Cx = lerp(444, 696, easeInOut(prog(localU, 0.30, 0.62)));
+              spComp = Math.max(0, (m2Cx + 24) - (845 - 135));
+            } else if (localU < 0.82) {
+              m1Ang = 0;
+              m2Cx = lerp(696, 444, easeInOut(prog(localU, 0.62, 0.82)));
+              spComp = Math.max(0, (m2Cx + 24) - (845 - 135));
+            } else {
+              m1Ang = lerp(0, -0.46, easeInOut(prog(localU, 0.82, 1.0)));
+              m2Cx = 444;
+            }
+            const bx = px + Math.sin(m1Ang) * pL;
+            const by = py + Math.cos(m1Ang) * pL;
             ctx.strokeStyle = '#1b2a4a'; ctx.lineWidth = 2.4;
             ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(bx, by); ctx.stroke();
             ctx.fillStyle = '#234978'; ctx.beginPath(); ctx.arc(px, py, 5.5, 0, Math.PI * 2); ctx.fill();
@@ -2746,22 +2810,27 @@
             ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.roundRect(bx - 16, by - 46, 32, 20, 6); ctx.fill();
             ctx.fillStyle = '#ffffff'; ctx.font = '800 11.5px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             ctx.fillText('m₁', bx, by - 36);
-            const m2g = ctx.createLinearGradient(452, floorY - 44, 500, floorY);
+            const m2g = ctx.createLinearGradient(m2Cx - 24, floorY - 44, m2Cx + 24, floorY);
             m2g.addColorStop(0, '#64748b'); m2g.addColorStop(1, '#1e293b');
             ctx.fillStyle = m2g; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.8;
-            ctx.beginPath(); ctx.roundRect(452, floorY - 44, 48, 44, 5); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.roundRect(m2Cx - 24, floorY - 44, 48, 44, 5); ctx.fill(); ctx.stroke();
             ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.2;
-            ctx.beginPath(); ctx.roundRect(460, floorY - 70, 32, 20, 6); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = '#1b2a4a'; ctx.fillText('m₂', 476, floorY - 60);
-            drawHelicalSpringSegment(845, floorY - 22, 710, floorY - 22, 9, 17, '#1b2a4a', 2.6);
+            ctx.beginPath(); ctx.roundRect(m2Cx - 16, floorY - 70, 32, 20, 6); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#1b2a4a'; ctx.fillText('m₂', m2Cx, floorY - 60);
+            const spLen = Math.max(46, 135 - spComp);
+            drawHelicalSpringSegment(845, floorY - 22, 845 - spLen, floorY - 22, 9, 17, spComp > 3 ? '#c2410c' : '#1b2a4a', 2.6);
+            ctx.strokeStyle = spComp > 3 ? '#c2410c' : '#1b2a4a'; ctx.lineWidth = 2.4;
+            ctx.beginPath(); ctx.moveTo(845 - spLen, floorY - 34); ctx.lineTo(845 - spLen, floorY - 10); ctx.stroke();
           }
           ctx.restore();
           drawSimHostPanel(1, curLab.tab, { running: true });
         } else if (sceneIdx === 2) {
-          // Scene 3: Click Shapes (△□○) -> Click Spring in sub-bar -> Drag onto page -> Click Weight -> Place under spring!
+          // Scene 3: Click Shapes (△□○) -> Click EXACT Spring tile (576, 109) -> Drag spring onto page -> Click EXACT Weight tile (628, 109) -> Place under spring!
           drawTitleBanner('1. Απλή Αρμονική Ταλάντωση', 'Ελατήριο & μαγνητικό βαρίδι από το υπομενού Σχημάτων', 1);
           activeTool = u >= 0.14 ? 'shape' : 'pen';
           shapesSubOpen = u >= 0.14 && u <= 0.90;
+          if (u >= 0.30 && u < 0.64) shapesSelected = 'spring';
+          else if (u >= 0.66) shapesSelected = 'weight';
           const spPop = easeOutBack(prog(u, 0.36, 0.56));
           const wtPop = easeOutBack(prog(u, 0.72, 0.88));
           if (spPop > 0.01) {
@@ -2770,24 +2839,24 @@
           if (wtPop > 0.01) {
             drawWeightBlock(430, 230 + 175, 56 * clamp01(wtPop), 44 * clamp01(wtPop), '0.6 kg');
           }
-          // Step-by-step cursor: toolbar Shapes (271,59) -> sub-bar Spring (468,108) -> drag to (430,320) -> sub-bar Weight (512,108) -> place at (430,425)
+          // EXACT pixel coordinates of Spring (576, 109) and Weight (628, 109) in drawShapesSubBar('physics')!
           if (u < 0.16) {
             const p = arcPoint(540, 380, 271, 59, prog(u, 0.0, 0.14), 32);
             cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.12 };
             if (u >= 0.13) ripple = { x: 271, y: 59, p: prog(u, 0.13, 0.22) };
           } else if (u < 0.36) {
-            const p = arcPoint(271, 59, 468, 108, prog(u, 0.16, 0.32), 18);
+            const p = arcPoint(271, 59, 576, 109, prog(u, 0.16, 0.32), 18);
             cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.30 };
-            if (u >= 0.31) ripple = { x: 468, y: 108, p: prog(u, 0.31, 0.40) };
+            if (u >= 0.31) ripple = { x: 576, y: 109, p: prog(u, 0.31, 0.40) };
           } else if (u < 0.56) {
-            const p = arcPoint(468, 108, 430, 395, prog(u, 0.36, 0.54), 16);
+            const p = arcPoint(576, 109, 430, 395, prog(u, 0.36, 0.54), 16);
             cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.38 && u <= 0.53 };
           } else if (u < 0.72) {
-            const p = arcPoint(430, 395, 512, 108, prog(u, 0.56, 0.68), 24);
+            const p = arcPoint(430, 395, 628, 109, prog(u, 0.56, 0.68), 24);
             cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.66 };
-            if (u >= 0.67) ripple = { x: 512, y: 108, p: prog(u, 0.67, 0.76) };
+            if (u >= 0.67) ripple = { x: 628, y: 109, p: prog(u, 0.67, 0.76) };
           } else {
-            const p = arcPoint(512, 108, 430, 425, prog(u, 0.72, 0.86), 20);
+            const p = arcPoint(628, 109, 430, 425, prog(u, 0.72, 0.86), 20);
             cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.74 && u <= 0.85 };
             if (u >= 0.84 && u <= 0.96) ripple = { x: 430, y: 405, p: prog(u, 0.84, 0.96) };
           }
@@ -2873,40 +2942,41 @@
             if (u >= 0.65 && u <= 0.76) ripple = { x: SIMP.x + 28, y: SIMP.y + 352, p: prog(u, 0.65, 0.76) };
           }
         } else if (sceneIdx === 5) {
-          // Scene 6: Heat tab -> Cursor clicks Beaker in Heat Apparatus Ribbon -> places Beaker 1 -> clicks Beaker again -> places Beaker 2!
-          drawTitleBanner('2. Θερμική Ισορροπία', 'Δύο δοχεία νερού από τη μπάρα της Θερμότητας', 1);
+          // Scene 6: Heat tab -> Cursor clicks 🥣 Λεκάνη (wide cold basin) -> places wide basin -> clicks 🧪 Ποτήρι (hot beaker) -> places hot beaker beside it!
+          drawTitleBanner('2. Θερμική Ισορροπία', 'Πλατιά λεκάνη (κρύο νερό) & ποτήρι (ζεστό νερό)', 1);
           simOpen = true;
-          const b1 = easeOutBack(prog(u, 0.30, 0.50));
-          const b2 = easeOutBack(prog(u, 0.66, 0.86));
-          if (b1 > 0.01) drawBeaker(380, 560, 148 * clamp01(b1), 175 * clamp01(b1), 80.0, 'Ζεστό νερό (0.5 kg)', 1);
-          if (b2 > 0.01) drawBeaker(640, 560, 148 * clamp01(b2), 175 * clamp01(b2), 20.0, 'Κρύο νερό (0.5 kg)', 0);
+          const basinA = easeOutBack(prog(u, 0.30, 0.50));
+          const beakerA = easeOutBack(prog(u, 0.66, 0.86));
+          if (basinA > 0.01) drawWideBasin(630, 560, 250 * clamp01(basinA), 145 * clamp01(basinA), 20.0, 'Πλατιά Λεκάνη · Κρύο νερό');
+          if (beakerA > 0.01) drawBeaker(345, 560, 114 * clamp01(beakerA), 156 * clamp01(beakerA), 80.0, 'Ποτήρι · Ζεστό νερό', 1);
           drawSimHostPanel(1, 'heat', { running: false, t1: 80, t2: 20 });
+          const basinBtn = { x: SIMP.x + 48, y: SIMP.y + 284 };
           const beakerBtn = { x: SIMP.x + 195, y: SIMP.y + 264 };
           if (u < 0.30) {
-            const p = arcPoint(620, 380, beakerBtn.x, beakerBtn.y, prog(u, 0.05, 0.26), 24);
+            const p = arcPoint(620, 380, basinBtn.x, basinBtn.y, prog(u, 0.05, 0.26), 24);
             cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.25 };
-            if (u >= 0.26) ripple = { x: beakerBtn.x, y: beakerBtn.y, p: prog(u, 0.26, 0.36) };
+            if (u >= 0.26) ripple = { x: basinBtn.x, y: basinBtn.y, p: prog(u, 0.26, 0.36) };
           } else if (u < 0.52) {
-            const p = arcPoint(beakerBtn.x, beakerBtn.y, 380, 480, prog(u, 0.30, 0.48), 26);
+            const p = arcPoint(basinBtn.x, basinBtn.y, 630, 490, prog(u, 0.30, 0.48), 26);
             cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.44 && u <= 0.50 };
           } else if (u < 0.66) {
-            const p = arcPoint(380, 480, beakerBtn.x, beakerBtn.y, prog(u, 0.52, 0.63), 24);
+            const p = arcPoint(630, 490, beakerBtn.x, beakerBtn.y, prog(u, 0.52, 0.63), 24);
             cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.62 };
             if (u >= 0.63) ripple = { x: beakerBtn.x, y: beakerBtn.y, p: prog(u, 0.63, 0.72) };
           } else {
-            const p = arcPoint(beakerBtn.x, beakerBtn.y, 640, 480, prog(u, 0.66, 0.84), 22);
+            const p = arcPoint(beakerBtn.x, beakerBtn.y, 345, 480, prog(u, 0.66, 0.84), 22);
             cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.80 && u <= 0.86 };
           }
         } else if (sceneIdx === 6) {
-          // Scene 7: Cursor clicks ✎ on Beaker 1 -> sets 80 °C -> clicks ✎ on Beaker 2 -> sets 20 °C!
+          // Scene 7: Cursor clicks ✎ on Beaker (80 °C) and ✎ on Wide Basin (20 °C)!
           drawTitleBanner('2. Θερμική Ισορροπία', 'Ρύθμιση μάζας, υλικού & αρχικής θερμοκρασίας', 1);
           simOpen = true;
           const t1 = lerp(50, 80, easeInOut(prog(u, 0.16, 0.48)));
-          const t2 = lerp(40, 20, easeInOut(prog(u, 0.56, 0.86)));
-          drawBeaker(365, 560, 148, 175, t1, 'Δοχείο 1 · Νερό', 1);
-          drawBeaker(645, 560, 148, 175, t2, 'Δοχείο 2 · Νερό', 0);
-          // Authentic ✎ action buttons next to beakers
-          [[448, 412, u < 0.50], [728, 412, u >= 0.50]].forEach(([ex, ey, act]) => {
+          const t2 = lerp(38, 20, easeInOut(prog(u, 0.56, 0.86)));
+          drawBeaker(345, 560, 114, 156, t1, 'Ποτήρι · Νερό', 1);
+          drawWideBasin(630, 560, 250, 145, t2, 'Πλατιά Λεκάνη · Νερό');
+          // Authentic ✎ action buttons next to beaker & basin
+          [[412, 424, u < 0.50], [768, 434, u >= 0.50]].forEach(([ex, ey, act]) => {
             ctx.fillStyle = act ? '#234978' : '#ffffff'; ctx.strokeStyle = act ? '#234978' : '#cbd5e1'; ctx.lineWidth = 1.2;
             ctx.beginPath(); ctx.arc(ex, ey, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
             ctx.fillStyle = act ? '#ffffff' : '#475569'; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -2914,71 +2984,82 @@
           });
           drawSimHostPanel(1, 'heat', { running: false, t1, t2 });
           if (u < 0.50) {
-            const p = arcPoint(540, 440, 448, 412, prog(u, 0.02, 0.16), 18);
+            const p = arcPoint(540, 440, 412, 424, prog(u, 0.02, 0.16), 18);
             cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.14 && u <= 0.22 };
-            if (u >= 0.14 && u <= 0.26) ripple = { x: 448, y: 412, p: prog(u, 0.14, 0.26) };
+            if (u >= 0.14 && u <= 0.26) ripple = { x: 412, y: 424, p: prog(u, 0.14, 0.26) };
           } else {
-            const p = arcPoint(448, 412, 728, 412, prog(u, 0.50, 0.60), 22);
+            const p = arcPoint(412, 424, 768, 434, prog(u, 0.50, 0.60), 22);
             cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.58 && u <= 0.66 };
-            if (u >= 0.58 && u <= 0.70) ripple = { x: 728, y: 412, p: prog(u, 0.58, 0.70) };
+            if (u >= 0.58 && u <= 0.70) ripple = { x: 768, y: 434, p: prog(u, 0.58, 0.70) };
           }
         } else if (sceneIdx === 7) {
-          // Scene 8: Cursor drags beakers into thermal contact -> clicks 🌡 Θερμ. in ribbon -> thermometer appears -> clicks ▶ Εκκίνηση!
-          drawTitleBanner('2. Θερμική Ισορροπία', 'Θερμική επαφή · ροή θερμότητας Q & θερμόμετρο', 1);
+          // Scene 8: Cursor drags hot beaker INSIDE the wide cold basin -> clicks 🌡 Θερμ. (submerged in liquid!) -> clicks ▶ Εκκίνηση -> heat Q flows outward!
+          drawTitleBanner('2. Θερμική Ισορροπία', 'Τοποθέτηση ποτηριού μέσα στη λεκάνη · ροή Q & θερμόμετρο', 1);
           simOpen = true;
-          const approach = easeInOut(prog(u, 0.06, 0.28));
-          const x1 = lerp(365, 428, approach);
-          const x2 = lerp(645, 582, approach);
-          const thermA = easeOutBack(prog(u, 0.42, 0.52));
-          const runningHeat = u >= 0.60;
-          const coolU = runningHeat ? easeInOut(prog(u, 0.60, 0.98)) : 0;
+          const dragU = easeInOut(prog(u, 0.05, 0.30));
+          // Arc up over the rim of the wide basin and settle cleanly INSIDE on its floor!
+          const bCx = lerp(345, 578, dragU);
+          const bBaseY = 560 - Math.sin(dragU * Math.PI) * 140 - (dragU > 0.85 ? 4 : 0);
+          const waterRise = dragU > 0.7 ? prog(dragU, 0.7, 1.0) * 26 : 0;
+          const thermA = easeOutBack(prog(u, 0.44, 0.54));
+          const runningHeat = u >= 0.62;
+          const coolU = runningHeat ? easeInOut(prog(u, 0.62, 0.98)) : 0;
           const t1 = 50 + 30 * Math.exp(-coolU * 2.4);
           const t2 = 50 - 30 * Math.exp(-coolU * 2.4);
-          drawBeaker(x1, 560, 148, 175, t1, 'Δοχείο 1', 1 - coolU);
-          drawBeaker(x2, 560, 148, 175, t2, 'Δοχείο 2', 0);
+          // Draw wide basin first, then inner hot beaker submerged inside it!
+          drawWideBasin(560, 560, 290, 155, t2, 'Πλατιά Λεκάνη (Κρύο νερό)', waterRise);
+          drawBeaker(bCx, bBaseY, 114, 152, t1, dragU > 0.8 ? '' : 'Ζεστό ποτήρι', 1 - coolU);
+          // Outward heat-flow arrows Q from hot inner beaker into surrounding cold water in the basin
           if (runningHeat && (t1 - t2) > 4) {
             ctx.save();
-            ctx.strokeStyle = '#ea580c'; ctx.fillStyle = '#ea580c'; ctx.lineWidth = 3.5;
-            ctx.beginPath(); ctx.moveTo(465, 470); ctx.lineTo(542, 470); ctx.stroke();
-            ctx.beginPath(); ctx.moveTo(548, 470); ctx.lineTo(535, 462); ctx.lineTo(535, 478); ctx.closePath(); ctx.fill();
-            ctx.font = '900 13px system-ui, sans-serif'; ctx.textAlign = 'center';
-            ctx.fillText('Ροή Q', 506, 456);
+            ctx.strokeStyle = '#ea580c'; ctx.fillStyle = '#ea580c'; ctx.lineWidth = 2.8;
+            // Left arrow Q (beaker -> basin left water)
+            ctx.beginPath(); ctx.moveTo(522, 488); ctx.lineTo(474, 488); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(468, 488); ctx.lineTo(479, 482); ctx.lineTo(479, 494); ctx.closePath(); ctx.fill();
+            // Right arrow Q (beaker -> basin right water)
+            ctx.beginPath(); ctx.moveTo(636, 488); ctx.lineTo(682, 488); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(688, 488); ctx.lineTo(677, 482); ctx.lineTo(677, 494); ctx.closePath(); ctx.fill();
+            ctx.font = '900 12.5px system-ui, sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText('Q', 494, 474);
+            ctx.fillText('Q', 662, 474);
             ctx.restore();
           }
+          // Thermometer SUBMERGED inside the basin's liquid!
           if (thermA > 0.01) {
             ctx.save(); ctx.globalAlpha = clamp01(thermA);
-            drawThermometer(742, 370, 185, t2);
+            drawThermometer(668, 355, 185, t2);
             ctx.restore();
           }
           drawSimHostPanel(1, 'heat', { running: runningHeat, t1, t2 });
           const thermBtn = { x: SIMP.x + 114, y: SIMP.y + 284 };
           const heatPlayBtn = { x: SIMP.x + 68, y: SIMP.y + 164 };
-          if (u < 0.28) {
-            cursor = { x: x2, y: 470, mode: 'pointer', clicking: u >= 0.06 && u <= 0.26 };
-          } else if (u < 0.44) {
-            const p = arcPoint(582, 470, thermBtn.x, thermBtn.y, prog(u, 0.28, 0.41), 24);
-            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.40 };
-            if (u >= 0.41) ripple = { x: thermBtn.x, y: thermBtn.y, p: prog(u, 0.41, 0.50) };
-          } else if (u < 0.64) {
-            const p = arcPoint(thermBtn.x, thermBtn.y, heatPlayBtn.x, heatPlayBtn.y, prog(u, 0.44, 0.59), 18);
-            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.58 };
-            if (u >= 0.59) ripple = { x: heatPlayBtn.x, y: heatPlayBtn.y, p: prog(u, 0.59, 0.68) };
+          if (u < 0.30) {
+            cursor = { x: bCx, y: bBaseY - 90, mode: 'pointer', clicking: u >= 0.05 && u <= 0.28 };
+          } else if (u < 0.46) {
+            const p = arcPoint(578, 460, thermBtn.x, thermBtn.y, prog(u, 0.30, 0.43), 24);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.42 };
+            if (u >= 0.43) ripple = { x: thermBtn.x, y: thermBtn.y, p: prog(u, 0.43, 0.52) };
+          } else if (u < 0.66) {
+            const p = arcPoint(thermBtn.x, thermBtn.y, heatPlayBtn.x, heatPlayBtn.y, prog(u, 0.46, 0.61), 18);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.60 };
+            if (u >= 0.61) ripple = { x: heatPlayBtn.x, y: heatPlayBtn.y, p: prog(u, 0.61, 0.70) };
           }
         } else if (sceneIdx === 8) {
-          // Scene 9: Cursor clicks 📈 button on beaker -> ONLY THEN does T-t graph appear!
+          // Scene 9: Hot beaker submerged INSIDE wide basin + cursor clicks 📈 -> ONLY THEN does T-t graph appear!
           drawTitleBanner('2. Θερμική Ισορροπία', 'Καμπύλες θερμοκρασίας–χρόνου (T₁, T₂ → Tισ = 50 °C)', 1);
           simOpen = true;
           const graphShow = u >= 0.16;
           const conv = graphShow ? easeInOut(prog(u, 0.16, 0.94)) : 0;
           const t1 = 50 + 18 * Math.exp(-conv * 3.5);
           const t2 = 50 - 18 * Math.exp(-conv * 3.5);
-          drawBeaker(285, 580, 128, 150, t1, 'Δοχείο 1', 0);
-          drawBeaker(420, 580, 128, 150, t2, 'Δοχείο 2', 0);
-          // Authentic 📈 action button next to Beaker 2
+          drawWideBasin(352, 580, 250, 140, t2, 'Θερμική Ισορροπία (Ποτήρι στη Λεκάνη)', 22);
+          drawBeaker(372, 576, 98, 136, t1, '', 0);
+          drawThermometer(444, 400, 162, t2);
+          // Authentic 📈 action button next to basin
           ctx.fillStyle = graphShow ? '#234978' : '#ffffff'; ctx.strokeStyle = '#234978'; ctx.lineWidth = 1.2;
-          ctx.beginPath(); ctx.arc(492, 466, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.arc(488, 466, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
           ctx.fillStyle = graphShow ? '#ffffff' : '#234978'; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillText('📈', 492, 466);
+          ctx.fillText('📈', 488, 466);
           if (graphShow) {
             const ga = easeOutBack(prog(u, 0.16, 0.26));
             ctx.save(); ctx.globalAlpha = clamp01(ga);
@@ -2991,9 +3072,9 @@
           }
           drawSimHostPanel(1, 'heat', { running: true, t1, t2 });
           if (u < 0.24) {
-            const p = arcPoint(640, 420, 492, 466, prog(u, 0.0, 0.15), 22);
+            const p = arcPoint(640, 420, 488, 466, prog(u, 0.0, 0.15), 22);
             cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.14 && u <= 0.19 };
-            if (u >= 0.15 && u <= 0.24) ripple = { x: 492, y: 466, p: prog(u, 0.15, 0.24) };
+            if (u >= 0.15 && u <= 0.24) ripple = { x: 488, y: 466, p: prog(u, 0.15, 0.24) };
           }
         } else if (sceneIdx === 9) {
           // Scene 10: Click Φόρτωση από Λάσο -> Click Έναρξη -> Pendulum strikes m2 -> Spring compresses -> Click × to freeze!
@@ -3087,8 +3168,8 @@
           drawLiveGraphBox(440, 240, 240, 145, 'Ταλάντωση y - t', 'y', [
             { color: '#2563eb', fn: (xU) => 0.5 + 0.36 * Math.cos(xU * Math.PI * 4) },
           ], 1);
-          drawBeaker(770, 455, 110, 128, 50.0, 'Tισ = 50 °C', 0);
-          drawBeaker(892, 455, 110, 128, 50.0, 'Ισορροπία', 0);
+          drawWideBasin(820, 455, 220, 118, 50.0, 'Tισ = 50 °C (Ποτήρι στη Λεκάνη)', 18);
+          drawBeaker(838, 451, 86, 114, 50.0, '', 0);
           drawLiveGraphBox(440, 425, 240, 145, 'Θερμότητα T - t', 'T', [
             { dashedY: 0.5, color: '#047857' },
             { color: '#dc2626', fn: (xU) => 0.5 + 0.34 * Math.exp(-xU * 3.5) },

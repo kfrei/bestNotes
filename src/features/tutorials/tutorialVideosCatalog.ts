@@ -89,7 +89,7 @@ export const TUTORIAL_VIDEOS_CATALOG: readonly TutorialVideoEntry[] = [
     sizeLabel: '~0,79 MB',
     description:
       'Αναλυτική παρουσίαση των 6 εργαστηρίων του πάνελ Sim με πλήρη παραδείγματα: Απλή Αρμονική Ταλάντωση με live διαγράμματα, Θερμική Ισορροπία με θερμόμετρο και Μηχανική.',
-    playerUrl: '/tutorial-videos/prosomoioseis-fysikis/player.html?embed=1&v=5',
+    playerUrl: '/tutorial-videos/prosomoioseis-fysikis/player.html?embed=1&v=6',
     thumbUrl: '/tutorial-videos/prosomoioseis-fysikis/thumb.jpg?v=1',
     thumbWideUrl: '/tutorial-videos/prosomoioseis-fysikis/thumb-wide.jpg?v=1',
   },
