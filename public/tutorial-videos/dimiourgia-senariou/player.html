@@ -1927,103 +1927,150 @@
 
       function drawAiStrategyModal(alpha, opts = {}) {
         if (alpha <= 0.01) return;
-        drawModalBackdrop(alpha);
+        const a = Math.min(1, alpha * 1.45);
+        drawModalBackdrop(a);
         ctx.save();
-        ctx.globalAlpha = alpha;
-        const mx = 230, my = 120, mw = 820, mh = 664;
-        ctx.shadowColor = 'rgba(15,23,42,0.28)'; ctx.shadowBlur = 32; ctx.shadowOffsetY = 12;
-        ctx.fillStyle = 'rgba(253,251,247,0.97)';
+        ctx.globalAlpha = a;
+        const mx = 220, my = 114, mw = 840, mh = 674;
+        ctx.shadowColor = 'rgba(15,23,42,0.30)'; ctx.shadowBlur = 32; ctx.shadowOffsetY = 12;
+        ctx.fillStyle = '#fdfbf7';
         ctx.beginPath(); ctx.roundRect(mx, my, mw, mh, 18); ctx.fill();
         ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1.4; ctx.stroke();
 
-        // Modal Header
-        ctx.fillStyle = '#1b2a4a'; ctx.font = '900 18px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-        ctx.fillText('✨ Δημιουργία Σεναρίου με AI — Παιδαγωγική Στόχευση', mx + 24, my + 34);
-        ctx.fillStyle = '#64748b'; ctx.font = '600 11.5px system-ui, sans-serif';
-        ctx.fillText('Δώσε θέμα ή σύνδεσμο από το σχολικό βιβλίο, επίλεξε στρατηγική & δεξιότητες.', mx + 24, my + 56);
+        // Modal Header matching real Scenario AI Modal
+        ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.roundRect(mx + 22, my + 18, 34, 34, 9); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 16px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('✨', mx + 39, my + 35);
+        ctx.fillStyle = '#1b2a4a'; ctx.font = '900 16.5px system-ui, sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText('Δημιουργία Σεναρίου με AI', mx + 66, my + 29);
+        ctx.fillStyle = '#64748b'; ctx.font = '600 10.5px system-ui, sans-serif';
+        ctx.fillText('Θέμα ή link βιβλίου → νέο διαδραστικό σενάριο με τα δικά μας εργαλεία (ελέγχεις πριν την εισαγωγή)', mx + 66, my + 47);
+        ctx.fillStyle = '#64748b'; ctx.font = 'bold 16px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('×', mx + mw - 24, my + 34);
 
-        // Topic / Link input
-        ctx.fillStyle = '#5c768d'; ctx.font = '800 10px system-ui, sans-serif';
-        ctx.fillText('ΘΕΜΑ ΜΑΘΗΜΑΤΟΣ Ή LINK ΒΙΒΛΙΟΥ (ebooks.edu.gr)', mx + 24, my + 88);
-        ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#234978'; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.roundRect(mx + 24, my + 100, mw - 48, 38, 9); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#1b2a4a'; ctx.font = '700 13px system-ui, sans-serif';
-        const typed = opts.topicText || 'Φυσική Β΄ Γυμνασίου — Πίεση (ebooks.edu.gr/ebooks/v/html/.../index4_1.html)';
-        ctx.fillText(typed, mx + 36, my + 119);
+        // Section 1: Topic + Grade + Book Link card
+        ctx.fillStyle = '#f5f2eb'; ctx.strokeStyle = '#e5dfd2'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.roundRect(mx + 20, my + 66, mw - 40, 128, 12); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#64748b'; ctx.font = '800 9px system-ui, sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText('ΘΕΜΑ / ΕΝΟΤΗΤΑ', mx + 34, my + 82);
+        ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#234978'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.roundRect(mx + 34, my + 90, mw - 68, 30, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#1b2a4a'; ctx.font = '700 12px system-ui, sans-serif';
+        ctx.fillText(opts.topicText || 'Πίεση, Υδροστατική Πίεση & Νόμος του Pascal', mx + 44, my + 105.5);
 
-        // Grade & Duration pills
-        const metaPills = ['Βαθμίδα: Β΄ Γυμνασίου', 'Διάρκεια: 45 λεπτά', 'Τρόπος: Ενιαία Σελίδα', 'Βοηθός: Αλβέρτος AI'];
-        let px = mx + 24;
-        for (const mp of metaPills) {
-          const pw = mp.length * 6.4 + 20;
-          ctx.fillStyle = '#eef4fa'; ctx.strokeStyle = '#bfd1e6'; ctx.lineWidth = 1;
-          ctx.beginPath(); ctx.roundRect(px, my + 150, pw, 26, 6); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#1b2a4a'; ctx.font = '700 10.5px system-ui, sans-serif'; ctx.textAlign = 'center';
-          ctx.fillText(mp, px + pw / 2, my + 163);
-          px += pw + 8;
-        }
+        ctx.fillStyle = '#64748b'; ctx.font = '800 9px system-ui, sans-serif';
+        ctx.fillText('ΤΑΞΗ / ΜΑΘΗΜΑ', mx + 34, my + 134);
+        ctx.fillText('🔗 LINK ΒΙΒΛΙΟΥ (ΠΡΟΑΙΡΕΤΙΚΟ)', mx + 360, my + 134);
+        ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#d6cfc0'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.roundRect(mx + 34, my + 142, 314, 28, 7); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(mx + 360, my + 142, mw - 394, 28, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#1b2a4a'; ctx.font = '600 11.5px system-ui, sans-serif';
+        ctx.fillText('Φυσική Β΄ Γυμνασίου', mx + 44, my + 156.5);
+        ctx.fillStyle = '#234978';
+        ctx.fillText('https://ebooks.edu.gr/ebooks/v/html/.../index4_1.html', mx + 370, my + 156.5);
+        ctx.fillStyle = '#64748b'; ctx.font = '600 9.5px system-ui, sans-serif';
+        ctx.fillText('Με link από το ebooks.edu.gr το σενάριο ακολουθεί ακριβώς τους ορισμούς & τα παραδείγματα του σχολικού βιβλίου.', mx + 34, my + 183);
 
-        // Pedagogical Strategy Grid (highlight in Scene 6!)
-        ctx.fillStyle = '#1b2a4a'; ctx.font = '800 11px system-ui, sans-serif'; ctx.textAlign = 'left';
-        ctx.fillText('1. ΔΙΔΑΚΤΙΚΗ ΣΤΡΑΤΗΓΙΚΗ (ΔΟΜΗ ΣΕΝΑΡΙΟΥ & ΚΑΘΟΔΗΓΗΣΗ ΑΛΒΕΡΤΟΥ)', mx + 24, my + 202);
-        const strategies = [
-          ['Διερευνητική Μάθηση', 'Υπόθεση → Πείραμα → Συμπέρασμα', opts.strategy === 0],
-          ['Καθοδηγούμενη Ανακάλυψη', 'Κλιμακωτές ερωτήσεις & έλεγχος', opts.strategy === 1],
-          ['Πειραματικός Σχεδιασμός', 'Έλεγχος μεταβλητών & μετρήσεις', opts.strategy === 2],
-          ['Επίλυση Προβλημάτων', 'Βήμα-βήμα μαθηματική μοντελοποίηση', opts.strategy === 3],
+        // Section 2: Pedagogical Strategy & Albert AI Panel (exact match to real ExplainBoards UI!)
+        ctx.fillStyle = '#e7edf5'; ctx.strokeStyle = '#cdd9e8'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.roundRect(mx + 20, my + 204, mw - 40, 294, 12); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#234978'; ctx.font = '800 10px system-ui, sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText('🧭 ΠΑΙΔΑΓΩΓΙΚΗ ΣΤΟΧΕΥΣΗ & ΣΤΡΑΤΗΓΙΚΗ ΑΛΒΕΡΤΟΥ AI', mx + 34, my + 222);
+        // Auto Albert checkbox
+        ctx.fillStyle = '#234978'; ctx.beginPath(); ctx.roundRect(mx + mw - 236, my + 215, 13, 13, 3); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 9.5px system-ui'; ctx.textAlign = 'center';
+        ctx.fillText('✓', mx + mw - 229.5, my + 222);
+        ctx.fillStyle = '#1b2a4a'; ctx.font = '700 10px system-ui, sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText('Αυτόματη ρύθμιση Αλβέρτου (Hint / AI)', mx + mw - 218, my + 222);
+
+        // Work Mode: Ατομικό | Ομαδικό (2-4)
+        ctx.fillStyle = '#475569'; ctx.font = '800 9px system-ui, sans-serif';
+        ctx.fillText('ΜΟΡΦΗ ΕΡΓΑΣΙΑΣ:', mx + 34, my + 247);
+        ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.roundRect(mx + 132, my + 236, 74, 22, 6); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = '700 10px system-ui'; ctx.textAlign = 'center';
+        ctx.fillText('👤 Ατομικό', mx + 169, my + 247.5);
+        ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#cbd5e1';
+        ctx.beginPath(); ctx.roundRect(mx + 212, my + 236, 108, 22, 6); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#1b2a4a'; ctx.fillText('👥 Ομαδικό (2–4)', mx + 266, my + 247.5);
+
+        // All 7 Real Strategies in 3-col grid
+        const realStrategies = [
+          '5E Διερευνητική',
+          'Κύκλος Διερεύνησης Pedaste',
+          'POE Ανακάλυψη',
+          'Παραγωγικός (CER)',
+          'Πράξεις & Επίλυση',
+          'Παρανοήσεις',
+          'Φύλλο Εργασίας',
         ];
-        strategies.forEach(([stTitle, stDesc, act], i) => {
-          const col = i % 2, row = Math.floor(i / 2);
-          const bx = mx + 24 + col * 392, by = my + 218 + row * 68;
+        const activeStratIdx = opts.strategy ?? 0;
+        const stW = (mw - 68 - 16) / 3;
+        realStrategies.forEach((stLbl, i) => {
+          const col = i % 3, row = Math.floor(i / 3);
+          const bx = mx + 34 + col * (stW + 8), by = my + 268 + row * 34;
+          const act = activeStratIdx === i;
           ctx.fillStyle = act ? '#1b2a4a' : '#ffffff';
-          ctx.strokeStyle = act ? '#1b2a4a' : '#d6cfc0';
-          ctx.lineWidth = act ? 2 : 1;
-          ctx.beginPath(); ctx.roundRect(bx, by, 380, 58, 10); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = act ? '#ffffff' : '#1b2a4a'; ctx.font = '800 12.5px system-ui, sans-serif'; ctx.textAlign = 'left';
-          ctx.fillText((act ? '✓ ' : '') + stTitle, bx + 14, by + 22);
-          ctx.fillStyle = act ? '#cbd5e1' : '#64748b'; ctx.font = '600 10.5px system-ui, sans-serif';
-          ctx.fillText(stDesc, bx + 14, by + 41);
+          ctx.strokeStyle = act ? '#1b2a4a' : '#cbd5e1';
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.roundRect(bx, by, stW, 28, 7); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = act ? '#ffffff' : '#1b2a4a'; ctx.font = '700 10.5px system-ui, sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText(stLbl, bx + 12, by + 14.5);
         });
 
-        // Target Skills Chips
-        ctx.fillStyle = '#1b2a4a'; ctx.font = '800 11px system-ui, sans-serif'; ctx.textAlign = 'left';
-        ctx.fillText('2. ΣΤΟΧΕΥΜΕΝΕΣ ΔΕΞΙΟΤΗΤΕΣ ΜΑΘΗΤΩΝ', mx + 24, my + 374);
-        const skills = [
-          ['Πειραματικός Σχεδιασμός', true],
-          ['Παραγωγικός Συλλογισμός', Boolean(opts.skillsStep >= 1)],
-          ['Πράξεις & Εφαρμογή Τύπων', Boolean(opts.skillsStep >= 2)],
-          ['Έλεγχος Μεταβλητών', Boolean(opts.skillsStep >= 1)],
-          ['Ανάγνωση Διαγραμμάτων', false],
-          ['Επιστημονική Αιτιολόγηση', Boolean(opts.skillsStep >= 2)],
+        // Strategy explanation line
+        ctx.fillStyle = '#334155'; ctx.font = '600 10px system-ui, sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText('Διερευνητική Μάθηση (5E): Εμπλοκή → Υπόθεση → Διερεύνηση (Πίνακας/PhET) → Εξήγηση → Εφαρμογή.', mx + 34, my + 382);
+
+        // Real Skills including 4C!
+        ctx.fillStyle = '#475569'; ctx.font = '800 9px system-ui, sans-serif';
+        ctx.fillText('ΔΕΞΙΟΤΗΤΕΣ:', mx + 34, my + 408);
+        const realSkills = [
+          ['Εννοιολογική Κατανόηση', true],
+          ['Πράξεις & Μονάδες S.I.', Boolean(opts.skillsStep >= 2)],
+          ['Παραγωγικός Συλλογισμός', true],
+          ['Πειραματικές Δεξιότητες', true],
+          ['Κριτική Σκέψη (4C)', Boolean(opts.skillsStep >= 1)],
+          ['Δημιουργικότητα (4C)', false],
+          ['Συνεργασία (4C)', Boolean(opts.skillsStep >= 1)],
+          ['Επικοινωνία (4C)', Boolean(opts.skillsStep >= 2)],
         ];
-        let sx0 = mx + 24, sy0 = my + 392;
-        skills.forEach(([sk, sel], i) => {
-          const sw = sk.length * 6.8 + 26;
-          if (sx0 + sw > mx + mw - 24) { sx0 = mx + 24; sy0 += 36; }
-          ctx.fillStyle = sel ? '#047857' : '#ffffff';
-          ctx.strokeStyle = sel ? '#047857' : '#d6cfc0';
-          ctx.lineWidth = 1.2;
-          ctx.beginPath(); ctx.roundRect(sx0, sy0, sw, 28, 7); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = sel ? '#ffffff' : '#1b2a4a'; ctx.font = '700 11px system-ui, sans-serif'; ctx.textAlign = 'center';
-          ctx.fillText((sel ? '✓ ' : '+ ') + sk, sx0 + sw / 2, sy0 + 14);
-          sx0 += sw + 8;
+        let sx0 = mx + 106, sy0 = my + 397;
+        realSkills.forEach(([sk, sel]) => {
+          const sw = sk.length * 5.9 + 26;
+          if (sx0 + sw > mx + mw - 30) { sx0 = mx + 34; sy0 += 30; }
+          ctx.fillStyle = sel ? '#234978' : '#ffffff';
+          ctx.strokeStyle = sel ? '#234978' : '#cbd5e1';
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.roundRect(sx0, sy0, sw, 23, 6); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = sel ? '#ffffff' : '#1b2a4a'; ctx.font = '700 9.8px system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText((sel ? '✓ ' : '+ ') + sk, sx0 + sw / 2, sy0 + 12);
+          sx0 += sw + 6;
         });
 
-        // Albert sync preview strip
-        ctx.fillStyle = '#eef4fa'; ctx.strokeStyle = '#bfd1e6'; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.roundRect(mx + 24, my + 480, mw - 48, 86, 12); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#1b2a4a'; ctx.font = '800 12px system-ui, sans-serif'; ctx.textAlign = 'left';
-        ctx.fillText('🧑‍🔬 Αυτόματη Προσαρμογή Ψηφιακού Βοηθού «Αλβέρτος AI»', mx + 38, my + 504);
-        ctx.fillStyle = '#334155'; ctx.font = '600 11px system-ui, sans-serif';
-        ctx.fillText('Ο Αλβέρτος θα καθοδηγεί τον μαθητή με σωκρατικές ερωτήσεις πάνω στη Διερευνητική Μάθηση', mx + 38, my + 528);
-        ctx.fillText('και στον Παραγωγικό Συλλογισμό, χωρίς να αποκαλύπτει ποτέ έτοιμη τη σωστή απάντηση.', mx + 38, my + 546);
+        // Section 3: Structure Summary card (ΔΟΜΗ ΣΕΝΑΡΙΟΥ)
+        ctx.fillStyle = '#f5f2eb'; ctx.strokeStyle = '#e5dfd2'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.roundRect(mx + 20, my + 508, mw - 40, 88, 12); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#64748b'; ctx.font = '800 9px system-ui, sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText('ΔΟΜΗ ΣΕΝΑΡΙΟΥ', mx + 34, my + 524);
+        const structItems = ['☑ Υπόθεση (Puzzle)', '☑ Έλεγχος Μεταβλητών', '☑ Πίνακας + Διάγραμμα', '☑ Προσομοίωση PhET', '☑ Πολλαπλής (4)'];
+        let ix = mx + 34;
+        structItems.forEach((it) => {
+          const iw = it.length * 5.8 + 18;
+          ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#d6cfc0';
+          ctx.beginPath(); ctx.roundRect(ix, my + 536, iw, 26, 6); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#1b2a4a'; ctx.font = '700 9.8px system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(it, ix + iw / 2, my + 549.5);
+          ix += iw + 7;
+        });
+        ctx.fillStyle = '#64748b'; ctx.font = '600 9.5px system-ui, sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText('1 κλήση AI · ~15–40 δευτ. · Θα δεις προεπισκόπηση για να διορθώσεις ή να αφαιρέσεις ό,τι θέλεις πριν μπει στη σελίδα.', mx + 34, my + 580);
 
-        // Primary CTA button
-        ctx.fillStyle = '#1b2a4a';
-        ctx.beginPath(); ctx.roundRect(mx + mw - 236, my + mh - 56, 212, 38, 10); ctx.fill();
-        ctx.fillStyle = '#ffffff'; ctx.font = '800 12.5px system-ui, sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('✨ Δημιουργία Σεναρίου', mx + mw - 130, my + mh - 37);
+        // Footer CTA
+        ctx.fillStyle = '#234978';
+        ctx.beginPath(); ctx.roundRect(mx + mw - 246, my + mh - 56, 226, 38, 9); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = '800 12px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('✨ Δημιουργία Σεναρίου με AI', mx + mw - 133, my + mh - 37);
         ctx.restore();
       }
 

@@ -2021,7 +2021,7 @@
       // =========================================================================
 
 
-      // Authentic Liquid Glass Simulation Host Panel (all 6 real tabs + per-tab controls)
+      // Authentic Liquid Glass Simulation Host Panel (100% matching real ExplainBoards SimulationHostPanel & all 6 real tab controls)
       function drawSimHostPanel(alpha, activeTab, opts = {}) {
         if (alpha <= 0.01) return;
         ctx.save();
@@ -2040,8 +2040,9 @@
         ctx.stroke();
 
         // Header
-        ctx.fillStyle = '#1b2a4a';
+        ctx.fillStyle = '#234978';
         ctx.beginPath(); ctx.arc(x + 18, y + 20, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#1b2a4a';
         ctx.font = '800 12.5px system-ui, sans-serif';
         ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
         ctx.fillText('Προσομοίωση', x + 28, y + 20);
@@ -2055,6 +2056,7 @@
           ['circuits', 'Κυκλώματα'], ['springs', 'Ελατήρια'], ['forces', 'Δυνάμεις'],
           ['heat', 'Θερμότητα'], ['atom', 'Άτομο'], ['gravity', 'Μηχανική'],
         ];
+        const effectiveTab = activeTab === 'overview' ? (opts.highlightTab || 'circuits') : activeTab;
         const tw = (w - 28 - 10) / 3;
         const th = 25;
         tabs.forEach(([id, label], idx) => {
@@ -2062,9 +2064,12 @@
           const row = Math.floor(idx / 3);
           const tx = x + 14 + col * (tw + 5);
           const ty = y + 38 + row * (th + 5);
-          const isAct = activeTab === id || opts.highlightTab === id;
-          ctx.fillStyle = isAct ? '#1b2a4a' : '#f1ede4';
+          const isAct = effectiveTab === id;
+          ctx.fillStyle = isAct ? '#234978' : '#efebe3';
           ctx.beginPath(); ctx.roundRect(tx, ty, tw, th, 7); ctx.fill();
+          ctx.strokeStyle = isAct ? '#234978' : '#dfd8cb';
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
           ctx.fillStyle = isAct ? '#ffffff' : '#1b2a4a';
           ctx.font = '700 10.5px system-ui, sans-serif';
           ctx.textAlign = 'center';
@@ -2073,131 +2078,226 @@
 
         // Divider
         ctx.strokeStyle = '#e7e2d8';
-        ctx.beginPath(); ctx.moveTo(x + 14, y + 102); ctx.lineTo(x + w - 14, y + 102); ctx.stroke();
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x + 14, y + 101); ctx.lineTo(x + w - 14, y + 101); ctx.stroke();
 
-        // Play / Pause CTA button
-        const running = Boolean(opts.running);
-        ctx.fillStyle = running ? '#047857' : '#1b2a4a';
-        ctx.beginPath(); ctx.roundRect(x + 14, y + 112, w - 62, 32, 8); ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '800 11.5px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(running ? '⏸ Παύση' : '▶ Έναρξη', x + 14 + (w - 62) / 2, y + 128);
-        // Reset icon button
-        ctx.fillStyle = '#f1ede4';
-        ctx.beginPath(); ctx.roundRect(x + w - 42, y + 112, 28, 32, 8); ctx.fill();
-        ctx.fillStyle = '#1b2a4a';
-        ctx.font = 'bold 13px system-ui, sans-serif';
-        ctx.fillText('↺', x + w - 28, y + 128);
-
-        // Per-tab authentic controls
-        const drawSlider = (sy, label, valText, ratio, accent = '#1b2a4a') => {
-          ctx.fillStyle = '#475569'; ctx.font = '700 10.5px system-ui, sans-serif'; ctx.textAlign = 'left';
+        // Reusable authentic control helpers
+        const drawSlider = (sy, label, valText, ratio, accent = '#234978') => {
+          ctx.fillStyle = '#475569'; ctx.font = '700 10.2px system-ui, sans-serif'; ctx.textAlign = 'left';
           ctx.fillText(label, x + 16, sy);
-          ctx.fillStyle = '#1b2a4a'; ctx.font = '800 10.5px system-ui, sans-serif'; ctx.textAlign = 'right';
+          ctx.fillStyle = '#1b2a4a'; ctx.font = '800 10.2px system-ui, sans-serif'; ctx.textAlign = 'right';
           ctx.fillText(valText, x + w - 16, sy);
           const bx = x + 16, bw = w - 32, by = sy + 11;
           ctx.fillStyle = '#e2e8f0'; ctx.beginPath(); ctx.roundRect(bx, by, bw, 5, 3); ctx.fill();
           ctx.fillStyle = accent; ctx.beginPath(); ctx.roundRect(bx, by, bw * clamp01(ratio), 5, 3); ctx.fill();
           ctx.fillStyle = '#ffffff'; ctx.strokeStyle = accent; ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.arc(bx + bw * clamp01(ratio), by + 2.5, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.arc(bx + bw * clamp01(ratio), by + 2.5, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         };
-        const drawCheck = (cx0, cy0, label, checked) => {
-          ctx.fillStyle = checked ? '#1b2a4a' : '#ffffff';
-          ctx.strokeStyle = checked ? '#1b2a4a' : '#cbd5e1';
-          ctx.lineWidth = 1.4;
-          ctx.beginPath(); ctx.roundRect(cx0, cy0 - 6, 13, 13, 3.5); ctx.fill(); ctx.stroke();
+        const drawCheck = (cx0, cy0, label, checked, rightTag = '') => {
+          ctx.fillStyle = checked ? '#234978' : '#ffffff';
+          ctx.strokeStyle = checked ? '#234978' : '#cbd5e1';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.roundRect(cx0, cy0 - 6, 12.5, 12.5, 3.5); ctx.fill(); ctx.stroke();
           if (checked) {
             ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.8;
-            ctx.beginPath(); ctx.moveTo(cx0 + 3, cy0 + 0.5); ctx.lineTo(cx0 + 5.5, cy0 + 3); ctx.lineTo(cx0 + 10, cy0 - 2.5); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(cx0 + 2.8, cy0 + 0.5); ctx.lineTo(cx0 + 5.2, cy0 + 2.8); ctx.lineTo(cx0 + 9.6, cy0 - 2.4); ctx.stroke();
           }
-          ctx.fillStyle = '#1e293b'; ctx.font = '700 10.5px system-ui, sans-serif'; ctx.textAlign = 'left';
-          ctx.fillText(label, cx0 + 18, cy0 + 1);
+          ctx.fillStyle = '#1e293b'; ctx.font = '700 10.2px system-ui, sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText(label, cx0 + 17, cy0 + 0.5);
+          if (rightTag) {
+            ctx.fillStyle = checked ? '#234978' : '#64748b';
+            ctx.font = '700 9.2px system-ui, sans-serif'; ctx.textAlign = 'right';
+            ctx.fillText(rightTag, x + w - 22, cy0 + 0.5);
+          }
+        };
+        const drawPrimaryTransport = (ty, running, startLabel = 'Έναρξη') => {
+          ctx.fillStyle = running ? '#d97706' : '#234978';
+          ctx.beginPath(); ctx.roundRect(x + 14, ty, w - 62, 30, 8); ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '800 11.2px system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(running ? '⏸ Παύση' : '▶ ' + startLabel, x + 14 + (w - 62) / 2, ty + 15.5);
+          ctx.fillStyle = '#efebe3'; ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.roundRect(x + w - 42, ty, 28, 30, 8); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#1b2a4a'; ctx.font = 'bold 13px system-ui, sans-serif';
+          ctx.fillText('↺', x + w - 28, ty + 15.5);
+        };
+        const drawNamedSimCard = (cy0, btnLabel, activeLabel, pillName) => {
+          ctx.fillStyle = 'rgba(255,255,255,0.68)'; ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.roundRect(x + 14, cy0, w - 28, 60, 11); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#efebe3'; ctx.strokeStyle = '#dfd8cb';
+          ctx.beginPath(); ctx.roundRect(x + 22, cy0 + 7, w - 44, 22, 6); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#234978'; ctx.font = '700 10px system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('+ ' + btnLabel, x + w / 2, cy0 + 18.5);
+          ctx.fillStyle = '#64748b'; ctx.font = '700 8.5px system-ui, sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText(activeLabel, x + 22, cy0 + 44);
+          ctx.fillStyle = '#ecfdf5'; ctx.strokeStyle = '#6ee7b7';
+          ctx.beginPath(); ctx.roundRect(x + 114, cy0 + 35, 82, 18, 6); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#047857'; ctx.font = '700 9.5px system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(pillName, x + 155, cy0 + 44.5);
         };
 
-        if (activeTab === 'springs') {
+        const running = Boolean(opts.running);
+
+        if (effectiveTab === 'circuits') {
+          drawNamedSimCard(y + 110, 'Νέο Κύκλωμα (κύκλωμα1)', 'ΕΝΕΡΓΟ ΚΥΚΛΩΜΑ:', 'κύκλωμα1');
+          drawPrimaryTransport(y + 178, running, 'Έναρξη');
+          // Ένωση & Ολοκλήρωση row
+          const bw2 = (w - 34) / 2;
+          ctx.fillStyle = '#efebe3'; ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.roundRect(x + 14, y + 216, bw2, 26, 7); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.roundRect(x + 20 + bw2, y + 216, bw2, 26, 7); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#1b2a4a'; ctx.font = '700 10.2px system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('Ένωση', x + 14 + bw2 / 2, y + 229.5);
+          ctx.fillText('Ολοκλήρωση', x + 20 + bw2 + bw2 / 2, y + 229.5);
+          // Switch & Flow card
+          ctx.fillStyle = 'rgba(255,255,255,0.68)'; ctx.strokeStyle = '#dfd8cb';
+          ctx.beginPath(); ctx.roundRect(x + 14, y + 250, w - 28, 122, 11); ctx.fill(); ctx.stroke();
+          drawCheck(x + 22, y + 270, 'Διακόπτης Κλειστός', true, 'ON');
+          drawCheck(x + 22, y + 294, 'Εμφάνιση Ηλεκτρονίων (e⁻)', true, 'ON');
+          drawCheck(x + 22, y + 318, 'Σκούρα Γραμμή Αγωγού', true);
+          ctx.fillStyle = '#64748b'; ctx.font = '700 9px system-ui, sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText('ΦΟΡΑ ΡΕΥΜΑΤΟΣ:', x + 22, y + 340);
+          ctx.fillStyle = '#234978'; ctx.beginPath(); ctx.roundRect(x + 22, y + 348, 108, 18, 5); ctx.fill();
+          ctx.fillStyle = '#ffffff'; ctx.font = '700 9.2px system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('Ηλεκτρόνια (e⁻)', x + 76, y + 357.5);
+          ctx.fillStyle = '#efebe3'; ctx.beginPath(); ctx.roundRect(x + 136, y + 348, 106, 18, 5); ctx.fill();
+          ctx.fillStyle = '#1b2a4a'; ctx.fillText('Συμβατική (I)', x + 189, y + 357.5);
+        } else if (effectiveTab === 'springs') {
+          drawNamedSimCard(y + 110, 'Νέο Ελατήριο (ελατήριο1)', 'ΕΝΕΡΓΟ ΕΛΑΤΗΡΙΟ:', 'ελατήριο1');
+          drawPrimaryTransport(y + 178, running, 'Έναρξη');
           const kVal = opts.k ?? 30;
           const mVal = opts.m ?? 0.6;
-          drawSlider(y + 168, 'Σταθερά Ελατηρίου (k)', kVal.toFixed(0) + ' N/m', (kVal - 10) / 70, '#234978');
-          drawSlider(y + 206, 'Μάζα Βαριδιού (m)', mVal.toFixed(1) + ' kg', (mVal - 0.2) / 1.8, '#234978');
-          drawSlider(y + 244, 'Απόσβεση (b)', '0.00 (Ιδανικό)', 0.0, '#64748b');
+          drawSlider(y + 224, 'Σταθερά Ελατηρίου (k)', kVal.toFixed(0) + ' N/m', (kVal - 10) / 70, '#234978');
+          drawSlider(y + 258, 'Μάζα Βαριδιού (m)', mVal.toFixed(1) + ' kg', (mVal - 0.2) / 1.8, '#234978');
+          drawSlider(y + 292, 'Απόσβεση (b)', '0.00 (Ιδανικό)', 0.0, '#64748b');
           // Graph toggles
-          ctx.fillStyle = '#eef4fa'; ctx.beginPath(); ctx.roundRect(x + 14, y + 274, w - 28, 76, 10); ctx.fill();
-          ctx.fillStyle = '#234978'; ctx.font = '800 9.5px system-ui, sans-serif'; ctx.textAlign = 'left';
-          ctx.fillText('ΖΩΝΤΑΝΑ ΔΙΑΓΡΑΜΜΑΤΑ', x + 24, y + 290);
-          drawCheck(x + 24, y + 312, 'y - t (Απομάκρυνση)', Boolean(opts.graphsOn));
-          drawCheck(x + 178, y + 312, 'u - t', Boolean(opts.graphsOn));
-          drawCheck(x + 24, y + 334, 'K, U - t (Ενέργειες)', Boolean(opts.graphsOn));
-          // Energy bars
+          ctx.fillStyle = 'rgba(255,255,255,0.72)'; ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.roundRect(x + 14, y + 318, w - 28, 66, 10); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#234978'; ctx.font = '800 9px system-ui, sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText('ΔΙΑΓΡΑΜΜΑΤΑ', x + 22, y + 332);
+          drawCheck(x + 22, y + 352, 'y - t', Boolean(opts.graphsOn));
+          drawCheck(x + 102, y + 352, 'u - t', Boolean(opts.graphsOn));
+          drawCheck(x + 176, y + 352, 'K, U - t', Boolean(opts.graphsOn));
+          ctx.fillStyle = '#475569'; ctx.font = '700 9.5px system-ui, sans-serif';
           const kPct = clamp01(opts.kPct ?? 0.5);
           const uPct = clamp01(opts.uPct ?? 0.5);
-          ctx.fillStyle = '#f7f5f0'; ctx.beginPath(); ctx.roundRect(x + 14, y + 362, w - 28, 82, 10); ctx.fill();
-          ctx.fillStyle = '#1b2a4a'; ctx.font = '800 10.5px system-ui, sans-serif'; ctx.textAlign = 'left';
-          ctx.fillText('Μηχανική Ενέργεια (E = 1.8 J)', x + 24, y + 380);
-          ctx.fillStyle = '#2563eb'; ctx.fillRect(x + 24, y + 394, (w - 48) * kPct, 8);
-          ctx.fillStyle = '#059669'; ctx.fillRect(x + 24, y + 412, (w - 48) * uPct, 8);
-          ctx.fillStyle = '#475569'; ctx.font = '600 9.5px system-ui, sans-serif';
-          ctx.fillText('K (Κινητική) · U (Δυναμική)', x + 24, y + 432);
-        } else if (activeTab === 'heat') {
+          ctx.fillStyle = '#2563eb'; ctx.fillRect(x + 22, y + 370, (w - 48) * 0.46 * kPct, 5);
+          ctx.fillStyle = '#059669'; ctx.fillRect(x + w * 0.52, y + 370, (w - 48) * 0.44 * uPct, 5);
+        } else if (effectiveTab === 'forces') {
+          drawNamedSimCard(y + 110, 'Νέα Δύναμη (δύναμη1)', 'ΕΝΕΡΓΕΣ ΔΥΝΑΜΕΙΣ:', 'δύναμη1');
+          drawPrimaryTransport(y + 178, running, 'Έναρξη');
+          ctx.fillStyle = 'rgba(255,255,255,0.72)'; ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.roundRect(x + 14, y + 216, w - 28, 128, 10); ctx.fill(); ctx.stroke();
+          drawCheck(x + 22, y + 236, 'Συνισταμένη Δύναμη (Fολ)', true, 'ON');
+          drawCheck(x + 22, y + 260, 'Ανάλυση σε Άξονες (Fx, Fy)', true, 'ON');
+          drawCheck(x + 22, y + 284, 'Κανόνας Παραλληλογράμμου', true);
+          drawCheck(x + 22, y + 308, 'Εμφάνιση Τιμών (N) & Γωνιών', true);
+          ctx.fillStyle = '#ecfdf5'; ctx.strokeStyle = '#a7f3d0';
+          ctx.beginPath(); ctx.roundRect(x + 22, y + 320, w - 44, 18, 5); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#047857'; ctx.font = '700 9.5px system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('Fολ = 12.4 N · θ = 24°', x + w / 2, y + 329.5);
+        } else if (effectiveTab === 'heat') {
           const t1 = opts.t1 ?? 80;
           const t2 = opts.t2 ?? 20;
-          drawSlider(y + 168, 'Δοχείο 1 (Νερό · 0.5 kg)', Math.round(t1) + ' °C', t1 / 100, '#dc2626');
-          drawSlider(y + 206, 'Δοχείο 2 (Νερό · 0.5 kg)', Math.round(t2) + ' °C', t2 / 100, '#2563eb');
-          ctx.fillStyle = '#eef4fa'; ctx.beginPath(); ctx.roundRect(x + 14, y + 244, w - 28, 66, 10); ctx.fill();
-          drawCheck(x + 24, y + 266, 'Θερμική Επαφή / Ανάμειξη', Boolean(opts.contactOn));
-          drawCheck(x + 24, y + 292, 'Διάγραμμα T - t & Θερμόμετρο', Boolean(opts.graphOn));
-          ctx.fillStyle = '#fff7ed'; ctx.strokeStyle = '#fed7aa'; ctx.lineWidth = 1;
-          ctx.beginPath(); ctx.roundRect(x + 14, y + 326, w - 28, 96, 10); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#9a3412'; ctx.font = '800 10.5px system-ui, sans-serif'; ctx.textAlign = 'left';
-          ctx.fillText('ΖΩΝΤΑΝΕΣ ΜΕΤΡΗΣΕΙΣ', x + 24, y + 346);
-          ctx.fillStyle = '#dc2626'; ctx.font = '800 13px system-ui, sans-serif';
-          ctx.fillText('T₁ = ' + t1.toFixed(1) + ' °C', x + 24, y + 372);
+          // Active sim pill
+          ctx.fillStyle = 'rgba(255,255,255,0.68)'; ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.roundRect(x + 14, y + 110, w - 28, 34, 10); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#64748b'; ctx.font = '700 8.8px system-ui, sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText('ΕΝΕΡΓΗ ΠΡΟΣΟΜΟΙΩΣΗ:', x + 22, y + 127);
+          ctx.fillStyle = '#ecfdf5'; ctx.strokeStyle = '#6ee7b7';
+          ctx.beginPath(); ctx.roundRect(x + 144, y + 118, 92, 18, 6); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#047857'; ctx.font = '700 9.5px system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('θερμότητα1', x + 190, y + 127.5);
+          // 2-col row: [Εκκίνηση + ↺] [Χρονόμετρο]
+          const halfW = (w - 34) / 2;
+          ctx.fillStyle = running ? '#234978' : '#efebe3'; ctx.strokeStyle = '#dfd8cb';
+          ctx.beginPath(); ctx.roundRect(x + 14, y + 150, halfW - 28, 28, 8); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = running ? '#ffffff' : '#1b2a4a'; ctx.font = '700 10.2px system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(running ? '⏸ Παύση' : '▶ Εκκίνηση', x + 14 + (halfW - 28) / 2, y + 164.5);
+          ctx.fillStyle = '#efebe3'; ctx.beginPath(); ctx.roundRect(x + 14 + halfW - 24, y + 150, 24, 28, 8); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#1b2a4a'; ctx.font = 'bold 12px system-ui, sans-serif'; ctx.fillText('↺', x + 14 + halfW - 12, y + 164.5);
+          ctx.fillStyle = '#efebe3'; ctx.beginPath(); ctx.roundRect(x + 20 + halfW, y + 150, halfW, 28, 8); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#1b2a4a'; ctx.font = '700 10.2px system-ui, sans-serif';
+          ctx.fillText('⏱ Χρονόμετρο', x + 20 + halfW + halfW / 2, y + 164.5);
+          // Ambient temp card
+          ctx.fillStyle = 'rgba(255,255,255,0.72)'; ctx.strokeStyle = '#dfd8cb';
+          ctx.beginPath(); ctx.roundRect(x + 14, y + 186, w - 28, 56, 10); ctx.fill(); ctx.stroke();
+          drawSlider(y + 204, 'Θερμοκρασία Περιβάλλοντος', '20 °C', 0.4, '#234978');
+          // Apparatus mini ribbon (6 real heat objects)
+          ctx.fillStyle = '#f5f1e8'; ctx.strokeStyle = '#e3ddd2';
+          ctx.beginPath(); ctx.roundRect(x + 14, y + 250, w - 28, 48, 10); ctx.fill(); ctx.stroke();
+          const hObjs = ['🔥 Καμιν.', '▲ Τρίποδ.', '🧪 Ποτήρι', '🥣 Λεκάνη', '🌡 Θερμ.', '🧊 Πάγος'];
+          const cw3 = (w - 40) / 3;
+          hObjs.forEach((lbl, i) => {
+            const ox = x + 20 + (i % 3) * cw3;
+            const oy = y + 264 + Math.floor(i / 3) * 20;
+            ctx.fillStyle = '#1b2a4a'; ctx.font = '700 8.8px system-ui, sans-serif'; ctx.textAlign = 'left';
+            ctx.fillText(lbl, ox, oy);
+          });
+          // Live readings card
+          ctx.fillStyle = '#fff7ed'; ctx.strokeStyle = '#fed7aa';
+          ctx.beginPath(); ctx.roundRect(x + 14, y + 306, w - 28, 76, 10); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#9a3412'; ctx.font = '800 9.5px system-ui, sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText('ΔΟΧΕΙΑ ΣΕ ΘΕΡΜΙΚΗ ΕΠΑΦΗ', x + 22, y + 322);
+          ctx.fillStyle = '#dc2626'; ctx.font = '800 12px system-ui, sans-serif';
+          ctx.fillText('T₁ = ' + t1.toFixed(1) + ' °C', x + 22, y + 344);
           ctx.fillStyle = '#2563eb';
-          ctx.fillText('T₂ = ' + t2.toFixed(1) + ' °C', x + 168, y + 372);
-          ctx.fillStyle = '#047857'; ctx.font = '700 11px system-ui, sans-serif';
-          ctx.fillText('Θερμοκρασία Ισορροπίας: Tισ = 50.0 °C', x + 24, y + 402);
-        } else if (activeTab === 'gravity') {
-          ctx.fillStyle = '#eef4fa'; ctx.beginPath(); ctx.roundRect(x + 14, y + 160, w - 28, 64, 10); ctx.fill();
-          ctx.fillStyle = '#234978'; ctx.font = '800 9.5px system-ui, sans-serif'; ctx.textAlign = 'left';
-          ctx.fillText('ΣΩΜΑ ΔΙΑΓΡΑΜΜΑΤΩΝ & ΕΝΕΡΓΕΙΑΣ', x + 24, y + 176);
+          ctx.fillText('T₂ = ' + t2.toFixed(1) + ' °C', x + 150, y + 344);
+          ctx.fillStyle = '#047857'; ctx.font = '700 10.2px system-ui, sans-serif';
+          ctx.fillText('Ισορροπία: Tισ = 50.0 °C', x + 22, y + 368);
+        } else if (effectiveTab === 'atom') {
+          drawNamedSimCard(y + 110, 'Νέο Άτομο (άτομο1)', 'ΕΝΕΡΓΟ ΑΤΟΜΟ:', '⁶C · Άνθρακας');
+          ctx.fillStyle = '#234978'; ctx.beginPath(); ctx.roundRect(x + 14, y + 178, w - 28, 28, 8); ctx.fill();
+          ctx.fillStyle = '#ffffff'; ctx.font = '700 10.5px system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('⚛ Περιοδικός Πίνακας Στοιχείων', x + w / 2, y + 192.5);
+          ctx.fillStyle = 'rgba(255,255,255,0.72)'; ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.roundRect(x + 14, y + 214, w - 28, 128, 10); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#1b2a4a'; ctx.font = '800 10.5px system-ui, sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText('ΔΟΜΗ BOHR (K: 2 · L: 4)', x + 22, y + 232);
+          drawCheck(x + 22, y + 256, 'Πρωτόνια (p⁺ = 6)', true, 'Z = 6');
+          drawCheck(x + 22, y + 280, 'Νετρόνια (n⁰ = 6)', true, 'A = 12');
+          drawCheck(x + 22, y + 304, 'Ηλεκτρόνια Στιβάδων (e⁻ = 6)', true);
+          drawCheck(x + 22, y + 328, 'Χημικοί Δεσμοί & Αντιδράσεις', true);
+        } else {
+          // Real Gravity / Mechanics Control Panel (exact match to GravityControlPanel.tsx!)
+          ctx.fillStyle = '#d6cbb8'; ctx.strokeStyle = '#bfb097'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.roundRect(x + 14, y + 109, w - 28, 25, 7); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#2c251d'; ctx.font = '700 10.2px system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('⛶ Φόρτωση από Λάσο (6)', x + w / 2, y + 122);
+          drawPrimaryTransport(y + 140, running, 'Έναρξη');
+          // Scene summary pill
+          ctx.fillStyle = '#f5f1e8'; ctx.strokeStyle = '#e3ddd2';
+          ctx.beginPath(); ctx.roundRect(x + 14, y + 176, w - 28, 22, 6); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#1b2a4a'; ctx.font = '700 9.6px system-ui, sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText('Σώματα: 2 · Επιφάνειες: ✓', x + 22, y + 187.5);
+          ctx.fillStyle = '#64748b'; ctx.textAlign = 'right';
+          ctx.fillText('u = 0.0 m/s', x + w - 22, y + 187.5);
+          // Physics checkboxes card
+          ctx.fillStyle = 'rgba(255,255,255,0.72)'; ctx.strokeStyle = '#dfd8cb';
+          ctx.beginPath(); ctx.roundRect(x + 14, y + 204, w - 28, 88, 10); ctx.fill(); ctx.stroke();
+          drawCheck(x + 22, y + 220, 'Ελαστικές Κρούσεις', true, 'ON (Ιδανικό)');
+          drawCheck(x + 22, y + 240, 'Τριβή Επιφάνειας (μ)', false, 'OFF (Ιδανικό)');
+          drawCheck(x + 22, y + 260, 'Όρια Σελίδας', true, 'ON');
+          drawCheck(x + 22, y + 280, 'Τροχιά-Οδηγός', true, 'ON');
+          // Body selector + mass match card
+          ctx.fillStyle = '#eef4fa'; ctx.strokeStyle = '#cbd5e1';
+          ctx.beginPath(); ctx.roundRect(x + 14, y + 298, w - 28, 56, 10); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#234978'; ctx.font = '800 8.8px system-ui, sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText('ΣΩΜΑ ΔΙΑΓΡΑΜΜΑΤΩΝ & ΕΝΕΡΓΕΙΑΣ', x + 22, y + 312);
           const pills = [['m₁', true], ['m₂', false], ['Σύστημα', false]];
-          let px0 = x + 24;
+          let px0 = x + 22;
           for (const [pl, act] of pills) {
-            ctx.fillStyle = act ? '#1b2a4a' : '#ffffff';
-            ctx.beginPath(); ctx.roundRect(px0, y + 190, 68, 22, 6); ctx.fill();
+            ctx.fillStyle = act ? '#234978' : '#ffffff';
+            ctx.beginPath(); ctx.roundRect(px0, y + 324, 68, 20, 5); ctx.fill();
             ctx.fillStyle = act ? '#ffffff' : '#1b2a4a';
-            ctx.font = '700 10.5px system-ui, sans-serif'; ctx.textAlign = 'center';
-            ctx.fillText(pl, px0 + 34, y + 201);
+            ctx.font = '700 9.8px system-ui, sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText(pl, px0 + 34, y + 334.5);
             px0 += 76;
           }
-          ctx.fillStyle = '#ecfdf5'; ctx.strokeStyle = '#a7f3d0'; ctx.lineWidth = 1;
-          ctx.beginPath(); ctx.roundRect(x + 14, y + 238, w - 28, 72, 10); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#065f46'; ctx.font = '800 11px system-ui, sans-serif'; ctx.textAlign = 'left';
-          ctx.fillText('ΜΑΖΕΣ ΣΩΜΑΤΩΝ    ✓ m₁ = m₂ (3.0 kg)', x + 24, y + 260);
-          ctx.fillStyle = '#047857'; ctx.font = '700 10.5px system-ui, sans-serif';
-          ctx.fillText('✓ Ελαστικές Κρούσεις: ON (Ιδανικό)', x + 24, y + 286);
-        } else {
-          ctx.fillStyle = '#f7f5f0'; ctx.beginPath(); ctx.roundRect(x + 14, y + 162, w - 28, 270, 10); ctx.fill();
-          const desc = [
-            ['⚡ Κυκλώματα', 'Μπαταρίες, λαμπτήρες, φορά ρεύματος'],
-            ['〰 Ελατήρια', 'Νόμος Hooke, ταλάντωση & διαγράμματα'],
-            ['↗ Δυνάμεις', 'Ανάλυση & συνισταμένη διανυσμάτων'],
-            ['🌡 Θερμότητα', 'Θερμική ισορροπία, αλλαγές φάσης'],
-            ['⚛ Άτομο', 'Μοντέλο Bohr & χημικές αντιδράσεις'],
-            ['⚙ Μηχανική', 'Εκκρεμή, ράμπες, κρούσεις & ελατήρια'],
-          ];
-          desc.forEach(([t0, d0], i) => {
-            const ry = y + 186 + i * 40;
-            const hl = opts.highlightIdx === i;
-            if (hl) {
-              ctx.fillStyle = '#e0eaf6';
-              ctx.beginPath(); ctx.roundRect(x + 20, ry - 14, w - 40, 34, 7); ctx.fill();
-            }
-            ctx.fillStyle = '#1b2a4a'; ctx.font = '800 11px system-ui, sans-serif'; ctx.textAlign = 'left';
-            ctx.fillText(t0, x + 28, ry - 1);
-            ctx.fillStyle = '#5c768d'; ctx.font = '600 9.5px system-ui, sans-serif';
-            ctx.fillText(d0, x + 28, ry + 13);
-          });
+          ctx.fillStyle = '#ecfdf5'; ctx.strokeStyle = '#a7f3d0';
+          ctx.beginPath(); ctx.roundRect(x + 14, y + 360, w - 28, 32, 8); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#065f46'; ctx.font = '800 10px system-ui, sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText('ΜΑΖΕΣ:  ✓ m₁ = m₂ (3.0 kg)', x + 22, y + 376.5);
         }
         ctx.restore();
       }
@@ -2231,44 +2331,73 @@
         ctx.restore();
       }
 
-      function drawVerticalSpring(cx, topY, lengthPx, coils = 10, amp = 18, color = '#1b2a4a') {
+      function drawHelicalSpringSegment(x0, y0, x1, y1, coils = 9, amp = 16, color = '#1b2a4a', lineWidth = 2.6) {
+        const dx = x1 - x0;
+        const dy = y1 - y0;
+        const L = Math.max(24, Math.hypot(dx, dy));
+        const ang = Math.atan2(dy, dx);
         ctx.save();
+        ctx.translate(x0, y0);
+        ctx.rotate(ang);
+        const uStart = 0.08;
+        const uEnd = 0.92;
+        const ru = 0.038;
+        const theta0 = -Math.PI / 2;
+        const theta1 = 2 * Math.PI * coils + Math.PI / 2;
+        const dTheta = theta1 - theta0;
+        const steps = coils * 20;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lineWidth;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        for (let i = 0; i <= steps; i++) {
+          const s = i / steps;
+          const th = theta0 + s * dTheta;
+          const uBase = uStart + ru + s * (uEnd - ru - (uStart + ru));
+          const px = (uBase + ru * Math.sin(th)) * L;
+          const py = -Math.cos(th) * amp;
+          ctx.lineTo(px, py);
+        }
+        ctx.lineTo(L, 0);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawVerticalSpring(cx, topY, lengthPx, coils = 9, amp = 17, color = '#1b2a4a') {
+        ctx.save();
+        // Ceiling mount bar + diagonal hatching
         ctx.strokeStyle = '#1b2a4a'; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(cx - 54, topY); ctx.lineTo(cx + 54, topY); ctx.stroke();
-        // Hatching above ceiling
+        ctx.beginPath(); ctx.moveTo(cx - 56, topY); ctx.lineTo(cx + 56, topY); ctx.stroke();
         ctx.lineWidth = 1.2; ctx.strokeStyle = '#64748b';
-        for (let hx = cx - 46; hx <= cx + 46; hx += 12) {
+        for (let hx = cx - 48; hx <= cx + 48; hx += 11) {
           ctx.beginPath(); ctx.moveTo(hx, topY); ctx.lineTo(hx + 7, topY - 9); ctx.stroke();
         }
-        // Coil
-        const lead = 14;
-        const span = Math.max(24, lengthPx - lead * 2);
-        ctx.strokeStyle = color; ctx.lineWidth = 2.6; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(cx, topY);
-        ctx.lineTo(cx, topY + lead);
-        const steps = coils * 16;
-        for (let i = 1; i <= steps; i++) {
-          const u = i / steps;
-          const th = u * coils * Math.PI * 2;
-          ctx.lineTo(cx + Math.sin(th) * amp, topY + lead + u * span);
-        }
-        ctx.lineTo(cx, topY + lengthPx);
-        ctx.stroke();
+        ctx.fillStyle = '#234978';
+        ctx.beginPath(); ctx.arc(cx, topY, 3.8, 0, Math.PI * 2); ctx.fill();
+        drawHelicalSpringSegment(cx, topY, cx, topY + lengthPx, coils, amp, color, 2.5);
         ctx.restore();
       }
 
       function drawWeightBlock(cx, topY, w, h, label) {
         ctx.save();
+        // Top hook ring
+        ctx.strokeStyle = '#1b2a4a'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(cx, topY - 3, 5, Math.PI, Math.PI * 2); ctx.stroke();
+        // Shaded 3D metal weight block matching ExplainBoards weight preset
         const grad = ctx.createLinearGradient(cx - w / 2, topY, cx + w / 2, topY + h);
-        grad.addColorStop(0, '#3b5998');
+        grad.addColorStop(0, '#4b5563');
+        grad.addColorStop(0.45, '#334155');
         grad.addColorStop(1, '#1b2a4a');
         ctx.fillStyle = grad;
-        ctx.beginPath(); ctx.roundRect(cx - w / 2, topY, w, h, 8); ctx.fill();
-        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.6; ctx.stroke();
-        ctx.fillStyle = '#ffffff'; ctx.font = '800 13px system-ui, sans-serif';
+        ctx.beginPath(); ctx.roundRect(cx - w / 2, topY, w, h, 6); ctx.fill();
+        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.8; ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.fillRect(cx - w / 2 + 4, topY + 3, w - 8, 5);
+        ctx.fillStyle = '#ffffff'; ctx.font = '800 12.5px system-ui, sans-serif';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(label, cx, topY + h / 2);
+        ctx.fillText(label, cx, topY + h / 2 + 1);
         ctx.restore();
       }
 
@@ -2450,42 +2579,160 @@
             ctx.fillText(c.title, c.x + 16, c.y + 26);
             ctx.fillStyle = '#64748b'; ctx.font = '600 11px system-ui, sans-serif';
             ctx.fillText(c.sub, c.x + 16, c.y + 44);
-            // Mini animated icon per card
+            // Authentic miniature ExplainBoards simulations inside each card!
             const mcx = c.x + 163, mcy = c.y + 132;
+            // Subtle warm paper grid inside card preview area
+            ctx.save();
+            ctx.fillStyle = '#fdfbf7';
+            ctx.strokeStyle = '#e7e2d8';
+            ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.roundRect(c.x + 14, c.y + 56, 298, 144, 10); ctx.fill(); ctx.stroke();
+            ctx.clip();
+            ctx.strokeStyle = 'rgba(203,213,225,0.32)'; ctx.lineWidth = 0.7;
+            for (let gx = c.x + 30; gx < c.x + 310; gx += 18) {
+              ctx.beginPath(); ctx.moveTo(gx, c.y + 56); ctx.lineTo(gx, c.y + 200); ctx.stroke();
+            }
+            for (let gy = c.y + 72; gy < c.y + 200; gy += 18) {
+              ctx.beginPath(); ctx.moveTo(c.x + 14, gy); ctx.lineTo(c.x + 312, gy); ctx.stroke();
+            }
+
             if (idx === 0) {
-              ctx.strokeStyle = '#1b2a4a'; ctx.lineWidth = 2.2;
-              ctx.strokeRect(mcx - 70, mcy - 36, 140, 72);
-              const ePos = (t * 60) % 140;
-              ctx.fillStyle = '#2563eb'; ctx.beginPath(); ctx.arc(mcx - 70 + ePos, mcy - 36, 4.5, 0, Math.PI * 2); ctx.fill();
-              ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(mcx, mcy - 36, 13, 0, Math.PI * 2); ctx.fill();
+              // Authentic ExplainBoards Circuit: dark wire track + 2-tone battery + glowing glass bulb + switch + blue e⁻
+              const rx = mcx - 96, ry = mcy - 38, rw = 192, rh = 82;
+              ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 3.2; ctx.lineJoin = 'round';
+              ctx.strokeRect(rx, ry, rw, rh);
+              // Animated blue electrons around the rectangular loop
+              const perim = 2 * (rw + rh);
+              for (let ei = 0; ei < 10; ei++) {
+                const d = ((ei / 10) * perim + t * 48) % perim;
+                let ex = rx, ey = ry;
+                if (d < rw) { ex = rx + d; ey = ry; }
+                else if (d < rw + rh) { ex = rx + rw; ey = ry + (d - rw); }
+                else if (d < 2 * rw + rh) { ex = rx + rw - (d - rw - rh); ey = ry + rh; }
+                else { ex = rx; ey = ry + rh - (d - 2 * rw - rh); }
+                ctx.fillStyle = '#2563eb';
+                ctx.beginPath(); ctx.arc(ex, ey, 3.6, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#ffffff'; ctx.font = 'bold 5.5px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText('−', ex, ey + 0.3);
+              }
+              // Battery on left wire (gold + cap, dark navy body)
+              ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.roundRect(rx - 14, mcy - 18, 28, 42, 4); ctx.fill();
+              ctx.fillStyle = '#d97706'; ctx.beginPath(); ctx.roundRect(rx - 14, mcy - 18, 28, 12, [4, 4, 0, 0]); ctx.fill();
+              ctx.fillStyle = '#94a3b8'; ctx.fillRect(rx - 5, mcy - 22, 10, 4);
+              ctx.fillStyle = '#ffffff'; ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center';
+              ctx.fillText('+', rx, mcy - 11.5); ctx.fillText('−', rx, mcy + 14);
+              // Glowing glass lightbulb on top wire
+              const bx = mcx + 6, by = ry;
+              const glow = ctx.createRadialGradient(bx, by - 4, 2, bx, by - 4, 30);
+              glow.addColorStop(0, 'rgba(251, 191, 36, 0.72)');
+              glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+              ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(bx, by - 4, 30, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#fef3c7'; ctx.strokeStyle = '#d97706'; ctx.lineWidth = 1.6;
+              ctx.beginPath(); ctx.arc(bx, by - 6, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+              ctx.fillStyle = '#64748b'; ctx.fillRect(bx - 5, by + 6, 10, 6);
+              // Closed switch on bottom wire
+              ctx.fillStyle = '#059669';
+              ctx.beginPath(); ctx.arc(mcx - 16, ry + rh, 3.5, 0, Math.PI * 2); ctx.fill();
+              ctx.beginPath(); ctx.arc(mcx + 16, ry + rh, 3.5, 0, Math.PI * 2); ctx.fill();
+              ctx.strokeStyle = '#059669'; ctx.lineWidth = 2.6;
+              ctx.beginPath(); ctx.moveTo(mcx - 16, ry + rh); ctx.lineTo(mcx + 16, ry + rh); ctx.stroke();
             } else if (idx === 1) {
-              ctx.fillStyle = '#3b5998'; ctx.fillRect(mcx - 24, mcy - 18, 48, 36);
-              ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 3;
-              ctx.beginPath(); ctx.moveTo(mcx, mcy); ctx.lineTo(mcx, mcy + 52); ctx.stroke();
-              ctx.strokeStyle = '#059669';
-              ctx.beginPath(); ctx.moveTo(mcx, mcy); ctx.lineTo(mcx + 58, mcy); ctx.stroke();
-            } else if (idx === 2) {
-              ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(mcx, mcy, 10, 0, Math.PI * 2); ctx.fill();
-              ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.4;
-              ctx.beginPath(); ctx.arc(mcx, mcy, 32, 0, Math.PI * 2); ctx.stroke();
-              ctx.beginPath(); ctx.arc(mcx, mcy, 52, 0, Math.PI * 2); ctx.stroke();
-              const ang = t * 2.4;
-              ctx.fillStyle = '#2563eb';
-              ctx.beginPath(); ctx.arc(mcx + Math.cos(ang) * 32, mcy + Math.sin(ang) * 32, 4.5, 0, Math.PI * 2); ctx.fill();
-              ctx.beginPath(); ctx.arc(mcx + Math.cos(-ang * 0.7) * 52, mcy + Math.sin(-ang * 0.7) * 52, 4.5, 0, Math.PI * 2); ctx.fill();
-            } else {
+              // Authentic ExplainBoards Forces & Vectors: shaded block + labeled arrow vectors (W, N, F, Fολ)
+              const drawVec = (vx0, vy0, vx1, vy1, col, lbl, ldx = 8, ldy = 0) => {
+                ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2.8; ctx.lineCap = 'round';
+                ctx.beginPath(); ctx.moveTo(vx0, vy0); ctx.lineTo(vx1, vy1); ctx.stroke();
+                const a0 = Math.atan2(vy1 - vy0, vx1 - vx0);
+                ctx.beginPath();
+                ctx.moveTo(vx1, vy1);
+                ctx.lineTo(vx1 - 9 * Math.cos(a0 - 0.42), vy1 - 9 * Math.sin(a0 - 0.42));
+                ctx.lineTo(vx1 - 9 * Math.cos(a0 + 0.42), vy1 - 9 * Math.sin(a0 + 0.42));
+                ctx.closePath(); ctx.fill();
+                ctx.font = '800 10.5px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText(lbl, vx1 + ldx, vy1 + ldy);
+              };
+              // Floor line
               ctx.strokeStyle = '#1b2a4a'; ctx.lineWidth = 2;
-              ctx.beginPath(); ctx.moveTo(mcx - 90, mcy + 36); ctx.lineTo(mcx + 90, mcy + 36); ctx.stroke();
-              const swing = Math.sin(t * 2.8) * 0.45;
-              const px = mcx - 42, py = mcy - 38;
-              const bx = px + Math.sin(swing) * 62, by = py + Math.cos(swing) * 62;
+              ctx.beginPath(); ctx.moveTo(c.x + 36, mcy + 26); ctx.lineTo(c.x + 290, mcy + 26); ctx.stroke();
+              // Shaded block
+              const bg = ctx.createLinearGradient(mcx - 24, mcy - 12, mcx + 24, mcy + 26);
+              bg.addColorStop(0, '#64748b'); bg.addColorStop(1, '#1e293b');
+              ctx.fillStyle = bg; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.6;
+              ctx.beginPath(); ctx.roundRect(mcx - 24, mcy - 12, 48, 38, 4); ctx.fill(); ctx.stroke();
+              // W (red down), N (emerald up), F (blue right), T (amber left)
+              drawVec(mcx, mcy + 7, mcx, mcy + 58, '#dc2626', 'W', 13, -4);
+              drawVec(mcx, mcy + 7, mcx, mcy - 50, '#059669', 'N', 13, 4);
+              drawVec(mcx + 8, mcy + 7, mcx + 88, mcy + 7, '#2563eb', 'F = 18 N', -10, -13);
+              drawVec(mcx - 8, mcy + 7, mcx - 64, mcy + 7, '#d97706', 'T', 0, -12);
+            } else if (idx === 2) {
+              // Authentic ExplainBoards Bohr Atom (⁶C): clustered protons/neutrons + K,L shells + glowing e⁻ + badge
+              ctx.strokeStyle = 'rgba(100,116,139,0.55)'; ctx.lineWidth = 1.3;
+              ctx.beginPath(); ctx.arc(mcx, mcy, 30, 0, Math.PI * 2); ctx.stroke();
+              ctx.beginPath(); ctx.arc(mcx, mcy, 52, 0, Math.PI * 2); ctx.stroke();
+              // Shell labels K, L
+              ctx.fillStyle = '#64748b'; ctx.font = '700 8.5px system-ui'; ctx.textAlign = 'center';
+              ctx.fillText('K', mcx, mcy - 34); ctx.fillText('L', mcx, mcy - 56);
+              // Clustered nucleus (protons red, neutrons slate)
+              const nuc = [[-4,-3,'#dc2626'],[4,-4,'#64748b'],[-5,4,'#64748b'],[5,3,'#dc2626'],[0,-6,'#dc2626'],[0,5,'#dc2626'],[0,0,'#475569']];
+              nuc.forEach(([nx, ny, col]) => {
+                ctx.fillStyle = col; ctx.beginPath(); ctx.arc(mcx + nx, mcy + ny, 4.4, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.arc(mcx + nx - 1.3, mcy + ny - 1.3, 1.4, 0, Math.PI * 2); ctx.fill();
+              });
+              // Orbiting electrons (2 in K, 4 in L)
+              const ang = t * 1.9;
+              for (let k = 0; k < 2; k++) {
+                const ea = ang + k * Math.PI;
+                const ex = mcx + Math.cos(ea) * 30, ey = mcy + Math.sin(ea) * 30;
+                ctx.fillStyle = '#2563eb'; ctx.beginPath(); ctx.arc(ex, ey, 4.2, 0, Math.PI * 2); ctx.fill();
+              }
+              for (let l = 0; l < 4; l++) {
+                const ea = -ang * 0.65 + l * (Math.PI * 0.5);
+                const ex = mcx + Math.cos(ea) * 52, ey = mcy + Math.sin(ea) * 52;
+                ctx.fillStyle = '#2563eb'; ctx.beginPath(); ctx.arc(ex, ey, 4.2, 0, Math.PI * 2); ctx.fill();
+              }
+              // Element pill badge
+              ctx.fillStyle = '#eef4fa'; ctx.strokeStyle = '#bfdbfe'; ctx.lineWidth = 1;
+              ctx.beginPath(); ctx.roundRect(c.x + 236, c.y + 66, 66, 22, 6); ctx.fill(); ctx.stroke();
+              ctx.fillStyle = '#1b2a4a'; ctx.font = '800 10px system-ui'; ctx.textAlign = 'center';
+              ctx.fillText('⁶C (2,4)', c.x + 269, c.y + 77.5);
+            } else {
+              // Authentic ExplainBoards Mechanics: ceiling + pivot + pendulum m₁ + red arc + m₂ block + 9-coil spring + wall!
+              const floorY = mcy + 46;
+              ctx.strokeStyle = '#1b2a4a'; ctx.lineWidth = 2.2;
+              ctx.beginPath(); ctx.moveTo(c.x + 28, floorY); ctx.lineTo(c.x + 294, floorY); ctx.stroke();
+              ctx.beginPath(); ctx.moveTo(c.x + 294, floorY - 30); ctx.lineTo(c.x + 294, floorY); ctx.stroke();
+              const px = c.x + 92, py = c.y + 76, pL = floorY - py - 12;
+              ctx.beginPath(); ctx.moveTo(px - 28, py); ctx.lineTo(px + 28, py); ctx.stroke();
+              // Dashed red pendulum arc
+              ctx.save();
+              ctx.strokeStyle = 'rgba(220,38,38,0.45)'; ctx.lineWidth = 1.4; ctx.setLineDash([3, 3]);
+              ctx.beginPath(); ctx.arc(px, py, pL, Math.PI * 0.5, Math.PI * 0.72); ctx.stroke();
+              ctx.restore();
+              const swing = -0.35 + 0.35 * Math.sin(t * 2.4);
+              const bx = px + Math.sin(Math.min(0, swing)) * pL;
+              const by = py + Math.cos(Math.min(0, swing)) * pL;
+              ctx.strokeStyle = '#1b2a4a'; ctx.lineWidth = 1.8;
               ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(bx, by); ctx.stroke();
+              ctx.fillStyle = '#234978'; ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
               ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(bx, by, 10, 0, Math.PI * 2); ctx.fill();
-              ctx.fillStyle = '#334155'; ctx.fillRect(mcx + 12, mcy + 14, 28, 22);
+              // m₁ & m₂ badges
+              ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.roundRect(bx - 11, by - 25, 22, 13, 4); ctx.fill();
+              ctx.fillStyle = '#ffffff'; ctx.font = 'bold 8.5px system-ui'; ctx.textAlign = 'center';
+              ctx.fillText('m₁', bx, by - 18.2);
+              const m2g = ctx.createLinearGradient(c.x + 128, floorY - 22, c.x + 154, floorY);
+              m2g.addColorStop(0, '#64748b'); m2g.addColorStop(1, '#1e293b');
+              ctx.fillStyle = m2g; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.3;
+              ctx.beginPath(); ctx.roundRect(c.x + 128, floorY - 22, 26, 22, 3); ctx.fill(); ctx.stroke();
+              ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 0.9;
+              ctx.beginPath(); ctx.roundRect(c.x + 130, floorY - 38, 22, 13, 4); ctx.fill(); ctx.stroke();
+              ctx.fillStyle = '#1b2a4a'; ctx.fillText('m₂', c.x + 141, floorY - 31.2);
+              // Real 9-coil helical spring on right wall
+              drawHelicalSpringSegment(c.x + 294, floorY - 12, c.x + 218, floorY - 12, 8, 9, '#1b2a4a', 1.8);
             }
             ctx.restore();
+            ctx.restore();
           });
-          drawSimHostPanel(1, 'overview', { highlightIdx: Math.min(5, Math.floor(u * 6)) });
+          const s2Tabs = ['circuits', 'forces', 'atom', 'gravity'];
+          drawSimHostPanel(1, s2Tabs[Math.min(3, Math.floor(u * 4))], { running: true });
         } else if (sceneIdx === 2) {
           // Scene 3: Simple Harmonic Oscillation setup — Shapes sub-bar -> spring + weight
           drawTitleBanner('1. Απλή Αρμονική Ταλάντωση', 'Ελατήριο & μαγνητικό βαρίδι από το υπομενού Σχημάτων', 1);
@@ -2624,9 +2871,10 @@
           drawTitleBanner('Μηχανική · Εκκρεμές, Κρούση & Ελατήριο', 'Ίσες μάζες (m₁ = m₂) & πάγωμα προσομοίωσης στη σελίδα', 1);
           const closeAlpha = 1 - prog(u, 0.78, 0.92);
           simOpen = closeAlpha > 0.02;
-          // Floor + ceiling
+          // Floor + ceiling + right spring anchor wall
           ctx.strokeStyle = '#1b2a4a'; ctx.lineWidth = 2.6;
           ctx.beginPath(); ctx.moveTo(220, 580); ctx.lineTo(860, 580); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(860, 526); ctx.lineTo(860, 580); ctx.stroke();
           ctx.beginPath(); ctx.moveTo(310, 270); ctx.lineTo(470, 270); ctx.stroke();
           // Animate pendulum -> impact at u=0.35 -> m2 slides -> spring compresses
           const px = 390, py = 270, L = 286;
@@ -2647,22 +2895,36 @@
             m2X = lerp(710, 620, k);
             spComp = Math.max(0, (m2X - 650) * 0.7);
           }
+          // Authentic dashed red pendulum trail + green apex ghost circle
+          ctx.save();
+          ctx.strokeStyle = 'rgba(220, 38, 38, 0.50)'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+          ctx.beginPath(); ctx.arc(px, py, L, Math.PI * 0.5, Math.PI * 0.5 + 0.62); ctx.stroke();
+          ctx.strokeStyle = 'rgba(5, 150, 105, 0.42)'; ctx.lineWidth = 1.4; ctx.setLineDash([4, 3]);
+          ctx.beginPath(); ctx.arc(px + Math.sin(-0.62) * L, py + Math.cos(-0.62) * L, 20, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
           const bx = px + Math.sin(m1Angle) * L;
           const by = py + Math.cos(m1Angle) * L;
+          ctx.strokeStyle = '#1b2a4a'; ctx.lineWidth = 2.4;
           ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(bx, by); ctx.stroke();
-          ctx.fillStyle = '#234978'; ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#234978'; ctx.beginPath(); ctx.arc(px, py, 5.5, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(bx, by, 20, 0, Math.PI * 2); ctx.fill();
-          // m2 box
-          ctx.fillStyle = '#334155'; ctx.beginPath(); ctx.roundRect(m2X - 24, 536, 48, 44, 5); ctx.fill();
-          // Horizontal spring right
-          const spLen = Math.max(45, 130 - spComp);
-          ctx.strokeStyle = spComp > 4 ? '#c2410c' : '#1b2a4a'; ctx.lineWidth = 2.6;
-          ctx.beginPath(); ctx.moveTo(860, 558);
-          for (let i = 1; i <= 48; i++) {
-            const f = i / 48;
-            ctx.lineTo(860 - f * spLen, 558 + Math.sin(f * Math.PI * 14) * 16);
-          }
-          ctx.stroke();
+          // Authentic m₁ badge
+          ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.roundRect(bx - 16, by - 46, 32, 20, 6); ctx.fill();
+          ctx.fillStyle = '#ffffff'; ctx.font = '800 11.5px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('m₁', bx, by - 36);
+          // Authentic shaded m₂ box + badge
+          const m2g = ctx.createLinearGradient(m2X - 24, 536, m2X + 24, 580);
+          m2g.addColorStop(0, '#64748b'); m2g.addColorStop(1, '#1e293b');
+          ctx.fillStyle = m2g; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.8;
+          ctx.beginPath(); ctx.roundRect(m2X - 24, 536, 48, 44, 5); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.roundRect(m2X - 16, 510, 32, 20, 6); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#1b2a4a'; ctx.fillText('m₂', m2X, 520);
+          // Authentic 9-coil horizontal helical spring on right wall
+          const spLen = Math.max(48, 136 - spComp);
+          drawHelicalSpringSegment(860, 558, 860 - spLen, 558, 9, 17, spComp > 4 ? '#c2410c' : '#1b2a4a', 2.6);
+          ctx.strokeStyle = spComp > 4 ? '#c2410c' : '#1b2a4a'; ctx.lineWidth = 2.4;
+          ctx.beginPath(); ctx.moveTo(860 - spLen, 546); ctx.lineTo(860 - spLen, 570); ctx.stroke();
           drawSimHostPanel(closeAlpha, 'gravity', { running: u < 0.78 });
         } else {
           // Scene 11: Final full-page summary zoom-out
