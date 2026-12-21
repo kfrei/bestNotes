@@ -573,10 +573,25 @@ export function runCloudFirestoreSyncEffect(ctx: runCloudFirestoreSyncEffectCtx)
                   repairNotebookPagesAndMetrisiMazas(parsed);
                 const docRescuedStyles: CustomFolderMeta[] = [];
                 if (repairedRemoteNb.folderStyles && typeof repairedRemoteNb.folderStyles === 'object') {
+                  const nbFolderNorm = String(repairedRemoteNb.folder || '')
+                    .split('/')
+                    .map((s: string) => s.trim())
+                    .filter(Boolean)
+                    .join('/');
                   for (const [fKey, fStyle] of Object.entries(repairedRemoteNb.folderStyles) as [string, any][]) {
-                    if (fKey && fStyle) {
+                    const normFKey = String(fKey || '')
+                      .split('/')
+                      .map((s: string) => s.trim())
+                      .filter(Boolean)
+                      .join('/');
+                    if (
+                      normFKey &&
+                      fStyle &&
+                      nbFolderNorm &&
+                      (nbFolderNorm === normFKey || nbFolderNorm.startsWith(`${normFKey}/`))
+                    ) {
                       const styleEntry: CustomFolderMeta = {
-                        name: fKey,
+                        name: normFKey,
                         updatedAt: fStyle.updatedAt || repairedRemoteNb.updatedAt || '',
                         color: fStyle.color,
                         icon: fStyle.icon,

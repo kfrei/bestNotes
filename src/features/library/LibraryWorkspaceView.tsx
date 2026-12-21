@@ -456,18 +456,53 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                 }
               };
 
+              const activeCustomFolderPaths = new Set<string>();
+              const deletedCustomFolderPaths = new Set<string>();
+              for (const cf of customFolders) {
+                const nf = normalizeFolderPath(cf.name);
+                if (!nf) continue;
+                if (cf.deleted) {
+                  deletedCustomFolderPaths.add(nf);
+                } else {
+                  activeCustomFolderPaths.add(nf);
+                }
+              }
+              const isDeletedByFolderTombstone = (rawPath: string): boolean => {
+                const norm = normalizeFolderPath(rawPath);
+                if (!norm || activeCustomFolderPaths.has(norm)) return false;
+                if (deletedCustomFolderPaths.has(norm)) return true;
+                const parts = norm.split('/');
+                let acc = '';
+                for (let i = 0; i < parts.length - 1; i++) {
+                  acc = acc ? `${acc}/${parts[i]}` : parts[i];
+                  if (deletedCustomFolderPaths.has(acc) && !activeCustomFolderPaths.has(acc)) {
+                    return true;
+                  }
+                }
+                return false;
+              };
+
               for (const nb of notebooks) {
                 if (nb.folderStyles && typeof nb.folderStyles === 'object') {
+                  const nbFolderNorm = normalizeFolderPath(nb.folder || '');
                   for (const [stPath, stMeta] of Object.entries(nb.folderStyles)) {
-                    if (stPath && stMeta) {
-                      ensureFolderHierarchy(stPath, stMeta.updatedAt || nb.updatedAt, {
-                        name: stPath,
-                        updatedAt: stMeta.updatedAt || nb.updatedAt || '',
-                        color: stMeta.color,
-                        icon: stMeta.icon,
-                        favorite: stMeta.favorite,
-                      });
-                    }
+                    const normSt = normalizeFolderPath(stPath);
+                    if (!normSt || !stMeta) continue;
+                    // Never resurrect a deleted/renamed folder from stale notebook folderStyles
+                    if (isDeletedByFolderTombstone(normSt)) continue;
+                    // Only allow nb.folderStyles to populate folders that actually own this notebook
+                    // (or already exist as active customFolders) — prevents ghost empty folders after rename/move
+                    const belongsToNotebook =
+                      Boolean(nbFolderNorm) &&
+                      (nbFolderNorm === normSt || nbFolderNorm.startsWith(`${normSt}/`));
+                    if (!belongsToNotebook && !activeCustomFolderPaths.has(normSt)) continue;
+                    ensureFolderHierarchy(normSt, stMeta.updatedAt || nb.updatedAt, {
+                      name: normSt,
+                      updatedAt: stMeta.updatedAt || nb.updatedAt || '',
+                      color: stMeta.color,
+                      icon: stMeta.icon,
+                      favorite: stMeta.favorite,
+                    });
                   }
                 }
               }
@@ -1281,7 +1316,14 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                   if (nbF === normOrig || nbF === newFullPath) {
                     userEditedInSessionRef.current.add(nb.id);
                     const nextStyles = { ...(nb.folderStyles || {}), [newFullPath]: styleEntry };
-                    if (normOrig !== newFullPath) delete nextStyles[normOrig];
+                    if (normOrig !== newFullPath) {
+                      for (const key of Object.keys(nextStyles)) {
+                        const nk = normalizeFolderPath(key);
+                        if (nk === normOrig || nk.startsWith(`${normOrig}/`)) {
+                          delete nextStyles[key];
+                        }
+                      }
+                    }
                     movedNbs.push({
                       ...nb,
                       folder: newFullPath,
@@ -1294,13 +1336,36 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                       ? `${newFullPath}${nbF.slice(normOrig.length)}`
                       : nbF;
                     const nextStyles = { ...(nb.folderStyles || {}), [newFullPath]: styleEntry };
-                    if (normOrig !== newFullPath) delete nextStyles[normOrig];
+                    if (normOrig !== newFullPath) {
+                      for (const key of Object.keys(nextStyles)) {
+                        const nk = normalizeFolderPath(key);
+                        if (nk === normOrig || nk.startsWith(`${normOrig}/`)) {
+                          delete nextStyles[key];
+                        }
+                      }
+                    }
                     movedNbs.push({
                       ...nb,
                       folder: targetNbFolder,
                       folderStyles: nextStyles,
                       updatedAt: nowIso,
                     });
+                  } else if (normOrig !== newFullPath && nb.folderStyles && typeof nb.folderStyles === 'object') {
+                    // Clean up stale folderStyles references to the renamed folder on unrelated notebooks
+                    const staleKeys = Object.keys(nb.folderStyles).filter((k) => {
+                      const nk = normalizeFolderPath(k);
+                      return nk === normOrig || nk.startsWith(`${normOrig}/`);
+                    });
+                    if (staleKeys.length > 0) {
+                      userEditedInSessionRef.current.add(nb.id);
+                      const nextStyles = { ...nb.folderStyles };
+                      for (const k of staleKeys) delete nextStyles[k];
+                      movedNbs.push({
+                        ...nb,
+                        folderStyles: nextStyles,
+                        updatedAt: nowIso,
+                      });
+                    }
                   }
                 }
                 if (movedNbs.length > 0) {
@@ -1563,13 +1628,34 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                   nextCustom.push({ name: normTarget, deleted: true, updatedAt: nowIso });
                 }
                 commitUserFoldersChange(nextCustom);
-                // Move any notebooks inside this folder (or its subfolders) to its parent folder so no user work is lost
+                // Move any notebooks inside this folder (or its subfolders) to its parent folder so no user work is lost,
+                // and strip stale folderStyles references to the deleted folder from all notebooks.
                 const movedNbs: Notebook[] = [];
                 for (const nb of notebooks) {
                   const nbF = normalizeFolderPath(nb.folder || '');
-                  if (nbF === normTarget || nbF.startsWith(`${normTarget}/`)) {
+                  const isInsideDeleted = nbF === normTarget || nbF.startsWith(`${normTarget}/`);
+                  const staleStyleKeys =
+                    nb.folderStyles && typeof nb.folderStyles === 'object'
+                      ? Object.keys(nb.folderStyles).filter((k) => {
+                          const nk = normalizeFolderPath(k);
+                          return nk === normTarget || nk.startsWith(`${normTarget}/`);
+                        })
+                      : [];
+                  if (isInsideDeleted || staleStyleKeys.length > 0) {
                     userEditedInSessionRef.current.add(nb.id);
-                    movedNbs.push({ ...nb, folder: parentOfDeleted, updatedAt: nowIso });
+                    const nextStyles =
+                      staleStyleKeys.length > 0 && nb.folderStyles
+                        ? { ...nb.folderStyles }
+                        : nb.folderStyles;
+                    if (nextStyles && staleStyleKeys.length > 0) {
+                      for (const k of staleStyleKeys) delete nextStyles[k];
+                    }
+                    movedNbs.push({
+                      ...nb,
+                      ...(isInsideDeleted ? { folder: parentOfDeleted } : {}),
+                      ...(staleStyleKeys.length > 0 ? { folderStyles: nextStyles } : {}),
+                      updatedAt: nowIso,
+                    });
                   }
                 }
                 if (movedNbs.length > 0) {

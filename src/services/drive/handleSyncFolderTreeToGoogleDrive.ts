@@ -171,18 +171,29 @@ export function createSyncFolderTreeToGoogleDrive(ctx: createSyncFolderTreeToGoo
         }
       };
 
+      const deletedDriveFolders = new Set<string>();
       for (const cf of customFolders) {
-        if (!cf.deleted) {
+        if (cf.deleted) {
+          deletedDriveFolders.add(normFolder(cf.name));
+        } else {
           addMatchingHierarchy(cf.name);
         }
       }
       for (const nb of notebooks) {
-        if (nb.folder) {
-          addMatchingHierarchy(nb.folder);
+        const nbFolderNorm = normFolder(nb.folder || '');
+        if (nbFolderNorm) {
+          addMatchingHierarchy(nbFolderNorm);
         }
-        if (nb.folderStyles && typeof nb.folderStyles === 'object') {
+        if (nb.folderStyles && typeof nb.folderStyles === 'object' && nbFolderNorm) {
           for (const stPath of Object.keys(nb.folderStyles)) {
-            addMatchingHierarchy(stPath);
+            const normSt = normFolder(stPath);
+            if (
+              normSt &&
+              !deletedDriveFolders.has(normSt) &&
+              (nbFolderNorm === normSt || nbFolderNorm.startsWith(`${normSt}/`))
+            ) {
+              addMatchingHierarchy(normSt);
+            }
           }
         }
       }
