@@ -18,6 +18,11 @@ const LazyShapeLibraryPanel = React.lazy(() =>
   }))
 );
 const LazySimulationHostPanel = React.lazy(() => import('./SimulationHostPanel'));
+const LazyUniversalMiniSimPlayerBar = React.lazy(() =>
+  import('../../simulations/ui/UniversalMiniSimPlayerBar').then((m) => ({
+    default: m.UniversalMiniSimPlayerBar,
+  }))
+);
 const LazyPeriodicTableWindow = React.lazy(() =>
   import('./PeriodicTableWindow').then((m) => ({
     default: m.PeriodicTableWindow,
@@ -257,6 +262,16 @@ export const EditorFloatingPanelsHost: React.FC<EditorFloatingPanelsHostProps> =
       {showSimulationPanel && (
         <React.Suspense fallback={null}>
           <LazySimulationHostPanel ctx={simPanelCtx} />
+        </React.Suspense>
+      )}
+
+      {!showSimulationPanel && !isCleanProjectorMode && activePage && (
+        <React.Suspense fallback={null}>
+          <LazyUniversalMiniSimPlayerBar
+            page={activePage}
+            isLivePdfMode={Boolean(isLivePdfMode)}
+            ctx={ctx}
+          />
         </React.Suspense>
       )}
 

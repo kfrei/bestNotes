@@ -12,8 +12,10 @@ export { renderGravityOverlay } from './gravityRenderer';
 export { renderGravityGraphsOverlay, sampleGravityGraphPoint } from './gravityGraphsRenderer';
 export {
   getGravitySpringsForBodies,
+  applyGravitySpringInitialCompression,
   resetGravitySpringsForBodies,
 } from './gravitySpringBumpers';
+export { resetGravityPulleysForBodies } from './gravityPulleys';
 export {
   createGravityStepHistory,
   clearGravityStepHistory,

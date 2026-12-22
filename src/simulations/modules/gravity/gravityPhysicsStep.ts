@@ -9,6 +9,26 @@ import {
   applyGravitySpringBumpersSubStep,
   getGravitySpringsForBodies,
 } from './gravitySpringBumpers';
+import {
+  applyGravityPulleysSubStep,
+  getGravityPulleysForBodies,
+} from './gravityPulleys';
+
+/** Exact OBB support radius of a body along a unit surface normal (nx, ny). */
+function getBodyContactRadiusAlongNormal(
+  b: GravityBodyState,
+  nx: number,
+  ny: number
+): number {
+  if (b.shapeKind === 'ball') return b.radius;
+  const ang = b.angle ?? b.initAngle ?? 0;
+  const cosA = Math.cos(ang);
+  const sinA = Math.sin(ang);
+  return (
+    Math.abs(nx * cosA + ny * sinA) * b.halfW +
+    Math.abs(-nx * sinA + ny * cosA) * b.halfH
+  );
+}
 
 function doSegmentsIntersect(
   p1x: number,
@@ -73,6 +93,8 @@ export function stepGravityScene(
     b.normalForceN = 0;
     b.frictionForceN = 0;
     b.onGround = false;
+    b.pulleyTensions = undefined;
+    b.pulleyStopReaction = undefined;
   }
 
   const preStepXMap = new Map<string, number>();
@@ -81,6 +103,15 @@ export function stepGravityScene(
   const hasExternalPushMap = new Map<string, boolean>();
   const dynamicBodyCount = bodies.reduce((acc, b) => acc + (b.pinned ? 0 : 1), 0);
   const springs = getGravitySpringsForBodies(bodies);
+  const pulleys = getGravityPulleysForBodies(bodies);
+  const pulleyBodyIdSet = new Set<string>();
+  const verticalHangBodyIdSet = new Set<string>();
+  for (const p of pulleys) {
+    pulleyBodyIdSet.add(p.bodyAId);
+    pulleyBodyIdSet.add(p.bodyBId);
+    if (p.isVerticalHangA) verticalHangBodyIdSet.add(p.bodyAId);
+    if (p.isVerticalHangB) verticalHangBodyIdSet.add(p.bodyBId);
+  }
 
   for (let step = 0; step < SUB_STEPS; step++) {
     // 0. Apply compressible Spring Bumpers (Hooke F = k * Δx)
@@ -188,10 +219,18 @@ export function stepGravityScene(
           const t = Math.max(0, Math.min(1, ((b.cx - seg.ax) * abx + (b.cy - seg.ay) * aby) / lenSq));
           const closestX = seg.ax + t * abx;
           const closestY = seg.ay + t * aby;
+          // Ignore the upper endpoint cap of a vertical wall/table-leg strictly BELOW a body sliding on the tabletop
+          // (otherwise its corner normal kicks a box backward/left before it even reaches the pulley!)
+          if (
+            Math.abs(abx) < Math.abs(aby) * 0.25 &&
+            closestY <= Math.min(seg.ay, seg.by) + 1.5 &&
+            b.cy < closestY - 4
+          ) {
+            continue;
+          }
           const dx = b.cx - closestX;
           const dy = b.cy - closestY;
           const dist = Math.hypot(dx, dy);
-          const rContact = r + (seg.halfWidth ?? 1.5);
 
           // Anti-tunneling CCD guard: if the ball center crossed this thin segment during this substep,
           // orient the push-out normal back toward the approach side (prevStepX, prevStepY)!
@@ -207,6 +246,7 @@ export function stepGravityScene(
               sNx = -sNx;
               sNy = -sNy;
             }
+            const rContact = getBodyContactRadiusAlongNormal(b, sNx, sNy) + (seg.halfWidth ?? 1.5);
             const signedPast = Math.max(0, -(sNx * dx + sNy * dy));
             const overlap = rContact + signedPast;
             if (overlap > bestOverlap) {
@@ -220,13 +260,63 @@ export function stepGravityScene(
               bestClosestX = closestX;
               bestClosestY = closestY;
             }
-          } else if (dist < rContact && dist > 1e-5) {
-            const overlap = rContact - dist;
+          } else if (dist > 1e-5) {
+            const nxCand = dx / dist;
+            const nyCand = dy / dist;
+            const segLen = Math.sqrt(lenSq);
+            const hw = seg.halfWidth ?? 1.5;
+            const isSegEndpoint = t <= 1e-4 || t >= 1 - 1e-4;
+            let overlap = 0;
+            let hitNx = nxCand;
+            let hitNy = nyCand;
+
+            if (b.shapeKind === 'box' && isSegEndpoint) {
+              if (config.guideRailEnabled && !pulleyBodyIdSet.has(b.strokeId)) {
+                // Smooth inscribed-circle contact at segment joints when Guide Rail is ON:
+                // zero phantom spikes on flat collinear joints, AND smooth pivoting over convex ramp corners!
+                const rContact = r + hw;
+                if (dist < rContact) {
+                  overlap = rContact - dist;
+                }
+              } else {
+                // Exact OBB-vs-point test for segment endpoints (crisp rectangular edges on pulleys & free-fall)
+                const ang = b.angle ?? b.initAngle ?? 0;
+                const cosA = Math.cos(-ang);
+                const sinA = Math.sin(-ang);
+                const lx = (closestX - b.cx) * cosA - (closestY - b.cy) * sinA;
+                const ly = (closestX - b.cx) * sinA + (closestY - b.cy) * cosA;
+                const penX = b.halfW + hw - Math.abs(lx);
+                const penY = b.halfH + hw - Math.abs(ly);
+                if (penX > 0 && penY > 0) {
+                  const cosW = Math.cos(ang);
+                  const sinW = Math.sin(ang);
+                  if (penY <= penX) {
+                    overlap = penY;
+                    const signY = ly >= 0 ? -1 : 1; // push body away from point
+                    hitNx = -sinW * signY;
+                    hitNy = cosW * signY;
+                  } else {
+                    overlap = penX;
+                    const signX = lx >= 0 ? -1 : 1;
+                    hitNx = cosW * signX;
+                    hitNy = sinW * signX;
+                  }
+                }
+              }
+            } else {
+              const rContact =
+                (b.shapeKind === 'box' && config.guideRailEnabled && !pulleyBodyIdSet.has(b.strokeId)
+                  ? r
+                  : getBodyContactRadiusAlongNormal(b, nxCand, nyCand)) + hw;
+              if (dist < rContact) {
+                overlap = rContact - dist;
+              }
+            }
+
             if (overlap > bestOverlap) {
               bestOverlap = overlap;
-              bestNx = dx / dist;
-              bestNy = dy / dist;
-              const segLen = Math.sqrt(lenSq);
+              bestNx = hitNx;
+              bestNy = hitNy;
               bestSegTx = abx / segLen;
               bestSegTy = aby / segLen;
               bestSegIdx = si;
@@ -374,6 +464,14 @@ export function stepGravityScene(
           b.vx += jn * nx;
           b.vy += jn * ny;
 
+          // Symplectic Euler overlap-energy compensation for upward elastic floor bounces:
+          // pushing b.cy upward by bestOverlap added ΔU = m·g·bestOverlap; remove the exact same
+          // energy from upward vy² so bouncing bodies NEVER gain height over repeated bounces!
+          if (!isGrazingSlide && eEff > 0.05 && ny < -0.5 && b.vy < 0 && bestOverlap > 0) {
+            const compensatedVySq = Math.max(0, b.vy * b.vy - 2 * gPx * bestOverlap * (-ny));
+            b.vy = -Math.sqrt(compensatedVySq);
+          }
+
           // For pure elastic airborne bounce (e = 1, no friction/air drag, single body), preserve exact mechanical energy E₀
           // so vertical & oblique bounces return to the exact initial height (αμείωτη αναπήδηση) with zero numerical drift!
           if (
@@ -426,6 +524,7 @@ export function stepGravityScene(
             !config.airDragEnabled &&
             isGrazingSlide &&
             !hasExternalPushMap.get(b.strokeId) &&
+            !pulleyBodyIdSet.has(b.strokeId) &&
             (wasRollingOnTrack || Math.abs(vtBefore) > Math.abs(vn) * 0.5)
           ) {
             // Ideal conservative mode (Friction OFF, Air Drag OFF, no external pusher):
@@ -474,11 +573,23 @@ export function stepGravityScene(
           const t = Math.max(0, Math.min(1, ((b.cx - seg.ax) * abx + (b.cy - seg.ay) * aby) / lenSq));
           const closestX = seg.ax + t * abx;
           const closestY = seg.ay + t * aby;
+          // Ignore the upper endpoint cap of a vertical wall/table-leg strictly BELOW a body sliding on the tabletop
+          // (otherwise its corner normal kicks a box backward/left before it even reaches the pulley!)
+          if (
+            Math.abs(abx) < Math.abs(aby) * 0.25 &&
+            closestY <= Math.min(seg.ay, seg.by) + 1.5 &&
+            b.cy < closestY - 4
+          ) {
+            continue;
+          }
           const dx = b.cx - closestX;
           const dy = b.cy - closestY;
           const dist = Math.hypot(dx, dy);
-          const rContact = r + (seg.halfWidth ?? 1.5);
           if (dist <= 1e-5) continue;
+          const rContact =
+            (b.shapeKind === 'box' && !pulleyBodyIdSet.has(b.strokeId)
+              ? r
+              : getBodyContactRadiusAlongNormal(b, dx / dist, dy / dist)) + (seg.halfWidth ?? 1.5);
 
           const isEndpoint = t <= 1e-4 || t >= 1 - 1e-4;
           let isConnectedJoint = !isEndpoint;
@@ -550,7 +661,12 @@ export function stepGravityScene(
           const tx = -bestNy;
           const ty = bestNx;
           const vt = b.vx * tx + b.vy * ty;
-          if (!config.frictionEnabled && !config.airDragEnabled && !hasExternalPushMap.get(b.strokeId)) {
+          if (
+            !config.frictionEnabled &&
+            !config.airDragEnabled &&
+            !hasExternalPushMap.get(b.strokeId) &&
+            !pulleyBodyIdSet.has(b.strokeId)
+          ) {
             const useExactInitE = dynamicBodyCount === 1 && config.restitution >= 0.99;
             const refY = useExactInitE ? b.initCy : (preStepYMap.get(b.strokeId) ?? b.cy);
             const refSpeedSq = useExactInitE
@@ -687,6 +803,15 @@ export function stepGravityScene(
         }
       }
     }
+
+    // 5. Ideal Massless Pulley Rope Constraints (coupled 1 or 2+ pulleys, unilateral tension T >= 0)
+    if (pulleys.length > 0) {
+      for (const b of bodies) {
+        b.pulleyTensions = undefined;
+        b.pulleyStopReaction = undefined;
+      }
+      applyGravityPulleysSubStep(bodies, pulleys, subDt, segments);
+    }
   }
 
   // Record trajectory trail points & instantaneous turning-point apex marks (u ≈ 0) for conservation of mechanical energy
@@ -743,7 +868,7 @@ export function stepGravityScene(
   // Smoothly align sliding/resting boxes to the slope angle of the surface they are riding on
   const rotBlend = Math.min(1, 22 * clampedDt);
   for (const b of bodies) {
-    if (b.pinned || b.shapeKind !== 'box') continue;
+    if (b.pinned || b.shapeKind !== 'box' || verticalHangBodyIdSet.has(b.strokeId)) continue;
     let snx = b.normalX;
     let sny = b.normalY;
     // Fallback: if riding on ground without a recorded normal, sample the closest floor/ramp segment directly underneath

@@ -23,6 +23,8 @@ export interface SimulatedWireSegment {
   inClosedLoop: boolean;
   currentSpeed: number;
   highEnergy: boolean;
+  /** 0 = simple series (default color), -1 = main combined branch (alternating branch colors), 1..3 = parallel branch index */
+  branchColorGroup?: number;
   pathPoints?: { x: number; y: number }[];
 }
 
@@ -48,6 +50,7 @@ export interface CircuitSimulationData {
   wireSegments: SimulatedWireSegment[];
   components: SimulatedComponentState[];
   autoSwitch: AutoVerticalSwitchInfo | null;
+  parallelBranchCount?: number;
 }
 
 
@@ -646,16 +649,32 @@ function analyzeCircuitForSimulationUncached(
 
     const voltageBoost = Math.min(2.2, 1 + (sources.length - 1) * 0.45);
 
+    // Compute maximum physical branch current across the active circuit so parallel vs main branches
+    // preserve exact Kirchhoff current ratios (e.g., I_total = 1.0, I1 = I2 = 0.5 -> 2x speed & ~4x power I²R!)
+    let maxPhysCurrent = 0;
+    for (const wn of wireNodes) {
+      if (!wireInLoop[wn.idx] || wn.u === wn.v) continue;
+      const physI = Math.abs((V[wn.u] - V[wn.v]) / 0.25);
+      if (physI > maxPhysCurrent) maxPhysCurrent = physI;
+    }
+    for (const cn of compNodes) {
+      if (!compInLoop.has(cn.comp.key) || cn.comp.kind === 'voltmeter') continue;
+      const rComp = cn.comp.kind === 'switch' || cn.comp.kind === 'ammeter' ? 0.02 : 1.0;
+      const physI = Math.abs((V[cn.u] - V[cn.v]) / rComp);
+      if (physI > maxPhysCurrent) maxPhysCurrent = physI;
+    }
+
     for (const wn of wireNodes) {
       if (!wireInLoop[wn.idx] || wn.u === wn.v) continue;
       const dV = V[wn.u] - V[wn.v];
       // Physical branch current I = dV / R_wire (R_wire = 0.25 -> g = 4.0) so series wires & loads share identical current!
       const physCurrent = dV / 0.25;
       const sign = dV >= 0 ? 1 : -1;
+      const relI = maxPhysCurrent > 1e-5 ? Math.min(1, Math.abs(physCurrent) / maxPhysCurrent) : 1;
       const mag =
         Math.abs(physCurrent) > 1e-5
-          ? Math.max(0.75, Math.min(1.6, Math.abs(physCurrent) * 2.2 * voltageBoost))
-          : 0.75;
+          ? Math.max(0.28, Math.min(2.0, relI * 1.38 * voltageBoost))
+          : 0.28;
       wireFlowSum[wn.idx] = sign * mag;
       wireHighEnergy[wn.idx] = (V[wn.u] + V[wn.v]) / 2 >= 0.5;
     }
@@ -665,16 +684,19 @@ function analyzeCircuitForSimulationUncached(
       const dV = V[cn.u] - V[cn.v];
       const rComp = cn.comp.kind === 'switch' || cn.comp.kind === 'ammeter' ? 0.02 : 1.0;
       const physCurrent = dV / rComp;
+      const relI = maxPhysCurrent > 1e-5 ? Math.min(1, Math.abs(physCurrent) / maxPhysCurrent) : 1;
       const flowMag =
         Math.abs(physCurrent) > 1e-5
-          ? Math.max(0.75, Math.min(1.6, Math.abs(physCurrent) * 2.2 * voltageBoost))
-          : 0.75;
+          ? Math.max(0.28, Math.min(2.0, relI * 1.38 * voltageBoost))
+          : 0.28;
+      // Physical power P = I²R: parallel bulbs carrying I_total/2 shine equally to each other
+      // and noticeably dimmer (~1/4 power) than a bulb in the main branch carrying I_total!
       const pwr =
         cn.comp.kind === 'ammeter'
           ? Math.abs(physCurrent) > 1e-4
-            ? Math.max(0.55, Math.min(1.8, Math.abs(physCurrent) * 1.8 * voltageBoost))
+            ? Math.max(0.45, Math.min(1.8, relI * 1.35 * voltageBoost))
             : 0
-          : Math.max(0.5, Math.min(1.8, Math.abs(dV) * 1.15 * voltageBoost));
+          : Math.max(0.20, Math.min(1.65, (0.12 + 0.98 * relI * relI) * voltageBoost));
       compPowerMap.set(cn.comp.key, pwr);
       compSignedFlowMap.set(cn.comp.key, (dV >= 0 ? 1 : -1) * flowMag);
     }
@@ -880,23 +902,51 @@ function analyzeCircuitForSimulationUncached(
         const avgY = (sw.y1 + sw.y2) / 2;
         const minX = Math.min(sw.x1, sw.x2);
         const maxX = Math.max(sw.x1, sw.x2);
+        // Snap ONLY to the bulb whose left/right terminal this horizontal wire actually touches
+        // (prevents a 2nd bulb in series on the same row from hijacking the 1st bulb's wire Y!).
+        let bestBulb: (typeof activeBulbs)[number] | null = null;
+        let bestSide: 'L' | 'R' | null = null;
+        let bestDist = Infinity;
         for (const b of activeBulbs) {
-          const domeRx = Math.max(14, Math.min(b.w * 0.27, b.h * 0.34));
+          if (
+            maxX <= b.cx + 6 &&
+            maxX >= b.minX - 28 &&
+            Math.abs(avgY - b.leftTerm.y) <= 22
+          ) {
+            const d = Math.hypot(maxX - b.leftTerm.x, avgY - b.leftTerm.y);
+            if (d < bestDist) {
+              bestDist = d;
+              bestBulb = b;
+              bestSide = 'L';
+            }
+          }
+          if (
+            minX >= b.cx - 6 &&
+            minX <= b.maxX + 28 &&
+            Math.abs(avgY - b.rightTerm.y) <= 22
+          ) {
+            const d = Math.hypot(minX - b.rightTerm.x, avgY - b.rightTerm.y);
+            if (d < bestDist) {
+              bestDist = d;
+              bestBulb = b;
+              bestSide = 'R';
+            }
+          }
+        }
+        if (bestBulb && bestSide) {
+          const domeRx = Math.max(14, Math.min(bestBulb.w * 0.27, bestBulb.h * 0.34));
           const baseRx = Math.max(8, domeRx * 0.52);
-          const sideTermX = b.cx - baseRx * 0.96;
-          const botTargetX = b.cx + baseRx * 0.42;
-          const nearBulbRow =
-            Math.abs(avgY - b.leftTerm.y) <= 32 || Math.abs(avgY - b.rightTerm.y) <= 32;
-          if (!nearBulbRow) continue;
-          if (maxX <= b.cx + 6) {
-            sw.y1 = b.leftTerm.y;
-            sw.y2 = b.leftTerm.y;
+          const sideTermX = bestBulb.cx - baseRx * 0.96;
+          const botTargetX = bestBulb.cx + baseRx * 0.42;
+          if (bestSide === 'L') {
+            sw.y1 = bestBulb.leftTerm.y;
+            sw.y2 = bestBulb.leftTerm.y;
             if (sw.x1 > sideTermX && sw.x2 < sw.x1) sw.x1 = sideTermX;
             if (sw.x2 > sideTermX && sw.x1 < sw.x2) sw.x2 = sideTermX;
             sw.length = Math.max(1, Math.hypot(sw.x2 - sw.x1, sw.y2 - sw.y1));
-          } else if (minX >= b.cx - 6) {
-            sw.y1 = b.rightTerm.y;
-            sw.y2 = b.rightTerm.y;
+          } else {
+            sw.y1 = bestBulb.rightTerm.y;
+            sw.y2 = bestBulb.rightTerm.y;
             if (sw.x1 < botTargetX && sw.x2 > sw.x1) sw.x1 = botTargetX;
             if (sw.x2 < botTargetX && sw.x1 > sw.x2) sw.x2 = botTargetX;
             sw.length = Math.max(1, Math.hypot(sw.x2 - sw.x1, sw.y2 - sw.y1));
@@ -1136,6 +1186,7 @@ function analyzeCircuitForSimulationUncached(
           if (dirA !== dirB) continue;
           const yB = (b.y1 + b.y2) / 2;
           if (Math.abs(yA - yB) > 8) continue;
+          if (Math.abs(a.currentSpeed - b.currentSpeed) > 0.20) continue;
 
           const minBx = Math.min(b.x1, b.x2);
           const maxBx = Math.max(b.x1, b.x2);
@@ -1186,6 +1237,167 @@ function analyzeCircuitForSimulationUncached(
           }
         }
         if (mergedAny) break;
+      }
+    }
+  }
+
+  // Assign distinct branch color groups when parallel current splitting exists (Kirchhoff I1 + I2 = I_total):
+  // - branchColorGroup = 0  -> simple series circuit (single uniform color)
+  // - branchColorGroup = -1 -> main combined branch (I_total: alternating colors of parallel branches)
+  // - branchColorGroup = 1..3 -> distinct parallel sub-branches ordered top-to-bottom (I1 = cyan, I2 = emerald, I3 = violet)
+  let parallelBranchCount = 0;
+  const activeClosedWires = simulatedWires.filter((w) => w.inClosedLoop && w.active && w.currentSpeed > 0.01);
+  if (activeClosedWires.length > 0) {
+    const maxWireSpeed = Math.max(...activeClosedWires.map((w) => w.currentSpeed));
+    const hasParallelSplit = activeClosedWires.some((w) => w.currentSpeed < maxWireSpeed * 0.82);
+
+    if (hasParallelSplit) {
+      const mainSegs: SimulatedWireSegment[] = [];
+      const subSegs: SimulatedWireSegment[] = [];
+      for (const w of activeClosedWires) {
+        if (w.currentSpeed >= maxWireSpeed * 0.82) {
+          w.branchColorGroup = -1;
+          mainSegs.push(w);
+        } else {
+          subSegs.push(w);
+        }
+      }
+
+      const getEndpoints = (w: SimulatedWireSegment) => {
+        if (w.pathPoints && w.pathPoints.length >= 2) {
+          return [w.pathPoints[0], w.pathPoints[w.pathPoints.length - 1]];
+        }
+        return [
+          { x: w.x1, y: w.y1 },
+          { x: w.x2, y: w.y2 },
+        ];
+      };
+
+      const isJunctionBoundary = (pt: { x: number; y: number }): boolean => {
+        // 1. Touches any main-branch segment (I_total)
+        for (const ms of mainSegs) {
+          if (pointToSegmentDist(pt.x, pt.y, ms.x1, ms.y1, ms.x2, ms.y2) <= 22) {
+            return true;
+          }
+        }
+        // 2. Touches the automatic vertical switch terminals (where main wire splits into parallel branches)
+        if (
+          autoSwitch &&
+          Math.abs(pt.x - autoSwitch.x) <= 22 &&
+          (Math.abs(pt.y - autoSwitch.yTop) <= 26 || Math.abs(pt.y - autoSwitch.yBottom) <= 26)
+        ) {
+          return true;
+        }
+        // 3. Any T-junction / split node where >= 3 active wire segments meet (works for 2, 3, or more parallel branches!)
+        let incidentCount = 0;
+        for (const w of activeClosedWires) {
+          const wPts = getEndpoints(w);
+          const touchesEnd = wPts.some((wp) => distance(pt, wp) <= 18);
+          if (touchesEnd) {
+            incidentCount++;
+          } else if (pointToSegmentDist(pt.x, pt.y, w.x1, w.y1, w.x2, w.y2) <= 14) {
+            // T-junction landing in the middle of a continuous wire counts as 2 incident branches
+            incidentCount += 2;
+          }
+          if (incidentCount >= 3) return true;
+        }
+        return false;
+      };
+
+      // Group sub-branch segments into connected components that do NOT cross through junction/split nodes
+      const visited = new Array<boolean>(subSegs.length).fill(false);
+      const components: { segs: SimulatedWireSegment[]; avgY: number; totalLen: number }[] = [];
+
+      for (let i = 0; i < subSegs.length; i++) {
+        if (visited[i]) continue;
+        visited[i] = true;
+        const queue = [i];
+        const compSegs: SimulatedWireSegment[] = [];
+
+        while (queue.length > 0) {
+          const curIdx = queue.shift()!;
+          const cur = subSegs[curIdx];
+          compSegs.push(cur);
+          const curPts = getEndpoints(cur);
+
+          for (let j = 0; j < subSegs.length; j++) {
+            if (visited[j]) continue;
+            const cand = subSegs[j];
+            const candPts = getEndpoints(cand);
+
+            let connected = false;
+            for (const p1 of curPts) {
+              if (isJunctionBoundary(p1)) continue;
+              for (const p2 of candPts) {
+                if (isJunctionBoundary(p2)) continue;
+                if (distance(p1, p2) <= 28) {
+                  connected = true;
+                  break;
+                }
+              }
+              if (connected) break;
+            }
+            // Also bridge across a bulb/resistor/load sitting inside the same parallel branch
+            if (!connected) {
+              for (const c of comps) {
+                if (c.kind === 'battery' || c.kind === 'voltage-source' || c.kind === 'voltmeter') continue;
+                const curTouchesComp = curPts.some(
+                  (p) => distance(p, c.leftTerm) <= 26 || distance(p, c.rightTerm) <= 26
+                );
+                const candTouchesComp = candPts.some(
+                  (p) => distance(p, c.leftTerm) <= 26 || distance(p, c.rightTerm) <= 26
+                );
+                if (curTouchesComp && candTouchesComp) {
+                  connected = true;
+                  break;
+                }
+              }
+            }
+
+            if (connected) {
+              visited[j] = true;
+              queue.push(j);
+            }
+          }
+        }
+
+        const avgY =
+          compSegs.reduce((acc, s) => acc + (s.y1 + s.y2) / 2, 0) / Math.max(1, compSegs.length);
+        const totalLen = compSegs.reduce((acc, s) => acc + s.length, 0);
+        components.push({ segs: compSegs, avgY, totalLen });
+      }
+
+      // Absorb tiny orphan/internal sub-segments (e.g. bulb filament bridge < 55px) into the nearest real branch
+      // so a 2-branch parallel circuit NEVER falsely counts a 3rd ghost branch!
+      const majorComponents = components.filter((c) => c.totalLen >= 55);
+      const minorComponents = components.filter((c) => c.totalLen < 55);
+      const finalComponents = majorComponents.length >= 2 ? majorComponents : components;
+      if (majorComponents.length >= 2 && minorComponents.length > 0) {
+        for (const mc of minorComponents) {
+          let best = finalComponents[0];
+          let bestDy = Math.abs(mc.avgY - best.avgY);
+          for (const fc of finalComponents) {
+            const dy = Math.abs(mc.avgY - fc.avgY);
+            if (dy < bestDy) {
+              bestDy = dy;
+              best = fc;
+            }
+          }
+          best.segs.push(...mc.segs);
+        }
+      }
+
+      finalComponents.sort((a, b) => a.avgY - b.avgY);
+      parallelBranchCount = Math.min(3, Math.max(2, finalComponents.length));
+      finalComponents.forEach((comp, idx) => {
+        const groupNum = (idx % parallelBranchCount) + 1;
+        for (const s of comp.segs) {
+          s.branchColorGroup = groupNum;
+        }
+      });
+    } else {
+      for (const w of activeClosedWires) {
+        w.branchColorGroup = 0;
       }
     }
   }
@@ -1341,6 +1553,7 @@ function analyzeCircuitForSimulationUncached(
       hasSource && anyClosedLoop ? simulatedWires.filter((w) => w.inClosedLoop) : [],
     components: simulatedComps,
     autoSwitch,
+    parallelBranchCount,
   };
 }
 

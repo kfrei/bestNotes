@@ -48,6 +48,7 @@ export type ShapePresetType =
   | 'wave-axes'
   | 'resistor'
   | 'spring'
+  | 'pulley'
   | 'hooked-weight'
   | 'spring-pointer'
   | 'bulb'
@@ -472,6 +473,35 @@ export interface AiAnimationObject {
   createdAt?: string;
 }
 
+export interface SavedGravityPreset {
+  id?: string;
+  name?: string;
+  strokeIds: string[];
+  imageIds?: string[];
+  pinnedOverrides?: Record<string, boolean>;
+  gravity?: number;
+  restitution?: number;
+  frictionEnabled?: boolean;
+  frictionMu?: number;
+  airDragEnabled?: boolean;
+  airDragCoeff?: number;
+  pageBoundsEnabled?: boolean;
+  guideRailEnabled?: boolean;
+  showForces?: boolean;
+  showNetForce?: boolean;
+  showVelocity?: boolean;
+  showTrail?: boolean;
+  showApexLevel?: boolean;
+  trackedBodyId?: string;
+  bodyMassOverrides?: Record<string, number>;
+  springK?: number;
+  springKOverrides?: Record<string, number>;
+  springInitCompressionM?: number;
+  pusherForcesN?: Record<string, number>;
+  visibleGraphKeys?: Array<'xt' | 'yt' | 'ut' | 'uxt' | 'uyt' | 'ku'>;
+  savedAt?: string;
+}
+
 export interface NotePage {
   id: string;
   title: string;
@@ -504,6 +534,8 @@ export interface NotePage {
   heatSims?: HeatSimConfig[];
   gravityGraphs?: GravityGraphsConfig;
   gravityGraphOriginMode?: GravityGraphOriginMode;
+  savedGravityPreset?: SavedGravityPreset;
+  savedGravityPresets?: SavedGravityPreset[];
   activeHeatSimId?: string;
   angleMarks?: SavedAngleMark[];
   ruler?: {

@@ -177,7 +177,7 @@ import { useTutorialVideoController } from './features/tutorials/useTutorialVide
 import { useInitialDeepLinkHandler } from './features/share/useInitialDeepLinkHandler';
 import { useLivePdfController } from './features/livePdf/useLivePdfController';
 import type { SavedLibraryItem } from './components/panels/ShapeLibraryPanel';
-import { Notebook, CustomFolderMeta, NotePage, CircuitSimConfig, SpringSimConfig, HookeMeasurementRow, ForceSimConfig, ForceSimMode, AtomSimConfig, StrokeObject, BezierPoint, ToolType, PenSubType, EraserSubType, ShapePresetType, LineStyleType, FillStyleType, ImageObject, SmartSketchAnimationSpec, TextObject, TextStyleSpan, TextFontStyle, getPageLogicalWidth, getPageLogicalHeight } from './types/note';
+import { Notebook, CustomFolderMeta, NotePage, SavedGravityPreset, CircuitSimConfig, SpringSimConfig, HookeMeasurementRow, ForceSimConfig, ForceSimMode, AtomSimConfig, StrokeObject, BezierPoint, ToolType, PenSubType, EraserSubType, ShapePresetType, LineStyleType, FillStyleType, ImageObject, SmartSketchAnimationSpec, TextObject, TextStyleSpan, TextFontStyle, getPageLogicalWidth, getPageLogicalHeight } from './types/note';
 import { IS_SIM_BENCH_ENABLED, recordBenchAppRender, updateBenchAppMeta } from './utils/simBenchmarkHud';
 import { useHeatSimulation } from './simulations/modules/heat/useHeatSimulation';
 import {
@@ -216,6 +216,10 @@ import {
   getCachedGravityEngine,
   loadGravityEngine,
 } from './simulations/modules/gravity/lazyGravityEngine';
+import {
+  applySavedGravityPresetToConfig,
+  buildSavedGravityPresetFromState,
+} from './simulations/modules/gravity/gravityPresetHelpers';
 import type {
   StickerCategory,
   StickerColorStyle,
@@ -1031,6 +1035,7 @@ export default function App() {
   });
   const gravityConfigRef = useRef<GravityLabConfig>(gravityConfig);
   gravityConfigRef.current = gravityConfig;
+  const lastAppliedSpringCompRef = useRef<number>(gravityConfig.springInitCompressionM ?? 0);
   useEffect(() => {
     try {
       const { graphs: _omitGraphs, graphOriginMode: _omitOrigin, ...globalPhysicsCfg } = gravityConfig;
@@ -1631,6 +1636,7 @@ export default function App() {
     yBot: number;
     topRightYOffset?: number;
     botRightYOffset?: number;
+    leftSwitchTopYOffset?: number;
     initialYTop: number;
     initialYBot: number;
     minCompLeftX: number;
@@ -5070,7 +5076,7 @@ export default function App() {
       const effImageIds = imageIdsArg ?? gravityBoundImageIdsRef.current;
       const imgIdSet = new Set(effImageIds);
       const targetImages = (curPage.images || []).filter((im) => imgIdSet.has(im.id));
-      const { bodies, segments, springs } = gravityEng.buildGravitySceneFromStrokes(
+      const { bodies, segments, springs, pulleys } = gravityEng.buildGravitySceneFromStrokes(
         targetStrokes,
         ov,
         targetImages
@@ -5094,13 +5100,29 @@ export default function App() {
       for (const sp of springs) {
         gravityHiddenStrokeIdsRef.current.add(sp.strokeId);
       }
+      for (const pl of pulleys) {
+        for (const sid of pl.stringStrokeIds) {
+          gravityHiddenStrokeIdsRef.current.add(sid);
+        }
+      }
       setGravityBodiesUi(bodies.map((b) => ({ ...b })));
       setGravitySegmentCount(segments.length);
+      if ((gravityConfigRef.current.springInitCompressionM ?? 0) !== 0 && springs.length > 0) {
+        gravityEng.applyGravitySpringInitialCompression(bodies, gravityConfigRef.current);
+      }
+      for (const b of bodies) {
+        const dx = b.cx - b.initCx;
+        const dy = b.cy - b.initCy;
+        if (Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05) {
+          gravityOffsetsRef.current.set(b.strokeId, { dx, dy, dAngle: 0, pivotX: b.initCx, pivotY: b.initCy });
+        }
+      }
       const pH = getPageLogicalHeight(curPage);
       setGravityEnergyStats(
         gravityEng.computeGravityEnergyStats(bodies, segments, gravityConfigRef.current, pH)
       );
-      renderStaticSceneRef.current();
+      staticPageRenderCacheRef.current.clear();
+      renderStaticSceneRef.current(true);
       return bodies.length > 0;
     },
     [gravityPinnedOverrides]
@@ -5148,6 +5170,108 @@ export default function App() {
     }
     return ok;
   }, [selectedStrokeIds, selectedImageIds, selectedImageId, buildGravityFromIds, showToast]);
+
+  const saveCurrentGravityPresetToPage = useCallback((asNew = false) => {
+    const strokeIds = gravityBoundStrokeIdsRef.current;
+    const imageIds = gravityBoundImageIdsRef.current;
+    if (strokeIds.length === 0 && imageIds.length === 0) {
+      showToast('ℹ️ Φόρτωσε πρώτα μια σκηνή Μηχανικής με το Λάσο.');
+      return;
+    }
+    const basePreset = buildSavedGravityPresetFromState(
+      strokeIds,
+      imageIds,
+      gravityPinnedOverrides,
+      gravityConfigRef.current
+    );
+    suppressNextUndoRecordRef.current = false;
+    let savedLabel = 'Μηχανική 01';
+    updateActivePage((page) => {
+      const existing =
+        Array.isArray(page.savedGravityPresets) && page.savedGravityPresets.length > 0
+          ? [...page.savedGravityPresets]
+          : page.savedGravityPreset
+          ? [page.savedGravityPreset]
+          : [];
+      if (asNew || existing.length === 0) {
+        const nextNum = existing.length + 1;
+        savedLabel = `Μηχανική ${String(nextNum).padStart(2, '0')}`;
+        const nextPreset = {
+          ...basePreset,
+          id: `gravity-${Date.now()}-${nextNum}`,
+          name: savedLabel,
+        };
+        const nextList = [...existing, nextPreset];
+        return {
+          ...page,
+          savedGravityPreset: nextList[0],
+          savedGravityPresets: nextList,
+        };
+      }
+      const lastIdx = existing.length - 1;
+      const prevItem = existing[lastIdx];
+      savedLabel = prevItem.name || `Μηχανική ${String(lastIdx + 1).padStart(2, '0')}`;
+      existing[lastIdx] = {
+        ...basePreset,
+        id: prevItem.id || `gravity-${lastIdx + 1}`,
+        name: savedLabel,
+      };
+      return {
+        ...page,
+        savedGravityPreset: existing[0],
+        savedGravityPresets: existing,
+      };
+    }, true);
+    showToast(`✅ Αποθηκεύτηκε «${savedLabel}» στη σελίδα (και για Live PDF)!`);
+  }, [gravityPinnedOverrides, updateActivePage, showToast]);
+
+  const removeGravityPresetFromPage = useCallback(() => {
+    suppressNextUndoRecordRef.current = false;
+    updateActivePage((page) => {
+      const { savedGravityPreset: _omit, savedGravityPresets: _omitList, ...rest } = page;
+      return rest;
+    }, true);
+    showToast('🗑️ Αφαιρέθηκαν οι αποθηκευμένες προσομοιώσεις Μηχανικής από τη σελίδα.');
+  }, [updateActivePage, showToast]);
+
+  const loadSavedGravityPreset = useCallback(
+    (autoPlay: boolean, explicitPreset?: SavedGravityPreset) => {
+      const curPage =
+        activeNotebookLiveRef.current.pages[activePageIndexLiveRef.current] ||
+        activeNotebookLiveRef.current.pages[0];
+      const preset =
+        explicitPreset ||
+        curPage?.savedGravityPresets?.[0] ||
+        curPage?.savedGravityPreset;
+      if (!preset) return;
+      const runLoad = () => {
+        setSimActiveCategory('gravity');
+        if (preset.pinnedOverrides) {
+          setGravityPinnedOverrides(preset.pinnedOverrides);
+        }
+        const nextCfg = applySavedGravityPresetToConfig(gravityConfigRef.current, preset);
+        gravityConfigRef.current = nextCfg;
+        lastAppliedSpringCompRef.current = nextCfg.springInitCompressionM ?? 0;
+        setGravityConfig(nextCfg);
+        const ok = buildGravityFromIds(
+          preset.strokeIds,
+          preset.pinnedOverrides || {},
+          preset.imageIds || []
+        );
+        if (ok && autoPlay) {
+          setIsGravityRunning(true);
+        } else if (!autoPlay) {
+          setIsGravityRunning(false);
+        }
+      };
+      if (!getCachedGravityEngine()) {
+        void loadGravityEngine().then(runLoad);
+      } else {
+        runLoad();
+      }
+    },
+    [buildGravityFromIds]
+  );
 
   const clearGravityScene = useCallback(() => {
     setIsGravityRunning(false);
@@ -5211,7 +5335,15 @@ export default function App() {
     const pH = curPage ? getPageLogicalHeight(curPage) : 1123;
     const gravityEngV0 = getCachedGravityEngine();
     if (gravityEngV0) {
-      gravityEngV0.resetGravitySpringsForBodies(gravityBodiesRef.current);
+      gravityEngV0.resetGravityPulleysForBodies(gravityBodiesRef.current);
+      gravityEngV0.resetGravitySpringsForBodies(gravityBodiesRef.current, gravityConfigRef.current);
+      for (const b of gravityBodiesRef.current) {
+        const dx = b.cx - b.initCx;
+        const dy = b.cy - b.initCy;
+        if (Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05) {
+          gravityOffsetsRef.current.set(b.strokeId, { dx, dy, dAngle: 0, pivotX: b.initCx, pivotY: b.initCy });
+        }
+      }
       setGravityEnergyStats(
         gravityEngV0.computeGravityEnergyStats(
           gravityBodiesRef.current,
@@ -5340,19 +5472,78 @@ export default function App() {
       if (
         hasGraphs ||
         selectedGravityGraphKeys.length > 0 ||
-        (showSimulationPanel &&
+        ((showSimulationPanel ||
+          Boolean(activePage.savedGravityPreset) ||
+          Boolean(activePage.savedGravityPresets?.length)) &&
           simActiveCategory === 'gravity' &&
           (gravityBoundStrokeIdsRef.current.length > 0 || gravityBoundImageIdsRef.current.length > 0))
       ) {
+        const gravityEngV0 = getCachedGravityEngine();
+        if (gravityEngV0 && gravityBodiesRef.current.length > 0) {
+          const prevComp = lastAppliedSpringCompRef.current;
+          const curComp = gravityConfig.springInitCompressionM ?? 0;
+          if (gravityElapsedSecRef.current === 0 || curComp !== prevComp) {
+            lastAppliedSpringCompRef.current = curComp;
+            if (curComp !== prevComp && gravityElapsedSecRef.current > 0) {
+              gravityElapsedSecRef.current = 0;
+              gravityGraphSamplesRef.current = [];
+              gravityStepHistoryRef.current = { snapshots: [], cursorIdx: -1, savedSamples: [] };
+              setGravityStepMeta({ elapsedSec: 0, canStepBack: false });
+              for (const b of gravityBodiesRef.current) {
+                b.cx = b.initCx;
+                b.cy = b.initCy;
+                b.vx = b.initVx;
+                b.vy = b.initVy;
+                b.angle = b.initAngle ?? 0;
+              }
+            }
+            gravityEngV0.applyGravitySpringInitialCompression(gravityBodiesRef.current, gravityConfig);
+            gravityOffsetsRef.current.clear();
+            for (const b of gravityBodiesRef.current) {
+              const dx = b.cx - b.initCx;
+              const dy = b.cy - b.initCy;
+              if (Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05) {
+                gravityOffsetsRef.current.set(b.strokeId, { dx, dy, dAngle: 0, pivotX: b.initCx, pivotY: b.initCy });
+              }
+            }
+            const curPage =
+              activeNotebookLiveRef.current.pages[activePageIndexLiveRef.current] ||
+              activeNotebookLiveRef.current.pages[0];
+            const pH = curPage ? getPageLogicalHeight(curPage) : 1123;
+            setGravityEnergyStats(
+              gravityEngV0.computeGravityEnergyStats(
+                gravityBodiesRef.current,
+                gravitySegmentsRef.current,
+                gravityConfig,
+                pH
+              )
+            );
+          }
+        }
         renderStaticSceneRef.current();
       }
     }
   }, [gravityConfig, selectedGravityGraphKeys, showSimulationPanel, simActiveCategory, isGravityRunning]);
 
-  // Clean up Gravity offsets when switching away from Gravity tab, closing panel, or changing page
+  // Clean up Gravity offsets when switching away from Gravity tab, closing panel (if no page preset), or changing page
+  const prevGravityCleanupPageIdRef = useRef<string>(activePage.id);
   useEffect(() => {
-    if (!showSimulationPanel || simActiveCategory !== 'gravity') {
+    const pageChanged = prevGravityCleanupPageIdRef.current !== activePage.id;
+    prevGravityCleanupPageIdRef.current = activePage.id;
+    const allowMiniPlayer =
+      !pageChanged &&
+      (Boolean(activePage.savedGravityPreset) || Boolean(activePage.savedGravityPresets?.length)) &&
+      simActiveCategory === 'gravity';
+    if (pageChanged || (!allowMiniPlayer && (!showSimulationPanel || simActiveCategory !== 'gravity'))) {
       if (isGravityRunningRef.current) setIsGravityRunning(false);
+      if (pageChanged) {
+        gravityBoundStrokeIdsRef.current = [];
+        gravityBoundImageIdsRef.current = [];
+        gravityBodiesRef.current = [];
+        gravitySegmentsRef.current = [];
+        setGravityBoundCount(0);
+        setGravityBodiesUi([]);
+      }
       if (gravityOffsetsRef.current.size > 0 || gravityHiddenStrokeIdsRef.current.size > 0) {
         gravityOffsetsRef.current.clear();
         gravityHiddenStrokeIdsRef.current.clear();
@@ -5360,7 +5551,7 @@ export default function App() {
         renderStaticSceneRef.current();
       }
     }
-  }, [showSimulationPanel, simActiveCategory, activePage.id]);
+  }, [showSimulationPanel, simActiveCategory, activePage.id, activePage.savedGravityPreset]);
 
   // Per-page Gravity diagrams layout/visibility sync (each page owns its own graphs, sizes & positions!)
   const syncedGravityGraphsPageIdRef = useRef<string | null>(null);
@@ -7222,6 +7413,8 @@ export default function App() {
   const circuitGlowSpritesRef = useRef<{
     electronGreen: HTMLCanvasElement;
     electronCyan: HTMLCanvasElement;
+    electronEmerald: HTMLCanvasElement;
+    electronViolet: HTMLCanvasElement;
     bulbHalo: HTMLCanvasElement;
     switchRed: HTMLCanvasElement;
     switchGreen: HTMLCanvasElement;
@@ -8063,7 +8256,7 @@ export default function App() {
   const selectedImgObj = activePage.images?.find((im) => im.id === selectedImageId);
 
   const {
-    enterStudentLivePdfView,
+    enterStudentLivePdfView: enterStudentLivePdfViewRaw,
     exitTeacherLivePdfPreview,
     handlePublishAndCopyLivePdfLink,
     handleUnpublishLivePdfLink,
@@ -8126,6 +8319,39 @@ export default function App() {
     wakeSimCanvas,
   });
   isExternalStudentViewerBootstrapRef.current = isExternalStudentViewer;
+
+  const enterStudentLivePdfView = useCallback(
+    (explicitNb?: Notebook) => {
+      const targetNb = explicitNb || activeNotebookLiveRef.current || activeNotebook;
+      const isCurrentNb = targetNb && targetNb.id === activeNotebook.id;
+      const curPage = isCurrentNb
+        ? targetNb.pages[activePageIndexLiveRef.current] || targetNb.pages[0]
+        : null;
+      if (
+        isCurrentNb &&
+        curPage &&
+        !curPage.savedGravityPreset &&
+        (gravityBoundStrokeIdsRef.current.length > 0 || gravityBoundImageIdsRef.current.length > 0)
+      ) {
+        const autoPreset = buildSavedGravityPresetFromState(
+          gravityBoundStrokeIdsRef.current,
+          gravityBoundImageIdsRef.current,
+          gravityPinnedOverrides,
+          gravityConfigRef.current
+        );
+        const updatedPages = targetNb.pages.map((p) =>
+          p.id === curPage.id ? { ...p, savedGravityPreset: autoPreset } : p
+        );
+        const updatedNb = { ...targetNb, pages: updatedPages };
+        suppressNextUndoRecordRef.current = false;
+        updateActivePage((p) => ({ ...p, savedGravityPreset: autoPreset }), false);
+        enterStudentLivePdfViewRaw(updatedNb);
+        return;
+      }
+      enterStudentLivePdfViewRaw(explicitNb);
+    },
+    [activeNotebook, enterStudentLivePdfViewRaw, gravityPinnedOverrides, updateActivePage]
+  );
 
   if (isAdminOpen) {
     return (
@@ -8216,6 +8442,7 @@ export default function App() {
     canUseAutoTags, canUseGoogleDriveSync, canUseLiveBroadcast, cancelCircuitCompletionProposal,
     cancelScrollMomentum, changeNotebookFolder, checkFileAndStorageOrOpenModal, circuitProposal,
     clearActiveOverlay, clearGravityScene, clearGuestEphemeralWorkspace, closeTutorialModal,
+    saveCurrentGravityPresetToPage, removeGravityPresetFromPage, loadSavedGravityPreset,
     colorSlots, colorStripPage, colorStripRef, commitRenamingNotebook, commitUserFoldersChange,
     computeFitWidthZoom, computeRulerPointerReadout, confirmDeleteNotebookInLibraryRef,
     confirmDeletePageAtIndex, consumeAiQuotaOrOpenModal, copiedLayerClip, createOrActivateForceSim,

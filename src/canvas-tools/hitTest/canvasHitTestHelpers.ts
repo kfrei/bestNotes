@@ -211,6 +211,18 @@ export function createIsPointNearStroke(fnCtx: createIsPointNearStrokeCtx) {
       return false;
     }
 
+    if (s.shapeType === 'pulley' && s.points.length >= 4) {
+      const [q0, q1, q2, q3] = s.points;
+      const cx = (q0.x + q1.x + q2.x + q3.x) * 0.25;
+      const cy = (q0.y + q1.y + q2.y + q3.y) * 0.25;
+      const r =
+        Math.hypot((q1.x - q0.x + q2.x - q3.x) * 0.25, (q1.y - q0.y + q2.y - q3.y) * 0.25) * 0.96;
+      const d = Math.hypot(pt.x - cx, pt.y - cy);
+      if (Math.abs(d - r) <= tol + 4 || d <= Math.max(8, tol + 4)) return true;
+      if (allowInteriorFill && d <= r + tol) return true;
+      return false;
+    }
+
     if (
       (s.shapeType === 'cuboid' ||
         s.shapeType === 'cylinder' ||

@@ -33,7 +33,13 @@ export function runAppEffect_18(fnCtx: Record<string, any> & {
     simActiveCategory
   } = fnCtx;
 
-    if (!isGravityRunning || !showSimulationPanel || simActiveCategory !== 'gravity') return;
+    const curActivePage =
+      activeNotebookLiveRef.current.pages[activePageIndexLiveRef.current] ||
+      activeNotebookLiveRef.current.pages[0];
+    const hasSavedPreset = Boolean(
+      curActivePage?.savedGravityPreset || curActivePage?.savedGravityPresets?.length
+    );
+    if (!isGravityRunning || (!showSimulationPanel && !hasSavedPreset) || simActiveCategory !== 'gravity') return;
     let rafId = 0;
     let cancelled = false;
     let lastTs = performance.now();

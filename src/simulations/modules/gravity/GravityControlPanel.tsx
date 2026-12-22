@@ -1,6 +1,7 @@
 import React from 'react';
-import { Play, Pause, RotateCcw, ScanSearch } from 'lucide-react';
+import { Play, Pause, RotateCcw, ScanSearch, Bookmark, BookmarkCheck, Trash2 } from 'lucide-react';
 import type { GravityBodyState, GravityEnergyStats, GravityLabConfig } from './types';
+import { getGravitySpringsForBodies } from './gravitySpringBumpers';
 import { SimStepPlaybackCard } from '../../ui/SimStepPlaybackCard';
 
 // Fine 0.02 steps across realistic physics range (0.02..1.00), then rapid high-friction steps up to 20.0 for instant stop
@@ -48,6 +49,10 @@ interface GravityControlPanelProps {
   energy: GravityEnergyStats;
   onToggleBodyPin: (strokeId: string) => void;
   onSetInitialSpeed?: (speedMs: number) => void;
+  hasSavedPreset?: boolean;
+  savedPresetCount?: number;
+  onSavePresetToPage?: (asNew?: boolean) => void;
+  onRemovePresetFromPage?: () => void;
 }
 
 export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
@@ -69,6 +74,10 @@ export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
   energy,
   onToggleBodyPin,
   onSetInitialSpeed,
+  hasSavedPreset = false,
+  savedPresetCount = 0,
+  onSavePresetToPage,
+  onRemovePresetFromPage,
 }) => {
   const [editingSpeed, setEditingSpeed] = React.useState(false);
   const [speedDraft, setSpeedDraft] = React.useState('');
@@ -178,6 +187,53 @@ export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
           <RotateCcw className="w-3.5 h-3.5" />
         </button>
       </div>
+
+      {/* Save / Update / Add 2nd Simulation on Page (for Unified Mini-Player & Live PDF!) */}
+      {hasBoundScene && onSavePresetToPage && (
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => onSavePresetToPage(false)}
+            className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+              hasSavedPreset
+                ? 'bg-[#ecfdf5] hover:bg-[#d1fae5] text-[#047857] border-[#a7f3d0]'
+                : 'bg-white/75 hover:bg-white text-[#1b2a4a] border-[#dfd8cb]'
+            }`}
+            title="Αποθηκεύει την προσομοίωση στη σελίδα για 1-κλικ εκτέλεση (και στο Live PDF)"
+          >
+            {hasSavedPreset ? (
+              <BookmarkCheck className="w-3.5 h-3.5 shrink-0" />
+            ) : (
+              <Bookmark className="w-3.5 h-3.5 shrink-0" />
+            )}
+            <span>
+              {hasSavedPreset
+                ? `Αποθηκευμένη (${Math.max(1, savedPresetCount)}) · Ενημέρωση`
+                : 'Αποθήκευση Προσομοίωσης'}
+            </span>
+          </button>
+          {hasSavedPreset && (
+            <button
+              type="button"
+              onClick={() => onSavePresetToPage(true)}
+              className="px-2 py-1.5 rounded-lg bg-white/75 hover:bg-white text-[#234978] border border-[#dfd8cb] text-[10.5px] font-bold transition cursor-pointer whitespace-nowrap"
+              title="Προσθήκη και νέας προσομοίωσης στην ίδια σελίδα (εμφανίζει ‹ 1/2 ›)"
+            >
+              + Νέα
+            </button>
+          )}
+          {hasSavedPreset && onRemovePresetFromPage && (
+            <button
+              type="button"
+              onClick={onRemovePresetFromPage}
+              className="p-1.5 rounded-lg bg-white/75 hover:bg-rose-50 text-[#64748b] hover:text-rose-600 border border-[#dfd8cb] transition cursor-pointer"
+              title="Αφαίρεση αποθηκευμένων προσομοιώσεων Μηχανικής από τη σελίδα"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Step-by-Step Playback Controls (visible when paused with a bound dynamic body) */}
       {!isRunning && onStepGravity && hasBoundScene && bodies.some((b) => !b.pinned) && (
@@ -573,37 +629,198 @@ export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
         );
       })()}
 
-      {/* Spring Bumper Stiffness Slider (shown when elastic energy or compound spring scene is active) */}
-      {hasBoundScene && (energy.elasticJ !== undefined || (config.springK ?? 45) !== 45) && (
-        <div className="space-y-1 p-2.5 rounded-lg bg-white/55 border border-[#e3ddd2]">
-          <div className="flex items-center justify-between text-[11px]">
-            <span className="font-semibold text-[#c2410c]">Σταθερά Ελατηρίου (k)</span>
-            <span className="font-bold text-[#1b2a4a] tabular-nums">
-              {Math.round(config.springK ?? 45)} N/m
-            </span>
-          </div>
-          <input
-            type="range"
-            min={10}
-            max={160}
-            step={5}
-            value={Math.round(config.springK ?? 45)}
-            onChange={(e) => setConfig((c) => ({ ...c, springK: Number(e.target.value) }))}
-            className="w-full accent-[#c2410c] cursor-pointer"
-          />
-        </div>
-      )}
+      {/* Spring Stiffness (k or k₁, k₂ + k₁=k₂) & Initial Compression Δx₀ */}
+      {hasBoundScene && (() => {
+        const sceneSprings = [...getGravitySpringsForBodies(bodies)].sort((a, b) =>
+          (a.label || '').localeCompare(b.label || '')
+        );
+        const showSpringCard =
+          sceneSprings.length > 0 ||
+          energy.elasticJ !== undefined ||
+          (config.springK ?? 45) !== 45;
+        if (!showSpringCard) return null;
 
-      {/* Live Energy Bars (K, U, E) */}
-      {config.showEnergy && (
+        const getEffectiveK = (strokeId: string, fallbackK: number) =>
+          Math.round(config.springKOverrides?.[strokeId] ?? config.springK ?? fallbackK);
+
+        const hasAttachedSpring = sceneSprings.some((sp) => Boolean(sp.attachedBodyId));
+        const twoBodyVertSpring = sceneSprings.find(
+          (sp) => sp.attachedBodyAId && sp.attachedBodyId && Math.abs(sp.dirX) < 0.2
+        );
+        let liftOffThresholdM: number | null = null;
+        if (twoBodyVertSpring) {
+          const topBody = bodies.find((b) => b.strokeId === twoBodyVertSpring.attachedBodyId);
+          const botBody = bodies.find((b) => b.strokeId === twoBodyVertSpring.attachedBodyAId);
+          if (topBody && botBody) {
+            const mTop = config.bodyMassOverrides?.[topBody.strokeId] ?? topBody.mass;
+            const mBot = config.bodyMassOverrides?.[botBody.strokeId] ?? botBody.mass;
+            const effK = getEffectiveK(twoBodyVertSpring.strokeId, twoBodyVertSpring.k);
+            if (effK > 0) {
+              liftOffThresholdM = ((2 * mTop + mBot) * config.gravity) / effK;
+            }
+          }
+        }
+
+        const isAllEqualK =
+          sceneSprings.length >= 2 &&
+          sceneSprings.every(
+            (sp) =>
+              getEffectiveK(sp.strokeId, sp.k) ===
+              getEffectiveK(sceneSprings[0].strokeId, sceneSprings[0].k)
+          );
+
+        return (
+          <div className="space-y-2 p-2.5 rounded-lg bg-white/55 border border-[#e3ddd2]">
+            {sceneSprings.length >= 2 ? (
+              <>
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase tracking-wide text-[#c2410c]">
+                    ΣΤΑΘΕΡΕΣ ΕΛΑΤΗΡΙΩΝ
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const targetK = getEffectiveK(sceneSprings[0].strokeId, sceneSprings[0].k);
+                      const nextOverrides: Record<string, number> = {
+                        ...(config.springKOverrides || {}),
+                      };
+                      for (const sp of sceneSprings) {
+                        nextOverrides[sp.strokeId] = targetK;
+                      }
+                      setConfig((c) => ({ ...c, springKOverrides: nextOverrides }));
+                    }}
+                    className={`px-2 py-0.5 rounded-[5px] text-[10px] font-bold transition cursor-pointer ${
+                      isAllEqualK
+                        ? 'bg-[#ea580c] text-white'
+                        : 'bg-[#fdfbf7] border border-[#e3ddd2] text-[#c2410c] hover:bg-[#fff7ed]'
+                    }`}
+                  >
+                    {isAllEqualK ? '✓ k₁ = k₂' : 'k₁ = k₂'}
+                  </button>
+                </div>
+                <div className="space-y-1.5">
+                  {sceneSprings.map((sp, idx) => {
+                    const effK = getEffectiveK(sp.strokeId, sp.k);
+                    const lbl = sp.label || `k${idx + 1}`;
+                    return (
+                      <div key={sp.strokeId} className="space-y-0.5">
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className="font-bold text-[#c2410c]">{lbl} · Ελατήριο</span>
+                          <span className="font-bold text-[#1b2a4a] tabular-nums">{effK} N/m</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={10}
+                          max={200}
+                          step={5}
+                          value={Math.max(10, Math.min(200, effK))}
+                          onChange={(e) => {
+                            const nextK = Number(e.target.value);
+                            setConfig((c) => ({
+                              ...c,
+                              springKOverrides: {
+                                ...(c.springKOverrides || {}),
+                                [sp.strokeId]: nextK,
+                              },
+                            }));
+                          }}
+                          className="w-full accent-[#c2410c] cursor-pointer"
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-semibold text-[#c2410c]">Σταθερά Ελατηρίου (k)</span>
+                  <span className="font-bold text-[#1b2a4a] tabular-nums">
+                    {Math.round(config.springK ?? 45)} N/m
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={10}
+                  max={200}
+                  step={5}
+                  value={Math.max(10, Math.min(200, Math.round(config.springK ?? 45)))}
+                  onChange={(e) => setConfig((c) => ({ ...c, springK: Number(e.target.value) }))}
+                  className="w-full accent-[#c2410c] cursor-pointer"
+                />
+              </div>
+            )}
+
+            {hasAttachedSpring && (
+              <div className="pt-1.5 border-t border-[#e8e2d6] space-y-1">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-semibold text-[#1b2a4a]">
+                    {(config.springInitCompressionM ?? 0) > 0.01
+                      ? 'Αρχική Συσπείρωση (Δx₀)'
+                      : (config.springInitCompressionM ?? 0) < -0.01
+                      ? 'Αρχική Επιμήκυνση (Δx₀)'
+                      : 'Αρχική Θέση (Φυσικό Μήκος)'}
+                  </span>
+                  <span className="font-bold text-[#c2410c] tabular-nums">
+                    {(config.springInitCompressionM ?? 0) > 0
+                      ? `+${(config.springInitCompressionM ?? 0).toFixed(2)} m`
+                      : `${(config.springInitCompressionM ?? 0).toFixed(2)} m`}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={-1.0}
+                  max={2.0}
+                  step={0.05}
+                  disabled={isRunning}
+                  value={Math.max(-1.0, Math.min(2.0, config.springInitCompressionM ?? 0))}
+                  onChange={(e) =>
+                    setConfig((c) => ({
+                      ...c,
+                      springInitCompressionM: Number(e.target.value),
+                    }))
+                  }
+                  className="w-full accent-[#c2410c] cursor-pointer disabled:opacity-50"
+                />
+                <div className="flex items-center justify-between text-[9.5px] text-[#64748b]">
+                  <span>Επιμήκυνση (−)</span>
+                  <button
+                    type="button"
+                    disabled={isRunning}
+                    onClick={() => setConfig((c) => ({ ...c, springInitCompressionM: 0 }))}
+                    className="underline hover:text-[#1b2a4a] cursor-pointer disabled:opacity-50"
+                  >
+                    Φυσικό Μήκος (0)
+                  </button>
+                  <span>Συσπείρωση (+)</span>
+                </div>
+                {liftOffThresholdM !== null && (
+                  <div className="text-[10px] text-[#64748b] flex items-center justify-between pt-0.5">
+                    <span>Αποκόλληση κάτω σώματος:</span>
+                    <span className="font-bold text-[#234978] tabular-nums">
+                      Δx₀ &gt; {liftOffThresholdM.toFixed(2)} m
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {/* Live Energy Bars (K, U, Uελ, E) — fixed single-line widths & stable Uελ row so card height never jumps */}
+      {config.showEnergy && (() => {
+        const hasSceneSprings = getGravitySpringsForBodies(bodies).length > 0;
+        const showElasticRow = hasSceneSprings || (energy.elasticJ || 0) > 0.01;
+        return (
         <div className="space-y-1.5 p-2.5 rounded-lg bg-white/55 border border-[#e3ddd2]">
           <div className="flex items-center justify-between text-[11px]">
             <span className="font-semibold">Μηχανική Ενέργεια</span>
-            <span className="font-bold text-[#234978]">E = {energy.totalJ.toFixed(1)} J</span>
+            <span className="font-bold text-[#234978] tabular-nums whitespace-nowrap">E = {energy.totalJ.toFixed(1)} J</span>
           </div>
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-[10px]">
-              <span className="w-12 text-[#2563eb] font-bold">K = {energy.kineticJ.toFixed(1)}</span>
+              <span className="w-[70px] shrink-0 whitespace-nowrap tabular-nums text-[#2563eb] font-bold">K = {energy.kineticJ.toFixed(1)}</span>
               <div className="flex-1 h-2 rounded bg-[#ece7dc] overflow-hidden">
                 <div className="h-full bg-[#2563eb] transition-all duration-75" style={{ width: `${kPct}%` }} />
               </div>
@@ -616,7 +833,7 @@ export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
               return (
                 <div className="flex items-center gap-2 text-[10px]">
                   <span
-                    className="w-12 font-bold transition-colors duration-100"
+                    className="w-[70px] shrink-0 whitespace-nowrap tabular-nums font-bold transition-colors duration-100"
                     style={{
                       color: uPulse > 0.15 ? '#047857' : '#059669',
                       textShadow: uPulse > 0.1 ? `0 0 ${Math.round(8 * uPulse)}px rgba(16,185,129,0.75)` : undefined,
@@ -644,9 +861,9 @@ export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
                 </div>
               );
             })()}
-            {(energy.elasticJ || 0) > 0.01 && (
+            {showElasticRow && (
               <div className="flex items-center gap-2 text-[10px]">
-                <span className="w-12 text-[#ea580c] font-bold">
+                <span className="w-[70px] shrink-0 whitespace-nowrap tabular-nums text-[#ea580c] font-bold">
                   Uελ = {(energy.elasticJ || 0).toFixed(1)}
                 </span>
                 <div className="flex-1 h-2 rounded bg-[#ece7dc] overflow-hidden">
@@ -670,7 +887,8 @@ export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
             </label>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Transparent On-Canvas Graphs (x-t, y-t, K & U - t, u-t, ux-t, uy-t) */}
       <div className="space-y-1.5 p-2.5 rounded-lg bg-white/55 border border-[#e3ddd2]">

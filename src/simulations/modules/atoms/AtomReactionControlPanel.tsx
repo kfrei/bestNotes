@@ -172,80 +172,41 @@ export const AtomReactionControlPanel: React.FC<{ ctx: SimulationHostPanelCtx }>
                             title="Επιλέξτε με το Λάσο το σχέδιο ατόμου (πυρήνα & τροχιές) στο χαρτί και πατήστε για δημιουργία νέας προσομοίωσης"
                           >
                             <Plus className="w-3.5 h-3.5" />
-                            <span>Νέο Άτομο ({getNextDefaultAtomSimName(activePage)})</span>
+                            <span>Νέο Άτομο</span>
                           </button>
 
-                          <div className="flex items-center justify-between">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748b]">
-                              Προσομοιώσεις Ατόμου:
-                            </span>
-                            {activeAtomSim && (
-                              <div className="flex items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    assignPeriodicElementToAtomSim(
-                                      selectedAtomNode?.z || 2,
-                                      true
-                                    );
-                                    setShowPeriodicTableModal(true);
-                                  }}
-                                  className="px-2 py-0.5 rounded-md bg-[#efebe3] hover:bg-[#e4ded2] border border-[#dfd8cb] text-[#234978] text-[10px] font-bold cursor-pointer transition"
-                                  title="Προσθήκη νέου ατόμου δίπλα στο υπάρχον για χημικό δεσμό"
-                                >
-                                  + Άτομο Δίπλα
-                                </button>
-                              </div>
-                            )}
-                          </div>
-
-                          {validAtomSims.length > 0 || otherNotebookSims.atoms.length > 0 ? (
-                            <div className="flex flex-wrap gap-1">
-                              {validAtomSims.map((sim) => {
-                                const isCurrent = activeAtomSim?.id === sim.id;
-                                const atomLocationLabel = `📁 ${activeNotebook.folder || 'Γενικά'} / ${activeNotebook.title}`;
-                                return (
-                                  <div
-                                    key={sim.id}
-                                    className={`relative group inline-flex items-center rounded-lg border text-[11px] font-bold transition ${
-                                      isCurrent
-                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-500/60 shadow-2xs'
-                                        : 'bg-[#fdfbf7] text-slate-900 border-[#dfd8cb] hover:bg-[#efebe3]'
-                                    }`}
-                                  >
-                                    <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute left-0 bottom-full mb-1.5 z-50 w-max max-w-[215px] px-2 py-1 rounded-lg bg-[#1b2a4a] text-white text-[10px] font-medium shadow-md leading-snug whitespace-normal break-words">
-                                      {atomLocationLabel}
-                                    </span>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        updateActivePage((p) => ({
-                                          ...p,
-                                          activeAtomSimId: sim.id,
-                                          atomSims: (p.atomSims || []).map((s) =>
-                                            s.id === sim.id
-                                              ? s.showReactionEquation === false &&
-                                                s.showAtomsBelowReaction === false
-                                                ? { ...s, show3DMolecule: true }
-                                                : s.showReactionEquation &&
-                                                  s.showAtomsBelowReaction === false &&
-                                                  !s.show3DMolecule
-                                                ? { ...s, showAtomsBelowReaction: true }
-                                                : s
-                                              : s
-                                          ),
-                                        }))
-                                      }
-                                      className="px-2 py-1 flex items-center gap-1 cursor-pointer"
-                                    >
-                                      <span>
-                                        {sim.showReactionEquation === false &&
-                                        sim.showAtomsBelowReaction === false &&
-                                        sim.reactionEquationText
-                                          ? sim.reactionEquationText
-                                          : sim.name}
-                                      </span>
-                                    </button>
+                          {validAtomSims.length === 1 ? (
+                            (() => {
+                              const sim = validAtomSims[0];
+                              const singleLabel =
+                                sim.showReactionEquation === false &&
+                                sim.showAtomsBelowReaction === false &&
+                                sim.reactionEquationText
+                                  ? sim.reactionEquationText
+                                  : 'Ενεργή Προσομοίωση Ατόμου';
+                              return (
+                                <div className="flex items-center justify-between gap-1 px-2 py-1 rounded-lg bg-emerald-50/80 border border-emerald-500/40 text-emerald-800 text-[11px] font-semibold">
+                                  <span className="flex items-center gap-1.5 min-w-0 truncate">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                                    <span className="truncate">{singleLabel}</span>
+                                  </span>
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    {activeAtomSim && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          assignPeriodicElementToAtomSim(
+                                            selectedAtomNode?.z || 2,
+                                            true
+                                          );
+                                          setShowPeriodicTableModal(true);
+                                        }}
+                                        className="px-1.5 py-0.5 rounded-md bg-white/80 hover:bg-white border border-emerald-500/30 text-[#234978] text-[10px] font-bold cursor-pointer transition"
+                                        title="Προσθήκη νέου ατόμου δίπλα στο υπάρχον για χημικό δεσμό"
+                                      >
+                                        + Άτομο Δίπλα
+                                      </button>
+                                    )}
                                     <button
                                       type="button"
                                       onClick={(e) => {
@@ -264,40 +225,112 @@ export const AtomReactionControlPanel: React.FC<{ ctx: SimulationHostPanelCtx }>
                                           };
                                         });
                                       }}
-                                      className={`px-1.5 py-1 rounded-r-lg transition cursor-pointer ${
-                                        isCurrent
-                                          ? 'text-emerald-700/80 hover:text-[#b91c1c]'
-                                          : 'text-slate-500 hover:text-[#b91c1c]'
-                                      }`}
-                                      title={`Διαγραφή προσομοίωσης "${sim.name}"`}
+                                      className="px-1 py-0.5 text-[10px] text-emerald-700/80 hover:text-[#b91c1c] cursor-pointer transition"
+                                      title="Διαγραφή προσομοίωσης"
                                     >
                                       ✕
                                     </button>
                                   </div>
-                                );
-                              })}
-                              {otherNotebookSims.atoms.map((ext: any) => {
-                                const isSameNb = ext.notebookId === activeNotebook.id;
-                                const extLocationLabel = `📁 ${ext.notebookFolder} / ${ext.notebookTitle}`;
-                                return (
+                                </div>
+                              );
+                            })()
+                          ) : validAtomSims.length >= 2 ? (
+                            <>
+                              <div className="flex items-center justify-between">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748b]">
+                                  ΑΤΟΜΑ ΣΕΛΙΔΑΣ ({validAtomSims.length}):
+                                </span>
+                                {activeAtomSim && (
                                   <button
-                                    key={`${ext.notebookId}:${ext.simId}`}
                                     type="button"
-                                    onClick={() => jumpToExternalSim(ext)}
-                                    className={`relative group inline-flex items-center px-2 py-1 rounded-lg border text-[11px] transition cursor-pointer ${
-                                      isSameNb
-                                        ? 'font-bold bg-[#fdfbf7] text-slate-900 border-[#dfd8cb] hover:bg-[#efebe3]'
-                                        : 'font-semibold bg-slate-100/90 text-slate-500 border-slate-300/80 hover:bg-slate-200/80 hover:text-slate-800 hover:border-slate-400/70'
-                                    }`}
+                                    onClick={() => {
+                                      assignPeriodicElementToAtomSim(
+                                        selectedAtomNode?.z || 2,
+                                        true
+                                      );
+                                      setShowPeriodicTableModal(true);
+                                    }}
+                                    className="px-2 py-0.5 rounded-md bg-[#efebe3] hover:bg-[#e4ded2] border border-[#dfd8cb] text-[#234978] text-[10px] font-bold cursor-pointer transition"
+                                    title="Προσθήκη νέου ατόμου δίπλα στο υπάρχον για χημικό δεσμό"
                                   >
-                                    <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute left-0 bottom-full mb-1.5 z-50 w-max max-w-[215px] px-2 py-1 rounded-lg bg-[#1b2a4a] text-white text-[10px] font-medium shadow-md leading-snug whitespace-normal break-words text-left">
-                                      {extLocationLabel}
-                                    </span>
-                                    <span>{ext.simName}</span>
+                                    + Άτομο Δίπλα
                                   </button>
-                                );
-                              })}
-                            </div>
+                                )}
+                              </div>
+                              <div className="flex flex-wrap gap-1">
+                                {validAtomSims.map((sim, idx) => {
+                                  const isCurrent = activeAtomSim?.id === sim.id;
+                                  const chipLabel =
+                                    sim.showReactionEquation === false &&
+                                    sim.showAtomsBelowReaction === false &&
+                                    sim.reactionEquationText
+                                      ? sim.reactionEquationText
+                                      : `#${idx + 1}`;
+                                  return (
+                                    <div
+                                      key={sim.id}
+                                      className={`inline-flex items-center rounded-lg border text-[11px] font-bold transition ${
+                                        isCurrent
+                                          ? 'bg-emerald-50 text-emerald-700 border-emerald-500/60 shadow-2xs'
+                                          : 'bg-[#fdfbf7] text-slate-900 border-[#dfd8cb] hover:bg-[#efebe3]'
+                                      }`}
+                                    >
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          updateActivePage((p) => ({
+                                            ...p,
+                                            activeAtomSimId: sim.id,
+                                            atomSims: (p.atomSims || []).map((s) =>
+                                              s.id === sim.id
+                                                ? s.showReactionEquation === false &&
+                                                  s.showAtomsBelowReaction === false
+                                                  ? { ...s, show3DMolecule: true }
+                                                  : s.showReactionEquation &&
+                                                    s.showAtomsBelowReaction === false &&
+                                                    !s.show3DMolecule
+                                                  ? { ...s, showAtomsBelowReaction: true }
+                                                  : s
+                                                : s
+                                            ),
+                                          }))
+                                        }
+                                        className="pl-2 pr-1 py-1 flex items-center gap-1 cursor-pointer"
+                                      >
+                                        <span>{chipLabel}</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          updateActivePage((p) => {
+                                            const rem = (p.atomSims || []).filter(
+                                              (x) => x.id !== sim.id
+                                            );
+                                            return {
+                                              ...p,
+                                              atomSims: rem,
+                                              activeAtomSimId:
+                                                p.activeAtomSimId === sim.id
+                                                  ? rem[0]?.id
+                                                  : p.activeAtomSimId,
+                                            };
+                                          });
+                                        }}
+                                        className={`pr-1.5 pl-0.5 py-1 rounded-r-lg transition cursor-pointer ${
+                                          isCurrent
+                                            ? 'text-emerald-700/80 hover:text-[#b91c1c]'
+                                            : 'text-slate-500 hover:text-[#b91c1c]'
+                                        }`}
+                                        title={`Διαγραφή προσομοίωσης #${idx + 1}`}
+                                      >
+                                        ✕
+                                      </button>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </>
                           ) : (
                             <p className="text-[10.5px] text-[#64748b] text-center py-1 leading-snug">
                               Ζωγράφισε πυρήνα & τροχιές, επίλεξέ τα με το <b>Λάσο</b> και πάτα <b>+ Νέο Άτομο</b>, ή επίλεξε στοιχείο από τον Περιοδικό Πίνακα!

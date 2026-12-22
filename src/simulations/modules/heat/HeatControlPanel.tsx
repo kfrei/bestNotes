@@ -60,43 +60,10 @@ export const HeatControlPanel: React.FC<HeatControlPanelProps> = ({
 
   return (
     <div className={`space-y-3 select-none text-[#2c3e50] ${className}`}>
-      {(sim || otherNotebookSims.length > 0) && (
-        <div className="p-2.5 rounded-xl bg-white/55 border border-[#dfd8cb] text-[11px] space-y-1.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748b]">
-              Ενεργή Προσομοίωση:
-            </span>
-          </div>
-          <div className="flex flex-wrap gap-1">
-            {sim && (
-              <span
-                className="relative group px-2 py-0.5 rounded-lg bg-emerald-50 border border-emerald-500/60 text-emerald-700 font-bold shadow-2xs cursor-default"
-              >
-                {locationLabel && (
-                  <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute left-0 bottom-full mb-1.5 z-50 w-max max-w-[215px] px-2 py-1 rounded-lg bg-[#1b2a4a] text-white text-[10px] font-medium shadow-md leading-snug whitespace-normal break-words">
-                    {locationLabel}
-                  </span>
-                )}
-                {sim.name || 'θερμότητα1'}
-              </span>
-            )}
-            {otherNotebookSims.map((ext) => {
-              const extLocationLabel = `📁 ${ext.notebookFolder || 'Γενικά'} / ${ext.notebookTitle}`;
-              return (
-                <button
-                  key={`${ext.notebookId}:${ext.simId}`}
-                  type="button"
-                  onClick={() => onJumpToExternalSim?.(ext)}
-                  className="relative group inline-flex items-center px-2 py-0.5 rounded-lg border text-[11px] font-semibold bg-slate-100/90 text-slate-500 border-slate-300/80 hover:bg-slate-200/80 hover:text-slate-800 hover:border-slate-400/70 transition cursor-pointer"
-                >
-                  <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute left-0 bottom-full mb-1.5 z-50 w-max max-w-[215px] px-2 py-1 rounded-lg bg-[#1b2a4a] text-white text-[10px] font-medium shadow-md leading-snug whitespace-normal break-words text-left">
-                    {extLocationLabel}
-                  </span>
-                  <span>{ext.simName}</span>
-                </button>
-              );
-            })}
-          </div>
+      {sim && (
+        <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50/80 border border-emerald-500/40 text-emerald-800 text-[11px] font-semibold">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+          <span>Ενεργή Προσομοίωση Θερμότητας</span>
         </div>
       )}
       {/* 1. Quick Controls Grid (Play / Pause / Reset & Stopwatch) */}

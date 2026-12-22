@@ -2,6 +2,12 @@ import type React from "react";
 import type { NotePage } from "../../../types/note";
 import { CircuitSimConfig, StrokeObject } from "../../../types/note";
 import { areStrokesWithinCircuitTol, autoAlignAndConnectCircuit, convertCircuitComponents, getActiveCircuitSim, getCircuitComponentsWithTerminals, getSimExpandedStrokeSet, getValidCircuitSims, isCircuitEligibleStroke, isCircuitSimConnectedStroke, recognizeHandDrawnCircuitSymbols, runScopedCircuitOperationOnPage } from "../..";
+import {
+  buildParallelTopRowSpans,
+  computeParallelTopRowLayout,
+  detectParallelTopRowSlots,
+  type ParallelTopRowLayoutResult,
+} from "./circuitParallelTopologyHelper";
 
 export interface CircuitCompletionContext {
   activePage: NotePage;
@@ -382,6 +388,26 @@ export function createCircuitCompletionController(ctxParams: CircuitCompletionCo
       const midHorizY = (minTermY + maxTermY) / 2;
       topCompsInit = horizComps.filter((c) => c.leftTerm.y < midHorizY).sort((a, b) => a.cx - b.cx);
       botCompsInit = horizComps.filter((c) => c.leftTerm.y >= midHorizY).sort((a, b) => a.cx - b.cx);
+      // If a battery/source sits at the bottom row, any non-source load sitting well above the battery
+      // (>= 75px higher) is an intermediate parallel branch, NOT part of the battery bottom row!
+      const botSources = botCompsInit.filter(
+        (c) => c.kind === 'battery' || c.kind === 'voltage-source'
+      );
+      if (botSources.length > 0 && topCompsInit.length > 0) {
+        const botSourceY =
+          botSources.reduce((acc, c) => acc + c.leftTerm.y, 0) / botSources.length;
+        const promotedToTop = botCompsInit.filter(
+          (c) =>
+            c.kind !== 'battery' &&
+            c.kind !== 'voltage-source' &&
+            botSourceY - c.leftTerm.y >= 75
+        );
+        if (promotedToTop.length > 0) {
+          const promotedKeys = new Set(promotedToTop.map((c) => c.key));
+          topCompsInit = [...topCompsInit, ...promotedToTop].sort((a, b) => a.cx - b.cx);
+          botCompsInit = botCompsInit.filter((c) => !promotedKeys.has(c.key));
+        }
+      }
     } else if (
       horizComps.some((c) => c.kind === 'battery' || c.kind === 'voltage-source') &&
       horizComps.some((c) => c.kind !== 'battery' && c.kind !== 'voltage-source')
@@ -471,6 +497,10 @@ export function createCircuitCompletionController(ctxParams: CircuitCompletionCo
       }
     }
 
+    // Detect parallel / mixed (series + parallel) load branches in topCompsInit BEFORE flattening them into a single row!
+    const parallelDetection = detectParallelTopRowSlots(topCompsInit, rawExternalSegs);
+    let parallelTopLayout: ParallelTopRowLayoutResult | null = null;
+
     // Ensure series components on the same row have clean horizontal spacing (including room for parallel Voltmeter taps!)
     const dxByStrokeId = new Map<string, number>();
     const spaceOutSeriesRow = (rowInit: typeof comps) => {
@@ -498,7 +528,9 @@ export function createCircuitCompletionController(ctxParams: CircuitCompletionCo
         prevHalfSpan = curHalfSpan;
       }
     };
-    spaceOutSeriesRow(topCompsInit);
+    if (!parallelDetection.hasParallelLoads) {
+      spaceOutSeriesRow(topCompsInit);
+    }
     spaceOutSeriesRow(botCompsInit);
 
     // Align all Top Row series components left-to-right (chaining any bulb's stepped rightTerm.y so meters/components sit dead-center on the wire!), and Bottom Row to yBot
@@ -525,7 +557,19 @@ export function createCircuitCompletionController(ctxParams: CircuitCompletionCo
         curWireY += c.rightTerm.y - c.leftTerm.y;
       }
     };
-    alignSeriesRowY(topCompsInit, yTop);
+    if (parallelDetection.hasParallelLoads) {
+      parallelTopLayout = computeParallelTopRowLayout(
+        parallelDetection.slots,
+        dxByStrokeId,
+        dyByStrokeId
+      );
+      yTop = parallelTopLayout.yTop;
+      if (yBot < parallelTopLayout.minRequiredYBot) {
+        yBot = parallelTopLayout.minRequiredYBot;
+      }
+    } else {
+      alignSeriesRowY(topCompsInit, yTop);
+    }
     alignSeriesRowY(botCompsInit, yBot);
 
     let shiftedCompStrokes = preAligned
@@ -998,7 +1042,9 @@ export function createCircuitCompletionController(ctxParams: CircuitCompletionCo
         idx++;
       }
     };
-    centerSeriesMetersOnRow(topComps, true);
+    if (!parallelTopLayout) {
+      centerSeriesMetersOnRow(topComps, true);
+    }
     centerSeriesMetersOnRow(botComps, false);
 
     if (seriesMeterSymDx.size > 0) {
@@ -1058,18 +1104,25 @@ export function createCircuitCompletionController(ctxParams: CircuitCompletionCo
         Boolean(s.groupId && s.groupId.startsWith('switch-'))
     );
 
-    // Build parameterized rectangular circuit spans (preserving stepped rightTerm.y offset for 2-terminal bulbs!)
+    // Build parameterized rectangular circuit spans (preserving stepped rightTerm.y offset for 2-terminal bulbs,
+    // AND full parallel / mixed branch topologies when detected!)
     const spans: NonNullable<typeof circuitProposal>['spans'] = [];
-    const topRightYOffset =
+    let topRightYOffset =
       topComps.length > 0
         ? Math.round(topComps[topComps.length - 1].rightTerm.y - yTop)
         : 0;
+    let leftSwitchTopYOffset = 0;
     const botRightYOffset =
       botComps.length > 0
         ? Math.round(botComps[botComps.length - 1].rightTerm.y - yBot)
         : 0;
 
-    if (topComps.length === 0) {
+    if (parallelTopLayout) {
+      const parRes = buildParallelTopRowSpans(finalMainComps, parallelTopLayout, yTop);
+      spans.push(...parRes.spans);
+      topRightYOffset = parRes.topRightYOffset;
+      leftSwitchTopYOffset = parRes.leftSwitchTopYOffset;
+    } else if (topComps.length === 0) {
       spans.push({ id: 'top-all', kind: 'h-top', yOffset: 0 });
     } else {
       spans.push({
@@ -1124,8 +1177,9 @@ export function createCircuitCompletionController(ctxParams: CircuitCompletionCo
     // Build vertical branch spans (left and right)
     if (leftComps.length === 0) {
       if (!hasExplicitSwitchInCircuit) {
-        const swYCenter = (yTop + yBot) / 2;
-        const swHalfGap = Math.min(21, Math.max(14, Math.abs(yBot - yTop) * 0.18));
+        const swStartY = yTop + leftSwitchTopYOffset;
+        const swYCenter = (swStartY + yBot) / 2;
+        const swHalfGap = Math.min(21, Math.max(14, Math.abs(yBot - swStartY) * 0.18));
         const swYTop = Math.round(swYCenter - swHalfGap);
         const swYBot = Math.round(swYCenter + swHalfGap);
         spans.push({
@@ -1271,14 +1325,14 @@ export function createCircuitCompletionController(ctxParams: CircuitCompletionCo
               x1: sp.fixedX1 !== undefined ? sp.fixedX1 : xLeft,
               y1: yTop + (sp.yOffset || 0),
               x2: sp.fixedX2 !== undefined ? sp.fixedX2 : xRight,
-              y2: yTop + (sp.yOffset || 0),
+              y2: yTop + (sp.yOffset2 !== undefined ? sp.yOffset2 : sp.yOffset || 0),
             }
           : sp.kind === 'h-bot'
           ? {
               x1: sp.fixedX1 !== undefined ? sp.fixedX1 : xLeft,
               y1: yBot + (sp.yOffset || 0),
               x2: sp.fixedX2 !== undefined ? sp.fixedX2 : xRight,
-              y2: yBot + (sp.yOffset || 0),
+              y2: yBot + (sp.yOffset2 !== undefined ? sp.yOffset2 : sp.yOffset || 0),
             }
           : sp.kind === 'v-left'
           ? {
@@ -1296,7 +1350,12 @@ export function createCircuitCompletionController(ctxParams: CircuitCompletionCo
 
       if (sp.existingStrokeId) continue;
 
-      if (sp.kind === 'h-top' || sp.kind === 'h-bot') {
+      const isVerticalInternalBar =
+        (sp.kind === 'h-top' || sp.kind === 'h-bot') &&
+        Math.abs(targetCoords.x2 - targetCoords.x1) < 2 &&
+        Math.abs(targetCoords.y2 - targetCoords.y1) >= 12;
+
+      if ((sp.kind === 'h-top' || sp.kind === 'h-bot') && !isVerticalInternalBar) {
         const sMinX = Math.min(targetCoords.x1, targetCoords.x2);
         const sMaxX = Math.max(targetCoords.x1, targetCoords.x2);
         const sLen = Math.max(1, sMaxX - sMinX);
@@ -1344,14 +1403,14 @@ export function createCircuitCompletionController(ctxParams: CircuitCompletionCo
       } else {
         const targetX = targetCoords.x1;
         const otherX = sp.kind === 'v-left' ? xRight : xLeft;
-        const sMinY = targetCoords.y1;
-        const sMaxY = targetCoords.y2;
+        const sMinY = Math.min(targetCoords.y1, targetCoords.y2);
+        const sMaxY = Math.max(targetCoords.y1, targetCoords.y2);
         const sLen = Math.max(1, sMaxY - sMinY);
 
         const match = rawExternalSegs.find((seg) => {
           if (seg.used || seg.orientation !== 'v') return false;
           if (Math.abs(seg.avgX - targetX) > 68) return false;
-          if (Math.abs(seg.avgX - targetX) > Math.abs(seg.avgX - otherX) + 8) return false;
+          if (!isVerticalInternalBar && Math.abs(seg.avgX - targetX) > Math.abs(seg.avgX - otherX) + 8) return false;
           const wMinY = Math.min(seg.y1, seg.y2);
           const wMaxY = Math.max(seg.y1, seg.y2);
           const overlap = Math.max(0, Math.min(sMaxY, wMaxY) - Math.max(sMinY, wMinY));
@@ -1362,8 +1421,9 @@ export function createCircuitCompletionController(ctxParams: CircuitCompletionCo
           match.used = true;
           matchedOriginalWireIds.add(match.stroke.id);
           if (sp.kind === 'v-left' && !hasExplicitSwitchInCircuit) {
-            const swYCenter = (yTop + yBot) / 2;
-            const swHalfGap = Math.min(21, Math.max(14, Math.abs(yBot - yTop) * 0.18));
+            const swStartY = yTop + leftSwitchTopYOffset;
+            const swYCenter = (swStartY + yBot) / 2;
+            const swHalfGap = Math.min(21, Math.max(14, Math.abs(yBot - swStartY) * 0.18));
             const swYTop = Math.round(swYCenter - swHalfGap);
             const swYBot = Math.round(swYCenter + swHalfGap);
             const wMinY = Math.min(match.y1, match.y2);
@@ -1648,6 +1708,7 @@ export function createCircuitCompletionController(ctxParams: CircuitCompletionCo
       yBot,
       topRightYOffset,
       botRightYOffset,
+      leftSwitchTopYOffset,
       initialYTop: yTop,
       initialYBot: yBot,
       minCompLeftX,
@@ -1696,8 +1757,9 @@ export function createCircuitCompletionController(ctxParams: CircuitCompletionCo
       if (Math.hypot(c.x2 - c.x1, c.y2 - c.y1) < 4) continue;
 
       if (sp.id === 'v-left' && !hasExplicitSwitch) {
-        const swYCenter = (prop.yTop + prop.yBot) / 2;
-        const swHalfGap = Math.min(21, Math.max(14, Math.abs(prop.yBot - prop.yTop) * 0.18));
+        const swStartY = prop.yTop + (prop.leftSwitchTopYOffset || 0);
+        const swYCenter = (swStartY + prop.yBot) / 2;
+        const swHalfGap = Math.min(21, Math.max(14, Math.abs(prop.yBot - swStartY) * 0.18));
         const swYTop = Math.round(swYCenter - swHalfGap);
         const swYBot = Math.round(swYCenter + swHalfGap);
 

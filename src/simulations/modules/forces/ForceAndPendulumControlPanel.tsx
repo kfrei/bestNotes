@@ -184,15 +184,14 @@ export const ForceAndPendulumControlPanel: React.FC<{ ctx: SimulationHostPanelCt
                       validForceSims.find((s) => s.mode === curMode) ||
                       null;
                     const curStep = activeForce?.step || 0;
-                    const nextForceLabel = getNextDefaultForceSimName(activePage, curMode);
                     const newForceBtnLabel =
                       curMode === 'pendulum'
-                        ? `Νέο Εκκρεμές (${nextForceLabel})`
+                        ? 'Νέο Εκκρεμές'
                         : curMode === 'incline'
-                        ? `Νέο Κεκλιμένο (${nextForceLabel})`
+                        ? 'Νέο Κεκλιμένο'
                         : curMode === 'synthesis'
-                        ? `Νέες Δυνάμεις (${nextForceLabel})`
-                        : `Νέα Δύναμη (${nextForceLabel})`;
+                        ? 'Νέες Δυνάμεις'
+                        : 'Νέα Δύναμη';
                     const emptyForceHint =
                       curMode === 'pendulum'
                         ? 'Επιλέξτε με το Λάσο στο χαρτί το ταβάνι, το νήμα και το σφαιρίδιο και πατήστε «+ Νέο Εκκρεμές».'
@@ -251,109 +250,109 @@ export const ForceAndPendulumControlPanel: React.FC<{ ctx: SimulationHostPanelCt
                             const subTabForceSims = validForceSims.filter(
                               (s) => s.mode === forceSimSubTab
                             );
-                            const subTabExternalForceSims = otherNotebookSims.forces.filter(
-                              (ext: any) => ext.forceMode === forceSimSubTab
-                            );
-                            const hasAnySubTabSims =
-                              subTabForceSims.length > 0 || subTabExternalForceSims.length > 0;
-                            return (
-                              <>
-                                {hasAnySubTabSims && (
-                                  <div className="flex items-center justify-between">
-                                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748b]">
-                                      Ενεργή Προσομοίωση:
+                            return subTabForceSims.length === 1 ? (
+                              (() => {
+                                const sim = subTabForceSims[0];
+                                return (
+                                  <div className="flex items-center justify-between px-2 py-1 rounded-lg bg-emerald-50/80 border border-emerald-500/40 text-emerald-800 text-[11px] font-semibold">
+                                    <span className="flex items-center gap-1.5">
+                                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                                      <span>Ενεργή Προσομοίωση</span>
                                     </span>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        updateActivePage((p) => {
+                                          const rem = (p.forceSims || []).filter(
+                                            (x) => x.id !== sim.id
+                                          );
+                                          return {
+                                            ...p,
+                                            forceSims: rem,
+                                            activeForceSimId:
+                                              p.activeForceSimId === sim.id
+                                                ? rem[0]?.id
+                                                : p.activeForceSimId,
+                                          };
+                                        });
+                                      }}
+                                      className="px-1 py-0.5 text-[10px] text-emerald-700/80 hover:text-[#b91c1c] cursor-pointer transition"
+                                      title="Αφαίρεση προσομοίωσης (τα σχήματα παραμένουν στη σελίδα)"
+                                    >
+                                      ✕
+                                    </button>
                                   </div>
-                                )}
-
-                                {hasAnySubTabSims ? (
-                                  <div className="flex flex-wrap gap-1">
-                                    {subTabForceSims.map((sim) => {
-                                      const isCurrent = activeForce?.id === sim.id;
-                                      const forceLocationLabel = `📁 ${activeNotebook.folder || 'Γενικά'} / ${activeNotebook.title}`;
-                                      return (
-                                        <div
-                                          key={sim.id}
-                                          className={`relative group inline-flex items-center rounded-lg border text-[11px] font-bold transition ${
-                                            isCurrent
-                                              ? 'bg-emerald-50 text-emerald-700 border-emerald-500/60 shadow-2xs'
-                                              : 'bg-[#fdfbf7] text-slate-900 border-[#dfd8cb] hover:bg-[#efebe3]'
-                                          }`}
-                                        >
-                                          <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute left-0 bottom-full mb-1.5 z-50 w-max max-w-[215px] px-2 py-1 rounded-lg bg-[#1b2a4a] text-white text-[10px] font-medium shadow-md leading-snug whitespace-normal break-words">
-                                            {forceLocationLabel}
-                                          </span>
-                                          <button
-                                            type="button"
-                                            onClick={() => {
-                                              setForceSimSubTab(sim.mode);
-                                              updateActivePage(
-                                                (p) => ({ ...p, activeForceSimId: sim.id }),
-                                                false
-                                              );
-                                            }}
-                                            className="px-2.5 py-1 flex items-center cursor-pointer"
-                                          >
-                                            <span>{sim.name}</span>
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={(e) => {
-                                              e.stopPropagation();
-                                              updateActivePage((p) => {
-                                                const rem = (p.forceSims || []).filter(
-                                                  (x) => x.id !== sim.id
-                                                );
-                                                return {
-                                                  ...p,
-                                                  forceSims: rem,
-                                                  activeForceSimId:
-                                                    p.activeForceSimId === sim.id
-                                                      ? rem[0]?.id
-                                                      : p.activeForceSimId,
-                                                };
-                                              });
-                                            }}
-                                            className={`px-1.5 py-1 rounded-r-lg transition cursor-pointer ${
-                                              isCurrent
-                                                ? 'text-emerald-700/80 hover:text-[#b91c1c]'
-                                                : 'text-slate-500 hover:text-[#b91c1c]'
-                                            }`}
-                                            title={`Αφαίρεση προσομοίωσης "${sim.name}" (τα σχήματα παραμένουν στη σελίδα)`}
-                                          >
-                                            ✕
-                                          </button>
-                                        </div>
-                                      );
-                                    })}
-                                    {subTabExternalForceSims.map((ext: any) => {
-                                      const isSameNb = ext.notebookId === activeNotebook.id;
-                                      const extLocationLabel = `📁 ${ext.notebookFolder} / ${ext.notebookTitle}`;
-                                      return (
+                                );
+                              })()
+                            ) : subTabForceSims.length >= 2 ? (
+                              <>
+                                <div className="flex items-center justify-between">
+                                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748b]">
+                                    ΠΡΟΣΟΜΟΙΩΣΕΙΣ ΣΕΛΙΔΑΣ ({subTabForceSims.length}):
+                                  </span>
+                                </div>
+                                <div className="flex flex-wrap gap-1">
+                                  {subTabForceSims.map((sim, idx) => {
+                                    const isCurrent = activeForce?.id === sim.id;
+                                    return (
+                                      <div
+                                        key={sim.id}
+                                        className={`inline-flex items-center rounded-lg border text-[11px] font-bold transition ${
+                                          isCurrent
+                                            ? 'bg-emerald-50 text-emerald-700 border-emerald-500/60 shadow-2xs'
+                                            : 'bg-[#fdfbf7] text-slate-900 border-[#dfd8cb] hover:bg-[#efebe3]'
+                                        }`}
+                                      >
                                         <button
-                                          key={`${ext.notebookId}:${ext.simId}`}
                                           type="button"
-                                          onClick={() => jumpToExternalSim(ext)}
-                                          className={`relative group inline-flex items-center px-2 py-1 rounded-lg border text-[11px] transition cursor-pointer ${
-                                            isSameNb
-                                              ? 'font-bold bg-[#fdfbf7] text-slate-900 border-[#dfd8cb] hover:bg-[#efebe3]'
-                                              : 'font-semibold bg-slate-100/90 text-slate-500 border-slate-300/80 hover:bg-slate-200/80 hover:text-slate-800 hover:border-slate-400/70'
-                                          }`}
+                                          onClick={() => {
+                                            setForceSimSubTab(sim.mode);
+                                            updateActivePage(
+                                              (p) => ({ ...p, activeForceSimId: sim.id }),
+                                              false
+                                            );
+                                          }}
+                                          className="pl-2 pr-1 py-1 flex items-center cursor-pointer"
                                         >
-                                          <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute left-0 bottom-full mb-1.5 z-50 w-max max-w-[215px] px-2 py-1 rounded-lg bg-[#1b2a4a] text-white text-[10px] font-medium shadow-md leading-snug whitespace-normal break-words text-left">
-                                            {extLocationLabel}
-                                          </span>
-                                          <span>{ext.simName}</span>
+                                          <span>#{idx + 1}</span>
                                         </button>
-                                      );
-                                    })}
-                                  </div>
-                                ) : (
-                                  <p className="text-[10.5px] text-[#64748b] text-center py-1 leading-snug">
-                                    {emptyForceHint}
-                                  </p>
-                                )}
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            updateActivePage((p) => {
+                                              const rem = (p.forceSims || []).filter(
+                                                (x) => x.id !== sim.id
+                                              );
+                                              return {
+                                                ...p,
+                                                forceSims: rem,
+                                                activeForceSimId:
+                                                  p.activeForceSimId === sim.id
+                                                    ? rem[0]?.id
+                                                    : p.activeForceSimId,
+                                              };
+                                            });
+                                          }}
+                                          className={`pr-1.5 pl-0.5 py-1 rounded-r-lg transition cursor-pointer ${
+                                            isCurrent
+                                              ? 'text-emerald-700/80 hover:text-[#b91c1c]'
+                                              : 'text-slate-500 hover:text-[#b91c1c]'
+                                          }`}
+                                          title={`Αφαίρεση προσομοίωσης #${idx + 1} (τα σχήματα παραμένουν στη σελίδα)`}
+                                        >
+                                          ✕
+                                        </button>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
                               </>
+                            ) : (
+                              <p className="text-[10.5px] text-[#64748b] text-center py-1 leading-snug">
+                                {emptyForceHint}
+                              </p>
                             );
                           })()}
                         </div>

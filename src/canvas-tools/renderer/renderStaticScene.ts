@@ -1835,7 +1835,9 @@ export function renderStaticSceneImpl(forceActive: boolean, ctxParams: RenderSta
       // 8. Unified Gravity Lab Overlay (trails, live tether strings, v/W/N vectors, pinned badges)
       if (
         isCurrentActivePage &&
-        showSimulationPanel &&
+        (showSimulationPanel ||
+          Boolean(pageObj.savedGravityPreset) ||
+          Boolean(pageObj.savedGravityPresets?.length)) &&
         simActiveCategory === 'gravity' &&
         gravityBodiesRef.current.length > 0
       ) {

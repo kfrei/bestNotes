@@ -241,6 +241,7 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
       rawEffLen: number;
       weightedSpeed: number;
       avgSpeed: number;
+      branchColorGroup: number;
     };
     type PreparedParticleChain = {
       subSegs: SimSubSeg[];
@@ -249,6 +250,7 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
       count: number;
       stepDist: number;
       avgSpeed: number;
+      branchColorGroup: number;
     };
 
     const buildParticleChainsForSim = (
@@ -305,6 +307,7 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
             rawEffLen: targetEffLen,
             weightedSpeed: targetEffLen * seg.currentSpeed,
             avgSpeed: seg.currentSpeed,
+            branchColorGroup: seg.branchColorGroup ?? 0,
           });
         }
 
@@ -321,7 +324,8 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
               for (let j = 0; j < workChains.length; j++) {
                 if (i === j) continue;
                 const b = workChains[j];
-                if (Math.abs(a.avgSpeed - b.avgSpeed) > 0.38) continue;
+                if (a.branchColorGroup !== b.branchColorGroup) continue;
+                if (Math.abs(a.avgSpeed - b.avgSpeed) > 0.22) continue;
                 if (Math.hypot(a.endPt.x - b.startPt.x, a.endPt.y - b.startPt.y) <= CHAIN_JOIN_TOL) {
                   outMatches.push(j);
                 }
@@ -335,7 +339,8 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
                 for (let k = 0; k < workChains.length; k++) {
                   if (k === j) continue;
                   const c = workChains[k];
-                  if (Math.abs(c.avgSpeed - b.avgSpeed) > 0.38) continue;
+                  if (c.branchColorGroup !== b.branchColorGroup) continue;
+                  if (Math.abs(c.avgSpeed - b.avgSpeed) > 0.22) continue;
                   if (Math.hypot(c.endPt.x - b.startPt.x, c.endPt.y - b.startPt.y) <= CHAIN_JOIN_TOL) {
                     inCount++;
                   }
@@ -372,7 +377,9 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
           cumEffDist.push(cumEffDist[cumEffDist.length - 1] + ss.effLen);
         }
         const totalEffLen = Math.max(1, cumEffDist[cumEffDist.length - 1]);
-        const count = Math.max(1, Math.round(totalEffLen / 32));
+        // Slightly denser carriers on the combined main branch (I_total = I1 + I2)
+        const nominalSpacing = wc.branchColorGroup === -1 ? 24 : 32;
+        const count = Math.max(1, Math.round(totalEffLen / nominalSpacing));
         const stepDist = totalEffLen / count;
         return {
           subSegs: wc.subSegs,
@@ -381,6 +388,7 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
           count,
           stepDist,
           avgSpeed: wc.avgSpeed,
+          branchColorGroup: wc.branchColorGroup,
         };
       });
     };
@@ -848,8 +856,9 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
         const dashColor = prop.wireColor || '#111827';
         const dashWidth = Math.max(2.2, prop.wireWidth || 2.8);
         const swX = prop.xLeft;
-        const swYCenter = (prop.yTop + prop.yBot) / 2;
-        const swHalfGap = Math.min(21, Math.max(14, Math.abs(prop.yBot - prop.yTop) * 0.18));
+        const swStartY = prop.yTop + (prop.leftSwitchTopYOffset || 0);
+        const swYCenter = (swStartY + prop.yBot) / 2;
+        const swHalfGap = Math.min(21, Math.max(14, Math.abs(prop.yBot - swStartY) * 0.18));
         const swYTop = swYCenter - swHalfGap;
         const swYBot = swYCenter + swHalfGap;
 
@@ -1096,14 +1105,14 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
         const domeRy = Math.max(14, b.h * 0.33);
         const domeCy = b.minY + domeRy + b.h * 0.02;
         const domeR = Math.max(16, (domeRx + domeRy) / 2);
-        const pwr = Math.min(1.6, Math.max(0.45, cs.powerFactor));
+        const pwr = Math.min(1.65, Math.max(0.18, cs.powerFactor));
         const blinkWave = 0.5 + 0.5 * Math.sin(elapsedSec * 9.5);
         const pulse = 0.92 + 0.16 * blinkWave;
-        const glowRadius = domeR * (2.05 + pwr * 1.25) * pulse;
+        const glowRadius = domeR * (1.28 + pwr * 1.85) * pulse;
 
         ctx.save();
         if (glowSprites?.bulbHalo) {
-          ctx.globalAlpha = Math.min(0.95, (0.58 + 0.22 * blinkWave) * pwr);
+          ctx.globalAlpha = Math.min(0.96, Math.max(0.18, (0.55 + 0.24 * blinkWave) * pwr));
           ctx.drawImage(
             glowSprites.bulbHalo,
             domeCx - glowRadius,
@@ -1121,9 +1130,9 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
         ctx.lineCap = 'round';
         for (let parity = 0; parity < 2; parity++) {
           const rayPhase = Math.sin(elapsedSec * 10.5 + (parity === 0 ? 0 : Math.PI * 0.85));
-          const rayAlpha = Math.min(0.98, Math.max(0.28, (0.62 + 0.36 * rayPhase) * pwr));
+          const rayAlpha = Math.min(0.98, Math.max(0.18, (0.62 + 0.34 * rayPhase) * pwr));
           const rInner = domeR * (1.12 + 0.06 * (1 - rayPhase));
-          const rOuter = domeR * (1.48 + (0.46 + 0.28 * rayPhase) * pwr);
+          const rOuter = domeR * (1.24 + (0.62 + 0.28 * rayPhase) * pwr);
           ctx.beginPath();
           for (let i = parity; i < numRays; i += 2) {
             const ang = startAng + ((endAng - startAng) * i) / (numRays - 1);
@@ -1297,14 +1306,25 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
       if (isSimulating && showElectrons && particleChains.length > 0) {
         const dirSign = flowDirection === 'conventional' ? 1 : -1;
         const sw = simData.autoSwitch;
-        const carrierSprite =
+        const defaultCarrierSprite =
           flowDirection === 'electrons' ? glowSprites?.electronGreen : glowSprites?.electronCyan;
+        const parallelPaletteSprites = [
+          glowSprites?.electronCyan,
+          glowSprites?.electronEmerald,
+          glowSprites?.electronViolet,
+        ].slice(0, Math.max(2, Math.min(3, simData.parallelBranchCount || 2)));
+        const parallelPaletteColors = ['#38bdf8', '#10b981', '#a78bfa'].slice(
+          0,
+          Math.max(2, Math.min(3, simData.parallelBranchCount || 2))
+        );
 
         for (let cIdx = 0; cIdx < particleChains.length; cIdx++) {
           const chain = particleChains[cIdx];
-          const { subSegs, cumEffDist, count, stepDist, avgSpeed } = chain;
+          const { subSegs, cumEffDist, count, stepDist, avgSpeed, branchColorGroup } = chain;
           const speedPxPerSec = 64 * avgSpeed * speedMultiplier * dirSign;
-          const rawOffset = ((elapsedSec * speedPxPerSec) % stepDist + stepDist) % stepDist;
+          const totalShift = elapsedSec * speedPxPerSec;
+          const rawOffset = ((totalShift % stepDist) + stepDist) % stepDist;
+          const stepIndexShift = Math.floor(totalShift / stepDist);
 
           let subIdx = 0;
           for (let k = 0; k < count; k++) {
@@ -1328,10 +1348,23 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
               continue;
             }
 
-            if (carrierSprite) {
-              ctx.drawImage(carrierSprite, px - 18, py - 18, 36, 36);
+            let dotSprite = defaultCarrierSprite;
+            let dotFallbackColor = flowDirection === 'electrons' ? '#84cc16' : '#38bdf8';
+            if (branchColorGroup === -1) {
+              const pLen = parallelPaletteSprites.length;
+              const phaseIdx = (((k - stepIndexShift) % pLen) + pLen) % pLen;
+              dotSprite = parallelPaletteSprites[phaseIdx] || defaultCarrierSprite;
+              dotFallbackColor = parallelPaletteColors[phaseIdx] || dotFallbackColor;
+            } else if (branchColorGroup >= 1) {
+              const pIdx = (branchColorGroup - 1) % parallelPaletteSprites.length;
+              dotSprite = parallelPaletteSprites[pIdx] || defaultCarrierSprite;
+              dotFallbackColor = parallelPaletteColors[pIdx] || dotFallbackColor;
+            }
+
+            if (dotSprite) {
+              ctx.drawImage(dotSprite, px - 18, py - 18, 36, 36);
             } else {
-              ctx.fillStyle = flowDirection === 'electrons' ? '#84cc16' : '#38bdf8';
+              ctx.fillStyle = dotFallbackColor;
               ctx.beginPath();
               ctx.arc(px, py, 4.8, 0, Math.PI * 2);
               ctx.fill();
@@ -1474,8 +1507,10 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
         heatSimLastFrameRef.current = null;
       }
 
-      // 7. LIVE PDF MODE: Subtle Interactive Border & Play/Stop Pill ONLY around Animated Simulations!
-      if (isLivePdfMode) {
+      // 7. LIVE PDF MODE: Legacy per-simulation canvas buttons replaced by the Unified Top Mini Simulation Player
+      // (direct canvas interactions like clicking circuit switches & dragging spring weights remain 100% active!)
+      const enableLegacyLivePdfCanvasButtons = false;
+      if (enableLegacyLivePdfCanvasButtons && isLivePdfMode) {
         const nextLiveBtns: typeof livePdfSimButtonsRef.current = [];
         const drawLiveSimFrame = (
           bx: number,
@@ -1853,6 +1888,12 @@ export function runSimCanvasLoopEffect(effectCtx: runSimCanvasLoopEffectCtx): vo
       const isSimInteractionLive =
         viewMode === 'editor' &&
         (showSimulationPanel ||
+          Boolean(isSimulating) ||
+          Boolean(isSpringSimulating && !isSpringPaused) ||
+          Boolean(isSharedHeatVisuallyActive) ||
+          Boolean(activeForceSim && activeForceSim.mode === 'pendulum' && !activeForceSim.isPaused) ||
+          Boolean(forceSimAnim || forceSimAnimRef.current) ||
+          Boolean(atomReactionAnim || atomReactionAnimRef.current) ||
           Boolean(showPendulumStopwatch) ||
           Boolean(showHeatStopwatch) ||
           isLivePdfMode ||

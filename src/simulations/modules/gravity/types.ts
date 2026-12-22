@@ -24,6 +24,8 @@ export interface GravitySpringBumper {
   dirY: number;
   /** Natural uncompressed length in px */
   restLength: number;
+  /** Original drawn length in px (preserved across Δx₀ initial compression adjustments) */
+  drawnRestLength?: number;
   /** Live length in px (shrinks when compressed by a body) */
   currentLength: number;
   /** Minimum coil-bind length in px */
@@ -32,13 +34,49 @@ export interface GravitySpringBumper {
   halfThickness: number;
   /** Spring constant k in N/m */
   k: number;
+  /** Display label ('k' if single spring, 'k₁' / 'k₂' if 2+ springs) */
+  label?: string;
   color: string;
   lineWidth: number;
   coils: number;
   /** Live elastic potential energy U_el = 0.5 * k * dx^2 in Joules */
   elasticEnergyJ: number;
+  /** If the anchor end also touches a dynamic body at t = 0 (body-to-body spring, e.g. m₁–spring–m₂!) */
+  attachedBodyAId?: string;
+  /** If the free tip touches a dynamic body at t = 0, binds bi-directionally (both compression & extension!) */
+  attachedBodyId?: string;
   /** Original stroke points in spring-local coordinates (u along anchor->tip, v perpendicular) to preserve exact user shape! */
   localPoints?: Array<{ u: number; v: number }>;
+}
+
+export interface GravityPulleySystem {
+  pulleyStrokeId: string;
+  cx: number;
+  cy: number;
+  radius: number;
+  wheelAngle: number;
+  bodyAId: string;
+  bodyBId: string;
+  /** Local attachment point on body A's perimeter (relative to body center, unrotated) */
+  attachLocalAx: number;
+  attachLocalAy: number;
+  /** Local attachment point on body B's perimeter (relative to body center, unrotated) */
+  attachLocalBx: number;
+  attachLocalBy: number;
+  stringStrokeIds: string[];
+  totalLength: number;
+  sideSignA: 1 | -1;
+  sideSignB: 1 | -1;
+  isVerticalHangA?: boolean;
+  isVerticalHangB?: boolean;
+  tanAx: number;
+  tanAy: number;
+  tanBx: number;
+  tanBy: number;
+  tensionN: number;
+  label: string;
+  color: string;
+  lineWidth: number;
 }
 
 export interface GravityPusher {
@@ -89,6 +127,10 @@ export interface GravityBodyState {
   tether?: GravityTether;
   pushers?: GravityPusher[];
   v0ArrowStrokeId?: string;
+  /** Live rope tension vectors acting ON this body from attached pulley ropes */
+  pulleyTensions?: Array<{ fx: number; fy: number; tensionN: number; label: string }>;
+  /** Contact normal reaction exerted by a pulley stop when this body rests against the pulley rim */
+  pulleyStopReaction?: { fx: number; fy: number; forceN: number };
 }
 
 export type GravityGraphKey = 'xt' | 'yt' | 'ut' | 'uxt' | 'uyt' | 'ku';
@@ -193,6 +235,10 @@ export interface GravityLabConfig {
   bodyMassOverrides?: Record<string, number>;
   /** Spring bumper stiffness k in N/m (used when scene contains spring bumpers) */
   springK?: number;
+  /** Per-spring stiffness overrides in N/m keyed by spring.strokeId (k₁, k₂, ...) */
+  springKOverrides?: Record<string, number>;
+  /** Initial spring compression Δx₀ in meters (0..1.50 m) applied to attached springs before launch */
+  springInitCompressionM?: number;
   graphs: GravityGraphsConfig;
 }
 
@@ -217,6 +263,7 @@ export const DEFAULT_GRAVITY_CONFIG: GravityLabConfig = {
   graphOriginMode: 'bottom-left',
   trackedBodyId: undefined,
   springK: 45,
+  springInitCompressionM: 0,
   graphs: {
     xt: { visible: false },
     yt: { visible: false },

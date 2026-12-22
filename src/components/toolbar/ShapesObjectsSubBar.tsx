@@ -566,6 +566,17 @@ export const ShapesObjectsSubBar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ct
                           ),
                         },
                         {
+                          id: 'pulley',
+                          title: 'Τροχαλία (Ιδανική τροχαλία Μηχανικής — στήριξη στο κέντρο & 2 νήματα στην περιφέρεια)',
+                          isSimItem: true,
+                          icon: (
+                            <svg className="w-7 h-5" viewBox="0 0 28 22" fill="none" stroke="#111827" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                              <circle cx="14" cy="11" r="8" />
+                              <circle cx="14" cy="11" r="2.1" fill="#111827" stroke="none" />
+                            </svg>
+                          ),
+                        },
+                        {
                           id: 'hooked-weight',
                           title: 'Βαρίδιο 0,1 kg με τσιγκελάκι πάνω & κάτω (κρεμιούνται σε σειρά στο ελατήριο)',
                           isSimItem: true,

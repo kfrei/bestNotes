@@ -118,6 +118,7 @@ export function drawStrokeForPdf(ctx: CanvasRenderingContext2D, s: StrokeObject)
       s.shapeType === 'cylinder' ||
       s.shapeType === 'sphere' ||
       s.shapeType === 'pyramid' ||
+      s.shapeType === 'pulley' ||
       s.shapeType === 'hooked-weight') &&
     s.points.length >= 4
   ) {
@@ -153,6 +154,34 @@ export function drawStrokeForPdf(ctx: CanvasRenderingContext2D, s: StrokeObject)
         else ctx.lineTo(pt.x, pt.y);
       }
     };
+
+    if (s.shapeType === 'pulley') {
+      const center = bilerp(0.5, 0.5);
+      const edgePt = bilerp(0.98, 0.5);
+      const rPx = Math.max(8, Math.hypot(edgePt.x - center.x, edgePt.y - center.y));
+      if (isFilled3D) {
+        ctx.save();
+        ctx.fillStyle = s.fillColor || shadeColor;
+        ctx.globalAlpha = Math.min(0.85, 0.22 * alphaScale3D);
+        ctx.beginPath();
+        traceEllipseBilerp(0.5, 0.5, 0.48, 0.48);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.beginPath();
+      traceEllipseBilerp(0.5, 0.5, 0.48, 0.48);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.save();
+      ctx.fillStyle = s.color || '#111827';
+      ctx.beginPath();
+      ctx.arc(center.x, center.y, Math.max(2.6, Math.min(5.5, rPx * 0.14)), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.restore();
+      return;
+    }
 
     if (s.shapeType === 'hooked-weight') {
       const bTL = bilerp(0.10, 0.20);

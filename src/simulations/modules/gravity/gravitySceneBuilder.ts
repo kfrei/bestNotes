@@ -1,6 +1,7 @@
 import type { ImageObject, StrokeObject } from '../../../types/note';
 import type {
   GravityBodyState,
+  GravityPulleySystem,
   GravitySegment,
   GravitySpringBumper,
 } from './types';
@@ -13,6 +14,11 @@ import {
   buildSpringBumperFromStroke,
   setGravitySpringsForBodies,
 } from './gravitySpringBumpers';
+import {
+  buildGravityPulleysFromStrokes,
+  resetGravityPulleysState,
+  setGravityPulleysForBodies,
+} from './gravityPulleys';
 
 export function buildGravitySceneFromStrokes(
   strokes: StrokeObject[],
@@ -22,6 +28,7 @@ export function buildGravitySceneFromStrokes(
   bodies: GravityBodyState[];
   segments: GravitySegment[];
   springs: GravitySpringBumper[];
+  pulleys: GravityPulleySystem[];
   consumedStrokeIds: Set<string>;
 } {
   const bodies: GravityBodyState[] = [];
@@ -30,6 +37,7 @@ export function buildGravitySceneFromStrokes(
   const arrows: StrokeObject[] = [];
   const stickmen: StrokeObject[] = [];
   const springStrokes: StrokeObject[] = [];
+  const pulleyStrokes: StrokeObject[] = [];
   const potentialTethers: StrokeObject[] = [];
   const staticCandidates: StrokeObject[] = [];
 
@@ -43,6 +51,10 @@ export function buildGravitySceneFromStrokes(
     }
     if (s.shapeType === 'spring') {
       springStrokes.push(s);
+      continue;
+    }
+    if (s.shapeType === 'pulley') {
+      pulleyStrokes.push(s);
       continue;
     }
     if (s.shapeType === 'title-box' || s.tool === 'highlighter') {
@@ -73,17 +85,33 @@ export function buildGravitySceneFromStrokes(
       continue;
     }
 
-    // 3. 2-point straight lines: could be a tether string OR a flat floor/ramp
-    // Curved 2-point Bézier arcs (e.g. quarter-circle) have non-zero handles and are ALWAYS static tracks!
-    const hasCurveHandles = s.points.some(
-      (p) =>
-        (p.outDx !== undefined && Math.abs(p.outDx) > 0.5) ||
-        (p.outDy !== undefined && Math.abs(p.outDy) > 0.5) ||
-        (p.inDx !== undefined && Math.abs(p.inDx) > 0.5) ||
-        (p.inDy !== undefined && Math.abs(p.inDy) > 0.5) ||
-        (p.cx !== undefined && p.cy !== undefined)
-    );
-    if (s.shapeType === 'line' && s.points.length === 2 && !hasCurveHandles) {
+    // 3. 2-point straight lines: could be a pulley rope, support rod, pendulum tether, OR a flat floor/ramp.
+    // Note: ExplainBoards straight 'line' shapes store a collinear midpoint (cx, cy) on points[1]!
+    // Only treat as curved if Bézier handles or (cx, cy) genuinely deviate (> 3.5px) from the straight chord.
+    const isGenuineCurve = (() => {
+      if (s.points.length !== 2) return true;
+      const p0 = s.points[0];
+      const p1 = s.points[1];
+      if (
+        (p0.outDx !== undefined && Math.abs(p0.outDx) > 0.5) ||
+        (p0.outDy !== undefined && Math.abs(p0.outDy) > 0.5) ||
+        (p1.inDx !== undefined && Math.abs(p1.inDx) > 0.5) ||
+        (p1.inDy !== undefined && Math.abs(p1.inDy) > 0.5)
+      ) {
+        return true;
+      }
+      if (p1.cx !== undefined && p1.cy !== undefined) {
+        const abx = p1.x - p0.x;
+        const aby = p1.y - p0.y;
+        const len = Math.hypot(abx, aby);
+        if (len > 1e-4) {
+          const crossDist = Math.abs((p1.cx - p0.x) * aby - (p1.cy - p0.y) * abx) / len;
+          if (crossDist > 3.5) return true;
+        }
+      }
+      return false;
+    })();
+    if (s.shapeType === 'line' && s.points.length === 2 && !isGenuineCurve) {
       potentialTethers.push(s);
       continue;
     }
@@ -309,8 +337,20 @@ export function buildGravitySceneFromStrokes(
     segments.push(...sampleStrokeToSegments(sc));
   }
 
+  // Detect ideal massless Pulley systems (center support rod + 2 tangent ropes strictly touching pulley rim)
+  // BEFORE pendulum tether classification so pulley ropes are never misclassified as pendulums or static walls!
+  const {
+    pulleys,
+    usedTetherIds: pulleyRopeIds,
+    supportRodIds: pulleySupportIds,
+  } = buildGravityPulleysFromStrokes(pulleyStrokes, potentialTethers, bodies, consumedStrokeIds);
+  setGravityPulleysForBodies(bodies, pulleys);
+
   // Classify 2-point lines: if one end touches a dynamic body and the line is NOT mostly horizontal floor below it -> tether!
   for (const line of potentialTethers) {
+    if (pulleyRopeIds.has(line.id) || pulleySupportIds.has(line.id)) {
+      continue;
+    }
     const p0 = line.points[0];
     const p1 = line.points[line.points.length - 1];
     const len = Math.hypot(p1.x - p0.x, p1.y - p0.y);
@@ -479,16 +519,15 @@ export function buildGravitySceneFromStrokes(
     }
   }
 
-  // Visual-contact seating at t = 0: if a resting body (no v0, no tether) is placed visually
-  // touching a curve/ramp (within <= 8.5px of its stroke edge), seat it cleanly onto the surface
-  // so it glides smoothly instead of doing a tiny micro-drop pinball bounce!
-  // (Clearly floating bodies > 8.5px away still drop and bounce naturally.)
+  // Visual-contact auto-seating at t = 0 across ALL Mechanics experiments (horizontal floors AND inclined planes!):
+  // Uses exact oriented-box support radius (OBB projection onto surface normal) so tall/wide boxes never sink
+  // or hover. Snaps cleanly when within [-14px .. +18px] of an underlying traversable floor/ramp!
   for (const bd of dynamicBodies) {
     if (bd.tether || Math.hypot(bd.initVx, bd.initVy) > 5) continue;
-    const r = bd.shapeKind === 'ball' ? bd.radius : Math.min(bd.halfW, bd.halfH);
-    let bestGap = Infinity;
+    let bestAbsGap = Infinity;
     let bestSeatX = bd.cx;
     let bestSeatY = bd.cy;
+    let bestSeatAngle = bd.angle ?? bd.initAngle ?? 0;
     for (const seg of segments) {
       const abx = seg.bx - seg.ax;
       const aby = seg.by - seg.ay;
@@ -500,19 +539,43 @@ export function buildGravitySceneFromStrokes(
       const dx = bd.cx - closestX;
       const dy = bd.cy - closestY;
       const dist = Math.hypot(dx, dy);
-      const rContact = r + (seg.halfWidth ?? 1.5);
+      if (dist < 1e-4) continue;
+      const nx = dx / dist;
+      const ny = dy / dist;
+      // Only seat onto upward-facing floors/ramps (never pull sideways into vertical walls)
+      if (ny > -0.35) continue;
+      const ang = bd.angle ?? bd.initAngle ?? 0;
+      const cosA = Math.cos(ang);
+      const sinA = Math.sin(ang);
+      const supportR =
+        bd.shapeKind === 'ball'
+          ? bd.radius
+          : Math.abs(nx * cosA + ny * sinA) * bd.halfW +
+            Math.abs(-nx * sinA + ny * cosA) * bd.halfH;
+      const rContact = supportR + (seg.halfWidth ?? 1.5);
       const gap = dist - rContact;
-      if (gap > 0 && gap <= 8.5 && gap < bestGap && dist > 1e-4) {
-        bestGap = gap;
-        bestSeatX = closestX + (dx / dist) * rContact;
-        bestSeatY = closestY + (dy / dist) * rContact;
+      if (gap >= -14 && gap <= 18 && Math.abs(gap) < bestAbsGap) {
+        bestAbsGap = Math.abs(gap);
+        bestSeatX = closestX + nx * rContact;
+        bestSeatY = closestY + ny * rContact;
+        if (bd.shapeKind === 'box') {
+          bestSeatAngle = Math.atan2(nx, -ny);
+        }
       }
     }
-    if (bestGap <= 8.5) {
+    if (bestAbsGap <= 18) {
       bd.cx = bestSeatX;
       bd.cy = bestSeatY;
+      if (bd.shapeKind === 'box') {
+        bd.angle = bestSeatAngle;
+      }
       bd.trail = [{ x: bd.cx, y: bd.cy }];
     }
+  }
+
+  // Recompute exact initial pulley rope lengths & tangent points after visual-contact seating at t = 0
+  if (pulleys.length > 0) {
+    resetGravityPulleysState(bodies, pulleys);
   }
 
   // Build compressible Spring Bumpers (horizontal/vertical springs anchored to walls/floors)
@@ -563,7 +626,7 @@ export function buildGravitySceneFromStrokes(
     });
   }
 
-  return { bodies, segments, springs, consumedStrokeIds };
+  return { bodies, segments, springs, pulleys, consumedStrokeIds };
 }
 
 /**

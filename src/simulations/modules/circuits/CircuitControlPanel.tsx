@@ -92,8 +92,8 @@ export const CircuitControlPanel: React.FC<CircuitControlPanelProps> = ({
   onChangeSpeedMultiplier,
 }) => {
   const allNotebookSims = React.useMemo(
-    () => getAllNotebookCircuitSims(activeNotebook),
-    [activeNotebook]
+    () => getAllNotebookCircuitSims(activeNotebook).filter((e) => e.pageId === activePage.id),
+    [activeNotebook, activePage.id]
   );
   const validPageSims = React.useMemo(
     () => getValidCircuitSims(activePage),
@@ -157,95 +157,76 @@ export const CircuitControlPanel: React.FC<CircuitControlPanelProps> = ({
           title="Επιλέξτε στο χαρτί τα στοιχεία και τις γραμμές του κυκλώματος και πατήστε εδώ για δημιουργία νέου κυκλώματος"
         >
           <Plus className="w-3.5 h-3.5" />
-          <span>Νέο Κύκλωμα ({nextSimLabel})</span>
+          <span>Νέο Κύκλωμα</span>
         </button>
 
-        {allNotebookSims.length > 0 || otherNotebookSims.length > 0 ? (
+        {allNotebookSims.length === 1 ? (
+          (() => {
+            const entry = allNotebookSims[0];
+            const { sim } = entry;
+            return (
+              <div className="flex items-center justify-between px-2 py-1 rounded-lg bg-emerald-50/80 border border-emerald-500/40 text-emerald-800 text-[11px] font-semibold">
+                <span className="flex items-center gap-1.5">
+                  <span
+                    className={`w-2 h-2 rounded-full shrink-0 transition-colors ${
+                      sim.switchClosed ? 'bg-[#16a34a]' : 'bg-[#dc2626]'
+                    }`}
+                    title={
+                      sim.switchClosed
+                        ? 'Διακόπτης: Κλειστός (ON)'
+                        : 'Διακόπτης: Ανοιχτός (OFF)'
+                    }
+                  />
+                  <span>Ενεργό Κύκλωμα</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onRemoveSim(entry)}
+                  className="px-1 py-0.5 text-[10px] text-emerald-700/80 hover:text-[#b91c1c] cursor-pointer transition"
+                  title="Αφαίρεση κυκλώματος από τη λίστα προσομοιώσεων"
+                >
+                  ✕
+                </button>
+              </div>
+            );
+          })()
+        ) : allNotebookSims.length >= 2 ? (
           <>
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748b]">
-                Ενεργό Κύκλωμα:
+                ΚΥΚΛΩΜΑΤΑ ΣΕΛΙΔΑΣ ({allNotebookSims.length}):
               </span>
             </div>
             <div className="flex flex-wrap gap-1">
-              {allNotebookSims.map((entry) => {
-                const { sim, pageId: simPageId, pageIdx: simPageIdx } = entry;
+              {allNotebookSims.map((entry, idx) => {
+                const { sim, pageId: simPageId } = entry;
                 const isCurrent = simPageId === activePage.id && activeSim?.id === sim.id;
-                const isEditingThis = editingSimId === sim.id;
-                const circuitLocationLabel = `📁 ${activeNotebook.folder || 'Γενικά'} / ${activeNotebook.title}`;
-                const commitSimName = () => {
-                  const trimmed = editingSimName.trim() || sim.name;
-                  onCommitSimName(simPageId, sim.id, trimmed);
-                };
                 return (
                   <div
                     key={sim.id}
-                    className={`relative group inline-flex items-center rounded-lg border text-[11px] font-bold transition ${
+                    className={`inline-flex items-center rounded-lg border text-[11px] font-bold transition ${
                       isCurrent
                         ? 'bg-emerald-50 text-emerald-700 border-emerald-500/60 shadow-2xs'
                         : 'bg-[#fdfbf7] text-slate-900 border-[#dfd8cb] hover:bg-[#efebe3]'
                     }`}
                   >
-                    {!isEditingThis && (
-                      <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute left-0 bottom-full mb-1.5 z-50 w-max max-w-[215px] px-2 py-1 rounded-lg bg-[#1b2a4a] text-white text-[10px] font-medium shadow-md leading-snug whitespace-normal break-words">
-                        {circuitLocationLabel}
-                      </span>
-                    )}
-                    {isEditingThis ? (
-                      <input
-                        type="text"
-                        value={editingSimName}
-                        autoFocus
-                        onChange={(e) => setEditingSimName(e.target.value)}
-                        onBlur={commitSimName}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            commitSimName();
-                          } else if (e.key === 'Escape') {
-                            e.preventDefault();
-                            setEditingSimId(null);
-                          }
-                        }}
-                        className="w-16 px-1.5 py-0.5 m-0.5 rounded bg-white border border-[#234978] text-[11px] font-bold text-[#234978] focus:outline-none"
-                      />
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => onSelectSim(entry)}
-                        className="pl-2 pr-1 py-1 cursor-pointer flex items-center gap-1.5"
-                      >
-                        <span
-                          className={`w-2 h-2 rounded-full shrink-0 transition-colors ${
-                            sim.switchClosed ? 'bg-[#16a34a]' : 'bg-[#dc2626]'
-                          }`}
-                          title={
-                            sim.switchClosed
-                              ? 'Διακόπτης: Κλειστός (ON)'
-                              : 'Διακόπτης: Ανοιχτός (OFF)'
-                          }
-                        />
-                        <span>{sim.name}</span>
-                      </button>
-                    )}
-                    {!isEditingThis && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditingSimId(sim.id);
-                          setEditingSimName(sim.name);
-                        }}
-                        className={`px-1 py-1 text-[10px] cursor-pointer transition ${
-                          isCurrent
-                            ? 'text-emerald-700/80 hover:text-emerald-900'
-                            : 'text-slate-500 hover:text-slate-900'
+                    <button
+                      type="button"
+                      onClick={() => onSelectSim(entry)}
+                      className="pl-2 pr-1 py-1 cursor-pointer flex items-center gap-1.5"
+                    >
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 transition-colors ${
+                          sim.switchClosed ? 'bg-[#16a34a]' : 'bg-[#dc2626]'
                         }`}
-                        title={`Μετονομασία "${sim.name}"`}
-                      >
-                        ✎
-                      </button>
-                    )}
+                        title={
+                          sim.switchClosed
+                            ? 'Διακόπτης: Κλειστός (ON)'
+                            : 'Διακόπτης: Ανοιχτός (OFF)'
+                        }
+                      />
+                      <span>#{idx + 1}</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => onRemoveSim(entry)}
@@ -254,39 +235,18 @@ export const CircuitControlPanel: React.FC<CircuitControlPanelProps> = ({
                           ? 'text-emerald-700/80 hover:text-[#b91c1c]'
                           : 'text-slate-500 hover:text-[#b91c1c]'
                       }`}
-                      title={`Αφαίρεση "${sim.name}" από τη λίστα προσομοιώσεων`}
+                      title={`Αφαίρεση κυκλώματος #${idx + 1}`}
                     >
                       ✕
                     </button>
                   </div>
                 );
               })}
-              {otherNotebookSims.map((ext) => {
-                const extLocationLabel = `📁 ${ext.notebookFolder || 'Γενικά'} / ${ext.notebookTitle}`;
-                return (
-                  <button
-                    key={`${ext.notebookId}:${ext.simId}`}
-                    type="button"
-                    onClick={() => onJumpToExternalSim?.(ext)}
-                    className="relative group inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] font-semibold bg-slate-100/90 text-slate-500 border-slate-300/80 hover:bg-slate-200/80 hover:text-slate-800 hover:border-slate-400/70 transition cursor-pointer"
-                  >
-                    <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute left-0 bottom-full mb-1.5 z-50 w-max max-w-[215px] px-2 py-1 rounded-lg bg-[#1b2a4a] text-white text-[10px] font-medium shadow-md leading-snug whitespace-normal break-words text-left">
-                      {extLocationLabel}
-                    </span>
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full shrink-0 opacity-65 ${
-                        ext.switchClosed ? 'bg-[#16a34a]' : 'bg-slate-400'
-                      }`}
-                    />
-                    <span>{ext.simName}</span>
-                  </button>
-                );
-              })}
             </div>
           </>
         ) : (
           <div className="text-[10.5px] font-medium text-[#64748b] bg-[#f7f5f0] border border-[#e8e2d6] rounded-lg p-2 leading-snug text-center">
-            Επιλέξτε στο χαρτί με το <b>Λάσο</b> όλα τα στοιχεία & τις γραμμές του κυκλώματος και πατήστε <b>+ Νέο Κύκλωμα ({nextSimLabel})</b>.
+            Επιλέξτε στο χαρτί με το <b>Λάσο</b> όλα τα στοιχεία & τις γραμμές του κυκλώματος και πατήστε <b>+ Νέο Κύκλωμα</b>.
           </div>
         )}
       </div>

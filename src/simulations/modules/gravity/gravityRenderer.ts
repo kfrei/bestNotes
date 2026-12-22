@@ -4,6 +4,10 @@ import {
   getGravitySpringsForBodies,
   renderGravitySpringBumpers,
 } from './gravitySpringBumpers';
+import {
+  getGravityPulleysForBodies,
+  renderGravityPulleys,
+} from './gravityPulleys';
 
 function drawVectorArrow(
   ctx: CanvasRenderingContext2D,
@@ -68,6 +72,12 @@ export function renderGravityOverlay(
   const springs = getGravitySpringsForBodies(bodies);
   if (springs.length > 0) {
     renderGravitySpringBumpers(ctx, springs);
+  }
+
+  // Render ideal Pulley tangent ropes, rim arcs & rotating wheel indicators
+  const pulleys = getGravityPulleysForBodies(bodies);
+  if (pulleys.length > 0) {
+    renderGravityPulleys(ctx, bodies, pulleys);
   }
 
   const dynBodies = bodies.filter((b) => !b.pinned);
@@ -483,29 +493,98 @@ export function renderGravityOverlay(
           }
         });
       }
-      // Friction force T (amber) opposing horizontal motion / net applied force
-      if (config.frictionEnabled && b.onGround && b.frictionForceN > 0.2) {
-        const motionDir =
-          Math.abs(b.vx) > 2
-            ? b.vx > 0
-              ? 1
-              : -1
-            : Math.abs(netAppliedForceN) > 0.2
-            ? netAppliedForceN > 0
-              ? 1
-              : -1
+      // Friction force Tτρ (amber) opposing horizontal motion OR net horizontal pull (Stickman + Pulley rope tension!)
+      if (config.frictionEnabled && b.onGround) {
+        let pulleyPullX = 0;
+        if (b.pulleyTensions && b.pulleyTensions.length > 0) {
+          for (const pt of b.pulleyTensions) {
+            pulleyPullX += pt.fx;
+          }
+        }
+        const totalHorizPullN = netAppliedForceN + pulleyPullX;
+        const maxStaticFricN = config.frictionMu * Math.max(0, b.normalForceN);
+        const effFrictionN =
+          b.frictionForceN > 0.2
+            ? b.frictionForceN
+            : Math.abs(b.vx) <= 2 && Math.abs(totalHorizPullN) > 0.2
+            ? Math.min(maxStaticFricN, Math.abs(totalHorizPullN))
             : 0;
-        if (motionDir !== 0) {
-          const tLen = Math.min(64, 18 + b.frictionForceN * 1.4);
-          drawVectorArrow(ctx, b.cx, b.cy + 8, -motionDir * tLen, 0, '#d97706', 'T');
+        if (effFrictionN > 0.2) {
+          const motionDir =
+            Math.abs(b.vx) > 2
+              ? b.vx > 0
+                ? 1
+                : -1
+              : Math.abs(totalHorizPullN) > 0.2
+              ? totalHorizPullN > 0
+                ? 1
+                : -1
+              : 0;
+          if (motionDir !== 0) {
+            const tLen = Math.min(64, Math.max(bodyR + 12, 18 + effFrictionN * 2.2));
+            const fricLabel =
+              b.pulleyTensions && b.pulleyTensions.length > 0
+                ? `Tτρ = ${effFrictionN.toFixed(1)} N`
+                : 'T';
+            drawVectorArrow(ctx, b.cx, b.cy + 8, -motionDir * tLen, 0, '#d97706', fricLabel);
+          }
+        }
+      }
+      // Pulley rope tension vectors acting ON the body (never drawn on the rope itself)
+      if (b.pulleyTensions && b.pulleyTensions.length > 0) {
+        for (const pt of b.pulleyTensions) {
+          const mag = Math.hypot(pt.fx, pt.fy);
+          if (mag > 0.15) {
+            const ux = pt.fx / mag;
+            const uy = pt.fy / mag;
+            const tLen = Math.min(72, Math.max(bodyR + 14, pt.tensionN * 2.4));
+            drawVectorArrow(
+              ctx,
+              b.cx,
+              b.cy,
+              ux * tLen,
+              uy * tLen,
+              '#7c3aed',
+              `${pt.label} = ${pt.tensionN.toFixed(1)} N`
+            );
+          }
+        }
+      }
+      // Pulley contact stop reaction Nτρ when a body is held stationary against the pulley rim
+      if (b.pulleyStopReaction && b.pulleyStopReaction.forceN > 0.15) {
+        const sr = b.pulleyStopReaction;
+        const mag = Math.hypot(sr.fx, sr.fy);
+        if (mag > 0.15) {
+          const ux = sr.fx / mag;
+          const uy = sr.fy / mag;
+          const nLen = Math.min(72, Math.max(bodyR + 14, sr.forceN * 2.4));
+          drawVectorArrow(
+            ctx,
+            b.cx,
+            b.cy,
+            ux * nLen,
+            uy * nLen,
+            '#059669',
+            `Nτρ = ${sr.forceN.toFixed(1)} N`
+          );
         }
       }
     }
 
-    // 3c. Net Resultant Force Fολ = W + N + ΣF + T (exact 2D vector sum!) — mutually exclusive with Forces
+    // 3c. Net Resultant Force Fολ = W + N + ΣF + T + T_pulley + N_stop (exact 2D vector sum!) — mutually exclusive with Forces
     if (config.showNetForce) {
       let fx = netAppliedForceN;
       let fy = b.mass * config.gravity;
+      if (b.pulleyTensions && b.pulleyTensions.length > 0) {
+        for (const pt of b.pulleyTensions) {
+          fx += pt.fx;
+          fy += pt.fy;
+        }
+      }
+      if (b.pulleyStopReaction && b.pulleyStopReaction.forceN > 0.15) {
+        fx += b.pulleyStopReaction.fx;
+        fy += b.pulleyStopReaction.fy;
+      }
 
       if (b.onGround && Math.hypot(b.normalX, b.normalY) > 0.1) {
         const nx = b.normalX;
@@ -551,8 +630,9 @@ export function renderGravityOverlay(
           'ΣF'
         );
       } else {
-        // Equilibrium badge when ΣF = 0
-        const badgeY = b.cy - (b.shapeKind === 'ball' ? b.radius : b.halfH) - 16;
+        // Equilibrium badge when ΣF = 0 (offset above m₁/m₂ pill so they never overlap)
+        const baseTopY = b.cy - (b.shapeKind === 'ball' ? b.radius : b.halfH);
+        const badgeY = showBodyBadges ? baseTopY - 34 : baseTopY - 16;
         ctx.save();
         ctx.font = 'bold 11px system-ui, -apple-system, sans-serif';
         ctx.textAlign = 'center';

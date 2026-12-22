@@ -230,8 +230,7 @@ export const SimulationHostPanel: React.FC<{ ctx: SimulationHostPanelCtx }> = ({
                       // Pause active motion when closing the control panel, while keeping all simulations visible on paper
                       if (isSimulating) setIsSimulating(false);
                       if (isGravityRunning) setIsGravityRunning(false);
-                      gravityOffsetsRef.current.clear();
-                      gravityHiddenStrokeIdsRef.current.clear();
+                      clearGravityScene();
                       if (isSpringSimulating && !isSpringPaused) setIsSpringPaused(true);
                       if (!showHeatStopwatch && heatSim.activeHeatSim?.isRunning) {
                         heatSim.pauseHeatingAndSim();
@@ -404,6 +403,16 @@ export const SimulationHostPanel: React.FC<{ ctx: SimulationHostPanelCtx }> = ({
                     energy={gravityEnergyStats}
                     onToggleBodyPin={toggleGravityBodyPin}
                     onSetInitialSpeed={setGravityInitialSpeed}
+                    hasSavedPreset={Boolean(
+                      activePage?.savedGravityPreset ||
+                        (activePage?.savedGravityPresets && activePage.savedGravityPresets.length > 0)
+                    )}
+                    savedPresetCount={
+                      activePage?.savedGravityPresets?.length ||
+                      (activePage?.savedGravityPreset ? 1 : 0)
+                    }
+                    onSavePresetToPage={ctx.saveCurrentGravityPresetToPage}
+                    onRemovePresetFromPage={ctx.removeGravityPresetFromPage}
                   />
                 ) : simActiveCategory === 'circuits' ? (
                   <LazyCircuitControlPanel

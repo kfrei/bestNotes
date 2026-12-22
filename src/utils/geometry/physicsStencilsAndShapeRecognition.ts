@@ -972,6 +972,23 @@ function buildPresetShape(
       ],
     };
   }
+  if (preset === 'pulley') {
+    const rawSpan = Math.max(w, h);
+    const isDefaultTap = rawSpan < 16;
+    const side = isDefaultTap ? 46 : Math.max(26, rawSpan);
+    const cx = isDefaultTap ? start.x : (start.x + end.x) / 2;
+    const cy = isDefaultTap ? start.y : (start.y + end.y) / 2;
+    const half = side / 2;
+    return {
+      shapeType: 'pulley',
+      points: makePolygonBezier([
+        { x: cx - half, y: cy - half },
+        { x: cx + half, y: cy - half },
+        { x: cx + half, y: cy + half },
+        { x: cx - half, y: cy + half },
+      ]),
+    };
+  }
   if (preset === 'hooked-weight') {
     const finalW = 25;
     const finalH = 48;

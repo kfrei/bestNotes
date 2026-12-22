@@ -8,6 +8,7 @@ import { isHookeMultiSpringPage } from "../../features/livePdf/hookeLivePdfLock"
 import { getNaturalOuterOrbitRadiusPx, normalizeCovalentAtomPositions } from "../../utils/periodicTableData";
 import type { NotePage, Notebook } from "../../types/note";
 import type { GravityGraphKey } from "../../simulations/modules/gravity/types";
+import { findGravityMagneticAnchor } from "../../simulations/modules/gravity/gravityMagneticSnap";
 
 import { createPointerDownSimulations } from "./pointerDownSimulations";
 import { createPointerDownSelectionAndTools } from "./pointerDownSelectionAndTools";
@@ -1130,6 +1131,22 @@ export function createCanvasPointerDownHandler(ctx: createCanvasPointerDownHandl
       const joinSnapHit = findNearestStrokeEndpoint(pt, targetPage.strokes, 12, true);
       if (joinSnapHit) {
         startPt = { ...pt, x: joinSnapHit.x, y: joinSnapHit.y };
+      }
+      // Mechanics ("Μηχανική") magnetic snap for ropes, support rods & springs to pulley center/rim and body edge centers
+      const isGravitySimActive = Boolean(showSimulationPanel && simActiveCategory === 'gravity');
+      const isGravitySnapTool =
+        effectiveTool === 'pen' ||
+        effectiveTool === 'pencil' ||
+        (effectiveTool === 'shape' &&
+          (shapePreset === 'line' ||
+            shapePreset === 'spring' ||
+            shapePreset === 'arrow' ||
+            shapePreset === 'auto'));
+      if (isGravitySimActive && isGravitySnapTool) {
+        const gravHit = findGravityMagneticAnchor(pt, targetPage.strokes, null, 15);
+        if (gravHit && (!joinSnapHit || gravHit.dist < joinSnapHit.dist)) {
+          startPt = { ...pt, x: gravHit.x, y: gravHit.y };
+        }
       }
       downSnapHit = findNearestStrokeEndpoint(pt, targetPage.strokes, 14, false);
       endpointTapDownRef.current = {

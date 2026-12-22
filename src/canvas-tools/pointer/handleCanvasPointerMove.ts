@@ -12,6 +12,7 @@ import { computeFreehandKeyNodeIndices, computeInclinedPlaneBlockPoints, convert
 import { getWeightHomeSpringId, isHookeMultiSpringPage } from "../../features/livePdf/hookeLivePdfLock";
 import { isLocalPointOnRotateArc, selectionRotateHoverState } from "../hitTest/canvasHitTestHelpers";
 import type { Notebook } from "../../types/note";
+import { findGravityMagneticAnchor } from "../../simulations/modules/gravity/gravityMagneticSnap";
 
 import { createPointerMoveSimulations } from "./pointerMoveSimulations";
 import { createPointerMoveNodeAndCrop } from "./pointerMoveNodeAndCrop";
@@ -458,8 +459,25 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
         performance.now() - lastPenLiftTimeRef.current >= 380
       ) {
         const hoverPt = getCanvasPointFromNative(e.clientX, e.clientY, e.pressure);
+        const isGravitySimActive = Boolean(showSimulationPanel && simActiveCategory === 'gravity');
+        const isGravitySnapHover =
+          isGravitySimActive &&
+          (activeTool === 'pen' ||
+            activeTool === 'pencil' ||
+            (activeTool === 'shape' &&
+              (shapePreset === 'line' ||
+                shapePreset === 'spring' ||
+                shapePreset === 'arrow' ||
+                shapePreset === 'auto')));
+        const gravHoverHit = isGravitySnapHover
+          ? findGravityMagneticAnchor(hoverPt, activePage.strokes, null, 15)
+          : null;
         const hit = findNearestStrokeEndpoint(hoverPt, activePage.strokes, 12, true);
-        if (hit) {
+        if (gravHoverHit && (!hit || gravHoverHit.dist <= hit.dist)) {
+          if (!endpointSnapHoverRef.current || endpointSnapHoverRef.current.key !== gravHoverHit.key) {
+            triggerEndpointSnapPulse(gravHoverHit.x, gravHoverHit.y, gravHoverHit.key, '#059669');
+          }
+        } else if (hit) {
           const key = `${hit.strokeId}:${hit.endIdx}`;
           if (!endpointSnapHoverRef.current || endpointSnapHoverRef.current.key !== key) {
             const col = strokeColor && strokeColor.toLowerCase() !== '#ffffff' ? strokeColor : '#2563eb';
@@ -752,7 +770,8 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
       activeTool === 'tape' ||
       activeTool === 'highlighter'
     ) {
-      // Live magnetic endpoint snap + visual ring for the END point while drawing lines/arrows/quarter-circles
+      // Live magnetic endpoint snap + visual ring for the END point while drawing lines/arrows/quarter-circles/springs
+      const isGravitySimActive = Boolean(showSimulationPanel && simActiveCategory === 'gravity');
       const isLineLikeDraw =
         snappedCurrentStrokeRef.current?.shapeType === 'line' ||
         (activeTool === 'shape' &&
@@ -760,7 +779,8 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
             shapePreset === 'arrow' ||
             shapePreset === 'double-arrow' ||
             shapePreset === 'quarter-circle' ||
-            shapePreset === 'auto'));
+            shapePreset === 'auto' ||
+            (isGravitySimActive && shapePreset === 'spring')));
       let endSnapHit: { x: number; y: number; strokeId: string; endIdx: 0 | 1; dist: number } | null = null;
       if (isLineLikeDraw && currentStrokePtsRef.current.length >= 2) {
         const startPtDraw = currentStrokePtsRef.current[0];
@@ -768,6 +788,22 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
           const candHit = findNearestStrokeEndpoint(latestPt, activePage.strokes, 14, true);
           if (candHit && distance(startPtDraw, candHit) >= 14) {
             endSnapHit = candHit;
+          }
+          if (isGravitySimActive) {
+            const gravEndHit = findGravityMagneticAnchor(latestPt, activePage.strokes, startPtDraw, 15);
+            if (
+              gravEndHit &&
+              distance(startPtDraw, gravEndHit) >= 14 &&
+              (!endSnapHit || gravEndHit.dist <= endSnapHit.dist)
+            ) {
+              endSnapHit = {
+                x: gravEndHit.x,
+                y: gravEndHit.y,
+                strokeId: gravEndHit.strokeId,
+                endIdx: 1,
+                dist: gravEndHit.dist,
+              };
+            }
           }
         }
       }

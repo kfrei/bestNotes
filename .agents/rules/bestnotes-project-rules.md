@@ -9,8 +9,8 @@ description: Permanent project rules, deploy workflow, architecture invariants, 
 - Keep responses concise in **Greek**, formatted in GitHub-style Markdown with clickable `file://` links to referenced files/lines.
 
 ## 2. Build, Dual-Remote Git Push & Single-Site Hosting Deploy
-- Always verify with `npm run build` (`tsc -b && vite build`) — and `npm --prefix functions run build` whenever `functions/` changes — before committing.
-- **Auto Commit & Dual-Remote Push (No Asking):** Whenever completing any code change, feature addition, fix, or improvement, **automatically** run build verification, stage the modified files explicitly (`git add <files>`; never blind `git add -A`), commit, and push to **BOTH** GitHub remotes without asking the user at the end:
+- Always verify with `npm run build` (`tsc -b && vite build`) — and `npm --prefix functions run build` whenever `functions/` changes — before committing or deploying.
+- **Git Push ONLY When Explicitly Requested:** NEVER run `git push` unless the user explicitly asks to push. When the user DOES ask to push, verify the build, stage the modified files explicitly (`git add <files>`; never blind `git add -A`), commit, and push to **BOTH** GitHub remotes:
   - `git push origin main` (`https://github.com/kfrei/bestNotes.git`)
   - `git push explainboards main` (`git@github-freiderikosk:freiderikosk/explainboards.git`)
 - **Deploy Firebase Hosting ONLY to `explainboards`** (`https://explainboards.web.app`):

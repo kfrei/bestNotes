@@ -2357,8 +2357,9 @@ export function createEvalCircuitProposalSpan(fnCtx: createEvalCircuitProposalSp
       return { x1, y1, x2, y2 };
     }
     if (span.kind === 'v-left') {
-      const swYCenter = (prop.yTop + prop.yBot) / 2;
-      const swHalfGap = Math.min(21, Math.max(14, Math.abs(prop.yBot - prop.yTop) * 0.18));
+      const swStartY = prop.yTop + (prop.leftSwitchTopYOffset || 0);
+      const swYCenter = (swStartY + prop.yBot) / 2;
+      const swHalfGap = Math.min(21, Math.max(14, Math.abs(prop.yBot - swStartY) * 0.18));
       const swYTop = Math.round(swYCenter - swHalfGap);
       const swYBot = Math.round(swYCenter + swHalfGap);
       if (span.id === 'v-left-top') {
@@ -2455,6 +2456,8 @@ export function createGetCircuitGlowSprites(fnCtx: createGetCircuitGlowSpritesCt
     circuitGlowSpritesRef.current = {
       electronGreen: makeDotSprite('#84cc16', '#4ade80', 4.8, 9),
       electronCyan: makeDotSprite('#38bdf8', '#0ea5e9', 4.8, 9),
+      electronEmerald: makeDotSprite('#10b981', '#059669', 4.8, 9),
+      electronViolet: makeDotSprite('#a78bfa', '#7c3aed', 4.8, 9),
       bulbHalo: haloCanvas,
       switchRed: makeDotSprite('#ef4444', 'rgba(239, 68, 68, 0.55)', 6.4, 6, '#fecaca'),
       switchGreen: makeDotSprite('#22c55e', 'rgba(34, 197, 94, 0.5)', 6.4, 6, '#bbf7d0'),
