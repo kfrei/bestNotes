@@ -80,8 +80,8 @@ export const UniversalMiniSimPlayerBar: React.FC<UniversalMiniSimPlayerBarProps>
     const dx = e.clientX - st.startClientX;
     const dy = e.clientY - st.startClientY;
     const maxX = Math.max(120, Math.round(window.innerWidth * 0.44));
-    const minY = isLivePdfMode ? -8 : -44;
-    const maxY = Math.max(200, window.innerHeight - 160);
+    const minY = isLivePdfMode ? -8 : -54;
+    const maxY = Math.max(200, window.innerHeight - 210);
     setDragOffset({
       x: Math.max(-maxX, Math.min(maxX, st.origX + dx)),
       y: Math.max(minY, Math.min(maxY, st.origY + dy)),
@@ -409,13 +409,13 @@ export const UniversalMiniSimPlayerBar: React.FC<UniversalMiniSimPlayerBarProps>
       onPointerDown={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
       style={{
-        top: isLivePdfMode ? 56 : 108,
+        top: isLivePdfMode ? 58 : 158,
         transform: `translate3d(calc(-50% + ${dragOffset.x}px), ${dragOffset.y}px, 0)`,
       }}
-      className="fixed left-1/2 z-[62] flex flex-col items-center gap-2 select-none print:hidden"
+      className="fixed left-1/2 z-[100010] flex flex-col items-center gap-2 select-none print:hidden"
     >
       {/* Unified Draggable Liquid Glass Mini Simulation Player Bar */}
-      <div className="rounded-xl pl-1.5 pr-2 py-1.5 flex items-center gap-1.5 bg-[#fdfbf7]/86 backdrop-blur-xl backdrop-saturate-180 border border-[#dfd8cb] shadow-[0_8px_24px_-8px_rgba(27,42,74,0.18),inset_0_1px_0_rgba(255,255,255,0.94)]">
+      <div className="rounded-xl pl-1.5 pr-2 py-1.5 flex items-center gap-1.5 bg-[#fdfbf7]/95 backdrop-blur-2xl backdrop-saturate-180 border border-[#1b2a4a]/22 ring-1 ring-white/85 shadow-[0_12px_32px_-8px_rgba(27,42,74,0.28),inset_0_1px_0_rgba(255,255,255,0.98)]">
         {/* Drag Handle */}
         <div
           onPointerDown={handleDragPointerDown}
