@@ -39,6 +39,10 @@ export function buildSavedGravityPresetFromState(
         ? { ...config.springKOverrides }
         : undefined,
     springInitCompressionM: config.springInitCompressionM ?? 0,
+    initialSpeedMs:
+      typeof config.initialSpeedMs === 'number' && Number.isFinite(config.initialSpeedMs)
+        ? config.initialSpeedMs
+        : undefined,
     pusherForcesN:
       config.pusherForcesN && Object.keys(config.pusherForcesN).length > 0
         ? { ...config.pusherForcesN }
@@ -81,6 +85,10 @@ export function applySavedGravityPresetToConfig(
     springK: preset.springK ?? 45,
     springKOverrides: preset.springKOverrides ? { ...preset.springKOverrides } : {},
     springInitCompressionM: preset.springInitCompressionM ?? 0,
+    initialSpeedMs:
+      typeof preset.initialSpeedMs === 'number' && Number.isFinite(preset.initialSpeedMs)
+        ? preset.initialSpeedMs
+        : undefined,
     pusherForcesN: preset.pusherForcesN ? { ...preset.pusherForcesN } : {},
     graphs: nextGraphs,
   };

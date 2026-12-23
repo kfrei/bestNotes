@@ -559,7 +559,14 @@ export function buildGravitySceneFromStrokes(
         bestSeatX = closestX + nx * rContact;
         bestSeatY = closestY + ny * rContact;
         if (bd.shapeKind === 'box') {
-          bestSeatAngle = Math.atan2(nx, -ny);
+          const rawSlopeAngle = Math.atan2(nx, -ny);
+          const refAngle = bd.initAngle ?? 0;
+          let delta = rawSlopeAngle - refAngle;
+          // Align the nearest flat face of the box (4-fold modulo π/2) so tall vertical boxes
+          // (initAngle ≈ ±π/2) stay upright on flat tables instead of jumping by 90°!
+          while (delta > Math.PI * 0.25) delta -= Math.PI * 0.5;
+          while (delta <= -Math.PI * 0.25) delta += Math.PI * 0.5;
+          bestSeatAngle = refAngle + delta;
         }
       }
     }

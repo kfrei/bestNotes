@@ -368,16 +368,26 @@ export function createSetGravityInitialSpeed(fnCtx: createSetGravityInitialSpeed
     gravityV0FlashIntensityRef,
     gravityV0FlashRafRef,
     renderStaticSceneRef,
+    setGravityBodiesUi,
+    setGravityConfig,
     setGravityEnergyStats,
     staticPageRenderCacheRef
   } = fnCtx;
 
   const setGravityInitialSpeed = (speedMs: number) => {
+    const clampedMs = Number(Math.max(0, Math.min(30, speedMs)).toFixed(2));
+    if (gravityConfigRef?.current) {
+      gravityConfigRef.current = {
+        ...gravityConfigRef.current,
+        initialSpeedMs: clampedMs,
+      };
+    }
+    setGravityConfig?.((c: any) => ({ ...c, initialSpeedMs: clampedMs }));
     const curPage =
       activeNotebookLiveRef.current.pages[activePageIndexLiveRef.current] ||
       activeNotebookLiveRef.current.pages[0];
     const pH = curPage ? getPageLogicalHeight(curPage) : 1123;
-    const vPx = Math.max(0, speedMs) * 60; // GRAVITY_PX_PER_M = 60
+    const vPx = clampedMs * 60; // GRAVITY_PX_PER_M = 60
     const arrowIds = new Set<string>();
 
     for (const b of gravityBodiesRef.current) {
@@ -410,6 +420,7 @@ export function createSetGravityInitialSpeed(fnCtx: createSetGravityInitialSpeed
         arrowIds.add(b.v0ArrowStrokeId);
       }
     }
+    setGravityBodiesUi?.(gravityBodiesRef.current.map((b: any) => ({ ...b })));
 
     const gravityEngV0 = getCachedGravityEngine();
     if (gravityEngV0) {
@@ -962,11 +973,15 @@ export function createToggleHeatStopwatch(fnCtx: createToggleHeatStopwatchCtx) {
     simPanelPos
   } = fnCtx;
 
-  const toggleHeatStopwatch = () => {
+  const toggleHeatStopwatch = (forceRunning?: boolean) => {
     setShowHeatStopwatch((prev: any) => {
-      const next = !prev;
+      const next = forceRunning === true ? true : !prev;
       if (next) {
-        setHeatStopwatchRunning(heatSim.activeHeatSim?.isRunning ?? false);
+        const nextRun =
+          typeof forceRunning === 'boolean'
+            ? forceRunning
+            : (heatSim.activeHeatSim?.isRunning ?? false);
+        setHeatStopwatchRunning(nextRun);
         if (heatSim.activeHeatSim?.elapsedSec) {
           setHeatStopwatchElapsedMs(Math.round(heatSim.activeHeatSim.elapsedSec * 1000));
         }

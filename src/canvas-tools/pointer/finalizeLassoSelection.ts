@@ -903,7 +903,8 @@ export function createFinalizeLassoSelection(ctx: createFinalizeLassoSelectionCt
     }
 
     // 5. Heat Simulation Objects enclosed or crossed by the Lasso loop
-    const heatObjs = heatSim.activeHeatSim?.objects || [];
+    const liveHeat = heatSim.getLiveSim ? heatSim.getLiveSim() : heatSim.activeHeatSim;
+    const heatObjs = liveHeat?.objects || [];
     const matchedHeatObjIds = heatObjs
       .filter((obj: any) => {
         if (obj.type === 'tripod') {

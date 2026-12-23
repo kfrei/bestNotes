@@ -12,6 +12,31 @@ import {
 } from "./copySelectionToSystemClipboard";
 import { clearCopiedWorksheetBlocks } from "../../features/worksheets/favoriteWorksheetBlocksStore";
 
+export const PERSISTED_INTERNAL_CLIPBOARD_KEY = 'explainboards_internal_clipboard_v1';
+
+export function persistInternalClipboardSnapshot(payload: any): void {
+  try {
+    if (!payload) return;
+    const raw = JSON.stringify(payload);
+    if (raw.length <= 1_800_000) {
+      localStorage.setItem(PERSISTED_INTERNAL_CLIPBOARD_KEY, raw);
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function loadPersistedInternalClipboardSnapshot(): any | null {
+  try {
+    const raw = localStorage.getItem(PERSISTED_INTERNAL_CLIPBOARD_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface createHandleCopySelectedCtx {
   activePage: NotePage;
   selectedImageId: string | null;
@@ -45,6 +70,7 @@ export function createHandleCopySelected(fnCtx: createHandleCopySelectedCtx) {
         heatObjects: heatSim.handleCopy(),
         wasCut: false,
       };
+      persistInternalClipboardSnapshot(internalClipboardRef.current);
       clearCopiedWorksheetBlocks();
       hasExternalFocusSinceInternalCopyRef.current = false;
       try {
@@ -116,6 +142,7 @@ export function createHandleCopySelected(fnCtx: createHandleCopySelectedCtx) {
       texts: selTexts.length > 0 ? structuredClone(selTexts) : undefined,
       wasCut: false,
     };
+    persistInternalClipboardSnapshot(internalClipboardRef.current);
     clearCopiedWorksheetBlocks();
     hasExternalFocusSinceInternalCopyRef.current = false;
     const allCopiedTexts = selTxt
@@ -192,6 +219,7 @@ export function createHandleCutSelected(fnCtx: createHandleCutSelectedCtx) {
         heatObjects: heatSim.handleCut(),
         wasCut: true,
       };
+      persistInternalClipboardSnapshot(internalClipboardRef.current);
       clearCopiedWorksheetBlocks();
       hasExternalFocusSinceInternalCopyRef.current = false;
       try {
@@ -263,6 +291,7 @@ export function createHandleCutSelected(fnCtx: createHandleCutSelectedCtx) {
       texts: selTexts.length > 0 ? structuredClone(selTexts) : undefined,
       wasCut: true,
     };
+    persistInternalClipboardSnapshot(internalClipboardRef.current);
     clearCopiedWorksheetBlocks();
     hasExternalFocusSinceInternalCopyRef.current = false;
     const allCutTexts = selTxt
@@ -686,6 +715,12 @@ export function createHandlePaste(fnCtx: createHandlePasteCtx) {
       typeof navigator !== 'undefined' &&
       (/iPad|iPhone|iPod/i.test(navigator.userAgent) ||
         (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1));
+    if (!internalClipboardRef.current) {
+      const restored = loadPersistedInternalClipboardSnapshot();
+      if (restored) {
+        internalClipboardRef.current = restored;
+      }
+    }
     if (
       internalClipboardRef.current &&
       (internalClipboardRef.current.wasCut ||

@@ -1,6 +1,6 @@
 import type { StrokeObject } from '../../../types/note';
 import { getStrokeBounds } from './gravityGeometry';
-import { computePulleyTangentPoint } from './gravityPulleys';
+import { computePulleyTangentPoint, getPulleyRadiusFromStroke } from './gravityPulleys';
 
 export interface GravityMagneticSnapHit {
   strokeId: string;
@@ -200,4 +200,68 @@ export function findGravityMagneticAnchor(
   }
 
   return best;
+}
+
+/**
+ * Rope straightener for pulley systems while drawing a line between a box body and a pulley rim:
+ * - Box beside the pulley  -> perfectly HORIZONTAL rope at the pulley top/bottom tangent height,
+ *   ending exactly on the box face that looks at the pulley.
+ * - Box below/above pulley -> perfectly VERTICAL rope at the pulley left/right tangent x,
+ *   ending exactly on the box face that looks at the pulley.
+ * Returns null when the two ends are not (box edge ↔ pulley rim).
+ */
+export function straightenGravityRopeEndpoints(
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+  strokes: StrokeObject[],
+  tol = 20
+): { a: { x: number; y: number }; b: { x: number; y: number } } | null {
+  type Pul = { cx: number; cy: number; r: number };
+  type Box = { minX: number; maxX: number; minY: number; maxY: number };
+  const pulleys: Pul[] = [];
+  const boxes: Box[] = [];
+  for (const s of strokes) {
+    if (!s.points || s.points.length < 2) continue;
+    const bb = getStrokeBounds(s);
+    if (s.shapeType === 'pulley' && s.points.length >= 4) {
+      pulleys.push({ cx: bb.cx, cy: bb.cy, r: Math.max(8, Math.min(bb.w, bb.h) * 0.48) });
+    } else if (s.shapeType === 'rectangle' || s.shapeType === 'cuboid' || s.shapeType === 'shaded-cuboid') {
+      const aspect = bb.w / Math.max(1, bb.h);
+      if (aspect > 3.0 && bb.w > 75) continue;
+      if (bb.w < 10 || bb.h < 10) continue;
+      boxes.push({ minX: bb.minX, maxX: bb.maxX, minY: bb.minY, maxY: bb.maxY });
+    }
+  }
+  const nearRim = (p: { x: number; y: number }) =>
+    pulleys.find((pl) => Math.abs(Math.hypot(p.x - pl.cx, p.y - pl.cy) - pl.r) <= tol);
+  const nearBox = (p: { x: number; y: number }) =>
+    boxes.find(
+      (bx) =>
+        p.x >= bx.minX - tol && p.x <= bx.maxX + tol && p.y >= bx.minY - tol && p.y <= bx.maxY + tol
+    );
+
+  const solve = (boxPt: { x: number; y: number }, pulPt: { x: number; y: number }) => {
+    const pl = nearRim(pulPt);
+    const bx = pl ? nearBox(boxPt) : undefined;
+    if (!pl || !bx) return null;
+    const bcx = (bx.minX + bx.maxX) / 2;
+    const bcy = (bx.minY + bx.maxY) / 2;
+    const besideX = bx.maxX < pl.cx - pl.r * 0.5 || bx.minX > pl.cx + pl.r * 0.5;
+    if (besideX) {
+      const y = boxPt.y <= pl.cy || bcy <= pl.cy ? pl.cy - pl.r : pl.cy + pl.r;
+      if (y < bx.minY + 2 || y > bx.maxY - 2) return null;
+      const faceX = bcx < pl.cx ? bx.maxX : bx.minX;
+      return { box: { x: faceX, y }, pul: { x: pl.cx, y } };
+    }
+    const x = bcx >= pl.cx ? pl.cx + pl.r : pl.cx - pl.r;
+    if (x < bx.minX + 2 || x > bx.maxX - 2) return null;
+    const faceY = bcy > pl.cy ? bx.minY : bx.maxY;
+    return { box: { x, y: faceY }, pul: { x, y: pl.cy } };
+  };
+
+  const ab = solve(a, b);
+  if (ab) return { a: ab.box, b: ab.pul };
+  const ba = solve(b, a);
+  if (ba) return { a: ba.pul, b: ba.box };
+  return null;
 }

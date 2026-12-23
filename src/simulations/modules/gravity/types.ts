@@ -239,6 +239,8 @@ export interface GravityLabConfig {
   springKOverrides?: Record<string, number>;
   /** Initial spring compression Δx₀ in meters (0..1.50 m) applied to attached springs before launch */
   springInitCompressionM?: number;
+  /** Optional explicit initial launch speed u₀ override in m/s (persisted in SavedGravityPreset) */
+  initialSpeedMs?: number;
   graphs: GravityGraphsConfig;
 }
 

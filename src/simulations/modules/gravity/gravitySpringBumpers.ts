@@ -7,6 +7,7 @@ import type {
   GravitySpringBumper,
 } from './types';
 import { GRAVITY_PX_PER_M } from './gravityGeometry';
+import { resetGravityPulleysForBodies } from './gravityPulleys';
 
 const springsByBodiesRef = new WeakMap<GravityBodyState[], GravitySpringBumper[]>();
 const springsBySignatureRef = new Map<string, GravitySpringBumper[]>();
@@ -109,6 +110,10 @@ export function applyGravitySpringInitialCompression(
     sp.currentLength = baseLen;
     sp.elasticEnergyJ = 0;
   }
+
+  // Bodies may have moved (Δx₀ shift / reset to t = 0): realign pulley rope attach points so
+  // horizontal ropes stay perfectly horizontal and vertical ropes perfectly vertical.
+  resetGravityPulleysForBodies(bodies);
 }
 
 export function resetGravitySpringsForBodies(

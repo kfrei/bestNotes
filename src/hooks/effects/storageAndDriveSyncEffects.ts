@@ -923,10 +923,15 @@ export function runAppEffect_20(fnCtx: Record<string, any> & {
       if (viewMode !== 'editor' || editingTextId !== null || showMathModal) return;
       const target = e.target as HTMLElement | null;
       const isBgPasteSink = Boolean(target?.getAttribute?.('data-bg-paste-sink') === 'true');
+      const isTextInput =
+        target?.tagName === 'INPUT' &&
+        !['checkbox', 'radio', 'range', 'button', 'submit', 'reset', 'color'].includes(
+          ((target as HTMLInputElement).type || '').toLowerCase()
+        );
       if (
         target &&
         !isBgPasteSink &&
-        (target.tagName === 'INPUT' ||
+        (isTextInput ||
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
           target.isContentEditable ||
@@ -965,6 +970,19 @@ export function runAppEffect_20(fnCtx: Record<string, any> & {
         typeof navigator !== 'undefined' &&
         (/iPad|iPhone|iPod/i.test(navigator.userAgent) ||
           (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1));
+      if (!internalClipboardRef.current) {
+        try {
+          const raw = localStorage.getItem('explainboards_internal_clipboard_v1');
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+              internalClipboardRef.current = parsed;
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }
       if (
         internalClipboardRef.current &&
         (internalClipboardRef.current.wasCut ||

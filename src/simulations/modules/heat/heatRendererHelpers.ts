@@ -1508,7 +1508,7 @@ export function isHeatSimulationVisuallyActive(sim: HeatSimConfig | null | undef
     if (obj.thermometerState) {
       const dipped = findDippedVesselForThermometer(obj, containers, true);
       const targetTemp = dipped?.containerState ? dipped.containerState.temperature : ambientTemp;
-      if (Math.abs(targetTemp - obj.thermometerState.temperature) > 0.05) {
+      if (Math.abs(targetTemp - obj.thermometerState.temperature) > 0.005) {
         return true;
       }
     }

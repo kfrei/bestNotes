@@ -831,11 +831,16 @@ export const SimulationHostPanel: React.FC<{ ctx: SimulationHostPanelCtx }> = ({
                     }
                     onToggleRun={() => {
                       const willRun = !heatSim.activeHeatSim?.isRunning;
-                      if (willRun && !showHeatStopwatch) {
-                        toggleHeatStopwatch();
+                      if (willRun) {
+                        if (!showHeatStopwatch) {
+                          toggleHeatStopwatch(true);
+                        }
+                        heatSim.startHeatingAndSim();
+                        setHeatStopwatchRunning(true);
+                      } else {
+                        heatSim.pauseHeatingAndSim();
+                        setHeatStopwatchRunning(false);
                       }
-                      heatSim.toggleRun();
-                      setHeatStopwatchRunning(willRun);
                     }}
                     onReset={() => {
                       heatSim.resetSim();

@@ -63,11 +63,49 @@ export function computePulleyTangentPoint(
   };
 }
 
+/** Exact drawn pulley radius (mean distance of the circle's points from its center). */
+export function getPulleyRadiusFromStroke(
+  pts: { x: number; y: number }[],
+  cx: number,
+  cy: number,
+  fallback: number
+): number {
+  if (!pts || pts.length < 4) return fallback;
+  let sum = 0;
+  for (const p of pts) sum += Math.hypot(p.x - cx, p.y - cy);
+  const r = sum / pts.length;
+  return Number.isFinite(r) && r > 4 ? r : fallback;
+}
+
 function getBodyAttachWorldPoint(
   b: GravityBodyState,
   localX: number,
   localY: number
 ): { x: number; y: number } {
+  // Axis-aligned boxes (flat table / vertical hang): ALWAYS pin the rope end onto the REAL drawn box boundary
+  // (absolute angle geometry), so a stale/oversized local offset can never leave the rope floating off the box!
+  if (b.shapeKind === 'box') {
+    const absAng = b.angle ?? b.initAngle ?? 0;
+    const quarter = Math.PI * 0.5;
+    const off = Math.abs(absAng - Math.round(absAng / quarter) * quarter);
+    if (off < 0.05) {
+      const sinA = Math.abs(Math.sin(absAng));
+      const cosA = Math.abs(Math.cos(absAng));
+      const wHW = cosA * b.halfW + sinA * b.halfH;
+      const wHH = sinA * b.halfW + cosA * b.halfH;
+      let lx = Math.max(-wHW, Math.min(wHW, localX));
+      let ly = Math.max(-wHH, Math.min(wHH, localY));
+      // Keep the attach point ON the perimeter: snap to the nearest face if it drifted inside/outside
+      const dX = wHW - Math.abs(lx);
+      const dY = wHH - Math.abs(ly);
+      if (Math.abs(localX) > wHW * 0.5 && (dX <= dY + 1e-6 || Math.abs(localY) <= wHH - 2)) {
+        lx = lx >= 0 ? wHW : -wHW;
+      } else if (dY < dX) {
+        ly = ly >= 0 ? wHH : -wHH;
+      }
+      return { x: b.cx + lx, y: b.cy + ly };
+    }
+  }
   const ang = (b.angle ?? b.initAngle ?? 0) - (b.initAngle ?? 0);
   if (Math.abs(ang) < 1e-4) {
     return { x: b.cx + localX, y: b.cy + localY };
@@ -115,26 +153,23 @@ function computeBodyPerimeterAttachOffset(
   }
 
   // Box / rotated box: align horizontal ropes strictly parallel to the table (at pulley tangent Y)
-  // and vertical ropes strictly vertical (at pulley tangent X), clamped within the box face!
-  // Note: tall vertical rectangles have initAngle ≈ ±π/2 with swapped (halfW, halfH), so handle ALL axis-aligned orientations.
+  // and vertical ropes strictly vertical (at pulley tangent X), clamped within the box's world extents!
   const ang = b.initAngle ?? 0;
   const sinA = Math.abs(Math.sin(ang));
   const cosA = Math.abs(Math.cos(ang));
-  if (sinA < 0.08 || cosA < 0.08) {
-    const worldHalfW = cosA >= sinA ? b.halfW : b.halfH;
-    const worldHalfH = cosA >= sinA ? b.halfH : b.halfW;
-    if (isNearHoriz) {
-      const lx = ropeDx >= 0 ? worldHalfW : -worldHalfW;
-      const targetY = rimPt.y <= pulleyCy ? pulleyCy - pulleyR : pulleyCy + pulleyR;
-      const ly = Math.max(-worldHalfH + 2, Math.min(worldHalfH - 2, targetY - b.cy));
-      return { lx, ly };
-    }
-    if (isNearVert) {
-      const ly = ropeDy <= 0 ? -worldHalfH : worldHalfH;
-      const targetX = rimPt.x >= pulleyCx ? pulleyCx + pulleyR : pulleyCx - pulleyR;
-      const lx = Math.max(-worldHalfW + 2, Math.min(worldHalfW - 2, targetX - b.cx));
-      return { lx, ly };
-    }
+  const worldHalfW = cosA * b.halfW + sinA * b.halfH;
+  const worldHalfH = sinA * b.halfW + cosA * b.halfH;
+  if (isNearHoriz) {
+    const lx = ropeDx >= 0 ? worldHalfW : -worldHalfW;
+    const targetY = rimPt.y <= pulleyCy ? pulleyCy - pulleyR : pulleyCy + pulleyR;
+    const ly = Math.max(-worldHalfH + 2, Math.min(worldHalfH - 2, targetY - b.cy));
+    return { lx, ly };
+  }
+  if (isNearVert) {
+    const ly = ropeDy <= 0 ? -worldHalfH : worldHalfH;
+    const targetX = rimPt.x >= pulleyCx ? pulleyCx + pulleyR : pulleyCx - pulleyR;
+    const lx = Math.max(-worldHalfW + 2, Math.min(worldHalfW - 2, targetX - b.cx));
+    return { lx, ly };
   }
 
   const c = Math.cos(-ang);
@@ -818,12 +853,10 @@ export function resetGravityPulleysState(
       const ang = body.angle ?? body.initAngle ?? 0;
       const sinA = Math.abs(Math.sin(ang));
       const cosA = Math.abs(Math.cos(ang));
-      if (sinA < 0.08 || cosA < 0.08) {
-        const worldHalfW = cosA >= sinA ? body.halfW : body.halfH;
-        const worldHalfH = cosA >= sinA ? body.halfH : body.halfW;
-        const newLy = Math.max(-worldHalfH + 2, Math.min(worldHalfH - 2, targetY - body.cy));
-        return { lx: tan.x >= body.cx ? worldHalfW : -worldHalfW, ly: newLy };
-      }
+      const worldHalfW = cosA * body.halfW + sinA * body.halfH;
+      const worldHalfH = sinA * body.halfW + cosA * body.halfH;
+      const newLy = Math.max(-worldHalfH + 2, Math.min(worldHalfH - 2, targetY - body.cy));
+      return { lx: tan.x >= body.cx ? worldHalfW : -worldHalfW, ly: newLy };
     }
     // Symmetric alignment for vertical hanging arms: attach cleanly at top-center (lx = 0) and
     // center the hanging body directly below the pulley rim (0.000px slant at t = 0 & during motion!)

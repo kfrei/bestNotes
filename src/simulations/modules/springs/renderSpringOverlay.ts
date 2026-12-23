@@ -390,7 +390,8 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
 
       const showSpringOscGuides =
         !isSettlingToEq &&
-        (isSpringSimulating ||
+        (Boolean(activeSpringSim.showAmplitudeLines) ||
+          isSpringSimulating ||
           (showSimulationPanel && simActiveCategory === 'springs') ||
           draggingSpringMassRef.current?.simId === activeSpringSim.id ||
           draggingSpringAmpHandleRef.current?.simId === activeSpringSim.id);
@@ -1117,14 +1118,15 @@ export function renderSpringSimOverlay(params: SpringOverlayRenderParams): void 
 
         // 3. Wave / Energy Curves
         const waveSpanW = axisRightX - axisLeftX - 20;
-        const timeWindowSec = 4.6; // ~2 periods on the horizontal t-axis
+        const periodSec = omega > 1e-4 ? (2 * Math.PI) / omega : 2.0;
+        const timeWindowSec = 3 * periodSec; // Exactly 3 full periods (3T) on the horizontal t-axis
         const evalWaveNorm = (theta: number): number => {
           if (gKey === 'xt') return Math.sin(theta);
           if (gKey === 'vt') return Math.cos(theta);
           return -Math.sin(theta);
         };
 
-        const numSamples = 150;
+        const numSamples = 210;
         const isActivelyScrubbingPos =
           draggingSpringMassRef.current?.simId === activeSpringSim.id;
 

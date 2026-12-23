@@ -12,7 +12,7 @@ import { computeFreehandKeyNodeIndices, computeInclinedPlaneBlockPoints, convert
 import { getWeightHomeSpringId, isHookeMultiSpringPage } from "../../features/livePdf/hookeLivePdfLock";
 import { isLocalPointOnRotateArc, selectionRotateHoverState } from "../hitTest/canvasHitTestHelpers";
 import type { Notebook } from "../../types/note";
-import { findGravityMagneticAnchor } from "../../simulations/modules/gravity/gravityMagneticSnap";
+import { findGravityMagneticAnchor, straightenGravityRopeEndpoints } from "../../simulations/modules/gravity/gravityMagneticSnap";
 
 import { createPointerMoveSimulations } from "./pointerMoveSimulations";
 import { createPointerMoveNodeAndCrop } from "./pointerMoveNodeAndCrop";
@@ -832,6 +832,20 @@ export function createCanvasPointerMoveHandler(ctx: createCanvasPointerMoveHandl
         });
       } else if (isLineLikeDraw) {
         setNodeMagnetState(null);
+      }
+
+      // Pulley ropes: box edge ↔ pulley rim -> force a perfectly horizontal / vertical rope
+      if (isGravitySimActive && isLineLikeDraw && currentStrokePtsRef.current.length >= 2) {
+        const pts = currentStrokePtsRef.current;
+        const lastI = pts.length - 1;
+        const straight = straightenGravityRopeEndpoints(pts[0], pts[lastI], activePage.strokes);
+        if (straight) {
+          pts[0] = { ...pts[0], x: straight.a.x, y: straight.a.y };
+          pts[lastI] = { ...pts[lastI], x: straight.b.x, y: straight.b.y };
+          if (lastRawCanvasPtRef.current) {
+            lastRawCanvasPtRef.current = { ...lastRawCanvasPtRef.current, x: straight.b.x, y: straight.b.y };
+          }
+        }
       }
 
       if (snappedCurrentStrokeRef.current && snappedCurrentStrokeRef.current.shapeType === 'line') {

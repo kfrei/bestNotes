@@ -49,7 +49,7 @@ export function getOrientedHalfExtents(s: StrokeObject): {
     return {
       halfThickness: Math.min(aabb.w, aabb.h) * 0.5,
       halfLength: Math.max(aabb.w, aabb.h) * 0.5,
-      longAxisAngle: 0,
+      longAxisAngle: aabb.w >= aabb.h ? 0 : Math.PI * 0.5,
     };
   }
   let bestThickness = Math.min(aabb.w, aabb.h);

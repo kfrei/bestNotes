@@ -871,6 +871,38 @@ export function stepGravityScene(
     if (b.pinned || b.shapeKind !== 'box' || verticalHangBodyIdSet.has(b.strokeId)) continue;
     let snx = b.normalX;
     let sny = b.normalY;
+    // Pulley-roped boxes: NEVER tilt from transient corner / spring-plate contact normals.
+    // Only follow a real ramp sampled directly underneath; on flat tables stay exactly upright.
+    if (pulleyBodyIdSet.has(b.strokeId)) {
+      const ia = b.initAngle ?? 0;
+      const wHH = Math.abs(Math.sin(ia)) * b.halfW + Math.abs(Math.cos(ia)) * b.halfH;
+      let bestD = wHH + 12;
+      let fnx = 0;
+      let fny = 0;
+      for (let si = 0; si < segments.length; si++) {
+        const seg = segments[si];
+        const abx = seg.bx - seg.ax;
+        const aby = seg.by - seg.ay;
+        const lenSq = abx * abx + aby * aby;
+        if (lenSq < 1e-4) continue;
+        const t = ((b.cx - seg.ax) * abx + (b.cy - seg.ay) * aby) / lenSq;
+        if (t <= 0 || t >= 1) continue;
+        const dx = b.cx - (seg.ax + t * abx);
+        const dy = b.cy - (seg.ay + t * aby);
+        const d = Math.hypot(dx, dy);
+        if (d > 1e-5 && d < bestD && dy / d < -0.5) {
+          bestD = d;
+          fnx = dx / d;
+          fny = dy / d;
+        }
+      }
+      if (fny === 0 || Math.abs(fnx) < 0.08) {
+        b.angle = ia;
+        continue;
+      }
+      snx = fnx;
+      sny = fny;
+    }
     // Fallback: if riding on ground without a recorded normal, sample the closest floor/ramp segment directly underneath
     if ((snx === 0 && sny === 0) && segments.length > 0) {
       const rBox = Math.min(b.halfW, b.halfH);
@@ -902,17 +934,10 @@ export function stepGravityScene(
           const targetAngle = Math.atan2(nx, -ny);
           const curAngle = b.angle ?? b.initAngle ?? 0;
           let delta = targetAngle - curAngle;
-          const isNearSquare =
-            Math.abs(b.halfW - b.halfH) <= Math.max(b.halfW, b.halfH) * 0.22;
-          if (isNearSquare) {
-            // 4-fold symmetric square: snap to nearest flat face (never flip > 45°)
-            while (delta > Math.PI * 0.25) delta -= Math.PI * 0.5;
-            while (delta <= -Math.PI * 0.25) delta += Math.PI * 0.5;
-          } else {
-            // Shortest path modulo PI (rectangular box)
-            while (delta > Math.PI * 0.5) delta -= Math.PI;
-            while (delta <= -Math.PI * 0.5) delta += Math.PI;
-          }
+          // Snap to nearest flat face (modulo π/2) so BOTH horizontal boxes and tall vertical boxes
+          // (initAngle ≈ ±π/2) stay flat on the floor/ramp and never flip 90° onto their side!
+          while (delta > Math.PI * 0.25) delta -= Math.PI * 0.5;
+          while (delta <= -Math.PI * 0.25) delta += Math.PI * 0.5;
           b.angle = curAngle + delta * rotBlend;
         }
       }

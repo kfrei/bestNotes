@@ -11,6 +11,7 @@ import {
   ExternalLink,
   GripVertical,
   Zap,
+  Clock,
 } from 'lucide-react';
 import type { NotePage, SavedGravityPreset } from '../../types/note';
 import type { GravityBodyState, GravityGraphKey, GravityLabConfig } from '../modules/gravity/types';
@@ -231,38 +232,40 @@ export const UniversalMiniSimPlayerBar: React.FC<UniversalMiniSimPlayerBarProps>
     if (activeEntry.category === 'forces' && activeForce) {
       ctx.updateActivePage?.((p: NotePage) => ({ ...p, activeForceSimId: activeForce.id }), false);
       if (activeForce.mode === 'pendulum') {
-        ctx.updateActivePage?.(
-          (p: NotePage) => ({
-            ...p,
-            forceSims: (p.forceSims || []).map((f) =>
-              f.id === activeForce.id ? { ...f, isPaused: f.isPaused === false } : f
-            ),
-          }),
-          false
-        );
+        ctx.handleForceSimAction?.(activeForce, 'toggle-pause');
+      } else if (activeForce.mode === 'analysis') {
+        const curStep = activeForce.step || 0;
+        ctx.handleForceSimAction?.(activeForce, curStep === 0 ? 'start-analysis' : 'next-step');
+      } else if (activeForce.mode === 'synthesis') {
+        const curStep = activeForce.step || 0;
+        ctx.handleForceSimAction?.(activeForce, curStep === 0 ? 'start-synthesis' : 'next-step');
+      } else if (activeForce.mode === 'incline') {
+        const curStep = activeForce.step || 0;
+        ctx.handleForceSimAction?.(activeForce, curStep === 0 ? 'start-incline-an' : 'next-step');
       } else {
-        ctx.handleForceSimAction?.(isRunning ? 'pause' : 'play');
+        ctx.handleForceSimAction?.(activeForce, 'next-step');
       }
       ctx.wakeSimCanvas?.();
       return;
     }
     if (activeEntry.category === 'heat' && activeHeat) {
-      ctx.updateActivePage?.(
-        (p: NotePage) => ({
-          ...p,
-          activeHeatSimId: activeHeat.id,
-          heatSims: (p.heatSims || []).map((h) =>
-            h.id === activeHeat.id ? { ...h, isRunning: !h.isRunning } : h
-          ),
-        }),
-        false
-      );
+      const willRun = !activeHeat.isRunning;
+      if (willRun) {
+        if (!ctx.showHeatStopwatch) {
+          ctx.toggleHeatStopwatch?.(true);
+        }
+        ctx.heatSim?.startHeatingAndSim?.();
+        ctx.setHeatStopwatchRunning?.(true);
+      } else {
+        ctx.heatSim?.pauseHeatingAndSim?.();
+        ctx.setHeatStopwatchRunning?.(false);
+      }
       ctx.wakeSimCanvas?.();
       return;
     }
     if (activeEntry.category === 'atoms' && activeAtom) {
       ctx.updateActivePage?.((p: NotePage) => ({ ...p, activeAtomSimId: activeAtom.id }), false);
-      ctx.handleAtomSimAction?.(isRunning ? 'pause' : 'play');
+      ctx.handleAtomSimAction?.(activeAtom, 'toggle-rotation');
       ctx.wakeSimCanvas?.();
     }
   };
@@ -283,18 +286,21 @@ export const UniversalMiniSimPlayerBar: React.FC<UniversalMiniSimPlayerBarProps>
       ctx.wakeSimCanvas?.();
       return;
     }
-    if (activeEntry.category === 'forces') {
-      ctx.handleForceSimAction?.('reset');
+    if (activeEntry.category === 'forces' && activeForce) {
+      ctx.handleForceSimAction?.(activeForce, 'reset');
       ctx.wakeSimCanvas?.();
       return;
     }
     if (activeEntry.category === 'heat' && activeHeat) {
-      ctx.heatSim?.resetHeatSim?.(activeHeat.id);
+      ctx.heatSim?.resetSim?.();
+      ctx.setHeatStopwatchRunning?.(false);
+      ctx.setHeatStopwatchElapsedMs?.(0);
+      if (ctx.heatStopwatchLiveMsRef) ctx.heatStopwatchLiveMsRef.current = 0;
       ctx.wakeSimCanvas?.();
       return;
     }
-    if (activeEntry.category === 'atoms') {
-      ctx.handleAtomSimAction?.('reset');
+    if (activeEntry.category === 'atoms' && activeAtom) {
+      ctx.handleAtomSimAction?.(activeAtom, 'reset-bonds');
       ctx.wakeSimCanvas?.();
     }
   };
@@ -398,7 +404,12 @@ export const UniversalMiniSimPlayerBar: React.FC<UniversalMiniSimPlayerBarProps>
       : activeEntry.category === 'heat'
       ? isRunning
         ? 'Παύση'
-        : 'Θέρμανση'
+        : 'Εκκίνηση'
+      : activeEntry.category === 'forces' &&
+        activeForce &&
+        activeForce.mode !== 'pendulum' &&
+        (activeForce.step || 0) > 0
+      ? 'Επόμενο Βήμα'
       : isRunning
       ? 'Παύση'
       : 'Έναρξη';
@@ -510,7 +521,7 @@ export const UniversalMiniSimPlayerBar: React.FC<UniversalMiniSimPlayerBarProps>
           </button>
         )}
 
-        {/* Quick 3rd Toggle (Gravity: Δυνάμεις | Springs: Διάγραμμα) */}
+        {/* Quick 3rd Toggle (Gravity: Δυνάμεις | Heat: Χρονόμετρο) */}
         {activeEntry.category === 'gravity' && (
           <button
             type="button"
@@ -522,6 +533,21 @@ export const UniversalMiniSimPlayerBar: React.FC<UniversalMiniSimPlayerBarProps>
             }`}
           >
             <span>Δυνάμεις</span>
+          </button>
+        )}
+        {activeEntry.category === 'heat' && (
+          <button
+            type="button"
+            onClick={() => ctx.toggleHeatStopwatch?.()}
+            title="Εμφάνιση / Απόκρυψη Χρονομέτρου"
+            className={`h-8 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition cursor-pointer ${
+              ctx.showHeatStopwatch
+                ? 'bg-[#eff6ff] border border-[#93c5fd] text-[#1d4ed8] font-bold'
+                : 'bg-white/80 hover:bg-white border border-[#dfd8cb] text-[#1b2a4a]'
+            }`}
+          >
+            <Clock className="w-3.5 h-3.5" />
+            <span>Χρονόμετρο</span>
           </button>
         )}
 
@@ -595,6 +621,42 @@ export const UniversalMiniSimPlayerBar: React.FC<UniversalMiniSimPlayerBarProps>
                   })}
                 </div>
               )}
+
+              {(() => {
+                const v0Body = dynamicBodies.find(
+                  (bd) => Boolean(bd.v0ArrowStrokeId) || Math.hypot(bd.initVx, bd.initVy) > 12
+                );
+                const hasV0Control =
+                  Boolean(v0Body) ||
+                  (typeof gravityConfig.initialSpeedMs === 'number' && Number.isFinite(gravityConfig.initialSpeedMs));
+                if (!hasV0Control || !ctx.setGravityInitialSpeed) return null;
+                const currentV0Ms =
+                  typeof gravityConfig.initialSpeedMs === 'number' && Number.isFinite(gravityConfig.initialSpeedMs)
+                    ? gravityConfig.initialSpeedMs
+                    : v0Body
+                    ? Number((Math.hypot(v0Body.initVx, v0Body.initVy) / 60).toFixed(1))
+                    : 0;
+                return (
+                  <div className="space-y-0.5 text-[11px] pt-1 border-t border-[#ece7dc]">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-[#1d4ed8]">Αρχική ταχύτητα u₀</span>
+                      <span className="font-bold text-[#1d4ed8] tabular-nums">{currentV0Ms.toFixed(1)} m/s</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={25}
+                      step={0.5}
+                      disabled={isRunning}
+                      value={Math.max(0, Math.min(25, currentV0Ms))}
+                      onChange={(e) => {
+                        ctx.setGravityInitialSpeed?.(Number(e.target.value));
+                      }}
+                      className="w-full accent-[#2563eb] cursor-pointer disabled:opacity-45"
+                    />
+                  </div>
+                );
+              })()}
 
               {sceneSprings.length > 0 && (
                 <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px] pt-1 border-t border-[#ece7dc]">

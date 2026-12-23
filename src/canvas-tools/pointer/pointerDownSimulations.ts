@@ -1367,8 +1367,8 @@ export function createPointerDownSimulations(ctx: createCanvasPointerDownHandler
       // In Live PDF Hooke's Law mode, students CANNOT move/resize/close the table, diagram, or amplitude handles —
       // only table row clicks (0B), "✓ Γραμμή" toggle (0C), weight hanging/unhooking, ruler, and Reset are allowed!
       if (!(isLivePdfMode && isHookeMultiSpringPage(targetPage))) {
-      // 1) Check Blue Square Amplitude Handles (□)
-      if (isSpringPanelOrLivePdf) {
+      // 1) Check Blue Square Amplitude Handles (□) — works in Sim panel, Live PDF, or any non-pen tool when guides are visible
+      if (isSpringPanelOrLivePdf || !isPenLikeTool) {
       for (const hPt of spHit.ampHandles) {
         if (Math.hypot(pt.x - hPt.x, pt.y - hPt.y) <= 24) {
           e.preventDefault();
@@ -1380,6 +1380,7 @@ export function createPointerDownSimulations(ctx: createCanvasPointerDownHandler
             oscUx: spHit.oscUx,
             oscUy: spHit.oscUy,
           };
+          wakeSimCanvas?.();
           activePointerIdRef.current = e.pointerId;
           activePointerTypeRef.current = e.pointerType;
           try {
@@ -1534,8 +1535,12 @@ export function createPointerDownSimulations(ctx: createCanvasPointerDownHandler
       }
 
       // 3) Interactive Position Pointer Arrow on the Left Grey Scale (posPointerPt / posScaleBox) OR Direct Pulling of the Mass Block
+      const activeSpringForDrag = getActiveSpringSim(activePage);
+      const canInteractOscGuides =
+        isSpringPanelOrLivePdf ||
+        (!isPenLikeTool && Boolean(activeSpringForDrag?.showAmplitudeLines));
       const hitPosScale =
-        isSpringPanelOrLivePdf && (
+        canInteractOscGuides && (
         (spHit.posPointerPt &&
           Math.hypot(pt.x - spHit.posPointerPt.x, pt.y - spHit.posPointerPt.y) <= 26) ||
         (spHit.posScaleBox &&
@@ -1544,13 +1549,11 @@ export function createPointerDownSimulations(ctx: createCanvasPointerDownHandler
           pt.y >= spHit.posScaleBox.minY - 6 &&
           pt.y <= spHit.posScaleBox.maxY + 6));
       const hitMassBlock =
-        isSpringPanelOrLivePdf &&
+        canInteractOscGuides &&
         (isSpringSimulating ||
           isLivePdfMode ||
-          (showSimulationPanel &&
-            simActiveCategory === 'springs' &&
-            activeTool !== 'lasso' &&
-            Boolean(getActiveSpringSim(activePage)?.showAmplitudeLines))) &&
+          (activeTool !== 'lasso' &&
+            Boolean(activeSpringForDrag?.showAmplitudeLines))) &&
         pt.x >= spHit.massBox.minX - 8 &&
         pt.x <= spHit.massBox.maxX + 8 &&
         pt.y >= spHit.massBox.minY - 8 &&
@@ -1562,7 +1565,7 @@ export function createPointerDownSimulations(ctx: createCanvasPointerDownHandler
           setIsSpringPaused(true);
         }
         pushUndoSnapshot(targetPage);
-        const curSpring = getActiveSpringSim(activePage);
+        const curSpring = activeSpringForDrag;
         const amp = Math.max(16, curSpring?.amplitudePx || 55);
         const snapTol = Math.max(11, Math.min(16, amp * 0.22));
         const relX = pt.x - spHit.eqCenterX;
@@ -1581,6 +1584,7 @@ export function createPointerDownSimulations(ctx: createCanvasPointerDownHandler
           oscUy: spHit.oscUy,
           currentDisplacementPx: initDisp,
         };
+        wakeSimCanvas?.();
         updateActiveSpringSimConfig((sim: any) => {
           if (sim.id !== spHit.simId) return sim;
           const a = Math.max(16, sim.amplitudePx || 55);

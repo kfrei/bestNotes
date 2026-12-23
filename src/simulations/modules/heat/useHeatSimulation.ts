@@ -337,7 +337,10 @@ export function useHeatSimulation(
   }, [activeHeatSim]);
 
   const getLiveSim = useCallback((): HeatSimConfig | null => {
-    return liveSimRef.current || activeHeatSim;
+    if (liveSimRef.current && (!activeHeatSim || liveSimRef.current.id === activeHeatSim.id)) {
+      return liveSimRef.current;
+    }
+    return activeHeatSim;
   }, [activeHeatSim]);
 
   // Dragging state
@@ -362,6 +365,7 @@ export function useHeatSimulation(
     origBounds?: { minX: number; minY: number; maxX: number; maxY: number };
     anchorX?: number;
     anchorY?: number;
+    hasMovedPastDeadzone?: boolean;
   } | null>(null);
 
   const dragMotionHistoryRef = useRef<{ time: number; x: number } | null>(null);
@@ -515,7 +519,7 @@ export function useHeatSimulation(
 
   const startHeatingAndSim = useCallback(() => {
     updateActiveHeatSim((prev: HeatSimConfig) => {
-      const cur = liveSimRef.current || prev;
+      const cur = liveSimRef.current && liveSimRef.current.id === prev.id ? liveSimRef.current : prev;
       const next = {
         ...cur,
         isRunning: true,
@@ -527,7 +531,7 @@ export function useHeatSimulation(
 
   const pauseHeatingAndSim = useCallback(() => {
     updateActiveHeatSim((prev: HeatSimConfig) => {
-      const cur = liveSimRef.current || prev;
+      const cur = liveSimRef.current && liveSimRef.current.id === prev.id ? liveSimRef.current : prev;
       const next = {
         ...cur,
         isRunning: false,
@@ -551,7 +555,7 @@ export function useHeatSimulation(
 
   const toggleRun = useCallback(() => {
     updateActiveHeatSim((prev: HeatSimConfig) => {
-      const cur = liveSimRef.current || prev;
+      const cur = liveSimRef.current && liveSimRef.current.id === prev.id ? liveSimRef.current : prev;
       const willRun = !cur.isRunning;
       const next = {
         ...cur,
@@ -922,7 +926,10 @@ export function useHeatSimulation(
 
   const setSelectedObjectIds = useCallback(
     (ids: string[]) => {
-      const curLive = liveSimRef.current || activeHeatSim;
+      const curLive =
+        liveSimRef.current && (!activeHeatSim || liveSimRef.current.id === activeHeatSim.id)
+          ? liveSimRef.current
+          : activeHeatSim;
       if (!curLive) return;
       if (
         ids.length === 0 &&
@@ -932,7 +939,7 @@ export function useHeatSimulation(
         return;
       }
       updateActiveHeatSim((prev: HeatSimConfig) => {
-        const cur = liveSimRef.current || prev;
+        const cur = liveSimRef.current && liveSimRef.current.id === prev.id ? liveSimRef.current : prev;
         const next = {
           ...cur,
           selectedObjectId: ids[0] || null,
@@ -994,49 +1001,23 @@ export function useHeatSimulation(
     return structuredClone(selected);
   }, [getSelectedObjects]);
 
-  // Paste: duplicates provided objects into the heat simulation, offsetting or centering at targetPos
+  // Paste: duplicates provided objects into the active page's heat simulation (auto-creating one on fresh pages!)
   const handlePasteObjects = useCallback(
     (objectsToPaste: HeatObject[], targetPos?: { x: number; y: number }): string[] => {
       if (!objectsToPaste || objectsToPaste.length === 0) return [];
 
-      let createdIds: string[] = [];
+      // Pre-generate IDs synchronously (React 19 defers state updaters, so return value must not depend on updater timing)
+      const idMap = new Map<string, string>();
+      const now = Date.now();
+      objectsToPaste.forEach((o, idx) => {
+        const rand = Math.random().toString(36).slice(2, 6);
+        idMap.set(o.id, `${o.type}-${now + idx}-${rand}`);
+      });
+      const createdIds = objectsToPaste.map((o) => idMap.get(o.id) || `${o.type}-${now}`);
 
-      updateActiveHeatSim((prev: HeatSimConfig) => {
-        const cur = liveSimRef.current || prev;
-
-        // Compute offset
-        let dx = 28;
-        let dy = 28;
-
-        if (targetPos) {
-          let minX = Infinity;
-          let minY = Infinity;
-          let maxX = -Infinity;
-          let maxY = -Infinity;
-          for (const o of objectsToPaste) {
-            if (o.x < minX) minX = o.x;
-            if (o.y < minY) minY = o.y;
-            if (o.x + o.width > maxX) maxX = o.x + o.width;
-            if (o.y + o.height > maxY) maxY = o.y + o.height;
-          }
-          if (Number.isFinite(minX) && Number.isFinite(minY)) {
-            const cx = (minX + maxX) / 2;
-            const cy = (minY + maxY) / 2;
-            dx = targetPos.x - cx;
-            dy = targetPos.y - cy;
-          }
-        }
-
-        // Mapping oldId -> newId for maintaining container links (e.g. water bath nested vessel)
-        const idMap = new Map<string, string>();
-        const now = Date.now();
-        objectsToPaste.forEach((o, idx) => {
-          const rand = Math.random().toString(36).slice(2, 6);
-          idMap.set(o.id, `${o.type}-${now + idx}-${rand}`);
-        });
-
-        const newObjects: HeatObject[] = objectsToPaste.map((orig) => {
-          const newId = idMap.get(orig.id) || `${orig.type}-${Date.now()}`;
+      const buildClonedObjects = (dx: number, dy: number): HeatObject[] =>
+        objectsToPaste.map((orig) => {
+          const newId = idMap.get(orig.id) || `${orig.type}-${now}`;
           const cloned: HeatObject = {
             ...structuredClone(orig),
             id: newId,
@@ -1044,7 +1025,6 @@ export function useHeatSimulation(
             y: Math.round(orig.y + dy),
           };
 
-          // Container state
           if (cloned.containerState) {
             cloned.containerState = {
               ...cloned.containerState,
@@ -1061,7 +1041,6 @@ export function useHeatSimulation(
             };
           }
 
-          // Burner state: starts turned off
           if (cloned.burnerState) {
             cloned.burnerState = {
               ...cloned.burnerState,
@@ -1069,7 +1048,6 @@ export function useHeatSimulation(
             };
           }
 
-          // Tripod state: gauze temp resets to 20°C
           if (cloned.tripodState) {
             cloned.tripodState = {
               ...cloned.tripodState,
@@ -1077,7 +1055,6 @@ export function useHeatSimulation(
             };
           }
 
-          // Thermometer state: emergent, ambient
           if (cloned.thermometerState) {
             cloned.thermometerState = {
               ...cloned.thermometerState,
@@ -1093,22 +1070,77 @@ export function useHeatSimulation(
           return cloned;
         });
 
-        createdIds = newObjects.map((o) => o.id);
+      updatePage((page: NotePage) => {
+        const curSims = page.heatSims || [];
+        const activeId = page.activeHeatSimId || curSims[0]?.id;
+        const existingSim = curSims.find((s: HeatSimConfig) => s.id === activeId);
 
-        const next: HeatSimConfig = {
-          ...cur,
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        for (const o of objectsToPaste) {
+          if (o.x < minX) minX = o.x;
+          if (o.y < minY) minY = o.y;
+          if (o.x + o.width > maxX) maxX = o.x + o.width;
+          if (o.y + o.height > maxY) maxY = o.y + o.height;
+        }
+
+        let dx = existingSim ? 28 : 0;
+        let dy = existingSim ? 28 : 0;
+        if (targetPos && Number.isFinite(minX) && Number.isFinite(minY)) {
+          dx = targetPos.x - (minX + maxX) / 2;
+          dy = targetPos.y - (minY + maxY) / 2;
+        }
+
+        const newObjects = buildClonedObjects(dx, dy);
+
+        if (!existingSim) {
+          const freshSim = createDefaultHeatSim(
+            Number.isFinite(minX) ? minX : 280,
+            Number.isFinite(minY) ? minY : 360
+          );
+          const targetSim: HeatSimConfig = {
+            ...freshSim,
+            objects: newObjects,
+            selectedObjectId: createdIds[0] || null,
+            selectedObjectIds: createdIds,
+            graph: {
+              ...freshSim.graph,
+              visible: false,
+            },
+          };
+          liveSimRef.current = cloneHeatSimFast(targetSim);
+          persistHeatSimLive(targetSim);
+          return {
+            ...page,
+            heatSims: [targetSim],
+            activeHeatSimId: targetSim.id,
+          };
+        }
+
+        const baseSim =
+          liveSimRef.current && liveSimRef.current.id === existingSim.id
+            ? liveSimRef.current
+            : existingSim;
+        const nextSim: HeatSimConfig = {
+          ...baseSim,
           selectedObjectId: createdIds[0] || null,
           selectedObjectIds: createdIds,
-          objects: [...cur.objects, ...newObjects],
+          objects: [...baseSim.objects, ...newObjects],
         };
-
-        liveSimRef.current = next;
-        return next;
-      });
+        liveSimRef.current = cloneHeatSimFast(nextSim);
+        persistHeatSimLive(nextSim);
+        return {
+          ...page,
+          heatSims: curSims.map((s: HeatSimConfig) => (s.id === existingSim.id ? nextSim : s)),
+          activeHeatSimId: existingSim.id,
+        };
+      }, true);
 
       return createdIds;
     },
-    [updateActiveHeatSim]
+    [updatePage]
   );
 
   // Instant Duplicate of selected heat objects (+28px, +28px)
@@ -1210,7 +1242,10 @@ export function useHeatSimulation(
   // Pointer interactions on canvas (handles, resizing, selection, actions, dragging)
   const handlePointerDown = useCallback(
     (_e: React.PointerEvent | PointerEvent, lx: number, ly: number, currentTool?: string): boolean => {
-      const sim = liveSimRef.current || activeHeatSim;
+      const sim =
+        liveSimRef.current && (!activeHeatSim || liveSimRef.current.id === activeHeatSim.id)
+          ? liveSimRef.current
+          : activeHeatSim;
       if (!sim) return false;
       // Never intercept Eraser or Laser strokes — let Eraser erase strokes freely over/near Heat apparatus!
       if (currentTool === 'eraser' || currentTool === 'laser') return false;
@@ -1673,6 +1708,13 @@ export function useHeatSimulation(
       // Group manipulation (Move, Proportional Scale, Aspect Ratio Stretch)
       if (liveSimRef.current && drag.isGroup && drag.origObjects) {
         if (drag.mode === 'move') {
+          if (!drag.hasMovedPastDeadzone) {
+            if (Math.hypot(dx, dy) < 5) {
+              return true;
+            }
+            drag.hasMovedPastDeadzone = true;
+            dragMotionHistoryRef.current = { time: performance.now(), x: lx };
+          }
           const now = performance.now();
           const prev = dragMotionHistoryRef.current;
           let calculatedVx = 0;
@@ -1819,6 +1861,13 @@ export function useHeatSimulation(
             }
           } else {
             // mode === 'move'
+            if (!drag.hasMovedPastDeadzone) {
+              if (Math.hypot(dx, dy) < 5) {
+                return true;
+              }
+              drag.hasMovedPastDeadzone = true;
+              dragMotionHistoryRef.current = { time: performance.now(), x: lx };
+            }
             let nextX = (drag.origObjX ?? 0) + dx;
             let nextY = (drag.origObjY ?? 0) + dy;
 
@@ -2076,7 +2125,10 @@ export function useHeatSimulation(
   // State is flushed to `activePage` only on Pause, Reset, PointerUp, Tab/Page switch, or Unload.
   const stepPhysicsFrame = useCallback(
     (dt: number) => {
-      const cur = liveSimRef.current || activeHeatSim;
+      const cur =
+        liveSimRef.current && (!activeHeatSim || liveSimRef.current.id === activeHeatSim.id)
+          ? liveSimRef.current
+          : activeHeatSim;
       if (!cur) return;
       let next = cur;
       if (cur.isRunning && dt > 0.08) {

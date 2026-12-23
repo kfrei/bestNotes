@@ -1,4 +1,7 @@
 import type React from "react";
+import {
+  loadPersistedInternalClipboardSnapshot,
+} from "../clipboard/clipboardAndSelectionOps";
 import { FillStyleType, ImageObject, StrokeObject, TextObject } from "../../types/note";
 import { encodeCanvasOptimizedDataUrl, isFreehandLoopClosed } from "../../utils/geometryAndAlgorithms";
 import type { NotePage, Notebook } from "../../types/note";
@@ -1248,7 +1251,14 @@ export function createPasteFromInternalClipboard(fnCtx: createPasteFromInternalC
   } = fnCtx;
 
   const pasteFromInternalClipboard = (overrideLayerId?: string): boolean => {
-    if (!internalClipboardRef.current) return false;
+    if (!internalClipboardRef.current) {
+      const restored = loadPersistedInternalClipboardSnapshot();
+      if (restored) {
+        internalClipboardRef.current = restored;
+      } else {
+        return false;
+      }
+    }
 
     // 0. Heat & Thermodynamics simulation apparatus clipboard
     if (

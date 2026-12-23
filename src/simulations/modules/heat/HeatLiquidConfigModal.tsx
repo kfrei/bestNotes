@@ -46,6 +46,7 @@ export const HeatLiquidConfigModal: React.FC<HeatLiquidConfigModalProps> = ({
     return { x: defaultX, y: defaultY };
   });
 
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{
     startClientX: number;
     startClientY: number;
@@ -147,11 +148,17 @@ export const HeatLiquidConfigModal: React.FC<HeatLiquidConfigModalProps> = ({
 
   return (
     <div
+      ref={modalRef}
       data-ui-panel="true"
-      style={{ left: pos.x, top: pos.y }}
+      style={{
+        left: 0,
+        top: 0,
+        transform: `translate3d(${pos.x}px, ${pos.y}px, 0)`,
+        willChange: 'transform',
+      }}
       onPointerDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
-      className="fixed z-40 w-[380px] sm:w-[440px] max-h-[88vh] overflow-y-auto rounded-3xl ipados-liquid-glass bg-[#fdfbf7]/42 backdrop-blur-2xl backdrop-saturate-200 border border-white/85 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.18),0_4px_16px_-2px_rgba(0,0,0,0.06),inset_0_1px_1px_rgba(255,255,255,0.95)] ring-1 ring-black/5 p-3.5 sm:p-4 text-[#2c3e50] space-y-3 select-none animate-in fade-in zoom-in-95 duration-150"
+      className="fixed z-40 w-[380px] sm:w-[440px] max-h-[88vh] overflow-y-auto rounded-3xl ipados-liquid-glass bg-[#fdfbf7]/82 backdrop-blur-xl backdrop-saturate-180 border border-white/85 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.18),0_4px_16px_-2px_rgba(0,0,0,0.06),inset_0_1px_1px_rgba(255,255,255,0.95)] ring-1 ring-black/5 p-3.5 sm:p-4 text-[#2c3e50] space-y-3 select-none"
     >
       {/* Draggable Liquid Header */}
       <div
@@ -182,14 +189,16 @@ export const HeatLiquidConfigModal: React.FC<HeatLiquidConfigModalProps> = ({
             40,
             Math.min(window.innerHeight - 150, drag.origY + (e.clientY - drag.startClientY))
           );
-          const nextPos = { x: nextX, y: nextY };
-          drag.lastPos = nextPos;
-          setPos(nextPos);
+          drag.lastPos = { x: nextX, y: nextY };
+          if (modalRef.current) {
+            modalRef.current.style.transform = `translate3d(${nextX}px, ${nextY}px, 0)`;
+          }
         }}
         onPointerUp={() => {
           const last = dragRef.current?.lastPos;
           dragRef.current = null;
           if (last) {
+            setPos(last);
             try {
               localStorage.setItem('bestnotes_heat_config_pos', JSON.stringify(last));
             } catch {
@@ -198,7 +207,9 @@ export const HeatLiquidConfigModal: React.FC<HeatLiquidConfigModalProps> = ({
           }
         }}
         onPointerCancel={() => {
+          const last = dragRef.current?.lastPos;
           dragRef.current = null;
+          if (last) setPos(last);
         }}
         style={{ touchAction: 'none' }}
         className="flex items-center justify-between pb-2 border-b border-[#e2dbce]/70 cursor-grab active:cursor-grabbing select-none"
@@ -227,7 +238,7 @@ export const HeatLiquidConfigModal: React.FC<HeatLiquidConfigModalProps> = ({
         <button
           type="button"
           onClick={onClose}
-          className="p-1 rounded-full hover:bg-white/80 text-[#64748b] hover:text-[#234978] transition cursor-pointer"
+          className="p-1 rounded-lg hover:bg-white/80 text-[#64748b] hover:text-[#234978] transition cursor-pointer"
           title="Κλείσιμο παραθύρου"
         >
           <X className="w-4 h-4" />
@@ -330,7 +341,7 @@ export const HeatLiquidConfigModal: React.FC<HeatLiquidConfigModalProps> = ({
       </div>
 
       {/* 2. Container Capacity */}
-      <div className="p-2.5 rounded-2xl bg-white/55 backdrop-blur-md border border-white/80 shadow-2xs space-y-1.5">
+      <div className="p-2.5 rounded-2xl bg-white/70 border border-white/80 shadow-2xs space-y-1.5">
         <label className="text-[11px] font-bold text-[#475569] flex items-center justify-between">
           <span className="flex items-center gap-1">
             <Box className="w-3 h-3 text-[#234978]" />
@@ -359,7 +370,7 @@ export const HeatLiquidConfigModal: React.FC<HeatLiquidConfigModalProps> = ({
       </div>
 
       {/* 3. Liquid Volume Slider with dynamic liquid theme */}
-      <div className="space-y-1.5 p-2.5 rounded-2xl bg-white/55 backdrop-blur-md border border-white/80 shadow-2xs">
+      <div className="space-y-1.5 p-2.5 rounded-2xl bg-white/70 border border-white/80 shadow-2xs">
         <div className="flex items-center justify-between text-[11px] font-bold text-[#475569]">
           <span className="flex items-center gap-1">
             <Droplets className="w-3 h-3 text-[#234978]" />
@@ -413,7 +424,7 @@ export const HeatLiquidConfigModal: React.FC<HeatLiquidConfigModalProps> = ({
       </div>
 
       {/* 4. Initial Temperature Slider */}
-      <div className="space-y-1.5 p-2.5 rounded-2xl bg-white/55 backdrop-blur-md border border-white/80 shadow-2xs">
+      <div className="space-y-1.5 p-2.5 rounded-2xl bg-white/70 border border-white/80 shadow-2xs">
         <div className="flex items-center justify-between text-[11px] font-bold text-[#475569]">
           <span className="flex items-center gap-1">
             <Thermometer className="w-3 h-3 text-[#234978]" />

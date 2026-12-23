@@ -1136,7 +1136,7 @@ export function createIsClientPointOnSelectableOrLasso(fnCtx: createIsClientPoin
       if (springOverlayHitRef.current) {
         const spHit = springOverlayHitRef.current;
         const isSpringPanelOrLivePdf = Boolean((showSimulationPanel && simActiveCategory === 'springs') || isLivePdfMode);
-        // Always allow 1-finger drag/resize on visible Spring Diagrams (even if Sim panel is closed!)
+        // Always allow 1-finger drag/resize on visible Spring Diagrams, +A/-A amplitude handles & position pointer scale (even if Sim panel is closed!)
         for (const rh of spHit.graphResizeHandles) {
           if (Math.hypot(ptX - rh.x, ptY - rh.y) <= 24) {
             return true;
@@ -1151,6 +1151,35 @@ export function createIsClientPointOnSelectableOrLasso(fnCtx: createIsClientPoin
           ) {
             return true;
           }
+        }
+        for (const hPt of spHit.ampHandles) {
+          if (Math.hypot(ptX - hPt.x, ptY - hPt.y) <= 26) {
+            return true;
+          }
+        }
+        if (
+          spHit.posPointerPt &&
+          Math.hypot(ptX - spHit.posPointerPt.x, ptY - spHit.posPointerPt.y) <= 26
+        ) {
+          return true;
+        }
+        if (
+          spHit.posScaleBox &&
+          ptX >= spHit.posScaleBox.minX - 6 &&
+          ptX <= spHit.posScaleBox.maxX + 6 &&
+          ptY >= spHit.posScaleBox.minY - 6 &&
+          ptY <= spHit.posScaleBox.maxY + 6
+        ) {
+          return true;
+        }
+        if (
+          (isSpringSimulating || Boolean(spHit.posPointerPt)) &&
+          ptX >= spHit.massBox.minX - 10 &&
+          ptX <= spHit.massBox.maxX + 10 &&
+          ptY >= spHit.massBox.minY - 10 &&
+          ptY <= spHit.massBox.maxY + 10
+        ) {
+          return true;
         }
         if (isSpringPanelOrLivePdf) {
         // Mobile-friendly 1-finger tap on Hooke's Law Table rows/dots & "✓ Γραμμή" checkbox

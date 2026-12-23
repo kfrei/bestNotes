@@ -1052,6 +1052,7 @@ export function createPointerMoveSimulations(ctx: createCanvasPointerMoveHandler
               },
         false
       );
+      wakeSimCanvas?.();
       return true;
     }
 
@@ -1283,6 +1284,7 @@ export function createPointerMoveSimulations(ctx: createCanvasPointerMoveHandler
         ...dragM,
         currentDisplacementPx: disp,
       };
+      wakeSimCanvas?.();
       updateActiveSpringSimConfig((sim: any) => {
         if (sim.id !== dragM.simId) return sim;
         const a = Math.max(16, sim.amplitudePx || 55);

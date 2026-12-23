@@ -497,6 +497,7 @@ export interface SavedGravityPreset {
   springK?: number;
   springKOverrides?: Record<string, number>;
   springInitCompressionM?: number;
+  initialSpeedMs?: number;
   pusherForcesN?: Record<string, number>;
   visibleGraphKeys?: Array<'xt' | 'yt' | 'ut' | 'uxt' | 'uyt' | 'ku'>;
   savedAt?: string;

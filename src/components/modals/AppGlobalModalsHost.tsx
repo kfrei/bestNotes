@@ -333,10 +333,31 @@ export const AppGlobalModalsHost: React.FC<AppGlobalModalsHostProps> = ({ ctx })
             onClose={() => heatSim.setEditingContainer(null)}
             onSave={(updated) => {
               heatSim.setEditingContainer(updated);
-              heatSim.updateActiveHeatSim((prev: any) => ({
-                ...prev,
-                objects: prev.objects.map((o: any) => (o.id === updated.id ? updated : o)),
-              }));
+              heatSim.updateActiveHeatSim((prev: any) => {
+                const newTemp = updated.containerState?.temperature;
+                const syncDipped = !prev.isRunning && typeof newTemp === 'number';
+                return {
+                  ...prev,
+                  objects: prev.objects.map((o: any) => {
+                    if (o.id === updated.id) return updated;
+                    if (
+                      syncDipped &&
+                      o.type === 'thermometer' &&
+                      o.thermometerState &&
+                      o.thermometerState.dippedVesselId === updated.id
+                    ) {
+                      return {
+                        ...o,
+                        thermometerState: {
+                          ...o.thermometerState,
+                          temperature: newTemp,
+                        },
+                      };
+                    }
+                    return o;
+                  }),
+                };
+              });
               renderStaticSceneRef.current?.();
             }}
           />

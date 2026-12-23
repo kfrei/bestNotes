@@ -3642,7 +3642,12 @@ export default function App() {
       const updatedNb: Notebook = { ...existingNb, title: trimmed, updatedAt: nowIso };
       userEditedInSessionRef.current.add(nbId);
       saveUserEditedSessionIds(userEditedInSessionRef.current);
-      setNotebooks((prev) => prev.map((nb) => (nb.id === nbId ? updatedNb : nb)));
+      const nextNotebooks = notebooksRef.current.map((nb) => (nb.id === nbId ? updatedNb : nb));
+      notebooksRef.current = nextNotebooks;
+      if (activeNotebookLiveRef.current?.id === nbId) {
+        activeNotebookLiveRef.current = updatedNb;
+      }
+      setNotebooks(nextNotebooks);
       if (currentUser) {
         pushNotebookToCloudTracked(currentUser.uid, updatedNb);
       }
@@ -4345,6 +4350,15 @@ export default function App() {
       const nextRxIds = selectedReactionSimIdsRef.current.filter((id) => validAtomSimIds.has(id));
       selectedReactionSimIdsRef.current = nextRxIds;
       setSelectedReactionSimIds(nextRxIds);
+    }
+
+    if (gravityHiddenStrokeIdsRef.current.size > 0 || gravityBodiesRef.current.length > 0) {
+      gravityHiddenStrokeIdsRef.current.clear();
+      gravityBodiesRef.current = [];
+      gravitySegmentsRef.current = [];
+      gravityOffsetsRef.current.clear();
+      setGravityBoundCount(0);
+      setIsGravityRunning(false);
     }
 
     const hasAnyRestoredSim =
@@ -5060,10 +5074,17 @@ export default function App() {
   }, [showSimulationPanel, simActiveCategory]);
 
   const buildGravityFromIds = useCallback(
-    (strokeIds: string[], overridesArg?: Record<string, boolean>, imageIdsArg?: string[]) => {
+    (
+      strokeIds: string[],
+      overridesArg?: Record<string, boolean>,
+      imageIdsArg?: string[],
+      explicitInitialSpeedMs?: number
+    ) => {
       const gravityEng = getCachedGravityEngine();
       if (!gravityEng) {
-        void loadGravityEngine().then(() => buildGravityFromIds(strokeIds, overridesArg, imageIdsArg));
+        void loadGravityEngine().then(() =>
+          buildGravityFromIds(strokeIds, overridesArg, imageIdsArg, explicitInitialSpeedMs)
+        );
         return false;
       }
       const ov = overridesArg ?? gravityPinnedOverrides;
@@ -5081,6 +5102,40 @@ export default function App() {
         ov,
         targetImages
       );
+      const savedInitSpeedMs =
+        typeof explicitInitialSpeedMs === 'number' && Number.isFinite(explicitInitialSpeedMs)
+          ? explicitInitialSpeedMs
+          : gravityConfigRef.current.initialSpeedMs;
+      if (typeof savedInitSpeedMs === 'number' && Number.isFinite(savedInitSpeedMs) && savedInitSpeedMs >= 0) {
+        const dynList = bodies.filter((b) => !b.pinned);
+        const vPx = savedInitSpeedMs * 60; // GRAVITY_PX_PER_M = 60
+        for (const b of dynList) {
+          const curMag = Math.hypot(b.initVx, b.initVy);
+          if (!b.v0ArrowStrokeId && curMag <= 1e-3 && dynList.length > 1) continue;
+          if (!b.v0ArrowStrokeId && curMag <= 1e-3 && savedInitSpeedMs === 0) continue;
+          let ux = 1;
+          let uy = 0;
+          if (curMag > 1e-3) {
+            ux = b.initVx / curMag;
+            uy = b.initVy / curMag;
+          } else if (b.v0ArrowStrokeId) {
+            const arr = curPage.strokes.find((st) => st.id === b.v0ArrowStrokeId);
+            if (arr && arr.points.length >= 2) {
+              const tail = arr.arrowStart && !arr.arrowEnd ? arr.points[arr.points.length - 1] : arr.points[0];
+              const tip = arr.arrowStart && !arr.arrowEnd ? arr.points[0] : arr.points[arr.points.length - 1];
+              const alen = Math.hypot(tip.x - tail.x, tip.y - tail.y);
+              if (alen > 1) {
+                ux = (tip.x - tail.x) / alen;
+                uy = (tip.y - tail.y) / alen;
+              }
+            }
+          }
+          b.initVx = ux * vPx;
+          b.initVy = uy * vPx;
+          b.vx = b.initVx;
+          b.vy = b.initVy;
+        }
+      }
       gravityBoundStrokeIdsRef.current = targetStrokes.map((s) => s.id);
       gravityBoundImageIdsRef.current = targetImages.map((im) => im.id);
       setGravityBoundCount(targetStrokes.length + targetImages.length);
@@ -5137,6 +5192,10 @@ export default function App() {
       showToast('ℹ️ Επίλεξε πρώτα με το Λάσο το σώμα (σχήμα ή εικόνα) και το δάπεδο/καμπύλη που θέλεις!');
       return false;
     }
+    if (gravityConfigRef.current.initialSpeedMs !== undefined) {
+      gravityConfigRef.current = { ...gravityConfigRef.current, initialSpeedMs: undefined };
+      setGravityConfig((c) => ({ ...c, initialSpeedMs: undefined }));
+    }
     const ok = buildGravityFromIds(selectedStrokeIds, undefined, effImgIds);
     // Align initial signed force F direction for every detected Stickman from torso lean (user can freely slide -40..+40 N each!)
     const detectedPushers = gravityBodiesRef.current.flatMap((b) =>
@@ -5178,11 +5237,23 @@ export default function App() {
       showToast('ℹ️ Φόρτωσε πρώτα μια σκηνή Μηχανικής με το Λάσο.');
       return;
     }
+    const liveV0Body = gravityBodiesRef.current.find(
+      (b) => !b.pinned && (Boolean(b.v0ArrowStrokeId) || Math.hypot(b.initVx, b.initVy) > 12)
+    );
+    const liveInitialSpeedMs = liveV0Body
+      ? Number((Math.hypot(liveV0Body.initVx, liveV0Body.initVy) / 60).toFixed(2))
+      : gravityConfigRef.current.initialSpeedMs;
     const basePreset = buildSavedGravityPresetFromState(
       strokeIds,
       imageIds,
       gravityPinnedOverrides,
-      gravityConfigRef.current
+      {
+        ...gravityConfigRef.current,
+        initialSpeedMs:
+          typeof liveInitialSpeedMs === 'number' && Number.isFinite(liveInitialSpeedMs)
+            ? liveInitialSpeedMs
+            : gravityConfigRef.current.initialSpeedMs,
+      }
     );
     suppressNextUndoRecordRef.current = false;
     let savedLabel = 'Μηχανική 01';
@@ -5256,7 +5327,8 @@ export default function App() {
         const ok = buildGravityFromIds(
           preset.strokeIds,
           preset.pinnedOverrides || {},
-          preset.imageIds || []
+          preset.imageIds || [],
+          preset.initialSpeedMs
         );
         if (ok && autoPlay) {
           setIsGravityRunning(true);
@@ -5302,7 +5374,7 @@ export default function App() {
 
   const setGravityInitialSpeed = useCallback(
     (...args: Parameters<ReturnType<typeof createSetGravityInitialSpeed>>) =>
-      createSetGravityInitialSpeed({ activeNotebookLiveRef, activePageIndexLiveRef, gravityBodiesRef, gravityConfigRef, gravitySegmentsRef, gravityV0FlashArrowIdsRef, gravityV0FlashIntensityRef, gravityV0FlashRafRef, renderStaticSceneRef, setGravityEnergyStats, staticPageRenderCacheRef })(...args),
+      createSetGravityInitialSpeed({ activeNotebookLiveRef, activePageIndexLiveRef, gravityBodiesRef, gravityConfigRef, gravitySegmentsRef, gravityV0FlashArrowIdsRef, gravityV0FlashIntensityRef, gravityV0FlashRafRef, renderStaticSceneRef, setGravityBodiesUi, setGravityConfig, setGravityEnergyStats, staticPageRenderCacheRef })(...args),
     []
   );
 
