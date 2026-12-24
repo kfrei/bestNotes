@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Αγωγιμότητα Μετάλλων</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    height: 100%; width: 100%; margin: 0; padding: 0;
+    background: #f5f3ee;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+    color: #1b2a4a;
+    overflow: hidden;
+  }
+  body {
+    display: flex; justify-content: center; align-items: center;
+    user-select: none; -webkit-user-select: none;
+    touch-action: none;
+  }
+  #app-container {
+    position: relative; width: 100%; height: 100%;
+    background: transparent; border: none;
+    display: flex; flex-direction: column; padding: 8px 12px 10px; gap: 8px;
+  }
+  .tabs-row {
+    display: flex; justify-content: space-between; align-items: stretch; gap: 6px; width: 100%;
+    background: rgba(253, 251, 247, 0.90);
+    
+    
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 8px 24px -10px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    border-radius: 12px;
+    padding: 5px;
+    flex-shrink: 0;
+  }
+  .metal-tab {
+    flex: 1; padding: 5px 6px; border: 1px solid #dcd4c4; border-radius: 8px;
+    cursor: pointer; background: rgba(253, 251, 247, 0.82);
+    transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center;
+  }
+  .metal-tab:hover:not([class*="active-"]) {
+    background: rgba(255, 255, 255, 0.96);
+    border-color: #c8beac;
+  }
+  .metal-tab .sym { font-size: 14px; font-weight: 800; color: #1b2a4a; line-height: 1.15; }
+  .metal-tab .name { font-size: 10.5px; font-weight: 600; color: #64748b; margin-top: 1px; }
+  
+  .metal-tab.active-Ag { background: #64748b; border-color: #64748b; box-shadow: 0 4px 12px -4px rgba(100, 116, 139, 0.45); }
+  .metal-tab.active-Cu { background: #b45309; border-color: #b45309; box-shadow: 0 4px 12px -4px rgba(180, 83, 9, 0.45); }
+  .metal-tab.active-Au { background: #ca8a04; border-color: #ca8a04; box-shadow: 0 4px 12px -4px rgba(202, 138, 4, 0.45); }
+  .metal-tab.active-Al { background: #475569; border-color: #475569; box-shadow: 0 4px 12px -4px rgba(71, 85, 105, 0.45); }
+  .metal-tab[class*="active-"] .sym { color: #ffffff; }
+  .metal-tab[class*="active-"] .name { color: rgba(255, 255, 255, 0.9); }
+
+  .canvas-container {
+    flex: 1; position: relative; margin: 0;
+    background: #f7f4ee;
+    border-radius: 12px;
+    border: 1px solid rgba(27, 42, 74, 0.12);
+    overflow: hidden;
+  }
+  canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+
+  .stats-bar {
+    display: flex; justify-content: space-around; align-items: center;
+    padding: 8px 10px;
+    background: rgba(253, 251, 247, 0.90);
+    
+    
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 8px 24px -10px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    border-radius: 12px;
+    flex-shrink: 0;
+  }
+  .stat { text-align: center; }
+  .stat-label { font-size: 11px; font-weight: 700; color: #475569; margin-bottom: 2px; }
+  .stat-val-container { display: flex; align-items: baseline; justify-content: center; }
+  .stat-val { font-size: 15px; font-weight: 800; }
+  .stat-unit { font-size: 10px; margin-left: 3px; opacity: 0.75; }
+
+  .trail-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 6px 12px;
+    background: rgba(253, 251, 247, 0.90);
+    
+    
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 8px 24px -10px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    border-radius: 12px;
+    flex-shrink: 0;
+  }
+  .trail-label { font-size: 12.5px; font-weight: 700; color: #475569; }
+  
+  .switch { position: relative; display: inline-block; width: 38px; height: 21px; margin-left: 8px; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+    background-color: #cbd5e1; transition: .25s; border-radius: 21px;
+  }
+  .slider:before {
+    position: absolute; content: ""; height: 15px; width: 15px; left: 3px; bottom: 3px;
+    background-color: white; transition: .25s; border-radius: 50%;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+  }
+  input:checked + .slider { background-color: #1b2a4a; }
+  input:checked + .slider:before { transform: translateX(17px); }
+
+  .reset-btn {
+    padding: 6px 12px; background: rgba(253, 251, 247, 0.82); color: #334155;
+    border: 1px solid #dcd4c4; border-radius: 8px;
+    font-size: 12.5px; font-weight: 600; cursor: pointer;
+    display: flex; align-items: center; gap: 5px;
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  }
+  .reset-btn:hover {
+    background: #1b2a4a; color: #ffffff; border-color: #1b2a4a;
+  }
+
+  /* Compact responsive framing without excess vertical dead space */
+  html, body { height: auto !important; min-height: 100%; width: 100%; overflow-x: hidden; overflow-y: auto; }
+  .canvas-container, #cv-container, #canvas-container {
+    flex: none !important;
+    display: block !important;
+    width: calc(100% - 24px) !important;
+    aspect-ratio: 740 / 420;
+    height: auto !important;
+    min-height: 280px;
+    max-height: calc(100vh - 190px);
+    margin: 6px 12px 10px !important;
+  }
+  .canvas-container canvas, #cv-container canvas, #cv {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+  }
+  .header, #headerText {
+    padding-top: 12px !important;
+    padding-bottom: 8px !important;
+  }
+</style>
+</head>
+<body>
+<div id="app-container">
+  <div class="tabs-row">
+    <div id="tab-Ag" class="metal-tab active-Ag" onclick="selectMetal('Ag')">
+      <span class="sym">Ag</span><span class="name">Άργυρος</span>
+    </div>
+    <div id="tab-Cu" class="metal-tab" onclick="selectMetal('Cu')">
+      <span class="sym">Cu</span><span class="name">Χαλκός</span>
+    </div>
+    <div id="tab-Au" class="metal-tab" onclick="selectMetal('Au')">
+      <span class="sym">Au</span><span class="name">Χρυσός</span>
+    </div>
+    <div id="tab-Al" class="metal-tab" onclick="selectMetal('Al')">
+      <span class="sym">Al</span><span class="name">Αλουμίνιο</span>
+    </div>
+  </div>
+
+  <div class="canvas-container" id="cv-container">
+    <canvas id="cv"></canvas>
+  </div>
+  
+  <div class="stats-bar">
+    <div class="stat" style="color: #2E7D32;">
+      <div class="stat-label">Αγωγιμ.</div>
+      <div class="stat-val-container">
+        <span class="stat-val" id="val-cond">0</span><span class="stat-unit">MS/m</span>
+      </div>
+    </div>
+    <div class="stat" style="color: #D32F2F;">
+      <div class="stat-label">Αντίστ.</div>
+      <div class="stat-val-container">
+        <span class="stat-val" id="val-res">0</span><span class="stat-unit">μΩ·cm</span>
+      </div>
+    </div>
+    <div class="stat" style="color: #E65100;">
+      <div class="stat-label">Χρόνος</div>
+      <div class="stat-val-container">
+        <span class="stat-val" id="val-time">0.0</span><span class="stat-unit">s</span>
+      </div>
+    </div>
+    <div class="stat" style="color: #1565C0;">
+      <div class="stat-label">Κρούσεις</div>
+      <div class="stat-val-container">
+        <span class="stat-val" id="val-col">0</span><span class="stat-unit"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="trail-bar">
+    <div style="display: flex; align-items: center;">
+      <span class="trail-label">Τροχιά</span>
+      <label class="switch">
+        <input type="checkbox" id="trail-toggle" checked>
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div style="display: flex; align-items: center; gap: 6px;">
+      <button class="reset-btn" id="pause-btn" onclick="togglePause()">
+        <svg id="pause-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+        <svg id="play-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="display:none;"><polygon points="5,3 19,12 5,21"></polygon></svg>
+        <span id="pause-label">Παύση</span>
+      </button>
+      <button class="reset-btn" onclick="resetElectron()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
+        Επαναφορά
+      </button>
+    </div>
+  </div>
+</div>
+
+
+<script>
+(function() {
+  window.__ebSimPaused = false;
+  window.addEventListener('message', function(e) {
+    if (e.data && e.data.type === 'explainboards-sim-visibility') {
+      window.__ebSimPaused = !e.data.visible;
+    }
+  });
+  var origRAF = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = function(cb) {
+    return origRAF(function(ts) {
+      if (document.hidden || window.__ebSimPaused) {
+        setTimeout(function() { window.requestAnimationFrame(cb); }, 180);
+        return;
+      }
+      cb(ts);
+    });
+  };
+})();
+</script>
+
+<script>
+  const metals = {
+    'Ag': {
+      name: 'Άργυρος', cloudColor: '192, 192, 192', coreColor: '#808080',
+      ionVisualRadius: 22, collisionRadius: 27, spacingX: 85, spacingY: 48,
+      vibrationAmp: 1.2, resistivity: 1.59, conductivity: 63.0, driftSpeed: 2.6
+    },
+    'Cu': {
+      name: 'Χαλκός', cloudColor: '224, 136, 80', coreColor: '#BF5B20',
+      ionVisualRadius: 20, collisionRadius: 25, spacingX: 75, spacingY: 45,
+      vibrationAmp: 2.0, resistivity: 1.68, conductivity: 59.6, driftSpeed: 2.2
+    },
+    'Au': {
+      name: 'Χρυσός', cloudColor: '255, 213, 79', coreColor: '#D4A017',
+      ionVisualRadius: 22, collisionRadius: 28, spacingX: 82, spacingY: 46,
+      vibrationAmp: 3.2, resistivity: 2.44, conductivity: 41.0, driftSpeed: 1.5
+    },
+    'Al': {
+      name: 'Αλουμίνιο', cloudColor: '144, 164, 174', coreColor: '#607D8B',
+      ionVisualRadius: 21, collisionRadius: 28, spacingX: 78, spacingY: 44,
+      vibrationAmp: 3.8, resistivity: 2.65, conductivity: 37.7, driftSpeed: 1.1
+    }
+  };
+
+  const canvas = document.getElementById('cv');
+  const ctx = canvas.getContext('2d');
+  const container = document.getElementById('cv-container');
+
+  const logicalW = 640;
+  const logicalH = 290;
+  let scale = 1;
+
+  let currentMetal = 'Cu'; // default
+  let cfg = metals[currentMetal];
+
+  let ionBases = [];
+  let ionPositions = [];
+  let ionPhaseX = [];
+  let ionPhaseY = [];
+  let ionFreqX = [];
+  let ionFreqY = [];
+  let yMin = 0;
+  let yMax = 0;
+
+  let electron = { x: 0, y: 0, vx: 0, vy: 0, trail: [] };
+  let time = 0;
+  let collisionCount = 0;
+  let elapsedSec = 0;
+  let lastTime = 0;
+  let showTrail = true;
+  let reqId;
+  let paused = false;
+  
+  // Zigzag wandering state
+  let wanderTimer = 0;
+  let wanderInterval = 15 + Math.random() * 15; // frames until next direction change
+
+  function init() {
+    window.addEventListener('resize', resize);
+    document.getElementById('trail-toggle').addEventListener('change', (e) => {
+      showTrail = e.target.checked;
+      if (!showTrail) electron.trail = [];
+    });
+    selectMetal('Cu'); // Initialize UI
+    requestAnimationFrame(loop);
+  }
+
+  function resize() {
+    const rect = container.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    scale = Math.min(rect.width / logicalW, rect.height / logicalH) * dpr;
+  }
+
+  function selectMetal(sym) {
+    currentMetal = sym;
+    cfg = metals[sym];
+    
+    // Update tabs
+    Object.keys(metals).forEach(k => {
+      const el = document.getElementById('tab-' + k);
+      el.className = 'metal-tab';
+      if (k === sym) el.classList.add('active-' + k);
+    });
+
+    document.getElementById('val-cond').innerText = cfg.conductivity;
+    document.getElementById('val-res').innerText = cfg.resistivity;
+    
+    buildGrid();
+    resetElectron();
+    resize();
+  }
+
+  function buildGrid() {
+    ionBases = [];
+    const marginY = 18;
+    
+    // Calculate columns and center horizontally
+    const cols = Math.floor((logicalW - 20) / cfg.spacingX) + 1;
+    const gridWidth = (cols - 1) * cfg.spacingX;
+    const offsetX = (logicalW - gridWidth) / 2;
+    
+    const rows = Math.floor((logicalH - marginY) / cfg.spacingY) + 1;
+    const gridHeight = (rows - 1) * cfg.spacingY;
+    const offsetY = (logicalH - gridHeight) / 2;
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const xShift = (r % 2 !== 0) ? cfg.spacingX * 0.5 : 0;
+        const x = offsetX + c * cfg.spacingX + xShift;
+        const y = offsetY + r * cfg.spacingY;
+        if (x > 0 && x < logicalW && y > 0 && y < logicalH) {
+          ionBases.push({x, y});
+        }
+      }
+    }
+    
+    ionPositions = ionBases.map(b => ({x: b.x, y: b.y}));
+    ionPhaseX = ionBases.map(() => Math.random() * 2 * Math.PI);
+    ionPhaseY = ionBases.map(() => Math.random() * 2 * Math.PI);
+    ionFreqX = ionBases.map(() => 2.0 + Math.random() * 3.0);
+    ionFreqY = ionBases.map(() => 2.0 + Math.random() * 3.0);
+
+    yMin = offsetY;
+    yMax = ionBases.length === 0 ? logicalH - offsetY : Math.max(...ionBases.map(b => b.y));
+  }
+
+  function getRandomFreePos() {
+    for (let i = 0; i < 200; i++) {
+      const x = 10 + Math.random() * 15; // always far left (x = 10-25)
+      const MathMax = Math.max(10, yMax - yMin - 10);
+      const y = yMin + 5 + Math.random() * MathMax;
+      
+      let safe = true;
+      for (let ion of ionBases) {
+        const dx = ion.x - x;
+        const dy = ion.y - y;
+        if (Math.sqrt(dx*dx + dy*dy) < cfg.collisionRadius + 8) {
+          safe = false; break;
+        }
+      }
+      if (safe) return {x, y};
+    }
+    return {x: 10, y: (yMin + yMax) / 2};
+  }
+
+  function getDriftVelocity() {
+    const angle = Math.random() * 2 * Math.PI;
+    const speed = 0.8 + Math.random() * 0.8;
+    return {
+      vx: Math.cos(angle) * speed * 0.3 + cfg.driftSpeed,
+      vy: Math.sin(angle) * speed * 0.3
+    };
+  }
+
+  function resetElectron() {
+    const p = getRandomFreePos();
+    const v = getDriftVelocity();
+    electron.x = p.x;
+    electron.y = p.y;
+    electron.vx = v.vx;
+    electron.vy = v.vy;
+    electron.trail = [];
+    collisionCount = 0;
+    elapsedSec = 0;
+    wanderTimer = 0;
+    wanderInterval = 5 + Math.random() * 10;
+    updateStats();
+  }
+
+  function updateStats() {
+    document.getElementById('val-col').innerText = collisionCount;
+    document.getElementById('val-time').innerText = elapsedSec.toFixed(1);
+  }
+
+  function loop(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+    let dt = timestamp - lastTime;
+    lastTime = timestamp;
+    if (dt > 100) dt = 16;
+
+    if (!paused) {
+    time += dt / 1000.0;
+    elapsedSec += dt / 1000.0;
+
+    // Ion vibrations
+    for (let i = 0; i < ionBases.length; i++) {
+      ionPositions[i].x = ionBases[i].x + Math.sin(time * ionFreqX[i] + ionPhaseX[i]) * cfg.vibrationAmp;
+      ionPositions[i].y = ionBases[i].y + Math.cos(time * ionFreqY[i] + ionPhaseY[i]) * cfg.vibrationAmp;
+    }
+
+    const steps = Math.max(1, Math.min(4, Math.round(dt / 16)));
+    for (let s = 0; s < steps; s++) {
+      // Periodic zigzag: every ~12 frames, pick a new diagonal direction
+      wanderTimer++;
+      if (wanderTimer >= wanderInterval) {
+        wanderTimer = 0;
+        wanderInterval = 8 + Math.random() * 12; // next change in 8-20 frames
+        
+        // New random lateral velocity — clearly visible diagonal segments
+        electron.vy = (Math.random() - 0.5) * 5.0; // vy between -2.5 and +2.5
+        
+        // Slow down forward speed during diagonals to make angle more visible
+        const vxVariation = (Math.random() - 0.4) * 0.8;
+        electron.vx = cfg.driftSpeed * (0.4 + Math.random() * 0.45) + vxVariation;
+        
+        // ~20% chance to briefly go slightly backward with strong diagonal
+        if (Math.random() < 0.20) {
+          electron.vx = cfg.driftSpeed * 0.08;
+          electron.vy = (Math.random() - 0.5) * 5.5;
+        }
+      }
+      
+      electron.x += electron.vx;
+      electron.y += electron.vy;
+
+      if (showTrail) {
+        electron.trail.push({x: electron.x, y: electron.y});
+        if (electron.trail.length > 1500) electron.trail.shift();
+      }
+
+      // Vertical bounce
+      if (electron.y < yMin + 6) {
+        electron.y = yMin + 6;
+        electron.vy = Math.abs(electron.vy);
+      }
+      if (electron.y > yMax - 6) {
+        electron.y = yMax - 6;
+        electron.vy = -Math.abs(electron.vy);
+      }
+
+      // Right edge exit -> reset
+      if (electron.x > logicalW - 5) {
+        const p = getRandomFreePos();
+        const v = getDriftVelocity();
+        electron.x = p.x;
+        electron.y = p.y;
+        electron.vx = v.vx;
+        electron.vy = v.vy;
+        electron.trail = [];
+        collisionCount = 0;
+        elapsedSec = 0;
+      }
+      
+      // Left edge bounce
+      if (electron.x < 5) {
+        electron.x = 5;
+        electron.vx = Math.abs(electron.vx);
+      }
+
+      // Collisions
+      for (let ion of ionPositions) {
+        const dx = electron.x - ion.x;
+        const dy = electron.y - ion.y;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        if (dist < cfg.collisionRadius) {
+          const angle = Math.atan2(dy, dx);
+          electron.x = ion.x + Math.cos(angle) * (cfg.collisionRadius + 2);
+          electron.y = ion.y + Math.sin(angle) * (cfg.collisionRadius + 2);
+          const v = getDriftVelocity();
+          electron.vx = v.vx;
+          electron.vy = v.vy;
+          collisionCount++;
+          break;
+        }
+      }
+    }
+    
+    // throttle DOM updates
+    if (Math.random() < 0.2) updateStats();
+
+    } // end if (!paused)
+
+    draw();
+    reqId = requestAnimationFrame(loop);
+  }
+
+  function togglePause() {
+    paused = !paused;
+    document.getElementById('pause-icon').style.display = paused ? 'none' : 'inline';
+    document.getElementById('play-icon').style.display = paused ? 'inline' : 'none';
+    document.getElementById('pause-label').innerText = paused ? 'Συνέχεια' : 'Παύση';
+    if (!paused) lastTime = 0; // avoid time jump on resume
+  }
+
+  function draw() {
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.save();
+    ctx.scale(scale, scale);
+
+    // Ions
+    for (let ion of ionPositions) {
+      const cr = cfg.ionVisualRadius + 14;
+      const spKey = cfg.coreColor + '|' + cfg.cloudColor + '|' + cr;
+      window.__mcSprites = window.__mcSprites || {};
+      if (!window.__mcSprites[spKey]) {
+        const sp = document.createElement('canvas'); sp.width = cr * 2; sp.height = cr * 2;
+        const sc = sp.getContext('2d');
+        const g = sc.createRadialGradient(cr, cr, 0, cr, cr, cr);
+        g.addColorStop(0, cfg.coreColor);
+        g.addColorStop(0.35, `rgba(${cfg.cloudColor}, 1)`);
+        g.addColorStop(0.65, `rgba(${cfg.cloudColor}, 0.35)`);
+        g.addColorStop(1, `rgba(${cfg.cloudColor}, 0)`);
+        sc.fillStyle = g; sc.beginPath(); sc.arc(cr, cr, cr, 0, 2 * Math.PI); sc.fill();
+        window.__mcSprites[spKey] = sp;
+      }
+      ctx.drawImage(window.__mcSprites[spKey], ion.x - cr, ion.y - cr);
+
+      ctx.beginPath();
+      ctx.arc(ion.x, ion.y, cfg.ionVisualRadius * 0.5, 0, 2*Math.PI);
+      ctx.fillStyle = cfg.coreColor;
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(ion.x - 6, ion.y); ctx.lineTo(ion.x + 6, ion.y);
+      ctx.moveTo(ion.x, ion.y - 6); ctx.lineTo(ion.x, ion.y + 6);
+      ctx.stroke();
+    }
+
+    // Indicators removed
+
+
+    // Trail
+    if (showTrail && electron.trail.length > 1) {
+      ctx.beginPath();
+      ctx.moveTo(electron.trail[0].x, electron.trail[0].y);
+      for (let i = 1; i < electron.trail.length; i++) {
+        ctx.lineTo(electron.trail[i].x, electron.trail[i].y);
+      }
+      ctx.strokeStyle = 'rgba(211, 47, 47, 0.38)';
+      ctx.lineWidth = 1.5;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    }
+
+    // Electron
+    const er = 6;
+    ctx.beginPath(); ctx.arc(electron.x, electron.y, er + 5, 0, 2*Math.PI);
+    ctx.fillStyle = 'rgba(211, 47, 47, 0.18)'; ctx.fill();
+    ctx.beginPath(); ctx.arc(electron.x, electron.y, er, 0, 2*Math.PI);
+    ctx.fillStyle = '#D32F2F'; ctx.fill();
+    ctx.beginPath(); ctx.arc(electron.x, electron.y, er, 0, 2*Math.PI);
+    ctx.strokeStyle = 'white'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(electron.x - 3.5, electron.y); ctx.lineTo(electron.x + 3.5, electron.y);
+    ctx.strokeStyle = 'white'; ctx.lineWidth = 1.8; ctx.stroke();
+
+    // Label
+    drawText(currentMetal, 12, 28, cfg.coreColor, 22);
+
+    ctx.restore();
+  }
+
+  function drawArrow(x1, y1, x2, y2, color, w) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = w;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    const d = Math.atan2(y2 - y1, x2 - x1);
+    const s = 8;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - s * Math.cos(d - Math.PI/6), y2 - s * Math.sin(d - Math.PI/6));
+    ctx.lineTo(x2 - s * Math.cos(d + Math.PI/6), y2 - s * Math.sin(d + Math.PI/6));
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawText(txt, x, y, color, size) {
+    ctx.fillStyle = color;
+    ctx.font = `800 ${size}px "Segoe UI", sans-serif`;
+    ctx.fillText(txt, x, y);
+  }
+
+  window.onload = init;
+</script>
+
+<script>
+window.addEventListener('wheel', function(e) {
+  if (e.ctrlKey || e.metaKey) {
+    e.preventDefault();
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'explainboards-sim-zoom-delta', deltaY: e.deltaY }, '*');
+    }
+  }
+}, { passive: false });
+</script>
+
+</body>
+</html>

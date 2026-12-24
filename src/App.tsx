@@ -251,6 +251,18 @@ const loadStudentLivePdfHeader = () =>
   }));
 const LazyEditorTopToolbar = React.lazy(loadEditorTopToolbar);
 const LazyEditorPagesWorkspace = React.lazy(loadEditorPagesWorkspace);
+const LazySimSheetTabWorkspace = React.lazy(() =>
+  import('./simulations/ui/SimSheetTabWorkspace').then((m) => ({
+    default: m.SimSheetTabWorkspace,
+  }))
+);
+const LazyEmbeddedSimPastePill = React.lazy(() =>
+  import('./simulations/ui/EmbeddedSimPastePill').then((m) => ({
+    default: m.EmbeddedSimPastePill,
+  }))
+);
+import type { SimLibraryItem } from './simulations/ui/simLibraryCatalog';
+import type { EmbeddedSimClipboardEntry } from './simulations/ui/embeddedSimClipboard';
 const LazyEditorFloatingPanelsHost = React.lazy(loadEditorFloatingPanelsHost);
 const LazyStudentLivePdfHeader = React.lazy(loadStudentLivePdfHeader);
 import { runAuthBootstrapEffect } from './services/storage/authBootstrapEffect';
@@ -706,6 +718,48 @@ export default function App() {
       ? initialSession.activeNotebookId
       : '';
   });
+  const [openSimTabs, setOpenSimTabs] = useState<SimLibraryItem[]>(() => {
+    try {
+      const raw = sessionStorage.getItem('explainboards_open_sim_tabs_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  });
+  const [activeSimTabId, setActiveSimTabId] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem('explainboards_active_sim_tab_v1') || null;
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    try {
+      sessionStorage.setItem('explainboards_open_sim_tabs_v1', JSON.stringify(openSimTabs));
+      if (activeSimTabId) sessionStorage.setItem('explainboards_active_sim_tab_v1', activeSimTabId);
+      else sessionStorage.removeItem('explainboards_active_sim_tab_v1');
+    } catch {
+      // ignore
+    }
+  }, [openSimTabs, activeSimTabId]);
+  const [simSheetZoom, setSimSheetZoom] = useState<number>(1);
+  const openSimLibraryTab = useCallback((item: SimLibraryItem) => {
+    setOpenSimTabs((prev) => (prev.some((t) => t.id === item.id) ? prev : [...prev, item]));
+    setActiveSimTabId(item.id);
+    setSimSheetZoom(1);
+  }, []);
+  const closeSimLibraryTab = useCallback((id: string) => {
+    setOpenSimTabs((prev) => prev.filter((t) => t.id !== id));
+    setActiveSimTabId((cur) => (cur === id ? null : cur));
+  }, []);
+  const activeSimTab = useMemo(
+    () => (activeSimTabId ? openSimTabs.find((t) => t.id === activeSimTabId) || null : null),
+    [activeSimTabId, openSimTabs]
+  );
   const [activePageIndex, setActivePageIndex] = useState<number>(() => {
     return typeof initialSession?.activePageIndex === 'number' ? initialSession.activePageIndex : 0;
   });
@@ -998,9 +1052,23 @@ export default function App() {
   // Layers, Shape Library, Simulation & Selection
   const [activeLayerId, setActiveLayerId] = useState<string>(() => initialSession?.activeLayerId || 'layer-1');
   const [showLayersPanel, setShowLayersPanel] = useState<boolean>(() => Boolean(initialSession?.showLayersPanel));
-  const [showSimulationPanel, setShowSimulationPanel] = useState<boolean>(() =>
-    Boolean(initialSession?.showSimulationPanel)
-  );
+  const [showSimulationPanel, setShowSimulationPanel] = useState<boolean>(() => {
+    try {
+      const saved = sessionStorage.getItem('explainboards_sim_panel_open_v1');
+      if (saved === '1') return true;
+      if (saved === '0') return false;
+    } catch {
+      // ignore
+    }
+    return Boolean(initialSession?.showSimulationPanel);
+  });
+  useEffect(() => {
+    try {
+      sessionStorage.setItem('explainboards_sim_panel_open_v1', showSimulationPanel ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  }, [showSimulationPanel]);
   const [simActiveCategory, setSimActiveCategory] = useState<
     'circuits' | 'springs' | 'forces' | 'atoms' | 'heat' | 'gravity' | null
   >(() => {
@@ -4419,6 +4487,97 @@ export default function App() {
     (...args: Parameters<ReturnType<typeof createUpdateActivePage>>) =>
       createUpdateActivePage({ activeDrawingPageIndexRef, activeNotebookLiveRef, activePageIndexLiveRef, clonePageFast, draggingAtomHandleRef, draggingForceHandleRef, draggingSpringAmpHandleRef, draggingSpringGraphRef, draggingSpringGraphResizeRef, draggingSpringMassRef, isAdminViewerModeRef: isEphemeralSandboxRef, isDrawingRef, isLivePdfModeRef, isSamePageStateForUndo, notebooksRef, pushUndoSnapshot, remoteUpdatedAtMapRef, setIsDirty, setNotebooks, setSyncStatus, simDragCommitRafRef, suppressNextUndoRecordRef, userEditedInSessionRef })(...args),
     [activeNotebook.id, activePageIndex, clonePageFast, isSamePageStateForUndo, pushUndoSnapshot]
+  );
+
+  const embedSimInActivePage = useCallback(
+    (item: SimLibraryItem) => {
+      const pW = getPageLogicalWidth(activePage);
+      const pH = getPageLogicalHeight(activePage);
+      const width = Math.max(320, pW - 32);
+      const idealH = Math.round(width * item.embedAspectRatio);
+      const height = Math.max(300, Math.min(pH - 120, idealH));
+      const existingCount = (activePage.simEmbeds || []).length;
+      const y = Math.min(Math.max(40, pH - height - 24), 72 + existingCount * 40);
+      suppressNextUndoRecordRef.current = false;
+      updateActivePage(
+        (page) => ({
+          ...page,
+          simEmbeds: [
+            ...(page.simEmbeds || []),
+            {
+              id: `sim-embed-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              simId: item.id,
+              x: 16,
+              y,
+              width,
+              height,
+            },
+          ],
+        }),
+        true
+      );
+      setActiveSimTabId(null);
+    },
+    [activePage, updateActivePage]
+  );
+
+  const pasteEmbeddedSimToActivePage = useCallback(
+    (entry: EmbeddedSimClipboardEntry) => {
+      const pW = getPageLogicalWidth(activePage);
+      const pH = getPageLogicalHeight(activePage);
+      const width = Math.max(320, Math.min(pW - 32, entry.width || pW - 32));
+      const height = Math.max(260, Math.min(pH - 60, entry.height || Math.round(width * 0.78)));
+      const existingCount = (activePage.simEmbeds || []).length;
+      const y = Math.min(Math.max(40, pH - height - 24), 72 + existingCount * 40);
+      suppressNextUndoRecordRef.current = false;
+      updateActivePage(
+        (page) => ({
+          ...page,
+          simEmbeds: [
+            ...(page.simEmbeds || []),
+            {
+              id: `sim-embed-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              simId: entry.simId,
+              x: 16,
+              y,
+              width,
+              height,
+            },
+          ],
+        }),
+        true
+      );
+    },
+    [activePage, updateActivePage]
+  );
+
+  const updatePageByIdWithUndo = useCallback(
+    (pageId: string, updater: (page: NotePage) => NotePage, recordUndo = true) => {
+      const targetIdx = activeNotebook.pages.findIndex((p) => p.id === pageId);
+      if (targetIdx < 0) return;
+      if (targetIdx === activePageIndex) {
+        suppressNextUndoRecordRef.current = false;
+        updateActivePage(updater, recordUndo);
+        return;
+      }
+      const prevPage = activeNotebook.pages[targetIdx];
+      if (recordUndo && prevPage) {
+        pushUndoSnapshot(prevPage);
+      }
+      setNotebooks((prev) =>
+        prev.map((nb) =>
+          nb.id !== activeNotebook.id
+            ? nb
+            : {
+                ...nb,
+                updatedAt: getMonotonicIsoTimestamp(nb.updatedAt),
+                pages: nb.pages.map((p) => (p.id === pageId ? updater(p) : p)),
+              }
+        )
+      );
+      setIsDirty(true);
+    },
+    [activeNotebook, activePageIndex, clonePageFast, pushUndoSnapshot, updateActivePage]
   );
 
   // Heat & Thermodynamics Interactive Simulation Hook
@@ -8521,6 +8680,7 @@ export default function App() {
     cancelScrollMomentum, changeNotebookFolder, checkFileAndStorageOrOpenModal, circuitProposal,
     clearActiveOverlay, clearGravityScene, clearGuestEphemeralWorkspace, closeTutorialModal,
     saveCurrentGravityPresetToPage, removeGravityPresetFromPage, loadSavedGravityPreset,
+    openSimTabs, activeSimTabId, setActiveSimTabId, openSimLibraryTab, closeSimLibraryTab, simSheetZoom, setSimSheetZoom, embedSimInActivePage, updatePageByIdWithUndo,
     colorSlots, colorStripPage, colorStripRef, commitRenamingNotebook, commitUserFoldersChange,
     computeFitWidthZoom, computeRulerPointerReadout, confirmDeleteNotebookInLibraryRef,
     confirmDeletePageAtIndex, consumeAiQuotaOrOpenModal, copiedLayerClip, createOrActivateForceSim,
@@ -8757,6 +8917,48 @@ export default function App() {
 
       {isInLibraryView ? (
         <LibraryWorkspaceView ctx={libraryCtx} />
+      ) : activeSimTab ? (
+        <React.Suspense
+          fallback={<div className="flex-1 bg-[#f1f3f6]" />}
+        >
+          <LazySimSheetTabWorkspace
+            sim={activeSimTab}
+            zoom={simSheetZoom}
+            onZoomChange={setSimSheetZoom}
+            onInsertChartImage={(dataUrl) => {
+              const imgEl = new Image();
+              imgEl.onload = () => {
+                const pW = getPageLogicalWidth(activePage);
+                const targetW = Math.min(620, Math.round(pW * 0.78));
+                const aspect = imgEl.naturalHeight / Math.max(1, imgEl.naturalWidth);
+                const targetH = Math.max(140, Math.round(targetW * aspect));
+                suppressNextUndoRecordRef.current = false;
+                updateActivePage(
+                  (page) => ({
+                    ...page,
+                    images: [
+                      ...(page.images || []),
+                      {
+                        id: `sim-chart-${Date.now()}`,
+                        dataUrl,
+                        x: Math.round((pW - targetW) / 2),
+                        y: 160,
+                        width: targetW,
+                        height: targetH,
+                        rotation: 0,
+                        layerId: page.layers?.[0]?.id,
+                      },
+                    ],
+                  }),
+                  true
+                );
+                showToast('✅ Τα διαγράμματα προστέθηκαν στη σημείωσή σου!');
+                setActiveSimTabId(null);
+              };
+              imgEl.src = dataUrl;
+            }}
+          />
+        </React.Suspense>
       ) : (
         <>
           {!isLivePdfMode && (
@@ -8765,6 +8967,12 @@ export default function App() {
                 <LazyEditorTopToolbar ctx={toolbarCtx} />
               </React.Suspense>
             </div>
+          )}
+
+          {!isLivePdfMode && (
+            <React.Suspense fallback={null}>
+              <LazyEmbeddedSimPastePill onPasteSim={pasteEmbeddedSimToActivePage} />
+            </React.Suspense>
           )}
 
           <div className="relative flex-1 flex min-h-0 overflow-hidden bg-[#f1f3f6]">

@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Ζωικό Κύτταρο</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: #f5f3ee;
+    color: #1b2a4a;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    transition: background 0.3s ease;
+    background: #f5f3ee;
+  }
+  .app.dimmed { background: #f5f3ee; }
+
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 16px;
+    background: rgba(253, 251, 247, 0.75);
+    backdrop-filter: blur(8px) saturate(140%);
+    -webkit-backdrop-filter: blur(8px) saturate(140%);
+    border-bottom: 1px solid #dfd8cb;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    color: #1b2a4a;
+    flex-shrink: 0;
+  }
+  .header-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .header-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #15803d;
+    box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.14);
+    flex-shrink: 0;
+  }
+  .header h1 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: #1b2a4a;
+  }
+  .header-sub {
+    font-size: 12px;
+    color: #64748b;
+  }
+
+  .stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+    overflow: hidden;
+    transition: background 0.3s ease;
+  }
+  .app.dimmed .stage { background: transparent; }
+
+  .cell-wrap {
+    position: relative;
+    height: 100%;
+    max-width: 100%;
+    aspect-ratio: 950 / 833;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .cell-wrap img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+  }
+  #cellBase {
+    transition: filter 0.32s ease;
+  }
+  #cellBase.dim {
+    filter: brightness(0.32) saturate(0.7);
+  }
+  #maskOverlay {
+    opacity: 0;
+    transition: opacity 0.32s ease;
+  }
+  #maskOverlay.visible {
+    opacity: 1;
+  }
+
+  .info-box {
+    position: absolute;
+    top: 12px;
+    left: 16px;
+    right: 16px;
+    max-width: 720px;
+    margin: 0 auto;
+    background: rgba(253, 251, 247, 0.84);
+    backdrop-filter: blur(8px) saturate(140%);
+    -webkit-backdrop-filter: blur(8px) saturate(140%);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    border-radius: 12px;
+    padding: 11px 16px;
+    text-align: center;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #1b2a4a;
+    opacity: 0;
+    transform: translateY(-6px);
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    box-shadow: 0 12px 30px -8px rgba(27, 42, 74, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  }
+  .info-box.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .info-title {
+    font-weight: 700;
+    color: #15803d;
+    margin-bottom: 3px;
+    font-size: 14px;
+  }
+
+  .controls {
+    padding: 10px 14px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    background: rgba(253, 251, 247, 0.72);
+    backdrop-filter: blur(8px) saturate(140%);
+    -webkit-backdrop-filter: blur(8px) saturate(140%);
+    border-top: 1px solid rgba(223, 216, 203, 0.85);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    flex-shrink: 0;
+  }
+  .org-btn {
+    border: 1px solid #dcd4c4;
+    border-radius: 8px;
+    padding: 6px 11px;
+    font-size: 12px;
+    font-weight: 600;
+    background: rgba(255, 255, 255, 0.8);
+    color: #1b2a4a;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(27, 42, 74, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    transition: all 0.16s ease;
+  }
+  .org-btn:hover {
+    background: #ffffff;
+    border-color: #c8beab;
+    transform: translateY(-1px);
+    box-shadow: 0 3px 8px rgba(27, 42, 74, 0.09);
+  }
+  .org-btn.active {
+    background: #1b2a4a;
+    border-color: #1b2a4a;
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(27, 42, 74, 0.24);
+  }
+
+  /* Compact responsive framing without excess vertical dead space */
+  html, body { height: auto !important; min-height: 100%; overflow-x: hidden; overflow-y: auto; }
+  .app { height: auto !important; min-height: 100%; }
+  .stage {
+    flex: none !important;
+    width: 100%;
+    max-width: 720px;
+    margin: 4px auto;
+    aspect-ratio: 950 / 833;
+    max-height: calc(100vh - 135px);
+    padding: 8px 14px !important;
+  }
+  .controls {
+    margin-top: 4px;
+    border-radius: 12px;
+    margin-left: auto;
+    margin-right: auto;
+    max-width: 720px;
+    width: calc(100% - 28px);
+    border: 1px solid rgba(223, 216, 203, 0.85) !important;
+  }
+
+  .controls {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    padding: 8px 12px 14px !important;
+  }
+</style>
+</head>
+<body>
+<div id="app" class="app">
+  <div class="header">
+    <div class="header-title">
+      <span class="header-dot" aria-hidden="true"></span>
+      <h1>Ζωικό Κύτταρο</h1>
+    </div>
+    <span class="header-sub">Επίλεξε ένα οργανίδιο για ανάδειξη &amp; περιγραφή</span>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="cell-wrap">
+      <img id="cellBase" src="/simulations/animal-cell/images/animal_cell.png" alt="Ζωικό κύτταρο">
+      <img id="maskOverlay" src="" alt="">
+    </div>
+    <div id="infoBox" class="info-box">
+      <div id="infoTitle" class="info-title"></div>
+      <div id="infoDesc"></div>
+    </div>
+  </div>
+
+  <div id="controls" class="controls"></div>
+</div>
+
+<script>
+(function() {
+  const ORGANELLES = [
+    {
+      name: 'Πυρήνας',
+      mask: '/simulations/animal-cell/images/animal_nucleus.png',
+      desc: 'Αποτελεί το κέντρο ελέγχου του κυττάρου. Εκεί βρίσκεται το γενετικό υλικό (DNA) στο οποίο είναι καταγεγραμμένες οι πληροφορίες για όλα τα δομικά και λειτουργικά χαρακτηριστικά του.'
+    },
+    {
+      name: 'Ενδοπλασματικό δίκτυο',
+      mask: '/simulations/animal-cell/images/animal_er.png',
+      desc: 'Σύστημα μεμβρανών που διασχίζει το κυτταρόπλασμα. Λειτουργεί ως σύστημα μεταφοράς ουσιών.'
+    },
+    {
+      name: 'Σύμπλεγμα Golgi',
+      mask: '/simulations/animal-cell/images/animal_golgi.png',
+      desc: 'Σύστημα μεμβρανών όπου τροποποιούνται οι πρωτεΐνες και άλλες ουσίες πριν την τελική τους χρήση.'
+    },
+    {
+      name: 'Μιτοχόνδρια',
+      mask: '/simulations/animal-cell/images/animal_mitochondria.png',
+      desc: 'Εξασφαλίζουν ενέργεια για το κύτταρο (κυτταρική αναπνοή). Έχουν σχήμα ωοειδές.'
+    },
+    {
+      name: 'Κυτταρική μεμβράνη',
+      mask: '/simulations/animal-cell/images/animal_membrane.png',
+      desc: 'Περιβάλλει το κύτταρο. Ελέγχει την είσοδο και έξοδο ουσιών (επιλεκτική διαπερατότητα).'
+    },
+    {
+      name: 'Ριβοσώματα',
+      mask: '/simulations/animal-cell/images/animal_ribosomes.png',
+      desc: 'Τα ριβοσώματα αποτελούνται από πρωτεΐνες και RNA. Σε αυτά γίνεται η σύνθεση των πρωτεϊνών.'
+    }
+  ];
+
+  // Preload masks for instant highlight switching
+  ORGANELLES.forEach((o) => { const im = new Image(); im.src = o.mask; });
+
+  let selected = null;
+  const app = document.getElementById('app');
+  const cellBase = document.getElementById('cellBase');
+  const maskOverlay = document.getElementById('maskOverlay');
+  const infoBox = document.getElementById('infoBox');
+  const infoTitle = document.getElementById('infoTitle');
+  const infoDesc = document.getElementById('infoDesc');
+  const controls = document.getElementById('controls');
+
+  function selectOrganelle(name) {
+    selected = (selected === name) ? null : name;
+    const item = ORGANELLES.find((o) => o.name === selected);
+
+    app.classList.toggle('dimmed', !!item);
+    cellBase.classList.toggle('dim', !!item);
+
+    if (item) {
+      maskOverlay.src = item.mask;
+      maskOverlay.alt = item.name;
+      maskOverlay.classList.add('visible');
+      infoTitle.textContent = item.name;
+      infoDesc.textContent = item.desc;
+      infoBox.classList.add('visible');
+    } else {
+      maskOverlay.classList.remove('visible');
+      infoBox.classList.remove('visible');
+    }
+
+    Array.from(controls.children).forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.name === selected);
+    });
+  }
+
+  ORGANELLES.forEach((o) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'org-btn';
+    btn.dataset.name = o.name;
+    btn.textContent = o.name;
+    btn.addEventListener('click', () => selectOrganelle(o.name));
+    controls.appendChild(btn);
+  });
+
+  // Tap empty stage to clear selection
+  document.getElementById('stage').addEventListener('click', () => {
+    if (selected) selectOrganelle(null);
+  });
+
+  // Forward pinch-zoom / Ctrl+wheel to parent ExplainBoards sheet-zoom
+  window.addEventListener('wheel', function(e) {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'explainboards-sim-zoom-delta', deltaY: e.deltaY }, '*');
+      }
+    }
+  }, { passive: false });
+})();
+</script>
+</body>
+</html>

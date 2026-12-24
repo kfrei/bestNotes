@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Καταστάσεις Ύλης</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    min-height: 100%;
+    background: #f5f3ee;
+    color: #1b2a4a;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    overflow-x: hidden;
+    overflow-y: auto;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .app {
+    display: flex;
+    flex-direction: column;
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 14px 16px 18px;
+    gap: 10px;
+  }
+  .header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .title-block h1 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+    color: #1b2a4a;
+    letter-spacing: -0.01em;
+  }
+  .title-block p {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: #64748b;
+  }
+  .info-btn {
+    padding: 6px 11px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    background: rgba(253, 251, 247, 0.90);
+    
+    
+    box-shadow: 0 8px 24px -10px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    color: #1b2a4a;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.16s ease;
+  }
+  .info-btn:hover { background: #ede8dd; border-color: #dfd8cb; }
+
+  .state-chips {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .chip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 11px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    background: rgba(253, 251, 247, 0.90);
+    
+    
+    box-shadow: 0 8px 24px -10px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    color: #475569;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .chip:hover {
+    background: rgba(253, 251, 247, 0.92);
+    color: #1b2a4a;
+  }
+  .chip.active-0 { background: rgba(35, 73, 120, 0.11); border-color: rgba(35, 73, 120, 0.34); color: #1b2a4a; font-weight: 700; }
+  .chip.active-1 { background: rgba(2, 132, 199, 0.11); border-color: rgba(2, 132, 199, 0.34); color: #0369a1; font-weight: 700; }
+  .chip.active-2 { background: rgba(217, 119, 6, 0.11); border-color: rgba(217, 119, 6, 0.34); color: #b45309; font-weight: 700; }
+
+  .stage-card {
+    width: 100%;
+    aspect-ratio: 568 / 420;
+    max-height: calc(100vh - 200px);
+    background: rgba(253, 251, 247, 0.90);
+    
+    
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 12px;
+    box-shadow: 0 8px 24px -10px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+  }
+
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    background: rgba(253, 251, 247, 0.90);
+    
+    
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 12px;
+    box-shadow: 0 8px 24px -10px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    padding: 7px 10px;
+  }
+  .stat {
+    text-align: center;
+  }
+  .stat-label {
+    font-size: 11px;
+    color: #64748b;
+    font-weight: 600;
+  }
+  .stat-val {
+    font-size: 13.5px;
+    font-weight: 700;
+    margin-top: 2px;
+  }
+
+  /* Info Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(27, 42, 74, 0.36);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 50;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-box {
+    background: rgba(253, 251, 247, 0.88);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 14px;
+    max-width: 560px;
+    width: 100%;
+    max-height: 85vh;
+    overflow-y: auto;
+    padding: 18px 20px 22px;
+    box-shadow: 0 20px 50px rgba(27, 42, 74, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  }
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .modal-head h2 { margin: 0; font-size: 16px; font-weight: 800; color: #1b2a4a; }
+  .modal-close {
+    border: 1px solid #dfd8cb;
+    background: #ede8dd;
+    color: #1b2a4a;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .modal-close:hover { background: #e2dacb; }
+  .info-card {
+    padding: 10px 13px;
+    border-radius: 10px;
+    margin-bottom: 10px;
+    border-left: 3px solid;
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+  .info-card h3 { margin: 0 0 4px; font-size: 13.5px; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    margin-top: 8px;
+  }
+  th, td {
+    border: 1px solid #dfd8cb;
+    padding: 6px;
+    text-align: center;
+  }
+  th { background: rgba(35, 73, 120, 0.08); color: #1b2a4a; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header-row">
+    <div class="title-block">
+      <h1>Καταστάσεις Ύλης</h1>
+      <p>Σύρε τη μπάρα θερμοκρασίας (−30°C έως 130°C) ή διάλεξε κατάσταση για να δεις τη συμπεριφορά των μορίων.</p>
+    </div>
+    <button id="btnInfo" class="info-btn" type="button">ℹ Θεωρία</button>
+  </div>
+
+  <div class="state-chips">
+    <button class="chip active-0" data-state="0" type="button">🧊 Στερεή</button>
+    <button class="chip" data-state="1" type="button">💧 Υγρή</button>
+    <button class="chip" data-state="2" type="button">☁️ Αέρια</button>
+  </div>
+
+  <div class="stage-card">
+    <canvas id="simCanvas"></canvas>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat">
+      <div class="stat-label">Θερμοκρασία</div>
+      <div class="stat-val" id="statTemp" style="color:#234978;">-20°C</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Κατάσταση</div>
+      <div class="stat-val" id="statState" style="color:#234978;">🧊 Στερεή</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Δεσμοί</div>
+      <div class="stat-val" id="statBonds" style="color:#234978;">Ισχυροί</div>
+    </div>
+  </div>
+</div>
+
+<div id="infoModal" class="modal-backdrop">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h2>Οι 3 Καταστάσεις της Ύλης</h2>
+      <button id="btnCloseInfo" class="modal-close" type="button">✕</button>
+    </div>
+    <div class="info-card" style="background:rgba(35,73,120,0.07);border-color:#234978;">
+      <h3 style="color:#1b2a4a;">🧊 Στερεή Κατάσταση</h3>
+      Τα μόρια βρίσκονται σε τακτικές θέσεις (κρυσταλλικό πλέγμα) και ταλαντώνονται γύρω από σταθερές θέσεις ισορροπίας.<br>
+      • Σταθερό σχήμα &amp; σταθερός όγκος • Ισχυροί διαμοριακοί δεσμοί
+    </div>
+    <div class="info-card" style="background:rgba(2,132,199,0.07);border-color:#0284c7;">
+      <h3 style="color:#0369a1;">💧 Υγρή Κατάσταση</h3>
+      Τα μόρια κινούνται ελεύθερα αλλά παραμένουν κοντά μεταξύ τους. Ρέουν και παίρνουν το σχήμα του δοχείου.<br>
+      • Μεταβλητό σχήμα, σταθερός όγκος • Μέτριοι διαμοριακοί δεσμοί
+    </div>
+    <div class="info-card" style="background:rgba(217,119,6,0.07);border-color:#d97706;">
+      <h3 style="color:#b45309;">☁️ Αέρια Κατάσταση</h3>
+      Τα μόρια κινούνται γρήγορα και ελεύθερα προς όλες τις κατευθύνσεις, γεμίζοντας ολόκληρο τον διαθέσιμο χώρο.<br>
+      • Μεταβλητό σχήμα &amp; όγκος • Πολύ ασθενείς διαμοριακοί δεσμοί
+    </div>
+    <table>
+      <thead>
+        <tr><th>Μετάβαση</th><th>Από → Σε</th><th>Θερμ.</th><th>Ενέργεια</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Τήξη</td><td>Στερεή → Υγρή</td><td>0°C (νερό)</td><td>Απορρόφηση</td></tr>
+        <tr><td>Πήξη</td><td>Υγρή → Στερεή</td><td>0°C (νερό)</td><td>Αποβολή</td></tr>
+        <tr><td>Βρασμός</td><td>Υγρή → Αέρια</td><td>100°C (νερό)</td><td>Απορρόφηση</td></tr>
+        <tr><td>Υγροποίηση</td><td>Αέρια → Υγρή</td><td>100°C (νερό)</td><td>Αποβολή</td></tr>
+        <tr><td>Εξάχνωση</td><td>Στερεή → Αέρια</td><td>Ποικίλλει</td><td>Απορρόφηση</td></tr>
+        <tr><td>Απόθεση</td><td>Αέρια → Στερεή</td><td>Ποικίλλει</td><td>Αποβολή</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+
+<script>
+(function() {
+  window.__ebSimPaused = false;
+  window.addEventListener('message', function(e) {
+    if (e.data && e.data.type === 'explainboards-sim-visibility') {
+      window.__ebSimPaused = !e.data.visible;
+    }
+  });
+  var origRAF = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = function(cb) {
+    return origRAF(function(ts) {
+      if (document.hidden || window.__ebSimPaused) {
+        setTimeout(function() { window.requestAnimationFrame(cb); }, 180);
+        return;
+      }
+      cb(ts);
+    });
+  };
+})();
+</script>
+
+<script>
+(function() {
+  const LOGICAL_W = 568;
+  const LOGICAL_H = 420;
+  const VESSEL_L = 24;
+  const VESSEL_R = 424;
+  const VESSEL_T = 15;
+  const VESSEL_B = 390;
+  const BAR_L = 492;
+  const BAR_R = 522;
+  const BAR_T = 20;
+  const BAR_B = 400;
+  const TEMP_MIN = -30;
+  const TEMP_MAX = 130;
+  const MOL_COUNT = 45;
+
+  let temperature = -20;
+  let prevTemperature = -20;
+  let simTime = 0;
+  let draggingBar = false;
+
+  // Deterministic seeded RNG
+  let seed = 42;
+  function rand() {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+
+  const molecules = [];
+  const phaseX = [];
+  const phaseY = [];
+  const freqX = [];
+  const freqY = [];
+
+  (function initMolecules() {
+    const cols = 9, rows = 5, spacingX = 38, spacingY = 34;
+    const startX = VESSEL_L + 40;
+    const startY = VESSEL_B - 18;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (molecules.length >= MOL_COUNT) break;
+        const xShift = (r % 2 === 1) ? spacingX * 0.5 : 0;
+        const x = startX + c * spacingX + xShift;
+        const y = startY - r * spacingY;
+        molecules.push({ x, y, vx: 0, vy: 0, eqX: x, eqY: y, r: 7 });
+      }
+    }
+    for (let i = 0; i < MOL_COUNT; i++) {
+      phaseX.push(rand() * Math.PI * 2);
+      phaseY.push(rand() * Math.PI * 2);
+      freqX.push(3 + rand() * 4);
+      freqY.push(3 + rand() * 4);
+    }
+  })();
+
+  const canvas = document.getElementById('simCanvas');
+  const ctx = canvas.getContext('2d');
+  const statTemp = document.getElementById('statTemp');
+  const statState = document.getElementById('statState');
+  const statBonds = document.getElementById('statBonds');
+  const chips = Array.from(document.querySelectorAll('.chip'));
+  const infoModal = document.getElementById('infoModal');
+
+  function classify(t) {
+    if (t < 0) return 0;
+    if (t <= 100) return 1;
+    return 2;
+  }
+
+  function lerpColor(hexA, hexB, t) {
+    const a = parseInt(hexA.slice(1), 16);
+    const b = parseInt(hexB.slice(1), 16);
+    const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
+    const br = (b >> 16) & 255, bg = (b >> 8) & 255, bb = b & 255;
+    const r = Math.round(ar + (br - ar) * t);
+    const g = Math.round(ag + (bg - ag) * t);
+    const bl = Math.round(ab + (bb - ab) * t);
+    return `rgb(${r},${g},${bl})`;
+  }
+
+  function moleculeColor() {
+    if (temperature < 0) {
+      const t = Math.max(0, Math.min(1, (temperature - TEMP_MIN) / (0 - TEMP_MIN)));
+      return lerpColor('#1565c0', '#42a5f5', t);
+    } else if (temperature <= 100) {
+      const t = Math.max(0, Math.min(1, temperature / 100));
+      return lerpColor('#42a5f5', '#26a69a', t);
+    } else {
+      const t = Math.max(0, Math.min(1, (temperature - 100) / (TEMP_MAX - 100)));
+      return lerpColor('#26a69a', '#ef6c00', t);
+    }
+  }
+
+  function setTemperature(newTemp) {
+    newTemp = Math.max(TEMP_MIN, Math.min(TEMP_MAX, newTemp));
+    const oldState = classify(prevTemperature);
+    const newState = classify(newTemp);
+    prevTemperature = newTemp;
+    temperature = newTemp;
+
+    if (oldState !== newState) {
+      if (newState === 0) {
+        for (const m of molecules) { m.vx = 0; m.vy = 0; }
+      } else if (newState === 1) {
+        for (const m of molecules) {
+          const a = Math.random() * Math.PI * 2;
+          m.vx = Math.cos(a) * 30;
+          m.vy = Math.sin(a) * 30;
+        }
+      } else {
+        for (const m of molecules) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = 80 + Math.random() * 100;
+          m.vx = Math.cos(a) * sp;
+          m.vy = Math.sin(a) * sp;
+        }
+      }
+    }
+    updateUI();
+  }
+
+  function updateUI() {
+    const st = classify(temperature);
+    const col = st === 0 ? '#234978' : st === 1 ? '#0284c7' : '#b45309';
+    statTemp.textContent = Math.round(temperature) + '°C';
+    statTemp.style.color = col;
+    statState.textContent = st === 0 ? '🧊 Στερεή' : st === 1 ? '💧 Υγρή' : '☁️ Αέρια';
+    statState.style.color = col;
+    statBonds.textContent = st === 0 ? 'Ισχυροί' : st === 1 ? 'Μέτριοι' : 'Ασθενείς';
+    statBonds.style.color = col;
+
+    chips.forEach((c) => {
+      const idx = Number(c.dataset.state);
+      c.className = 'chip' + (idx === st ? ' active-' + st : '');
+    });
+  }
+
+  function wallBounce(m) {
+    if (m.x < VESSEL_L + m.r) { m.x = VESSEL_L + m.r; m.vx = -m.vx * 0.9; }
+    if (m.x > VESSEL_R - m.r) { m.x = VESSEL_R - m.r; m.vx = -m.vx * 0.9; }
+    if (m.y < VESSEL_T + m.r) { m.y = VESSEL_T + m.r; m.vy = -m.vy * 0.9; }
+    if (m.y > VESSEL_B - m.r) { m.y = VESSEL_B - m.r; m.vy = -m.vy * 0.9; }
+  }
+
+  function stepPhysics(dt) {
+    if (temperature < 0) {
+      const tNorm = Math.max(0, Math.min(1, (temperature - TEMP_MIN) / (0 - TEMP_MIN)));
+      const amp = 1.0 + tNorm * 6.0;
+      for (let i = 0; i < molecules.length; i++) {
+        const m = molecules[i];
+        const tx = m.eqX + Math.sin(simTime * freqX[i] + phaseX[i]) * amp;
+        const ty = m.eqY + Math.cos(simTime * freqY[i] + phaseY[i]) * amp;
+        // Smooth morph back to lattice when freezing
+        m.x += (tx - m.x) * Math.min(1, dt * 10);
+        m.y += (ty - m.y) * Math.min(1, dt * 10);
+      }
+    } else if (temperature <= 100) {
+      const tNorm = Math.max(0, Math.min(1, temperature / 100));
+      const speed = 30 + tNorm * 80;
+      const repelDist = 18;
+      const surfaceY = VESSEL_B - 150 - tNorm * 30;
+      for (let i = 0; i < molecules.length; i++) {
+        const m = molecules[i];
+        if (Math.random() < 0.15) {
+          const a = Math.random() * Math.PI * 2;
+          m.vx = Math.cos(a) * speed;
+          m.vy = Math.sin(a) * speed;
+        }
+        for (let j = i + 1; j < molecules.length; j++) {
+          const o = molecules[j];
+          const dx = m.x - o.x, dy = m.y - o.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < repelDist && dist > 0.1) {
+            const f = (repelDist - dist) * 2.0;
+            const nx = dx / dist, ny = dy / dist;
+            m.vx += nx * f * dt; m.vy += ny * f * dt;
+            o.vx -= nx * f * dt; o.vy -= ny * f * dt;
+          }
+        }
+        if (m.y < surfaceY) {
+          const dist = surfaceY - m.y;
+          const tEvap = Math.max(0, Math.min(1, (temperature - 40) / 60));
+          const springK = 5.0 * (1 - tEvap);
+          const downF = dist * springK + 40;
+          m.vy += downF * dt;
+        }
+        const damp = Math.max(0, 1 - 1.5 * dt);
+        m.vx *= damp; m.vy *= damp;
+        m.x += m.vx * dt; m.y += m.vy * dt;
+        wallBounce(m);
+      }
+    } else {
+      const tNorm = Math.max(0, Math.min(1, (temperature - 100) / (TEMP_MAX - 100)));
+      const speed = 100 + tNorm * 180;
+      const repelDist = 16;
+      for (let i = 0; i < molecules.length; i++) {
+        const m = molecules[i];
+        if (Math.random() < 0.05) {
+          const a = Math.random() * Math.PI * 2;
+          m.vx = Math.cos(a) * speed;
+          m.vy = Math.sin(a) * speed;
+        }
+        if (Math.hypot(m.vx, m.vy) < speed * 0.3) {
+          const a = Math.random() * Math.PI * 2;
+          m.vx = Math.cos(a) * speed * 0.7;
+          m.vy = Math.sin(a) * speed * 0.7;
+        }
+        for (let j = i + 1; j < molecules.length; j++) {
+          const o = molecules[j];
+          const dx = m.x - o.x, dy = m.y - o.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < repelDist && dist > 0.1) {
+            const f = (repelDist - dist) * 5.0;
+            const nx = dx / dist, ny = dy / dist;
+            m.vx += nx * f * dt; m.vy += ny * f * dt;
+            o.vx -= nx * f * dt; o.vy -= ny * f * dt;
+          }
+        }
+        const damp = Math.max(0, 1 - 0.2 * dt);
+        m.vx *= damp; m.vy *= damp;
+        m.x += m.vx * dt; m.y += m.vy * dt;
+        wallBounce(m);
+      }
+    }
+  }
+
+  function getTransform() {
+    const rect = canvas.getBoundingClientRect();
+    const scale = Math.min(rect.width / LOGICAL_W, rect.height / LOGICAL_H);
+    const offsetX = (rect.width - LOGICAL_W * scale) / 2;
+    const offsetY = (rect.height - LOGICAL_H * scale) / 2;
+    return { rect, scale, offsetX, offsetY };
+  }
+
+  function render() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(1, Math.round(rect.width * dpr));
+    const h = Math.max(1, Math.round(rect.height * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#f7f3ed';
+    ctx.fillRect(0, 0, rect.width, rect.height);
+
+    const { scale, offsetX, offsetY } = getTransform();
+    ctx.save();
+    ctx.translate(offsetX, offsetY);
+    ctx.scale(scale, scale);
+
+    // Vessel interior
+    ctx.fillStyle = '#ede9e3';
+    ctx.fillRect(VESSEL_L, VESSEL_T, VESSEL_R - VESSEL_L, VESSEL_B - VESSEL_T);
+
+    // Matter background visual
+    if (temperature < 0) {
+      const iceTop = VESSEL_B - 175;
+      const iceL = VESSEL_L + 25, iceR = VESSEL_R - 25;
+      const g = ctx.createLinearGradient(0, iceTop, 0, VESSEL_B);
+      g.addColorStop(0, 'rgba(255,255,255,0.45)');
+      g.addColorStop(0.4, 'rgba(227,242,253,0.52)');
+      g.addColorStop(1, 'rgba(144,202,249,0.65)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.roundRect(iceL, iceTop, iceR - iceL, VESSEL_B - iceTop - 1, [8, 8, 0, 0]);
+      ctx.fill();
+    } else if (temperature <= 100) {
+      const tNorm = Math.max(0, Math.min(1, temperature / 100));
+      const waterH = 150 + tNorm * 30;
+      const waterTop = VESSEL_B - waterH;
+      const g = ctx.createLinearGradient(0, waterTop, 0, VESSEL_B);
+      g.addColorStop(0, 'rgba(79,195,247,0.22)');
+      g.addColorStop(1, 'rgba(2,136,209,0.32)');
+      ctx.fillStyle = g;
+      ctx.fillRect(VESSEL_L + 1, waterTop, VESSEL_R - VESSEL_L - 2, VESSEL_B - waterTop - 1);
+
+      ctx.strokeStyle = 'rgba(79,195,247,0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let x = VESSEL_L + 1; x <= VESSEL_R - 1; x += 4) {
+        const wy = waterTop + Math.sin(x / 20 + simTime * 2.2) * (2 + tNorm * 3);
+        if (x === VESSEL_L + 1) ctx.moveTo(x, wy); else ctx.lineTo(x, wy);
+      }
+      ctx.stroke();
+
+      if (temperature > 80) {
+        const a = Math.min(1, (temperature - 80) / 20);
+        ctx.strokeStyle = `rgba(100,181,246,${(a * 0.5).toFixed(2)})`;
+        ctx.lineWidth = 1.5;
+        for (let i = 0; i < 8; i++) {
+          const bx = VESSEL_L + 40 + ((i * 47) % (VESSEL_R - VESSEL_L - 80));
+          const by = VESSEL_B - 20 - ((simTime * 30 + i * 40) % (waterH - 30));
+          ctx.beginPath();
+          ctx.arc(bx, by, 3 + (i % 3), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+    } else {
+      const tNorm = Math.min(1, (temperature - 100) / (TEMP_MAX - 100));
+      const a = 0.08 + tNorm * 0.12;
+      for (let i = 0; i < 6; i++) {
+        const cx = VESSEL_L + 40 + ((i * 67) % (VESSEL_R - VESSEL_L - 80));
+        const cy = VESSEL_T + 30 + ((i * 53) % (VESSEL_B - VESSEL_T - 60));
+        const r = 25 + (i % 3) * 10;
+        const rg = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+        rg.addColorStop(0, `rgba(176,190,197,${a.toFixed(2)})`);
+        rg.addColorStop(1, 'rgba(176,190,197,0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Bonds
+    if (temperature < 100) {
+      const alpha = temperature < 0 ? 0.35 : 0.35 * (1 - Math.min(1, temperature / 40));
+      if (alpha > 0.02) {
+        const maxDist = temperature < 0 ? 42 : 32;
+        ctx.strokeStyle = `rgba(120,144,156,${alpha.toFixed(2)})`;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        for (let i = 0; i < molecules.length; i++) {
+          for (let j = i + 1; j < molecules.length; j++) {
+            const d = Math.hypot(molecules[i].x - molecules[j].x, molecules[i].y - molecules[j].y);
+            if (d < maxDist) {
+              ctx.moveTo(molecules[i].x, molecules[i].y);
+              ctx.lineTo(molecules[j].x, molecules[j].y);
+            }
+          }
+        }
+        ctx.stroke();
+      }
+    }
+
+    // Molecules (zero-allocation fast glow circle)
+    const mColor = moleculeColor();
+    for (const m of molecules) {
+      ctx.globalAlpha = 0.16;
+      ctx.fillStyle = mColor;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r * 1.65, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      ctx.fillStyle = mColor;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(255,255,255,0.48)';
+      ctx.beginPath();
+      ctx.arc(m.x - m.r * 0.25, m.y - m.r * 0.25, m.r * 0.35, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Vessel Walls
+    ctx.strokeStyle = '#78909c';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(VESSEL_L - 3, VESSEL_T - 3, VESSEL_R - VESSEL_L + 6, VESSEL_B - VESSEL_T + 6);
+
+    // Temperature Bar
+    const barG = ctx.createLinearGradient(0, BAR_T, 0, BAR_B);
+    barG.addColorStop(0, '#e53935');
+    barG.addColorStop(0.2, '#ff8f00');
+    barG.addColorStop(0.5, '#26a69a');
+    barG.addColorStop(0.8, '#1e88e5');
+    barG.addColorStop(1, '#1565c0');
+    ctx.fillStyle = barG;
+    ctx.beginPath();
+    ctx.roundRect(BAR_L, BAR_T, BAR_R - BAR_L, BAR_B - BAR_T, 8);
+    ctx.fill();
+    ctx.strokeStyle = '#546e7a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Ticks & Labels
+    ctx.fillStyle = '#37474f';
+    ctx.font = 'bold 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    const ticks = [-20, 0, 25, 50, 75, 100, 120];
+    for (const t of ticks) {
+      const f = (TEMP_MAX - t) / (TEMP_MAX - TEMP_MIN);
+      const y = BAR_T + f * (BAR_B - BAR_T);
+      ctx.strokeStyle = '#546e7a';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(BAR_L - 4, y);
+      ctx.lineTo(BAR_L, y);
+      ctx.stroke();
+      ctx.fillText(t + '°', BAR_R + 5, y);
+    }
+
+    // Bar emojis
+    ctx.textAlign = 'center';
+    ctx.font = '14px sans-serif';
+    ctx.fillText('☁️', (BAR_L + BAR_R) / 2, BAR_T + 18);
+    ctx.fillText('💧', (BAR_L + BAR_R) / 2, (BAR_T + BAR_B) / 2);
+    ctx.fillText('🧊', (BAR_L + BAR_R) / 2, BAR_B - 18);
+
+    // Draggable triangle indicator
+    const indF = (TEMP_MAX - temperature) / (TEMP_MAX - TEMP_MIN);
+    const indY = BAR_T + indF * (BAR_B - BAR_T);
+    ctx.fillStyle = mColor;
+    ctx.strokeStyle = '#263238';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(BAR_L - 8, indY);
+    ctx.lineTo(BAR_L - 21, indY - 8);
+    ctx.lineTo(BAR_L - 21, indY + 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Temp readout bubble next to triangle
+    ctx.font = 'bold 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.fillStyle = '#1b2a4a';
+    ctx.textAlign = 'right';
+    ctx.fillText(Math.round(temperature) + '°C', BAR_L - 25, indY);
+
+    ctx.restore();
+  }
+
+  function updateTempFromClientY(clientY) {
+    const { rect, scale, offsetY } = getTransform();
+    const ly = (clientY - rect.top - offsetY) / scale;
+    const f = Math.max(0, Math.min(1, (ly - BAR_T) / (BAR_B - BAR_T)));
+    setTemperature(TEMP_MAX - f * (TEMP_MAX - TEMP_MIN));
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    const { rect, scale, offsetX } = getTransform();
+    const lx = (e.clientX - rect.left - offsetX) / scale;
+    if (lx >= BAR_L - 40) {
+      draggingBar = true;
+      canvas.setPointerCapture(e.pointerId);
+      updateTempFromClientY(e.clientY);
+    }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const { rect, scale, offsetX } = getTransform();
+    const lx = (e.clientX - rect.left - offsetX) / scale;
+    canvas.style.cursor = draggingBar ? 'ns-resize' : (lx >= BAR_L - 40 ? 'ns-resize' : 'default');
+    if (draggingBar) updateTempFromClientY(e.clientY);
+  });
+  canvas.addEventListener('pointerup', () => { draggingBar = false; });
+  canvas.addEventListener('pointercancel', () => { draggingBar = false; });
+
+  chips.forEach((c) => {
+    c.addEventListener('click', () => {
+      const s = Number(c.dataset.state);
+      setTemperature(s === 0 ? -20 : s === 1 ? 50 : 120);
+    });
+  });
+
+  document.getElementById('btnInfo').addEventListener('click', () => infoModal.classList.add('open'));
+  document.getElementById('btnCloseInfo').addEventListener('click', () => infoModal.classList.remove('open'));
+  infoModal.addEventListener('click', (e) => { if (e.target === infoModal) infoModal.classList.remove('open'); });
+
+  let lastTs = performance.now();
+  function loop(ts) {
+    const dtMs = Math.min(64, ts - lastTs);
+    lastTs = ts;
+    const dt = dtMs / 1000;
+    simTime += dt;
+    const steps = Math.max(1, Math.min(4, Math.round(dtMs / 16)));
+    for (let s = 0; s < steps; s++) stepPhysics(dt / steps);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  updateUI();
+  requestAnimationFrame(loop);
+
+  // Forward pinch-zoom / Ctrl+wheel to parent ExplainBoards sheet-zoom
+  window.addEventListener('wheel', function(e) {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'explainboards-sim-zoom-delta', deltaY: e.deltaY }, '*');
+      }
+    }
+  }, { passive: false });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Ηλεκτρικό ρεύμα — Υδραυλικό Ανάλογο</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: #f5f3ee;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+    color: #1b2a4a;
+    width: 100%; height: 100%;
+    overflow-x: hidden; overflow-y: auto;
+    user-select: none; -webkit-user-select: none;
+  }
+  body {
+    display: flex; flex-direction: column;
+    min-height: 100%;
+  }
+  .header {
+    text-align: center; padding: 10px 14px 4px;
+    font-size: 14px; font-weight: 600; color: #1b2a4a;
+    min-height: 32px;
+    display: flex; align-items: center; justify-content: center; line-height: 1.35;
+  }
+  #canvas-container {
+    flex: 1; position: relative;
+    overflow: hidden; background: transparent;
+    margin: 0 12px; width: calc(100% - 24px);
+  }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  .controls-area {
+    padding: 6px 12px 12px; display: flex; flex-direction: column; gap: 8px; flex-shrink: 0;
+  }
+  .controls-row {
+    display: flex; justify-content: space-between; align-items: stretch; gap: 8px;
+  }
+  .panel {
+    background: rgba(253, 251, 247, 0.90);
+    
+    
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 8px 24px -10px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    border-radius: 12px;
+    padding: 8px 10px;
+    display: flex; flex-direction: column; justify-content: center; flex: 1;
+  }
+  .panel-title {
+    font-size: 12px; font-weight: 700; text-align: center; margin-bottom: 6px; color: #475569;
+  }
+  .options-row {
+    display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;
+    background: rgba(253, 251, 247, 0.90);
+    
+    
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 8px 24px -10px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    border-radius: 12px;
+    padding: 6px 8px;
+  }
+  .opt-btn {
+    padding: 6px 12px; border: 1px solid #dcd4c4; border-radius: 8px;
+    background: rgba(253, 251, 247, 0.82);
+    font-size: 12.5px; font-weight: 600; color: #334155; cursor: pointer;
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .opt-btn:hover:not(:disabled):not(.active) {
+    background: rgba(255, 255, 255, 0.96);
+    border-color: #c8beac;
+    color: #1b2a4a;
+  }
+  .opt-btn.active {
+    background: #1b2a4a; border-color: #1b2a4a; color: #ffffff;
+    box-shadow: 0 4px 12px -4px rgba(27, 42, 74, 0.35);
+  }
+  .opt-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .volt-row { display: flex; gap: 6px; justify-content: space-between; }
+  .volt-btn {
+    flex: 1; padding: 6px 10px; border: 1px solid #dcd4c4; border-radius: 8px;
+    background: rgba(253, 251, 247, 0.82);
+    font-size: 12.5px; font-weight: 600; color: #334155; cursor: pointer;
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+    text-align: center;
+  }
+  .volt-btn:hover:not(.active) {
+    background: rgba(255, 255, 255, 0.96);
+    border-color: #c8beac;
+    color: #1b2a4a;
+  }
+  .volt-btn.active {
+    background: #1b2a4a; border-color: #1b2a4a; color: #ffffff;
+    box-shadow: 0 4px 12px -4px rgba(27, 42, 74, 0.35);
+  }
+  .icon { width: 15px; height: 15px; fill: currentColor; flex-shrink: 0; }
+
+  /* Compact responsive framing without excess vertical dead space */
+  html, body { height: auto !important; min-height: 100%; width: 100%; overflow-x: hidden; overflow-y: auto; }
+  #canvas-container {
+    flex: none !important;
+    display: block !important;
+    width: calc(100% - 24px) !important;
+    aspect-ratio: 540 / 350;
+    height: auto !important;
+    min-height: 280px;
+    max-height: calc(100vh - 185px);
+    margin: 6px 12px 10px !important;
+  }
+  #canvas-container canvas, #simCanvas {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+  }
+  .header, #headerText {
+    padding-top: 12px !important;
+    padding-bottom: 8px !important;
+  }
+</style>
+</head>
+<body>
+  <div class="header" id="headerText">Ανοιχτός διακόπτης — Δεν ρέει ρεύμα.</div>
+  <div id="canvas-container"><canvas id="simCanvas"></canvas></div>
+  <div class="controls-area">
+    <div class="options-row">
+      <button class="opt-btn" id="btnMag">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+        Μεγέθυνση
+      </button>
+      <button class="opt-btn" id="btnLamp">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7zm2.85 11.1l-.85.6V16h-4v-1.3l-.85-.6C7.8 12.16 7 10.63 7 9c0-2.76 2.24-5 5-5s5 2.24 5 5c0 1.63-.8 3.16-2.15 4.1z"/></svg>
+        Λαμπτήρας
+      </button>
+      <button class="opt-btn" id="btnEnergy">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M12 3C7.03 3 3 7.03 3 12s4.03 9 9 9 9-4.03 9-9-4.03-9-9-9zm0 16c-3.86 0-7-3.14-7-7s3.14-7 7-7 7 3.14 7 7-3.14 7-7 7zm-1-11h2v4h3l-4 4-4-4h3V8z"/></svg>
+        Ενέργεια
+      </button>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Συνολική Τάση</div>
+      <div class="volt-row">
+        <button class="volt-btn active" data-v="1.5">1.5 V</button>
+        <button class="volt-btn" data-v="3.0">3.0 V</button>
+        <button class="volt-btn" data-v="4.5">4.5 V</button>
+        <button class="volt-btn" data-v="6.0">6.0 V</button>
+      </div>
+    </div>
+  </div>
+
+
+<script>
+(function() {
+  window.__ebSimPaused = false;
+  window.addEventListener('message', function(e) {
+    if (e.data && e.data.type === 'explainboards-sim-visibility') {
+      window.__ebSimPaused = !e.data.visible;
+    }
+  });
+  var origRAF = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = function(cb) {
+    return origRAF(function(ts) {
+      if (document.hidden || window.__ebSimPaused) {
+        setTimeout(function() { window.requestAnimationFrame(cb); }, 180);
+        return;
+      }
+      cb(ts);
+    });
+  };
+})();
+</script>
+
+<script>
+const canvas = document.getElementById('simCanvas');
+const ctx = canvas.getContext('2d');
+const headerText = document.getElementById('headerText');
+
+const LOG_W = 600, LOG_H = 420;
+const WIRE_Y = 130, WIRE_HH = 5, MAG_HH = 82;
+const W_L = 80, W_R = 560;
+const CABLE_Y = 325, BAT_X = 320;
+const SW_Y1 = 205, SW_Y2 = 247, SW_MID = (SW_Y1+SW_Y2)/2;
+const B_SW_L = 306, B_SW_R = 334, B_FIL_Y = 100;
+const B_CX = 320, B_GR = 28, B_GCY = WIRE_Y - 38;
+
+// Water layout constants
+const W_BASE_Y = 350;         // ground level
+const W_LEFT_X = 110;         // left vertical pipe x
+const W_DIAG_START_X = 210;   // diagonal starts here (at top)
+const W_DIAG_END_X = 530;     // diagonal ends here (at ground)
+
+let voltage = 1.5;
+let mag = 0, magTarget = 0;
+let time = 0, lastTime = 0;
+let showSymbol = false, switchClosed = false;
+let showLamp = false, showEnergy = false;
+let magE = [], loopDots = [];
+
+function init() {
+  for(let i=0; i<22; i++) {
+    magE.push({ x: W_L+14+Math.random()*(W_R-W_L-28), baseY: WIRE_Y-58+Math.random()*116, yOff:0, freq:2.5+Math.random()*4, amp:3+Math.random()*9, phase:Math.random()*2*Math.PI, speed:0.8+Math.random()*0.4 });
+  }
+  for(let i=0; i<32; i++) loopDots.push({ t: i/32 });
+  requestAnimationFrame(loop);
+}
+
+document.getElementById('btnMag').onclick = () => { magTarget = magTarget===0 ? 1 : 0; };
+document.getElementById('btnLamp').onclick = () => { showLamp = !showLamp; if(!showLamp) showEnergy = false; };
+document.getElementById('btnEnergy').onclick = () => { showEnergy = !showEnergy; };
+document.querySelectorAll('.volt-btn').forEach(btn => {
+  btn.onclick = (e) => { document.querySelectorAll('.volt-btn').forEach(b=>b.classList.remove('active')); e.target.classList.add('active'); voltage = parseFloat(e.target.getAttribute('data-v')); };
+});
+
+function updateInstruction() {
+  let text = '';
+  if(!switchClosed) text = 'Ανοιχτός διακόπτης — Δεν ρέει ρεύμα.';
+  else {
+    let n = Math.round(voltage / 1.5);
+    if(showEnergy) {
+      text = 'Η υδροτουρμπίνα μετατρέπει τη δυναμική ενέργεια σε κίνηση!';
+    } else if(showLamp) {
+      text = 'Πριν τον λαμπτήρα: e⁻ με υψηλή ενέργεια. Μετά: χαμηλή.';
+    } else if(n === 1) {
+      text = 'Τα ηλεκτρόνια ολισθαίνουν αργά μέσα στον αγωγό, σκεδαζόμενα από τα ιόντα.';
+    } else {
+      text = n + 'πλάσια τάση → ' + n + 'πλάσια ταχύτητα ολίσθησης.';
+    }
+  }
+  headerText.innerText = text;
+}
+
+function updateButtons() {
+  const bM = document.getElementById('btnMag'), bL = document.getElementById('btnLamp'), bE = document.getElementById('btnEnergy');
+  bM.disabled = !(switchClosed && !showLamp && !showEnergy);
+  bL.disabled = !(switchClosed && mag < 0.01 && magTarget === 0 && !showEnergy);
+  bE.disabled = !(switchClosed && showLamp);
+  bM.classList.toggle('active', magTarget === 1);
+  bL.classList.toggle('active', showLamp);
+  bE.classList.toggle('active', showEnergy);
+}
+
+function handleResize() {
+  const c = document.getElementById('canvas-container'), r = c.getBoundingClientRect();
+  if(!r.width||!r.height) return;
+  canvas.width = r.width * devicePixelRatio;
+  canvas.height = r.height * devicePixelRatio;
+  canvas.style.width = r.width+'px'; canvas.style.height = r.height+'px';
+}
+addEventListener('resize', handleResize); handleResize();
+
+canvas.addEventListener('pointerdown', (e) => {
+  const r = canvas.getBoundingClientRect();
+  const s = Math.min(r.width/LOG_W, r.height/LOG_H);
+  const dx = r.width/2 - ((W_L+W_R)/2)*s;
+  const lx = (e.clientX-r.left-dx)/s, ly = (e.clientY-r.top)/s;
+
+  if(showEnergy) {
+    // Valve toggle (on left pipe near bottom)
+    if(Math.abs(lx - W_LEFT_X) < 30 && Math.abs(ly - (W_BASE_Y - 30)) < 25) {
+      switchClosed = !switchClosed;
+      return;
+    }
+  } else {
+    if(Math.abs(lx-W_L)<32 && Math.abs(ly-SW_MID)<32) { switchClosed = !switchClosed; if(!switchClosed) magTarget=0; return; }
+    if(!showEnergy) { const hw = getBatHW(); if(ly>CABLE_Y-40&&ly<CABLE_Y+50&&lx>BAT_X-hw-15&&lx<BAT_X+hw+15) showSymbol=!showSymbol; }
+  }
+});
+
+// ============ NORMAL MODE PHYSICS ============
+function getBatHW() { return Math.round(voltage/1.5)*49; }
+function getWaypoints() {
+  if(showEnergy) return getWaterWaypoints();
+  const hw = getBatHW();
+  let pts = [{x:BAT_X-hw,y:CABLE_Y},{x:W_L,y:CABLE_Y},{x:W_L,y:WIRE_Y}];
+  if(showLamp) pts.push({x:B_SW_L,y:WIRE_Y},{x:B_SW_L,y:B_FIL_Y},{x:B_SW_R,y:B_FIL_Y},{x:B_SW_R,y:WIRE_Y});
+  pts.push({x:W_R,y:WIRE_Y},{x:W_R,y:CABLE_Y},{x:BAT_X+hw,y:CABLE_Y});
+  return pts;
+}
+
+// ============ WATER MODE - DIAGONAL PATH ============
+function getWaterTopY() {
+  let n = Math.round(voltage / 1.5);
+  // 1 pump: 275, 2: 200, 3: 125, 4: 50
+  return Math.max(50, W_BASE_Y - 75 * n);
+}
+
+function getWaterWaypoints() {
+  let topY = getWaterTopY();
+  // Path: pump → up left pipe → short top → DIAGONAL down → ground → back to pump
+  return [
+    {x: W_LEFT_X + 30, y: W_BASE_Y},    // 0: pump area output
+    {x: W_LEFT_X, y: W_BASE_Y},          // 1: left bottom
+    {x: W_LEFT_X, y: topY},              // 2: left top (height!)
+    {x: W_DIAG_START_X, y: topY},        // 3: start of diagonal
+    {x: W_DIAG_END_X, y: W_BASE_Y}       // 4: end of diagonal (ground)
+  ];
+}
+
+function getTurbinePos() {
+  let topY = getWaterTopY();
+  return {
+    x: (W_DIAG_START_X + W_DIAG_END_X) / 2,
+    y: (topY + W_BASE_Y) / 2
+  };
+}
+
+function getDiagAngle() {
+  let topY = getWaterTopY();
+  return Math.atan2(W_BASE_Y - topY, W_DIAG_END_X - W_DIAG_START_X);
+}
+
+function getPathLen(pts) { let l=0; for(let i=0;i<pts.length-1;i++) l+=Math.hypot(pts[i+1].x-pts[i].x, pts[i+1].y-pts[i].y); return l; }
+function getPosOnPath(t, pts, pLen) {
+  let d=t*pLen, cum=0;
+  for(let i=0;i<pts.length-1;i++) { let seg=Math.hypot(pts[i+1].x-pts[i].x, pts[i+1].y-pts[i].y); if(cum+seg>=d){let f=(d-cum)/seg; return{x:pts[i].x+(pts[i+1].x-pts[i].x)*f, y:pts[i].y+(pts[i+1].y-pts[i].y)*f};} cum+=seg; }
+  return pts[pts.length-1];
+}
+
+function getWaterEnergy(pos) {
+  // Energy is simply based on HEIGHT (higher = more PE)
+  return Math.max(0, Math.min(1, (W_BASE_Y - pos.y) / (W_BASE_Y - getWaterTopY())));
+}
+
+function getEnergyAt(t, pts, pLen) {
+  // For normal mode (lamp)
+  let cum=0, tB=0.5;
+  for(let i=0;i<pts.length-1;i++){let seg=Math.hypot(pts[i+1].x-pts[i].x,pts[i+1].y-pts[i].y); if(Math.abs(pts[i].y-pts[i+1].y)<1&&pts[i].x<320&&pts[i+1].x>320){tB=(cum+(320-pts[i].x))/pLen;break;} cum+=seg;}
+  if(t>tB+0.015)return 0.15; if(t>tB-0.015)return 1.0-0.85*((t-(tB-0.015))/0.03); return 1.0;
+}
+
+// ============ MAIN LOOP ============
+function loop(timestamp) {
+  if(!lastTime)lastTime=timestamp; let dtMs=timestamp-lastTime; lastTime=timestamp;
+  if(dtMs>100)dtMs=100; let dt=dtMs/1000.0; time+=dt;
+  if(mag<magTarget) mag=Math.min(mag+dt*1.9,magTarget);
+  else if(mag>magTarget) mag=Math.max(mag-dt*1.9,magTarget);
+  updateInstruction(); updateButtons();
+  if(switchClosed) {
+    let vR=voltage/1.5, pts=getWaypoints(), pLen=getPathLen(pts);
+    let speedFactor = showEnergy ? Math.pow(vR,0.35) : vR;
+    for(let d of loopDots){d.t+=42*speedFactor*dt/pLen; if(d.t>1)d.t-=1;}
+    if(!showEnergy){let drift=40*vR; for(let e of magE){e.x+=drift*dt*e.speed; e.yOff=Math.sin(time*e.freq+e.phase)*e.amp; if(e.x>W_R-8){e.x=W_L+8;e.baseY=WIRE_Y-58+Math.random()*116;}}}
+  }
+  render(); requestAnimationFrame(loop);
+}
+
+// ============ RENDER ============
+function render() {
+  const r=canvas.getBoundingClientRect(); if(!r.width)return;
+  const w=canvas.width,h=canvas.height;
+  ctx.clearRect(0,0,w,h);
+  const s=Math.min(w/LOG_W, h/LOG_H);
+  const cx=(W_L+W_R)/2, dx=w/2-cx*s;
+  ctx.save(); ctx.translate(dx,0); ctx.scale(s,s);
+  let pts=getWaypoints(), pLen=getPathLen(pts);
+  if(showEnergy) {
+    drawHeightBg();
+    drawPipes(pts);
+    drawValve();
+    drawWaterPump();
+    drawWaterTurbine();
+    if(switchClosed) { drawWaterfall(); drawWaterSplash(); }
+    drawWaterDrops(pts, pLen);
+    drawHeightMarkers();
+  } else {
+    drawCircuitWire(pts); drawSwitch();
+    showSymbol ? drawBatterySymbol() : drawBatteries();
+    if(showLamp&&switchClosed) drawBulbGlow();
+    if(showLamp) drawBulb();
+    if(showLamp&&switchClosed) drawRays();
+    drawLoopDots(pts,pLen);
+    let m=Math.max(0,Math.min(1,mag)); m=m*m*(3-2*m);
+    if(m>0.01)drawMagnified(m);
+    if(switchClosed&&!showLamp)drawForce(m);
+  }
+  ctx.restore();
+}
+
+// ============ NORMAL MODE DRAWING (identical to electric_current) ============
+function drawPath(pts,col,w){ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i].x,pts[i].y);ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();}
+function drawCircuitWire(pts){if(switchClosed){drawPath(pts,'#1E1E1E',WIRE_HH*2);}else{drawPath([pts[0],pts[1],{x:W_L,y:SW_Y2}],'#1E1E1E',WIRE_HH*2);let rest=[{x:W_L,y:SW_Y1}];for(let i=2;i<pts.length;i++)rest.push(pts[i]);drawPath(rest,'#1E1E1E',WIRE_HH*2);}}
+function drawSwitch(){const x=W_L,r=6;ctx.fillStyle='#333';ctx.strokeStyle='#888';ctx.lineWidth=1.5;[SW_Y1,SW_Y2].forEach(y=>{ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.stroke();});ctx.strokeStyle='#444';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x,SW_Y2);if(switchClosed)ctx.lineTo(x,SW_Y1);else{const len=SW_Y2-SW_Y1,a=40*Math.PI/180;ctx.lineTo(x+Math.sin(a)*len,SW_Y2-Math.cos(a)*len);}ctx.stroke();ctx.beginPath();ctx.arc(x+18,SW_MID,8,0,Math.PI*2);ctx.fillStyle=switchClosed?'#4CAF50':'#E53935';ctx.fill();ctx.strokeStyle='rgba(255,255,255,0.5)';ctx.stroke();}
+function drawBatteries(){let n=Math.round(voltage/1.5),cellW=98,sx=BAT_X-n*cellW/2;for(let i=0;i<n;i++){let x=sx+i*cellW;let g=ctx.createLinearGradient(0,CABLE_Y-25,0,CABLE_Y+25);g.addColorStop(0,'#6A8FAA');g.addColorStop(1,'#3F5F73');ctx.fillStyle=g;ctx.beginPath();ctx.roundRect(x,CABLE_Y-25,88,50,4);ctx.fill();ctx.strokeStyle='#334455';ctx.lineWidth=1.2;ctx.stroke();ctx.fillStyle='#445566';ctx.beginPath();ctx.roundRect(x,CABLE_Y-25,6,50,4);ctx.fill();ctx.fillStyle='#CC9933';ctx.beginPath();ctx.roundRect(x+88,CABLE_Y-12,10,24,2);ctx.fill();ctx.fillStyle='#555';ctx.font='bold 16px sans-serif';ctx.fillText('1.5 V',x+25,CABLE_Y+44);}ctx.fillStyle='#1565C0';ctx.font='bold 24px sans-serif';ctx.fillText('−',sx-16,CABLE_Y-30);ctx.fillStyle='#C62828';ctx.fillText('+',sx+n*cellW-5,CABLE_Y-30);}
+function drawBatterySymbol(){let n=Math.round(voltage/1.5),lg=18,cg=12,iW=n*lg+(n-1)*cg,l=BAT_X-iW/2-22,r=BAT_X+iW/2+22;ctx.strokeStyle='#555';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(l,CABLE_Y);ctx.lineTo(r,CABLE_Y);ctx.stroke();ctx.fillStyle='#EEE';ctx.fillRect(BAT_X-iW/2-3,CABLE_Y-22,iW+6,44);let cx0=BAT_X-iW/2;for(let i=0;i<n;i++){let cx=cx0+i*(lg+cg);ctx.beginPath();ctx.moveTo(cx,CABLE_Y-10);ctx.lineTo(cx,CABLE_Y+10);ctx.strokeStyle='#555';ctx.lineWidth=2.5;ctx.stroke();ctx.beginPath();ctx.moveTo(cx+lg,CABLE_Y-18);ctx.lineTo(cx+lg,CABLE_Y+18);ctx.strokeStyle='#C62828';ctx.lineWidth=5;ctx.stroke();}ctx.fillStyle='#1565C0';ctx.font='bold 13px sans-serif';ctx.fillText('−',l-10,CABLE_Y-15);ctx.fillStyle='#C62828';ctx.fillText('+',r+2,CABLE_Y-15);ctx.fillStyle='#444';ctx.font='bold 15px sans-serif';ctx.fillText(voltage.toFixed(1)+' V',BAT_X-18,CABLE_Y+42);}
+function drawBulb(){let fOn=switchClosed,vR=voltage/1.5;ctx.fillStyle='#555';ctx.beginPath();ctx.arc(B_SW_L,WIRE_Y,4.5,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(B_SW_R,WIRE_Y,4.5,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#666';ctx.lineWidth=2;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(B_SW_L,WIRE_Y);ctx.lineTo(B_SW_L,B_FIL_Y);ctx.stroke();ctx.beginPath();ctx.moveTo(B_SW_R,WIRE_Y);ctx.lineTo(B_SW_R,B_FIL_Y);ctx.stroke();let gA=fOn?(0.33+0.2*vR/4):0.26;ctx.fillStyle=fOn?'rgba(255,251,224,'+gA+')':'rgba(240,237,232,0.26)';ctx.beginPath();ctx.arc(B_CX,B_GCY,B_GR,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#999';ctx.lineWidth=1.4;ctx.stroke();let fC='#888';if(fOn){let t=(voltage-1.5)/4.5;fC='rgb(255,'+Math.round(170+85*t)+','+Math.round(85+170*t)+')';}ctx.strokeStyle=fC;ctx.lineWidth=fOn?2.8+vR*0.3:1.5;ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(B_SW_L,B_FIL_Y);const zN=5,zA=7,zW=(B_SW_R-B_SW_L)/zN;for(let i=0;i<zN;i++)ctx.lineTo(B_SW_L+(i+0.5)*zW,B_FIL_Y+(i%2===0?-zA:zA));ctx.lineTo(B_SW_R,B_FIL_Y);ctx.stroke();if(fOn){ctx.save();ctx.strokeStyle=fC.replace('rgb','rgba').replace(')',',0.4)');ctx.lineWidth=10;ctx.stroke();ctx.restore();}}
+function drawBulbGlow(){let vR=voltage/1.5,p=0.8+0.2*Math.sin(time*5.5),i=vR*p;[{r:70,a:0.22},{r:48,a:0.4},{r:28,a:0.6}].forEach(c=>{let g=ctx.createRadialGradient(B_CX,B_GCY,0,B_CX,B_GCY,c.r);g.addColorStop(0,'rgba(255,230,80,'+(c.a*i)+')');g.addColorStop(1,'rgba(255,230,80,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(B_CX,B_GCY,c.r,0,Math.PI*2);ctx.fill();});}
+function drawRays(){let vR=voltage/1.5,p=0.8+0.2*Math.sin(time*5.5),nR=Math.round(8+5*vR),rL=(14+12*vR)*p,sR=B_GR+5;ctx.lineWidth=1.5+0.4*vR;ctx.lineCap='round';for(let i=0;i<nR;i++){let a=i*2*Math.PI/nR-Math.PI/4,n=((a%Math.PI*2)+Math.PI*2)%(Math.PI*2);if(n>0.9&&n<2.3)continue;ctx.strokeStyle='rgba(255,210,50,'+((0.4+0.25*vR)*p)+')';ctx.beginPath();ctx.moveTo(B_CX+Math.cos(a)*sR,B_GCY+Math.sin(a)*sR);ctx.lineTo(B_CX+Math.cos(a)*(sR+rL),B_GCY+Math.sin(a)*(sR+rL));ctx.stroke();}}
+function drawLoopDots(pts,pLen){for(let d of loopDots){let pos=getPosOnPath(d.t,pts,pLen);if(!switchClosed&&pos.x<W_L+2&&pos.y>SW_Y1-4&&pos.y<SW_Y2+4)continue;let e=1.0;if(showLamp&&switchClosed)e=getEnergyAt(d.t,pts,pLen);let r=3+1.2*e,cR=0x78,cG=0x90,cB=0x9C,hR=showLamp?0x76:0x42,hG=showLamp?0xFF:0xA5,hB=showLamp?0x03:0xF5;let fR=Math.round(cR+(hR-cR)*e),fG=Math.round(cG+(hG-cG)*e),fB=Math.round(cB+(hB-cB)*e);if(e>0.6){ctx.save();ctx.fillStyle='rgba('+hR+','+hG+','+hB+',0.28)';ctx.beginPath();ctx.arc(pos.x,pos.y,r+5,0,Math.PI*2);ctx.fill();ctx.restore();}ctx.fillStyle='rgb('+fR+','+fG+','+fB+')';ctx.beginPath();ctx.arc(pos.x,pos.y,r,0,Math.PI*2);ctx.fill();}}
+function drawMagnified(m){let curHH=WIRE_HH+(MAG_HH-WIRE_HH)*m,cR=WIRE_HH+(12-WIRE_HH)*m,cx=(W_L+W_R)/2;ctx.save();ctx.beginPath();ctx.roundRect(cx-(W_R-W_L+8)/2,WIRE_Y-curHH,W_R-W_L+8,curHH*2,cR);ctx.clip();let g=ctx.createLinearGradient(0,WIRE_Y-MAG_HH,0,WIRE_Y+MAG_HH);g.addColorStop(0,'#EAD0A8');g.addColorStop(1,'#D4A574');ctx.fillStyle=g;ctx.fillRect(cx-(W_R-W_L+8)/2,WIRE_Y-MAG_HH,W_R-W_L+8,MAG_HH*2);ctx.fillStyle='rgba(180,120,60,'+(0.25*m)+')';ctx.strokeStyle='rgba(100,55,20,'+(0.55*m)+')';ctx.lineWidth=1.5;let ddx=34,dy=30;for(let y=WIRE_Y-MAG_HH+16;y<WIRE_Y+MAG_HH-10;y+=dy){let row=Math.round((y-(WIRE_Y-MAG_HH+16))/dy),ox=row%2?ddx*0.5:0;for(let x=W_L+12+ox;x<W_R-8;x+=ddx){ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.moveTo(x-3.5,y);ctx.lineTo(x+3.5,y);ctx.stroke();ctx.beginPath();ctx.moveTo(x,y-3.5);ctx.lineTo(x,y+3.5);ctx.stroke();}}if(switchClosed){for(let e of magE){let ey=e.baseY+e.yOff;if(ey<WIRE_Y-MAG_HH+8||ey>WIRE_Y+MAG_HH-8)continue;ctx.save();ctx.fillStyle='rgba(21,101,192,'+(0.22*m)+')';ctx.beginPath();ctx.arc(e.x,ey,11.5,0,Math.PI*2);ctx.fill();ctx.restore();ctx.fillStyle='#1565C0';ctx.beginPath();ctx.arc(e.x,ey,6.5,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#FFF';ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(e.x,ey,6.5,0,Math.PI*2);ctx.stroke();ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(e.x-3.5,ey);ctx.lineTo(e.x+3.5,ey);ctx.stroke();}}ctx.restore();ctx.strokeStyle='rgba(30,30,30,'+m+')';ctx.lineWidth=2.5;ctx.beginPath();ctx.roundRect(cx-(W_R-W_L+8)/2,WIRE_Y-curHH,W_R-W_L+8,curHH*2,cR);ctx.stroke();}
+function drawForce(m){let vR=voltage/1.5,len=35*vR,th=2.5+vR,topY=WIRE_Y-(WIRE_HH+(MAG_HH-WIRE_HH)*m),y=topY-16,sx=LOG_W/2-len/2,ex=LOG_W/2+len/2;ctx.strokeStyle='#2E7D32';ctx.fillStyle='#2E7D32';ctx.lineWidth=th;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(sx,y);ctx.lineTo(ex-6,y);ctx.stroke();let a=7+1.5*vR;ctx.beginPath();ctx.moveTo(ex+2,y);ctx.lineTo(ex-a,y-a*0.5);ctx.lineTo(ex-a,y+a*0.5);ctx.fill();ctx.font='italic bold 18px sans-serif';ctx.fillText('F',ex+8,y+5);}
+
+// ============================================================
+// WATER ANALOGY — DYNAMIC HEIGHT
+// ============================================================
+
+function drawHeightBg() {
+  let topY = getWaterTopY();
+  // Subtle gradient background suggesting elevation
+  let g = ctx.createLinearGradient(0, topY - 20, 0, W_BASE_Y + 20);
+  g.addColorStop(0, 'rgba(135,206,250,0.08)');
+  g.addColorStop(0.7, 'rgba(135,206,250,0.02)');
+  g.addColorStop(1, 'rgba(139,119,101,0.06)');
+  ctx.fillStyle = g;
+  ctx.fillRect(W_LEFT_X - 60, topY - 20, W_DIAG_END_X - W_LEFT_X + 80, W_BASE_Y - topY + 40);
+  
+  // Ground line
+  ctx.strokeStyle = 'rgba(139,119,101,0.3)';
+  ctx.lineWidth = 2; ctx.setLineDash([6,4]);
+  ctx.beginPath(); ctx.moveTo(W_LEFT_X - 50, W_BASE_Y); ctx.lineTo(W_DIAG_END_X + 20, W_BASE_Y); ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function drawHeightMarkers() {
+  let topY = getWaterTopY();
+  let n = Math.round(voltage / 1.5);
+  let totalH = W_BASE_Y - topY;
+  
+  // Only faint dashed horizontal lines showing height levels
+  ctx.strokeStyle = 'rgba(230,81,0,0.2)'; ctx.lineWidth = 1; ctx.setLineDash([3,3]);
+  let meterH = totalH / n;
+  for(let i=1; i<=n; i++) {
+    let y = W_BASE_Y - meterH * i;
+    ctx.beginPath(); ctx.moveTo(W_LEFT_X - 15, y); ctx.lineTo(W_DIAG_START_X + 30, y); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+}
+
+function drawPipes(pts) {
+  let pW = 16;
+  let segs = [];
+  for(let i=0; i<pts.length-1; i++) segs.push([pts[i], pts[i+1]]);
+  segs.push([pts[pts.length-1], pts[0]]); // close loop
+  
+  for(let s of segs) {
+    let a=s[0], b=s[1], dx=b.x-a.x, dy=b.y-a.y, len=Math.hypot(dx,dy);
+    if(len<1) continue;
+    let nx=-dy/len*pW/2, ny=dx/len*pW/2;
+    
+    let gx1=(a.x+b.x)/2+nx, gy1=(a.y+b.y)/2+ny;
+    let gx2=(a.x+b.x)/2-nx, gy2=(a.y+b.y)/2-ny;
+    let g = ctx.createLinearGradient(gx1,gy1,gx2,gy2);
+    g.addColorStop(0,'#8899AA'); g.addColorStop(0.35,'#B0C4D8'); g.addColorStop(0.65,'#9BB0C0'); g.addColorStop(1,'#667788');
+    
+    ctx.beginPath();
+    ctx.moveTo(a.x+nx,a.y+ny); ctx.lineTo(b.x+nx,b.y+ny);
+    ctx.lineTo(b.x-nx,b.y-ny); ctx.lineTo(a.x-nx,a.y-ny);
+    ctx.closePath(); ctx.fillStyle=g; ctx.fill();
+    
+    if(switchClosed) {
+      let wnx=nx*0.45, wny=ny*0.45;
+      ctx.beginPath();
+      ctx.moveTo(a.x+wnx,a.y+wny); ctx.lineTo(b.x+wnx,b.y+wny);
+      ctx.lineTo(b.x-wnx,b.y-wny); ctx.lineTo(a.x-wnx,a.y-wny);
+      ctx.closePath(); ctx.fillStyle='rgba(33,150,243,0.3)'; ctx.fill();
+    }
+    
+    ctx.strokeStyle='#556677'; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(a.x+nx,a.y+ny); ctx.lineTo(b.x+nx,b.y+ny); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(a.x-nx,a.y-ny); ctx.lineTo(b.x-nx,b.y-ny); ctx.stroke();
+  }
+  
+  // Joints at path corners
+  ctx.fillStyle='#8899AA';
+  for(let p of pts) {
+    ctx.beginPath(); ctx.arc(p.x,p.y,pW/2+3,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='#556677'; ctx.lineWidth=1.5; ctx.stroke();
+  }
+}
+
+function drawValve() {
+  let vx = W_LEFT_X, vy = W_BASE_Y - 25;
+  let r = 10;
+  ctx.fillStyle = switchClosed ? '#4CAF50' : '#E53935';
+  ctx.beginPath(); ctx.arc(vx, vy, r, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#333'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.strokeStyle = '#555'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  if(switchClosed) {
+    ctx.beginPath(); ctx.moveTo(vx, vy-r-2); ctx.lineTo(vx, vy-r-14); ctx.stroke();
+  } else {
+    ctx.beginPath(); ctx.moveTo(vx, vy-r-2); ctx.lineTo(vx+12, vy-r-10); ctx.stroke();
+  }
+  ctx.fillStyle = '#555'; ctx.font = '10px sans-serif';
+  ctx.fillText(switchClosed ? 'ΑΝΟΙΧΤΗ' : 'ΚΛΕΙΣΤΗ', vx - 18, vy + r + 14);
+  if(switchClosed) {
+    ctx.fillStyle = 'rgba(76,175,80,0.15)';
+    ctx.beginPath(); ctx.arc(vx, vy, r+4, 0, Math.PI*2); ctx.fill();
+  }
+}
+
+function drawWaterPump() {
+  let n = Math.round(voltage / 1.5);
+  let pumpW = 40, gap = 4;
+  let totalW = n * pumpW + (n-1) * gap;
+  // Pumps at bottom-left, on the bottom pipe just right of left pipe
+  let pumpCenterX = W_LEFT_X + 25 + totalW/2;
+  let startX = W_LEFT_X + 25;
+  
+  for(let i=0; i<n; i++) {
+    let cx = startX + i*(pumpW+gap) + pumpW/2;
+    drawSinglePump(cx, W_BASE_Y, pumpW);
+  }
+  
+  ctx.fillStyle = '#2E7D32'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(n + ' αντλί' + (n===1?'α':'ες'), pumpCenterX, W_BASE_Y + 34);
+  ctx.textAlign = 'left';
+}
+
+function drawSinglePump(cx, cy, pw) {
+  let ph = 38;
+  let g = ctx.createLinearGradient(cx-pw/2, 0, cx+pw/2, 0);
+  g.addColorStop(0,'#2E7D32'); g.addColorStop(0.5,'#43A047'); g.addColorStop(1,'#2E7D32');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.roundRect(cx-pw/2, cy-ph/2, pw, ph, 5); ctx.fill();
+  ctx.strokeStyle = '#1B5E20'; ctx.lineWidth = 2; ctx.stroke();
+  
+  let impR = 11, nB = 4;
+  let rot = switchClosed ? time * 6 : 0;  // constant speed (like 2 pumps)
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot);
+  for(let i=0; i<nB; i++) {
+    let a = (i/nB)*Math.PI*2;
+    ctx.fillStyle = 'rgba(129,199,132,0.8)';
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.arc(0,0,impR, a-0.35, a+0.35); ctx.fill();
+  }
+  ctx.restore();
+  ctx.fillStyle='#66BB6A'; ctx.beginPath(); ctx.arc(cx,cy,4,0,Math.PI*2); ctx.fill();
+  
+  if(switchClosed) {
+    let ap = (time*2.5) % 1.0;
+    for(let a=0; a<2; a++) {
+      let p = (ap + a*0.5) % 1.0;
+      let ay = cy - ph/2 - 4 - p*18;
+      ctx.fillStyle = 'rgba(33,150,243,' + (1-p)*0.5 + ')';
+      ctx.beginPath(); ctx.moveTo(cx,ay-4); ctx.lineTo(cx-3,ay+2); ctx.lineTo(cx+3,ay+2); ctx.fill();
+    }
+  }
+}
+
+function drawWaterTurbine() {
+  // Turbine at MIDPOINT of diagonal!
+  let tp = getTurbinePos();
+  let cx = tp.x, cy = tp.y;
+  let angle = getDiagAngle(); // slope angle
+  let r = 26;
+  let fOn = switchClosed;
+  let vR = voltage / 1.5;
+  
+  // Housing (circular, slightly transparent so diagonal pipe shows through)
+  let g = ctx.createRadialGradient(cx,cy,0,cx,cy,r);
+  g.addColorStop(0,'#546E7A'); g.addColorStop(1,'#37474F');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle='#263238'; ctx.lineWidth=2.5; ctx.stroke();
+  
+  // Paddle wheel - rotated to match slope
+  let nB = 8, bLen = r - 5;
+  let rot = fOn ? time * (2+2.5*vR) : 0;
+  ctx.save(); ctx.translate(cx,cy); ctx.rotate(rot);
+  for(let i=0; i<nB; i++) {
+    let a = (i/nB)*Math.PI*2;
+    let bx = Math.cos(a)*bLen, by = Math.sin(a)*bLen;
+    // Spoke
+    ctx.strokeStyle='#B0BEC5'; ctx.lineWidth=3; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(bx,by); ctx.stroke();
+    // Paddle at end
+    let px=Math.cos(a+Math.PI/2)*6, py=Math.sin(a+Math.PI/2)*6;
+    ctx.strokeStyle='#CFD8DC'; ctx.lineWidth=2.5;
+    ctx.beginPath(); ctx.moveTo(bx-px,by-py); ctx.lineTo(bx+px,by+py); ctx.stroke();
+  }
+  ctx.restore();
+  
+  // Center hub
+  ctx.fillStyle='#455A64'; ctx.beginPath(); ctx.arc(cx,cy,5,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle='#37474F'; ctx.lineWidth=1.5; ctx.stroke();
+  
+  // Energy glow when running
+  if(fOn) {
+    let pulse = 0.7+0.3*Math.sin(time*4);
+    ctx.save(); 
+    ctx.fillStyle='rgba(255,235,59,'+(0.12*vR*pulse)+')';
+    ctx.beginPath(); ctx.arc(cx,cy,r+12+5*vR*pulse,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+  
+  // Label (offset to not overlap pipe)
+  ctx.fillStyle='#455A64'; ctx.font='bold 12px sans-serif'; ctx.textAlign='center';
+  // Place label perpendicular to diagonal, on the upper-left side
+  let labelDx = Math.sin(angle) * (r + 14);
+  let labelDy = -Math.cos(angle) * (r + 14);
+  ctx.fillText('Νερόμυλος', cx + labelDx, cy + labelDy);
+  ctx.textAlign='left';
+}
+
+function drawWaterfall() {
+  // Animated water drops along the DIAGONAL pipe
+  let topY = getWaterTopY();
+  let vR = voltage / 1.5;
+  let nDrops = Math.round(10 + 8*vR);
+  
+  for(let i=0; i<nDrops; i++) {
+    let phase = (time*(1.2+0.5*vR) + i*0.12) % 1.0;
+    // Position along diagonal
+    let x = W_DIAG_START_X + phase * (W_DIAG_END_X - W_DIAG_START_X);
+    let y = topY + phase * (W_BASE_Y - topY);
+    let speed = 0.4 + phase * 1.2;
+    let dropR = 1.5 + speed;
+    let alpha = 0.1 + 0.2 * phase;
+    
+    // Slight perpendicular scatter
+    let angle = getDiagAngle();
+    let scatter = Math.sin(time*3 + i*2.5) * (2 + phase * 3);
+    let sx = -Math.sin(angle) * scatter;
+    let sy = Math.cos(angle) * scatter;
+    
+    ctx.fillStyle = 'rgba(33,150,243,' + alpha + ')';
+    ctx.beginPath(); ctx.arc(x + sx, y + sy, dropR, 0, Math.PI*2); ctx.fill();
+  }
+}
+
+function drawWaterSplash() {
+  let tp = getTurbinePos();
+  let cx = tp.x, cy = tp.y;
+  let vR = voltage / 1.5;
+  let nDrops = Math.round(5+5*vR);
+  
+  for(let i=0; i<nDrops; i++) {
+    let phase = (time*(0.7+0.2*vR) + i*0.18) % 1.2;
+    if(phase > 0.9) continue;
+    let p = phase / 0.9;
+    let angle = (i/nDrops)*Math.PI*2;
+    let dist = 20 + 30*p;
+    let px = cx + Math.cos(angle)*dist;
+    let py = cy + Math.sin(angle)*dist*0.5 - 8*p*(1-p);
+    ctx.fillStyle = 'rgba(100,181,246,' + (1-p)*0.35 + ')';
+    ctx.beginPath(); ctx.arc(px, py, 2+(1-p)*1.5, 0, Math.PI*2); ctx.fill();
+  }
+}
+
+function drawWaterDrops(pts, pLen) {
+  let fullPts = [...pts, pts[0]];
+  let fullLen = getPathLen(fullPts);
+  
+  for(let i=0; i<loopDots.length; i+=2) {
+    let d = loopDots[i];
+    let pos = getPosOnPath(d.t, fullPts, fullLen);
+    if(!switchClosed) continue;
+    
+    let energy = getWaterEnergy(pos);
+    let r = 3.5 + 3.5 * energy;
+    
+    let hR=13, hG=71, hB=161;
+    let lR=144, lG=202, lB=249;
+    let fR=Math.round(lR+(hR-lR)*energy);
+    let fG=Math.round(lG+(hG-lG)*energy);
+    let fB=Math.round(lB+(hB-lB)*energy);
+    
+    if(energy > 0.4) {
+      ctx.save(); 
+      ctx.fillStyle='rgba(33,150,243,'+(0.25*energy)+')';
+      ctx.beginPath(); ctx.arc(pos.x,pos.y,r+4,0,Math.PI*2); ctx.fill();
+      ctx.restore();
+    }
+    
+    ctx.fillStyle='rgb('+fR+','+fG+','+fB+')';
+    ctx.beginPath(); ctx.arc(pos.x, pos.y, r*0.8, 0, Math.PI*2); ctx.fill();
+    
+    ctx.fillStyle='rgba(255,255,255,0.3)';
+    ctx.beginPath(); ctx.arc(pos.x-r*0.2, pos.y-r*0.15, r*0.3, 0, Math.PI*2); ctx.fill();
+  }
+}
+
+init();
+</script>
+<script>
+(function() {
+  const cont = document.getElementById('canvas-container');
+  if (cont && typeof ResizeObserver !== 'undefined' && typeof handleResize === 'function') {
+    new ResizeObserver(handleResize).observe(cont);
+  }
+})();
+</script>
+
+<script>
+window.addEventListener('wheel', function(e) {
+  if (e.ctrlKey || e.metaKey) {
+    e.preventDefault();
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'explainboards-sim-zoom-delta', deltaY: e.deltaY }, '*');
+    }
+  }
+}, { passive: false });
+</script>
+
+</body>
+</html>

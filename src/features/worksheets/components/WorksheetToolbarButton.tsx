@@ -33,9 +33,15 @@ export const WorksheetToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = ({
   }, [isOpen]);
 
   // Auto-open left Worksheet dock when switching to a Worksheet notebook; close when switching to a regular note
+  // (Skip initial hydration transition from placeholder 'nb-blank-1' so refresh preserves the user's open dock!)
   useEffect(() => {
     const curId = ctx.activeNotebook?.id;
-    if (prevNbIdRef.current && curId && prevNbIdRef.current !== curId) {
+    if (
+      prevNbIdRef.current &&
+      prevNbIdRef.current !== 'nb-blank-1' &&
+      curId &&
+      prevNbIdRef.current !== curId
+    ) {
       setIsOpen(isWorksheetNotebook(ctx.activeNotebook));
     }
     prevNbIdRef.current = curId;

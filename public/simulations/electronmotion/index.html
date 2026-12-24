@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Κίνηση ηλεκτρονίου στο πλέγμα μετάλλου</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    height: 100%; width: 100%; margin: 0; padding: 0;
+    background: #f5f3ee;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+    color: #1b2a4a;
+    overflow: hidden;
+  }
+  body {
+    display: flex; justify-content: center; align-items: center;
+    user-select: none; -webkit-user-select: none;
+    touch-action: none;
+  }
+  #app-container {
+    position: relative; width: 100%; height: 100%;
+    background: transparent; border: none;
+    display: flex; flex-direction: column;
+  }
+  .header {
+    text-align: center; padding: 10px 14px 6px;
+    font-size: 14px; font-weight: 600; color: #1b2a4a;
+    min-height: 34px;
+    display: flex; align-items: center; justify-content: center; line-height: 1.35;
+  }
+  .canvas-container {
+    flex: 1; position: relative; margin: 0 12px;
+    background: #f7f4ee;
+    border-radius: 12px;
+    border: 1px solid rgba(27, 42, 74, 0.12);
+    overflow: hidden;
+  }
+  canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+  .controls-bar {
+    padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px; flex-shrink: 0;
+  }
+  .controls-row {
+    display: flex; justify-content: space-between; align-items: stretch; gap: 8px;
+  }
+  .panel {
+    background: rgba(253, 251, 247, 0.90);
+    
+    
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 8px 24px -10px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    border-radius: 12px;
+    padding: 8px 12px;
+    display: flex; flex-direction: column; justify-content: center; flex: 1;
+  }
+  .panel-title {
+    font-size: 12px; font-weight: 700; text-align: center; margin-bottom: 6px; color: #475569;
+  }
+  .mode-btns { display: flex; gap: 6px; }
+  .btn {
+    flex: 1; padding: 6px 12px; border: 1px solid #dcd4c4; border-radius: 8px;
+    font-size: 12.5px; font-weight: 600; cursor: pointer; color: #334155;
+    background: rgba(253, 251, 247, 0.82);
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+  }
+  .btn:hover:not(.active) {
+    background: rgba(255, 255, 255, 0.96);
+    border-color: #c8beac;
+    color: #1b2a4a;
+  }
+  .btn.active {
+    background: #1b2a4a; color: #ffffff; border-color: #1b2a4a;
+    box-shadow: 0 4px 12px -4px rgba(27, 42, 74, 0.35);
+  }
+  .btn-clean {
+    padding: 6px 14px; border: 1px solid #dcd4c4; border-radius: 8px;
+    background: rgba(253, 251, 247, 0.82); color: #1b2a4a;
+    font-size: 12.5px; font-weight: 600; cursor: pointer;
+    display: flex; align-items: center; gap: 6px;
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  }
+  .btn-clean:hover {
+    background: #1b2a4a; color: #ffffff; border-color: #1b2a4a;
+  }
+  .slider-row {
+    display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px;
+  }
+  .slider-label {
+    font-size: 12px; font-weight: 700; color: #475569;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .dot-icon { width: 9px; height: 9px; border-radius: 50%; background: #D32F2F; display: inline-block; }
+  input[type="range"] { flex: 1; margin: 0 4px; accent-color: #1b2a4a; cursor: pointer; }
+  .toggle-row {
+    display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #475569;
+  }
+  .switch { position: relative; display: inline-block; width: 34px; height: 19px; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+    background-color: #cbd5e1; transition: .25s; border-radius: 19px;
+  }
+  .slider:before {
+    position: absolute; content: ""; height: 13px; width: 13px; left: 3px; bottom: 3px;
+    background-color: white; transition: .25s; border-radius: 50%;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+  }
+  input:checked + .slider { background-color: #1b2a4a; }
+  input:checked + .slider:before { transform: translateX(15px); }
+
+  /* Compact responsive framing without excess vertical dead space */
+  html, body { height: auto !important; min-height: 100%; width: 100%; overflow-x: hidden; overflow-y: auto; }
+  .canvas-container, #cv-container, #canvas-container {
+    flex: none !important;
+    display: block !important;
+    width: calc(100% - 24px) !important;
+    aspect-ratio: 740 / 420;
+    height: auto !important;
+    min-height: 280px;
+    max-height: calc(100vh - 175px);
+    margin: 6px 12px 10px !important;
+  }
+  .canvas-container canvas, #cv-container canvas, #cv {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+  }
+  .header, #headerText {
+    padding-top: 12px !important;
+    padding-bottom: 8px !important;
+  }
+</style>
+</head>
+<body>
+<div id="app-container">
+  <div class="header" id="header-text">
+    Χωρίς ηλεκτρικό πεδίο: τα ηλεκτρόνια κινούνται τυχαία (θερμική κίνηση).
+  </div>
+  
+  <div class="canvas-container" id="cv-container">
+    <canvas id="cv"></canvas>
+  </div>
+  
+  <div class="controls-bar">
+    <div class="controls-row">
+      <div class="panel">
+        <div class="panel-title">Κίνηση Ηλεκτρονίων</div>
+        <div class="mode-btns">
+          <button id="btn-random" class="btn active">Τυχαία</button>
+          <button id="btn-directed" class="btn">Κατευθυνόμενη</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="slider-row">
+          <div class="slider-label"><span class="dot-icon"></span> Ηλεκτρόνια: <span id="e-count">1</span></div>
+          <div class="toggle-row">
+            Τροχιές 
+            <label class="switch">
+              <input type="checkbox" id="chk-trails" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; margin-top:6px;">
+          <input type="range" id="slider-count" min="1" max="4" value="1" step="1">
+        </div>
+      </div>
+    </div>
+    
+    <div style="display:flex; justify-content:center;">
+      <button id="btn-clean" class="btn-clean">🧹 Καθαρισμός τροχιών</button>
+    </div>
+  </div>
+</div>
+
+
+<script>
+(function() {
+  window.__ebSimPaused = false;
+  window.addEventListener('message', function(e) {
+    if (e.data && e.data.type === 'explainboards-sim-visibility') {
+      window.__ebSimPaused = !e.data.visible;
+    }
+  });
+  var origRAF = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = function(cb) {
+    return origRAF(function(ts) {
+      if (document.hidden || window.__ebSimPaused) {
+        setTimeout(function() { window.requestAnimationFrame(cb); }, 180);
+        return;
+      }
+      cb(ts);
+    });
+  };
+})();
+</script>
+
+<script>
+window.onload = function() {
+  const cv = document.getElementById("cv");
+  const ctx = cv.getContext("2d");
+  const container = document.getElementById("cv-container");
+  
+  let W = 0, H = 0;
+
+  // Logical coordinates (for physics mapping)
+  const logicalWidth = 640;
+  const logicalHeight = 290;
+
+  // Ion Grid
+  const ionCols = 8;
+  const ionRows = 6;
+  const ionSpacingX = 78;
+  const ionSpacingY = 48;
+  const collisionRadius = 24;
+  const gridOffsetX = 38;
+  const gridOffsetY = 25;
+  const ionVibrationAmp = 2.5;
+
+  const ionBases = [];
+  const ionPositions = [];
+  const ionPhaseX = [];
+  const ionPhaseY = [];
+  const ionFreqX = [];
+  const ionFreqY = [];
+
+  for (let r = 0; r < ionRows; r++) {
+    for (let c = 0; c < ionCols; c++) {
+      const xShift = (r % 2 !== 0) ? ionSpacingX * 0.5 : 0;
+      ionBases.push({
+        x: gridOffsetX + c * ionSpacingX + xShift,
+        y: gridOffsetY + r * ionSpacingY
+      });
+      ionPositions.push({x:0, y:0});
+      ionPhaseX.push(Math.random() * 2 * Math.PI);
+      ionPhaseY.push(Math.random() * 2 * Math.PI);
+      ionFreqX.push(2.0 + Math.random() * 3.0);
+      ionFreqY.push(2.0 + Math.random() * 3.0);
+    }
+  }
+
+  const yMin = gridOffsetY;
+  const yMax = gridOffsetY + (ionRows - 1) * ionSpacingY;
+
+  // State
+  let isDirected = false;
+  let showTrails = true;
+  let electronCount = 1;
+  const electrons = [];
+  const eColors = ["#D32F2F", "#2E7D32", "#DAA520", "#212121"];
+  
+  let time = 0;
+  let lastTime = performance.now();
+
+  function randomFreePosition() {
+    for (let attempt = 0; attempt < 200; attempt++) {
+      const x = 30 + Math.random() * (logicalWidth - 60);
+      const y = yMin + 5 + Math.random() * Math.max(10, yMax - yMin - 10);
+      let tooClose = false;
+      for (const ion of ionBases) {
+        const dx = ion.x - x;
+        const dy = ion.y - y;
+        if (Math.sqrt(dx*dx + dy*dy) < collisionRadius + 8) {
+          tooClose = true;
+          break;
+        }
+      }
+      if (!tooClose) return {x, y};
+    }
+    return {x: logicalWidth/2, y: (yMin+yMax)/2};
+  }
+
+  function randomVelocity() {
+    const angle = Math.random() * 2 * Math.PI;
+    const speed = 1.5 + Math.random() * 1.5;
+    return { x: Math.cos(angle) * speed, y: Math.sin(angle) * speed };
+  }
+
+  function driftVelocity() {
+    const angle = Math.random() * 2 * Math.PI;
+    const speed = 1.5 + Math.random() * 1.5;
+    return { 
+      x: Math.cos(angle) * speed * 0.65 + 1.3, 
+      y: Math.sin(angle) * speed * 0.5 
+    };
+  }
+
+  function resetElectrons() {
+    electrons.length = 0;
+    for (let i = 0; i < electronCount; i++) {
+      electrons.push({
+        pos: randomFreePosition(),
+        vel: isDirected ? driftVelocity() : randomVelocity(),
+        trail: [],
+        color: eColors[i % eColors.length]
+      });
+    }
+  }
+
+  resetElectrons();
+
+  function updatePhysics(dtMillis) {
+    if (dtMillis > 100) return;
+    const dt = dtMillis / 1000.0;
+    time += dt;
+
+    // Vibrations
+    for (let i = 0; i < ionBases.length; i++) {
+      ionPositions[i].x = ionBases[i].x + Math.sin(time * ionFreqX[i] + ionPhaseX[i]) * ionVibrationAmp;
+      ionPositions[i].y = ionBases[i].y + Math.cos(time * ionFreqY[i] + ionPhaseY[i]) * ionVibrationAmp;
+    }
+
+    const steps = Math.max(1, Math.min(4, Math.round(dtMillis / 16)));
+    for (let s = 0; s < steps; s++) {
+      for (const e of electrons) {
+        e.pos.x += e.vel.x;
+        e.pos.y += e.vel.y;
+
+        if (showTrails) {
+          e.trail.push({x: e.pos.x, y: e.pos.y});
+          if (e.trail.length > 1200) e.trail.shift();
+        }
+
+        // Top/Bottom boundaries
+        if (e.pos.y < yMin + 6) {
+          e.pos.y = yMin + 6;
+          e.vel.y = Math.abs(e.vel.y);
+        }
+        if (e.pos.y > yMax - 6) {
+          e.pos.y = yMax - 6;
+          e.vel.y = -Math.abs(e.vel.y);
+        }
+
+        // Left/Right boundaries
+        if (isDirected) {
+          if (e.pos.x > logicalWidth - 5) {
+            e.pos.x = 10;
+            e.pos.y = yMin + 5 + Math.random() * Math.max(10, yMax - yMin - 10);
+            e.vel = driftVelocity();
+            e.trail.length = 0;
+          }
+          if (e.pos.x < 5) {
+            e.pos.x = 10;
+            e.vel.x = Math.abs(e.vel.x);
+          }
+        } else {
+          if (e.pos.x < 5) {
+            e.pos.x = 5;
+            e.vel.x = Math.abs(e.vel.x);
+          }
+          if (e.pos.x > logicalWidth - 5) {
+            e.pos.x = logicalWidth - 5;
+            e.vel.x = -Math.abs(e.vel.x);
+          }
+        }
+
+        // Collisions
+        for (const ion of ionPositions) {
+          const dx = e.pos.x - ion.x;
+          const dy = e.pos.y - ion.y;
+          const dist = Math.sqrt(dx*dx + dy*dy);
+          if (dist < collisionRadius) {
+            const nx = dx / dist;
+            const ny = dy / dist;
+            e.pos.x = ion.x + nx * (collisionRadius + 2);
+            e.pos.y = ion.y + ny * (collisionRadius + 2);
+            e.vel = isDirected ? driftVelocity() : randomVelocity();
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  function drawArrowLine(x1, y1, x2, y2, color, width) {
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = color;
+    ctx.stroke();
+
+    const dir = Math.atan2(y2 - y1, x2 - x1);
+    const arrowSize = 14; // Μεγαλύτερο βέλος
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - arrowSize * Math.cos(dir - Math.PI / 6), y2 - arrowSize * Math.sin(dir - Math.PI / 6));
+    ctx.lineTo(x2 - arrowSize * Math.cos(dir + Math.PI / 6), y2 - arrowSize * Math.sin(dir + Math.PI / 6));
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  function render() {
+    if (W !== container.clientWidth || H !== container.clientHeight) {
+      W = container.clientWidth;
+      H = container.clientHeight;
+      cv.width = W;
+      cv.height = H;
+    }
+    
+    if (W === 0 || H === 0) return; // Don't draw if invisible
+
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    const scale = Math.min(W / logicalWidth, H / logicalHeight);
+    ctx.translate((W - logicalWidth*scale)/2, (H - logicalHeight*scale)/2);
+    ctx.scale(scale, scale);
+
+    // Ions (pre-rendered offscreen sprite for 0-allocation 120Hz rendering)
+    const ionVisualRadius = 22;
+    if (!window.__ebIonSprite) {
+      const spR = ionVisualRadius + 14;
+      const sp = document.createElement('canvas');
+      sp.width = spR * 2;
+      sp.height = spR * 2;
+      const sctx = sp.getContext('2d');
+      const grad = sctx.createRadialGradient(spR, spR, 0, spR, spR, spR);
+      grad.addColorStop(0.0, '#0D47A1');
+      grad.addColorStop(0.35, '#1565C0');
+      grad.addColorStop(0.65, 'rgba(66, 165, 245, 0.5)');
+      grad.addColorStop(1.0, 'rgba(66, 165, 245, 0)');
+      sctx.beginPath();
+      sctx.arc(spR, spR, spR, 0, 2 * Math.PI);
+      sctx.fillStyle = grad;
+      sctx.fill();
+      sctx.beginPath();
+      sctx.arc(spR, spR, ionVisualRadius * 0.55, 0, 2 * Math.PI);
+      sctx.fillStyle = '#0D47A1';
+      sctx.fill();
+      sctx.beginPath();
+      sctx.moveTo(spR - 7, spR); sctx.lineTo(spR + 7, spR);
+      sctx.moveTo(spR, spR - 7); sctx.lineTo(spR, spR + 7);
+      sctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      sctx.lineWidth = 2.5;
+      sctx.lineCap = 'round';
+      sctx.stroke();
+      window.__ebIonSprite = sp;
+      window.__ebIonSpriteR = spR;
+    }
+    const spR = window.__ebIonSpriteR;
+    for (const ion of ionPositions) {
+      ctx.drawImage(window.__ebIonSprite, ion.x - spR, ion.y - spR);
+    }
+
+    // Field indicator (Force only)
+    if (isDirected) {
+      const y = 52; // Πιο κάτω για να μην πέφτει πάνω στην πρώτη σειρά ατόμων
+      const xC = 280;
+
+      // Διάνυσμα Δύναμης F (Έντονο πορτοκαλί)
+      drawArrowLine(xC, y, xC + 80, y, '#FF6D00', 5);
+      
+      // Σκιά στο γράμμα για να φαίνεται ξεκάθαρα πάνω σε οποιοδήποτε φόντο
+      ctx.font = 'italic bold 24px serif';
+      ctx.fillStyle = 'rgba(0,0,0,0.5)';
+      ctx.fillText('F', xC + 88, y + 8);
+      ctx.fillStyle = '#FF6D00'; 
+      ctx.fillText('F', xC + 87, y + 7);
+    }
+
+    // Trails
+    if (showTrails) {
+      for (const e of electrons) {
+        if (e.trail.length < 2) continue;
+        ctx.beginPath();
+        ctx.moveTo(e.trail[0].x, e.trail[0].y);
+        for (let i = 1; i < e.trail.length; i++) {
+          ctx.lineTo(e.trail[i].x, e.trail[i].y);
+        }
+        ctx.strokeStyle = e.color;
+        ctx.globalAlpha = 0.45;
+        ctx.lineWidth = 1.5;
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+        ctx.globalAlpha = 1.0;
+      }
+    }
+
+    // Electrons
+    const eRadius = 6;
+    for (const e of electrons) {
+      ctx.beginPath();
+      ctx.arc(e.pos.x, e.pos.y, eRadius, 0, 2*Math.PI);
+      ctx.fillStyle = e.color;
+      ctx.fill();
+      
+      ctx.beginPath();
+      ctx.arc(e.pos.x, e.pos.y, eRadius, 0, 2*Math.PI);
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(e.pos.x - 3.5, e.pos.y); ctx.lineTo(e.pos.x + 3.5, e.pos.y);
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function loop(now) {
+    const dt = now - lastTime;
+    lastTime = now;
+    updatePhysics(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  requestAnimationFrame(loop);
+
+  // UI Event Listeners
+  const btnRand = document.getElementById('btn-random');
+  const btnDir = document.getElementById('btn-directed');
+  const txtHeader = document.getElementById('header-text');
+  
+  function setMode(dir) {
+    if (isDirected === dir) return;
+    isDirected = dir;
+    btnDir.classList.toggle('active', dir);
+    btnRand.classList.toggle('active', !dir);
+    txtHeader.innerText = dir 
+      ? 'Με ηλεκτρικό πεδίο: τα ηλεκτρόνια αποκτούν κατευθυνόμενη κίνηση → ηλεκτρικό ρεύμα.'
+      : 'Χωρίς ηλεκτρικό πεδίο: τα ηλεκτρόνια κινούνται τυχαία (θερμική κίνηση).';
+    
+    for (const e of electrons) {
+      e.trail.length = 0;
+      e.vel = dir ? driftVelocity() : randomVelocity();
+    }
+  }
+  
+  btnRand.onclick = () => setMode(false);
+  btnDir.onclick = () => setMode(true);
+
+  const slider = document.getElementById('slider-count');
+  const spanCount = document.getElementById('e-count');
+  slider.oninput = function() {
+    const v = parseInt(this.value);
+    if (v !== electronCount) {
+      electronCount = v;
+      spanCount.innerText = v;
+      resetElectrons();
+    }
+  };
+
+  document.getElementById('chk-trails').onchange = function() {
+    showTrails = this.checked;
+    if (!showTrails) {
+      for (const e of electrons) e.trail.length = 0;
+    }
+  };
+
+  document.getElementById('btn-clean').onclick = () => {
+    for (const e of electrons) e.trail.length = 0;
+  };
+
+};
+</script>
+
+<script>
+window.addEventListener('wheel', function(e) {
+  if (e.ctrlKey || e.metaKey) {
+    e.preventDefault();
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'explainboards-sim-zoom-delta', deltaY: e.deltaY }, '*');
+    }
+  }
+}, { passive: false });
+</script>
+
+</body>
+</html>

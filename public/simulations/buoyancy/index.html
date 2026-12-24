@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Άνωση και δυνάμεις υγρών</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    min-height: 100%;
+    background: #f5f3ee;
+    color: #1b2a4a;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    overflow-x: hidden;
+    overflow-y: auto;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .app {
+    display: flex;
+    flex-direction: column;
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 16px 18px 20px;
+    gap: 14px;
+  }
+  .header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .title-block h1 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+    color: #1b2a4a;
+    letter-spacing: -0.01em;
+  }
+  .title-block p {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: #64748b;
+  }
+  .stage-card {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 650 / 575;
+    max-height: calc(100vh - 185px);
+    margin-top: 8px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    overflow: visible;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: grab;
+  }
+  canvas.dragging { cursor: grabbing; }
+  .info-card {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: rgba(253, 251, 247, 0.78);
+    backdrop-filter: blur(8px) saturate(140%);
+    -webkit-backdrop-filter: blur(8px) saturate(140%);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 12px;
+    padding: 9px 13px;
+    box-shadow: 0 8px 24px -10px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    display: none;
+    pointer-events: none;
+  }
+  .info-card.visible { display: block; }
+  .info-line {
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.45;
+  }
+  .info-weight { color: #2e7d32; }
+  .info-buoyancy { color: #0284c7; }
+  .controls-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 2px 0;
+  }
+  .chk-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 11px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    background: rgba(253, 251, 247, 0.72);
+    backdrop-filter: blur(8px) saturate(140%);
+    -webkit-backdrop-filter: blur(8px) saturate(140%);
+    box-shadow: 0 8px 24px -10px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    color: #475569;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+  .chk-btn:hover:not(.disabled) {
+    border-color: rgba(35, 73, 120, 0.35);
+    background: rgba(253, 251, 247, 0.9);
+    color: #1b2a4a;
+  }
+  .chk-btn.active {
+    background: rgba(35, 73, 120, 0.10);
+    border-color: rgba(35, 73, 120, 0.38);
+    color: #1b2a4a;
+  }
+  .chk-btn.disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+  .chk-box {
+    width: 15px;
+    height: 15px;
+    border-radius: 4px;
+    border: 1.5px solid currentColor;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10.5px;
+    line-height: 1;
+    font-weight: 800;
+  }
+  .chk-btn.active .chk-box {
+    background: #234978;
+    color: #ffffff;
+    border-color: #234978;
+  }
+  .reset-btn {
+    padding: 6px 11px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    background: rgba(253, 251, 247, 0.72);
+    backdrop-filter: blur(8px) saturate(140%);
+    -webkit-backdrop-filter: blur(8px) saturate(140%);
+    box-shadow: 0 8px 24px -10px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    color: #1b2a4a;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .reset-btn:hover {
+    background: #ede8dd;
+    border-color: #dfd8cb;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header-row">
+    <div class="title-block">
+      <h1>Άνωση και δυνάμεις υγρών</h1>
+      <p>Σύρε το σώμα πάνω-κάτω μέσα στο δοχείο για να παρατηρήσεις την Άνωση και την υδροστατική πίεση.</p>
+    </div>
+    <button id="btnReset" class="reset-btn" type="button">↺ Επαναφορά</button>
+  </div>
+
+  <div class="stage-card">
+    <canvas id="simCanvas"></canvas>
+    <div id="infoCard" class="info-card">
+      <div class="info-line info-weight">Βάρος (B): 10.0 N</div>
+      <div id="buoyancyReadout" class="info-line info-buoyancy">Άνωση (A): 0.0 N</div>
+    </div>
+  </div>
+
+  <div class="controls-bar">
+    <button id="chkForces" class="chk-btn" type="button">
+      <span class="chk-box" id="boxForces"></span>
+      <span>Δυνάμεις (B, A)</span>
+    </button>
+    <button id="chkLiquid" class="chk-btn active" type="button">
+      <span class="chk-box" id="boxLiquid">✓</span>
+      <span>Δυνάμεις από υγρό</span>
+    </button>
+  </div>
+</div>
+
+<script>
+(function() {
+  const LOGICAL_W = 650;
+  const LOGICAL_H = 575;
+  const BLOCK_W = 180;
+  const BLOCK_H = 180;
+  const CONTAINER_TOP = 95;
+  const CONTAINER_BOTTOM = 555;
+  const CONTAINER_LEFT = 110;
+  const CONTAINER_RIGHT = 540;
+  const WATER_TOP = 240;
+
+  let blockY = 130;
+  let showForces = false;
+  let showLiquidForces = true;
+  let isDragging = false;
+  let dragOffsetY = 0;
+
+  const canvas = document.getElementById('simCanvas');
+  const ctx = canvas.getContext('2d');
+  const infoCard = document.getElementById('infoCard');
+  const buoyancyReadout = document.getElementById('buoyancyReadout');
+  const chkForces = document.getElementById('chkForces');
+  const boxForces = document.getElementById('boxForces');
+  const chkLiquid = document.getElementById('chkLiquid');
+  const boxLiquid = document.getElementById('boxLiquid');
+  const btnReset = document.getElementById('btnReset');
+
+  function getTransform() {
+    const rect = canvas.getBoundingClientRect();
+    const scale = Math.min(rect.width / LOGICAL_W, rect.height / LOGICAL_H);
+    const offsetX = (rect.width - LOGICAL_W * scale) / 2;
+    const offsetY = (rect.height - LOGICAL_H * scale) / 2;
+    const dx = (LOGICAL_W - (CONTAINER_RIGHT + CONTAINER_LEFT)) / 2;
+    return { rect, scale, offsetX, offsetY, dx };
+  }
+
+  function clientToLogical(clientX, clientY) {
+    const { rect, scale, offsetX, offsetY, dx } = getTransform();
+    const x = (clientX - rect.left - offsetX) / scale - dx;
+    const y = (clientY - rect.top - offsetY) / scale;
+    return { x, y };
+  }
+
+  function getImmersedRatio() {
+    const blockTop = blockY - BLOCK_H / 2;
+    const blockBottom = blockY + BLOCK_H / 2;
+    if (blockBottom <= WATER_TOP) return 0;
+    if (blockTop >= WATER_TOP) return 1;
+    return (blockBottom - WATER_TOP) / BLOCK_H;
+  }
+
+  function drawArrow(x1, y1, x2, y2, color, lineWidth, headSize) {
+    const dist = Math.hypot(x2 - x1, y2 - y1);
+    if (dist < 1) return;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = lineWidth;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    const angle = Math.atan2(y2 - y1, x2 - x1);
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - headSize * Math.cos(angle - Math.PI / 6), y2 - headSize * Math.sin(angle - Math.PI / 6));
+    ctx.lineTo(x2 - headSize * Math.cos(angle + Math.PI / 6), y2 - headSize * Math.sin(angle + Math.PI / 6));
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function updateControlsUI() {
+    const ratio = getImmersedRatio();
+    const isImmersed = ratio > 0;
+    chkForces.classList.toggle('active', showForces);
+    boxForces.textContent = showForces ? '✓' : '';
+
+    chkLiquid.classList.toggle('active', showLiquidForces);
+    chkLiquid.classList.toggle('disabled', !isImmersed);
+    boxLiquid.textContent = showLiquidForces ? '✓' : '';
+
+    infoCard.classList.toggle('visible', showForces);
+    buoyancyReadout.textContent = 'Άνωση (A): ' + (ratio * 10).toFixed(1) + ' N';
+  }
+
+  function render() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(1, Math.round(rect.width * dpr));
+    const h = Math.max(1, Math.round(rect.height * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, rect.width, rect.height);
+
+    const { scale, offsetX, offsetY, dx } = getTransform();
+    ctx.save();
+    ctx.translate(offsetX, offsetY);
+    ctx.scale(scale, scale);
+    ctx.translate(dx, 0);
+
+    // Water (calm translucent sky-blue gradient)
+    const waterGrad = ctx.createLinearGradient(0, WATER_TOP, 0, CONTAINER_BOTTOM);
+    waterGrad.addColorStop(0, 'rgba(125, 211, 252, 0.56)');
+    waterGrad.addColorStop(1, 'rgba(56, 189, 248, 0.72)');
+    ctx.fillStyle = waterGrad;
+    ctx.fillRect(CONTAINER_LEFT, WATER_TOP, CONTAINER_RIGHT - CONTAINER_LEFT, CONTAINER_BOTTOM - WATER_TOP);
+
+    // Subtle water surface highlight
+    ctx.strokeStyle = 'rgba(2, 132, 199, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(CONTAINER_LEFT + 2, WATER_TOP);
+    ctx.lineTo(CONTAINER_RIGHT - 2, WATER_TOP);
+    ctx.stroke();
+
+    // Container U-shape
+    ctx.strokeStyle = '#1b2a4a';
+    ctx.lineWidth = 3.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(CONTAINER_LEFT, CONTAINER_TOP);
+    ctx.lineTo(CONTAINER_LEFT, CONTAINER_BOTTOM);
+    ctx.lineTo(CONTAINER_RIGHT, CONTAINER_BOTTOM);
+    ctx.lineTo(CONTAINER_RIGHT, CONTAINER_TOP);
+    ctx.stroke();
+
+    // Dashed water surface reference line
+    ctx.save();
+    ctx.strokeStyle = 'rgba(27, 42, 74, 0.32)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.moveTo(CONTAINER_LEFT - 40, WATER_TOP);
+    ctx.lineTo(CONTAINER_RIGHT + 40, WATER_TOP);
+    ctx.stroke();
+    ctx.restore();
+
+    // Block
+    const centerX = (CONTAINER_LEFT + CONTAINER_RIGHT) / 2;
+    const bLeft = centerX - BLOCK_W / 2;
+    const bTop = blockY - BLOCK_H / 2;
+    const bRight = centerX + BLOCK_W / 2;
+    const bBottom = blockY + BLOCK_H / 2;
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(bLeft, bTop, BLOCK_W, BLOCK_H);
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(bLeft, bTop, BLOCK_W, BLOCK_H);
+
+    // Subtle grip handle lines on block
+    ctx.strokeStyle = 'rgba(51, 65, 85, 0.28)';
+    ctx.lineWidth = 2;
+    for (let i = -1; i <= 1; i++) {
+      ctx.beginPath();
+      ctx.moveTo(centerX - 18, blockY + i * 7);
+      ctx.lineTo(centerX + 18, blockY + i * 7);
+      ctx.stroke();
+    }
+
+    const immersedRatio = getImmersedRatio();
+
+    // Hydrostatic liquid pressure arrows
+    if (showLiquidForces && immersedRatio > 0) {
+      const color = '#0284c7';
+      const waterLevel = Math.max(bTop, WATER_TOP);
+      const immersedH = bBottom - waterLevel;
+      const numLat = 5;
+      const spacing = immersedH / (numLat + 1);
+      for (let i = 1; i <= numLat; i++) {
+        const y = waterLevel + i * spacing;
+        const depth = y - WATER_TOP;
+        const len = 20 + depth * 0.20;
+        drawArrow(bLeft - len - 5, y, bLeft, y, color, 3.2, 11);
+        drawArrow(bRight + len + 5, y, bRight, y, color, 3.2, 11);
+      }
+
+      const numVert = 5;
+      const hSpacing = BLOCK_W / (numVert + 1);
+      const bottomDepth = bBottom - WATER_TOP;
+      const bottomLen = 25 + bottomDepth * 0.20;
+      for (let i = 1; i <= numVert; i++) {
+        const x = bLeft + i * hSpacing;
+        drawArrow(x, bBottom + bottomLen + 5, x, bBottom, color, 3.2, 11);
+      }
+
+      if (bTop > WATER_TOP) {
+        const topDepth = bTop - WATER_TOP;
+        const topLen = 10 + topDepth * 0.15;
+        for (let i = 1; i <= numVert; i++) {
+          const x = bLeft + i * hSpacing;
+          drawArrow(x, bTop - topLen - 5, x, bTop, color, 3.2, 11);
+        }
+      }
+    }
+
+    // Main Forces (Weight B & Buoyancy A)
+    if (showForces) {
+      drawArrow(centerX, blockY, centerX, blockY + 200, '#2e7d32', 6, 20);
+      ctx.fillStyle = '#2e7d32';
+      ctx.font = 'bold 28px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText('B', centerX + 16, blockY + 190);
+
+      if (immersedRatio > 0.05) {
+        const buoyLen = 200 * immersedRatio;
+        drawArrow(centerX, blockY, centerX, blockY - buoyLen, '#0284c7', 6, 20);
+        ctx.fillStyle = '#0284c7';
+        ctx.fillText('A', centerX + 16, blockY - buoyLen + 22);
+      }
+    }
+
+    // Center dot
+    ctx.fillStyle = '#1b2a4a';
+    ctx.beginPath();
+    ctx.arc(centerX, blockY, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+    updateControlsUI();
+  }
+
+  function startDrag(clientX, clientY) {
+    const p = clientToLogical(clientX, clientY);
+    const centerX = (CONTAINER_LEFT + CONTAINER_RIGHT) / 2;
+    const halfW = BLOCK_W / 2 + 30;
+    const halfH = BLOCK_H / 2 + 30;
+    if (Math.abs(p.x - centerX) <= halfW && Math.abs(p.y - blockY) <= halfH) {
+      isDragging = true;
+      dragOffsetY = blockY - p.y;
+      canvas.classList.add('dragging');
+    }
+  }
+
+  function moveDrag(clientX, clientY) {
+    if (!isDragging) return;
+    const p = clientToLogical(clientX, clientY);
+    const minY = BLOCK_H / 2 + 6;
+    const maxY = CONTAINER_BOTTOM - BLOCK_H / 2;
+    blockY = Math.max(minY, Math.min(maxY, p.y + dragOffsetY));
+    render();
+  }
+
+  function endDrag() {
+    isDragging = false;
+    canvas.classList.remove('dragging');
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    startDrag(e.clientX, e.clientY);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (isDragging) moveDrag(e.clientX, e.clientY);
+  });
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+
+  chkForces.addEventListener('click', () => {
+    showForces = !showForces;
+    render();
+  });
+  chkLiquid.addEventListener('click', () => {
+    if (getImmersedRatio() <= 0) return;
+    showLiquidForces = !showLiquidForces;
+    render();
+  });
+  btnReset.addEventListener('click', () => {
+    blockY = 130;
+    showForces = false;
+    showLiquidForces = true;
+    render();
+  });
+
+  window.addEventListener('resize', render);
+  render();
+
+  // Forward pinch-zoom / Ctrl+wheel to parent ExplainBoards sheet-zoom
+  window.addEventListener('wheel', function(e) {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'explainboards-sim-zoom-delta', deltaY: e.deltaY }, '*');
+      }
+    }
+  }, { passive: false });
+})();
+</script>
+</body>
+</html>

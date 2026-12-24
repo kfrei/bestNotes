@@ -238,7 +238,7 @@ export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
                 onClick={() => scrollCarouselBy(-1)}
                 aria-label={isEn ? 'Previous videos' : 'Προηγούμενα βίντεο'}
                 title={isEn ? 'Previous videos' : 'Προηγούμενα βίντεο'}
-                className="hidden sm:flex absolute left-1.5 top-1/2 -translate-y-1/2 z-30 w-9 h-9 rounded-lg items-center justify-center bg-[#fdfbf7]/92 hover:bg-[#1b2a4a] text-[#1b2a4a] hover:text-white border border-white/90 shadow-[0_8px_22px_-6px_rgba(15,23,42,0.28)] backdrop-blur-md transition-all duration-150 cursor-pointer"
+                className="hidden sm:flex absolute left-1.5 top-1/2 -translate-y-1/2 z-30 w-9 h-9 rounded-lg items-center justify-center bg-[#fdfbf7]/95 hover:bg-[#1b2a4a] text-[#1b2a4a] hover:text-white border border-[#cbd5e1]/90 shadow-[0_8px_20px_-2px_rgba(15,23,42,0.42),0_3px_8px_-1px_rgba(15,23,42,0.24)] backdrop-blur-md transition-all duration-150 cursor-pointer"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
@@ -251,7 +251,7 @@ export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
                 onClick={() => scrollCarouselBy(1)}
                 aria-label={isEn ? 'More videos' : 'Περισσότερα βίντεο'}
                 title={isEn ? 'More videos' : 'Περισσότερα βίντεο'}
-                className="hidden sm:flex absolute right-1.5 top-1/2 -translate-y-1/2 z-30 w-9 h-9 rounded-lg items-center justify-center bg-[#fdfbf7]/92 hover:bg-[#1b2a4a] text-[#1b2a4a] hover:text-white border border-white/90 shadow-[0_8px_22px_-6px_rgba(15,23,42,0.28)] backdrop-blur-md transition-all duration-150 cursor-pointer"
+                className="hidden sm:flex absolute right-1.5 top-1/2 -translate-y-1/2 z-30 w-9 h-9 rounded-lg items-center justify-center bg-[#fdfbf7]/95 hover:bg-[#1b2a4a] text-[#1b2a4a] hover:text-white border border-[#cbd5e1]/90 shadow-[0_8px_20px_-2px_rgba(15,23,42,0.42),0_3px_8px_-1px_rgba(15,23,42,0.24)] backdrop-blur-md transition-all duration-150 cursor-pointer"
               >
                 <ChevronRight className="w-5 h-5" />
               </button>

@@ -40,6 +40,9 @@ import { PageSelectionAndStudioOverlays } from "./PageSelectionAndStudioOverlays
 const LazyPageWorksheetBlocksOverlay = React.lazy(
   () => import("../../features/worksheets/components/PageWorksheetBlocksOverlay")
 );
+const LazyPageEmbeddedSimsOverlay = React.lazy(
+  () => import("../../simulations/ui/PageEmbeddedSimsOverlay").then((m) => ({ default: m.PageEmbeddedSimsOverlay }))
+);
 const LazyWorksheetFlowPageView = React.lazy(
   () => import("../../features/worksheets/flow/WorksheetFlowPageView")
 );
@@ -1060,7 +1063,7 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                         touchAction: 'none',
                       }}
                       className={`absolute inset-0 cursor-crosshair touch-none select-none ${
-                        activeTool === 'laser' ? 'z-20' : ''
+                        activeTool === 'laser' ? 'z-[22]' : ''
                       }`}
                     />
 
@@ -1108,6 +1111,23 @@ export const EditorPagesWorkspace: React.FC<{ ctx: EditorPagesWorkspaceCtx }> = 
                     {pageObj.worksheetBlocks && pageObj.worksheetBlocks.length > 0 && (
                       <React.Suspense fallback={null}>
                         <LazyPageWorksheetBlocksOverlay ctx={ctx} pageObj={pageObj} pageIdx={pageIdx} isCurrentActive={isCurrentActive} pW={pW} pH={pH} />
+                      </React.Suspense>
+                    )}
+
+                    {/* Standalone Library Simulations Embedded Directly Inside Page (interactive by default; red Laser passes over at z-[22]) */}
+                    {pageObj.simEmbeds && pageObj.simEmbeds.length > 0 && (
+                      <React.Suspense fallback={null}>
+                        <LazyPageEmbeddedSimsOverlay
+                          pageObj={pageObj}
+                          pageIdx={pageIdx}
+                          pW={pW}
+                          pH={pH}
+                          zoom={zoom}
+                          activeTool={activeTool}
+                          isReadOnly={isLivePdfMode}
+                          onUpdatePage={ctx.updatePageByIdWithUndo}
+                          onOpenSimTab={ctx.openSimLibraryTab}
+                        />
                       </React.Suspense>
                     )}
 

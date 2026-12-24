@@ -503,6 +503,15 @@ export interface SavedGravityPreset {
   savedAt?: string;
 }
 
+export interface EmbeddedSimBlock {
+  id: string;
+  simId: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface NotePage {
   id: string;
   title: string;
@@ -524,6 +533,7 @@ export interface NotePage {
   tapes: TapeObject[];
   aiAnimations?: AiAnimationObject[];
   worksheetBlocks?: WorksheetBlockObject[];
+  simEmbeds?: EmbeddedSimBlock[];
   circuitSims?: CircuitSimConfig[];
   activeCircuitSimId?: string;
   springSims?: SpringSimConfig[];

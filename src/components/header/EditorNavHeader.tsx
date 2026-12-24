@@ -97,6 +97,12 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
     openAdmin,
     openNotebookIds,
     openNotebookIdsRef,
+    openSimTabs = [],
+    activeSimTabId = null,
+    setActiveSimTabId,
+    closeSimLibraryTab,
+    simSheetZoom = 1,
+    setSimSheetZoom,
     pageHeight,
     pageWidth,
     panRef,
@@ -293,7 +299,7 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
             return displayedTabIds.map((nbId) => {
               const nb = notebooks.find((n) => n.id === nbId);
               if (!nb) return null;
-              const isActive = nb.id === activeNotebook.id && viewMode === 'editor';
+              const isActive = nb.id === activeNotebook.id && viewMode === 'editor' && !activeSimTabId;
               const cleanFolder = (nb.folder || '').trim();
               const folderBreadcrumb =
                 cleanFolder && cleanFolder !== 'root' && cleanFolder !== '/'
@@ -315,6 +321,9 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                 <div
                   key={nb.id}
                   onClick={() => {
+                    if (activeSimTabId) {
+                      setActiveSimTabId?.(null);
+                    }
                     if (isActive) return;
                     pauseAndReleaseSimulations({ closingTab: false });
                     setActiveNotebookId(nb.id);
@@ -481,6 +490,47 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
               );
             });
           })()}
+          {Array.isArray(openSimTabs) &&
+            openSimTabs.map((simTab: { id: string; title: string; categoryLabel?: string }) => {
+              const isSimActive = viewMode === 'editor' && activeSimTabId === simTab.id;
+              return (
+                <div
+                  key={`sim-tab-${simTab.id}`}
+                  onClick={() => {
+                    setActiveSimTabId?.(simTab.id);
+                    setViewMode('editor');
+                  }}
+                  title={`${simTab.title} (Βιβλιοθήκη Προσομοιώσεων)`}
+                  className={`w-fit shrink-0 max-w-[300px] flex items-center gap-1.5 pl-2.5 pr-2 py-1 rounded-t-lg text-xs font-medium whitespace-nowrap transition cursor-pointer ${
+                    isSimActive
+                      ? 'bg-[#f4f5f7] text-[#1b2a4a] font-semibold shadow-sm'
+                      : 'bg-[#263961] text-slate-300 hover:bg-[#2f4573]'
+                  }`}
+                >
+                  <div className="flex flex-col min-w-0 leading-tight">
+                    <span
+                      className={`text-[9.5px] font-medium truncate ${
+                        isSimActive ? 'text-[#64748b]' : 'text-slate-300/80'
+                      }`}
+                    >
+                      🔬 {simTab.categoryLabel || 'Βιβλιοθήκη'}
+                    </span>
+                    <span className="truncate font-semibold">{simTab.title}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      closeSimLibraryTab?.(simTab.id);
+                    }}
+                    title="Κλείσιμο καρτέλας προσομοίωσης"
+                    className="shrink-0 ml-0.5 opacity-65 hover:opacity-100 hover:bg-black/10 p-0.5 rounded transition cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              );
+            })}
           {viewMode === 'editor' && (
             <>
               <button
@@ -556,6 +606,10 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
               <div className="flex items-center bg-[#263961] rounded-lg px-1 py-0.5 text-xs">
                 <button
                   onClick={() => {
+                    if (activeSimTabId && setSimSheetZoom) {
+                      setSimSheetZoom((z: number) => Math.max(0.55, Math.round((z - 0.1) * 100) / 100));
+                      return;
+                    }
                     const zNow = zoomRef.current;
                     const step = zNow <= 0.45 ? 0.05 : zNow <= 1.25 ? 0.1 : zNow <= 2.5 ? 0.2 : zNow <= 5 ? 0.5 : 1.0;
                     zoomAroundViewportCenter(zNow - step);
@@ -567,6 +621,10 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                 </button>
                 <button
                   onClick={() => {
+                    if (activeSimTabId && setSimSheetZoom) {
+                      setSimSheetZoom(1);
+                      return;
+                    }
                     const fitWidthZ = Math.min(1.4, computeFitWidthZoom());
                     const wsH = workspaceRef.current?.clientHeight || window.innerHeight || 820;
                     const fitPageZ = Math.min(fitWidthZ, Math.max(0.35, (wsH - 36) / Math.max(200, pageHeight)));
@@ -574,12 +632,20 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                     zoomAroundViewportCenter(targetZ);
                   }}
                   className="px-1.5 font-semibold text-sky-200 hover:text-white cursor-pointer"
-                  title="Εναλλαγή Προσαρμογής Πλάτους (Fit Width) / Ολόκληρης Σελίδας (Fit Full Page)"
+                  title={
+                    activeSimTabId
+                      ? 'Επαναφορά Ζουμ Φύλλου στο 100%'
+                      : 'Εναλλαγή Προσαρμογής Πλάτους (Fit Width) / Ολόκληρης Σελίδας (Fit Full Page)'
+                  }
                 >
-                  {Math.round(zoom * 100)}%
+                  {Math.round((activeSimTabId ? simSheetZoom : zoom) * 100)}%
                 </button>
                 <button
                   onClick={() => {
+                    if (activeSimTabId && setSimSheetZoom) {
+                      setSimSheetZoom((z: number) => Math.min(2.2, Math.round((z + 0.1) * 100) / 100));
+                      return;
+                    }
                     const zNow = zoomRef.current;
                     const step = zNow < 0.45 ? 0.05 : zNow < 1.2 ? 0.1 : zNow < 2.5 ? 0.2 : zNow < 5 ? 0.5 : 1.0;
                     zoomAroundViewportCenter(zNow + step);

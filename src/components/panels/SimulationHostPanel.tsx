@@ -1,5 +1,5 @@
 import React from "react";
-import { Atom, Plus, RotateCcw, Ruler, X } from "lucide-react";
+import { Atom, Library, Plus, RotateCcw, Ruler, X } from "lucide-react";
 import { CircuitSimConfig, StrokeObject, getPageLogicalHeight, getPageLogicalWidth } from "../../types/note";
 import { WarmStudioToggle } from "../WarmStudioToggle";
 import { SimStepPlaybackCard } from "../../simulations/ui/SimStepPlaybackCard";
@@ -21,6 +21,10 @@ const LazyCircuitControlPanel = React.lazy(() =>
 const LazyHeatControlPanel = React.lazy(() =>
   import("../../simulations/modules/heat/HeatControlPanel").then((m) => ({ default: m.HeatControlPanel }))
 );
+const LazySimLibraryModal = React.lazy(() =>
+  import("../../simulations/ui/SimLibraryModal").then((m) => ({ default: m.SimLibraryModal }))
+);
+import { SIM_LIBRARY_ITEMS } from "../../simulations/ui/simLibraryCatalog";
 
 export interface SimulationHostPanelCtx {
   activeNotebook: Notebook;
@@ -35,6 +39,7 @@ export interface SimulationHostPanelCtx {
 }
 
 export const SimulationHostPanel: React.FC<{ ctx: SimulationHostPanelCtx }> = ({ ctx }) => {
+  const [showSimLibraryModal, setShowSimLibraryModal] = React.useState(false);
   const {
     acceptCircuitCompletionProposal,
     activeCanvasRef,
@@ -258,6 +263,38 @@ export const SimulationHostPanel: React.FC<{ ctx: SimulationHostPanelCtx }> = ({
                     <X className="w-4 h-4" />
                   </button>
                 </div>
+
+                {/* Top Standalone Simulations Library Button ("Βιβλιοθήκη") */}
+                <button
+                  type="button"
+                  onClick={() => setShowSimLibraryModal(true)}
+                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg bg-[#fdfbf7]/85 hover:bg-white border border-[#d9d1c2] hover:border-[#234978]/50 text-[#1b2a4a] shadow-2xs transition cursor-pointer"
+                  title="Άνοιγμα Βιβλιοθήκης Διαδραστικών Προσομοιώσεων (Video Motion Analysis, Ηλεκτρισμός κ.ά.)"
+                >
+                  <span className="flex items-center gap-2 text-xs font-bold">
+                    <Library className="w-3.5 h-3.5 text-[#234978]" />
+                    <span>Βιβλιοθήκη</span>
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded-[5px] text-[10px] font-bold bg-[#234978]/12 text-[#234978]">
+                    {SIM_LIBRARY_ITEMS.length}
+                  </span>
+                </button>
+
+                {showSimLibraryModal && (
+                  <React.Suspense fallback={null}>
+                    <LazySimLibraryModal
+                      onClose={() => setShowSimLibraryModal(false)}
+                      onOpenSimTab={(item) => {
+                        ctx.openSimLibraryTab?.(item);
+                        setShowSimulationPanel(false);
+                      }}
+                      onEmbedSimInPage={(item) => {
+                        ctx.embedSimInActivePage?.(item);
+                        setShowSimulationPanel(false);
+                      }}
+                    />
+                  </React.Suspense>
+                )}
 
                 {/* Top-Level Physics & Chemistry Simulation Category Switcher (Horizontal Swipeable / Scrollable) */}
                 <div

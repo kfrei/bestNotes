@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Video Motion Analysis</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 12px;
+      background: #f5f3ee;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+      color: #1e293b;
+      box-sizing: border-box;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+
+    .video-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 11px; margin-top: 16px; }
+    .video-card {
+      background: rgba(253, 251, 247, 0.72);
+      backdrop-filter: blur(8px) saturate(140%);
+      -webkit-backdrop-filter: blur(8px) saturate(140%);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 8px 24px -10px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+      border-radius: 12px;
+      padding: 13px 10px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.18s ease;
+    }
+    .video-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 26px -10px rgba(27, 42, 74, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+      border-color: rgba(35, 73, 120, 0.35);
+      background: rgba(253, 251, 247, 0.94);
+    }
+
+    .btn-menu { padding: 8px 16px; border: 1px solid #1b2a4a; border-radius: 8px; cursor: pointer; font-weight: 600; background: #1b2a4a; color: white; font-size: 12.5px; transition: all 0.16s ease; }
+    .btn-menu:hover { background: #234978; border-color: #234978; }
+
+    .top-header-line { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; margin-bottom: 8px; background: transparent; gap: 8px; }
+    #status { font-weight: 700; color: #234978; white-space: nowrap; font-size: 13px; margin-right: 12px; overflow: hidden; text-overflow: ellipsis; }
+
+    .btn-mini-info {
+      width: 26px; height: 26px; border-radius: 8px;
+      background: rgba(253, 251, 247, 0.72);
+      backdrop-filter: blur(16px) saturate(180%);
+      -webkit-backdrop-filter: blur(16px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 4px 12px -6px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+      color: #234978; font-weight: 700; font-family: Georgia, serif; font-size: 13px;
+      cursor: pointer; margin-right: 6px; display: flex; align-items: center; justify-content: center;
+      transition: all 0.16s ease;
+    }
+    .btn-mini-info:hover { background: #ede8dd; border-color: #dfd8cb; color: #1b2a4a; }
+
+    .theme-group {
+      display: flex; gap: 3px;
+      background: rgba(237, 232, 221, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(223, 216, 203, 0.85);
+      padding: 3px; border-radius: 8px; margin-right: 6px;
+    }
+    .btn-theme { border: none; border-radius: 6px; padding: 4px 8px; font-size: 11.5px; font-weight: 600; cursor: pointer; background: transparent; color: #475569; transition: 0.16s; }
+    .btn-theme:hover { background: rgba(253, 251, 247, 0.75); color: #1b2a4a; }
+    #btn-lime.active { background: #2e7d32; color: #ffffff; }
+    #btn-navy.active { background: #1b2a4a; color: #ffffff; }
+    #btn-red.active { background: #dc2626; color: #ffffff; }
+
+    .btn-reset {
+      background: rgba(253, 251, 247, 0.72);
+      backdrop-filter: blur(8px) saturate(140%);
+      -webkit-backdrop-filter: blur(8px) saturate(140%);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 6px 18px -8px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+      color: #1b2a4a; padding: 6px 11px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 12px; margin-right: 4px; transition: 0.16s;
+    }
+    .btn-reset:hover { background: #ede8dd; border-color: #dfd8cb; }
+
+    .btn-back { background: #1b2a4a; border: 1px solid #1b2a4a; color: white; padding: 6px 11px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 12px; transition: 0.16s; }
+    .btn-back:hover { background: #234978; border-color: #234978; }
+
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 7px; align-items: center;
+      background: rgba(247, 245, 240, 0.72);
+      backdrop-filter: blur(8px) saturate(140%);
+      -webkit-backdrop-filter: blur(8px) saturate(140%);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 8px 24px -10px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+      padding: 7px 10px; border-radius: 12px; margin-bottom: 11px;
+    }
+    .btn-tool {
+      padding: 6px 11px;
+      border: 1px solid #dfd8cb;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #1b2a4a;
+      font-size: 12px;
+      background: rgba(253, 251, 247, 0.86);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+      transition: all 0.16s ease;
+    }
+    .btn-tool:hover:not(:disabled) { background: #ede8dd; border-color: #cbd5e1; }
+    .btn-tool:disabled { opacity: 0.45; cursor: not-allowed; background: rgba(237, 232, 221, 0.55) !important; color: #64748b !important; border-color: #e5dfd2 !important; }
+    .btn-tool.active-mode { background: #1b2a4a !important; color: #ffffff !important; border-color: #1b2a4a !important; box-shadow: 0 4px 12px -4px rgba(27, 42, 74, 0.35); }
+    .btn-tool.completed { background: rgba(46, 125, 50, 0.13) !important; color: #2e7d32 !important; border-color: rgba(46, 125, 50, 0.34) !important; }
+    .btn-gray { background: #ede8dd; color: #334155; border-color: #dfd8cb; } .btn-gray:hover:not(:disabled) { background: #e2dacb; color: #1b2a4a; }
+    .btn-info { background: rgba(2, 132, 199, 0.10); color: #0369a1; border-color: rgba(2, 132, 199, 0.28); } .btn-info:hover:not(:disabled) { background: rgba(2, 132, 199, 0.18); border-color: rgba(2, 132, 199, 0.4); }
+
+    #btnPreviewPlay {
+      background: rgba(2, 132, 199, 0.10) !important;
+      border: 1px solid rgba(2, 132, 199, 0.25) !important;
+      color: #0284c7 !important;
+      padding: 0 !important;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      font-size: 15px !important;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-left: 2px;
+      transition: all 0.16s ease;
+    }
+    #btnPreviewPlay:hover:not(:disabled) { background: rgba(2, 132, 199, 0.18) !important; border-color: rgba(2, 132, 199, 0.42) !important; transform: scale(1.04); }
+    #btnPreviewPlay:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .stepper {
+      display: flex; align-items: center; gap: 5px;
+      background: rgba(253, 251, 247, 0.78);
+      border: 1px solid #dfd8cb;
+      padding: 3px 8px; border-radius: 8px;
+      color: #475569; font-size: 12px; font-weight: 600;
+    }
+    .stepper input {
+      width: 36px; padding: 3px; text-align: center; border-radius: 6px;
+      border: 1px solid #dfd8cb; background: #f5f3ee; color: #1b2a4a; font-weight: 700; font-size: 12px;
+    }
+    .stepper input:disabled { background: #e5dfd2; color: #64748b; cursor: not-allowed; }
+
+    .stage-wrapper { position: relative; width: fit-content; max-width: 100%; border: 1px solid #dfd8cb; background: #e9e6df; border-radius: 12px; box-shadow: 0 8px 24px -10px rgba(27, 42, 74, 0.16); overflow: hidden; margin: 0 auto; transition: background 0.22s ease; }
+    #vid { display: block; width: auto; height: auto; max-width: 100%; max-height: 540px; opacity: 1; transition: opacity 0.24s ease; }
+    #cvs { position: absolute; top: 0; left: 0; width: 100%; height: 100%; cursor: default; touch-action: none; opacity: 1; transition: opacity 0.24s ease; }
+
+    /* Synchronized YouTube/Facebook-style Shimmer Skeleton while video loads */
+    @keyframes vmaShimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+    .shimmer-surface {
+      background: linear-gradient(100deg, #e5e2da 30%, #f3f1eb 50%, #e5e2da 70%);
+      background-size: 220% 100%;
+      animation: vmaShimmer 1.35s ease-in-out infinite;
+    }
+    .stage-skeleton {
+      display: none;
+      position: absolute;
+      inset: 0;
+      z-index: 40;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      border-radius: 8px;
+    }
+    .stage-skeleton-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 8px;
+      background: rgba(253, 251, 247, 0.85);
+      border: 1px solid #dfd8cb;
+      color: #475569;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 4px 12px rgba(27, 42, 74, 0.08);
+    }
+    .stage-skeleton-bar {
+      position: absolute;
+      top: 14px;
+      left: 18px;
+      right: 18px;
+      height: 36px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.42);
+    }
+    .chart-skeleton {
+      display: none;
+      position: absolute;
+      inset: 10px;
+      z-index: 20;
+      border-radius: 8px;
+      overflow: hidden;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 16px;
+    }
+    .chart-skeleton-title {
+      width: 34%;
+      height: 14px;
+      margin: 0 auto;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.65);
+    }
+    .chart-skeleton-body {
+      flex: 1;
+      margin-top: 14px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.38);
+    }
+    #trackerScreen.is-loading .stage-wrapper {
+      width: 100%;
+      min-height: 430px;
+      aspect-ratio: 16 / 9;
+      background: #e5e2da;
+    }
+    #trackerScreen.is-loading #vid,
+    #trackerScreen.is-loading #cvs {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #trackerScreen.is-loading .stage-skeleton,
+    #trackerScreen.is-loading .chart-skeleton {
+      display: flex;
+    }
+    #trackerScreen.is-loading .chart-box canvas {
+      opacity: 0;
+    }
+    #trackerScreen.is-loading #trackTools {
+      opacity: 0.65;
+      pointer-events: none;
+    }
+    .chart-box canvas {
+      transition: opacity 0.24s ease;
+    }
+
+    .playback-bar {
+      position: absolute; bottom: 10px; left: 5%; width: 90%;
+      background: rgba(27, 42, 74, 0.84);
+      backdrop-filter: blur(16px) saturate(180%);
+      -webkit-backdrop-filter: blur(16px) saturate(180%);
+      padding: 7px 13px; border-radius: 12px;
+      display: none; align-items: center; gap: 10px; z-index: 100;
+      border: 1px solid rgba(255,255,255,0.22); cursor: grab;
+      box-shadow: 0 8px 24px -8px rgba(15, 23, 42, 0.35);
+    }
+    .playback-bar:active { cursor: grabbing; }
+    .drag-handle { color: #94a3b8; font-size: 15px; cursor: grab; margin-right: 2px; }
+    .btn-play { background: #0284c7; border: none; color: white; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 12px; }
+    .btn-play:hover { background: #38bdf8; }
+    #timeSlider { flex-grow: 1; accent-color: #38bdf8; height: 4px; cursor: pointer; }
+    #timeDisplay { color: #fff; font-family: ui-monospace, monospace; font-size: 11.5px; min-width: 124px; text-align: right; pointer-events: none; }
+
+    .settings-panel {
+      display: none; flex-wrap: wrap; justify-content: center; align-items: center; gap: 9px;
+      background: rgba(253, 251, 247, 0.72);
+      backdrop-filter: blur(8px) saturate(140%);
+      -webkit-backdrop-filter: blur(8px) saturate(140%);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 8px 24px -10px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+      padding: 8px 11px; border-radius: 12px; margin: 10px 0;
+    }
+    .chk-label { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; cursor: pointer; background: #ede8dd; color: #1b2a4a; padding: 6px 10px; border-radius: 8px; border: 1px solid #dfd8cb; }
+    .chk-label:hover { background: #e3ddd2; }
+    .chk-label input { accent-color: #234978; width: 14px; height: 14px; }
+    .btn-group { display: flex; gap: 3px; background: #ede8dd; padding: 3px; border-radius: 8px; border: 1px solid rgba(223, 216, 203, 0.8); }
+    .btn-toggle { border: none; background: transparent; padding: 5px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: 600; color: #475569; transition: 0.16s; }
+    .btn-toggle:hover { background: rgba(253, 251, 247, 0.75); color: #1b2a4a; }
+    .btn-toggle.active { background: #1b2a4a; color: white; box-shadow: 0 2px 5px rgba(27,42,74,0.18); }
+    .btn-lock { border: 1px solid #dfd8cb; background: #ede8dd; padding: 6px 11px; border-radius: 8px; font-size: 12px; cursor: pointer; font-weight: 600; color: #475569; transition: 0.16s; }
+    .btn-lock.active { background: rgba(2, 132, 199, 0.12); border-color: rgba(2, 132, 199, 0.35); color: #0369a1; }
+    .btn-insert-note { border: 1px solid #1b2a4a; background: #1b2a4a; color: white; padding: 6px 11px; border-radius: 8px; font-size: 12px; cursor: pointer; font-weight: 600; transition: 0.16s; }
+    .btn-insert-note:hover { background: #234978; border-color: #234978; }
+    .divider { width: 1px; background: #dfd8cb; height: 24px; }
+
+    .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+    .chart-box {
+      background: rgba(253, 251, 247, 0.82);
+      backdrop-filter: blur(8px) saturate(140%);
+      -webkit-backdrop-filter: blur(8px) saturate(140%);
+      border-radius: 12px; height: 310px; padding: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 8px 24px -10px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+      position: relative;
+    }
+
+    .info-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(27, 42, 74, 0.38); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); z-index: 1000; display: flex; justify-content: center; align-items: center; }
+    .info-content {
+      background: rgba(253, 251, 247, 0.90);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      padding: 22px; border-radius: 14px; max-width: 600px; width: 92%;
+      position: relative; max-height: 82vh; overflow-y: auto;
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 20px 50px rgba(27, 42, 74, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    }
+    .close-info { position: absolute; top: 12px; right: 14px; font-size: 20px; cursor: pointer; font-weight: bold; color: #475569; width: 28px; height: 28px; border-radius: 8px; background: #ede8dd; display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
+    .close-info:hover { background: #e2dacb; color: #1b2a4a; }
+
+    @media(max-width: 720px) { .charts-grid { grid-template-columns: 1fr !important; } .divider { display: none; } .top-header-line { flex-wrap: wrap; gap: 8px; } #status { width: 100%; } }
+  </style>
+</head>
+<body>
+<div id="phys-lab-v73" style="width:100%; max-width:960px; margin:0 auto; padding-bottom:16px;">
+
+    <div id="menuScreen" style="text-align:center; padding:24px 18px; background:rgba(253,251,247,0.72); backdrop-filter:blur(8px) saturate(140%); -webkit-backdrop-filter:blur(8px) saturate(140%); border-radius:14px; border:1px solid rgba(255,255,255,0.85); box-shadow:0 8px 24px -10px rgba(27,42,74,0.14), inset 0 1px 0 rgba(255,255,255,0.92);">
+        <h2 style="color:#1b2a4a; margin:0 0 5px; font-size:17px; font-weight:800; letter-spacing:-0.01em;">🔭 Video Motion Analysis</h2>
+        <p style="color:#64748b; margin:0 0 14px; font-size:12.5px;">Επίλεξε βίντεο κίνησης από τη βιβλιοθήκη ή ανέβασε το δικό σου για καρέ-καρέ ανάλυση &amp; διαγράμματα.</p>
+        <div id="videoGrid" class="video-grid"></div>
+        <hr style="border:0; border-top:1px solid #e5dfd2; margin:24px 0 18px;">
+        <div style="position:relative; overflow:hidden; display:inline-block;">
+            <button class="btn-menu">📂 Ανέβασμα δικού μου Βίντεο</button>
+            <input type="file" id="fileIn" accept="video/*" onchange="window.PL.loadUser(this)" style="font-size:100px; position:absolute; left:0; top:0; opacity:0; cursor:pointer;">
+        </div>
+    </div>
+
+    <div id="trackerScreen" style="display:none;">
+        <div class="top-header-line">
+            <div id="status">Αναμονή...</div>
+            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:4px;">
+                <button class="btn-mini-info" onclick="window.PL.toggleInfo()" title="Οδηγίες">i</button>
+                <div class="theme-group">
+                    <button id="btn-lime" class="btn-theme active" onclick="window.PL.setTheme('lime')">Lime</button>
+                    <button id="btn-navy" class="btn-theme" onclick="window.PL.setTheme('navy')">Navy</button>
+                    <button id="btn-red" class="btn-theme" onclick="window.PL.setTheme('red')">Red</button>
+                </div>
+                <button class="btn-reset" onclick="window.PL.resetTrack()">🔄 Reset</button>
+                <button class="btn-back" onclick="window.PL.resetAll()">🔙 Βίντεο</button>
+            </div>
+        </div>
+
+        <div class="toolbar" id="trackTools">
+            <button class="btn-tool btn-info" onclick="window.PL.toggleInfo()">ℹ️ Οδηγίες</button>
+            <button id="btnPreviewPlay" class="btn-tool" onclick="window.PL.previewPlay()">▶</button>
+
+            <div style="flex-grow:1;"></div>
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                <button id="btnScale" class="btn-tool" onclick="window.PL.setMode('scale')">📏 2. Κλίμακα</button>
+                <div class="stepper">
+                    Βήμα: <input type="number" id="frameStep" value="3" min="1" max="5" onchange="this.value=Math.max(1,Math.min(5,this.value)); window.PL.redraw();">
+                </div>
+                <button id="btnTrack" class="btn-tool" onclick="window.PL.setMode('track')" disabled>📍 3. Καταγραφή</button>
+                <button id="btnUndo" class="btn-tool btn-gray" onclick="window.PL.undo()" style="display:none;">↩ Undo</button>
+            </div>
+            <button id="btnFinish" class="btn-tool" onclick="window.PL.finish()" disabled style="margin-left:6px;">✅ 4. Ανάλυση</button>
+        </div>
+
+        <div id="infoModal" class="info-modal" style="display:none;">
+            <div class="info-content">
+                <span class="close-info" onclick="window.PL.toggleInfo()">×</span>
+                <h3 style="margin-top:0;color:#1b2a4a;">📖 Αναλυτικές Οδηγίες</h3>
+                <hr style="border:0;border-top:1px solid #dfd8cb;">
+                <div style="text-align:left; font-size:13.5px; line-height:1.6;">
+                    <p><strong>Βήμα 1: Προβολή &amp; Πλοήγηση (▶)</strong><br>
+                    Πατήστε το μπλε κουμπί (▶) δίπλα στις οδηγίες για να παίξει το βίντεο. Μπορείτε επίσης να πλοηγηθείτε <b>καρέ-καρέ</b> κάνοντας κλικ πάνω στις κουκκίδες στη μπάρα στιγμιοτύπων.</p>
+                    <p><strong>Βήμα 2: Ορισμός Κλίμακας (📏)</strong><br>
+                    1. Πατήστε <b>'2. Κλίμακα'</b>.<br>
+                    2. Κάντε κλικ στα δύο άκρα ενός αντικειμένου γνωστού μήκους.<br>
+                    3. Εισάγετε το μήκος σε μέτρα (π.χ. 1.0 ή 0,4).<br>
+                    <i>* Μπορείτε να σύρετε τα άκρα της κλίμακας για μικροδιορθώσεις!</i></p>
+                    <p><strong>Βήμα 3: Καταγραφή Κίνησης (📍)</strong><br>
+                    1. Πατήστε <b>'3. Καταγραφή'</b> και επιλέξτε <b>'Βήμα'</b> (1 έως 5).<br>
+                    2. Κάντε κλικ στο σώμα σε κάθε στιγμιότυπο.</p>
+                    <p><strong>Βήμα 4: Ανάλυση (✅)</strong><br>
+                    Πατήστε <b>'4. Ανάλυση'</b> για να δείτε τα διαγράμματα Θέσης και Ταχύτητας.</p>
+                    <p><strong>Βήμα 5: Σύστημα Αξόνων (➕)</strong><br>
+                    Σύρετε την αρχή των αξόνων ή πατήστε τα βελάκια για αλλαγή φοράς.</p>
+                    <p><strong>Βήμα 6: Διόρθωση Μετρήσεων (🔧)</strong><br>
+                    Τικάρετε <b>'🔧 Διόρθωση'</b> για να σύρετε οποιοδήποτε σημείο.</p>
+                    <p><strong>Βήμα 7: Μέθοδοι Υπολογισμού Ταχύτητας</strong><br>
+                    • <b>🌊 Ομαλή:</b> Εξομαλύνει τον θόρυβο.<br>
+                    • <b>📉 Μεταβολές:</b> Ισορροπημένη μέθοδος.<br>
+                    • <b>⚡ Απότομες:</b> Αυστηρά από γειτονικά καρέ (ιδανική για συγκρούσεις).</p>
+                    <p><strong>Βήμα 8: Διαδραστική Αναπαραγωγή &amp; Γραφήματα</strong><br>
+                    Πλοηγηθείτε με την μπάρα αναπαραγωγής ή <b>σέρνοντας απευθείας πάνω στα διαγράμματα</b>!</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="stage-wrapper" id="stageWrapper">
+            <video id="vid" playsinline muted></video>
+            <canvas id="cvs"></canvas>
+            <div id="stageSkeleton" class="stage-skeleton shimmer-surface" aria-hidden="true">
+                <div class="stage-skeleton-bar"></div>
+                <div class="stage-skeleton-pill">⏳ Φόρτωση βίντεο…</div>
+            </div>
+            <div id="playTools" class="playback-bar" onmousedown="window.PL.startBarDrag(event)">
+                <div class="drag-handle">⣿</div>
+                <button id="btnPlay" class="btn-play" onclick="window.PL.togglePlay()">▶</button>
+                <input type="range" id="timeSlider" min="0" max="0" value="0" oninput="window.PL.scrub(this.value)">
+                <span id="timeDisplay">t: 0.00s</span>
+            </div>
+        </div>
+
+        <div id="settingsPanel" class="settings-panel">
+            <label class="chk-label" title="Ενεργοποιήστε για να μετακινήσετε σημεία">
+                <input type="checkbox" id="chkCorrect" onchange="window.PL.redraw()">
+                <span>🔧 Διόρθωση</span>
+            </label>
+            <div class="divider"></div>
+            <div class="btn-group">
+                <button class="btn-toggle active" id="opt-smooth" onclick="window.PL.setAlgo('smooth')">🌊 Ομαλή</button>
+                <button class="btn-toggle" id="opt-medium" onclick="window.PL.setAlgo('medium')">📉 Μεταβολές</button>
+                <button class="btn-toggle" id="opt-sharp" onclick="window.PL.setAlgo('sharp')">⚡ Απότομες</button>
+            </div>
+            <div class="divider"></div>
+            <div class="btn-group">
+                <button class="btn-toggle active" id="ax-y" onclick="window.PL.setAxis('y')">↕️ Y</button>
+                <button class="btn-toggle" id="ax-x" onclick="window.PL.setAxis('x')">↔️ X</button>
+                <button class="btn-toggle" id="ax-both" onclick="window.PL.setAxis('both')">🔀 Και τα δύο</button>
+            </div>
+            <div class="divider"></div>
+            <button id="btnLock" class="btn-lock active" onclick="window.PL.toggleScale()">🔒 Κοινή Κλίμακα</button>
+            <button id="btnInsertNote" class="btn-insert-note" onclick="window.PL.exportChartsToNote()" title="Εισαγωγή των δύο διαγραμμάτων ως εικόνα στη σημείωση">📌 Εισαγωγή στη Σελίδα</button>
+        </div>
+
+        <div class="charts-grid">
+            <div class="chart-box">
+                <canvas id="cPos"></canvas>
+                <div class="chart-skeleton shimmer-surface" aria-hidden="true">
+                    <div class="chart-skeleton-title"></div>
+                    <div class="chart-skeleton-body"></div>
+                </div>
+            </div>
+            <div class="chart-box">
+                <canvas id="cVel"></canvas>
+                <div class="chart-skeleton shimmer-surface" aria-hidden="true">
+                    <div class="chart-skeleton-title"></div>
+                    <div class="chart-skeleton-body"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    window.PL = {
+        state: 'idle',
+        currentTitle: '',
+        pxPerMeter: 0,
+        calibPts: [],
+        calibLengthNum: 0,
+        calibLengthStr: "",
+        dataPoints: [],
+        previewDots: [],
+        origin: {x: 50, y: 0},
+        axisDir: {x: 1, y: -1},
+        curTheme: 'lime',
+        curAlgo: 'smooth',
+        curAxis: 'y',
+        lockScale: true,
+        drag: {active: false, type: null, idx: -1, startY: 0, startTop: 0},
+        chartP: null,
+        chartV: null,
+        hoveredFrame: -1,
+        dragChart: false,
+        step1Done: false,
+
+        el: function(id) { return document.getElementById(id); },
+        msg: function(t) { var e = this.el('status'); if(e) e.innerText = t; },
+
+        checkStep1: function() {
+            if (!this.step1Done && this.state === 'idle') {
+                this.step1Done = true;
+                this.msg("Βήμα 2: Πάτα '2. Κλίμακα'");
+            }
+        },
+
+        loadUser: function(el) { if(el.files[0]) this.loadVideo(URL.createObjectURL(el.files[0]), el.files[0].name || "My Video", "📂"); },
+
+        loadVideo: function(url, title, icon) {
+            this.currentTitle = title || 'Video Motion Analysis';
+            document.title = this.currentTitle + ' — Video Motion Analysis';
+            this.el('menuScreen').style.display='none';
+            var tracker = this.el('trackerScreen');
+            tracker.style.display='block';
+            tracker.classList.add('is-loading');
+            this.msg("Φόρτωση βίντεο…");
+            this.initCharts();
+
+            var vid = this.el('vid');
+            var revealed = false;
+            var revealAll = function() {
+                if (revealed) return;
+                revealed = true;
+                var cvs = PL.el('cvs');
+                if (vid.videoWidth && vid.videoHeight) {
+                    cvs.width = vid.videoWidth;
+                    cvs.height = vid.videoHeight;
+                    PL.origin = {x: 50, y: cvs.height - 50};
+                }
+                PL.resetTrack();
+                PL.redraw();
+                tracker.classList.remove('is-loading');
+            };
+
+            vid.onerror = null;
+            vid.onloadedmetadata = function() {
+                var cvs = PL.el('cvs');
+                cvs.width = vid.videoWidth; cvs.height = vid.videoHeight;
+                PL.origin = {x: 50, y: cvs.height - 50};
+                // If first frame is already decoded, reveal right away
+                if (vid.readyState >= 2) revealAll();
+            };
+            vid.onloadeddata = revealAll;
+            vid.oncanplay = revealAll;
+            vid.onerror = function() {
+                if (!vid.getAttribute('src')) return;
+                tracker.classList.remove('is-loading');
+                PL.msg("Σφάλμα φόρτωσης βίντεο — δοκίμασε ξανά.");
+            };
+            vid.preload = 'auto';
+            vid.src = url;
+            vid.load();
+
+            var p = vid.play();
+            if(p !== undefined) {
+                p.then(function() { vid.pause(); vid.currentTime = 0; revealAll(); }).catch(function() {});
+            }
+        },
+
+        resetAll: function() {
+            document.title = 'Video Motion Analysis';
+            var v = this.el('vid');
+            if(v){ v.onerror = null; v.onloadeddata = null; v.oncanplay = null; v.pause(); v.removeAttribute('src'); v.load(); }
+            var tracker = this.el('trackerScreen');
+            tracker.classList.remove('is-loading');
+            tracker.style.display='none';
+            this.el('menuScreen').style.display='block';
+        },
+
+        resetTrack: function() {
+            this.dataPoints=[]; this.calibPts=[]; this.pxPerMeter=0; this.previewDots=[];
+            this.calibLengthNum = 0;
+            this.calibLengthStr = "";
+            var vid = this.el('vid'); vid.currentTime=0;
+            this.state='idle';
+            this.hoveredFrame = -1;
+            this.step1Done = false;
+            this.el('chkCorrect').checked = false;
+            this.el('frameStep').disabled = false;
+
+            var b = this.el('btnPreviewPlay');
+            if(b) { b.innerHTML = '▶'; b.disabled = false; }
+            vid.onended = null;
+
+            this.updateUI('idle');
+            this.msg("Βήμα 1: Πάτα Οδηγίες και ▶ ή τις κουκκίδες στα Στιγμιότυπα");
+
+            var ctx = this.el('cvs').getContext('2d');
+            ctx.clearRect(0,0,this.el('cvs').width,this.el('cvs').height);
+            this.rebuildCharts(); this.redraw();
+        },
+
+        previewPlay: function() {
+            var v = this.el('vid');
+            var b = this.el('btnPreviewPlay');
+            this.checkStep1();
+            if (v.paused) {
+                v.currentTime = 0;
+                v.playbackRate = 1;
+                v.play();
+                if(b) b.innerHTML = '⏹';
+                this.previewAnim();
+                v.onended = function() {
+                    v.currentTime = 0;
+                    if(b) b.innerHTML = '▶';
+                    PL.redraw();
+                    v.onended = null;
+                };
+            } else {
+                v.pause();
+                v.currentTime = 0;
+                if(b) b.innerHTML = '▶';
+                this.redraw();
+                v.onended = null;
+            }
+        },
+
+        previewAnim: function() {
+            var v = PL.el('vid');
+            if (v.paused) return;
+            PL.redraw();
+            requestAnimationFrame(PL.previewAnim);
+        },
+
+        setTheme: function(t) {
+            this.curTheme = t;
+            document.querySelectorAll('.btn-theme').forEach(function(b){b.classList.remove('active')});
+            this.el('btn-'+t).classList.add('active');
+            this.redraw();
+        },
+
+        setMode: function(m) {
+            this.state = m;
+            this.updateUI(m);
+            if(m==='scale') {
+                this.calibPts=[];
+                this.calibLengthNum = 0;
+                this.calibLengthStr = "";
+                this.msg("Κλίμακα: Κάνε 2 κλικ στα άκρα γνωστής απόστασης");
+                this.redraw();
+            } else {
+                if(this.pxPerMeter===0) return alert("Ορίστε κλίμακα!");
+                this.msg("Καταγραφή: Κάνε κλικ στο σώμα");
+                this.el('vid').currentTime=0; this.dataPoints=[]; this.rebuildCharts(); this.redraw();
+                this.el('frameStep').disabled = false;
+                this.el('btnUndo').style.display = 'none';
+            }
+        },
+
+        updateUI: function(mode) {
+            this.el('btnScale').className = 'btn-tool';
+            this.el('btnScale').disabled = false;
+            this.el('btnTrack').className = 'btn-tool';
+            this.el('btnFinish').className = 'btn-tool';
+            this.el('btnFinish').disabled = true;
+            this.el('trackTools').style.display='flex';
+            this.el('playTools').style.display='none';
+            this.el('settingsPanel').style.display='none';
+
+            if (mode === 'idle') {
+                this.el('btnTrack').disabled = true;
+                this.el('btnUndo').style.display = 'none';
+            } else if (mode === 'scale') {
+                this.el('btnScale').className = 'btn-tool active-mode';
+                this.el('btnTrack').disabled = true;
+                this.el('btnUndo').style.display = 'none';
+            } else if (mode === 'track') {
+                this.el('btnScale').className = 'btn-tool completed';
+                this.el('btnScale').disabled = true;
+                this.el('btnTrack').className = 'btn-tool active-mode';
+                this.el('btnTrack').disabled = false;
+                this.el('btnUndo').style.display = 'none';
+            } else if (mode === 'playback') {
+                this.el('btnScale').className = 'btn-tool completed';
+                this.el('btnScale').disabled = true;
+                this.el('btnTrack').className = 'btn-tool completed';
+                this.el('btnFinish').className = 'btn-tool completed';
+                this.el('trackTools').style.display='none';
+                this.el('playTools').style.display='flex';
+                this.el('settingsPanel').style.display='flex';
+            }
+        },
+
+        handleDown: function(e) {
+            var r = this.el('cvs').getBoundingClientRect();
+            var m = { x:(e.clientX-r.left)*(this.el('cvs').width/r.width), y:(e.clientY-r.top)*(this.el('cvs').height/r.height) };
+
+            var L = 200;
+            var xt={x:this.origin.x+L*this.axisDir.x, y:this.origin.y};
+            var yt={x:this.origin.x, y:this.origin.y+L*this.axisDir.y};
+
+            if(this.calibPts.length === 2) {
+                for(var i=0; i<2; i++) {
+                    if(Math.hypot(m.x-this.calibPts[i].x, m.y-this.calibPts[i].y)<15) {
+                        this.drag.active=true; this.drag.type='calib'; this.drag.idx=i; return;
+                    }
+                }
+            }
+
+            if(Math.hypot(m.x-this.origin.x, m.y-this.origin.y)<25) { this.drag.active=true; this.drag.type='orig'; return; }
+            if(Math.hypot(m.x-xt.x, m.y-xt.y)<25) { this.axisDir.x*=-1; this.recalc(); this.rebuildCharts(); this.redraw(); return; }
+            if(Math.hypot(m.x-yt.x, m.y-yt.y)<25) { this.axisDir.y*=-1; this.recalc(); this.rebuildCharts(); this.redraw(); return; }
+
+            if (this.state === 'idle' || this.state === 'scale' || this.state === 'track') {
+                for(var i=0; i<this.previewDots.length; i++) {
+                    if(Math.hypot(m.x-this.previewDots[i].x, m.y-this.previewDots[i].y) < 15) {
+                        var targetFrame = this.previewDots[i].frame;
+                        var step = parseInt(this.el('frameStep').value) || 3;
+                        this.el('vid').currentTime = (targetFrame - 1) * (step * 0.033);
+                        this.redraw();
+                        this.checkStep1();
+                        return;
+                    }
+                }
+            }
+
+            var allowCorrect = this.el('chkCorrect').checked;
+            if(this.dataPoints.length>0 && allowCorrect) {
+                for(var i=this.dataPoints.length-1; i>=0; i--) {
+                    if(Math.hypot(m.x-this.dataPoints[i].px, m.y-this.dataPoints[i].py)<15) {
+                        this.drag.active=true; this.drag.type='pt'; this.drag.idx=i; return;
+                    }
+                }
+            }
+
+            if(this.state==='scale') {
+                this.calibPts.push(m);
+                if(this.calibPts.length===2) {
+                    var d=Math.hypot(this.calibPts[1].x-this.calibPts[0].x, this.calibPts[1].y-this.calibPts[0].y);
+                    var v=prompt("Μέτρα:","1.0");
+                    if(v) {
+                        v = v.replace(',','.');
+                        this.calibLengthNum = parseFloat(v);
+                        this.pxPerMeter = d / this.calibLengthNum;
+                        this.calibLengthStr = v + "m";
+                        this.msg("Κλίμακα OK. Πάτα '3. Καταγραφή'.");
+                        this.el('btnTrack').disabled=false;
+                        this.el('btnScale').className='btn-tool completed';
+                        this.el('btnTrack').className='btn-tool active-mode';
+                        this.state='idle';
+                        this.recalc(); this.rebuildCharts();
+                    } else this.calibPts=[];
+                }
+                this.redraw();
+            } else if(this.state==='track') {
+                if(allowCorrect) return;
+                var vid = this.el('vid');
+                var step = parseInt(this.el('frameStep').value) || 3;
+                var dur = vid.duration || 0;
+                var totalFrames = dur > 0 ? Math.floor(dur / (step * 0.033)) + 1 : 1;
+
+                if (this.dataPoints.length >= totalFrames) {
+                    this.msg("Η καταγραφή ολοκληρώθηκε! Πάτα '✅ 4. Ανάλυση'.");
+                    return;
+                }
+
+                var t=vid.currentTime;
+                var t0=(this.dataPoints.length>0)?this.dataPoints[0].rawT:t;
+                this.dataPoints.push({t:t-t0, rawT:t, px:m.x, py:m.y, x:0, y:0, vx:0, vy:0});
+                this.recalc();
+
+                vid.currentTime += step*0.033;
+                this.el('btnFinish').disabled=false;
+                this.el('frameStep').disabled = true;
+                this.el('btnTrack').disabled = true;
+                this.el('btnPreviewPlay').disabled = true;
+                this.el('btnUndo').style.display = 'inline-block';
+
+                if (this.dataPoints.length >= totalFrames) {
+                    this.msg("Ολοκληρώθηκε! Πάτα '✅ 4. Ανάλυση'.");
+                } else {
+                    this.msg("Συνέχισε τα κλικ ή πάτα 'Ανάλυση' για τέλος.");
+                }
+                this.rebuildCharts(); this.redraw();
+            }
+        },
+
+        handleMove: function(e) {
+            var r = this.el('cvs').getBoundingClientRect();
+            var m = { x:(e.clientX-r.left)*(this.el('cvs').width/r.width), y:(e.clientY-r.top)*(this.el('cvs').height/r.height) };
+
+            var cur = 'default';
+            var L=200;
+            var xt={x:this.origin.x+L*this.axisDir.x, y:this.origin.y};
+            var yt={x:this.origin.x, y:this.origin.y+L*this.axisDir.y};
+            var allowCorrect = this.el('chkCorrect').checked;
+            var overDot = false;
+            var newHover = -1;
+
+            if (this.state === 'idle' || this.state === 'scale' || this.state === 'track') {
+                for(var i=0; i<this.previewDots.length; i++) {
+                    if(Math.hypot(m.x-this.previewDots[i].x, m.y-this.previewDots[i].y) < 12) {
+                        newHover = this.previewDots[i].frame;
+                        overDot = true;
+                        break;
+                    }
+                }
+            }
+
+            if (this.hoveredFrame !== newHover) {
+                this.hoveredFrame = newHover;
+                this.redraw();
+            }
+
+            var overCalib = false;
+            if(this.calibPts.length === 2) {
+                for(var i=0; i<2; i++) {
+                    if(Math.hypot(m.x-this.calibPts[i].x, m.y-this.calibPts[i].y)<15) overCalib = true;
+                }
+            }
+
+            if(this.drag.active) {
+                cur = 'grabbing';
+            } else {
+                var overOrigin = Math.hypot(m.x-this.origin.x, m.y-this.origin.y) < 25;
+                var overXTip = Math.hypot(m.x-xt.x, m.y-xt.y) < 25;
+                var overYTip = Math.hypot(m.x-yt.x, m.y-yt.y) < 25;
+
+                if (overOrigin || overCalib) cur = 'grab';
+                else if (overDot || overXTip || overYTip) cur = 'pointer';
+                else {
+                    var overPoint = false;
+                    if (allowCorrect) {
+                        for(var i=0; i<this.dataPoints.length; i++) {
+                            if(Math.hypot(m.x-this.dataPoints[i].px, m.y-this.dataPoints[i].py)<15) overPoint=true;
+                        }
+                    }
+                    if (overPoint) cur = 'grab';
+                    else if (this.state==='track' || this.state==='scale') cur = 'crosshair';
+                }
+            }
+            this.el('cvs').style.cursor = cur;
+
+            if(this.drag.active) {
+                if(this.drag.type==='calib') {
+                    this.calibPts[this.drag.idx].x = m.x;
+                    this.calibPts[this.drag.idx].y = m.y;
+                    var d = Math.hypot(this.calibPts[1].x-this.calibPts[0].x, this.calibPts[1].y-this.calibPts[0].y);
+                    if(this.calibLengthNum > 0) this.pxPerMeter = d / this.calibLengthNum;
+                    this.recalc(); this.redraw();
+                    if (this.dataPoints.length > 0) this.rebuildCharts();
+                }
+                if(this.drag.type==='pt') {
+                    this.dataPoints[this.drag.idx].px=m.x;
+                    this.dataPoints[this.drag.idx].py=m.y;
+                    this.recalc(); this.rebuildCharts(); this.redraw();
+                }
+                if(this.drag.type==='orig') {
+                    this.origin.x=m.x; this.origin.y=m.y;
+                    this.recalc(); this.redraw();
+                }
+            }
+        },
+
+        recalc: function() {
+            var N = this.dataPoints.length;
+            if(N===0) return;
+            var pps = this.pxPerMeter; if(pps===0) pps=1;
+
+            for(var k=0; k<N; k++) {
+                this.dataPoints[k].x = ((this.dataPoints[k].px-this.origin.x)*this.axisDir.x)/pps;
+                this.dataPoints[k].y = ((this.dataPoints[k].py-this.origin.y)*this.axisDir.y)/pps;
+            }
+            if(N<3) return;
+
+            if (this.curAlgo === 'sharp') {
+                for(var i=0; i<N; i++) {
+                    var prev = Math.max(0, i-1), next = Math.min(N-1, i+1);
+                    if (prev === next) continue;
+                    var dt = this.dataPoints[next].t - this.dataPoints[prev].t;
+                    if(dt > 0.0001) {
+                        this.dataPoints[i].vx = (this.dataPoints[next].x - this.dataPoints[prev].x)/dt;
+                        this.dataPoints[i].vy = (this.dataPoints[next].y - this.dataPoints[prev].y)/dt;
+                    }
+                }
+            } else {
+                var WinSize = (this.curAlgo==='smooth')?9:5;
+                var C = (WinSize===9) ? [-0.066,-0.05,-0.033,-0.016,0,0.016,0.033,0.05,0.066] : [-0.2,-0.1,0,0.1,0.2];
+                var H = Math.floor(WinSize/2);
+                for(var i=0; i<N; i++) {
+                    if(i<H || i>=N-H) {
+                        var n=Math.min(N-1, i+1), p=Math.max(0, i-1);
+                        var dt=this.dataPoints[n].t - this.dataPoints[p].t;
+                        if(dt>0.001) {
+                            this.dataPoints[i].vx=(this.dataPoints[n].x-this.dataPoints[p].x)/dt;
+                            this.dataPoints[i].vy=(this.dataPoints[n].y-this.dataPoints[p].y)/dt;
+                        }
+                    } else {
+                        var sx=0, sy=0, adt=(this.dataPoints[i+H].t - this.dataPoints[i-H].t)/(WinSize-1);
+                        for(var j=-H; j<=H; j++) {
+                            sx += C[j+H] * this.dataPoints[i+j].x;
+                            sy += C[j+H] * this.dataPoints[i+j].y;
+                        }
+                        this.dataPoints[i].vx = sx/adt;
+                        this.dataPoints[i].vy = sy/adt;
+                    }
+                }
+            }
+        },
+
+        redraw: function(idx) {
+            if(idx===undefined) idx=-1;
+            var cvs = this.el('cvs');
+            var ctx = cvs.getContext('2d');
+            ctx.clearRect(0,0,cvs.width,cvs.height);
+            this.previewDots = [];
+
+            var TColors = {
+                lime:{m:'#00ff00', a:'#77ff77'},
+                navy:{m:'#00ffff', a:'#88ffff'},
+                red:{m:'#ff0000', a:'#ff7777'}
+            }[this.curTheme];
+            var L=200;
+
+            ctx.strokeStyle=TColors.a; ctx.lineWidth=4; ctx.beginPath();
+            var xt={x:this.origin.x+L*this.axisDir.x, y:this.origin.y}, yt={x:this.origin.x, y:this.origin.y+L*this.axisDir.y};
+            ctx.moveTo(this.origin.x,this.origin.y); ctx.lineTo(xt.x,xt.y);
+            ctx.moveTo(this.origin.x,this.origin.y); ctx.lineTo(yt.x,yt.y);
+            ctx.stroke();
+
+            ctx.fillStyle=TColors.a; ctx.beginPath();
+            var dx=(this.axisDir.x>0)?-12:12; ctx.moveTo(xt.x, xt.y); ctx.lineTo(xt.x+dx, xt.y-6); ctx.lineTo(xt.x+dx, xt.y+6); ctx.fill();
+            var dy=(this.axisDir.y>0)?-12:12; ctx.moveTo(yt.x, yt.y); ctx.lineTo(yt.x-6, yt.y+dy); ctx.lineTo(yt.x+6, yt.y+dy); ctx.fill();
+
+            ctx.font="bold 14px Arial";
+            ctx.fillText("X", xt.x+10*this.axisDir.x, this.origin.y+15);
+            ctx.fillText("Y", this.origin.x-15, yt.y+20*this.axisDir.y);
+
+            if(this.calibPts.length>0) {
+                ctx.strokeStyle='yellow'; ctx.lineWidth=2;
+                if (this.calibPts.length === 1) {
+                    ctx.beginPath(); ctx.rect(this.calibPts[0].x-2, this.calibPts[0].y-2, 4, 4); ctx.stroke();
+                } else if (this.calibPts.length === 2) {
+                    var p1 = this.calibPts[0], p2 = this.calibPts[1];
+                    ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+                    var angle = Math.atan2(p2.y - p1.y, p2.x - p1.x), headlen = 10;
+                    ctx.beginPath();
+                    ctx.moveTo(p1.x, p1.y); ctx.lineTo(p1.x + headlen * Math.cos(angle + Math.PI/6), p1.y + headlen * Math.sin(angle + Math.PI/6));
+                    ctx.moveTo(p1.x, p1.y); ctx.lineTo(p1.x + headlen * Math.cos(angle - Math.PI/6), p1.y + headlen * Math.sin(angle - Math.PI/6));
+                    ctx.moveTo(p2.x, p2.y); ctx.lineTo(p2.x - headlen * Math.cos(angle + Math.PI/6), p2.y - headlen * Math.sin(angle + Math.PI/6));
+                    ctx.moveTo(p2.x, p2.y); ctx.lineTo(p2.x - headlen * Math.cos(angle - Math.PI/6), p2.y - headlen * Math.sin(angle - Math.PI/6));
+                    ctx.stroke();
+
+                    if (this.calibLengthStr) {
+                        var mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+                        ctx.save(); ctx.translate(mx, my);
+                        var textAngle = angle;
+                        if (textAngle > Math.PI/2 || textAngle < -Math.PI/2) textAngle += Math.PI;
+                        ctx.rotate(textAngle);
+                        ctx.font = 'bold 16px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+                        ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 3; ctx.strokeText(this.calibLengthStr, 0, -5);
+                        ctx.fillStyle = 'yellow'; ctx.fillText(this.calibLengthStr, 0, -5);
+                        ctx.restore();
+                    }
+                }
+            }
+
+            if(this.dataPoints.length>0) {
+                ctx.strokeStyle=TColors.m; ctx.lineWidth=2; ctx.beginPath();
+                var mx=(this.state==='playback' && idx!==-1)?idx:this.dataPoints.length-1;
+                ctx.moveTo(this.dataPoints[0].px, this.dataPoints[0].py);
+                for(var i=0; i<=mx; i++) {
+                    ctx.lineTo(this.dataPoints[i].px, this.dataPoints[i].py);
+                    ctx.fillStyle=(i==idx)?'white':TColors.m;
+                    ctx.fillRect(this.dataPoints[i].px-3, this.dataPoints[i].py-3, 6, 6);
+                }
+                ctx.stroke();
+            }
+
+            if (this.state === 'idle' || this.state === 'scale' || this.state === 'track') {
+                var vid = this.el('vid');
+                var step = parseInt(this.el('frameStep').value) || 3;
+                var dur = vid.duration || 0;
+                var totalFrames = dur > 0 ? Math.floor(dur / (step * 0.033)) + 1 : 1;
+                var currentFrame = this.dataPoints.length + 1;
+                if (this.dataPoints.length === 0) currentFrame = dur > 0 ? Math.floor(vid.currentTime / (step * 0.033)) + 1 : 1;
+                if (currentFrame > totalFrames) currentFrame = totalFrames;
+                if (currentFrame < 1) currentFrame = 1;
+
+                var startDot = 1, endDot = totalFrames;
+                if (totalFrames > 15) {
+                    if (currentFrame <= 8) { startDot = 1; endDot = 15; }
+                    else {
+                        startDot = currentFrame - 7; endDot = startDot + 14;
+                        if (endDot > totalFrames) { endDot = totalFrames; startDot = Math.max(1, totalFrames - 14); }
+                    }
+                }
+
+                var rw = cvs.width - 40, rh = 50, rx = 20, ry = 15, r = 25;
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+                ctx.beginPath();
+                ctx.moveTo(rx + r, ry); ctx.lineTo(rx + rw - r, ry); ctx.quadraticCurveTo(rx + rw, ry, rx + rw, ry + r);
+                ctx.lineTo(rx + rw, ry + rh - r); ctx.quadraticCurveTo(rx + rw, ry + rh, rx + rw - r, ry + rh);
+                ctx.lineTo(rx + r, ry + rh); ctx.quadraticCurveTo(rx, ry + rh, rx, ry + rh - r);
+                ctx.lineTo(rx, ry + r); ctx.quadraticCurveTo(rx, ry, rx + r, ry); ctx.closePath(); ctx.fill();
+
+                ctx.fillStyle = 'white'; ctx.font = 'bold 20px "Segoe UI", sans-serif';
+                ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+                ctx.fillText("Στιγμιότυπο " + currentFrame + "/" + totalFrames, rx + 20, ry + rh/2);
+
+                var startX = rx + 190, endX = rx + rw - 30, spacing = (endX - startX) / 14;
+                var themeColor = TColors.m;
+                ctx.strokeStyle = themeColor; ctx.lineWidth = 2; ctx.beginPath();
+                ctx.moveTo(startX, ry + rh/2); ctx.lineTo(startX + (endDot - startDot) * spacing, ry + rh/2); ctx.stroke();
+
+                ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.font = 'bold 12px Arial';
+                for (var k = 0; k <= (endDot - startDot); k++) {
+                    var num = startDot + k, px = startX + k * spacing, py = ry + rh/2;
+                    this.previewDots.push({frame: num, x: px, y: py});
+                    ctx.fillStyle = themeColor; ctx.fillText(num, px, py - 8);
+                    ctx.beginPath();
+                    if (num === currentFrame) { ctx.fillStyle = '#ffff00'; ctx.arc(px, py, 7, 0, 2 * Math.PI); }
+                    else if (num === this.hoveredFrame) { ctx.fillStyle = '#ffffff'; ctx.arc(px, py, 6, 0, 2 * Math.PI); ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 8; }
+                    else { ctx.fillStyle = themeColor; ctx.arc(px, py, 4, 0, 2 * Math.PI); }
+                    ctx.fill(); ctx.shadowBlur = 0;
+                }
+            }
+        },
+
+        undo: function() {
+            this.dataPoints.pop();
+            var step=parseInt(this.el('frameStep').value)||5;
+            var vid=this.el('vid');
+            vid.currentTime = Math.max(0, vid.currentTime - step*0.033);
+            this.recalc(); this.redraw(); this.rebuildCharts();
+            if (this.dataPoints.length === 0) {
+                this.el('frameStep').disabled = false;
+                this.el('btnTrack').disabled = false;
+                this.el('btnPreviewPlay').disabled = false;
+                this.el('btnUndo').style.display = 'none';
+                this.el('btnFinish').disabled = true;
+                this.msg("Καταγραφή: Κάνε κλικ στο σώμα");
+            }
+        },
+
+        finish: function() {
+            this.state = 'playback';
+            this.updateUI('playback');
+            this.el('chkCorrect').checked = true;
+            var mx=-999, mn=999, my=-999, ny=999;
+            this.dataPoints.forEach(function(p){ if(p.x>mx)mx=p.x; if(p.x<mn)mn=p.x; if(p.y>my)my=p.y; if(p.y<ny)ny=p.y; });
+            this.setAxis(((mx-mn) > (my-ny)) ? 'x' : 'y');
+            this.msg("Ανάλυση: Δοκίμασε άλλο διάγραμμα (X/Y) ή μέθοδο.");
+            var sl=this.el('timeSlider'); sl.max=this.dataPoints.length-1; sl.value=this.dataPoints.length-1;
+            this.scrub(sl.value);
+        },
+
+        exportChartsToNote: function() {
+            var c1 = this.el('cPos'), c2 = this.el('cVel');
+            if (!c1 || !c2) return;
+            var out = document.createElement('canvas');
+            var pad = 20, gap = 20;
+            out.width = c1.width + c2.width + pad * 2 + gap;
+            out.height = Math.max(c1.height, c2.height) + pad * 2 + 28;
+            var ctx = out.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, out.width, out.height);
+            ctx.fillStyle = '#1b2a4a';
+            ctx.font = 'bold 16px -apple-system, BlinkMacSystemFont, sans-serif';
+            ctx.fillText('Video Motion Analysis — ' + (this.currentTitle || ''), pad, pad + 14);
+            ctx.drawImage(c1, pad, pad + 26);
+            ctx.drawImage(c2, pad + c1.width + gap, pad + 26);
+            var dataUrl = out.toDataURL('image/png');
+            if (window.parent && window.parent !== window) {
+                window.parent.postMessage({ type: 'explainboards-insert-sim-image', dataUrl: dataUrl, title: this.currentTitle }, '*');
+            } else {
+                var a = document.createElement('a');
+                a.href = dataUrl;
+                a.download = 'video-motion-charts.png';
+                a.click();
+            }
+        },
+
+        setAlgo: function(m) {
+            this.curAlgo=m;
+            this.toggleBtns('opt', m, ['smooth','medium','sharp']);
+            this.recalc(); this.rebuildCharts();
+        },
+        setAxis: function(m) {
+            this.curAxis=m;
+            this.toggleBtns('ax', m, ['x','y','both']);
+            if(m==='both') { this.lockScale=true; }
+            this.updateLockUI();
+            this.rebuildCharts();
+            if(this.state==='playback') this.scrub(this.el('timeSlider').value);
+        },
+        toggleScale: function() {
+            if(this.curAxis==='both') return;
+            this.lockScale=!this.lockScale; this.updateLockUI(); this.rebuildCharts();
+        },
+        updateLockUI: function() {
+            var b=this.el('btnLock');
+            if(this.lockScale) { b.className='btn-lock active'; b.innerHTML='🔒 Κοινή Κλίμακα'; }
+            else { b.className='btn-lock'; b.innerHTML='🔓 Ελεύθερη'; }
+        },
+        toggleBtns: function(pre, val, list) {
+            list.forEach(function(v){ var e = PL.el(pre+'-'+v); if(e) e.className='btn-toggle'; });
+            var e = PL.el(pre+'-'+val); if(e) e.className='btn-toggle active';
+        },
+        toggleInfo: function() {
+            var m = this.el('infoModal');
+            m.style.display = (m.style.display === 'none') ? 'flex' : 'none';
+            this.checkStep1();
+        },
+
+        startBarDrag: function(e) {
+            if(e.target.tagName !== 'DIV') return;
+            this.drag.active=true; this.drag.type='bar'; this.drag.startY=e.clientY; this.drag.startTop=this.el('playTools').offsetTop;
+            window.addEventListener('mousemove', this.onBarDrag); window.addEventListener('mouseup', this.endBarDrag);
+        },
+        onBarDrag: function(e) {
+            var bar=PL.el('playTools'), wrap=PL.el('stageWrapper');
+            var dY=e.clientY-PL.drag.startY, nT=PL.drag.startTop+dY;
+            if(nT<0) nT=0; if(nT>wrap.clientHeight-bar.clientHeight) nT=wrap.clientHeight-bar.clientHeight;
+            bar.style.top=nT+'px'; bar.style.bottom='auto';
+        },
+        endBarDrag: function() { window.removeEventListener('mousemove', PL.onBarDrag); window.removeEventListener('mouseup', PL.endBarDrag); PL.snapBar(); },
+        snapBar: function() {
+            var bar=this.el('playTools'), wrap=this.el('stageWrapper');
+            if(bar.offsetTop < wrap.clientHeight/2) { bar.style.top='10px'; bar.style.bottom='auto'; }
+            else { bar.style.top='auto'; bar.style.bottom='10px'; }
+        },
+
+        togglePlay: function() {
+            var v=this.el('vid');
+            if(v.paused) {
+                v.currentTime=this.dataPoints[0].rawT;
+                v.playbackRate=0.5;
+                v.play();
+                this.el('btnPlay').innerText='⏸';
+                this.anim();
+            } else {
+                v.pause();
+                this.el('btnPlay').innerText='▶';
+            }
+        },
+        anim: function() {
+            var v=PL.el('vid');
+            if(v.paused) { PL.el('btnPlay').innerText='▶'; return; }
+            var t=v.currentTime, best=0, min=999;
+            for(var i=0; i<PL.dataPoints.length; i++) { var d=Math.abs(PL.dataPoints[i].rawT-t); if(d<min){min=d; best=i;} }
+            PL.el('timeSlider').value=best; PL.scrub(best);
+            requestAnimationFrame(PL.anim);
+        },
+        scrub: function(i) {
+            if(!this.dataPoints[i]) return;
+            var p=this.dataPoints[i], v=this.el('vid');
+            if(Math.abs(v.currentTime-p.rawT)>0.1 && v.paused) v.currentTime=p.rawT;
+            var valDisplay = (this.curAxis==='x')?p.vx : (this.curAxis==='y'?p.vy : Math.sqrt(p.vx*p.vx+p.vy*p.vy));
+            this.el('timeDisplay').innerText="t:"+p.t.toFixed(2)+"s | v:"+valDisplay.toFixed(2);
+
+            var dotX = (this.curAxis==='x' || this.curAxis==='both') ? [{x:p.t, y:p.x}] : [];
+            var dotY = (this.curAxis==='y' || this.curAxis==='both') ? [{x:p.t, y:p.y}] : [];
+            var dotVx = (this.curAxis==='x' || this.curAxis==='both') ? [{x:p.t, y:p.vx}] : [];
+            var dotVy = (this.curAxis==='y' || this.curAxis==='both') ? [{x:p.t, y:p.vy}] : [];
+
+            if(this.chartP) {
+                if(this.curAxis==='x') this.chartP.data.datasets[1].data = dotX;
+                else if(this.curAxis==='y') this.chartP.data.datasets[1].data = dotY;
+                else { this.chartP.data.datasets[1].data=dotX; this.chartP.data.datasets[3].data=dotY; }
+                this.chartP.update('none');
+            }
+            if(this.chartV) {
+                if(this.curAxis==='x') this.chartV.data.datasets[1].data = dotVx;
+                else if(this.curAxis==='y') this.chartV.data.datasets[1].data = dotVy;
+                else { this.chartV.data.datasets[1].data=dotVx; this.chartV.data.datasets[3].data=dotVy; }
+                this.chartV.update('none');
+            }
+            this.redraw(parseInt(i));
+        },
+
+        handleChartDown: function(e, chartId) {
+            if(this.state !== 'playback') return;
+            var chart = (chartId === 'cPos') ? this.chartP : this.chartV;
+            if(!chart) return;
+            this.dragChart = true;
+            chart.canvas.style.cursor = 'grabbing';
+            this.scrubFromChartEvent(e, chartId);
+        },
+        handleChartMove: function(e, chartId) {
+            if(this.state !== 'playback') return;
+            var chart = (chartId === 'cPos') ? this.chartP : this.chartV;
+            if(!chart || !this.dataPoints.length) return;
+            if(this.dragChart) {
+                chart.canvas.style.cursor = 'grabbing';
+                this.scrubFromChartEvent(e, chartId);
+                return;
+            }
+            var elements = chart.getElementsAtEventForMode(e, 'nearest', { intersect: true }, false);
+            if (elements && elements.length > 0) {
+                var isCurrentDot = elements.some(function(el) { return el.datasetIndex === 1 || el.datasetIndex === 3; });
+                chart.canvas.style.cursor = isCurrentDot ? 'grab' : 'pointer';
+            } else {
+                chart.canvas.style.cursor = 'default';
+            }
+        },
+        scrubFromChartEvent: function(e, chartId) {
+            var chart = (chartId === 'cPos') ? this.chartP : this.chartV;
+            if(!chart || !this.dataPoints.length) return;
+            var rect = chart.canvas.getBoundingClientRect();
+            var xPos = (e.clientX || (e.touches && e.touches[0].clientX)) - rect.left;
+            var tVal = chart.scales.x.getValueForPixel(xPos);
+            var bestIdx = 0, minDiff = 9999;
+            for(var i=0; i<this.dataPoints.length; i++) {
+                var diff = Math.abs(this.dataPoints[i].t - tVal);
+                if(diff < minDiff) { minDiff = diff; bestIdx = i; }
+            }
+            var currentScrubIdx = parseInt(this.el('timeSlider').value);
+            if (isNaN(currentScrubIdx)) currentScrubIdx = -1;
+            if (bestIdx !== currentScrubIdx) {
+                this.el('timeSlider').value = bestIdx;
+                this.scrub(bestIdx);
+            }
+        },
+
+        rebuildCharts: function() {
+            if(this.chartP) this.chartP.destroy();
+            if(this.chartV) this.chartV.destroy();
+            var currIdx = parseInt(this.el('timeSlider').value) || 0;
+            var pCurr = this.dataPoints[currIdx];
+            var dotX = pCurr ? [{x:pCurr.t, y:pCurr.x}] : [];
+            var dotY = pCurr ? [{x:pCurr.t, y:pCurr.y}] : [];
+            var dotVx = pCurr ? [{x:pCurr.t, y:pCurr.vx}] : [];
+            var dotVy = pCurr ? [{x:pCurr.t, y:pCurr.vy}] : [];
+
+            var dX=[], dY=[], dVx=[], dVy=[];
+            for(var i=0; i<this.dataPoints.length; i++) {
+                var p=this.dataPoints[i];
+                dX.push({x:p.t, y:p.x}); dY.push({x:p.t, y:p.y});
+                dVx.push({x:p.t, y:p.vx}); dVy.push({x:p.t, y:p.vy});
+            }
+
+            var dsP = [], dsV = [];
+            if (this.curAxis === 'x') {
+                dsP.push({ label: 'x (m)', borderColor:'#2563eb', backgroundColor:'#2563eb', data:dX, showLine:true, pointStyle:'line', borderWidth:2, pointHitRadius: 10 });
+                dsP.push({ label: '•', backgroundColor:'#2563eb', pointRadius:6, pointHitRadius: 15, hoverRadius:9, pointStyle:'circle', data:dotX, showLine:false });
+                dsV.push({ label: 'Vx (m/s)', borderColor:'#2563eb', backgroundColor:'#2563eb', data:dVx, showLine:true, pointStyle:'line', borderWidth:2, pointHitRadius: 10 });
+                dsV.push({ label: '•', backgroundColor:'#2563eb', pointRadius:6, pointHitRadius: 15, hoverRadius:9, pointStyle:'circle', data:dotVx, showLine:false });
+            } else if (this.curAxis === 'y') {
+                dsP.push({ label: 'y (m)', borderColor:'#ea580c', backgroundColor:'#ea580c', data:dY, showLine:true, pointStyle:'line', borderWidth:2, pointHitRadius: 10 });
+                dsP.push({ label: '•', backgroundColor:'#ea580c', pointRadius:6, pointHitRadius: 15, hoverRadius:9, pointStyle:'circle', data:dotY, showLine:false });
+                dsV.push({ label: 'Vy (m/s)', borderColor:'#ea580c', backgroundColor:'#ea580c', data:dVy, showLine:true, pointStyle:'line', borderWidth:2, pointHitRadius: 10 });
+                dsV.push({ label: '•', backgroundColor:'#ea580c', pointRadius:6, pointHitRadius: 15, hoverRadius:9, pointStyle:'circle', data:dotVy, showLine:false });
+            } else {
+                dsP.push({ label: 'x (m)', borderColor:'#2563eb', backgroundColor:'#2563eb', data:dX, showLine:true, pointStyle:'line', borderWidth:2, pointHitRadius: 10 });
+                dsP.push({ label: '•', backgroundColor:'#2563eb', pointRadius:6, pointHitRadius: 15, hoverRadius:9, pointStyle:'circle', data:dotX, showLine:false });
+                dsP.push({ label: 'y (m)', borderColor:'#ea580c', backgroundColor:'#ea580c', data:dY, showLine:true, pointStyle:'line', borderWidth:2, pointHitRadius: 10 });
+                dsP.push({ label: '•', backgroundColor:'#ea580c', pointRadius:6, pointHitRadius: 15, hoverRadius:9, pointStyle:'circle', data:dotY, showLine:false });
+                dsV.push({ label: 'Vx (m/s)', borderColor:'#2563eb', backgroundColor:'#2563eb', data:dVx, showLine:true, pointStyle:'line', borderWidth:2, pointHitRadius: 10 });
+                dsV.push({ label: '•', backgroundColor:'#2563eb', pointRadius:6, pointHitRadius: 15, hoverRadius:9, pointStyle:'circle', data:dotVx, showLine:false });
+                dsV.push({ label: 'Vy (m/s)', borderColor:'#ea580c', backgroundColor:'#ea580c', data:dVy, showLine:true, pointStyle:'line', borderWidth:2, pointHitRadius: 10 });
+                dsV.push({ label: '•', backgroundColor:'#ea580c', pointRadius:6, pointHitRadius: 15, hoverRadius:9, pointStyle:'circle', data:dotVy, showLine:false });
+            }
+
+            var commonOpts = {
+                responsive:true, maintainAspectRatio:false, animation:false,
+                interaction: { mode: 'nearest', intersect: true },
+                onHover: function(e, elements, chart) {
+                    if (window.PL.dragChart) { chart.canvas.style.cursor = 'grabbing'; return; }
+                    if (elements && elements.length > 0) {
+                        var isCurrent = elements.some(function(el) { return el.datasetIndex % 2 !== 0; });
+                        chart.canvas.style.cursor = isCurrent ? 'grab' : 'pointer';
+                    } else {
+                        chart.canvas.style.cursor = 'default';
+                    }
+                },
+                elements:{point:{radius:0, hoverRadius:5}, line:{tension:0.4, borderWidth:1.8}},
+                plugins:{
+                    tooltip: { filter: function(tooltipItem) { return tooltipItem.dataset.label !== '•'; } },
+                    legend:{
+                        labels:{
+                            usePointStyle:true,
+                            generateLabels: function(chart) {
+                                var original = Chart.defaults.plugins.legend.labels.generateLabels;
+                                var labels = original.call(this, chart);
+                                labels.forEach(function(label){
+                                    if(label.text === '•') label.boxWidth = 1.5;
+                                    else { label.boxWidth = 30; label.pointStyle = 'line'; }
+                                });
+                                return labels;
+                            }
+                        }
+                    }
+                }
+            };
+
+            var scaleP = {}, scaleV = {};
+            if (PL.lockScale) {
+                var arrP = []; PL.dataPoints.forEach(function(p) { arrP.push(p.x); arrP.push(p.y); });
+                if(arrP.length) {
+                    var mn=Math.min.apply(null,arrP), mx=Math.max.apply(null,arrP), sp=mx-mn; if(sp<0.1)sp=1;
+                    scaleP = { min: mn-sp*0.1, max: mx+sp*0.1 };
+                }
+                var arrV = []; PL.dataPoints.forEach(function(p) { arrV.push(p.vx); arrV.push(p.vy); });
+                if(arrV.length) {
+                    var mn=Math.min.apply(null,arrV), mx=Math.max.apply(null,arrV), sp=mx-mn; if(sp<0.1)sp=1;
+                    scaleV = { min: mn-sp*0.1, max: mx+sp*0.1 };
+                }
+            }
+
+            var opP = JSON.parse(JSON.stringify(commonOpts)); opP.plugins.title={display:true, text:'Θέση'};
+            if(PL.lockScale) opP.scales = { y: scaleP };
+            var opV = JSON.parse(JSON.stringify(commonOpts)); opV.plugins.title={display:true, text:'Ταχύτητα'};
+            if(PL.lockScale) opV.scales = { y: scaleV };
+
+            opP.plugins.legend.labels.generateLabels = commonOpts.plugins.legend.labels.generateLabels;
+            opV.plugins.legend.labels.generateLabels = commonOpts.plugins.legend.labels.generateLabels;
+            opP.plugins.tooltip.filter = commonOpts.plugins.tooltip.filter;
+            opV.plugins.tooltip.filter = commonOpts.plugins.tooltip.filter;
+            opP.onHover = commonOpts.onHover;
+            opV.onHover = commonOpts.onHover;
+
+            this.chartP = new Chart(this.el('cPos'), {type:'scatter', data:{datasets:dsP}, options:opP});
+            this.chartV = new Chart(this.el('cVel'), {type:'scatter', data:{datasets:dsV}, options:opV});
+        },
+
+        initCharts: function() { this.rebuildCharts(); }
+    };
+
+    var library = [
+        { id: 1, title: "1. Πέναλτυ", icon: "⚽", file: "/simulations/video-analysis/videos/01-penalty.mp4" },
+        { id: 2, title: "2. Ποδηλάτης", icon: "🚲", file: "/simulations/video-analysis/videos/02-cyclist.mp4" },
+        { id: 3, title: "3. Σκιέρ", icon: "⛷️", file: "/simulations/video-analysis/videos/03-skier.mp4" },
+        { id: 4, title: "4. Μπάσκετ", icon: "🏀", file: "/simulations/video-analysis/videos/04-basketball.mp4" },
+        { id: 5, title: "5. Άλμα επί κοντώ", icon: "🏃", file: "/simulations/video-analysis/videos/05-pole-vault.mp4" },
+        { id: 6, title: "6. Ταλάντωση", icon: "〰️", file: "/simulations/video-analysis/videos/06-oscillation.mp4" },
+        { id: 7, title: "7. Εκκρεμές", icon: "🕰️", file: "/simulations/video-analysis/videos/07-pendulum.mp4" },
+        { id: 8, title: "8. LunaPark", icon: "🎡", file: "/simulations/video-analysis/videos/08-lunapark.mp4" },
+        { id: 9, title: "9. Τραίνο", icon: "🚂", file: "/simulations/video-analysis/videos/09-train.mp4" },
+        { id: 10, title: "10. Κατάδυση", icon: "🏊", file: "/simulations/video-analysis/videos/10-diving.mp4" },
+        { id: 11, title: "11. Βολή", icon: "🎯", file: "/simulations/video-analysis/videos/11-projectile.mp4" }
+    ];
+
+    var grid = document.getElementById('videoGrid');
+    grid.innerHTML = '';
+    library.forEach(function(x){
+        var d = document.createElement('div'); d.className='video-card';
+        d.innerHTML = '<div style="font-size:32px;margin-bottom:6px">'+x.icon+'</div><div style="font-weight:700;font-size:13px;color:#1b2a4a">'+x.title+'</div>';
+        d.onclick = function() { PL.loadVideo(x.file, x.title, x.icon); };
+        grid.appendChild(d);
+    });
+
+    var c = document.getElementById('cvs');
+    c.addEventListener('mousedown', function(e){ PL.handleDown(e); });
+    c.addEventListener('mousemove', function(e){ PL.handleMove(e); });
+
+    window.addEventListener('mouseup', function(){
+        if(PL.drag.active) { PL.drag.active=false; PL.rebuildCharts(); if(PL.state==='playback') PL.scrub(PL.el('timeSlider').value); }
+        if(PL.dragChart) { PL.dragChart=false; }
+    });
+
+    c.addEventListener('touchstart', function(e){ e.preventDefault(); PL.handleDown(e.touches[0]); }, {passive:false});
+    c.addEventListener('touchmove', function(e){ e.preventDefault(); PL.handleMove(e.touches[0]); }, {passive:false});
+    c.addEventListener('touchend', function(e){ e.preventDefault(); PL.drag.active=false; }, {passive:false});
+
+    ['cPos', 'cVel'].forEach(function(id) {
+        var canvas = document.getElementById(id);
+        canvas.addEventListener('mousedown', function(e){ PL.handleChartDown(e, id); });
+        canvas.addEventListener('mousemove', function(e){ PL.handleChartMove(e, id); });
+        canvas.addEventListener('touchstart', function(e){ e.preventDefault(); PL.handleChartDown(e.touches[0], id); }, {passive:false});
+        canvas.addEventListener('touchmove', function(e){ e.preventDefault(); PL.handleChartMove(e.touches[0], id); }, {passive:false});
+    });
+    window.addEventListener('touchend', function(){
+        if(PL.dragChart) PL.dragChart = false;
+    });
+});
+</script>
+<script>
+window.addEventListener('wheel', function(e) {
+  if (e.ctrlKey || e.metaKey) {
+    e.preventDefault();
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'explainboards-sim-zoom-delta', deltaY: e.deltaY }, '*');
+    }
+  }
+}, { passive: false });
+</script>
+</body>
+</html>

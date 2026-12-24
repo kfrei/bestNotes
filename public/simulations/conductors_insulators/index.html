@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Αγωγοί &amp; Μονωτές</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    height: 100%; width: 100%; margin: 0; padding: 0;
+    background: #f5f3ee;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+    color: #1b2a4a;
+    overflow: hidden;
+  }
+  body {
+    display: flex; justify-content: center; align-items: center;
+    user-select: none; -webkit-user-select: none;
+    touch-action: none;
+  }
+  #app-container {
+    position: relative; width: 100%; height: 100%;
+    background: transparent; border: none;
+    display: flex; flex-direction: column; padding: 8px 12px 10px; gap: 6px;
+  }
+  .header {
+    text-align: center; padding: 6px 12px;
+    font-size: 14px; font-weight: 600; color: #1b2a4a;
+    min-height: 32px;
+    display: flex; align-items: center; justify-content: center; line-height: 1.3;
+    border-radius: 10px;
+    background: rgba(253, 251, 247, 0.90);
+    
+    
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 4px 14px -6px rgba(27, 42, 74, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  }
+  .header.conductor {
+    background: rgba(235, 243, 252, 0.78);
+    color: #1b2a4a;
+    border-color: rgba(35, 73, 120, 0.22);
+  }
+  .header.insulator {
+    background: rgba(254, 242, 242, 0.82);
+    color: #991b1b;
+    border-color: rgba(185, 28, 28, 0.22);
+  }
+  .canvas-container {
+    flex: 1; position: relative; margin: 0;
+    background: #f7f4ee;
+    border-radius: 12px;
+    border: 1px solid rgba(27, 42, 74, 0.12);
+    overflow: hidden;
+  }
+  canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+  .controls-bar {
+    padding: 0; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0;
+  }
+  .controls-row {
+    display: flex; justify-content: space-between; align-items: stretch; gap: 6px; width: 100%;
+    background: rgba(253, 251, 247, 0.90);
+    
+    
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 6px 18px -8px rgba(27, 42, 74, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    border-radius: 12px;
+    padding: 5px;
+  }
+  .btn {
+    flex: 1; padding: 6px 12px; border: 1px solid #dcd4c4; border-radius: 8px;
+    font-size: 12.5px; font-weight: 600; cursor: pointer; color: #334155;
+    background: rgba(253, 251, 247, 0.82);
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    text-align: center;
+  }
+  .btn:hover {
+    background: rgba(255, 255, 255, 0.96);
+    border-color: #c8beac;
+    color: #1b2a4a;
+  }
+  .btn.active-teal {
+    background: #1b2a4a; color: #ffffff; border-color: #1b2a4a;
+    box-shadow: 0 4px 12px -4px rgba(27, 42, 74, 0.35);
+  }
+  .btn.active-blue {
+    background: #234978; color: #ffffff; border-color: #234978;
+    box-shadow: 0 4px 12px -4px rgba(35, 73, 120, 0.35);
+  }
+  .btn.active-red {
+    background: #b91c1c; color: #ffffff; border-color: #b91c1c;
+    box-shadow: 0 4px 12px -4px rgba(185, 28, 28, 0.32);
+  }
+  .panel {
+    background: rgba(253, 251, 247, 0.90);
+    
+    
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 8px 24px -10px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    border-radius: 12px;
+    padding: 8px 12px; display: flex; flex-direction: column; justify-content: center; width: 100%;
+  }
+  .switch { position: relative; display: inline-block; width: 38px; height: 21px; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+    background-color: #cbd5e1; transition: .25s; border-radius: 21px;
+  }
+  .slider:before {
+    position: absolute; content: ""; height: 15px; width: 15px; left: 3px; bottom: 3px;
+    background-color: white; transition: .25s; border-radius: 50%;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+  }
+  input:checked + .slider { background-color: #1b2a4a; }
+  input:checked + .slider:before { transform: translateX(17px); }
+  .switch-sm { width: 34px; height: 18px; }
+  .switch-sm .slider:before { height: 12px; width: 12px; }
+  .switch-sm input:checked + .slider:before { transform: translateX(16px); }
+  .dynamic-controls { display: flex; gap: 8px; width: 100%; align-items: stretch; }
+  .dynamic-controls.hidden { display: none; }
+  #controls-atomic {
+    background: rgba(253, 251, 247, 0.90);
+    
+    
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 8px 24px -10px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    border-radius: 12px;
+    padding: 6px 8px;
+  }
+  .slider-row {
+    display: flex; align-items: center; justify-content: space-between; width: 100%;
+    font-size: 12.5px; font-weight: 700; color: #334155;
+  }
+  input[type="range"] { flex: 1; margin: 0 6px; accent-color: #1b2a4a; cursor: pointer; }
+
+  /* Compact responsive framing without excess vertical dead space */
+  html, body { height: auto !important; min-height: 100%; width: 100%; overflow-x: hidden; overflow-y: auto; }
+  .canvas-container, #cv-container, #canvas-container {
+    flex: none !important;
+    display: block !important;
+    width: calc(100% - 24px) !important;
+    aspect-ratio: 740 / 420;
+    height: auto !important;
+    min-height: 280px;
+    max-height: calc(100vh - 180px);
+    margin: 6px 12px 10px !important;
+  }
+  .canvas-container canvas, #cv-container canvas, #cv {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+  }
+  .header, #headerText {
+    padding-top: 12px !important;
+    padding-bottom: 8px !important;
+  }
+</style>
+</head>
+<body>
+<div id="app-container">
+  <div class="controls-row">
+    <button id="tab-atomic" class="btn active-teal">🔬 Δομή Ατόμου</button>
+    <button id="tab-lattice" class="btn">🔲 Πλέγμα Υλικού</button>
+  </div>
+  
+  <div class="controls-row">
+    <button id="mat-conductor" class="btn active-blue">⚡ Αγωγός (Μέταλλο)</button>
+    <button id="mat-insulator" class="btn">🚫 Μονωτής (Πλαστικό)</button>
+  </div>
+  
+  <div class="header conductor" id="header-text">
+    Αγωγός: 5η στοιβάδα με ασθενή έλξη σθενών e⁻!
+  </div>
+
+  <div class="canvas-container" id="cv-container">
+    <canvas id="cv"></canvas>
+  </div>
+  
+  <div class="controls-bar">
+    <!-- Atomic Controls -->
+    <div id="controls-atomic" class="dynamic-controls">
+      <button id="btn-forces" class="btn">➡ Δυνάμεις Έλξης</button>
+      <button id="btn-release" class="btn" style="background: #1b2a4a; color: white; border-color: #1b2a4a;">👆 Απελευθέρωση e⁻</button>
+    </div>
+    
+    <!-- Lattice Controls -->
+    <div id="controls-lattice" class="panel dynamic-controls hidden">
+      <div class="slider-row">
+        <span>Ηλεκτρικό Πεδίο (E):</span>
+        <label class="switch">
+          <input type="checkbox" id="chk-field">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div id="lattice-conductor-extras" style="margin-top: 8px;">
+        <hr style="border: none; border-top: 1px solid rgba(27, 42, 74, 0.1); margin: 4px 0 8px 0;">
+        <div class="slider-row">
+          <span>Ελεύθερα e⁻: <span id="e-count">3</span></span>
+          <span style="font-size: 12px; font-weight: 600; color: #475569; display:flex; align-items:center; gap:6px;">
+            Τροχιές
+            <label class="switch switch-sm">
+              <input type="checkbox" id="chk-trails" checked>
+              <span class="slider"></span>
+            </label>
+          </span>
+        </div>
+        <div style="display:flex; margin-top: 6px;">
+          <input type="range" id="slider-count" min="1" max="4" value="3" step="1">
+        </div>
+      </div>
+      <div id="lattice-insulator-extras" style="margin-top: 8px; display: none; background: rgba(254, 242, 242, 0.85); border: 1px solid rgba(185, 28, 28, 0.2); padding: 6px 10px; border-radius: 8px; color: #991b1b; font-size: 12.5px; font-weight: 600; text-align: center;">
+        🚫 Στους μονωτές δεν υπάρχουν ελεύθερα ηλεκτρόνια! Ρεύμα I = 0.
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<script>
+(function() {
+  window.__ebSimPaused = false;
+  window.addEventListener('message', function(e) {
+    if (e.data && e.data.type === 'explainboards-sim-visibility') {
+      window.__ebSimPaused = !e.data.visible;
+    }
+  });
+  var origRAF = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = function(cb) {
+    return origRAF(function(ts) {
+      if (document.hidden || window.__ebSimPaused) {
+        setTimeout(function() { window.requestAnimationFrame(cb); }, 180);
+        return;
+      }
+      cb(ts);
+    });
+  };
+})();
+</script>
+
+<script>
+window.onload = function() {
+  const cv = document.getElementById("cv");
+  const ctx = cv.getContext("2d");
+  const container = document.getElementById("cv-container");
+  
+  let W = 0, H = 0;
+  
+  // Logical dimensions
+  const logicalWidth = 640;
+  const logicalHeightAtomic = 420;
+  const logicalHeightLattice = 290;
+  
+  // State
+  let stage = 'atomic'; // 'atomic' or 'lattice'
+  let material = 'conductor'; // 'conductor' or 'insulator'
+  
+  // Atomic State
+  let showForces = false;
+  let isReleased = false;
+  let atomAngle = 0;
+  let freeElectronProgress = 0.0;
+  let freePos = {x: 0, y: 0};
+  let freeVel = {x: 0, y: 0};
+  
+  // Lattice State
+  let isFieldActive = false;
+  let showTrails = true;
+  let electronCount = 3;
+  
+  const ionCols = 8;
+  const ionRows = 6;
+  const ionSpacingX = 78;
+  const ionSpacingY = 48;
+  const gridOffsetX = 38;
+  const gridOffsetY = 25;
+  
+  const ionBases = [];
+  const ionPositions = [];
+  const ionPhaseX = [];
+  const ionPhaseY = [];
+  const ionFreqX = [];
+  const ionFreqY = [];
+  let yMin = gridOffsetY;
+  let yMax = gridOffsetY + (ionRows - 1) * ionSpacingY;
+  
+  const latticeElectrons = [];
+  
+  // Init Lattice
+  for (let r = 0; r < ionRows; r++) {
+    for (let c = 0; c < ionCols; c++) {
+      const xShift = (r % 2 !== 0) ? ionSpacingX * 0.5 : 0;
+      ionBases.push({
+        x: gridOffsetX + c * ionSpacingX + xShift,
+        y: gridOffsetY + r * ionSpacingY
+      });
+      ionPositions.push({x:0, y:0});
+      ionPhaseX.push(Math.random() * 2 * Math.PI);
+      ionPhaseY.push(Math.random() * 2 * Math.PI);
+      ionFreqX.push(2.0 + Math.random() * 3.0);
+      ionFreqY.push(2.0 + Math.random() * 3.0);
+    }
+  }
+  
+  const electronColors = ['#D32F2F', '#2E7D32', '#DAA520', '#212121'];
+  
+  function randomFreePosition() {
+    for (let attempt = 0; attempt < 200; attempt++) {
+      let p = {
+        x: 30 + Math.random() * (logicalWidth - 60),
+        y: yMin + 5 + Math.random() * Math.max(10, yMax - yMin - 10)
+      };
+      let ok = true;
+      for(let ion of ionBases) {
+        let dx = ion.x - p.x; let dy = ion.y - p.y;
+        if (Math.sqrt(dx*dx + dy*dy) < 32) { ok = false; break; }
+      }
+      if(ok) return p;
+    }
+    return {x: logicalWidth/2, y: (yMin+yMax)/2};
+  }
+  
+  function randomVelocity() {
+    let a = Math.random() * 2 * Math.PI;
+    let s = 1.5 + Math.random() * 1.5;
+    return {x: Math.cos(a)*s, y: Math.sin(a)*s};
+  }
+  
+  function driftVelocity() {
+    let a = Math.random() * 2 * Math.PI;
+    let s = 1.5 + Math.random() * 1.5;
+    return {
+      x: Math.cos(a)*s*0.65 + 1.5,
+      y: Math.sin(a)*s*0.5
+    };
+  }
+  
+  function resetLatticeElectrons() {
+    latticeElectrons.length = 0;
+    if (material === 'insulator') return;
+    for(let i=0; i<electronCount; i++) {
+      latticeElectrons.push({
+        position: randomFreePosition(),
+        velocity: isFieldActive ? driftVelocity() : randomVelocity(),
+        trail: [],
+        color: electronColors[i % electronColors.length]
+      });
+    }
+  }
+  
+  resetLatticeElectrons();
+  
+  // UI Elements
+  const tAtomic = document.getElementById("tab-atomic");
+  const tLattice = document.getElementById("tab-lattice");
+  const mConductor = document.getElementById("mat-conductor");
+  const mInsulator = document.getElementById("mat-insulator");
+  const header = document.getElementById("header-text");
+  
+  const cAtomic = document.getElementById("controls-atomic");
+  const cLattice = document.getElementById("controls-lattice");
+  
+  const btnForces = document.getElementById("btn-forces");
+  const btnRelease = document.getElementById("btn-release");
+  
+  const chkField = document.getElementById("chk-field");
+  const chkTrails = document.getElementById("chk-trails");
+  const sliderCount = document.getElementById("slider-count");
+  const eCountTxt = document.getElementById("e-count");
+  const latCondExtras = document.getElementById("lattice-conductor-extras");
+  const latInsExtras = document.getElementById("lattice-insulator-extras");
+  
+  function updateUI() {
+    tAtomic.className = "btn" + (stage==='atomic' ? " active-teal" : "");
+    tLattice.className = "btn" + (stage==='lattice' ? " active-teal" : "");
+    
+    mConductor.className = "btn" + (material==='conductor' ? " active-blue" : "");
+    mInsulator.className = "btn" + (material==='insulator' ? " active-red" : "");
+    
+    if(stage === 'atomic') {
+      cAtomic.classList.remove('hidden');
+      cLattice.classList.add('hidden');
+      if(material === 'conductor') {
+        header.className = "header conductor";
+        header.innerHTML = "Αγωγός: 5η στοιβάδα με ασθενή έλξη σθενών e⁻!";
+        btnRelease.innerHTML = isReleased ? "🔄 Επαναφορά" : "👆 Απελευθέρωση e⁻";
+        btnRelease.style.background = "#1b2a4a";
+        btnRelease.style.borderColor = "#1b2a4a";
+      } else {
+        header.className = "header insulator";
+        header.innerHTML = "Μονωτής: Όλες οι στοιβάδες με ισχυρή έλξη!";
+        btnRelease.innerHTML = isReleased ? "🔄 Επαναφορά" : "👆 Προσπάθεια e⁻";
+        btnRelease.style.background = "#b91c1c";
+        btnRelease.style.borderColor = "#b91c1c";
+      }
+      btnForces.innerHTML = showForces ? "⬅ Απόκρυψη Δυνάμεων" : "➡ Δυνάμεις Έλξης";
+      btnForces.className = "btn" + (showForces ? " active-teal" : "");
+    } else {
+      cAtomic.classList.add('hidden');
+      cLattice.classList.remove('hidden');
+      if(material === 'conductor') {
+        header.className = "header conductor";
+        header.innerHTML = "Πλέγμα Αγωγού: Ελεύθερα ηλεκτρόνια κινούνται!";
+        latCondExtras.style.display = "block";
+        latInsExtras.style.display = "none";
+      } else {
+        header.className = "header insulator";
+        header.innerHTML = "Πλέγμα Μονωτή: Δεν υπάρχουν ελεύθερα ηλεκτρόνια.";
+        latCondExtras.style.display = "none";
+        latInsExtras.style.display = "block";
+      }
+    }
+  }
+  
+  tAtomic.onclick = () => { stage = 'atomic'; isReleased=false; freeElectronProgress=0; resetLatticeElectrons(); updateUI(); };
+  tLattice.onclick = () => { stage = 'lattice'; isReleased=false; freeElectronProgress=0; resetLatticeElectrons(); updateUI(); };
+  
+  mConductor.onclick = () => { material = 'conductor'; isReleased=false; freeElectronProgress=0; resetLatticeElectrons(); updateUI(); };
+  mInsulator.onclick = () => { material = 'insulator'; isReleased=false; freeElectronProgress=0; resetLatticeElectrons(); updateUI(); };
+  
+  btnForces.onclick = () => { showForces = !showForces; updateUI(); };
+  btnRelease.onclick = () => { isReleased = !isReleased; updateUI(); };
+  
+  chkField.onchange = (e) => {
+    isFieldActive = e.target.checked;
+    latticeElectrons.forEach(el => {
+      el.trail = [];
+      el.velocity = isFieldActive ? driftVelocity() : randomVelocity();
+    });
+  };
+  
+  chkTrails.parentNode.querySelector('input').onchange = (e) => {
+    showTrails = e.target.checked;
+    if(!showTrails) latticeElectrons.forEach(el => el.trail = []);
+  };
+  
+  sliderCount.oninput = (e) => {
+    electronCount = parseInt(e.target.value);
+    eCountTxt.innerHTML = electronCount;
+    resetLatticeElectrons();
+  };
+  
+  updateUI();
+  
+  // Physics Tick
+  let lastTime = 0;
+  let timeTotal = 0;
+  
+  function drawArrow(ctx, startX, startY, endX, endY, color, width) {
+    ctx.beginPath();
+    ctx.moveTo(startX, startY);
+    ctx.lineTo(endX, endY);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    
+    let dir = Math.atan2(endY - startY, endX - startX);
+    let s = 8.0;
+    ctx.beginPath();
+    ctx.moveTo(endX, endY);
+    ctx.lineTo(endX - s * Math.cos(dir - Math.PI/6), endY - s * Math.sin(dir - Math.PI/6));
+    ctx.lineTo(endX - s * Math.cos(dir + Math.PI/6), endY - s * Math.sin(dir + Math.PI/6));
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  function drawForceVector(ctx, start, target, color, width, fixedLength) {
+    let dir = Math.atan2(target.y - start.y, target.x - start.x);
+    let endX = start.x + Math.cos(dir) * fixedLength;
+    let endY = start.y + Math.sin(dir) * fixedLength;
+    
+    ctx.beginPath();
+    ctx.moveTo(start.x, start.y);
+    ctx.lineTo(endX, endY);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    
+    let s = 6.0;
+    ctx.beginPath();
+    ctx.moveTo(endX, endY);
+    ctx.lineTo(endX - s * Math.cos(dir - Math.PI/6), endY - s * Math.sin(dir - Math.PI/6));
+    ctx.lineTo(endX - s * Math.cos(dir + Math.PI/6), endY - s * Math.sin(dir + Math.PI/6));
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+  
+  function drawElectronDot(ctx, x, y, color) {
+    // shadow
+    ctx.beginPath();
+    ctx.arc(x, y, 9, 0, 2*Math.PI);
+    ctx.fillStyle = color + "4D"; // 30% alpha roughly
+    ctx.fill();
+    // core
+    ctx.beginPath();
+    ctx.arc(x, y, 6.5, 0, 2*Math.PI);
+    ctx.fillStyle = color;
+    ctx.fill();
+    // outline
+    ctx.beginPath();
+    ctx.arc(x, y, 6.5, 0, 2*Math.PI);
+    ctx.strokeStyle = 'white';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    // minus
+    ctx.beginPath();
+    ctx.moveTo(x - 3.5, y);
+    ctx.lineTo(x + 3.5, y);
+    ctx.strokeStyle = 'white';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+  }
+
+  function drawLabel(ctx, text, x, y, color, size, bold) {
+    ctx.font = (bold ? "800 " : "500 ") + size + "px 'Segoe UI', sans-serif";
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y);
+  }
+
+  function drawDashedCircle(ctx, cx, cy, r, color, width) {
+    ctx.beginPath();
+    ctx.setLineDash([6, 4]);
+    ctx.arc(cx, cy, r, 0, 2*Math.PI);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  function render(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+    let dt = timestamp - lastTime;
+    lastTime = timestamp;
+    if (dt > 100) dt = 16;
+    
+    let logicalHeight = stage === 'atomic' ? logicalHeightAtomic : logicalHeightLattice;
+    
+    // Resize
+    W = container.clientWidth;
+    H = container.clientHeight;
+    cv.width = W;
+    cv.height = H;
+    
+    let scale = Math.min(W / logicalWidth, H / logicalHeight);
+    
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    // center horizontally if scaled
+    ctx.translate((W - logicalWidth * scale) / 2, (H - logicalHeight * scale) / 2);
+    ctx.scale(scale, scale);
+    
+    // Bg
+    ctx.fillStyle = "#F7F3ED";
+    ctx.fillRect(0, 0, logicalWidth, logicalHeight);
+    
+    timeTotal += dt/1000.0;
+    atomAngle += dt/1000.0 * 1.2;
+    
+    // Physics Updates
+    if(stage === 'atomic' && material === 'conductor') {
+      let center = {x: logicalWidth/2, y: logicalHeight/2};
+      if (isReleased) {
+        if(freeElectronProgress < 1.0) {
+          freeElectronProgress = Math.min(1.0, freeElectronProgress + dt/1000.0 * 1.5);
+          let startX = center.x + Math.cos(atomAngle*0.8)*180;
+          let startY = center.y + Math.sin(atomAngle*0.8)*180;
+          let targetX = center.x + 210;
+          let targetY = center.y - 110;
+          freePos.x = startX + (targetX - startX) * freeElectronProgress;
+          freePos.y = startY + (targetY - startY) * freeElectronProgress;
+          if(freeElectronProgress >= 1.0) {
+            freeVel.x = Math.random()*1.2 + 0.6;
+            freeVel.y = (Math.random()-0.5)*1.2;
+          }
+        } else {
+          freePos.x += freeVel.x;
+          freePos.y += freeVel.y;
+          if(freePos.x > logicalWidth - 30 || freePos.x < logicalWidth/2 + 100) freeVel.x *= -1;
+          if(freePos.y < 30 || freePos.y > logicalHeight - 30) freeVel.y *= -1;
+        }
+      } else {
+        freeElectronProgress = 0.0;
+      }
+    }
+    
+    for(let i=0; i<ionBases.length; i++) {
+      ionPositions[i].x = ionBases[i].x + Math.sin(timeTotal * ionFreqX[i] + ionPhaseX[i]) * 2.2;
+      ionPositions[i].y = ionBases[i].y + Math.cos(timeTotal * ionFreqY[i] + ionPhaseY[i]) * 2.2;
+    }
+    
+    if(stage === 'lattice' && material === 'conductor') {
+      let steps = Math.max(1, Math.min(4, Math.round(dt/16)));
+      for(let s=0; s<steps; s++) {
+        for(let e of latticeElectrons) {
+          e.position.x += e.velocity.x;
+          e.position.y += e.velocity.y;
+          if(showTrails) {
+            e.trail.push({x: e.position.x, y: e.position.y});
+            if(e.trail.length > 180) e.trail.shift();
+          }
+          if(e.position.y < yMin + 6) { e.position.y = yMin+6; e.velocity.y = Math.abs(e.velocity.y); }
+          if(e.position.y > yMax - 6) { e.position.y = yMax-6; e.velocity.y = -Math.abs(e.velocity.y); }
+          
+          if(isFieldActive) {
+            if(e.position.x > logicalWidth - 5) {
+              e.position.x = 10; e.position.y = yMin + 5 + Math.random()*Math.max(10, yMax-yMin-10);
+              e.velocity = driftVelocity();
+              e.trail = [];
+            }
+            if(e.position.x < 5) { e.position.x = 10; e.velocity.x = Math.abs(e.velocity.x); }
+          } else {
+            if(e.position.x < 5) { e.position.x = 5; e.velocity.x = Math.abs(e.velocity.x); }
+            if(e.position.x > logicalWidth - 5) { e.position.x = logicalWidth-5; e.velocity.x = -Math.abs(e.velocity.x); }
+          }
+          
+          for(let ion of ionPositions) {
+            let dx = e.position.x - ion.x; let dy = e.position.y - ion.y;
+            let dist = Math.sqrt(dx*dx + dy*dy);
+            if(dist < 24.0) {
+              let dir = Math.atan2(dy, dx);
+              e.position.x = ion.x + Math.cos(dir)*26;
+              e.position.y = ion.y + Math.sin(dir)*26;
+              e.velocity = isFieldActive ? driftVelocity() : randomVelocity();
+              break;
+            }
+          }
+        }
+      }
+    }
+    
+    // Draw
+    if (stage === 'atomic') {
+      let center = {x: logicalWidth/2, y: logicalHeight/2};
+      
+      // Nucleus
+      ctx.beginPath(); ctx.arc(center.x, center.y, 36, 0, 2*Math.PI);
+      ctx.fillStyle = "#D32F2F33"; ctx.fill();
+      ctx.beginPath(); ctx.arc(center.x, center.y, 26, 0, 2*Math.PI);
+      ctx.fillStyle = "#D32F2F"; ctx.fill();
+      
+      ctx.beginPath(); ctx.moveTo(center.x-9, center.y); ctx.lineTo(center.x+9, center.y);
+      ctx.moveTo(center.x, center.y-9); ctx.lineTo(center.x, center.y+9);
+      ctx.strokeStyle = "white"; ctx.lineWidth = 3.5; ctx.lineCap = 'round'; ctx.stroke();
+      
+      drawLabel(ctx, "Πυρήνας (+)", center.x - 38, center.y - 42, "#D32F2F", 16, true);
+      
+      let r1 = 40, r2 = 75, r3 = 110, r4 = 145, r5 = 180;
+      
+      ctx.strokeStyle = "rgba(0,0,0,0.26)"; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.arc(center.x, center.y, r1, 0, 2*Math.PI); ctx.stroke();
+      ctx.beginPath(); ctx.arc(center.x, center.y, r2, 0, 2*Math.PI); ctx.stroke();
+      ctx.beginPath(); ctx.arc(center.x, center.y, r3, 0, 2*Math.PI); ctx.stroke();
+      drawDashedCircle(ctx, center.x, center.y, r4, "rgba(0,0,0,0.38)", 1.3);
+      
+      if(material === 'conductor') {
+        drawDashedCircle(ctx, center.x, center.y, r5, "#E57373", 1.2);
+      } else {
+        ctx.beginPath(); ctx.arc(center.x, center.y, r5, 0, 2*Math.PI); ctx.stroke();
+      }
+      
+      function drawEPair(r, count, initialAngle, color, vLen, vW) {
+        let pairs = Math.floor(count/2);
+        for(let p=0; p<pairs; p++) {
+          let baseA = initialAngle + atomAngle + (p*2*Math.PI/pairs);
+          for(let k=0; k<2; k++) {
+            let a = baseA + (k===0 ? -0.10 : 0.10);
+            let ePos = {x: center.x + Math.cos(a)*r, y: center.y + Math.sin(a)*r};
+            drawElectronDot(ctx, ePos.x, ePos.y, color);
+            if(showForces) drawForceVector(ctx, ePos, center, color, vW, vLen);
+          }
+        }
+      }
+      
+      drawEPair(r1, 2, 0, "#880E4F", 30, 2.5);
+      drawEPair(r2, 8, Math.PI/4, "#AD1457", 24, 2.0);
+      drawEPair(r3, 8, Math.PI/6, "#C2185B", 18, 1.5);
+      drawEPair(r4, 2, Math.PI/3, "#D81B60", 14, 1.0);
+      
+      if(material === 'conductor') {
+        let valColor = isReleased ? "#D32F2F" : "#EF5350";
+        let valPos;
+        if(isReleased) {
+          valPos = (freePos.x===0 && freePos.y===0) ? {x: center.x+210, y: center.y-110} : freePos;
+          drawLabel(ctx, "Ελεύθερο e⁻", valPos.x - 30, valPos.y - 28, "#D32F2F", 16, true);
+        } else {
+          let a = atomAngle*0.8;
+          valPos = {x: center.x + Math.cos(a)*r5, y: center.y + Math.sin(a)*r5};
+          if(showForces) {
+            drawForceVector(ctx, valPos, center, "#EF5350", 0.7, 10);
+            drawLabel(ctx, "F_ελξ (Ασθενής)", valPos.x - 38, valPos.y + 16, "#C2185B", 14, true);
+          }
+        }
+        drawElectronDot(ctx, valPos.x, valPos.y, valColor);
+      } else {
+        let oShift = {x:0,y:0};
+        if(isReleased) {
+          oShift.x = Math.sin(atomAngle*25)*8 + Math.cos(atomAngle*40)*4;
+          oShift.y = Math.cos(atomAngle*25)*8 + Math.sin(atomAngle*40)*4;
+          drawLabel(ctx, "Ισχυρή έλξη! Κανένα e⁻ δεν ξεφεύγει!", center.x - 140, center.y + 160, "#D32F2F", 16, true);
+        }
+        let nc = {x: center.x + oShift.x, y: center.y + oShift.y};
+        drawEPair(r5, 4, 0, "#AD1457", 12, 1.5); // use nc for center inside drawEPair, but we defined drawEPair with `center`, let's just do it manually for shift:
+        // override:
+        let pairs = 2;
+        for(let p=0; p<pairs; p++) {
+          let baseA = atomAngle + (p*2*Math.PI/pairs);
+          for(let k=0; k<2; k++) {
+            let a = baseA + (k===0 ? -0.10 : 0.10);
+            let ePos = {x: nc.x + Math.cos(a)*r5, y: nc.y + Math.sin(a)*r5};
+            drawElectronDot(ctx, ePos.x, ePos.y, "#AD1457");
+            if(showForces) drawForceVector(ctx, ePos, nc, "#AD1457", 1.5, 12);
+          }
+        }
+      }
+      
+    } else {
+      // Lattice Stage
+      for(let ion of ionPositions) {
+        if(material === 'conductor') {
+          if (!window.__ciIonSprite) {
+            const sp = document.createElement('canvas'); sp.width = 68; sp.height = 68;
+            const sc = sp.getContext('2d');
+            const g = sc.createRadialGradient(34, 34, 0, 34, 34, 34);
+            g.addColorStop(0, '#0D47A1'); g.addColorStop(0.35, '#1565C0');
+            g.addColorStop(0.65, 'rgba(66, 165, 245, 0.5)'); g.addColorStop(1, 'rgba(66, 165, 245, 0)');
+            sc.fillStyle = g; sc.beginPath(); sc.arc(34, 34, 34, 0, 2*Math.PI); sc.fill();
+            window.__ciIonSprite = sp;
+          }
+          ctx.drawImage(window.__ciIonSprite, ion.x - 34, ion.y - 34);
+          ctx.beginPath(); ctx.arc(ion.x, ion.y, 12, 0, 2*Math.PI); ctx.fillStyle = "#0D47A1"; ctx.fill();
+          
+          ctx.beginPath(); ctx.moveTo(ion.x-6, ion.y); ctx.lineTo(ion.x+6, ion.y);
+          ctx.moveTo(ion.x, ion.y-6); ctx.lineTo(ion.x, ion.y+6);
+          ctx.strokeStyle = "white"; ctx.lineWidth = 2.5; ctx.lineCap = "round"; ctx.stroke();
+        } else {
+          ctx.beginPath(); ctx.arc(ion.x, ion.y, 16, 0, 2*Math.PI); ctx.fillStyle = "rgba(96, 125, 139, 0.19)"; ctx.fill();
+          ctx.beginPath(); ctx.arc(ion.x, ion.y, 12, 0, 2*Math.PI); ctx.fillStyle = "#546E7A"; ctx.fill();
+          ctx.beginPath(); ctx.arc(ion.x, ion.y, 12, 0, 2*Math.PI); ctx.strokeStyle = "white"; ctx.lineWidth=1.5; ctx.stroke();
+          
+          ctx.beginPath(); ctx.moveTo(ion.x-5, ion.y); ctx.lineTo(ion.x+5, ion.y);
+          ctx.moveTo(ion.x, ion.y-5); ctx.lineTo(ion.x, ion.y+5);
+          ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.lineWidth = 2.2; ctx.lineCap = "round"; ctx.stroke();
+          
+          for(let b=0; b<2; b++) {
+            let a = atomAngle*2 + b*Math.PI;
+            ctx.beginPath(); ctx.arc(ion.x + Math.cos(a)*18, ion.y + Math.sin(a)*18, 3.5, 0, 2*Math.PI);
+            ctx.fillStyle = "#AD1457"; ctx.fill();
+          }
+        }
+      }
+      
+      if(isFieldActive) {
+        let ty = 16, tx = 280;
+        drawArrow(ctx, tx-5, ty, tx-55, ty, "#D32F2F", 2.5);
+        drawLabel(ctx, "E⃗", tx-68, ty+5, "#D32F2F", 16, true); // Adjusted Y for canvas textBaseline roughly
+        
+        if(material === 'conductor') {
+          ctx.beginPath(); ctx.arc(tx, ty, 3.5, 0, 2*Math.PI); ctx.fillStyle = "#D32F2F"; ctx.fill();
+          drawArrow(ctx, tx+5, ty, tx+55, ty, "#388E3C", 2.5);
+          drawLabel(ctx, "F⃗", tx+59, ty+5, "#388E3C", 16, true);
+          
+          drawArrow(ctx, tx+15, logicalHeight-14, tx-35, logicalHeight-14, "#000", 2.0);
+          drawLabel(ctx, "I > 0", tx+22, logicalHeight-10, "#000", 16, true);
+        } else {
+          drawLabel(ctx, "I = 0 (Δεν υπάρχει ρεύμα)", tx-60, logicalHeight-10, "#D32F2F", 15, true);
+        }
+      }
+      
+      if(material === 'conductor') {
+        if(showTrails) {
+          for(let e of latticeElectrons) {
+            if(e.trail.length < 2) continue;
+            ctx.beginPath();
+            ctx.moveTo(e.trail[0].x, e.trail[0].y);
+            for(let i=1; i<e.trail.length; i++) ctx.lineTo(e.trail[i].x, e.trail[i].y);
+            ctx.strokeStyle = e.color + "73"; // ~45% alpha
+            ctx.lineWidth = 1.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            ctx.stroke();
+          }
+        }
+        for(let e of latticeElectrons) {
+          drawElectronDot(ctx, e.position.x, e.position.y, e.color);
+        }
+      }
+    }
+    
+    ctx.restore();
+    requestAnimationFrame(render);
+  }
+  
+  requestAnimationFrame(render);
+};
+</script>
+
+<script>
+window.addEventListener('wheel', function(e) {
+  if (e.ctrlKey || e.metaKey) {
+    e.preventDefault();
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'explainboards-sim-zoom-delta', deltaY: e.deltaY }, '*');
+    }
+  }
+}, { passive: false });
+</script>
+
+</body>
+</html>
