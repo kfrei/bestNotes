@@ -89,7 +89,7 @@ export const TUTORIAL_VIDEOS_CATALOG: readonly TutorialVideoEntry[] = [
     sizeLabel: '~0,95 MB',
     description:
       'Αναλυτική παρουσίαση όλων των εργαστηρίων του Sim & του νέου Mini-Player: εισαγωγή στοιχείων, ελεύθερο σχέδιο Μηχανικής, ζωντανά διαγράμματα, βηματική παρακολούθηση (+A/-A & ανώτερο σημείο βολής) και Live PDF.',
-    playerUrl: '/tutorial-videos/prosomoioseis-fysikis/player.html?embed=1&v=7',
+    playerUrl: '/tutorial-videos/prosomoioseis-fysikis/player.html?embed=1&v=8',
     thumbUrl: '/tutorial-videos/prosomoioseis-fysikis/thumb.jpg?v=2',
     thumbWideUrl: '/tutorial-videos/prosomoioseis-fysikis/thumb-wide.jpg?v=2',
   },
@@ -105,7 +105,7 @@ export const TUTORIAL_VIDEOS_CATALOG: readonly TutorialVideoEntry[] = [
     sizeLabel: '~0,81 MB',
     description:
       'Πλήρης οδηγός δημιουργίας διαδραστικού σεναρίου: χειροκίνητα blocks & στήλες, αυτόματη δημιουργία με AI & διδακτικές στρατηγικές, εισαγωγή Word/PDF, Αλβέρτος AI & Live PDF.',
-    playerUrl: '/tutorial-videos/dimiourgia-senariou/player.html?embed=1&v=5',
+    playerUrl: '/tutorial-videos/dimiourgia-senariou/player.html?embed=1&v=6',
     thumbUrl: '/tutorial-videos/dimiourgia-senariou/thumb.jpg?v=1',
     thumbWideUrl: '/tutorial-videos/dimiourgia-senariou/thumb-wide.jpg?v=1',
   },
