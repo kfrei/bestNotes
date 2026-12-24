@@ -1,0 +1,2997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>ExplainBoards — Simulation Creation · All 6 Physics Labs & Mini-Player</title>
+  <style>
+    @font-face {
+      font-family: 'ExplainBoardsPen';
+      src: url('/fonts/ExplainBoardsPen.otf') format('opentype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: block;
+    }
+    @font-face {
+      font-family: 'ExplainBoardsPenBold';
+      src: url('/fonts/ExplainBoardsPenBold.otf') format('opentype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: block;
+    }
+    :root {
+      --background: #f5f3ee;
+      --foreground: #0f172a;
+      --card: #fdfbf7;
+      --border: #dfd8cb;
+      --primary: #1b2a4a;
+      --primary-foreground: #ffffff;
+      --secondary: #ede8dd;
+      --secondary-foreground: #1e293b;
+      --muted-foreground: #64748b;
+    }
+    body {
+      background: var(--background);
+      color: var(--foreground);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+      margin: 0;
+      padding: 16px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .eb-shell { max-width: 1024px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .eb-bar { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; box-shadow: 0 2px 10px rgba(15,23,42,0.04); }
+    .eb-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .eb-btn { border: 1px solid transparent; border-radius: 12px; padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: opacity 0.15s, transform 0.12s; }
+    .eb-btn:hover { opacity: 0.92; }
+    .eb-btn-primary { background: #1b2a4a; color: #ffffff; }
+    .eb-btn-secondary { background: #ede8dd; color: #1e293b; border-color: #dfd8cb; }
+    .eb-btn-muted { background: #f3efe6; color: #64748b; border-color: #e5e0d5; }
+    .eb-stage-wrap { position: relative; border-radius: 18px; overflow: hidden; border: 1px solid var(--border); box-shadow: 0 14px 34px rgba(15,23,42,0.10); background: #f3f4f6; }
+    .eb-canvas { width: 100%; height: auto; display: block; }
+    .eb-unlock { position: absolute; inset: 0; background: rgba(15,23,42,0.26); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; z-index: 20; cursor: pointer; }
+    .eb-unlock.hidden { display: none !important; }
+    .eb-stream-pill { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(35,73,120,0.22); background: rgba(35,73,120,0.08); color: #234978; white-space: nowrap; }
+    .yt-only { display: none; }
+    body.eb-embed { padding: 0 !important; margin: 0 !important; width: 100vw; height: 100vh; overflow: hidden; background: #0f172a; }
+    body.eb-embed .eb-shell { max-width: 100% !important; width: 100vw; height: 100vh; margin: 0; gap: 0; }
+    body.eb-embed .eb-bar { display: none !important; }
+    body.eb-embed .eb-stage-wrap { width: 100%; height: 100%; border-radius: 0 !important; border: 0 !important; box-shadow: none !important; background: #0f172a; display: flex; align-items: center; justify-content: center; }
+    body.eb-embed .eb-canvas { width: 100%; height: 100%; object-fit: contain; display: block; cursor: pointer; }
+    body.eb-embed #soundUnlockOverlay { display: none !important; }
+    body.eb-embed .yt-only { display: flex; }
+
+    /* Centered YouTube-style circular Play button when paused */
+    .yt-center-play {
+      position: absolute;
+      inset: 0;
+      align-items: center;
+      justify-content: center;
+      background: rgba(15, 23, 42, 0.22);
+      z-index: 25;
+      cursor: pointer;
+      opacity: 1;
+      transition: opacity 220ms ease;
+    }
+    .yt-center-play.yt-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .yt-center-circle {
+      width: 78px;
+      height: 78px;
+      border-radius: 999px;
+      border: 2.5px solid rgba(255, 255, 255, 0.94);
+      background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+      transition: transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1), background 180ms ease;
+    }
+    .yt-center-play:hover .yt-center-circle {
+      transform: scale(1.1);
+      background: rgba(15, 23, 42, 0.72);
+    }
+
+    /* YouTube-style transparent bottom gradient overlay bar */
+    .yt-controls {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      padding: 28px 54px 12px 16px;
+      background: linear-gradient(to top, rgba(15, 23, 42, 0.84) 0%, rgba(15, 23, 42, 0.42) 58%, rgba(15, 23, 42, 0) 100%);
+      flex-direction: row;
+      align-items: center;
+      gap: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 220ms ease;
+    }
+    .yt-controls.yt-visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .yt-icon-btn {
+      background: transparent;
+      border: 0;
+      color: #ffffff;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+      transition: background 150ms ease, transform 150ms ease, opacity 150ms ease;
+    }
+    .yt-icon-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      transform: scale(1.06);
+    }
+    .yt-scrubber-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .yt-range {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.32);
+      outline: none;
+      cursor: pointer;
+      transition: height 140ms ease;
+    }
+    .yt-range:hover {
+      height: 6px;
+    }
+    .yt-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 999px;
+      background: #ef4444;
+      box-shadow: 0 0 0 2px rgba(255,255,255,0.92);
+      cursor: pointer;
+      transition: transform 140ms ease;
+    }
+    .yt-range:hover::-webkit-slider-thumb {
+      transform: scale(1.18);
+    }
+    .yt-range::-moz-range-thumb {
+      width: 13px;
+      height: 13px;
+      border: 2px solid rgba(255,255,255,0.92);
+      border-radius: 999px;
+      background: #ef4444;
+      cursor: pointer;
+    }
+    .yt-time {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.94);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+    }
+    .yt-cc-btn {
+      position: relative;
+      background: transparent;
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      color: #ffffff;
+      height: 26px;
+      padding: 0 7px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      opacity: 0.62;
+      transition: opacity 160ms ease, background 160ms ease, transform 150ms ease;
+    }
+    .yt-cc-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      opacity: 1;
+      transform: scale(1.05);
+    }
+    .yt-cc-btn.yt-cc-on {
+      opacity: 1;
+      background: rgba(255, 255, 255, 0.14);
+    }
+    .yt-cc-btn.yt-cc-on::after {
+      content: '';
+      position: absolute;
+      left: 3px;
+      right: 3px;
+      bottom: -5px;
+      height: 2.5px;
+      border-radius: 999px;
+      background: #ef4444;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 m-0 select-none">
+  <div class="eb-shell max-w-5xl mx-auto space-y-3">
+    <!-- Top Player & Audio Controls Card -->
+    <div class="eb-bar bg-[var(--card)] border border-[var(--border)] rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="eb-group flex flex-wrap items-center gap-2">
+        <button id="btnPlay" class="eb-btn eb-btn-primary">
+          <span id="playIcon">⏸</span>
+          <span id="playLabel">Pause</span>
+        </button>
+        <button id="btnRestart" class="eb-btn eb-btn-secondary">
+          ↺ Restart
+        </button>
+
+        <button id="btnVoice" class="eb-btn eb-btn-primary">
+          <span>🎙</span><span id="lblVoice">Voice: ON</span>
+        </button>
+        <button id="btnMusic" class="eb-btn eb-btn-primary">
+          <span>🎵</span><span id="lblMusic">Music &amp; SFX: ON</span>
+        </button>
+        <button id="btnSubs" class="eb-btn eb-btn-secondary">
+          <span>💬</span><span id="lblSubs">Subtitles: ON</span>
+        </button>
+        <button id="btnWordHl" class="eb-btn eb-btn-primary" title="Orange highlight on the spoken word">
+          <span style="color:#fb923c;">●</span><span id="lblWordHl">Word Highlight: ON</span>
+        </button>
+
+        <div class="eb-group" style="font-size:12px;color:#64748b;padding-left:4px;">
+          <span>Speed:</span>
+          <button data-speed="1" class="spd-btn eb-btn eb-btn-primary" style="padding:4px 8px;border-radius:8px;">1×</button>
+          <button data-speed="1.25" class="spd-btn eb-btn eb-btn-secondary" style="padding:4px 8px;border-radius:8px;">1.25×</button>
+          <button data-speed="1.5" class="spd-btn eb-btn eb-btn-secondary" style="padding:4px 8px;border-radius:8px;">1.5×</button>
+        </div>
+      </div>
+
+      <div class="eb-group">
+        <span id="streamBadge" class="eb-stream-pill" title="Progressive per-scene audio streaming (~50 KB/scene)">⚡ Streaming</span>
+        <span id="stepBadge" style="font-size:12px;font-weight:600;color:#64748b;">1/11 · All 6 Sim Labs &amp; Mini-Player</span>
+        <button id="btnRecord" class="eb-btn eb-btn-secondary">
+          <span style="width:8px;height:8px;border-radius:999px;background:#f43f5e;display:inline-block;"></span>
+          <span id="recLabel">Record .webm (60fps + Voice + SFX)</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Scrubber Bar -->
+    <div class="eb-bar" style="padding:8px 16px;font-size:12px;">
+      <span id="timeCur" style="font-family:ui-monospace,monospace;color:#64748b;width:46px;">00.0s</span>
+      <input id="scrubber" type="range" min="0" max="1000" value="0" style="flex:1;accent-color:#1b2a4a;cursor:pointer;" />
+      <span id="timeTot" style="font-family:ui-monospace,monospace;color:#64748b;width:46px;text-align:right;">188.8s</span>
+    </div>
+
+    <!-- Recorded Viewport Canvas -->
+    <div class="eb-stage-wrap">
+      <canvas id="stage" width="1280" height="926" class="eb-canvas"></canvas>
+      <div id="ytCenterPlay" class="yt-only yt-center-play" aria-label="Play">
+        <div class="yt-center-circle">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="#ffffff" style="margin-left:3px;">
+            <polygon points="6,4 20,12 6,20"></polygon>
+          </svg>
+        </div>
+      </div>
+      <div id="ytControls" class="yt-only yt-controls">
+        <button id="ytBtnPlay" type="button" class="yt-icon-btn" title="Play / Pause" aria-label="Play / Pause">
+          <svg id="ytIconPlay" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="6,4 20,12 6,20"></polygon>
+          </svg>
+          <svg id="ytIconPause" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="display:none;">
+            <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+            <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+          </svg>
+        </button>
+        <div class="yt-scrubber-wrap">
+          <input id="ytScrubber" class="yt-range" type="range" min="0" max="1000" value="0" aria-label="Timeline" />
+          <span id="ytTime" class="yt-time">0:00 / 2:57</span>
+        </div>
+        <button id="ytBtnCC" type="button" class="yt-cc-btn yt-cc-on" title="Subtitles ON / OFF" aria-label="Subtitles ON / OFF">CC</button>
+      </div>
+      <div id="soundUnlockOverlay" class="eb-unlock hidden">
+        <div style="background:rgba(253,251,247,0.96);border:1px solid #fff;box-shadow:0 24px 48px rgba(15,23,42,0.24);border-radius:24px;padding:20px 28px;display:flex;align-items:center;gap:16px;">
+          <div style="width:48px;height:48px;border-radius:16px;background:#1b2a4a;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;">🔊</div>
+          <div>
+            <div style="font-size:14px;font-weight:700;color:#1b2a4a;">Click to Play — Simulation Creation (6 Physics Labs)</div>
+            <div style="font-size:12px;color:#475569;margin-top:2px;">All 6 Labs · Creation · Step-by-Step Control · Mini-Player</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      let isEmbedMode = false;
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('embed') === '1') {
+          isEmbedMode = true;
+          document.body.classList.add('eb-embed');
+        }
+      } catch (_) {}
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1280;
+      const H = 926;
+      const STAGE_H = 926;
+      
+      const TOTAL_DUR = 177.42;
+      const VO_CLIPS = [{"id":"s1","tag":"1/11 · Sim Labs & Floating Mini-Player","subtitle":"In ExplainBoards, the Sim panel turns your notes into live Physics laboratories. Whether from the full panel or the compact Mini-Player floating over the board, you control every experiment smoothly and clearly.","subA":"In ExplainBoards, the Sim panel turns your notes into live Physics laboratories. Whether from the full panel or the compact Mini-Player floating over the board, you control every experiment smoothly and clearly.","subB":"","voStart":0.55,"voEnd":14.5,"duration":13.95,"sceneStart":0,"sceneEnd":15.85,"audioUrl":"./s1.m4a"},{"id":"s2","tag":"2/11 · Circuits: Components & Live Current Flow","subtitle":"In Circuits, you quickly insert batteries, light bulbs, resistors, switches, and ammeters from ready-made symbols. Connect them with wires, close the switch, and watch live bulb brightness and current flow in every branch.","subA":"In Circuits, you quickly insert batteries, light bulbs, resistors, switches, and ammeters from ready-made symbols. Connect them with wires, close the switch, and watch live bulb brightness and current flow in every branch.","subB":"","voStart":16.35,"voEnd":30.72,"duration":14.37,"sceneStart":15.85,"sceneEnd":32.07,"audioUrl":"./s2.m4a"},{"id":"s3","tag":"3/11 · Forces: Step-by-Step Component Analysis","subtitle":"In Forces, draw a vector and tap Next Step to decompose the force progressively along the x and y axes, so students understand every step of the projection.","subA":"In Forces, draw a vector and tap Next Step to decompose the force progressively along the x and y axes, so students understand every step of the projection.","subB":"","voStart":32.57,"voEnd":44.35,"duration":11.78,"sceneStart":32.07,"sceneEnd":45.7,"audioUrl":"./s3.m4a"},{"id":"s4","tag":"4/11 · Heat: Thermal Equilibrium & Boiling at 100 °C","subtitle":"In Heat, add ready-made vessels, thermometers, and a burner. Set the initial temperatures and watch thermal equilibrium in real time, as well as heating all the way to boiling at 100 degrees Celsius.","subA":"In Heat, add ready-made vessels, thermometers, and a burner. Set the initial temperatures and watch thermal equilibrium in real time, as well as heating all the way to boiling at 100 degrees Celsius.","subB":"","voStart":46.2,"voEnd":61.68,"duration":15.48,"sceneStart":45.7,"sceneEnd":63.03,"audioUrl":"./s4.m4a"},{"id":"s5","tag":"5/11 · Springs & Simple Harmonic Motion","subtitle":"In Springs, insert a spring, hang the mass, and drag the pointer on the scale to pick a starting position at equilibrium or at the extremes. As soon as oscillation starts, position, velocity, and energy graphs draw simultaneously.","subA":"In Springs, insert a spring, hang the mass, and drag the pointer on the scale to pick a starting position at equilibrium or at the extremes. As soon as oscillation starts, position, velocity, and energy graphs draw simultaneously.","subB":"","voStart":63.53,"voEnd":80.62,"duration":17.09,"sceneStart":63.03,"sceneEnd":81.97,"audioUrl":"./s5.m4a"},{"id":"s6","tag":"6/11 · Step-by-Step Freeze at Extreme Positions (+A, -A)","subtitle":"With step-by-step control, you can freeze motion at key moments. At the extreme positions plus A and minus A, students clearly see that velocity drops to zero and all energy becomes potential.","subA":"With step-by-step control, you can freeze motion at key moments. At the extreme positions plus A and minus A, students clearly see that velocity drops to zero and all energy becomes potential.","subB":"","voStart":82.47,"voEnd":96.92,"duration":14.45,"sceneStart":81.97,"sceneEnd":98.27,"audioUrl":"./s6.m4a"},{"id":"s7","tag":"7/11 · Mechanics: Freehand Sketch & Lasso Load","subtitle":"In Mechanics, you have complete freedom: draw almost anything directly on the board — planes, curved tracks, masses, pendulums, and strings. Select them with the Lasso and they come alive instantly.","subA":"In Mechanics, you have complete freedom: draw almost anything directly on the board — planes, curved tracks, masses, pendulums, and strings. Select them with the Lasso and they come alive instantly.","subB":"","voStart":98.77,"voEnd":113.42,"duration":14.65,"sceneStart":98.27,"sceneEnd":114.77,"audioUrl":"./s7.m4a"},{"id":"s8","tag":"8/11 · Energy Conservation, Inclined Planes & Pulleys","subtitle":"A simple curve becomes a conservation of mechanical energy lab where kinetic and potential energy continuously trade places. In the same way, build inclined planes, springs, and pulley systems.","subA":"A simple curve becomes a conservation of mechanical energy lab where kinetic and potential energy continuously trade places. In the same way, build inclined planes, springs, and pulley systems.","subB":"","voStart":115.27,"voEnd":130.28,"duration":15.01,"sceneStart":114.77,"sceneEnd":131.63,"audioUrl":"./s8.m4a"},{"id":"s9","tag":"9/11 · Elastic Collisions & Rectilinear Motion","subtitle":"You can even combine a pendulum, a block, and a spring for elastic collisions with live position and velocity graphs, or study rectilinear motion by setting an initial velocity.","subA":"You can even combine a pendulum, a block, and a spring for elastic collisions with live position and velocity graphs, or study rectilinear motion by setting an initial velocity.","subB":"","voStart":132.13,"voEnd":144.98,"duration":12.85,"sceneStart":131.63,"sceneEnd":146.33,"audioUrl":"./s9.m4a"},{"id":"s10","tag":"10/11 · Projectile Motion: Step Freeze at the Apex","subtitle":"For a sphere launched into the air, step-by-step motion becomes a powerful teaching tool: freeze the sphere right at the highest point of its trajectory and show immediately that vertical velocity is zero while horizontal velocity stays constant.","subA":"For a sphere launched into the air, step-by-step motion becomes a powerful teaching tool: freeze the sphere right at the highest point of its trajectory and show immediately that vertical velocity is zero while horizontal velocity stays constant.","subB":"","voStart":146.83,"voEnd":163.68,"duration":16.85,"sceneStart":146.33,"sceneEnd":165.03,"audioUrl":"./s10.m4a"},{"id":"s11","tag":"11/11 · Save Simulation & Student Live PDF","subtitle":"Every simulation saves right on your page, ready for classroom teaching from the Mini-Player and for interactive student practice inside Live PDF.","subA":"Every simulation saves right on your page, ready for classroom teaching from the Mini-Player and for interactive student practice inside Live PDF.","subB":"","voStart":165.53,"voEnd":175.02,"duration":9.49,"sceneStart":165.03,"sceneEnd":177.42,"audioUrl":"./s11.m4a"}];
+      const KARAOKE_PHRASES = [{"t0":0.53,"t1":3.19,"words":[{"text":"In","t0":0.59,"t1":0.74},{"text":"ExplainBoards,","t0":0.74,"t1":1.82},{"text":"the","t0":1.82,"t1":2.05},{"text":"Sim","t0":2.05,"t1":2.28},{"text":"panel","t0":2.28,"t1":2.66},{"text":"turns","t0":2.66,"t1":3.05}]},{"t0":2.99,"t1":6.03,"words":[{"text":"your","t0":3.05,"t1":3.36},{"text":"notes","t0":3.36,"t1":3.74},{"text":"into","t0":3.74,"t1":4.05},{"text":"live","t0":4.05,"t1":4.35},{"text":"Physics","t0":4.35,"t1":4.89},{"text":"laboratories.","t0":4.89,"t1":5.89}]},{"t0":5.83,"t1":7.95,"words":[{"text":"Whether","t0":5.89,"t1":6.43},{"text":"from","t0":6.43,"t1":6.74},{"text":"the","t0":6.74,"t1":6.97},{"text":"full","t0":6.97,"t1":7.27},{"text":"panel","t0":7.27,"t1":7.66},{"text":"or","t0":7.66,"t1":7.81}]},{"t0":7.75,"t1":10.72,"words":[{"text":"the","t0":7.81,"t1":8.04},{"text":"compact","t0":8.04,"t1":8.58},{"text":"Mini-Player","t0":8.58,"t1":9.43},{"text":"floating","t0":9.43,"t1":10.04},{"text":"over","t0":10.04,"t1":10.35},{"text":"the","t0":10.35,"t1":10.58}]},{"t0":10.52,"t1":13.71,"words":[{"text":"board,","t0":10.58,"t1":11.04},{"text":"you","t0":11.04,"t1":11.27},{"text":"control","t0":11.27,"t1":11.81},{"text":"every","t0":11.81,"t1":12.19},{"text":"experiment","t0":12.19,"t1":12.96},{"text":"smoothly","t0":12.96,"t1":13.57}]},{"t0":13.51,"t1":14.56,"words":[{"text":"and","t0":13.57,"t1":13.81},{"text":"clearly.","t0":13.81,"t1":14.42}]},{"t0":16.33,"t1":19.3,"words":[{"text":"In","t0":16.39,"t1":16.54},{"text":"Circuits,","t0":16.54,"t1":17.21},{"text":"you","t0":17.21,"t1":17.44},{"text":"quickly","t0":17.44,"t1":17.96},{"text":"insert","t0":17.96,"t1":18.41},{"text":"batteries,","t0":18.41,"t1":19.16}]},{"t0":19.1,"t1":22.38,"words":[{"text":"light","t0":19.16,"t1":19.54},{"text":"bulbs,","t0":19.54,"t1":19.99},{"text":"resistors,","t0":19.99,"t1":20.74},{"text":"switches,","t0":20.74,"t1":21.41},{"text":"and","t0":21.41,"t1":21.64},{"text":"ammeters","t0":21.64,"t1":22.24}]},{"t0":22.18,"t1":25.16,"words":[{"text":"from","t0":22.24,"t1":22.54},{"text":"ready-made","t0":22.54,"t1":23.29},{"text":"symbols.","t0":23.29,"t1":23.89},{"text":"Connect","t0":23.89,"t1":24.42},{"text":"them","t0":24.42,"t1":24.72},{"text":"with","t0":24.72,"t1":25.02}]},{"t0":24.96,"t1":27.33,"words":[{"text":"wires,","t0":25.02,"t1":25.47},{"text":"close","t0":25.47,"t1":25.84},{"text":"the","t0":25.84,"t1":26.07},{"text":"switch,","t0":26.07,"t1":26.59},{"text":"and","t0":26.59,"t1":26.82},{"text":"watch","t0":26.82,"t1":27.19}]},{"t0":27.13,"t1":29.73,"words":[{"text":"live","t0":27.19,"t1":27.49},{"text":"bulb","t0":27.49,"t1":27.79},{"text":"brightness","t0":27.79,"t1":28.54},{"text":"and","t0":28.54,"t1":28.77},{"text":"current","t0":28.77,"t1":29.29},{"text":"flow","t0":29.29,"t1":29.59}]},{"t0":29.53,"t1":30.78,"words":[{"text":"in","t0":29.59,"t1":29.74},{"text":"every","t0":29.74,"t1":30.12},{"text":"branch.","t0":30.12,"t1":30.64}]},{"t0":32.55,"t1":34.87,"words":[{"text":"In","t0":32.61,"t1":32.79},{"text":"Forces,","t0":32.79,"t1":33.41},{"text":"draw","t0":33.41,"t1":33.76},{"text":"a","t0":33.76,"t1":33.94},{"text":"vector","t0":33.94,"t1":34.47},{"text":"and","t0":34.47,"t1":34.73}]},{"t0":34.67,"t1":37.08,"words":[{"text":"tap","t0":34.73,"t1":35},{"text":"Next","t0":35,"t1":35.35},{"text":"Step","t0":35.35,"t1":35.7},{"text":"to","t0":35.7,"t1":35.88},{"text":"decompose","t0":35.88,"t1":36.67},{"text":"the","t0":36.67,"t1":36.94}]},{"t0":36.88,"t1":39.82,"words":[{"text":"force","t0":36.94,"t1":37.38},{"text":"progressively","t0":37.38,"t1":38.53},{"text":"along","t0":38.53,"t1":38.97},{"text":"the","t0":38.97,"t1":39.24},{"text":"x","t0":39.24,"t1":39.41},{"text":"and","t0":39.41,"t1":39.68}]},{"t0":39.62,"t1":42.64,"words":[{"text":"y","t0":39.68,"t1":39.85},{"text":"axes,","t0":39.85,"t1":40.3},{"text":"so","t0":40.3,"t1":40.47},{"text":"students","t0":40.47,"t1":41.18},{"text":"understand","t0":41.18,"t1":42.06},{"text":"every","t0":42.06,"t1":42.5}]},{"t0":42.44,"t1":44.41,"words":[{"text":"step","t0":42.5,"t1":42.86},{"text":"of","t0":42.86,"t1":43.03},{"text":"the","t0":43.03,"t1":43.3},{"text":"projection.","t0":43.3,"t1":44.27}]},{"t0":46.18,"t1":50.13,"words":[{"text":"In","t0":46.24,"t1":46.42},{"text":"Heat,","t0":46.42,"t1":46.88},{"text":"add","t0":46.88,"t1":47.15},{"text":"ready-made","t0":47.15,"t1":48.07},{"text":"vessels,","t0":48.07,"t1":48.8},{"text":"thermometers,","t0":48.8,"t1":49.99}]},{"t0":49.93,"t1":52.41,"words":[{"text":"and","t0":49.99,"t1":50.26},{"text":"a","t0":50.26,"t1":50.45},{"text":"burner.","t0":50.45,"t1":51.09},{"text":"Set","t0":51.09,"t1":51.36},{"text":"the","t0":51.36,"t1":51.63},{"text":"initial","t0":51.63,"t1":52.27}]},{"t0":52.21,"t1":56.07,"words":[{"text":"temperatures","t0":52.27,"t1":53.37},{"text":"and","t0":53.37,"t1":53.65},{"text":"watch","t0":53.65,"t1":54.1},{"text":"thermal","t0":54.1,"t1":54.74},{"text":"equilibrium","t0":54.74,"t1":55.75},{"text":"in","t0":55.75,"t1":55.93}]},{"t0":55.87,"t1":58.27,"words":[{"text":"real","t0":55.93,"t1":56.3},{"text":"time,","t0":56.3,"t1":56.75},{"text":"as","t0":56.75,"t1":56.94},{"text":"well","t0":56.94,"t1":57.3},{"text":"as","t0":57.3,"t1":57.49},{"text":"heating","t0":57.49,"t1":58.13}]},{"t0":58.07,"t1":60.09,"words":[{"text":"all","t0":58.13,"t1":58.4},{"text":"the","t0":58.4,"t1":58.67},{"text":"way","t0":58.67,"t1":58.95},{"text":"to","t0":58.95,"t1":59.13},{"text":"boiling","t0":59.13,"t1":59.77},{"text":"at","t0":59.77,"t1":59.95}]},{"t0":59.89,"t1":61.74,"words":[{"text":"100","t0":59.95,"t1":60.23},{"text":"degrees","t0":60.23,"t1":60.87},{"text":"Celsius.","t0":60.87,"t1":61.6}]},{"t0":63.51,"t1":66.23,"words":[{"text":"In","t0":63.57,"t1":63.74},{"text":"Springs,","t0":63.74,"t1":64.44},{"text":"insert","t0":64.44,"t1":64.96},{"text":"a","t0":64.96,"t1":65.14},{"text":"spring,","t0":65.14,"t1":65.75},{"text":"hang","t0":65.75,"t1":66.09}]},{"t0":66.03,"t1":68.41,"words":[{"text":"the","t0":66.09,"t1":66.35},{"text":"mass,","t0":66.35,"t1":66.79},{"text":"and","t0":66.79,"t1":67.05},{"text":"drag","t0":67.05,"t1":67.4},{"text":"the","t0":67.4,"t1":67.66},{"text":"pointer","t0":67.66,"t1":68.27}]},{"t0":68.21,"t1":69.98,"words":[{"text":"on","t0":68.27,"t1":68.44},{"text":"the","t0":68.44,"t1":68.7},{"text":"scale","t0":68.7,"t1":69.14},{"text":"to","t0":69.14,"t1":69.31},{"text":"pick","t0":69.31,"t1":69.66},{"text":"a","t0":69.66,"t1":69.84}]},{"t0":69.78,"t1":72.85,"words":[{"text":"starting","t0":69.84,"t1":70.53},{"text":"position","t0":70.53,"t1":71.23},{"text":"at","t0":71.23,"t1":71.4},{"text":"equilibrium","t0":71.4,"t1":72.36},{"text":"or","t0":72.36,"t1":72.53},{"text":"at","t0":72.53,"t1":72.71}]},{"t0":72.65,"t1":75.55,"words":[{"text":"the","t0":72.71,"t1":72.97},{"text":"extremes.","t0":72.97,"t1":73.75},{"text":"As","t0":73.75,"t1":73.93},{"text":"soon","t0":73.93,"t1":74.27},{"text":"as","t0":74.27,"t1":74.45},{"text":"oscillation","t0":74.45,"t1":75.41}]},{"t0":75.35,"t1":79.03,"words":[{"text":"starts,","t0":75.41,"t1":76.01},{"text":"position,","t0":76.01,"t1":76.8},{"text":"velocity,","t0":76.8,"t1":77.58},{"text":"and","t0":77.58,"t1":77.84},{"text":"energy","t0":77.84,"t1":78.36},{"text":"graphs","t0":78.36,"t1":78.89}]},{"t0":78.83,"t1":80.68,"words":[{"text":"draw","t0":78.89,"t1":79.23},{"text":"simultaneously.","t0":79.23,"t1":80.54}]},{"t0":82.45,"t1":85.83,"words":[{"text":"With","t0":82.51,"t1":82.86},{"text":"step-by-step","t0":82.86,"t1":83.93},{"text":"control,","t0":83.93,"t1":84.63},{"text":"you","t0":84.63,"t1":84.9},{"text":"can","t0":84.9,"t1":85.16},{"text":"freeze","t0":85.16,"t1":85.69}]},{"t0":85.63,"t1":87.96,"words":[{"text":"motion","t0":85.69,"t1":86.23},{"text":"at","t0":86.23,"t1":86.4},{"text":"key","t0":86.4,"t1":86.67},{"text":"moments.","t0":86.67,"t1":87.38},{"text":"At","t0":87.38,"t1":87.55},{"text":"the","t0":87.55,"t1":87.82}]},{"t0":87.76,"t1":90.61,"words":[{"text":"extreme","t0":87.82,"t1":88.44},{"text":"positions","t0":88.44,"t1":89.23},{"text":"plus","t0":89.23,"t1":89.59},{"text":"A","t0":89.59,"t1":89.76},{"text":"and","t0":89.76,"t1":90.03},{"text":"minus","t0":90.03,"t1":90.47}]},{"t0":90.41,"t1":93.44,"words":[{"text":"A,","t0":90.47,"t1":90.65},{"text":"students","t0":90.65,"t1":91.36},{"text":"clearly","t0":91.36,"t1":91.97},{"text":"see","t0":91.97,"t1":92.24},{"text":"that","t0":92.24,"t1":92.59},{"text":"velocity","t0":92.59,"t1":93.3}]},{"t0":93.24,"t1":95.48,"words":[{"text":"drops","t0":93.3,"t1":93.74},{"text":"to","t0":93.74,"t1":93.92},{"text":"zero","t0":93.92,"t1":94.27},{"text":"and","t0":94.27,"t1":94.54},{"text":"all","t0":94.54,"t1":94.81},{"text":"energy","t0":94.81,"t1":95.34}]},{"t0":95.28,"t1":96.98,"words":[{"text":"becomes","t0":95.34,"t1":95.96},{"text":"potential.","t0":95.96,"t1":96.84}]},{"t0":98.75,"t1":101.96,"words":[{"text":"In","t0":98.81,"t1":98.98},{"text":"Mechanics,","t0":98.98,"t1":99.84},{"text":"you","t0":99.84,"t1":100.1},{"text":"have","t0":100.1,"t1":100.44},{"text":"complete","t0":100.44,"t1":101.13},{"text":"freedom:","t0":101.13,"t1":101.82}]},{"t0":101.76,"t1":104.62,"words":[{"text":"draw","t0":101.82,"t1":102.16},{"text":"almost","t0":102.16,"t1":102.68},{"text":"anything","t0":102.68,"t1":103.37},{"text":"directly","t0":103.37,"t1":104.05},{"text":"on","t0":104.05,"t1":104.23},{"text":"the","t0":104.23,"t1":104.48}]},{"t0":104.42,"t1":107.55,"words":[{"text":"board","t0":104.48,"t1":104.91},{"text":"—","t0":104.91,"t1":105.09},{"text":"planes,","t0":105.09,"t1":105.69},{"text":"curved","t0":105.69,"t1":106.2},{"text":"tracks,","t0":106.2,"t1":106.81},{"text":"masses,","t0":106.81,"t1":107.41}]},{"t0":107.35,"t1":110.56,"words":[{"text":"pendulums,","t0":107.41,"t1":108.27},{"text":"and","t0":108.27,"t1":108.53},{"text":"strings.","t0":108.53,"t1":109.21},{"text":"Select","t0":109.21,"t1":109.73},{"text":"them","t0":109.73,"t1":110.07},{"text":"with","t0":110.07,"t1":110.42}]},{"t0":110.36,"t1":112.62,"words":[{"text":"the","t0":110.42,"t1":110.67},{"text":"Lasso","t0":110.67,"t1":111.1},{"text":"and","t0":111.1,"t1":111.36},{"text":"they","t0":111.36,"t1":111.71},{"text":"come","t0":111.71,"t1":112.05},{"text":"alive","t0":112.05,"t1":112.48}]},{"t0":112.42,"t1":113.48,"words":[{"text":"instantly.","t0":112.48,"t1":113.34}]},{"t0":115.25,"t1":118.48,"words":[{"text":"A","t0":115.31,"t1":115.49},{"text":"simple","t0":115.49,"t1":116.02},{"text":"curve","t0":116.02,"t1":116.47},{"text":"becomes","t0":116.47,"t1":117.09},{"text":"a","t0":117.09,"t1":117.27},{"text":"conservation","t0":117.27,"t1":118.34}]},{"t0":118.28,"t1":121.42,"words":[{"text":"of","t0":118.34,"t1":118.52},{"text":"mechanical","t0":118.52,"t1":119.41},{"text":"energy","t0":119.41,"t1":119.95},{"text":"lab","t0":119.95,"t1":120.21},{"text":"where","t0":120.21,"t1":120.66},{"text":"kinetic","t0":120.66,"t1":121.28}]},{"t0":121.22,"t1":125.17,"words":[{"text":"and","t0":121.28,"t1":121.55},{"text":"potential","t0":121.55,"t1":122.35},{"text":"energy","t0":122.35,"t1":122.89},{"text":"continuously","t0":122.89,"t1":123.96},{"text":"trade","t0":123.96,"t1":124.4},{"text":"places.","t0":124.4,"t1":125.03}]},{"t0":124.97,"t1":127.49,"words":[{"text":"In","t0":125.03,"t1":125.21},{"text":"the","t0":125.21,"t1":125.47},{"text":"same","t0":125.47,"t1":125.83},{"text":"way,","t0":125.83,"t1":126.19},{"text":"build","t0":126.19,"t1":126.63},{"text":"inclined","t0":126.63,"t1":127.35}]},{"t0":127.29,"t1":130.34,"words":[{"text":"planes,","t0":127.35,"t1":127.97},{"text":"springs,","t0":127.97,"t1":128.68},{"text":"and","t0":128.68,"t1":128.95},{"text":"pulley","t0":128.95,"t1":129.49},{"text":"systems.","t0":129.49,"t1":130.2}]},{"t0":132.11,"t1":134.65,"words":[{"text":"You","t0":132.17,"t1":132.42},{"text":"can","t0":132.42,"t1":132.67},{"text":"even","t0":132.67,"t1":133.01},{"text":"combine","t0":133.01,"t1":133.59},{"text":"a","t0":133.59,"t1":133.76},{"text":"pendulum,","t0":133.76,"t1":134.51}]},{"t0":134.45,"t1":136.5,"words":[{"text":"a","t0":134.51,"t1":134.68},{"text":"block,","t0":134.68,"t1":135.18},{"text":"and","t0":135.18,"t1":135.44},{"text":"a","t0":135.44,"t1":135.6},{"text":"spring","t0":135.6,"t1":136.11},{"text":"for","t0":136.11,"t1":136.36}]},{"t0":136.3,"t1":139.51,"words":[{"text":"elastic","t0":136.36,"t1":136.94},{"text":"collisions","t0":136.94,"t1":137.78},{"text":"with","t0":137.78,"t1":138.12},{"text":"live","t0":138.12,"t1":138.45},{"text":"position","t0":138.45,"t1":139.12},{"text":"and","t0":139.12,"t1":139.37}]},{"t0":139.31,"t1":142.78,"words":[{"text":"velocity","t0":139.37,"t1":140.04},{"text":"graphs,","t0":140.04,"t1":140.63},{"text":"or","t0":140.63,"t1":140.8},{"text":"study","t0":140.8,"t1":141.21},{"text":"rectilinear","t0":141.21,"t1":142.14},{"text":"motion","t0":142.14,"t1":142.64}]},{"t0":142.58,"t1":145.04,"words":[{"text":"by","t0":142.64,"t1":142.81},{"text":"setting","t0":142.81,"t1":143.39},{"text":"an","t0":143.39,"t1":143.56},{"text":"initial","t0":143.56,"t1":144.15},{"text":"velocity.","t0":144.15,"t1":144.9}]},{"t0":146.81,"t1":149.07,"words":[{"text":"For","t0":146.87,"t1":147.11},{"text":"a","t0":147.11,"t1":147.27},{"text":"sphere","t0":147.27,"t1":147.74},{"text":"launched","t0":147.74,"t1":148.38},{"text":"into","t0":148.38,"t1":148.69},{"text":"the","t0":148.69,"t1":148.93}]},{"t0":148.87,"t1":152.16,"words":[{"text":"air,","t0":148.93,"t1":149.25},{"text":"step-by-step","t0":149.25,"t1":150.2},{"text":"motion","t0":150.2,"t1":150.68},{"text":"becomes","t0":150.68,"t1":151.23},{"text":"a","t0":151.23,"t1":151.39},{"text":"powerful","t0":151.39,"t1":152.02}]},{"t0":151.96,"t1":154.78,"words":[{"text":"teaching","t0":152.02,"t1":152.66},{"text":"tool:","t0":152.66,"t1":153.05},{"text":"freeze","t0":153.05,"t1":153.53},{"text":"the","t0":153.53,"t1":153.77},{"text":"sphere","t0":153.77,"t1":154.24},{"text":"right","t0":154.24,"t1":154.64}]},{"t0":154.58,"t1":156.52,"words":[{"text":"at","t0":154.64,"t1":154.8},{"text":"the","t0":154.8,"t1":155.04},{"text":"highest","t0":155.04,"t1":155.59},{"text":"point","t0":155.59,"t1":155.99},{"text":"of","t0":155.99,"t1":156.15},{"text":"its","t0":156.15,"t1":156.38}]},{"t0":156.32,"t1":159.7,"words":[{"text":"trajectory","t0":156.38,"t1":157.18},{"text":"and","t0":157.18,"t1":157.42},{"text":"show","t0":157.42,"t1":157.73},{"text":"immediately","t0":157.73,"t1":158.6},{"text":"that","t0":158.6,"t1":158.92},{"text":"vertical","t0":158.92,"t1":159.56}]},{"t0":159.5,"t1":162.63,"words":[{"text":"velocity","t0":159.56,"t1":160.19},{"text":"is","t0":160.19,"t1":160.35},{"text":"zero","t0":160.35,"t1":160.67},{"text":"while","t0":160.67,"t1":161.06},{"text":"horizontal","t0":161.06,"t1":161.86},{"text":"velocity","t0":161.86,"t1":162.49}]},{"t0":162.43,"t1":163.74,"words":[{"text":"stays","t0":162.49,"t1":162.89},{"text":"constant.","t0":162.89,"t1":163.6}]},{"t0":165.51,"t1":168.03,"words":[{"text":"Every","t0":165.57,"t1":165.94},{"text":"simulation","t0":165.94,"t1":166.69},{"text":"saves","t0":166.69,"t1":167.07},{"text":"right","t0":167.07,"t1":167.44},{"text":"on","t0":167.44,"t1":167.59},{"text":"your","t0":167.59,"t1":167.89}]},{"t0":167.83,"t1":170.58,"words":[{"text":"page,","t0":167.89,"t1":168.27},{"text":"ready","t0":168.27,"t1":168.64},{"text":"for","t0":168.64,"t1":168.87},{"text":"classroom","t0":168.87,"t1":169.54},{"text":"teaching","t0":169.54,"t1":170.14},{"text":"from","t0":170.14,"t1":170.44}]},{"t0":170.38,"t1":173.43,"words":[{"text":"the","t0":170.44,"t1":170.67},{"text":"Mini-Player","t0":170.67,"t1":171.49},{"text":"and","t0":171.49,"t1":171.72},{"text":"for","t0":171.72,"t1":171.94},{"text":"interactive","t0":171.94,"t1":172.77},{"text":"student","t0":172.77,"t1":173.29}]},{"t0":173.23,"t1":175.08,"words":[{"text":"practice","t0":173.29,"t1":173.89},{"text":"inside","t0":173.89,"t1":174.34},{"text":"Live","t0":174.34,"t1":174.64},{"text":"PDF.","t0":174.64,"t1":174.94}]}];
+
+      async function loadCustomPenFonts() {
+        try {
+          if (typeof FontFace !== 'undefined' && document.fonts) {
+            const fReg = new FontFace('ExplainBoardsPen', 'url(/fonts/ExplainBoardsPen.otf)', { weight: '400', style: 'normal' });
+            const fBold = new FontFace('ExplainBoardsPenBold', 'url(/fonts/ExplainBoardsPenBold.otf)', { weight: '700', style: 'normal' });
+            const [loadedReg, loadedBold] = await Promise.all([fReg.load(), fBold.load()]);
+            document.fonts.add(loadedReg);
+            document.fonts.add(loadedBold);
+            await document.fonts.ready;
+          }
+        } catch (_) {}
+      }
+
+      const S = VO_CLIPS;
+      const st = (idx, frac) => S[idx].sceneStart + (S[idx].sceneEnd - S[idx].sceneStart) * frac;
+      const INTERACTION_EVENTS = [
+        { t: st(0, 0.50), x: 640, y: 120, kind: 'click', badge: null, badgePos: 'below' },
+        { t: st(2, 0.24), x: 162, y: 316, kind: 'click', badge: null, badgePos: 'below' },
+        { t: st(5, 0.22), x: 1120, y: 47, kind: 'click', badge: null, badgePos: 'below' },
+        { t: st(5, 0.58), x: 1120, y: 47, kind: 'click', badge: null, badgePos: 'below' },
+        { t: st(9, 0.34), x: 252, y: 47, kind: 'click', badge: null, badgePos: 'below' },
+      ];
+
+      // === Authentic ExplainBoards Screenshots (loaded progressively in background) ===
+      const FRAME_NAMES = [
+        'shm_0', 'pulley_mini', 'circ_0', 'circ_1', 'circ_2',
+        'force_0', 'force_1', 'heat_empty', 'heat_eq0', 'heat_eq1', 'heat_eq2',
+        'heat_boil0', 'heat_boil1', 'shm_e', 'shm_u', 'energy_0', 'energy_1',
+        'incline', 'pulley_dbl', 'coll_0', 'coll_1', 'coll_2', 'linear', 'proj'
+      ];
+      const FRAMES = {};
+      for (const nm of FRAME_NAMES) {
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = '../prosomoioseis-fysikis/frames/' + nm + '.jpg?v=2';
+        FRAMES[nm] = img;
+      }
+
+      function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function easeInOutCubic(x) { const t = clamp01(x); return t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3)/2; }
+      function lerp(a, b, t) { return a + (b - a) * clamp01(t); }
+
+      function roundRectPath(c, x, y, w, h, r) {
+        const rr = Math.min(r, w / 2, h / 2);
+        c.beginPath();
+        c.moveTo(x + rr, y);
+        c.arcTo(x + w, y, x + w, y + h, rr);
+        c.arcTo(x + w, y + h, x, y + h, rr);
+        c.arcTo(x, y + h, x, y, rr);
+        c.arcTo(x, y, x + w, y, rr);
+        c.closePath();
+      }
+
+      // Draw an authentic screenshot centered on the 1280x926 stage with optional camera zoom (scale, focusX, focusY in 0..1)
+      function drawFrame(name, alpha, scale, fx, fy) {
+        const img = FRAMES[name];
+        if (!img || !img.complete || !img.naturalWidth || alpha <= 0.005) return null;
+        const iw = img.naturalWidth, ih = img.naturalHeight;
+        const fit = Math.min((W - 24) / iw, (STAGE_H - 24) / ih);
+        const dw = iw * fit, dh = ih * fit;
+        const dx = (W - dw) / 2, dy = (STAGE_H - dh) / 2;
+        const sc = scale || 1;
+        const cx = dx + dw * (fx !== undefined ? fx : 0.5);
+        const cy = dy + dh * (fy !== undefined ? fy : 0.5);
+        let tx = 0, ty = 0;
+        ctx.save();
+        ctx.globalAlpha = clamp01(alpha);
+        if (sc !== 1) {
+          // Clamp transform so stage never shows awkward empty margins
+          tx = W / 2 - cx * sc;
+          ty = STAGE_H / 2 - cy * sc;
+          const minTx = W - (dx + dw) * sc;
+          const maxTx = -dx * sc;
+          const minTy = STAGE_H - (dy + dh) * sc;
+          const maxTy = -dy * sc;
+          if (dw * sc >= W) tx = Math.max(minTx, Math.min(maxTx, tx));
+          else tx = (W - dw * sc) / 2 - dx * sc;
+          if (dh * sc >= STAGE_H) ty = Math.max(minTy, Math.min(maxTy, ty));
+          else ty = (STAGE_H - dh * sc) / 2 - dy * sc;
+          ctx.translate(tx, ty);
+          ctx.scale(sc, sc);
+        }
+        // Subtle paper card elevation shadow
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.10)';
+        ctx.shadowBlur = 18;
+        ctx.shadowOffsetY = 6;
+        roundRectPath(ctx, dx, dy, dw, dh, 12);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.save();
+        roundRectPath(ctx, dx, dy, dw, dh, 12);
+        ctx.clip();
+        ctx.drawImage(img, dx, dy, dw, dh);
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(203, 213, 225, 0.75)';
+        ctx.lineWidth = 1.2 / sc;
+        roundRectPath(ctx, dx, dy, dw, dh, 12);
+        ctx.stroke();
+        ctx.restore();
+        const resRect = { dx, dy, dw, dh, sc, tx, ty };
+        overlayEnglishFrameUI(name, resRect, alpha);
+        return resRect;
+      }
+      // === English Title Banner & Sim Panel Tab Overlays (pixel-locked via withFrameSpace) ===
+      const EN_FRAME_BANNERS = {
+        shm_0:       { x: 0.396, y: 0.200, w: 0.354, h: 0.104, text: 'Simple Harmonic Motion', bg0: '#f8fafc', bg1: '#e2e8f0', border: '#64748b', color: '#1e293b', fs: 28 },
+        shm_u:       { x: 0.394, y: 0.118, w: 0.354, h: 0.080, text: 'Simple Harmonic Motion', bg0: '#f8fafc', bg1: '#e2e8f0', border: '#64748b', color: '#1e293b', fs: 28 },
+        shm_e:       { x: 0.390, y: 0.115, w: 0.356, h: 0.078, text: 'Simple Harmonic Motion', bg0: '#f8fafc', bg1: '#e2e8f0', border: '#64748b', color: '#1e293b', fs: 28 },
+        force_1:     { x: 0.365, y: 0.134, w: 0.456, h: 0.088, text: 'Force Component Analysis', bg0: '#fff1f2', bg1: '#fecdd3', border: '#9f1239', color: '#881337', fs: 28 },
+        heat_eq2:    { x: 0.408, y: 0.102, w: 0.348, h: 0.104, text: 'Thermal Equilibrium', bg0: '#fff1f2', bg1: '#fecdd3', border: '#9f1239', color: '#881337', fs: 28 },
+        heat_boil1:  { x: 0.468, y: 0.163, w: 0.240, h: 0.094, text: 'Heating & Boiling', bg0: '#fff1f2', bg1: '#fecdd3', border: '#9f1239', color: '#881337', fs: 26 },
+        energy_0:    { x: 0.364, y: 0.150, w: 0.440, h: 0.075, text: 'Conservation of Mechanical Energy', bg0: '#f5f3ff', bg1: '#e9d5ff', border: '#6b21a8', color: '#581c87', fs: 24 },
+        energy_1:    { x: 0.364, y: 0.150, w: 0.440, h: 0.075, text: 'Conservation of Mechanical Energy', bg0: '#f5f3ff', bg1: '#e9d5ff', border: '#6b21a8', color: '#581c87', fs: 24 },
+        incline:     { x: 0.331, y: 0.184, w: 0.498, h: 0.108, text: 'Inclined Plane & Spring', bg0: '#f8fafc', bg1: '#e2e8f0', border: '#475569', color: '#1e293b', fs: 28 },
+        pulley_mini: { x: 0.330, y: 0.154, w: 0.320, h: 0.076, text: 'Springs & Pulley', bg0: '#eff6ff', bg1: '#dbeafe', border: '#2563eb', color: '#1e40af', fs: 26 },
+        linear:      { x: 0.427, y: 0.145, w: 0.338, h: 0.082, text: 'Rectilinear Motion', bg0: '#f0fdf4', bg1: '#dcfce7', border: '#166534', color: '#14532d', fs: 26 },
+      };
+
+      const EN_SIM_TABS = {
+        circ_0: 0, circ_1: 0, circ_2: 0,
+        shm_0: 1, shm_u: 1, shm_e: 1,
+        force_1: 2,
+        heat_empty: 3, heat_eq2: 3, heat_boil1: 3,
+        energy_0: 5, energy_1: 5, incline: 5, pulley_dbl: 5, coll_2: 5, linear: 5,
+      };
+
+      const EN_SIM_TAB_RECTS = {
+        shm_0:      { x: 0.015, y: 0.162, w: 0.138, h: 0.064 },
+        shm_u:      { x: 0.015, y: 0.082, w: 0.138, h: 0.056 },
+        shm_e:      { x: 0.015, y: 0.082, w: 0.138, h: 0.056 },
+        circ_2:     { x: 0.012, y: 0.110, w: 0.145, h: 0.072 },
+        force_1:    { x: 0.012, y: 0.098, w: 0.145, h: 0.060 },
+        heat_empty: { x: 0.014, y: 0.125, w: 0.136, h: 0.056 },
+        heat_eq2:   { x: 0.014, y: 0.125, w: 0.136, h: 0.056 },
+        heat_boil1: { x: 0.014, y: 0.104, w: 0.136, h: 0.056 },
+        energy_0:   { x: 0.015, y: 0.120, w: 0.138, h: 0.052 },
+        energy_1:   { x: 0.015, y: 0.120, w: 0.138, h: 0.052 },
+        incline:    { x: 0.015, y: 0.120, w: 0.138, h: 0.060 },
+        pulley_dbl: { x: 0.015, y: 0.118, w: 0.138, h: 0.052 },
+        coll_2:     { x: 0.015, y: 0.078, w: 0.138, h: 0.052 },
+        linear:     { x: 0.015, y: 0.098, w: 0.138, h: 0.054 },
+      };
+
+      function overlayEnglishFrameUI(name, rect, alpha) {
+        if (!rect || alpha <= 0.01) return;
+        const b = EN_FRAME_BANNERS[name];
+        const tabRect = EN_SIM_TAB_RECTS[name];
+        const activeTab = EN_SIM_TABS[name];
+        if (!b && !tabRect) return;
+        withFrameSpace(rect, alpha, (nx, ny, nw, nh) => {
+          if (b) {
+            const x = nx(b.x), y = ny(b.y), w = nw(b.w), h = nh(b.h);
+            ctx.save();
+            ctx.shadowColor = 'rgba(15, 23, 42, 0.16)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
+            const g = ctx.createLinearGradient(x, y, x, y + h);
+            g.addColorStop(0, b.bg0); g.addColorStop(1, b.bg1);
+            roundRectPath(ctx, x, y, w, h, 9);
+            ctx.fillStyle = g; ctx.fill();
+            ctx.shadowColor = 'transparent';
+            ctx.strokeStyle = b.border; ctx.lineWidth = 2.0; ctx.stroke();
+            ctx.fillStyle = b.color;
+            ctx.font = '700 ' + b.fs + 'px "ExplainBoardsPenBold", "ExplainBoardsPen", system-ui, sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(b.text, x + w / 2, y + h / 2 + 1);
+            ctx.restore();
+          }
+          if (tabRect !== undefined && activeTab !== undefined) {
+            const labels = ['Circuits', 'Springs', 'Forces', 'Heat', 'Atom', 'Mechanics'];
+            const tx = nx(tabRect.x), ty = ny(tabRect.y), tw = nw(tabRect.w), th = nh(tabRect.h);
+            ctx.save();
+            roundRectPath(ctx, tx, ty, tw, th, 8);
+            ctx.fillStyle = '#f8f6f1'; ctx.fill();
+            const cw = (tw - 8) / 3, ch = (th - 6) / 2;
+            for (let i = 0; i < 6; i++) {
+              const col = i % 3, row = Math.floor(i / 3);
+              const bx = tx + 2 + col * (cw + 2);
+              const by = ty + 2 + row * (ch + 2);
+              const isAct = i === activeTab;
+              roundRectPath(ctx, bx, by, cw, ch, 5);
+              ctx.fillStyle = isAct ? '#1b2a4a' : '#f1ede4'; ctx.fill();
+              ctx.fillStyle = isAct ? '#ffffff' : '#334155';
+              ctx.font = '700 9.5px -apple-system, system-ui, sans-serif';
+              ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+              ctx.fillText(labels[i], bx + cw / 2, by + ch / 2 + 0.5);
+            }
+            ctx.restore();
+          }
+          // English chart header on Heat graphs
+          if (name === 'heat_eq2') {
+            ctx.fillStyle = '#fdfdfb';
+            ctx.fillRect(nx(0.505), ny(0.348), nw(0.320), nh(0.028));
+            ctx.fillStyle = '#1b2a4a'; ctx.font = '700 13.5px -apple-system, system-ui, sans-serif';
+            ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+            ctx.fillText('Temperature – Time Graph (θ – t)', nx(0.512), ny(0.362));
+          } else if (name === 'heat_boil1') {
+            ctx.fillStyle = '#fdfdfb';
+            ctx.fillRect(nx(0.420), ny(0.380), nw(0.320), nh(0.028));
+            ctx.fillStyle = '#1b2a4a'; ctx.font = '700 13px -apple-system, system-ui, sans-serif';
+            ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+            ctx.fillText('Temperature – Time Graph (θ – t)', nx(0.424), ny(0.394));
+          }
+        });
+      }
+
+
+      // === Live Physics & Progressive Graph Overlay Helpers (pixel-locked to screenshot) ===
+      function withFrameSpace(rect, alpha, fn) {
+        if (!rect || alpha <= 0.005) return;
+        ctx.save();
+        ctx.globalAlpha = clamp01(alpha);
+        if (rect.sc !== 1) {
+          ctx.translate(rect.tx, rect.ty);
+          ctx.scale(rect.sc, rect.sc);
+        }
+        roundRectPath(ctx, rect.dx, rect.dy, rect.dw, rect.dh, 12);
+        ctx.clip();
+        const nx = (p) => rect.dx + rect.dw * p;
+        const ny = (p) => rect.dy + rect.dh * p;
+        const nw = (p) => rect.dw * p;
+        const nh = (p) => rect.dh * p;
+        fn(nx, ny, nw, nh);
+        ctx.restore();
+      }
+
+      function paintPaperPatch(x, y, w, h, step, bg, lineColor) {
+        const gs = step || 18.5;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x, y, w, h);
+        ctx.clip();
+        ctx.fillStyle = bg || '#fdfbf5';
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeStyle = lineColor || 'rgba(214, 211, 198, 0.42)';
+        ctx.lineWidth = 0.85;
+        const x0 = Math.floor(x / gs) * gs;
+        const y0 = Math.floor(y / gs) * gs;
+        ctx.beginPath();
+        for (let gx = x0; gx <= x + w + gs; gx += gs) {
+          ctx.moveTo(gx, y); ctx.lineTo(gx, y + h);
+        }
+        for (let gy = y0; gy <= y + h + gs; gy += gs) {
+          ctx.moveTo(x, gy); ctx.lineTo(x + w, gy);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawCoilSpring(x0, y0, x1, y1, coils, radius, color, lw) {
+        const dx = x1 - x0, dy = y1 - y0;
+        const len = Math.hypot(dx, dy);
+        if (len < 6) return;
+        const ux = dx / len, uy = dy / len;
+        const px = -uy, py = ux;
+        const lead = Math.min(10, len * 0.10);
+        const bodyLen = Math.max(4, len - lead * 2);
+        ctx.save();
+        ctx.strokeStyle = color || '#1e293b';
+        ctx.lineWidth = lw || 1.9;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x0 + ux * lead, y0 + uy * lead);
+        const steps = coils * 10;
+        for (let i = 0; i <= steps; i++) {
+          const f = i / steps;
+          const ang = f * coils * Math.PI * 2;
+          const along = lead + f * bodyLen + Math.sin(ang) * (bodyLen / (coils * 5.2));
+          const perp = Math.cos(ang) * radius;
+          ctx.lineTo(x0 + ux * along + px * perp, y0 + uy * along + py * perp);
+        }
+        ctx.lineTo(x1 - ux * lead, y1 - uy * lead);
+        ctx.lineTo(x1, y1);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawGlowingDot(x, y, r, color) {
+        ctx.save();
+        ctx.fillStyle = color;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawPolylineFlowDots(pts, t, speedPx, spacing, color, r) {
+        const segs = [];
+        let total = 0;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const d = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+          segs.push({ x0: pts[i][0], y0: pts[i][1], x1: pts[i + 1][0], y1: pts[i + 1][1], d, s0: total });
+          total += d;
+        }
+        if (total < 1) return;
+        const phase = ((t * speedPx) % spacing + spacing) % spacing;
+        ctx.save();
+        for (let dist = phase; dist < total; dist += spacing) {
+          for (let i = 0; i < segs.length; i++) {
+            const sg = segs[i];
+            if (dist >= sg.s0 && dist <= sg.s0 + sg.d) {
+              const f = sg.d > 0 ? (dist - sg.s0) / sg.d : 0;
+              const px = sg.x0 + (sg.x1 - sg.x0) * f;
+              const py = sg.y0 + (sg.y1 - sg.y0) * f;
+              ctx.fillStyle = color;
+              ctx.shadowColor = color;
+              ctx.shadowBlur = 6;
+              ctx.beginPath();
+              ctx.arc(px, py, r || 4.2, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.shadowColor = 'transparent';
+              ctx.fillStyle = 'rgba(255,255,255,0.75)';
+              ctx.beginPath();
+              ctx.arc(px - 1, py - 1, (r || 4.2) * 0.36, 0, Math.PI * 2);
+              ctx.fill();
+              break;
+            }
+          }
+        }
+        ctx.restore();
+      }
+
+      // Live SHM animation overlay for shm_u.jpg (oscillating spring+mass + progressive x(t) & u(t) reveal)
+      function overlayLiveShmU(rect, alpha, p) {
+        withFrameSpace(rect, alpha, (nx, ny, nw, nh) => {
+          const pp = clamp01(p);
+          const phi = pp * Math.PI * 6; // 3 full periods matching shm_u.jpg
+          const yCenter = ny(0.550);
+          const amp = nh(0.083);
+          const massY = yCenter - amp * Math.cos(phi);
+          const massX = nx(0.313);
+          const ceilY = ny(0.309);
+          const mW = nw(0.029), mH = nh(0.030);
+
+          // 1. Erase static spring, static mass & static horizontal dashed guide line
+          paintPaperPatch(nx(0.292), ny(0.310), nw(0.044), nh(0.345), 18.5);
+          paintPaperPatch(nx(0.336), ny(0.456), nw(0.136), nh(0.025), 18.5);
+          // Re-draw ceiling line segment & equilibrium/amplitude dashed lines in that column
+          ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(nx(0.285), ceilY); ctx.lineTo(nx(0.345), ceilY); ctx.stroke();
+          // Re-draw +A / 0 / -A guide dashes to the right of the mass
+          ctx.save();
+          ctx.setLineDash([6, 4]);
+          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = '#2563eb';
+          ctx.beginPath();
+          ctx.moveTo(nx(0.334), ny(0.467)); ctx.lineTo(nx(0.396), ny(0.467));
+          ctx.moveTo(nx(0.334), ny(0.633)); ctx.lineTo(nx(0.396), ny(0.633));
+          ctx.stroke();
+          ctx.strokeStyle = '#1e293b';
+          ctx.beginPath();
+          ctx.moveTo(nx(0.334), yCenter); ctx.lineTo(nx(0.396), yCenter);
+          ctx.stroke();
+          ctx.restore();
+
+          // 2. Draw live oscillating coiled spring & shaded mass box
+          drawCoilSpring(massX, ceilY + 2, massX, massY - mH / 2, 10, nw(0.012), '#1e293b', 1.8);
+          const mg = ctx.createLinearGradient(massX - mW / 2, massY - mH / 2, massX + mW / 2, massY + mH / 2);
+          mg.addColorStop(0, '#f1f5f9'); mg.addColorStop(1, '#cbd5e1');
+          ctx.fillStyle = mg;
+          ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.8;
+          ctx.fillRect(massX - mW / 2, massY - mH / 2, mW, mH);
+          ctx.strokeRect(massX - mW / 2, massY - mH / 2, mW, mH);
+
+          // 3. Mask undrawn right part of x(t) and u(t) graphs
+          const gx0 = nx(0.479), gx1 = nx(0.812);
+          const xCur = lerp(gx0, nx(0.803), pp);
+          if (xCur < gx1 - 1) {
+            // x(t) mask
+            paintPaperPatch(xCur, ny(0.456), gx1 - xCur, nh(0.188), 18.5);
+            // u(t) mask
+            paintPaperPatch(xCur, ny(0.706), gx1 - xCur, nh(0.186), 18.5);
+            // Restore horizontal t-axes & blue dashed amplitude bounds across masked region
+            ctx.save();
+            ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.9;
+            ctx.beginPath();
+            ctx.moveTo(xCur, yCenter); ctx.lineTo(gx1, yCenter);
+            ctx.moveTo(xCur, ny(0.797)); ctx.lineTo(gx1, ny(0.797));
+            ctx.stroke();
+            ctx.setLineDash([6, 4]); ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(xCur, ny(0.467)); ctx.lineTo(nx(0.804), ny(0.467));
+            ctx.moveTo(xCur, ny(0.633)); ctx.lineTo(nx(0.804), ny(0.633));
+            ctx.moveTo(xCur, ny(0.714)); ctx.lineTo(nx(0.804), ny(0.714));
+            ctx.moveTo(xCur, ny(0.880)); ctx.lineTo(nx(0.804), ny(0.880));
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // 4. Live horizontal dashed tracker from mass to x(t) head + glowing dots on x(t) & u(t)
+          ctx.save();
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = 'rgba(120, 53, 15, 0.55)';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(massX + mW / 2 + 2, massY);
+          ctx.lineTo(xCur, massY);
+          ctx.stroke();
+          ctx.restore();
+
+          const uY = ny(0.797) + nh(0.083) * Math.sin(phi);
+          drawGlowingDot(xCur, massY, 5.2, '#92400e');
+          drawGlowingDot(xCur, uY, 5.2, '#7c3aed');
+        });
+      }
+
+      // Live SHM + Energy overlay for shm_e.jpg
+      function overlayLiveShmE(rect, alpha, p) {
+        withFrameSpace(rect, alpha, (nx, ny, nw, nh) => {
+          const pp = clamp01(p);
+          const phi = pp * Math.PI * 4.55;
+          const yCenter = ny(0.529);
+          const amp = nh(0.080);
+          const massY = yCenter + amp * Math.cos(phi);
+          const massX = nx(0.311);
+          const ceilY = ny(0.298);
+          const mW = nw(0.028), mH = nh(0.028);
+
+          paintPaperPatch(nx(0.290), ny(0.299), nw(0.044), nh(0.330), 18.5);
+          paintPaperPatch(nx(0.334), ny(0.552), nw(0.136), nh(0.018), 18.5);
+          ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(nx(0.285), ceilY); ctx.lineTo(nx(0.345), ceilY); ctx.stroke();
+
+          drawCoilSpring(massX, ceilY + 2, massX, massY - mH / 2, 10, nw(0.012), '#1e293b', 1.8);
+          const mg = ctx.createLinearGradient(massX - mW / 2, massY - mH / 2, massX + mW / 2, massY + mH / 2);
+          mg.addColorStop(0, '#f1f5f9'); mg.addColorStop(1, '#cbd5e1');
+          ctx.fillStyle = mg; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.8;
+          ctx.fillRect(massX - mW / 2, massY - mH / 2, mW, mH);
+          ctx.strokeRect(massX - mW / 2, massY - mH / 2, mW, mH);
+
+          const gx0 = nx(0.477), gx1 = nx(0.780);
+          const xCur = lerp(gx0, nx(0.772), pp);
+          if (xCur < gx1 - 1) {
+            paintPaperPatch(xCur, ny(0.440), gx1 - xCur, nh(0.180), 18.5);
+            paintPaperPatch(xCur, ny(0.716), gx1 - xCur, nh(0.172), 18.5);
+            ctx.save();
+            ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.9;
+            ctx.beginPath();
+            ctx.moveTo(xCur, yCenter); ctx.lineTo(gx1, yCenter);
+            ctx.moveTo(xCur, ny(0.880)); ctx.lineTo(gx1, ny(0.880));
+            ctx.stroke();
+            ctx.setLineDash([6, 4]); ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(xCur, ny(0.449)); ctx.lineTo(nx(0.773), ny(0.449));
+            ctx.moveTo(xCur, ny(0.609)); ctx.lineTo(nx(0.773), ny(0.609));
+            ctx.moveTo(xCur, ny(0.722)); ctx.lineTo(nx(0.773), ny(0.722));
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          ctx.save();
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = 'rgba(120, 53, 15, 0.55)'; ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.moveTo(massX + mW / 2 + 2, massY); ctx.lineTo(xCur, massY); ctx.stroke();
+          ctx.restore();
+
+          const cosV = Math.cos(phi);
+          const uFrac = cosV * cosV;
+          const kFrac = 1 - uFrac;
+          const eBot = ny(0.880), eH = nh(0.158);
+          drawGlowingDot(xCur, massY, 5.0, '#92400e');
+          drawGlowingDot(xCur, eBot - kFrac * eH, 4.8, '#2563eb');
+          drawGlowingDot(xCur, eBot - uFrac * eH, 4.8, '#059669');
+        });
+      }
+
+      // Live Coupled Springs & Pulley overlay for pulley_mini.jpg
+      function overlayLivePulleyMini(rect, alpha, t) {
+        withFrameSpace(rect, alpha, (nx, ny, nw, nh) => {
+          const disp = Math.sin(t * 2.6) * 0.032; // smooth harmonic oscillation
+          const greenX = nx(0.303 + disp);
+          const greenY = ny(0.289);
+          const gW = nw(0.026), gH = nh(0.064);
+          const blueX = nx(0.478);
+          const blueY = ny(0.676 + disp * 1.45);
+          const bW = nw(0.038), bH = nh(0.038);
+          const pulX = nx(0.460), pulY = ny(0.293), pulR = nw(0.019);
+
+          // Erase static horizontal spring + green block + string
+          paintPaperPatch(nx(0.165), ny(0.252), nw(0.275), nh(0.067), 18.5);
+          // Erase static vertical string + blue block + vertical spring
+          paintPaperPatch(nx(0.446), ny(0.316), nw(0.056), nh(0.600), 18.5);
+          // Re-draw horizontal shelf & vertical wall lines
+          ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(nx(0.163), ny(0.321)); ctx.lineTo(nx(0.442), ny(0.321));
+          ctx.moveTo(nx(0.442), ny(0.321)); ctx.lineTo(nx(0.442), ny(0.917));
+          ctx.stroke();
+
+          // Horizontal spring + green block
+          drawCoilSpring(nx(0.164), greenY, greenX - gW / 2, greenY, 10, nh(0.019), '#1e293b', 1.8);
+          ctx.fillStyle = 'rgba(134, 239, 172, 0.72)'; ctx.strokeStyle = '#15803d'; ctx.lineWidth = 2;
+          ctx.fillRect(greenX - gW / 2, greenY - gH / 2, gW, gH);
+          ctx.strokeRect(greenX - gW / 2, greenY - gH / 2, gW, gH);
+
+          // Connecting string over pulley
+          ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.7;
+          ctx.beginPath();
+          ctx.moveTo(greenX + gW / 2, ny(0.268));
+          ctx.lineTo(pulX, ny(0.268));
+          ctx.moveTo(blueX, pulY);
+          ctx.lineTo(blueX, blueY - bH / 2);
+          ctx.stroke();
+
+          // Rotating spoke inside pulley
+          ctx.save();
+          ctx.translate(pulX, pulY);
+          ctx.fillStyle = '#fdfbf5';
+          ctx.beginPath(); ctx.arc(0, 0, pulR * 0.85, 0, Math.PI * 2); ctx.fill();
+          ctx.rotate(disp * 26);
+          ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.moveTo(-pulR * 0.7, 0); ctx.lineTo(pulR * 0.7, 0); ctx.stroke();
+          ctx.fillStyle = '#1e293b';
+          ctx.beginPath(); ctx.arc(0, 0, 2.8, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+
+          // Vertical blue block + bottom vertical spring (compresses when blue moves down!)
+          const sprTopY = Math.max(ny(0.750), blueY + bH / 2 + 2);
+          drawCoilSpring(nx(0.469), sprTopY, nx(0.469), ny(0.914), 10, nw(0.014), '#1e293b', 1.8);
+          const bg = ctx.createLinearGradient(blueX - bW / 2, blueY - bH / 2, blueX - bW / 2, blueY + bH / 2);
+          bg.addColorStop(0, '#93c5fd'); bg.addColorStop(1, '#dbeafe');
+          ctx.fillStyle = bg; ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 2;
+          ctx.fillRect(blueX - bW / 2, blueY - bH / 2, bW, bH);
+          ctx.strokeRect(blueX - bW / 2, blueY - bH / 2, bW, bH);
+        });
+      }
+
+      // Crisp Warm Liquid Glass callout badge (top-right or contextual)
+      function drawGlassBadge(x, y, title, sub, accentColor, alpha) {
+        if (alpha <= 0.01) return;
+        ctx.save();
+        ctx.globalAlpha = clamp01(alpha);
+        ctx.font = '700 16px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif';
+        const tw1 = ctx.measureText(title).width;
+        ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif';
+        const tw2 = sub ? ctx.measureText(sub).width : 0;
+        const bw = Math.max(tw1, tw2) + 34;
+        const bh = sub ? 56 : 36;
+        const bx = Math.max(16, Math.min(W - bw - 16, x));
+        const by = Math.max(16, Math.min(STAGE_H - bh - 16, y));
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.16)';
+        ctx.shadowBlur = 20;
+        ctx.shadowOffsetY = 6;
+        roundRectPath(ctx, bx, by, bw, bh, 11);
+        ctx.fillStyle = 'rgba(253, 251, 247, 0.94)';
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = accentColor || '#1b2a4a';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        // Left accent bar
+        roundRectPath(ctx, bx + 6, by + 8, 4, bh - 16, 2);
+        ctx.fillStyle = accentColor || '#2563eb';
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '700 15.5px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif';
+        ctx.textBaseline = 'top';
+        ctx.fillText(title, bx + 18, by + (sub ? 9 : 10));
+        if (sub) {
+          ctx.fillStyle = '#334155';
+          ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif';
+          ctx.fillText(sub, bx + 18, by + 31);
+        }
+        ctx.restore();
+      }
+
+      // Animated click ripple beacon
+      function drawClickRipple(x, y, progress, color) {
+        const p = clamp01(progress);
+        if (p <= 0 || p >= 1) return;
+        ctx.save();
+        const r1 = 8 + p * 34;
+        const r2 = 4 + p * 20;
+        ctx.strokeStyle = color || '#2563eb';
+        ctx.lineWidth = 2.6 * (1 - p);
+        ctx.globalAlpha = (1 - p) * 0.9;
+        ctx.beginPath();
+        ctx.arc(x, y, r1, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = color || '#2563eb';
+        ctx.globalAlpha = (1 - p) * 0.25;
+        ctx.beginPath();
+        ctx.arc(x, y, r2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Sleek Apple-style pointer cursor
+      function drawCursor(x, y, alpha) {
+        if (alpha <= 0.01) return;
+        ctx.save();
+        ctx.globalAlpha = clamp01(alpha);
+        ctx.translate(x, y);
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.28)';
+        ctx.shadowBlur = 6;
+        ctx.shadowOffsetY = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, 21);
+        ctx.lineTo(5.5, 16.5);
+        ctx.lineTo(9.5, 24.5);
+        ctx.lineTo(12.5, 23);
+        ctx.lineTo(8.5, 15);
+        ctx.lineTo(15, 14.5);
+        ctx.closePath();
+        ctx.fillStyle = '#0f172a';
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Step-by-step interactive pill indicator (matches real Gravity/Sim step bar!)
+      function drawStepIndicator(x, y, stepLabel, activePulse, alpha) {
+        if (alpha <= 0.01) return;
+        ctx.save();
+        ctx.globalAlpha = clamp01(alpha);
+        const bw = 248, bh = 46;
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.18)';
+        ctx.shadowBlur = 18;
+        ctx.shadowOffsetY = 5;
+        roundRectPath(ctx, x, y, bw, bh, 10);
+        ctx.fillStyle = 'rgba(253, 251, 247, 0.96)';
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = '#d9d1c2';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // Left button ◀
+        roundRectPath(ctx, x + 8, y + 8, 30, 30, 7);
+        ctx.fillStyle = '#f1ede4';
+        ctx.fill();
+        ctx.fillStyle = '#64748b';
+        ctx.font = '700 13px system-ui';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('◀', x + 23, y + 23);
+
+        // Center text
+        ctx.fillStyle = '#1b2a4a';
+        ctx.font = '700 13.5px -apple-system, BlinkMacSystemFont, system-ui, sans-serif';
+        ctx.fillText(stepLabel, x + bw / 2, y + 23);
+
+        // Right button ▶ (highlighted when stepping!)
+        roundRectPath(ctx, x + bw - 38, y + 8, 30, 30, 7);
+        ctx.fillStyle = activePulse > 0.2 ? '#1b2a4a' : '#ffffff';
+        ctx.fill();
+        ctx.strokeStyle = '#1b2a4a';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = activePulse > 0.2 ? '#ffffff' : '#1b2a4a';
+        ctx.fillText('▶', x + bw - 23, y + 23);
+
+        ctx.textAlign = 'left';
+        ctx.restore();
+      }
+
+      // Animated Warm Studio freehand canvas for Scene 7 (Mechanics freehand drawing + lasso)
+      function drawMechanicsFreehandScene(u) {
+        // Paper grid background
+        ctx.fillStyle = '#fdfbf7';
+        ctx.fillRect(0, 0, W, STAGE_H);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.20)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx < W; gx += 28) {
+          ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, STAGE_H); ctx.stroke();
+        }
+        for (let gy = 0; gy < STAGE_H; gy += 28) {
+          ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+        }
+
+        // Draw curved U-track stroke progressively (u: 0.05..0.38)
+        const pRamp = easeInOutCubic((u - 0.04) / 0.34);
+        const pts = [];
+        for (let i = 0; i <= 60; i++) {
+          const s = i / 60;
+          const rx = 250 + s * 680;
+          const ry = 290 + Math.sin(s * Math.PI) * 410;
+          pts.push({ x: rx, y: ry });
+        }
+        const nDraw = Math.max(1, Math.floor(pRamp * (pts.length - 1)));
+        ctx.save();
+        ctx.strokeStyle = '#1b2a4a';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i <= nDraw; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.stroke();
+
+        // Draw ball at left top (u: 0.38..0.58)
+        const pBall = easeOutCubic((u - 0.38) / 0.16);
+        if (pBall > 0) {
+          ctx.beginPath();
+          ctx.arc(285, 265, 22 * pBall, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(37, 99, 235, 0.22)';
+          ctx.fill();
+          ctx.strokeStyle = '#1d4ed8';
+          ctx.lineWidth = 3.5;
+          ctx.stroke();
+        }
+
+        // Animated Lasso selection around the whole sketch (u: 0.58..0.84)
+        const pLasso = easeInOutCubic((u - 0.58) / 0.22);
+        if (pLasso > 0) {
+          ctx.save();
+          ctx.strokeStyle = '#2563eb';
+          ctx.lineWidth = 2.6;
+          ctx.setLineDash([8, 6]);
+          const lx = 215, ly = 215, lw = 760, lh = 525;
+          ctx.strokeRect(lx, ly, lw * pLasso, lh * pLasso);
+          ctx.fillStyle = 'rgba(37, 99, 235, 0.05)';
+          ctx.fillRect(lx, ly, lw * pLasso, lh * pLasso);
+          ctx.restore();
+        }
+
+        // Moving Apple Pencil / cursor tip
+        if (u < 0.38) {
+          const pt = pts[nDraw];
+          drawCursor(pt.x, pt.y, 1);
+        } else if (u < 0.56) {
+          drawCursor(285 + Math.cos(pBall * Math.PI * 2) * 22, 265 + Math.sin(pBall * Math.PI * 2) * 22, 1);
+        } else if (u < 0.84) {
+          drawCursor(215 + 760 * pLasso, 215 + 525 * pLasso, 1);
+        }
+        ctx.restore();
+      }
+
+      // Animated live Karaoke subtitles (clean borderless white with black outline & orange active word)
+      function drawKaraokeSubtitles(t) {
+        if (!subsEnabled) return;
+        let activePh = null;
+        for (let i = 0; i < KARAOKE_PHRASES.length; i++) {
+          const ph = KARAOKE_PHRASES[i];
+          if (t >= ph.t0 && t <= ph.t1) { activePh = ph; break; }
+        }
+        if (!activePh || !activePh.words.length) return;
+        ctx.save();
+        const fontSize = 31;
+        ctx.font = `800 ${fontSize}px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif`;
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'left';
+        const spaceW = ctx.measureText(' ').width + 5;
+        const widths = activePh.words.map((w) => ctx.measureText(w.text).width);
+        const totalW = widths.reduce((a, b) => a + b, 0) + spaceW * Math.max(0, widths.length - 1);
+        let curX = (W - totalW) / 2;
+        const baseY = STAGE_H - 58;
+        for (let i = 0; i < activePh.words.length; i++) {
+          const wd = activePh.words[i];
+          const isCur = wordHlEnabled && t >= wd.t0 - 0.03 && t <= wd.t1 + 0.05;
+          ctx.save();
+          if (isCur) {
+            const cx = curX + widths[i] / 2;
+            ctx.translate(cx, baseY);
+            ctx.scale(1.035, 1.035);
+            ctx.translate(-cx, -baseY);
+          }
+          ctx.lineJoin = 'round';
+          ctx.miterLimit = 2;
+          ctx.shadowColor = 'rgba(15, 23, 42, 0.36)';
+          ctx.shadowBlur = 6;
+          ctx.shadowOffsetY = 2;
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 5.0;
+          ctx.strokeText(wd.text, curX, baseY);
+          ctx.shadowColor = 'transparent';
+          if (isCur) {
+            const g = ctx.createLinearGradient(curX, baseY - 18, curX, baseY + 18);
+            g.addColorStop(0, '#fbbf24');
+            g.addColorStop(1, '#ea580c');
+            ctx.fillStyle = g;
+          } else {
+            ctx.fillStyle = '#ffffff';
+          }
+          ctx.fillText(wd.text, curX, baseY);
+          ctx.restore();
+          curX += widths[i] + spaceW;
+        }
+        ctx.restore();
+      }
+
+      // === Main 60fps Scene Renderer ===
+      function renderSceneAt(t) {
+        // Warm Studio desk background
+        ctx.fillStyle = '#f3f1ec';
+        ctx.fillRect(0, 0, W, STAGE_H);
+
+        // Find active scene index
+        let sIdx = 0;
+        for (let i = 0; i < VO_CLIPS.length; i++) {
+          if (t >= VO_CLIPS[i].sceneStart) sIdx = i;
+        }
+        const sc = VO_CLIPS[sIdx];
+        const u = clamp01((t - sc.sceneStart) / Math.max(0.1, sc.sceneEnd - sc.sceneStart));
+
+        if (sIdx === 0) {
+          // Scene 1: Sim Panel (6 labs) -> Mini-Player (with live oscillating springs & pulley!)
+          const fadeToMini = easeInOutCubic((u - 0.48) / 0.14);
+          if (fadeToMini < 0.99) {
+            const z1 = lerp(1.0, 1.28, easeInOutCubic(Math.min(1, u / 0.48)));
+            drawFrame('shm_0', 1 - fadeToMini, z1, 0.14, 0.24);
+            if (u > 0.10 && u < 0.46) {
+              drawGlassBadge(W - 375, 28, '6 Labs in the Sim Panel', 'Circuits · Springs · Forces · Heat · Atom · Mechanics', '#1b2a4a', easeOutCubic((u - 0.10) / 0.10) * (1 - fadeToMini));
+            }
+          }
+          if (fadeToMini > 0.01) {
+            const z2 = lerp(1.02, 1.24, easeInOutCubic((u - 0.54) / 0.40));
+            const rMini = drawFrame('pulley_mini', fadeToMini, z2, 0.44, 0.34);
+            overlayLivePulleyMini(rMini, fadeToMini, t);
+            drawGlassBadge(28, 28, 'Floating Mini-Player', '▶ Start · ↺ Reset · Forces · Settings ▾', '#2563eb', fadeToMini);
+          }
+        } else if (sIdx === 1) {
+          // Scene 2: Circuits — inserting bulbs/battery/ammeter -> LIVE animated current flow & glowing bulbs!
+          if (u < 0.22) {
+            drawFrame('circ_0', 1, lerp(1.0, 1.07, u / 0.22), 0.5, 0.5);
+            drawGlassBadge(28, 28, 'Circuits · Inserting Components', 'Bulbs, batteries, switches & ammeters', '#1b2a4a', easeOutCubic(u / 0.10));
+          } else if (u < 0.44) {
+            const a = easeInOutCubic((u - 0.22) / 0.09);
+            drawFrame('circ_0', 1 - a, 1.07, 0.5, 0.5);
+            drawFrame('circ_1', a, lerp(1.0, 1.05, (u - 0.22) / 0.22), 0.5, 0.55);
+            drawGlassBadge(28, 28, 'Wiring Components', 'Closed series & parallel circuit', '#2563eb', 1);
+          } else {
+            const a = easeInOutCubic((u - 0.44) / 0.09);
+            drawFrame('circ_1', 1 - a, 1.05, 0.5, 0.55);
+            const rect = drawFrame('circ_2', a, lerp(1.0, 1.12, (u - 0.48) / 0.48), 0.60, 0.52);
+            if (rect && a > 0.15) {
+              withFrameSpace(rect, a, (nx, ny, nw, nh) => {
+                // Live conventional current flow dots along main & parallel branches
+                const mainRight = [
+                  [nx(0.638), ny(0.418)], [nx(0.762), ny(0.418)], [nx(0.801), ny(0.440)],
+                  [nx(0.801), ny(0.842)], [nx(0.536), ny(0.842)]
+                ];
+                const mainLeft = [
+                  [nx(0.464), ny(0.842)], [nx(0.402), ny(0.842)], [nx(0.402), ny(0.530)]
+                ];
+                const topBranch = [
+                  [nx(0.402), ny(0.530)], [nx(0.402), ny(0.296)], [nx(0.638), ny(0.296)], [nx(0.638), ny(0.418)]
+                ];
+                const midBranch = [
+                  [nx(0.402), ny(0.530)], [nx(0.490), ny(0.530)], [nx(0.638), ny(0.552)], [nx(0.638), ny(0.418)]
+                ];
+                drawPolylineFlowDots(mainLeft, t, 88, 26, '#0ea5e9', 4.4);
+                drawPolylineFlowDots(mainRight, t, 88, 26, '#0ea5e9', 4.4);
+                drawPolylineFlowDots(topBranch, t, 46, 26, '#22c55e', 4.0);
+                drawPolylineFlowDots(midBranch, t, 46, 26, '#10b981', 4.0);
+
+                // Pulsing golden glow on all 3 bulbs (strongest on main-branch bulb!)
+                const pulse = 0.5 + 0.5 * Math.sin(t * 6.5);
+                const bulbs = [
+                  { x: nx(0.762), y: ny(0.375), r: 66 + pulse * 14, al: 0.28 + 0.16 * pulse },
+                  { x: nx(0.556), y: ny(0.258), r: 38 + pulse * 8,  al: 0.16 + 0.10 * pulse },
+                  { x: nx(0.490), y: ny(0.492), r: 38 + pulse * 8,  al: 0.16 + 0.10 * pulse },
+                ];
+                for (const b of bulbs) {
+                  ctx.save();
+                  ctx.globalAlpha = b.al;
+                  const grd = ctx.createRadialGradient(b.x, b.y, 4, b.x, b.y, b.r);
+                  grd.addColorStop(0, '#fde047');
+                  grd.addColorStop(1, 'rgba(253, 224, 71, 0)');
+                  ctx.fillStyle = grd;
+                  ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+                  ctx.restore();
+                }
+              });
+            }
+            drawGlassBadge(W - 355, 28, 'Live Current Flow & Glow', 'Distinct current color per branch (I₁, I₂, I_tot)', '#ea580c', a);
+          }
+        } else if (sIdx === 2) {
+          // Scene 3: Forces — CRISP 4-step progressive decomposition (zero ghosting!)
+          const rect = drawFrame('force_1', 1, lerp(1.0, 1.10, u), 0.50, 0.56);
+          if (rect) {
+            withFrameSpace(rect, 1, (nx, ny, nw, nh) => {
+              const ox = nx(0.323), oy = ny(0.756);
+              const tipX = nx(0.687), tipY = ny(0.435);
+              // Step progress gates
+              const pAxes = easeOutCubic((u - 0.22) / 0.16);
+              const pDash = easeOutCubic((u - 0.40) / 0.16);
+              const pFx   = easeOutCubic((u - 0.56) / 0.16);
+              const pFy   = easeOutCubic((u - 0.72) / 0.16);
+
+              // Mask out axes, dashed lines, Fx, Fy progressively until each step reveals them!
+              if (pAxes < 0.99) {
+                // Hide y-axis top arrow + label until pAxes
+                const yHideTop = ny(0.335);
+                const yHideBot = lerp(ny(0.745), yHideTop, pAxes);
+                if (yHideBot > yHideTop) paintPaperPatch(nx(0.305), yHideTop, nw(0.036), yHideBot - yHideTop, 18.5);
+                // Hide x-axis right arrow + label until pAxes
+                const xHideLeft = lerp(nx(0.336), nx(0.758), pAxes);
+                if (nx(0.758) > xHideLeft) paintPaperPatch(xHideLeft, ny(0.738), nx(0.758) - xHideLeft, nh(0.038), 18.5);
+              }
+              if (pDash < 0.99) {
+                // Hide horizontal dashed line (from tipX leftwards to ox)
+                const hxEnd = lerp(tipX - 8, ox + 4, pDash);
+                if (hxEnd > ox + 4) paintPaperPatch(ox + 4, tipY - 8, hxEnd - (ox + 4), 16, 18.5);
+                // Hide vertical dashed line (from tipY downwards to oy)
+                const vyEnd = lerp(tipY + 8, oy - 4, pDash);
+                if (oy - 4 > vyEnd) paintPaperPatch(tipX - 8, vyEnd, 16, (oy - 4) - vyEnd, 18.5);
+              }
+              if (pFx < 0.99) {
+                // Hide red Fx vector & "Fx = Fσυν(θ)" label until pFx grows from left to right
+                const fxCut = lerp(ox + 6, tipX + 4, pFx);
+                if (tipX + 4 > fxCut) {
+                  paintPaperPatch(fxCut, oy - 7, (tipX + 4) - fxCut, 14, 18.5);
+                  // Re-draw black x-axis underneath if axes already revealed
+                  if (pAxes > 0.2) {
+                    ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.9;
+                    ctx.beginPath(); ctx.moveTo(fxCut, oy); ctx.lineTo(Math.min(tipX + 4, lerp(ox, nx(0.728), pAxes)), oy); ctx.stroke();
+                  }
+                }
+                if (pFx < 0.85) paintPaperPatch(nx(0.455), ny(0.764), nw(0.110), nh(0.036), 18.5);
+              }
+              if (pFy < 0.99) {
+                // Hide red Fy vector & "Fy = Fημ(θ)" label until pFy grows upward
+                const fyCut = lerp(oy - 6, tipY - 4, pFy);
+                if (fyCut > tipY - 4) {
+                  paintPaperPatch(ox - 7, tipY - 4, 14, fyCut - (tipY - 4), 18.5);
+                  if (pAxes > 0.2) {
+                    ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.9;
+                    ctx.beginPath(); ctx.moveTo(ox, fyCut); ctx.lineTo(ox, Math.max(tipY - 4, lerp(oy, ny(0.370), pAxes)), oy); ctx.stroke();
+                  }
+                }
+                if (pFy < 0.85) paintPaperPatch(nx(0.246), ny(0.576), nw(0.072), nh(0.036), 18.5);
+              }
+
+              // Subtle glowing leading bead on the actively growing step
+              if (pFx > 0.02 && pFx < 0.98) drawGlowingDot(lerp(ox, tipX, pFx), oy, 5.2, '#dc2626');
+              if (pFy > 0.02 && pFy < 0.98) drawGlowingDot(ox, lerp(oy, tipY, pFy), 5.2, '#dc2626');
+            });
+          }
+          // Visible hand/pointer clicking "Επόμ. ▶" on every step (u = 0.22, 0.40, 0.56, 0.72)
+          if (rect && u > 0.10 && u < 0.90) {
+            withFrameSpace(rect, 1, (nx, ny) => {
+              const btnX = nx(0.132), btnY = ny(0.326);
+              const enterP = easeOutCubic((u - 0.10) / 0.10);
+              const exitP = clamp01((u - 0.82) / 0.08);
+              const cx = lerp(nx(0.24), btnX, enterP);
+              const cy = lerp(ny(0.46), btnY, enterP);
+              const stepTimes = [0.22, 0.40, 0.56, 0.72];
+              let pressScale = 1.0;
+              for (const stT of stepTimes) {
+                if (u >= stT && u <= stT + 0.14) {
+                  const rp = (u - stT) / 0.14;
+                  drawClickRipple(btnX, btnY, rp, '#2563eb');
+                  if (rp < 0.35) pressScale = 0.88;
+                }
+              }
+              ctx.save();
+              ctx.globalAlpha = 1 - exitP;
+              ctx.translate(cx, cy);
+              ctx.scale(pressScale, pressScale);
+              // Clean pointing hand cursor
+              ctx.font = '26px -apple-system, "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'top';
+              ctx.shadowColor = 'rgba(15, 23, 42, 0.28)';
+              ctx.shadowBlur = 6;
+              ctx.shadowOffsetY = 2;
+              ctx.fillText('👆', 0, -4);
+              ctx.restore();
+            });
+          }
+          drawGlassBadge(W - 365, 28, 'Forces · Next Step', 'Step-by-step decomposition into Fx = F·cos(θ) & Fy = F·sin(θ)', '#dc2626', easeOutCubic(u / 0.12));
+        } else if (sIdx === 3) {
+          // Scene 4: Heat — Empty vessels -> LIVE Thermal Equilibrium -> LIVE Heating & Boiling 100°C!
+          if (u < 0.18) {
+            drawFrame('heat_empty', 1, lerp(1.0, 1.14, u / 0.18), 0.14, 0.48);
+            drawGlassBadge(W - 375, 28, 'Heat · Lab Equipment', 'Beakers, thermometers & burner from Sim panel', '#ea580c', 1);
+          } else if (u < 0.64) {
+            const fadeIn = easeInOutCubic((u - 0.18) / 0.06);
+            if (fadeIn < 0.99) drawFrame('heat_empty', 1 - fadeIn, 1.14, 0.14, 0.48);
+            const pEq = easeInOutCubic((u - 0.22) / 0.38);
+            const rEq = drawFrame('heat_eq2', fadeIn, lerp(1.0, 1.07, pEq), 0.56, 0.55);
+            withFrameSpace(rEq, fadeIn, (nx, ny, nw, nh) => {
+              // 1. Progressive left-to-right curve reveal on white chart card
+              const gx0 = nx(0.538), gx1 = nx(0.968);
+              const xCur = lerp(gx0, nx(0.933), pEq);
+              const gyTop = ny(0.408), gyBot = ny(0.768);
+              if (xCur < gx1 - 1) {
+                ctx.fillStyle = '#fdfdfb';
+                ctx.fillRect(xCur, gyTop, gx1 - xCur, gyBot - gyTop);
+                // Re-draw subtle chart gridlines & ambient 20°C dashed line
+                ctx.strokeStyle = 'rgba(203, 213, 225, 0.35)'; ctx.lineWidth = 0.8;
+                for (let f = 0.25; f <= 0.75; f += 0.25) {
+                  const ly = lerp(gyTop, gyBot, f);
+                  ctx.beginPath(); ctx.moveTo(xCur, ly); ctx.lineTo(nx(0.935), ly); ctx.stroke();
+                }
+                ctx.save();
+                ctx.setLineDash([5, 4]); ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.2;
+                ctx.beginPath(); ctx.moveTo(xCur, ny(0.697)); ctx.lineTo(nx(0.935), ny(0.697)); ctx.stroke();
+                ctx.restore();
+              }
+              // 2. Live temperatures along Newton's cooling/heating exponentials
+              const tA = 55.9 + 24.1 * Math.exp(-3.45 * pEq);
+              const tB = 55.7 - 35.7 * Math.exp(-3.45 * pEq);
+              const yA = lerp(gyBot, gyTop, tA / 100);
+              const yB = lerp(gyBot, gyTop, tB / 100);
+              drawGlowingDot(xCur, yA, 4.8, '#334155');
+              drawGlowingDot(xCur, yB, 4.8, '#7c3aed');
+              ctx.font = '700 12px -apple-system, system-ui, sans-serif';
+              ctx.fillStyle = '#334155'; ctx.fillText(tA.toFixed(1) + '°', xCur + 7, yA - 3);
+              ctx.fillStyle = '#7c3aed'; ctx.fillText(tB.toFixed(1) + '°', xCur + 7, yB + 11);
+
+              // 3. Live temperature badges above Thermometers A & B
+              const drawTempPill = (cx, cy, val, borderCol) => {
+                const pw = nw(0.056), ph = nh(0.029);
+                roundRectPath(ctx, cx - pw / 2, cy - ph / 2, pw, ph, 5);
+                ctx.fillStyle = '#ffffff'; ctx.fill();
+                ctx.strokeStyle = borderCol; ctx.lineWidth = 1.5; ctx.stroke();
+                ctx.fillStyle = '#0f172a'; ctx.font = '700 12.5px -apple-system, system-ui, sans-serif';
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText(val.toFixed(1) + ' °C', cx, cy + 0.5);
+                ctx.textAlign = 'left';
+              };
+              drawTempPill(nx(0.270), ny(0.382), tA, '#475569');
+              drawTempPill(nx(0.380), ny(0.382), tB, '#7c3aed');
+
+              // 4. Live ticking digital stopwatch (bottom-left)
+              const mins = Math.floor((pEq * 16.238));
+              const secs = ((pEq * 16.238) - mins) * 60;
+              const swStr = String(mins).padStart(2, '0') + ':' + secs.toFixed(1).padStart(4, '0');
+              ctx.fillStyle = '#0f172a';
+              ctx.fillRect(nx(0.025), ny(0.794), nw(0.110), nh(0.036));
+              ctx.fillStyle = '#ffffff'; ctx.font = '700 20px ui-monospace, SFMono-Regular, monospace';
+              ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+              ctx.fillText(swStr, nx(0.080), ny(0.812));
+              ctx.textAlign = 'left';
+            });
+            drawGlassBadge(W - 355, 28, 'Thermal Equilibrium (80 °C ↔ 20 °C)', 'Live θ–t curve convergence at 55.8 °C', '#0f766e', fadeIn);
+          } else {
+            const fadeB = easeInOutCubic((u - 0.64) / 0.06);
+            if (fadeB < 0.99) drawFrame('heat_eq2', 1 - fadeB, 1.07, 0.56, 0.55);
+            const pBoil = easeInOutCubic((u - 0.67) / 0.30);
+            const rBoil = drawFrame('heat_boil1', fadeB, lerp(1.0, 1.09, pBoil), 0.52, 0.56);
+            withFrameSpace(rBoil, fadeB, (nx, ny, nw, nh) => {
+              // 1. Progressive reveal of blue heating curve + 100°C boiling plateau
+              const gx0 = nx(0.449), gxEnd = nx(0.855);
+              const xCur = lerp(gx0, gxEnd, pBoil);
+              const gyTop = ny(0.410), gyBot = ny(0.896);
+              if (xCur < nx(0.895)) {
+                ctx.fillStyle = '#fdfdfb';
+                ctx.fillRect(xCur, gyTop, nx(0.895) - xCur, gyBot - gyTop);
+                ctx.save();
+                ctx.setLineDash([5, 4]); ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.2;
+                ctx.beginPath(); ctx.moveTo(xCur, ny(0.806)); ctx.lineTo(nx(0.910), ny(0.806)); ctx.stroke();
+                ctx.restore();
+              }
+              const plateauP = 0.84;
+              const tempC = pBoil < plateauP ? lerp(20, 100, pBoil / plateauP) : 100.0;
+              const yCur = lerp(ny(0.898), ny(0.432), tempC / 100);
+              drawGlowingDot(xCur, yCur, 5.0, '#0284c7');
+              ctx.fillStyle = '#0284c7'; ctx.font = '700 12.5px -apple-system, system-ui, sans-serif';
+              ctx.fillText(tempC.toFixed(1) + '°C', xCur + 8, yCur - 3);
+
+              // 2. Flickering Bunsen burner flame
+              const flick = Math.sin(t * 22) * 3 + Math.cos(t * 15) * 2;
+              const fx = nx(0.317), fy = ny(0.774);
+              ctx.save();
+              ctx.globalAlpha = 0.72;
+              const fg = ctx.createRadialGradient(fx, fy - 4, 2, fx, fy - 6, 26 + flick);
+              fg.addColorStop(0, '#fef08a'); fg.addColorStop(0.55, '#fb923c'); fg.addColorStop(1, 'rgba(234,88,12,0)');
+              ctx.fillStyle = fg;
+              ctx.beginPath(); ctx.ellipse(fx, fy - 6, 15 + flick * 0.4, 24 + flick, 0, 0, Math.PI * 2); ctx.fill();
+              ctx.restore();
+
+              // 3. Rising boiling bubbles inside beaker
+              const bubbleIntensity = clamp01((tempC - 45) / 55);
+              if (bubbleIntensity > 0.05) {
+                const nBub = Math.floor(6 + bubbleIntensity * 16);
+                ctx.save();
+                for (let bi = 0; bi < nBub; bi++) {
+                  const bx = nx(0.287 + ((bi * 37) % 62) * 0.001);
+                  const speedB = 0.45 + (bi % 4) * 0.18 + bubbleIntensity * 0.4;
+                  const phaseB = ((t * speedB + bi * 0.23) % 1);
+                  const by = lerp(ny(0.732), ny(0.618), phaseB);
+                  const br = (2.0 + (bi % 3) * 1.3) * (0.6 + 0.5 * bubbleIntensity);
+                  ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+                  ctx.beginPath(); ctx.arc(bx + Math.sin(t * 6 + bi) * 2, by, br, 0, Math.PI * 2); ctx.fill();
+                }
+                ctx.restore();
+              }
+
+              // 4. Live thermometer badge + stopwatch
+              const pw = nw(0.058), ph = nh(0.029);
+              roundRectPath(ctx, nx(0.296) - pw / 2, ny(0.369) - ph / 2, pw, ph, 5);
+              ctx.fillStyle = '#ffffff'; ctx.fill();
+              ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 1.5; ctx.stroke();
+              ctx.fillStyle = '#0f172a'; ctx.font = '700 12.5px -apple-system, system-ui, sans-serif';
+              ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+              ctx.fillText(tempC.toFixed(1) + ' °C', nx(0.296), ny(0.369));
+              const swM = Math.floor(pBoil * 4.37);
+              const swS = ((pBoil * 4.37) - swM) * 60;
+              ctx.fillStyle = '#0f172a';
+              ctx.fillRect(nx(0.285), ny(0.200), nw(0.110), nh(0.036));
+              ctx.fillStyle = '#ffffff'; ctx.font = '700 20px ui-monospace, SFMono-Regular, monospace';
+              ctx.fillText(String(swM).padStart(2, '0') + ':' + swS.toFixed(1).padStart(4, '0'), nx(0.340), ny(0.218));
+              ctx.textAlign = 'left';
+            });
+            drawGlassBadge(W - 365, 28, 'Heating & Boiling at 100 °C', 'Flat phase-change plateau on the θ–t graph', '#dc2626', fadeB);
+          }
+        } else if (sIdx === 4) {
+          // Scene 5: Springs & SHM — LIVE oscillating spring + synchronized x(t), u(t) & K/U/E graphs!
+          if (u < 0.34) {
+            const z = lerp(1.0, 1.18, easeInOutCubic(u / 0.34));
+            const r0 = drawFrame('shm_0', 1, z, 0.38, 0.54);
+            // Gently pull the SINGLE spring & mass up to +A and down to -A along the exact shm_0.jpg scale!
+            withFrameSpace(r0, 1, (nx, ny, nw, nh) => {
+              const pull = Math.sin(easeInOutCubic(u / 0.34) * Math.PI * 1.5); // 0 -> +1 (+A) -> 0 -> -1 (-A)
+              const massX = nx(0.314), ceilY = ny(0.446);
+              const y0 = ny(0.761), ampY = nh(0.1075);
+              const massY = y0 - pull * ampY;
+              const mW = nw(0.029), mH = nh(0.039);
+
+              // 1. Cleanly erase ONLY the static spring & mass (leaving +A/0/-A scale and dashed lines intact!)
+              paintPaperPatch(nx(0.295), ny(0.448), nw(0.039), nh(0.365), 18.5);
+              // Erase old black pointer arrow at 0 on the scale
+              paintPaperPatch(nx(0.278), ny(0.750), nw(0.017), nh(0.022), 18.5);
+              // Re-draw ceiling line & equilibrium 0 tick
+              ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+              ctx.beginPath(); ctx.moveTo(nx(0.290), ceilY); ctx.lineTo(nx(0.340), ceilY); ctx.stroke();
+
+              // 2. Draw the single live coiled spring & mass box
+              drawCoilSpring(massX, ceilY + 2, massX, massY - mH / 2, 10, nw(0.013), '#1e293b', 1.9);
+              const mg = ctx.createLinearGradient(massX - mW / 2, massY - mH / 2, massX + mW / 2, massY + mH / 2);
+              mg.addColorStop(0, '#f1f5f9'); mg.addColorStop(1, '#cbd5e1');
+              ctx.fillStyle = mg; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.9;
+              ctx.fillRect(massX - mW / 2, massY - mH / 2, mW, mH);
+              ctx.strokeRect(massX - mW / 2, massY - mH / 2, mW, mH);
+
+              // 3. Draw the live pointer arrow on the +A/0/-A scale moving with the mass!
+              ctx.strokeStyle = '#1b2a4a'; ctx.fillStyle = '#1b2a4a'; ctx.lineWidth = 2;
+              const ax0 = nx(0.278), ax1 = nx(0.295);
+              ctx.beginPath(); ctx.moveTo(ax0, massY); ctx.lineTo(ax1 - 4, massY); ctx.stroke();
+              ctx.beginPath(); ctx.moveTo(ax1, massY); ctx.lineTo(ax1 - 6, massY - 3.5); ctx.lineTo(ax1 - 6, massY + 3.5); ctx.closePath(); ctx.fill();
+            });
+            drawGlassBadge(W - 390, 28, 'Springs · Initial Position (+A / 0 / -A)', 'Drag the pointer to equilibrium or extremes before Start', '#1b2a4a', easeOutCubic(u / 0.10));
+          } else if (u < 0.70) {
+            const a = easeInOutCubic((u - 0.34) / 0.07);
+            if (a < 0.99) drawFrame('shm_0', 1 - a, 1.18, 0.38, 0.54);
+            const pShm = clamp01((u - 0.36) / 0.33);
+            const rU = drawFrame('shm_u', a, lerp(1.0, 1.06, pShm), 0.55, 0.56);
+            overlayLiveShmU(rU, a, pShm);
+            drawGlassBadge(W - 365, 28, 'Live SHM Graphs', 'x(t) & v(t) synchronized over 3 full periods', '#2563eb', a);
+          } else {
+            const a = easeInOutCubic((u - 0.70) / 0.07);
+            if (a < 0.99) {
+              const rPrev = drawFrame('shm_u', 1 - a, 1.06, 0.55, 0.56);
+              overlayLiveShmU(rPrev, 1 - a, 1.0);
+            }
+            const pE = clamp01((u - 0.72) / 0.27);
+            const rE = drawFrame('shm_e', a, lerp(1.0, 1.06, pE), 0.55, 0.58);
+            overlayLiveShmE(rE, a, pE);
+            drawGlassBadge(W - 360, 28, 'Oscillation Energies (K, U, E)', 'Continuous exchange of kinetic & potential energy', '#059669', a);
+          }
+        } else if (sIdx === 5) {
+          // Scene 6: LIVE STEP-BY-STEP IN SHM — runs, FREEZES at +A peak (υ=0), steps to -A trough (υ=0)!
+          let pStep = 0;
+          if (u < 0.22) {
+            pStep = lerp(0.06, 1 / 3, easeInOutCubic(u / 0.22)); // Runs smoothly to exact +A peak (p=1/3)
+          } else if (u < 0.48) {
+            pStep = 1 / 3; // FROZEN at +A!
+          } else if (u < 0.58) {
+            pStep = lerp(1 / 3, 0.50, easeInOutCubic((u - 0.48) / 0.10)); // Steps smoothly to exact -A trough (p=1/2)
+          } else {
+            pStep = 0.50; // FROZEN at -A!
+          }
+          const rU = drawFrame('shm_u', 1, 1.0, 0.5, 0.5);
+          overlayLiveShmU(rU, 1, pStep);
+
+          const atPlusA = u >= 0.22 && u < 0.54;
+          const atMinusA = u >= 0.58;
+          const pulseBtn = (Math.abs(u - 0.22) < 0.04 || Math.abs(u - 0.58) < 0.04) ? 1 : 0;
+          drawStepIndicator(W - 278, 24, 'Step: 0.05 s', pulseBtn, easeOutCubic(u / 0.10));
+
+          if (atPlusA && rU) {
+            const a = easeOutCubic((u - 0.22) / 0.07);
+            withFrameSpace(rU, a, (nx, ny) => {
+              const px = lerp(nx(0.479), nx(0.803), 1 / 3);
+              const pyX = ny(0.467), pyU = ny(0.797);
+              ctx.strokeStyle = '#ea580c'; ctx.lineWidth = 2.4; ctx.setLineDash([6, 5]);
+              ctx.beginPath(); ctx.moveTo(px, pyX - 10); ctx.lineTo(px, pyU + 14); ctx.stroke();
+              ctx.setLineDash([]);
+              drawGlowingDot(px, pyX, 7.5, '#ea580c');
+              drawGlowingDot(px, pyU, 7.5, '#7c3aed');
+            });
+            drawGlassBadge(28, 24, 'Extreme Position +A (Step Freeze)', 'x = +A  ·  v = 0  ·  K = 0  ·  U = E_mech', '#ea580c', a);
+          } else if (atMinusA && rU) {
+            const a = easeOutCubic((u - 0.58) / 0.07);
+            withFrameSpace(rU, a, (nx, ny) => {
+              const px = lerp(nx(0.479), nx(0.803), 0.50);
+              const pyX = ny(0.633), pyU = ny(0.797);
+              ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2.4; ctx.setLineDash([6, 5]);
+              ctx.beginPath(); ctx.moveTo(px, pyX - 10); ctx.lineTo(px, pyU + 14); ctx.stroke();
+              ctx.setLineDash([]);
+              drawGlowingDot(px, pyX, 7.5, '#2563eb');
+              drawGlowingDot(px, pyU, 7.5, '#7c3aed');
+            });
+            drawGlassBadge(28, 24, 'Extreme Position -A (Step Freeze)', 'x = -A  ·  v = 0  ·  K = 0  ·  U = E_mech', '#2563eb', a);
+          } else {
+            drawGlassBadge(28, 24, 'Step-by-Step Control', 'Pause frame-by-frame at critical points', '#1b2a4a', easeOutCubic(u / 0.12));
+          }
+        } else if (sIdx === 6) {
+          // Scene 7: Mechanics — Freehand Drawing + Lasso Load -> Real Mechanics Screen!
+          const toReal = easeInOutCubic((u - 0.78) / 0.16);
+          if (toReal < 0.99) {
+            ctx.save();
+            ctx.globalAlpha = 1 - toReal;
+            drawMechanicsFreehandScene(Math.min(1, u / 0.80));
+            ctx.restore();
+          }
+          if (toReal > 0.01) {
+            drawFrame('energy_0', toReal, 1.0, 0.5, 0.5);
+          }
+          drawGlassBadge(28, 28, 'Mechanics · Freehand Sketch', 'Draw ramps, curves, bodies & load with Lasso', '#1b2a4a', easeOutCubic(u / 0.10));
+        } else if (sIdx === 7) {
+          // Scene 8: LIVE Conservation of Energy (U-track) -> LIVE Inclined Plane & Spring -> LIVE Pulleys!
+          if (u < 0.44) {
+            const pEn = clamp01(u / 0.43);
+            const rEn = drawFrame('energy_1', 1, lerp(1.0, 1.08, pEn), 0.55, 0.56);
+            withFrameSpace(rEn, 1, (nx, ny, nw, nh) => {
+              // 1. Erase static grey steel ball at (0.344, 0.504)
+              paintPaperPatch(nx(0.326), ny(0.484), nw(0.036), nh(0.042), 18.5);
+              // 2. Compute ball rolling back and forth along the exact blue U-curve + straight incline
+              // 2.75 oscillations synced to the 5.5 K/U half-cycles on the E-t graph!
+              const phi = pEn * Math.PI * 5.2;
+              const s = Math.cos(phi); // +1 = right incline top, 0 = bottom (0.558, 0.943), -1 = left curve top
+              let bx, by;
+              if (s >= 0) {
+                bx = lerp(nx(0.558), nx(0.904), s);
+                by = lerp(ny(0.932), ny(0.498), s);
+              } else {
+                const f = -s; // 0 (bottom) -> 1 (left top)
+                if (f <= 0.74) {
+                  const g = f / 0.74;
+                  bx = lerp(nx(0.558), nx(0.338), Math.sin(g * Math.PI * 0.5));
+                  by = lerp(ny(0.932), ny(0.625), 1 - Math.cos(g * Math.PI * 0.5));
+                } else {
+                  const g = (f - 0.74) / 0.26;
+                  bx = nx(0.338);
+                  by = lerp(ny(0.625), ny(0.504), g);
+                }
+              }
+              // Draw live metallic steel ball
+              const br = nw(0.0105);
+              ctx.save();
+              const bg = ctx.createRadialGradient(bx - br * 0.3, by - br * 0.3, 1, bx, by, br);
+              bg.addColorStop(0, '#f1f5f9'); bg.addColorStop(0.65, '#94a3b8'); bg.addColorStop(1, '#475569');
+              ctx.fillStyle = bg; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+              ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+              ctx.restore();
+
+              // 3. Progressive left-to-right reveal of K(t) and U(t) on E-t graph
+              const gx0 = nx(0.431), gx1 = nx(0.722);
+              const xCur = lerp(gx0, nx(0.715), pEn);
+              if (xCur < gx1 - 1) {
+                paintPaperPatch(xCur, ny(0.346), gx1 - xCur, nh(0.242), 18.5);
+                ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.9;
+                ctx.beginPath(); ctx.moveTo(xCur, ny(0.581)); ctx.lineTo(gx1, ny(0.581)); ctx.stroke();
+                ctx.save(); ctx.setLineDash([6, 4]); ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 1.5;
+                ctx.beginPath(); ctx.moveTo(xCur, ny(0.341)); ctx.lineTo(nx(0.716), ny(0.341)); ctx.stroke();
+                ctx.restore();
+              }
+              const uFrac = clamp01((ny(0.932) - by) / (ny(0.932) - ny(0.504)));
+              const kFrac = 1 - uFrac;
+              drawGlowingDot(xCur, lerp(ny(0.581), ny(0.358), kFrac), 4.8, '#2563eb');
+              drawGlowingDot(xCur, lerp(ny(0.581), ny(0.358), uFrac), 4.8, '#059669');
+            });
+            drawGlassBadge(W - 390, 28, 'Conservation of Mechanical Energy', 'K(t) & U(t) alternate under constant E_mech', '#059669', 1);
+          } else if (u < 0.70) {
+            const a = easeInOutCubic((u - 0.44) / 0.06);
+            if (a < 0.99) drawFrame('energy_1', 1 - a, 1.08, 0.55, 0.56);
+            const pInc = clamp01((u - 0.45) / 0.25);
+            const rInc = drawFrame('incline', a, lerp(1.0, 1.07, pInc), 0.56, 0.62);
+            withFrameSpace(rInc, a, (nx, ny, nw, nh) => {
+              // Erase static blue block & static spring along the incline
+              const xTop = nx(0.391), yTop = ny(0.471);
+              const xBot = nx(0.735), yBot = ny(0.905);
+              const ang = Math.atan2(yBot - yTop, xBot - xTop);
+              const len = Math.hypot(xBot - xTop, yBot - yTop);
+              ctx.save();
+              ctx.translate(xTop, yTop);
+              ctx.rotate(ang);
+              // Clean grid patch rotated along the ramp surface (above the line)
+              ctx.fillStyle = '#fdfbf5';
+              ctx.fillRect(0, -68, len + 8, 67);
+              ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.2;
+              ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(len, 0); ctx.stroke();
+
+              // Smooth slide down -> spring compression -> bounce back!
+              const cyc = (pInc * 1.45) % 1;
+              let sFrac;
+              if (cyc < 0.45) sFrac = lerp(0.11, 0.68, Math.pow(cyc / 0.45, 1.8));
+              else if (cyc < 0.62) sFrac = 0.68 + Math.sin(((cyc - 0.45) / 0.17) * Math.PI) * 0.15;
+              else sFrac = lerp(0.68, 0.20, easeOutCubic((cyc - 0.62) / 0.38));
+
+              const blkW = 46, blkH = 38;
+              const blkCenter = sFrac * len;
+              const springEnd = Math.max(blkCenter + blkW / 2 + 2, len * 0.68 + blkW / 2 + 2);
+              // Draw coiled spring from stopper wall (len - 4) up to springEnd
+              drawCoilSpring(len - 4, -blkH * 0.5, springEnd, -blkH * 0.5, 10, 15, '#1e293b', 2.0);
+              // Draw spring bumper cap
+              ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2.4;
+              ctx.beginPath(); ctx.moveTo(springEnd, -blkH * 0.92); ctx.lineTo(springEnd, -blkH * 0.08); ctx.stroke();
+              // Draw blue block sliding on the incline
+              ctx.fillStyle = '#2563eb'; ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 2;
+              ctx.fillRect(blkCenter - blkW / 2, -blkH - 1, blkW, blkH);
+              ctx.strokeRect(blkCenter - blkW / 2, -blkH - 1, blkW, blkH);
+              ctx.restore();
+            });
+            drawGlassBadge(W - 345, 28, 'Inclined Plane & Spring', 'Automatic contact, friction & spring compression', '#2563eb', a);
+          } else {
+            const a1 = easeInOutCubic((u - 0.70) / 0.06);
+            const a2 = easeInOutCubic((u - 0.84) / 0.06);
+            if (a1 < 0.99) drawFrame('incline', 1 - a1, 1.07, 0.56, 0.62);
+            if (a2 < 0.99) {
+              const pPul = clamp01((u - 0.70) / 0.16);
+              const rPul = drawFrame('pulley_dbl', a1 * (1 - a2), 1.04, 0.56, 0.54);
+              withFrameSpace(rPul, a1 * (1 - a2), (nx, ny, nw, nh) => {
+                // Live pulley rotation + gentle acceleration of heavier m1 down right slope
+                const pulX = nx(0.587), pulY = ny(0.419), pulR = nw(0.017);
+                const rot = easeInOutCubic(pPul) * 3.8;
+                ctx.save();
+                ctx.translate(pulX, pulY);
+                ctx.fillStyle = '#fdfbf5';
+                ctx.beginPath(); ctx.arc(0, 0, pulR * 0.84, 0, Math.PI * 2); ctx.fill();
+                ctx.rotate(rot);
+                ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.8;
+                ctx.beginPath(); ctx.moveTo(-pulR * 0.75, 0); ctx.lineTo(pulR * 0.75, 0); ctx.stroke();
+                ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(0, 0, 2.8, 0, Math.PI * 2); ctx.fill();
+                ctx.restore();
+              });
+            }
+            if (a2 > 0.01) {
+              const rM = drawFrame('pulley_mini', a2, 1.05, 0.48, 0.48);
+              overlayLivePulleyMini(rM, a2, t);
+            }
+            drawGlassBadge(W - 340, 28, 'Pulleys & Coupled Systems', 'Strings, springs & multiple bodies', '#1b2a4a', a1);
+          }
+        } else if (sIdx === 8) {
+          // Scene 9: LIVE Elastic Collisions (Pendulum + Block + Spring + x(t)/u_x(t)) -> LIVE Rectilinear Motion!
+          if (u < 0.72) {
+            const pCol = clamp01(u / 0.70);
+            const rCol = drawFrame('coll_2', 1, lerp(1.0, 1.05, pCol), 0.56, 0.56);
+            withFrameSpace(rCol, 1, (nx, ny, nw, nh) => {
+              // 1. Erase static pendulum, block & spring above the horizontal floor (y = 0.456)
+              const floorY = ny(0.457);
+              const ceilY = ny(0.184);
+              const pivX = nx(0.487);
+              const strLen = floorY - ceilY - nh(0.019);
+              paintPaperPatch(nx(0.340), ceilY + 2, nw(0.612), floorY - ceilY - 3, 18.5);
+              // Re-draw horizontal floor line & right wall stopper
+              ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.2;
+              ctx.beginPath();
+              ctx.moveTo(nx(0.340), floorY); ctx.lineTo(nx(0.952), floorY);
+              ctx.moveTo(nx(0.941), floorY - nh(0.044)); ctx.lineTo(nx(0.941), floorY);
+              ctx.stroke();
+
+              // 2. Exact 1-to-1 kinematics synced to the REAL x(t) & u_x(t) graphs of m2 in coll_2.jpg!
+              let theta = 0; // pendulum angle (rad, negative = left)
+              const xMin = nx(0.522); // contact point with m1
+              const xSprTouch = nx(0.795); // contact point with uncompressed spring
+              const xMaxComp = nx(0.835); // max spring compression
+              let m2X = xMaxComp;
+              let sprLeft = nx(0.814);
+              const blkW = nw(0.036), blkH = nh(0.034);
+              const ballR = nw(0.0135);
+
+              if (pCol < 0.08) {
+                // Phase 1 (0.00..0.08): m2 launches LEFT from compressed spring (u_x: 0 -> -v, x curves down)
+                const f = pCol / 0.08;
+                m2X = lerp(xMaxComp, xSprTouch, 1 - Math.cos(f * Math.PI * 0.5));
+                sprLeft = Math.max(nx(0.814), m2X + blkW / 2);
+              } else if (pCol < 0.20) {
+                // Phase 2 (0.08..0.20): m2 glides LEFT at constant velocity (u_x = -v, x linear down)
+                const f = (pCol - 0.08) / 0.12;
+                m2X = lerp(xSprTouch, xMin, f);
+              } else if (pCol < 0.44) {
+                // Phase 3 (0.20..0.44): m2 STOPS at xMin (u_x = 0, x flat bottom) while pendulum m1 swings left & back!
+                const f = (pCol - 0.20) / 0.24;
+                m2X = xMin;
+                theta = -0.62 * Math.sin(f * Math.PI);
+              } else if (pCol < 0.60) {
+                // Phase 4 (0.44..0.60): m1 strikes m2 -> m2 glides RIGHT at constant velocity (u_x = +v, x linear up)
+                const f = (pCol - 0.44) / 0.16;
+                m2X = lerp(xMin, xSprTouch, f);
+              } else if (pCol < 0.72) {
+                // Phase 5 (0.60..0.72): m2 compresses spring & rebounds (u_x: +v -> 0 -> -v, x peaks & turns)
+                const f = (pCol - 0.60) / 0.12;
+                m2X = xSprTouch + Math.sin(f * Math.PI) * (xMaxComp - xSprTouch);
+                sprLeft = Math.max(nx(0.814), m2X + blkW / 2);
+              } else if (pCol < 0.84) {
+                // Phase 6 (0.72..0.84): m2 glides LEFT again (u_x = -v, x linear down)
+                const f = (pCol - 0.72) / 0.12;
+                m2X = lerp(xSprTouch, xMin, f);
+              } else if (pCol < 0.96) {
+                // Phase 7 (0.84..0.96): m2 STOPS at xMin (u_x = 0) while m1 swings left & back!
+                const f = (pCol - 0.84) / 0.12;
+                m2X = xMin;
+                theta = -0.58 * Math.sin(f * Math.PI);
+              } else {
+                // Phase 8 (0.96..1.00): m1 strikes m2 -> m2 starts gliding RIGHT (u_x = +v)
+                const f = (pCol - 0.96) / 0.04;
+                m2X = lerp(xMin, xMin + nw(0.065), f);
+              }
+
+              // Draw horizontal spring (orange tint when compressed!)
+              const isComp = sprLeft > nx(0.816);
+              drawCoilSpring(nx(0.941), floorY - blkH * 0.5, sprLeft, floorY - blkH * 0.5, 11, nh(0.015), isComp ? '#ea580c' : '#1e293b', 2.0);
+              ctx.strokeStyle = isComp ? '#ea580c' : '#1e293b'; ctx.lineWidth = 2;
+              ctx.beginPath(); ctx.moveTo(sprLeft, floorY - blkH * 0.9); ctx.lineTo(sprLeft, floorY - blkH * 0.1); ctx.stroke();
+
+              // Draw pendulum string & red sphere m1
+              const b1x = pivX + Math.sin(theta) * strLen;
+              const b1y = ceilY + Math.cos(theta) * strLen;
+              ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.9;
+              ctx.beginPath(); ctx.moveTo(pivX, ceilY); ctx.lineTo(b1x, b1y); ctx.stroke();
+              ctx.fillStyle = '#dc2626'; ctx.strokeStyle = '#991b1b'; ctx.lineWidth = 1.6;
+              ctx.beginPath(); ctx.arc(b1x, b1y, ballR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+              // Draw dark grey block m2
+              const m2g = ctx.createLinearGradient(m2X - blkW / 2, floorY - blkH, m2X - blkW / 2, floorY);
+              m2g.addColorStop(0, '#64748b'); m2g.addColorStop(1, '#334155');
+              ctx.fillStyle = m2g; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+              ctx.fillRect(m2X - blkW / 2, floorY - blkH - 1, blkW, blkH);
+              ctx.strokeRect(m2X - blkW / 2, floorY - blkH - 1, blkW, blkH);
+
+              // 3. Progressive left-to-right reveal of x(t) and u_x(t) graphs below!
+              const gx0 = nx(0.484), gx1 = nx(0.830);
+              const xCur = lerp(gx0, nx(0.820), pCol);
+              if (xCur < gx1 - 1) {
+                paintPaperPatch(xCur, ny(0.515), gx1 - xCur, nh(0.184), 18.5);
+                paintPaperPatch(xCur, ny(0.748), gx1 - xCur, nh(0.186), 18.5);
+                ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.9;
+                ctx.beginPath();
+                ctx.moveTo(xCur, ny(0.695)); ctx.lineTo(gx1, ny(0.695));
+                ctx.moveTo(xCur, ny(0.840)); ctx.lineTo(gx1, ny(0.840));
+                ctx.stroke();
+              }
+            });
+            drawGlassBadge(W - 355, 28, 'Elastic Collisions & Live Graphs', 'Pendulum m₁ · Block m₂ · Spring · Live x(t) & v(t)', '#dc2626', 1);
+          } else {
+            const a = easeInOutCubic((u - 0.72) / 0.06);
+            if (a < 0.99) drawFrame('coll_2', 1 - a, 1.05, 0.56, 0.56);
+            const pLin = clamp01((u - 0.74) / 0.25);
+            const rLin = drawFrame('linear', a, lerp(1.0, 1.06, pLin), 0.56, 0.54);
+            withFrameSpace(rLin, a, (nx, ny, nw, nh) => {
+              // Erase static blue block at (0.470, 0.426) & short static u_x segment
+              paintPaperPatch(nx(0.440), ny(0.396), nw(0.062), nh(0.053), 18.5);
+              paintPaperPatch(nx(0.642), ny(0.352), nw(0.044), nh(0.036), 18.5);
+              // Re-draw horizontal track line
+              ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+              ctx.beginPath(); ctx.moveTo(nx(0.435), ny(0.450)); ctx.lineTo(nx(0.500), ny(0.450)); ctx.stroke();
+
+              // Animate blue block sliding across top flat -> accelerating down ramp -> faster flat!
+              const blkW = nw(0.046), blkH = nh(0.044);
+              let bx, by, ang = 0;
+              if (pLin < 0.36) {
+                const f = pLin / 0.36;
+                bx = lerp(nx(0.300), nx(0.488), f);
+                by = ny(0.450);
+              } else if (pLin < 0.72) {
+                const f = Math.pow((pLin - 0.36) / 0.36, 1.45);
+                bx = lerp(nx(0.500), nx(0.631), f);
+                by = lerp(ny(0.450), ny(0.774), f);
+                ang = Math.atan2(ny(0.774) - ny(0.450), nx(0.631) - nx(0.500));
+              } else {
+                const f = (pLin - 0.72) / 0.28;
+                bx = lerp(nx(0.645), nx(0.920), f);
+                by = ny(0.774);
+              }
+              ctx.save();
+              ctx.translate(bx, by);
+              ctx.rotate(ang);
+              const bg = ctx.createLinearGradient(-blkW / 2, -blkH, -blkW / 2, 0);
+              bg.addColorStop(0, '#60a5fa'); bg.addColorStop(1, '#dbeafe');
+              ctx.fillStyle = bg; ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 2;
+              ctx.fillRect(-blkW / 2, -blkH - 1, blkW, blkH);
+              ctx.strokeRect(-blkW / 2, -blkH - 1, blkW, blkH);
+              ctx.restore();
+
+              // Live u_x(t) graph drawn progressively!
+              const gx0 = nx(0.640), gxMax = nx(0.855);
+              const x1 = lerp(gx0, gxMax, 0.36);
+              const x2 = lerp(gx0, gxMax, 0.72);
+              const xCur = lerp(gx0, gxMax, pLin);
+              const yLow = ny(0.370), yHigh = ny(0.312);
+              ctx.save();
+              ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2.6;
+              ctx.beginPath();
+              ctx.moveTo(gx0, yLow);
+              let yHead = yLow;
+              if (pLin <= 0.36) {
+                ctx.lineTo(xCur, yLow); yHead = yLow;
+              } else if (pLin <= 0.72) {
+                const f = (pLin - 0.36) / 0.36;
+                yHead = lerp(yLow, yHigh, f);
+                ctx.lineTo(x1, yLow); ctx.lineTo(xCur, yHead);
+              } else {
+                yHead = yHigh;
+                ctx.lineTo(x1, yLow); ctx.lineTo(x2, yHigh); ctx.lineTo(xCur, yHigh);
+              }
+              ctx.stroke();
+              drawGlowingDot(xCur, yHead, 4.8, '#2563eb');
+              ctx.restore();
+            });
+            drawGlassBadge(W - 355, 28, 'Rectilinear Motion (v₀)', 'Set initial velocity & live v–t graph', '#0f766e', a);
+          }
+        } else if (sIdx === 9) {
+          // Scene 10: PROJECTILE MOTION — LIVE launch + u_y(t) / u_x(t) tracing -> STEP FREEZE AT APEX!
+          const rect = drawFrame('proj', 1, 1.0, 0.50, 0.50);
+          const pFlight = u < 0.34 ? easeOutCubic(u / 0.34) : 1.0;
+          const isAtApex = u >= 0.34;
+          if (rect) {
+            withFrameSpace(rect, 1, (nx, ny, nw, nh) => {
+              // 1. Erase static landing ball & post-apex half of parabola, u_y(t) & u_x(t)
+              paintPaperPatch(nx(0.240), ny(0.410), nw(0.135), nh(0.072), 18.5);
+              // Re-draw horizontal ground line
+              ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.8;
+              ctx.beginPath(); ctx.moveTo(nx(0.235), ny(0.483)); ctx.lineTo(nx(0.380), ny(0.483)); ctx.stroke();
+
+              // Progressive mask on u_y(t) and u_x(t) so they trace live up to the apex (u_y = 0)!
+              const gx0 = nx(0.145), gxApex = nx(0.171), gxEnd = nx(0.220);
+              const xGCur = lerp(gx0, gxApex, pFlight);
+              paintPaperPatch(xGCur, ny(0.558), gxEnd - xGCur, nh(0.165), 18.5);
+              paintPaperPatch(xGCur, ny(0.842), gxEnd - xGCur, nh(0.095), 18.5);
+              // Re-draw t-axes cleanly
+              ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.9;
+              ctx.beginPath();
+              ctx.moveTo(xGCur, ny(0.645)); ctx.lineTo(gxEnd + 4, ny(0.645));
+              ctx.moveTo(xGCur, ny(0.925)); ctx.lineTo(gxEnd + 4, ny(0.925));
+              ctx.stroke();
+
+              // Live dots on u_y(t) and u_x(t)
+              const uyY = lerp(ny(0.568), ny(0.645), pFlight);
+              drawGlowingDot(xGCur, uyY, 5.2, '#dc2626');
+              drawGlowingDot(xGCur, ny(0.854), 5.0, '#2563eb');
+
+              // 2. Live blue ball flying along the exact parabola from launch to Apex!
+              const x0 = nx(0.125), y0 = ny(0.470);
+              const xApex = nx(0.236), yApex = ny(0.421);
+              const bx = lerp(x0, xApex, pFlight);
+              const by = y0 - (y0 - yApex) * (1 - Math.pow(1 - pFlight, 2));
+
+              // Erase pre-drawn dashed parabola ahead of ball
+              if (pFlight < 0.99) paintPaperPatch(bx + 2, ny(0.410), xApex - bx + 8, nh(0.068), 18.5);
+
+              drawGlowingDot(bx, by, isAtApex ? 8.5 : 7.2, '#2563eb');
+
+              if (isAtApex) {
+                const a = easeOutCubic((u - 0.34) / 0.10);
+                ctx.save();
+                ctx.globalAlpha = a;
+                // Horizontal velocity arrow υx = const
+                ctx.strokeStyle = '#059669'; ctx.fillStyle = '#059669'; ctx.lineWidth = 3.2;
+                ctx.beginPath(); ctx.moveTo(bx + 10, by); ctx.lineTo(bx + 72, by); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(bx + 78, by); ctx.lineTo(bx + 66, by - 6); ctx.lineTo(bx + 66, by + 6); ctx.closePath(); ctx.fill();
+                ctx.font = '800 14px system-ui';
+                ctx.fillText('vx = const', bx + 14, by - 11);
+                ctx.fillStyle = '#dc2626';
+                ctx.fillText('vy = 0 (Apex)', bx - 24, by - 30);
+                ctx.restore();
+              }
+            });
+          }
+
+          const stepPulse = Math.abs(u - 0.34) < 0.05 ? 1 : 0;
+          drawStepIndicator(28, 24, 'Step: 0.05 s', stepPulse, easeOutCubic(u / 0.10));
+          drawGlassBadge(W - 395, 24, 'Projectile Motion · Highest Point', 'Step freeze at apex: vy = 0, vx = constant', '#1d4ed8', isAtApex ? easeOutCubic((u - 0.34) / 0.10) : 0.75);
+        } else {
+          // Scene 11: Save Simulation -> Clean Mini-Player (with live animated springs & pulley!) + Student Live PDF!
+          const fadeOut = easeInOutCubic((u - 0.45) / 0.16);
+          const rEnd = drawFrame('pulley_mini', 1, lerp(1.0, 1.06, u), 0.5, 0.36);
+          overlayLivePulleyMini(rEnd, 1, t);
+          if (u < 0.52) {
+            drawGlassBadge(28, 28, 'Save Simulation', 'Every experiment stays saved on your page ready to run', '#1b2a4a', 1 - fadeOut * 0.5);
+          }
+          if (u >= 0.42) {
+            const a = easeOutCubic((u - 0.42) / 0.14);
+            drawGlassBadge(W - 380, 28, 'Mini-Player & Student Live PDF', 'Ready for classroom teaching & student home practice', '#059669', a);
+          }
+        }
+
+        // Subtle top-left scene progress tag (only in standalone mode, very clean)
+        drawKaraokeSubtitles(t);
+      }
+
+      function getSceneIndexAt(t) {
+        for (let i = VO_CLIPS.length - 1; i >= 0; i--) {
+          if (t >= VO_CLIPS[i].sceneStart) return i;
+        }
+        return 0;
+      }
+
+      let audioCtx = null;
+      let mediaStreamDest = null;
+      let voiceMasterBuffer = null;
+      let musicMasterBuffer = null;
+      let voiceGainNode = null;
+      let musicGainNode = null;
+      let activeVoiceSrc = null;
+      let activeMusicSrc = null;
+      let audioReady = false;
+      let audioPlaying = false;
+      let audioAnchorT = 0;
+      let audioAnchorCtxTime = 0;
+      let voiceEnabled = true;
+      let musicEnabled = true;
+      let subsEnabled = true;
+      let wordHlEnabled = true;
+      const RMS_FPS = 60;
+      const voiceRmsEnvelope = new Float32Array(Math.ceil(TOTAL_DUR * RMS_FPS) + 10);
+
+      function synthesizeNeutralMusicAndSfx(sampleRate) {
+        const totalSamples = Math.ceil(TOTAL_DUR * sampleRate);
+        const buf = audioCtx.createBuffer(2, totalSamples, sampleRate);
+        const L = buf.getChannelData(0);
+        const R = buf.getChannelData(1);
+
+        const chords = [
+          [130.81, 196.00, 246.94, 293.66, 329.63],
+          [110.00, 164.81, 220.00, 246.94, 261.63],
+          [87.31,  174.61, 220.00, 261.63, 329.63],
+          [98.00,  196.00, 246.94, 293.66, 329.63],
+          [130.81, 196.00, 246.94, 293.66, 329.63],
+          [110.00, 164.81, 220.00, 246.94, 261.63],
+          [87.31,  174.61, 220.00, 261.63, 329.63],
+          [130.81, 196.00, 261.63, 293.66, 329.63],
+        ];
+        const chordSpan = TOTAL_DUR / chords.length;
+        const overlap = 2.0;
+
+        chords.forEach((freqs, ci) => {
+          const tStart = Math.max(0, ci * chordSpan - (ci > 0 ? overlap * 0.5 : 0));
+          const tEnd = Math.min(TOTAL_DUR, (ci + 1) * chordSpan + (ci < chords.length - 1 ? overlap * 0.5 : 0));
+          const s0 = Math.floor(tStart * sampleRate);
+          const s1 = Math.min(totalSamples, Math.ceil(tEnd * sampleRate));
+          const dur = (s1 - s0) / sampleRate;
+
+          for (let fi = 0; fi < freqs.length; fi++) {
+            const fBase = freqs[fi];
+            const fL = fBase * (1 - 0.0009 * (fi % 2 === 0 ? 1 : -1));
+            const fR = fBase * (1 + 0.0009 * (fi % 2 === 0 ? 1 : -1));
+            const noteAmp = fi === 0 ? 0.046 : 0.025 / Math.sqrt(fi);
+            let phL = fi * 1.1;
+            let phR = fi * 1.1 + 0.45;
+            const dPhL = (2 * Math.PI * fL) / sampleRate;
+            const dPhR = (2 * Math.PI * fR) / sampleRate;
+
+            for (let s = s0; s < s1; s++) {
+              const localT = (s - s0) / sampleRate;
+              let env = 1.0;
+              const fadeIn = ci === 0 ? 0.85 : overlap;
+              const fadeOut = ci === chords.length - 1 ? 2.0 : overlap;
+              if (localT < fadeIn) env *= 0.5 - 0.5 * Math.cos((Math.PI * localT) / fadeIn);
+              if (dur - localT < fadeOut) env *= 0.5 - 0.5 * Math.cos((Math.PI * Math.max(0, dur - localT)) / fadeOut);
+
+              const feltHarm = 0.11 * Math.exp(-localT * 0.85);
+              L[s] += (Math.sin(phL) + feltHarm * Math.sin(phL * 2)) * noteAmp * env;
+              R[s] += (Math.sin(phR) + feltHarm * Math.sin(phR * 2)) * noteAmp * env;
+              phL += dPhL;
+              phR += dPhR;
+            }
+          }
+        });
+
+        const dropletScale = [523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 392.00];
+        let dropIdx = 0;
+        for (let tDrop = 1.0; tDrop < TOTAL_DUR - 1.8; tDrop += 2.7) {
+          const freq = dropletScale[dropIdx % dropletScale.length];
+          const panL = dropIdx % 2 === 0 ? 0.70 : 0.40;
+          const panR = dropIdx % 2 === 0 ? 0.40 : 0.70;
+          dropIdx++;
+          const s0 = Math.floor(tDrop * sampleRate);
+          const sLen = Math.min(totalSamples - s0, Math.floor(2.1 * sampleRate));
+          const dPh = (2 * Math.PI * freq) / sampleRate;
+          let ph = 0;
+          for (let i = 0; i < sLen; i++) {
+            const lt = i / sampleRate;
+            const atk = lt < 0.035 ? lt / 0.035 : 1.0;
+            const dec = Math.exp(-lt * 2.4);
+            const sample = (Math.sin(ph) + 0.07 * Math.sin(ph * 2) * Math.exp(-lt * 6)) * 0.019 * atk * dec;
+            L[s0 + i] += sample * panL;
+            R[s0 + i] += sample * panR;
+            ph += dPh;
+          }
+        }
+
+        for (let s = 0; s < totalSamples; s++) {
+          const t = s / sampleRate;
+          let duck = 0.70;
+          for (let k = 0; k < VO_CLIPS.length; k++) {
+            const vs = VO_CLIPS[k].voStart;
+            const ve = VO_CLIPS[k].voEnd;
+            if (t >= vs - 0.35 && t <= ve + 0.35) {
+              let w = 1.0;
+              if (t < vs) w = clamp01((t - (vs - 0.35)) / 0.35);
+              else if (t > ve) w = clamp01(((ve + 0.35) - t) / 0.35);
+              const smoothW = 0.5 - 0.5 * Math.cos(Math.PI * w);
+              duck = Math.min(duck, lerp(0.70, 0.31, smoothW));
+            }
+          }
+          if (t < 0.5) duck *= t / 0.5;
+          if (t > TOTAL_DUR - 1.8) {
+            const rem = clamp01((TOTAL_DUR - t) / 1.8);
+            duck *= 0.5 - 0.5 * Math.cos(Math.PI * rem);
+          }
+          L[s] *= duck;
+          R[s] *= duck;
+        }
+
+        const rc = 1 / (2 * Math.PI * 920);
+        const dt = 1 / sampleRate;
+        const alpha = dt / (rc + dt);
+        let prevL = 0;
+        let prevR = 0;
+        for (let s = 0; s < totalSamples; s++) {
+          prevL = prevL + alpha * (L[s] - prevL);
+          prevR = prevR + alpha * (R[s] - prevR);
+          L[s] = prevL;
+          R[s] = prevR;
+        }
+
+        const randNoise = (i) => Math.sin(i * 12.9898 + 78.233) * 43758.5453 % 1;
+        for (const ev of INTERACTION_EVENTS) {
+          if (ev.kind === 'click') {
+            const subClicks = [
+              { offset: 0.000, amp: 0.23, f1: 1950, f2: 820, dur: 0.022 },
+              { offset: 0.046, amp: 0.10, f1: 2450, f2: 1180, dur: 0.015 },
+            ];
+            for (const sc of subClicks) {
+              const s0 = Math.floor((ev.t + sc.offset) * sampleRate);
+              const sLen = Math.min(totalSamples - s0, Math.floor(sc.dur * sampleRate));
+              for (let i = 0; i < sLen; i++) {
+                if (s0 + i < 0) continue;
+                const lt = i / sampleRate;
+                const env = Math.exp(-lt * 210);
+                const crisp = (
+                  0.58 * Math.sin(2 * Math.PI * sc.f1 * lt) +
+                  0.32 * Math.sin(2 * Math.PI * sc.f2 * lt) +
+                  0.22 * (randNoise(i) - 0.5) * Math.exp(-lt * 450)
+                ) * sc.amp * env;
+                L[s0 + i] += crisp;
+                R[s0 + i] += crisp;
+              }
+            }
+          } else if (ev.kind === 'ocr') {
+            const sClick = Math.floor(ev.t * sampleRate);
+            const cLen = Math.min(totalSamples - sClick, Math.floor(0.018 * sampleRate));
+            for (let i = 0; i < cLen; i++) {
+              if (sClick + i < 0) continue;
+              const lt = i / sampleRate;
+              const v = Math.sin(2 * Math.PI * 1800 * lt) * 0.18 * Math.exp(-lt * 220);
+              L[sClick + i] += v;
+              R[sClick + i] += v;
+            }
+            const magicNotes = [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98, 1975.53];
+            magicNotes.forEach((nf, ni) => {
+              const noteStart = ev.t + 0.04 + ni * 0.046;
+              const s0 = Math.floor(noteStart * sampleRate);
+              const sLen = Math.min(totalSamples - s0, Math.floor(0.72 * sampleRate));
+              const panL = 0.5 + 0.32 * Math.sin(ni * 1.3);
+              const panR = 1.0 - panL * 0.45;
+              let phL = 0;
+              let phR = 0.3;
+              const dPhL = (2 * Math.PI * nf) / sampleRate;
+              const dPhR = (2 * Math.PI * (nf * 1.0025)) / sampleRate;
+              for (let i = 0; i < sLen; i++) {
+                if (s0 + i < 0) continue;
+                const lt = i / sampleRate;
+                const atk = lt < 0.008 ? lt / 0.008 : 1.0;
+                const dec = Math.exp(-lt * (5.2 + ni * 0.35));
+                const bellL = Math.sin(phL) + 0.28 * Math.sin(phL * 2) * Math.exp(-lt * 11) + 0.12 * Math.sin(phL * 3) * Math.exp(-lt * 18);
+                const bellR = Math.sin(phR) + 0.28 * Math.sin(phR * 2) * Math.exp(-lt * 11) + 0.12 * Math.sin(phR * 3) * Math.exp(-lt * 18);
+                const gain = 0.070 * atk * dec;
+                L[s0 + i] += bellL * gain * panL;
+                R[s0 + i] += bellR * gain * panR;
+                phL += dPhL;
+                phR += dPhR;
+              }
+            });
+          } else if (ev.kind === 'snap') {
+            const s0 = Math.floor(ev.t * sampleRate);
+            const sLen = Math.min(totalSamples - s0, Math.floor(0.085 * sampleRate));
+            let ph = 0;
+            for (let i = 0; i < sLen; i++) {
+              if (s0 + i < 0) continue;
+              const lt = i / sampleRate;
+              const freq = lerp(280, 660, Math.min(1, lt / 0.055));
+              ph += (2 * Math.PI * freq) / sampleRate;
+              const env = Math.sin((Math.PI * Math.min(i, sLen - 1)) / sLen) * Math.exp(-lt * 26);
+              const lockTick = Math.sin(2 * Math.PI * 1520 * lt) * Math.exp(-lt * 140) * 0.35;
+              const v = (Math.sin(ph) + lockTick) * 0.14 * env;
+              L[s0 + i] += v;
+              R[s0 + i] += v;
+            }
+          }
+        }
+
+        return buf;
+      }
+
+      // =========================================================================
+      // PROGRESSIVE PER-SCENE AAC (.M4A) STREAMING ENGINE (0 KB IDLE, <80ms START)
+      // =========================================================================
+      const clipBuffers = new Array(VO_CLIPS.length).fill(null);
+      const clipLoadingPromises = new Array(VO_CLIPS.length).fill(null);
+      let activeVoiceSrcs = [];
+      let loadedClipsCount = 0;
+      let bgPreloadStarted = false;
+      const streamBadgeEl = document.getElementById('streamBadge');
+
+      function updateStreamBadge() {
+        if (!streamBadgeEl) return;
+        if (loadedClipsCount >= VO_CLIPS.length) {
+          streamBadgeEl.textContent = '✓ HD Audio';
+          streamBadgeEl.style.color = '#059669';
+          streamBadgeEl.style.background = 'rgba(16,185,129,0.10)';
+          streamBadgeEl.style.borderColor = 'rgba(16,185,129,0.28)';
+        } else {
+          streamBadgeEl.textContent = '⚡ Loading ' + loadedClipsCount + '/' + VO_CLIPS.length;
+          streamBadgeEl.style.color = '#234978';
+          streamBadgeEl.style.background = 'rgba(35,73,120,0.08)';
+          streamBadgeEl.style.borderColor = 'rgba(35,73,120,0.22)';
+        }
+      }
+
+      function scheduleSingleVoiceClip(idx, anchorT, anchorCtxTime) {
+        const buf = clipBuffers[idx];
+        if (!buf || !audioCtx || !voiceGainNode) return;
+        // Avoid duplicate scheduling for the same scene index
+        for (let k = 0; k < activeVoiceSrcs.length; k++) {
+          if (activeVoiceSrcs[k].idx === idx) return;
+        }
+        const clip = VO_CLIPS[idx];
+        const clipDur = buf.duration;
+        const clipStartT = clip.voStart;
+        const clipEndT = clipStartT + clipDur;
+        const nowCtx = audioCtx.currentTime;
+        const curPlayT = anchorT + Math.max(0, nowCtx - anchorCtxTime) * speed;
+        if (clipEndT <= curPlayT + 0.015) return;
+
+        const vSrc = audioCtx.createBufferSource();
+        vSrc.buffer = buf;
+        vSrc.playbackRate.value = speed;
+        vSrc.connect(voiceGainNode);
+
+        if (clipStartT >= curPlayT) {
+          const whenCtx = anchorCtxTime + (clipStartT - anchorT) / speed;
+          vSrc.start(Math.max(nowCtx + 0.005, whenCtx), 0);
+        } else {
+          const offsetInClip = Math.max(0, curPlayT - clipStartT);
+          if (offsetInClip < clipDur - 0.015) {
+            vSrc.start(nowCtx + 0.005, offsetInClip);
+          } else {
+            return;
+          }
+        }
+        activeVoiceSrcs.push({ idx, node: vSrc });
+      }
+
+      async function loadSingleClipBuffer(idx) {
+        if (idx < 0 || idx >= VO_CLIPS.length) return null;
+        if (clipBuffers[idx]) return clipBuffers[idx];
+        if (clipLoadingPromises[idx]) return clipLoadingPromises[idx];
+        clipLoadingPromises[idx] = (async () => {
+          try {
+            const res = await fetch(VO_CLIPS[idx].audioUrl);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const arr = await res.arrayBuffer();
+            const decoded = await audioCtx.decodeAudioData(arr);
+            const ch = decoded.getChannelData(0);
+            const fadeSamples = Math.min(360, Math.floor(ch.length * 0.05));
+            for (let i = 0; i < ch.length; i++) {
+              let gain = 0.96;
+              if (i < fadeSamples) gain *= i / fadeSamples;
+              else if (ch.length - i < fadeSamples) gain *= (ch.length - i) / fadeSamples;
+              ch[i] *= gain;
+            }
+            clipBuffers[idx] = decoded;
+            loadedClipsCount++;
+
+            // Populate RMS envelope slice for this scene
+            const sr = decoded.sampleRate;
+            const win = Math.max(1, Math.floor(sr / RMS_FPS));
+            const fStart = Math.max(0, Math.floor(VO_CLIPS[idx].voStart * RMS_FPS));
+            const clipFrames = Math.ceil((ch.length / sr) * RMS_FPS);
+            for (let lf = 0; lf < clipFrames; lf++) {
+              const f = fStart + lf;
+              if (f >= voiceRmsEnvelope.length) break;
+              const s0 = lf * win;
+              if (s0 >= ch.length) break;
+              const s1 = Math.min(ch.length, s0 + win);
+              let sumSq = 0;
+              for (let s = s0; s < s1; s++) sumSq += ch[s] * ch[s];
+              voiceRmsEnvelope[f] = Math.min(1, Math.sqrt(sumSq / Math.max(1, s1 - s0)) * 4.6);
+            }
+
+            updateStreamBadge();
+            if (audioPlaying && audioCtx && audioCtx.state === 'running') {
+              scheduleSingleVoiceClip(idx, audioAnchorT, audioAnchorCtxTime);
+            }
+            return decoded;
+          } catch (err) {
+            clipLoadingPromises[idx] = null;
+            return null;
+          }
+        })();
+        return clipLoadingPromises[idx];
+      }
+
+      async function preloadRemainingClips() {
+        if (bgPreloadStarted) return;
+        bgPreloadStarted = true;
+        for (let k = 1; k < VO_CLIPS.length; k++) {
+          await loadSingleClipBuffer(k);
+        }
+      }
+
+      // iOS / iPadOS Safari & Chrome (WebKit) synchronous audio-session + AudioContext unlocker.
+      // Must be invoked synchronously inside a user-gesture stack (BEFORE any `await`),
+      // and plays a 1-sample silent <audio playsinline> WAV + sets navigator.audioSession='playback'
+      // so audio plays audibly even when the iPhone/iPad Silent/Ringer switch is ON.
+      let iosSessionAudioEl = null;
+      let iosSessionUnlocked = false;
+      function unlockIosAudioSessionSync() {
+        try {
+          if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+            navigator.audioSession.type = 'playback';
+          }
+        } catch (_) {}
+        if (iosSessionUnlocked) return;
+        try {
+          if (!iosSessionAudioEl) {
+            iosSessionAudioEl = document.createElement('audio');
+            iosSessionAudioEl.setAttribute('playsinline', '');
+            iosSessionAudioEl.setAttribute('webkit-playsinline', '');
+            iosSessionAudioEl.preload = 'auto';
+            iosSessionAudioEl.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+          }
+          const p = iosSessionAudioEl.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => { iosSessionUnlocked = true; }).catch(() => {});
+          } else {
+            iosSessionUnlocked = true;
+          }
+        } catch (_) {}
+      }
+
+      function ensureAudioContextSync() {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        if (!audioCtx) {
+          audioCtx = new AC();
+          try {
+            if (typeof audioCtx.createMediaStreamDestination === 'function') {
+              mediaStreamDest = audioCtx.createMediaStreamDestination();
+            }
+          } catch (_) {
+            mediaStreamDest = null;
+          }
+
+          voiceGainNode = audioCtx.createGain();
+          musicGainNode = audioCtx.createGain();
+          voiceGainNode.gain.value = voiceEnabled ? 1.0 : 0.0;
+          musicGainNode.gain.value = musicEnabled ? 1.0 : 0.0;
+
+          voiceGainNode.connect(audioCtx.destination);
+          musicGainNode.connect(audioCtx.destination);
+          if (mediaStreamDest) {
+            try { voiceGainNode.connect(mediaStreamDest); } catch (_) {}
+            try { musicGainNode.connect(mediaStreamDest); } catch (_) {}
+          }
+
+          musicMasterBuffer = synthesizeNeutralMusicAndSfx(audioCtx.sampleRate);
+        }
+        return audioCtx;
+      }
+
+      function unlockAudioSync() {
+        unlockIosAudioSessionSync();
+        const ctx = ensureAudioContextSync();
+        if (!ctx) return null;
+        if (ctx.state !== 'running') {
+          try {
+            const p = ctx.resume();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          } catch (_) {}
+        }
+        try {
+          const silent = ctx.createBuffer(1, 1, ctx.sampleRate || 24000);
+          const src = ctx.createBufferSource();
+          src.buffer = silent;
+          src.connect(ctx.destination);
+          src.start(0);
+        } catch (_) {}
+        return ctx;
+      }
+
+      const __isSilentPreviewUrl = new URLSearchParams(window.location.search).get('preview') === '1';
+      function onAnyUserGestureUnlock() {
+        if (__isSilentPreviewUrl) return;
+        const ctx = unlockAudioSync();
+        if (ctx && isPlaying && audioReady && !audioPlaying) {
+          if (ctx.state === 'running') {
+            startAudioAt(currentT);
+          } else {
+            try {
+              ctx.resume().then(() => {
+                if (isPlaying && audioReady && !audioPlaying && ctx.state === 'running') {
+                  startAudioAt(currentT);
+                }
+              }).catch(() => {});
+            } catch (_) {}
+          }
+        }
+      }
+      document.addEventListener('touchstart', onAnyUserGestureUnlock, { capture: true, passive: true });
+      document.addEventListener('pointerdown', onAnyUserGestureUnlock, { capture: true, passive: true });
+      document.addEventListener('click', onAnyUserGestureUnlock, { capture: true, passive: true });
+
+      async function initAudioEngine() {
+        if (audioCtx && audioReady) return;
+        if (!ensureAudioContextSync()) return;
+
+        updateStreamBadge();
+        // Fetch ONLY Scene 1 (~48 KB) before starting playback -> instant <80ms start!
+        await loadSingleClipBuffer(0);
+        audioReady = true;
+        // Stream remaining scenes sequentially in the background while Scene 1 plays
+        void preloadRemainingClips();
+      }
+
+      function stopAudioNodes() {
+        if (activeVoiceSrcs.length > 0) {
+          for (const item of activeVoiceSrcs) {
+            try { item.node.stop(); } catch (_) {}
+            try { item.node.disconnect(); } catch (_) {}
+          }
+          activeVoiceSrcs = [];
+        }
+        if (activeMusicSrc) {
+          try { activeMusicSrc.stop(); } catch (_) {}
+          try { activeMusicSrc.disconnect(); } catch (_) {}
+          activeMusicSrc = null;
+        }
+        audioPlaying = false;
+      }
+
+      function startAudioAt(offsetSec) {
+        stopAudioNodes();
+        if (!audioReady || !audioCtx || audioCtx.state !== 'running') return;
+        const clamped = Math.max(0, Math.min(TOTAL_DUR - 0.02, offsetSec));
+
+        const mSrc = audioCtx.createBufferSource();
+        mSrc.buffer = musicMasterBuffer;
+        mSrc.playbackRate.value = speed;
+        mSrc.connect(musicGainNode);
+
+        const nowCtx = audioCtx.currentTime + 0.01;
+        mSrc.start(nowCtx, clamped);
+
+        activeMusicSrc = mSrc;
+        audioAnchorT = clamped;
+        audioAnchorCtxTime = nowCtx;
+        audioPlaying = true;
+
+        // Schedule all already-decoded clips, and prioritize fetching the active/upcoming clip if user scrubbed ahead!
+        for (let i = 0; i < VO_CLIPS.length; i++) {
+          if (clipBuffers[i]) {
+            scheduleSingleVoiceClip(i, clamped, nowCtx);
+          } else if (VO_CLIPS[i].sceneEnd >= clamped) {
+            void loadSingleClipBuffer(i);
+          }
+        }
+      }
+
+      function getVoiceRms(t) {
+        if (!voiceEnabled) return 0;
+        const idx = Math.floor(clamp01(t / TOTAL_DUR) * TOTAL_DUR * RMS_FPS);
+        return voiceRmsEnvelope[idx] || 0;
+      }
+
+      // =========================================================================
+      // VECTOR STROKE-BY-STROKE "MESSY HUMAN HANDWRITING" ENGINE (PRE-OCR)
+      // =========================================================================
+      const GLYPHS = {
+        'Α': [[[0.06,1],[0.48,0.04],[0.92,1]], [[0.2,0.66],[0.78,0.63]]],
+        'Β': [[[0.15,0.05],[0.13,1.0]], [[0.15,0.06],[0.74,0.1],[0.82,0.3],[0.64,0.48],[0.15,0.5],[0.78,0.56],[0.85,0.8],[0.68,0.98],[0.13,1.0]]],
+        'Γ': [[[0.16,1.0],[0.18,0.06],[0.88,0.05]]],
+        'Δ': [[[0.06,1],[0.48,0.04],[0.92,0.98],[0.04,1.02]]],
+        'Ε': [[[0.85,0.06],[0.16,0.08],[0.12,0.98],[0.88,0.96]], [[0.15,0.52],[0.72,0.5]]],
+        'Η': [[[0.14,0.04],[0.1,1]], [[0.84,0.03],[0.82,1.02]], [[0.12,0.52],[0.85,0.48]]],
+        'Ι': [[[0.48,0.05],[0.45,1.0]]],
+        'Κ': [[[0.16,0.04],[0.14,1.0]], [[0.84,0.06],[0.18,0.54],[0.86,0.99]]],
+        'Λ': [[[0.08,1],[0.48,0.04],[0.9,1.02]]],
+        'Μ': [[[0.08,1],[0.16,0.05],[0.5,0.62],[0.84,0.04],[0.92,1.02]]],
+        'Ν': [[[0.1,1],[0.14,0.05],[0.84,0.98],[0.88,0.03]]],
+        'Ο': [[[0.52,0.06],[0.16,0.28],[0.12,0.76],[0.46,1.0],[0.84,0.78],[0.86,0.28],[0.5,0.08]]],
+        'Π': [[[0.14,1],[0.16,0.08],[0.86,0.06],[0.84,1.02]]],
+        'Ρ': [[[0.16,1.02],[0.18,0.06],[0.76,0.1],[0.84,0.34],[0.68,0.52],[0.16,0.54]]],
+        'Σ': [[[0.86,0.08],[0.16,0.1],[0.56,0.52],[0.14,0.96],[0.88,0.98]]],
+        'Τ': [[[0.06,0.08],[0.94,0.05]], [[0.5,0.07],[0.47,1.02]]],
+        'Υ': [[[0.1,0.06],[0.48,0.52],[0.88,0.05]], [[0.48,0.52],[0.46,1.02]]],
+        'Φ': [[[0.5,0.04],[0.48,1.02]], [[0.5,0.2],[0.16,0.36],[0.16,0.68],[0.5,0.82],[0.84,0.68],[0.84,0.36],[0.5,0.2]]],
+        'α': [[[0.84,0.4],[0.55,0.35],[0.2,0.48],[0.14,0.82],[0.42,1.0],[0.72,0.78],[0.88,0.38],[0.82,0.96],[0.96,0.98]]],
+        'β': [[[0.2,1.32],[0.22,0.12],[0.64,0.06],[0.78,0.24],[0.52,0.46],[0.82,0.64],[0.72,0.94],[0.32,0.98],[0.22,0.88]]],
+        'γ': [[[0.12,0.38],[0.46,0.92],[0.54,1.34],[0.36,1.32],[0.44,0.95],[0.86,0.36]]],
+        'δ': [[[0.78,0.04],[0.32,0.22],[0.68,0.48],[0.82,0.78],[0.52,1.0],[0.18,0.84],[0.22,0.54],[0.62,0.46]]],
+        'ε': [[[0.78,0.42],[0.34,0.38],[0.2,0.54],[0.64,0.66],[0.18,0.82],[0.32,1.0],[0.82,0.94]]],
+        'ζ': [[[0.22,0.12],[0.78,0.1],[0.28,0.56],[0.24,0.88],[0.66,1.02],[0.74,1.24],[0.48,1.34]]],
+        'η': [[[0.14,0.4],[0.12,0.98]], [[0.14,0.54],[0.48,0.38],[0.76,0.46],[0.74,1.32]]],
+        'θ': [[[0.5,0.1],[0.18,0.38],[0.16,0.84],[0.48,1.0],[0.8,0.82],[0.82,0.36],[0.5,0.1]], [[0.2,0.56],[0.8,0.54]]],
+        'ι': [[[0.46,0.38],[0.42,0.96],[0.58,0.98]]],
+        'κ': [[[0.16,0.34],[0.14,1.0]], [[0.78,0.38],[0.2,0.68],[0.82,0.98]]],
+        'λ': [[[0.18,0.06],[0.84,1.0]], [[0.52,0.52],[0.12,1.0]]],
+        'μ': [[[0.14,1.34],[0.18,0.38],[0.22,0.92],[0.52,0.96],[0.76,0.4],[0.76,0.98],[0.9,1.0]]],
+        'ν': [[[0.12,0.4],[0.46,0.98],[0.86,0.36]]],
+        'ξ': [[[0.74,0.08],[0.26,0.18],[0.66,0.42],[0.24,0.62],[0.72,0.86],[0.58,1.26],[0.34,1.32]]],
+        'ο': [[[0.5,0.38],[0.18,0.54],[0.18,0.86],[0.5,1.0],[0.8,0.84],[0.78,0.52],[0.48,0.38]]],
+        'π': [[[0.08,0.42],[0.92,0.38]], [[0.3,0.42],[0.26,0.98]], [[0.72,0.4],[0.7,0.99]]],
+        'ρ': [[[0.18,1.34],[0.18,0.52],[0.48,0.38],[0.8,0.52],[0.76,0.84],[0.44,0.96],[0.18,0.88]]],
+        'σ': [[[0.92,0.4],[0.38,0.38],[0.14,0.56],[0.18,0.88],[0.5,1.0],[0.76,0.82],[0.72,0.52],[0.44,0.4]]],
+        'ς': [[[0.78,0.4],[0.28,0.46],[0.2,0.72],[0.62,0.92],[0.68,1.16],[0.36,1.3]]],
+        'τ': [[[0.1,0.42],[0.88,0.38]], [[0.48,0.4],[0.44,0.96],[0.62,0.98]]],
+        'υ': [[[0.16,0.4],[0.2,0.84],[0.48,1.0],[0.78,0.82],[0.8,0.38]]],
+        'φ': [[[0.5,0.44],[0.16,0.58],[0.2,0.86],[0.52,0.94],[0.84,0.82],[0.82,0.54],[0.5,0.44]], [[0.52,0.22],[0.46,1.34]]],
+        'χ': [[[0.16,0.38],[0.82,1.26]], [[0.82,0.38],[0.16,1.26]]],
+        'ψ': [[[0.16,0.4],[0.22,0.84],[0.5,0.92],[0.78,0.82],[0.82,0.4]], [[0.5,0.22],[0.48,1.32]]],
+        'ω': [[[0.14,0.42],[0.16,0.88],[0.38,0.98],[0.5,0.62],[0.64,0.98],[0.86,0.86],[0.84,0.4]]],
+        '(': [[[0.66,0.04],[0.32,0.48],[0.64,1.08]]],
+        ')': [[[0.34,0.04],[0.68,0.48],[0.36,1.08]]],
+        ',': [[[0.52,0.88],[0.4,1.18]]],
+        '.': [[[0.46,0.9],[0.54,0.94]]],
+      };
+
+      const ACCENTED_BASE = {
+        'ά': 'α', 'έ': 'ε', 'ή': 'η', 'ί': 'ι', 'ό': 'ο', 'ύ': 'υ', 'ώ': 'ω',
+        'ϊ': 'ι', 'ϋ': 'υ', 'ΐ': 'ι', 'ΰ': 'υ',
+        'Ά': 'Α', 'Έ': 'Ε', 'Ή': 'Η', 'Ί': 'Ι', 'Ό': 'Ο', 'Ύ': 'Υ', 'Ώ': 'Ω',
+      };
+
+
+
+      let currentT = 0;
+      let isPlaying = false;
+      let speed = 1;
+      let lastWallMs = performance.now();
+
+      const btnPlay = document.getElementById('btnPlay');
+      const playIcon = document.getElementById('playIcon');
+      const playLabel = document.getElementById('playLabel');
+      const btnRestart = document.getElementById('btnRestart');
+      const btnVoice = document.getElementById('btnVoice');
+      const lblVoice = document.getElementById('lblVoice');
+      const btnMusic = document.getElementById('btnMusic');
+      const lblMusic = document.getElementById('lblMusic');
+      const btnSubs = document.getElementById('btnSubs');
+      const lblSubs = document.getElementById('lblSubs');
+      const scrubber = document.getElementById('scrubber');
+      const timeCur = document.getElementById('timeCur');
+      const btnRecord = document.getElementById('btnRecord');
+      const recLabel = document.getElementById('recLabel');
+      const unlockOverlay = document.getElementById('soundUnlockOverlay');
+
+      function syncPlayUi() {
+        playIcon.textContent = isPlaying ? '⏸' : '▶';
+        playLabel.textContent = isPlaying ? 'Pause' : 'Play';
+      }
+
+      async function ensureAudioUnlockedAndStart(offsetSec) {
+        // CRITICAL for iOS/iPadOS Safari & Chrome: unlock synchronously BEFORE any `await`!
+        unlockAudioSync();
+        await initAudioEngine();
+        if (audioCtx && audioCtx.state !== 'running') {
+          try { await audioCtx.resume(); } catch (_) {}
+        }
+        unlockOverlay.classList.add('hidden');
+        if (isPlaying) startAudioAt(offsetSec);
+      }
+
+      unlockOverlay.addEventListener('click', async () => {
+        isPlaying = true;
+        syncPlayUi();
+        await ensureAudioUnlockedAndStart(currentT >= TOTAL_DUR - 0.05 ? 0 : currentT);
+      });
+
+      btnPlay.addEventListener('click', async () => {
+        if (currentT >= TOTAL_DUR - 0.05) currentT = 0;
+        isPlaying = !isPlaying;
+        syncPlayUi();
+        lastWallMs = performance.now();
+        if (isPlaying) await ensureAudioUnlockedAndStart(currentT);
+        else stopAudioNodes();
+      });
+
+      btnRestart.addEventListener('click', async () => {
+        currentT = 0;
+        isPlaying = true;
+        syncPlayUi();
+        lastWallMs = performance.now();
+        await ensureAudioUnlockedAndStart(0);
+      });
+
+      btnVoice.addEventListener('click', () => {
+        voiceEnabled = !voiceEnabled;
+        if (voiceGainNode) voiceGainNode.gain.value = voiceEnabled ? 1.0 : 0.0;
+        lblVoice.textContent = voiceEnabled ? 'Voice: ON' : 'Voice: OFF';
+        btnVoice.className = voiceEnabled ? 'eb-btn eb-btn-primary' : 'eb-btn eb-btn-muted';
+      });
+
+      btnMusic.addEventListener('click', () => {
+        musicEnabled = !musicEnabled;
+        if (musicGainNode) musicGainNode.gain.value = musicEnabled ? 1.0 : 0.0;
+        lblMusic.textContent = musicEnabled ? 'Music & SFX: ON' : 'Music & SFX: OFF';
+        btnMusic.className = musicEnabled ? 'eb-btn eb-btn-primary' : 'eb-btn eb-btn-muted';
+      });
+
+      btnSubs.addEventListener('click', () => {
+        subsEnabled = !subsEnabled;
+        lblSubs.textContent = subsEnabled ? 'Subtitles: ON' : 'Subtitles: OFF';
+        btnSubs.className = subsEnabled ? 'eb-btn eb-btn-secondary' : 'eb-btn eb-btn-muted';
+        renderSceneAt(currentT);
+      });
+      const btnWordHl = document.getElementById('btnWordHl');
+      const lblWordHl = document.getElementById('lblWordHl');
+      if (btnWordHl) {
+        btnWordHl.addEventListener('click', () => {
+          wordHlEnabled = !wordHlEnabled;
+          lblWordHl.textContent = wordHlEnabled ? 'Word Highlight: ON' : 'Word Highlight: OFF';
+          btnWordHl.className = wordHlEnabled ? 'eb-btn eb-btn-primary' : 'eb-btn eb-btn-muted';
+          renderSceneAt(currentT);
+        });
+      }
+
+      scrubber.addEventListener('input', () => {
+        currentT = (Number(scrubber.value) / 1000) * TOTAL_DUR;
+        timeCur.textContent = currentT.toFixed(1).padStart(4, '0') + 's';
+        if (isPlaying && audioReady) startAudioAt(currentT);
+        renderSceneAt(currentT);
+      });
+
+      document.querySelectorAll('.spd-btn').forEach((b) => {
+        b.addEventListener('click', () => {
+          speed = Number(b.dataset.speed || 1);
+          document.querySelectorAll('.spd-btn').forEach((x) => {
+            x.className = 'spd-btn eb-btn eb-btn-secondary';
+          });
+          b.className = 'spd-btn eb-btn eb-btn-primary';
+          if (isPlaying && audioReady) startAudioAt(currentT);
+        });
+      });
+
+      let activeRecorder = null;
+      btnRecord.addEventListener('click', async () => {
+        if (activeRecorder && activeRecorder.state === 'recording') {
+          activeRecorder.stop();
+          return;
+        }
+        await initAudioEngine();
+        if (audioCtx && audioCtx.state === 'suspended') await audioCtx.resume();
+        unlockOverlay.classList.add('hidden');
+
+        const canvasStream = canvas.captureStream(60);
+        const combinedTracks = [...canvasStream.getVideoTracks()];
+        if (mediaStreamDest) {
+          combinedTracks.push(...mediaStreamDest.stream.getAudioTracks());
+        }
+        const mixedStream = new MediaStream(combinedTracks);
+
+        const mimeCandidates = [
+          'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+          'video/mp4',
+          'video/webm;codecs=vp9,opus',
+          'video/webm;codecs=vp8,opus',
+          'video/webm',
+        ];
+        const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || 'video/webm';
+        const chunks = [];
+        const rec = new MediaRecorder(mixedStream, {
+          mimeType,
+          videoBitsPerSecond: 6_500_000,
+          audioBitsPerSecond: 128_000,
+        });
+        activeRecorder = rec;
+        rec.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data);
+        };
+        rec.onstop = () => {
+          const blob = new Blob(chunks, { type: mimeType });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'explainboards-diafora-dynamikou-kykloma.' + (mime.includes('mp4') ? 'mp4' : 'webm');
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 10000);
+          recLabel.textContent = 'Record .webm (60fps + Voice + SFX)';
+          activeRecorder = null;
+        };
+
+        currentT = 0;
+        isPlaying = true;
+        syncPlayUi();
+        recLabel.textContent = 'Recording... (Click to stop)';
+        rec.start(200);
+        startAudioAt(0);
+      });
+
+      function tick(nowMs) {
+        const dt = Math.min(0.1, (nowMs - lastWallMs) / 1000);
+        lastWallMs = nowMs;
+
+        if (isPlaying) {
+          if (audioPlaying && audioCtx && audioCtx.state === 'running') {
+            const elapsedAudio = Math.max(0, audioCtx.currentTime - audioAnchorCtxTime) * speed;
+            currentT = audioAnchorT + elapsedAudio;
+          } else {
+            currentT += dt * speed;
+          }
+          if (currentT >= TOTAL_DUR) {
+            currentT = TOTAL_DUR;
+            isPlaying = false;
+            stopAudioNodes();
+            syncPlayUi();
+            if (activeRecorder && activeRecorder.state === 'recording') {
+              activeRecorder.stop();
+            }
+          }
+          scrubber.value = String(Math.round((currentT / TOTAL_DUR) * 1000));
+          timeCur.textContent = currentT.toFixed(1).padStart(4, '0') + 's';
+        }
+
+        try {
+          renderSceneAt(currentT);
+        } catch (err) {
+          console.error('[prosomoioseis-fysikis] renderSceneAt error:', err);
+        }
+        requestAnimationFrame(tick);
+      }
+
+      (async () => {
+        await loadCustomPenFonts();
+        const previewTParam = new URLSearchParams(window.location.search).get('previewT');
+        if (previewTParam !== null && !Number.isNaN(Number(previewTParam))) {
+          isPlaying = false;
+          currentT = Math.max(0, Math.min(TOTAL_DUR, Number(previewTParam)));
+          if (unlockOverlay) unlockOverlay.classList.add('hidden');
+          const ytCenter = document.getElementById('ytCenterPlay');
+          const ytBar = document.getElementById('ytBottomBar');
+          if (ytCenter) ytCenter.style.display = 'none';
+          if (ytBar) ytBar.style.display = 'none';
+          renderSceneAt(currentT);
+          return;
+        }
+        renderSceneAt(0);
+        lastWallMs = performance.now();
+        requestAnimationFrame(tick);
+        try {
+          await initAudioEngine();
+          if (audioCtx && audioCtx.state === 'suspended') {
+            try { await audioCtx.resume(); } catch (_) {}
+          }
+          if (audioCtx && audioCtx.state === 'running') {
+            isPlaying = true;
+            syncPlayUi();
+            startAudioAt(0);
+          } else {
+            currentT = st(0, 0.85);
+            renderSceneAt(currentT);
+            unlockOverlay.classList.remove('hidden');
+          }
+        } catch (_) {
+          isPlaying = true;
+          syncPlayUi();
+        }
+      })();
+
+
+
+
+
+      window.__ebTotalDur = TOTAL_DUR;
+      window.__ebSeekForExport = async function(t) {
+        isPlaying = false;
+        stopAudioNodes();
+        if (unlockOverlay) unlockOverlay.classList.add('hidden');
+        currentT = Math.max(0, Math.min(TOTAL_DUR, t));
+        scrubber.value = String(Math.round((currentT / TOTAL_DUR) * 1000));
+        timeCur.textContent = currentT.toFixed(1).padStart(4, '0') + 's';
+        renderSceneAt(currentT);
+      };
+      window.__ebRenderMasterWavBlob = async function() {
+        const sr = 24000;
+        const totalSamples = Math.ceil(TOTAL_DUR * sr);
+        const offCtx = new OfflineAudioContext(2, totalSamples, sr);
+        const prevCtx = audioCtx;
+        audioCtx = offCtx;
+        const mBuf = synthesizeNeutralMusicAndSfx(sr);
+        audioCtx = prevCtx;
+
+        const outL = new Float32Array(mBuf.getChannelData(0));
+        const outR = new Float32Array(mBuf.getChannelData(1));
+
+        for (const clip of VO_CLIPS) {
+          let arr;
+          if (clip.audioB64) {
+            arr = b64ToArrayBuffer(clip.audioB64);
+          } else if (clip.audioUrl) {
+            const r = await fetch(clip.audioUrl);
+            arr = await r.arrayBuffer();
+          } else {
+            continue;
+          }
+          const decoded = await offCtx.decodeAudioData(arr);
+          const src = decoded.getChannelData(0);
+          const ratio = decoded.sampleRate / sr;
+          const outLen = Math.floor(src.length / ratio);
+          const dstStart = Math.floor(clip.voStart * sr);
+          const copyLen = Math.min(outLen, totalSamples - dstStart);
+          const fadeSamples = Math.min(360, Math.floor(copyLen * 0.05));
+          for (let i = 0; i < copyLen; i++) {
+            let g = 0.96;
+            if (i < fadeSamples) g *= i / fadeSamples;
+            else if (copyLen - i < fadeSamples) g *= (copyLen - i) / fadeSamples;
+            const sIdx = ratio === 1 ? i : Math.min(src.length - 1, Math.floor(i * ratio));
+            const v = src[sIdx] * g;
+            outL[dstStart + i] += v;
+            outR[dstStart + i] += v;
+          }
+        }
+
+        const numChannels = 2;
+        const bytesPerSample = 2;
+        const dataBytes = totalSamples * numChannels * bytesPerSample;
+        const buf = new ArrayBuffer(44 + dataBytes);
+        const view = new DataView(buf);
+        const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + dataBytes, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, numChannels, true);
+        view.setUint32(24, sr, true);
+        view.setUint32(28, sr * numChannels * bytesPerSample, true);
+        view.setUint16(32, numChannels * bytesPerSample, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        view.setUint32(40, dataBytes, true);
+        let off = 44;
+        for (let i = 0; i < totalSamples; i++) {
+          const sL = Math.max(-1, Math.min(1, outL[i]));
+          const sR = Math.max(-1, Math.min(1, outR[i]));
+          view.setInt16(off, sL < 0 ? sL * 0x8000 : sL * 0x7FFF, true);
+          view.setInt16(off + 2, sR < 0 ? sR * 0x8000 : sR * 0x7FFF, true);
+          off += 4;
+        }
+        return new Blob([buf], { type: 'audio/wav' });
+      };
+
+
+      // =========================================================================
+      // YOUTUBE-STYLE EMBED OVERLAY CONTROLS (PLAY/PAUSE, SCRUBBER, CC ONLY)
+      // =========================================================================
+      (function initYtEmbedControls() {
+        if (!isEmbedMode) return;
+        const stageWrap = document.querySelector('.eb-stage-wrap');
+        const ytCenter = document.getElementById('ytCenterPlay');
+        const ytControls = document.getElementById('ytControls');
+        const ytBtnPlay = document.getElementById('ytBtnPlay');
+        const ytIconPlay = document.getElementById('ytIconPlay');
+        const ytIconPause = document.getElementById('ytIconPause');
+        const ytScrubber = document.getElementById('ytScrubber');
+        const ytTime = document.getElementById('ytTime');
+        const ytBtnCC = document.getElementById('ytBtnCC');
+        if (!stageWrap || !ytControls || !ytScrubber) return;
+
+        let hideTimer = null;
+        let controlsVisible = true;
+        let lastPointerType = 'mouse';
+
+        const fmtMinSec = (sec) => {
+          const s = Math.max(0, Math.floor(sec || 0));
+          const m = Math.floor(s / 60);
+          const r = s % 60;
+          return m + ':' + String(r).padStart(2, '0');
+        };
+
+        const setControlsVisible = (vis) => {
+          controlsVisible = vis;
+          ytControls.classList.toggle('yt-visible', vis);
+        };
+
+        const scheduleAutoHide = (ms) => {
+          if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+          if (isPlaying) {
+            hideTimer = setTimeout(() => {
+              if (isPlaying) setControlsVisible(false);
+            }, ms);
+          }
+        };
+
+        const syncYtUi = () => {
+          const pct = Math.max(0, Math.min(100, (currentT / Math.max(0.01, TOTAL_DUR)) * 100));
+          ytScrubber.value = String(Math.round(pct * 10));
+          ytScrubber.style.background =
+            'linear-gradient(to right, #ef4444 0%, #ef4444 ' + pct.toFixed(2) + '%, rgba(255,255,255,0.34) ' + pct.toFixed(2) + '%, rgba(255,255,255,0.34) 100%)';
+          ytTime.textContent = fmtMinSec(currentT) + ' / ' + fmtMinSec(TOTAL_DUR);
+          if (ytIconPlay && ytIconPause) {
+            ytIconPlay.style.display = isPlaying ? 'none' : 'block';
+            ytIconPause.style.display = isPlaying ? 'block' : 'none';
+          }
+          if (ytCenter) {
+            ytCenter.classList.toggle('yt-hidden', isPlaying);
+          }
+          if (!isPlaying) {
+            setControlsVisible(true);
+            if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+          }
+          if (ytBtnCC) {
+            ytBtnCC.classList.toggle('yt-cc-on', Boolean(subsEnabled));
+          }
+        };
+
+        // Sync UI smoothly with playback
+        setInterval(syncYtUi, 120);
+        syncYtUi();
+
+        const triggerPlayToggle = () => {
+          const origPlay = document.getElementById('btnPlay');
+          if (origPlay) origPlay.click();
+          setTimeout(() => {
+            syncYtUi();
+            if (isPlaying) scheduleAutoHide(lastPointerType === 'touch' ? 2400 : 1800);
+          }, 40);
+        };
+
+        if (ytCenter) {
+          ytCenter.addEventListener('click', (e) => {
+            e.stopPropagation();
+            triggerPlayToggle();
+          });
+        }
+
+        if (ytBtnPlay) {
+          ytBtnPlay.addEventListener('click', (e) => {
+            e.stopPropagation();
+            triggerPlayToggle();
+          });
+        }
+
+        ytControls.addEventListener('click', (e) => e.stopPropagation());
+        ytControls.addEventListener('pointerdown', (e) => e.stopPropagation());
+
+        ytScrubber.addEventListener('input', (e) => {
+          e.stopPropagation();
+          const origScrubber = document.getElementById('scrubber');
+          if (origScrubber) {
+            origScrubber.value = ytScrubber.value;
+            origScrubber.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+          syncYtUi();
+          scheduleAutoHide(2400);
+        });
+
+        if (ytBtnCC) {
+          ytBtnCC.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const origSubs = document.getElementById('btnSubs');
+            if (origSubs) origSubs.click();
+            syncYtUi();
+            scheduleAutoHide(2200);
+          });
+        }
+
+        // Desktop: hover shows transparent controls, leaving or pausing mouse hides them
+        stageWrap.addEventListener('pointerenter', (e) => {
+          lastPointerType = e.pointerType || 'mouse';
+          if (lastPointerType !== 'touch') {
+            setControlsVisible(true);
+            scheduleAutoHide(2200);
+          }
+        });
+        stageWrap.addEventListener('pointermove', (e) => {
+          lastPointerType = e.pointerType || 'mouse';
+          if (lastPointerType !== 'touch') {
+            setControlsVisible(true);
+            scheduleAutoHide(2200);
+          }
+        });
+        stageWrap.addEventListener('pointerleave', (e) => {
+          if ((e.pointerType || 'mouse') !== 'touch' && isPlaying) {
+            setControlsVisible(false);
+          }
+        });
+
+        // iPad & Mobile touch: tapping video toggles controls on/off (instead of immediately pausing)
+        canvas.addEventListener('pointerdown', (e) => {
+          lastPointerType = e.pointerType || 'mouse';
+        }, true);
+        canvas.addEventListener('click', (e) => {
+          if (lastPointerType === 'touch') {
+            e.stopImmediatePropagation();
+            if (!isPlaying) {
+              triggerPlayToggle();
+              return;
+            }
+            const nextVis = !controlsVisible;
+            setControlsVisible(nextVis);
+            if (nextVis) scheduleAutoHide(3000);
+          } else {
+            // Desktop click on video toggles play/pause smoothly and updates overlay
+            setTimeout(() => {
+              syncYtUi();
+              if (isPlaying) scheduleAutoHide(1800);
+            }, 40);
+          }
+        }, true);
+      })();
+
+      // Silent full-bleed preview mode for iPadOS Welcome Screen (`?preview=1&start=<sec>`)
+      try {
+        const previewParams = new URLSearchParams(window.location.search);
+        if (previewParams.get('preview') === '1') {
+          voiceEnabled = false;
+          musicEnabled = false;
+          subsEnabled = false;
+          const styleEl = document.createElement('style');
+          styleEl.textContent =
+            'html,body{margin:0!important;padding:0!important;overflow:hidden!important;background:transparent!important;width:100%!important;height:100%!important;}' +
+            '.eb-bar,.yt-only,#ytCenterPlay,#ytOverlay,#soundUnlockOverlay,header,footer{display:none!important;}' +
+            '.eb-shell{max-width:none!important;width:100vw!important;height:100vh!important;margin:0!important;padding:0!important;background:transparent!important;}' +
+            '.eb-stage-wrap{width:100vw!important;height:100vh!important;max-width:none!important;border-radius:0!important;box-shadow:none!important;border:0!important;margin:0!important;background:transparent!important;}' +
+            '#stage,canvas{width:100%!important;height:100%!important;object-fit:contain!important;display:block!important;pointer-events:none!important;background:transparent!important;}';
+          document.head.appendChild(styleEl);
+          const startSec = Number(previewParams.get('start') || 0);
+          currentT = Number.isFinite(startSec) ? Math.max(0, Math.min(TOTAL_DUR - 1, startSec)) : 0;
+          lastWallMs = performance.now();
+          isPlaying = true;
+          renderSceneAt(currentT);
+          setTimeout(() => renderSceneAt(currentT), 120);
+        }
+      } catch (_) {}
+
+    })();
+  </script>
+</body>
+</html>
+

@@ -24,6 +24,7 @@ import {
 export interface UniversalMiniSimPlayerBarProps {
   page: NotePage;
   isLivePdfMode: boolean;
+  isAdminViewerMode?: boolean;
   ctx: Record<string, any>;
 }
 
@@ -37,6 +38,7 @@ const QUICK_GRAPH_CHIPS: Array<{ key: GravityGraphKey; label: string }> = [
 export const UniversalMiniSimPlayerBar: React.FC<UniversalMiniSimPlayerBarProps> = ({
   page,
   isLivePdfMode,
+  isAdminViewerMode = false,
   ctx,
 }) => {
   const entries = React.useMemo(() => getUnifiedMiniSimEntries(page), [page]);
@@ -420,7 +422,7 @@ export const UniversalMiniSimPlayerBar: React.FC<UniversalMiniSimPlayerBarProps>
       onPointerDown={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
       style={{
-        top: isLivePdfMode ? 58 : 158,
+        top: isLivePdfMode ? 58 : isAdminViewerMode ? 194 : 158,
         transform: `translate3d(calc(-50% + ${dragOffset.x}px), ${dragOffset.y}px, 0)`,
       }}
       className="fixed left-1/2 z-[100010] flex flex-col items-center gap-2 select-none print:hidden"

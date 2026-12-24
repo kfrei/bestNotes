@@ -172,8 +172,8 @@ export const TutorialVideoModal: React.FC<TutorialVideoModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            title="Κλείσιμο (Esc)"
-            aria-label="Κλείσιμο βίντεο"
+            title={locale !== 'el' ? 'Close (Esc)' : 'Κλείσιμο (Esc)'}
+            aria-label={locale !== 'el' ? 'Close video' : 'Κλείσιμο βίντεο'}
             className="w-9 h-9 rounded-lg bg-slate-900/55 hover:bg-slate-900/85 text-white/90 hover:text-white border border-white/25 backdrop-blur-md flex items-center justify-center shadow-md transition cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -196,7 +196,13 @@ export const TutorialVideoModal: React.FC<TutorialVideoModalProps> = ({
                 : 'opacity-0 translate-y-1 group-hover/copylink:opacity-100 group-hover/copylink:translate-y-0'
             }`}
           >
-            {linkCopied ? 'Αντιγράφηκε!' : 'Αντιγραφή συνδέσμου'}
+            {linkCopied
+              ? locale !== 'el'
+                ? 'Copied!'
+                : 'Αντιγράφηκε!'
+              : locale !== 'el'
+              ? 'Copy link'
+              : 'Αντιγραφή συνδέσμου'}
           </span>
           <button
             type="button"
@@ -234,7 +240,7 @@ export const TutorialVideoModal: React.FC<TutorialVideoModalProps> = ({
                 window.setTimeout(() => setLinkCopied(false), 1800);
               }
             }}
-            aria-label="Αντιγραφή συνδέσμου βίντεο"
+            aria-label={locale !== 'el' ? 'Copy video link' : 'Αντιγραφή συνδέσμου βίντεο'}
             className={`w-[30px] h-[26px] rounded-[6px] border-[1.5px] flex items-center justify-center transition-all duration-150 cursor-pointer ${
               linkCopied
                 ? 'bg-emerald-600/85 border-emerald-300 text-white scale-105'
@@ -252,22 +258,22 @@ export const TutorialVideoModal: React.FC<TutorialVideoModalProps> = ({
         {/* 4 Proportional Corner Resize Handles (Desktop) */}
         <div
           onPointerDown={(e) => startCornerResize('nw', e)}
-          title="Σύρε τη γωνία για αλλαγή μεγέθους"
+          title={locale !== 'el' ? 'Drag corner to resize' : 'Σύρε τη γωνία για αλλαγή μεγέθους'}
           className="hidden sm:block absolute top-0 left-0 w-5 h-5 z-50 cursor-nwse-resize"
         />
         <div
           onPointerDown={(e) => startCornerResize('ne', e)}
-          title="Σύρε τη γωνία για αλλαγή μεγέθους"
+          title={locale !== 'el' ? 'Drag corner to resize' : 'Σύρε τη γωνία για αλλαγή μεγέθους'}
           className="hidden sm:block absolute top-0 right-0 w-4 h-4 z-40 cursor-nesw-resize"
         />
         <div
           onPointerDown={(e) => startCornerResize('sw', e)}
-          title="Σύρε τη γωνία για αλλαγή μεγέθους"
+          title={locale !== 'el' ? 'Drag corner to resize' : 'Σύρε τη γωνία για αλλαγή μεγέθους'}
           className="hidden sm:block absolute bottom-0 left-0 w-5 h-5 z-50 cursor-nesw-resize"
         />
         <div
           onPointerDown={(e) => startCornerResize('se', e)}
-          title="Σύρε τη γωνία για αλλαγή μεγέθους"
+          title={locale !== 'el' ? 'Drag corner to resize' : 'Σύρε τη γωνία για αλλαγή μεγέθους'}
           className="hidden sm:flex items-end justify-end absolute bottom-0 right-0 w-6 h-6 z-50 cursor-nwse-resize p-1 opacity-40 group-hover/vframe:opacity-90 transition-opacity"
         >
           <svg width="10" height="10" viewBox="0 0 10 10" className="text-white/85 pointer-events-none">

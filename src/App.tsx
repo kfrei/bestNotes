@@ -257,6 +257,7 @@ import { runAuthBootstrapEffect } from './services/storage/authBootstrapEffect';
 import { runCloudFirestoreSyncEffect } from './services/storage/cloudFirestoreSyncEffect';
 import { runPublicShowcaseSyncEffect } from './services/storage/publicShowcaseSyncEffect';
 import { AdminViewerBanner } from './features/adminViewer/AdminViewerBanner';
+import { GuestReadOnlyBanner } from './components/header/GuestReadOnlyBanner';
 import { useAdminViewerController } from './features/adminViewer/useAdminViewerController';
 import { useSplitViewController } from './features/splitView/useSplitViewController';
 import { SplitSecondaryDocumentPane } from './features/splitView/SplitSecondaryDocumentPane';
@@ -3524,7 +3525,12 @@ export default function App() {
     pauseAndReleaseSimulationsRef,
     showToast,
   });
-  isReadOnlyExternalViewRef.current = isLivePdfMode || isAdminViewerMode;
+  const isGuestTrialMode = isAuthResolved && !currentUser && !isLivePdfMode;
+  const isGuestTrialModeRef = useRef<boolean>(false);
+  isGuestTrialModeRef.current = isGuestTrialMode;
+  const isEphemeralSandboxRef = useRef<boolean>(false);
+  isEphemeralSandboxRef.current = isAdminViewerMode || isGuestTrialMode;
+  isReadOnlyExternalViewRef.current = isLivePdfMode || isAdminViewerMode || isGuestTrialMode;
 
   const {
     splitState,
@@ -4411,7 +4417,7 @@ export default function App() {
 
   const updateActivePage = useCallback(
     (...args: Parameters<ReturnType<typeof createUpdateActivePage>>) =>
-      createUpdateActivePage({ activeDrawingPageIndexRef, activeNotebookLiveRef, activePageIndexLiveRef, clonePageFast, draggingAtomHandleRef, draggingForceHandleRef, draggingSpringAmpHandleRef, draggingSpringGraphRef, draggingSpringGraphResizeRef, draggingSpringMassRef, isDrawingRef, isLivePdfModeRef, isSamePageStateForUndo, notebooksRef, pushUndoSnapshot, remoteUpdatedAtMapRef, setIsDirty, setNotebooks, setSyncStatus, simDragCommitRafRef, suppressNextUndoRecordRef, userEditedInSessionRef })(...args),
+      createUpdateActivePage({ activeDrawingPageIndexRef, activeNotebookLiveRef, activePageIndexLiveRef, clonePageFast, draggingAtomHandleRef, draggingForceHandleRef, draggingSpringAmpHandleRef, draggingSpringGraphRef, draggingSpringGraphResizeRef, draggingSpringMassRef, isAdminViewerModeRef: isEphemeralSandboxRef, isDrawingRef, isLivePdfModeRef, isSamePageStateForUndo, notebooksRef, pushUndoSnapshot, remoteUpdatedAtMapRef, setIsDirty, setNotebooks, setSyncStatus, simDragCommitRafRef, suppressNextUndoRecordRef, userEditedInSessionRef })(...args),
     [activeNotebook.id, activePageIndex, clonePageFast, isSamePageStateForUndo, pushUndoSnapshot]
   );
 
@@ -8568,7 +8574,7 @@ export default function App() {
     isClientPointOnTextElementGlyphs, isConvertingHandwriting, isDirectNodeTool, isDirty,
     isForceSimAtIntegerValues, isFullBleedWidth, isGravityRunning, isIndexedDbLoaded,
     isKnownAuthenticated, isLightweightDocMode, isLivePdfMode, isLiveTvBroadcasting,
-    canViewAdminWorkspace, adminWorkspaceOwnerUid, isAdminViewerMode, isLoadingAdminViewer, enterAdminViewerMode, exitAdminViewerMode,
+    canViewAdminWorkspace, adminWorkspaceOwnerUid, isAdminViewerMode, isGuestReadOnly: isGuestTrialMode, isLoadingAdminViewer, enterAdminViewerMode, exitAdminViewerMode,
     splitState, secondaryNotebook, showSplitPicker, setShowSplitPicker, openSplitWithNotebook, openSplitWithNewBlankNotebook, closeSplitView,
     isLoadingExternalLivePdf, isExternalStudentViewer, isPublishingLivePdf,
     isMathGraphAnimating, isMoveOnlyLassoSelection, isMultiPageSpreadEnabledRef, explicitTwoPageSpreadRef,
@@ -8700,6 +8706,10 @@ export default function App() {
           onRefresh={() => void enterAdminViewerMode()}
           onExit={exitAdminViewerMode}
         />
+      )}
+
+      {!isAdminViewerMode && isGuestTrialMode && (
+        <GuestReadOnlyBanner onOpenSignIn={() => setShowAuthModal(true)} />
       )}
 
       {!isInLibraryView && isLivePdfMode ? (

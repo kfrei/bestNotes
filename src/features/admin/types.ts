@@ -88,6 +88,8 @@ export const GEMINI_FREE_TIER_MODEL_BUCKETS: readonly GeminiModelBucket[] = [
   { id: 'gemini-3.5-flash-lite', shortLabel: '3.5 Lite', rpd: 500, color: '#f59e0b' },
   { id: 'gemini-3.1-flash-lite', shortLabel: '3.1 Lite', rpd: 500, color: '#f97316' },
   { id: 'gemini-2.5-flash', shortLabel: '2.5 Flash', rpd: 20, color: '#e11d48' },
+  { id: 'gemma-4-31b-it', shortLabel: 'Gemma 4 31B', rpd: 1500, color: '#14b8a6' },
+  { id: 'gemma-4-26b-a4b-it', shortLabel: 'Gemma 4 26B', rpd: 1500, color: '#0ea5e9' },
 ];
 
 export const GEMINI_FREE_TIER_RPD_PER_MODEL = 20;

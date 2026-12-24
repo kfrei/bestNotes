@@ -270,6 +270,7 @@ export const EditorFloatingPanelsHost: React.FC<EditorFloatingPanelsHostProps> =
           <LazyUniversalMiniSimPlayerBar
             page={activePage}
             isLivePdfMode={Boolean(isLivePdfMode)}
+            isAdminViewerMode={Boolean(ctx?.isAdminViewerMode || ctx?.isGuestReadOnly)}
             ctx={ctx}
           />
         </React.Suspense>

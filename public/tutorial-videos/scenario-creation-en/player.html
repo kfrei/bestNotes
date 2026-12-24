@@ -1,0 +1,3076 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>ExplainBoards — Scenario Creation · Tools, AI, Word/PDF & Strategies</title>
+  <style>
+    @font-face {
+      font-family: 'ExplainBoardsPen';
+      src: url('/fonts/ExplainBoardsPen.otf') format('opentype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: block;
+    }
+    @font-face {
+      font-family: 'ExplainBoardsPenBold';
+      src: url('/fonts/ExplainBoardsPenBold.otf') format('opentype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: block;
+    }
+    :root {
+      --background: #f5f3ee;
+      --foreground: #0f172a;
+      --card: #fdfbf7;
+      --border: #dfd8cb;
+      --primary: #1b2a4a;
+      --primary-foreground: #ffffff;
+      --secondary: #ede8dd;
+      --secondary-foreground: #1e293b;
+      --muted-foreground: #64748b;
+    }
+    body {
+      background: var(--background);
+      color: var(--foreground);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+      margin: 0;
+      padding: 16px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .eb-shell { max-width: 1024px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .eb-bar { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; box-shadow: 0 2px 10px rgba(15,23,42,0.04); }
+    .eb-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .eb-btn { border: 1px solid transparent; border-radius: 12px; padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: opacity 0.15s, transform 0.12s; }
+    .eb-btn:hover { opacity: 0.92; }
+    .eb-btn-primary { background: #1b2a4a; color: #ffffff; }
+    .eb-btn-secondary { background: #ede8dd; color: #1e293b; border-color: #dfd8cb; }
+    .eb-btn-muted { background: #f3efe6; color: #64748b; border-color: #e5e0d5; }
+    .eb-stage-wrap { position: relative; border-radius: 18px; overflow: hidden; border: 1px solid var(--border); box-shadow: 0 14px 34px rgba(15,23,42,0.10); background: #f3f4f6; }
+    .eb-canvas { width: 100%; height: auto; display: block; }
+    .eb-unlock { position: absolute; inset: 0; background: rgba(15,23,42,0.26); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; z-index: 20; cursor: pointer; }
+    .eb-unlock.hidden { display: none !important; }
+    .eb-stream-pill { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(35,73,120,0.22); background: rgba(35,73,120,0.08); color: #234978; white-space: nowrap; }
+    .yt-only { display: none; }
+    body.eb-embed { padding: 0 !important; margin: 0 !important; width: 100vw; height: 100vh; overflow: hidden; background: #0f172a; }
+    body.eb-embed .eb-shell { max-width: 100% !important; width: 100vw; height: 100vh; margin: 0; gap: 0; }
+    body.eb-embed .eb-bar { display: none !important; }
+    body.eb-embed .eb-stage-wrap { width: 100%; height: 100%; border-radius: 0 !important; border: 0 !important; box-shadow: none !important; background: #0f172a; display: flex; align-items: center; justify-content: center; }
+    body.eb-embed .eb-canvas { width: 100%; height: 100%; object-fit: contain; display: block; cursor: pointer; }
+    body.eb-embed #soundUnlockOverlay { display: none !important; }
+    body.eb-embed .yt-only { display: flex; }
+
+    /* Centered YouTube-style circular Play button when paused */
+    .yt-center-play {
+      position: absolute;
+      inset: 0;
+      align-items: center;
+      justify-content: center;
+      background: rgba(15, 23, 42, 0.22);
+      z-index: 25;
+      cursor: pointer;
+      opacity: 1;
+      transition: opacity 220ms ease;
+    }
+    .yt-center-play.yt-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .yt-center-circle {
+      width: 78px;
+      height: 78px;
+      border-radius: 999px;
+      border: 2.5px solid rgba(255, 255, 255, 0.94);
+      background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+      transition: transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1), background 180ms ease;
+    }
+    .yt-center-play:hover .yt-center-circle {
+      transform: scale(1.1);
+      background: rgba(15, 23, 42, 0.72);
+    }
+
+    /* YouTube-style transparent bottom gradient overlay bar */
+    .yt-controls {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      padding: 28px 54px 12px 16px;
+      background: linear-gradient(to top, rgba(15, 23, 42, 0.84) 0%, rgba(15, 23, 42, 0.42) 58%, rgba(15, 23, 42, 0) 100%);
+      flex-direction: row;
+      align-items: center;
+      gap: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 220ms ease;
+    }
+    .yt-controls.yt-visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .yt-icon-btn {
+      background: transparent;
+      border: 0;
+      color: #ffffff;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+      transition: background 150ms ease, transform 150ms ease, opacity 150ms ease;
+    }
+    .yt-icon-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      transform: scale(1.06);
+    }
+    .yt-scrubber-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .yt-range {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.32);
+      outline: none;
+      cursor: pointer;
+      transition: height 140ms ease;
+    }
+    .yt-range:hover {
+      height: 6px;
+    }
+    .yt-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 999px;
+      background: #ef4444;
+      box-shadow: 0 0 0 2px rgba(255,255,255,0.92);
+      cursor: pointer;
+      transition: transform 140ms ease;
+    }
+    .yt-range:hover::-webkit-slider-thumb {
+      transform: scale(1.18);
+    }
+    .yt-range::-moz-range-thumb {
+      width: 13px;
+      height: 13px;
+      border: 2px solid rgba(255,255,255,0.92);
+      border-radius: 999px;
+      background: #ef4444;
+      cursor: pointer;
+    }
+    .yt-time {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.94);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+    }
+    .yt-cc-btn {
+      position: relative;
+      background: transparent;
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      color: #ffffff;
+      height: 26px;
+      padding: 0 7px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      opacity: 0.62;
+      transition: opacity 160ms ease, background 160ms ease, transform 150ms ease;
+    }
+    .yt-cc-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      opacity: 1;
+      transform: scale(1.05);
+    }
+    .yt-cc-btn.yt-cc-on {
+      opacity: 1;
+      background: rgba(255, 255, 255, 0.14);
+    }
+    .yt-cc-btn.yt-cc-on::after {
+      content: '';
+      position: absolute;
+      left: 3px;
+      right: 3px;
+      bottom: -5px;
+      height: 2.5px;
+      border-radius: 999px;
+      background: #ef4444;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 m-0 select-none">
+  <div class="eb-shell max-w-5xl mx-auto space-y-3">
+    <!-- Top Player & Audio Controls Card -->
+    <div class="eb-bar bg-[var(--card)] border border-[var(--border)] rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="eb-group flex flex-wrap items-center gap-2">
+        <button id="btnPlay" class="eb-btn eb-btn-primary">
+          <span id="playIcon">⏸</span>
+          <span id="playLabel">Pause</span>
+        </button>
+        <button id="btnRestart" class="eb-btn eb-btn-secondary">
+          ↺ Restart
+        </button>
+
+        <button id="btnVoice" class="eb-btn eb-btn-primary">
+          <span>🎙</span><span id="lblVoice">Voice: ON</span>
+        </button>
+        <button id="btnMusic" class="eb-btn eb-btn-primary">
+          <span>🎵</span><span id="lblMusic">Music &amp; SFX: ON</span>
+        </button>
+        <button id="btnSubs" class="eb-btn eb-btn-secondary">
+          <span>💬</span><span id="lblSubs">Subtitles: ON</span>
+        </button>
+        <button id="btnWordHl" class="eb-btn eb-btn-primary" title="Orange highlight on the spoken word">
+          <span style="color:#fb923c;">●</span><span id="lblWordHl">Word Highlight: ON</span>
+        </button>
+
+        <div class="eb-group" style="font-size:12px;color:#64748b;padding-left:4px;">
+          <span>Speed:</span>
+          <button data-speed="1" class="spd-btn eb-btn eb-btn-primary" style="padding:4px 8px;border-radius:8px;">1×</button>
+          <button data-speed="1.25" class="spd-btn eb-btn eb-btn-secondary" style="padding:4px 8px;border-radius:8px;">1.25×</button>
+          <button data-speed="1.5" class="spd-btn eb-btn eb-btn-secondary" style="padding:4px 8px;border-radius:8px;">1.5×</button>
+        </div>
+      </div>
+
+      <div class="eb-group">
+        <span id="streamBadge" class="eb-stream-pill" title="Progressive per-scene audio streaming (~50 KB/scene)">⚡ Streaming</span>
+        <span id="stepBadge" style="font-size:12px;font-weight:600;color:#64748b;">1/11 · Scenarios Panel: 3 Ways to Build</span>
+        <button id="btnRecord" class="eb-btn eb-btn-secondary">
+          <span style="width:8px;height:8px;border-radius:999px;background:#f43f5e;display:inline-block;"></span>
+          <span id="recLabel">Record .webm (60fps + Voice + SFX)</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Scrubber Bar -->
+    <div class="eb-bar" style="padding:8px 16px;font-size:12px;">
+      <span id="timeCur" style="font-family:ui-monospace,monospace;color:#64748b;width:46px;">00.0s</span>
+      <input id="scrubber" type="range" min="0" max="1000" value="0" style="flex:1;accent-color:#1b2a4a;cursor:pointer;" />
+      <span id="timeTot" style="font-family:ui-monospace,monospace;color:#64748b;width:46px;text-align:right;">90.4s</span>
+    </div>
+
+    <!-- Recorded Viewport Canvas -->
+    <div class="eb-stage-wrap">
+      <canvas id="stage" width="1280" height="926" class="eb-canvas"></canvas>
+      <div id="ytCenterPlay" class="yt-only yt-center-play" aria-label="Play">
+        <div class="yt-center-circle">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="#ffffff" style="margin-left:3px;">
+            <polygon points="6,4 20,12 6,20"></polygon>
+          </svg>
+        </div>
+      </div>
+      <div id="ytControls" class="yt-only yt-controls">
+        <button id="ytBtnPlay" type="button" class="yt-icon-btn" title="Play / Pause" aria-label="Play / Pause">
+          <svg id="ytIconPlay" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="6,4 20,12 6,20"></polygon>
+          </svg>
+          <svg id="ytIconPause" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="display:none;">
+            <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+            <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+          </svg>
+        </button>
+        <div class="yt-scrubber-wrap">
+          <input id="ytScrubber" class="yt-range" type="range" min="0" max="1000" value="0" aria-label="Timeline" />
+          <span id="ytTime" class="yt-time">0:00 / 2:40</span>
+        </div>
+        <button id="ytBtnCC" type="button" class="yt-cc-btn yt-cc-on" title="Subtitles ON / OFF" aria-label="Subtitles ON / OFF">CC</button>
+      </div>
+      <div id="soundUnlockOverlay" class="eb-unlock hidden">
+        <div style="background:rgba(253,251,247,0.96);border:1px solid #fff;box-shadow:0 24px 48px rgba(15,23,42,0.24);border-radius:24px;padding:20px 28px;display:flex;align-items:center;gap:16px;">
+          <div style="width:48px;height:48px;border-radius:16px;background:#1b2a4a;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;">🔊</div>
+          <div>
+            <div style="font-size:14px;font-weight:700;color:#1b2a4a;">Click to Play — Scenario Creation</div>
+            <div style="font-size:12px;color:#475569;margin-top:2px;">Manual Blocks · AI &amp; Strategies · Import Word/PDF · Albert AI &amp; Live PDF</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      let isEmbedMode = false;
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('embed') === '1') {
+          isEmbedMode = true;
+          document.body.classList.add('eb-embed');
+        }
+      } catch (_) {}
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1280;
+      const H = 926;
+      const STAGE_H = 926;
+      
+      const TOTAL_DUR = 160.48;
+      const VO_CLIPS = [{"id":"s1","tag":"1/11 · Scenarios Panel: 3 Ways to Build","subtitle":"In ExplainBoards, you can build complete interactive teaching scenarios in three different ways: manually with our tools, automatically with AI, or by bringing an existing Word or PDF file to life.","subA":"In ExplainBoards, you can build complete interactive teaching scenarios in three different ways: manually with our tools, automatically with AI, or by bringing an existing Word or PDF file to life.","subB":"","voStart":0.55,"voEnd":15.04,"duration":14.49,"sceneStart":0,"sceneEnd":16.39,"audioUrl":"./s1.m4a"},{"id":"s2","tag":"2/11 · Single Page vs A4 Pages & Columns","subtitle":"Clicking Scenarios opens the left menu. Choose between A4 Pages or a Single Continuous Page, where every row easily splits into one or two columns so text, images, and questions sit cleanly side by side.","subA":"Clicking Scenarios opens the left menu. Choose between A4 Pages or a Single Continuous Page, where every row easily splits into one or two columns so text, images, and questions sit cleanly side by side.","subB":"","voStart":16.89,"voEnd":32.7,"duration":15.81,"sceneStart":16.39,"sceneEnd":34.05,"audioUrl":"./s2.m4a"},{"id":"s3","tag":"3/11 · Manual Block Insertion","subtitle":"From Insert on Page, add section headers, text with images, multiple-choice questions, true or false, fill-in-the-blank, hypothesis puzzles, data tables, graphs, or embedded simulations.","subA":"From Insert on Page, add section headers, text with images, multiple-choice questions, true or false, fill-in-the-blank, hypothesis puzzles, data tables, graphs, or embedded simulations.","subB":"","voStart":34.55,"voEnd":50.2,"duration":15.65,"sceneStart":34.05,"sceneEnd":51.55,"audioUrl":"./s3.m4a"},{"id":"s4","tag":"4/11 · Configuring Albert AI Tutor","subtitle":"On every closed question, the teacher sets Albert’s help level: no help, a short hint, or an open Socratic AI dialogue that guides the student without giving away the answer.","subA":"On every closed question, the teacher sets Albert’s help level: no help, a short hint, or an open Socratic AI dialogue that guides the student without giving away the answer.","subB":"","voStart":52.05,"voEnd":63.98,"duration":11.93,"sceneStart":51.55,"sceneEnd":65.33,"audioUrl":"./s4.m4a"},{"id":"s5","tag":"5/11 · New Scenario with AI (Topic or Textbook Link)","subtitle":"To save time, click New Scenario with AI. Simply type the lesson topic — or paste a textbook link directly — and choose the grade level and lesson duration.","subA":"To save time, click New Scenario with AI. Simply type the lesson topic — or paste a textbook link directly — and choose the grade level and lesson duration.","subB":"","voStart":65.83,"voEnd":76.48,"duration":10.65,"sceneStart":65.33,"sceneEnd":77.83,"audioUrl":"./s5.m4a"},{"id":"s6","tag":"6/11 · Teaching Strategy & Target Skills","subtitle":"Here lies the strongest pedagogical tool: choose a teaching strategy — such as inquiry-based learning or guided discovery — along with the exact skills you want to target.","subA":"Here lies the strongest pedagogical tool: choose a teaching strategy — such as inquiry-based learning or guided discovery — along with the exact skills you want to target.","subB":"","voStart":78.33,"voEnd":90.34,"duration":12.01,"sceneStart":77.83,"sceneEnd":91.69,"audioUrl":"./s6.m4a"},{"id":"s7","tag":"7/11 · Automatic Structure & Albert Alignment","subtitle":"The scenario builds automatically following the phases of your chosen strategy, while Albert adapts his guiding questions to match those exact same skills.","subA":"The scenario builds automatically following the phases of your chosen strategy, while Albert adapts his guiding questions to match those exact same skills.","subB":"","voStart":92.19,"voEnd":102.2,"duration":10.01,"sceneStart":91.69,"sceneEnd":103.55,"audioUrl":"./s7.m4a"},{"id":"s8","tag":"8/11 · Bringing Ready Word / PDF Files to Life","subtitle":"Already have a worksheet in Word or PDF? Click Import Word or PDF, upload it, and the app automatically converts prompts, images, tables, and exercises into editable interactive blocks.","subA":"Already have a worksheet in Word or PDF? Click Import Word or PDF, upload it, and the app automatically converts prompts, images, tables, and exercises into editable interactive blocks.","subB":"","voStart":104.05,"voEnd":118.22,"duration":14.17,"sceneStart":103.55,"sceneEnd":119.57,"audioUrl":"./s8.m4a"},{"id":"s9","tag":"9/11 · Student Preview & Albert Dialogue","subtitle":"Every element stays fully editable with text, reordering, and undo. Using Student Preview at the top of the menu, test the scenario exactly as your class will experience it.","subA":"Every element stays fully editable with text, reordering, and undo. Using Student Preview at the top of the menu, test the scenario exactly as your class will experience it.","subB":"","voStart":120.07,"voEnd":132.52,"duration":12.45,"sceneStart":119.57,"sceneEnd":133.87,"audioUrl":"./s9.m4a"},{"id":"s10","tag":"10/11 · Live PDF Sharing & Teacher Portal","subtitle":"Once ready, click Share Live PDF to send the link to your students. Every answer, Albert dialogue, and statistical analysis flows automatically into your Teacher Portal.","subA":"Once ready, click Share Live PDF to send the link to your students. Every answer, Albert dialogue, and statistical analysis flows automatically into your Teacher Portal.","subB":"","voStart":134.37,"voEnd":146.46,"duration":12.09,"sceneStart":133.87,"sceneEnd":147.81,"audioUrl":"./s10.m4a"},{"id":"s11","tag":"11/11 · Complete Interactive Scenario","subtitle":"In just a few minutes, you design targeted interactive scenarios that combine your teaching craft with live simulations and guided AI support.","subA":"In just a few minutes, you design targeted interactive scenarios that combine your teaching craft with live simulations and guided AI support.","subB":"","voStart":148.31,"voEnd":158.08,"duration":9.77,"sceneStart":147.81,"sceneEnd":160.48,"audioUrl":"./s11.m4a"}];
+      const KARAOKE_PHRASES = [{"t0":0.53,"t1":3.74,"words":[{"text":"In","t0":0.59,"t1":0.76},{"text":"ExplainBoards,","t0":0.76,"t1":1.97},{"text":"you","t0":1.97,"t1":2.22},{"text":"can","t0":2.22,"t1":2.48},{"text":"build","t0":2.48,"t1":2.91},{"text":"complete","t0":2.91,"t1":3.6}]},{"t0":3.54,"t1":7.53,"words":[{"text":"interactive","t0":3.6,"t1":4.55},{"text":"teaching","t0":4.55,"t1":5.24},{"text":"scenarios","t0":5.24,"t1":6.01},{"text":"in","t0":6.01,"t1":6.18},{"text":"three","t0":6.18,"t1":6.61},{"text":"different","t0":6.61,"t1":7.39}]},{"t0":7.33,"t1":10.88,"words":[{"text":"ways:","t0":7.39,"t1":7.82},{"text":"manually","t0":7.82,"t1":8.51},{"text":"with","t0":8.51,"t1":8.85},{"text":"our","t0":8.85,"t1":9.11},{"text":"tools,","t0":9.11,"t1":9.63},{"text":"automatically","t0":9.63,"t1":10.74}]},{"t0":10.68,"t1":12.69,"words":[{"text":"with","t0":10.74,"t1":11.09},{"text":"AI,","t0":11.09,"t1":11.35},{"text":"or","t0":11.35,"t1":11.52},{"text":"by","t0":11.52,"t1":11.69},{"text":"bringing","t0":11.69,"t1":12.38},{"text":"an","t0":12.38,"t1":12.55}]},{"t0":12.49,"t1":14.67,"words":[{"text":"existing","t0":12.55,"t1":13.24},{"text":"Word","t0":13.24,"t1":13.58},{"text":"or","t0":13.58,"t1":13.76},{"text":"PDF","t0":13.76,"t1":14.01},{"text":"file","t0":14.01,"t1":14.36},{"text":"to","t0":14.36,"t1":14.53}]},{"t0":14.47,"t1":15.1,"words":[{"text":"life.","t0":14.53,"t1":14.96}]},{"t0":16.87,"t1":20.21,"words":[{"text":"Clicking","t0":16.93,"t1":17.67},{"text":"Scenarios","t0":17.67,"t1":18.5},{"text":"opens","t0":18.5,"t1":18.96},{"text":"the","t0":18.96,"t1":19.24},{"text":"left","t0":19.24,"t1":19.61},{"text":"menu.","t0":19.61,"t1":20.07}]},{"t0":20.01,"t1":22.42,"words":[{"text":"Choose","t0":20.07,"t1":20.62},{"text":"between","t0":20.62,"t1":21.27},{"text":"A4","t0":21.27,"t1":21.45},{"text":"Pages","t0":21.45,"t1":21.91},{"text":"or","t0":21.91,"t1":22.1},{"text":"a","t0":22.1,"t1":22.28}]},{"t0":22.22,"t1":25.56,"words":[{"text":"Single","t0":22.28,"t1":22.84},{"text":"Continuous","t0":22.84,"t1":23.76},{"text":"Page,","t0":23.76,"t1":24.22},{"text":"where","t0":24.22,"t1":24.68},{"text":"every","t0":24.68,"t1":25.14},{"text":"row","t0":25.14,"t1":25.42}]},{"t0":25.36,"t1":27.78,"words":[{"text":"easily","t0":25.42,"t1":25.97},{"text":"splits","t0":25.97,"t1":26.53},{"text":"into","t0":26.53,"t1":26.9},{"text":"one","t0":26.9,"t1":27.17},{"text":"or","t0":27.17,"t1":27.36},{"text":"two","t0":27.36,"t1":27.64}]},{"t0":27.58,"t1":30.82,"words":[{"text":"columns","t0":27.64,"t1":28.28},{"text":"so","t0":28.28,"t1":28.47},{"text":"text,","t0":28.47,"t1":28.93},{"text":"images,","t0":28.93,"t1":29.57},{"text":"and","t0":29.57,"t1":29.85},{"text":"questions","t0":29.85,"t1":30.68}]},{"t0":30.62,"t1":32.76,"words":[{"text":"sit","t0":30.68,"t1":30.96},{"text":"cleanly","t0":30.96,"t1":31.6},{"text":"side","t0":31.6,"t1":31.97},{"text":"by","t0":31.97,"t1":32.16},{"text":"side.","t0":32.16,"t1":32.62}]},{"t0":34.53,"t1":37.3,"words":[{"text":"From","t0":34.59,"t1":34.97},{"text":"Insert","t0":34.97,"t1":35.54},{"text":"on","t0":35.54,"t1":35.73},{"text":"Page,","t0":35.73,"t1":36.21},{"text":"add","t0":36.21,"t1":36.5},{"text":"section","t0":36.5,"t1":37.16}]},{"t0":37.1,"t1":41.88,"words":[{"text":"headers,","t0":37.16,"t1":37.92},{"text":"text","t0":37.92,"t1":38.31},{"text":"with","t0":38.31,"t1":38.69},{"text":"images,","t0":38.69,"t1":39.35},{"text":"multiple-choice","t0":39.35,"t1":40.78},{"text":"questions,","t0":40.78,"t1":41.74}]},{"t0":41.68,"t1":46.45,"words":[{"text":"true","t0":41.74,"t1":42.12},{"text":"or","t0":42.12,"t1":42.31},{"text":"false,","t0":42.31,"t1":42.88},{"text":"fill-in-the-blank,","t0":42.88,"t1":44.59},{"text":"hypothesis","t0":44.59,"t1":45.55},{"text":"puzzles,","t0":45.55,"t1":46.31}]},{"t0":46.25,"t1":50.26,"words":[{"text":"data","t0":46.31,"t1":46.69},{"text":"tables,","t0":46.69,"t1":47.36},{"text":"graphs,","t0":47.36,"t1":48.02},{"text":"or","t0":48.02,"t1":48.21},{"text":"embedded","t0":48.21,"t1":48.98},{"text":"simulations.","t0":48.98,"t1":50.12}]},{"t0":52.03,"t1":54.82,"words":[{"text":"On","t0":52.09,"t1":52.25},{"text":"every","t0":52.25,"t1":52.66},{"text":"closed","t0":52.66,"t1":53.14},{"text":"question,","t0":53.14,"t1":53.87},{"text":"the","t0":53.87,"t1":54.11},{"text":"teacher","t0":54.11,"t1":54.68}]},{"t0":54.62,"t1":57.16,"words":[{"text":"sets","t0":54.68,"t1":55},{"text":"Albert’s","t0":55,"t1":55.65},{"text":"help","t0":55.65,"t1":55.97},{"text":"level:","t0":55.97,"t1":56.46},{"text":"no","t0":56.46,"t1":56.62},{"text":"help,","t0":56.62,"t1":57.02}]},{"t0":56.96,"t1":58.78,"words":[{"text":"a","t0":57.02,"t1":57.19},{"text":"short","t0":57.19,"t1":57.59},{"text":"hint,","t0":57.59,"t1":57.99},{"text":"or","t0":57.99,"t1":58.16},{"text":"an","t0":58.16,"t1":58.32},{"text":"open","t0":58.32,"t1":58.64}]},{"t0":58.58,"t1":61.29,"words":[{"text":"Socratic","t0":58.64,"t1":59.29},{"text":"AI","t0":59.29,"t1":59.45},{"text":"dialogue","t0":59.45,"t1":60.1},{"text":"that","t0":60.1,"t1":60.42},{"text":"guides","t0":60.42,"t1":60.91},{"text":"the","t0":60.91,"t1":61.15}]},{"t0":61.09,"t1":64.04,"words":[{"text":"student","t0":61.15,"t1":61.72},{"text":"without","t0":61.72,"t1":62.28},{"text":"giving","t0":62.28,"t1":62.77},{"text":"away","t0":62.77,"t1":63.09},{"text":"the","t0":63.09,"t1":63.33},{"text":"answer.","t0":63.33,"t1":63.9}]},{"t0":65.81,"t1":68.18,"words":[{"text":"To","t0":65.87,"t1":66.03},{"text":"save","t0":66.03,"t1":66.35},{"text":"time,","t0":66.35,"t1":66.75},{"text":"click","t0":66.75,"t1":67.16},{"text":"New","t0":67.16,"t1":67.4},{"text":"Scenario","t0":67.4,"t1":68.04}]},{"t0":67.98,"t1":70.27,"words":[{"text":"with","t0":68.04,"t1":68.36},{"text":"AI.","t0":68.36,"t1":68.6},{"text":"Simply","t0":68.6,"t1":69.09},{"text":"type","t0":69.09,"t1":69.41},{"text":"the","t0":69.41,"t1":69.65},{"text":"lesson","t0":69.65,"t1":70.13}]},{"t0":70.07,"t1":72.2,"words":[{"text":"topic","t0":70.13,"t1":70.53},{"text":"—","t0":70.53,"t1":70.69},{"text":"or","t0":70.69,"t1":70.85},{"text":"paste","t0":70.85,"t1":71.26},{"text":"a","t0":71.26,"t1":71.42},{"text":"textbook","t0":71.42,"t1":72.06}]},{"t0":72,"t1":74.29,"words":[{"text":"link","t0":72.06,"t1":72.38},{"text":"directly","t0":72.38,"t1":73.02},{"text":"—","t0":73.02,"t1":73.18},{"text":"and","t0":73.18,"t1":73.43},{"text":"choose","t0":73.43,"t1":73.91},{"text":"the","t0":73.91,"t1":74.15}]},{"t0":74.09,"t1":76.54,"words":[{"text":"grade","t0":74.15,"t1":74.55},{"text":"level","t0":74.55,"t1":74.95},{"text":"and","t0":74.95,"t1":75.19},{"text":"lesson","t0":75.19,"t1":75.68},{"text":"duration.","t0":75.68,"t1":76.4}]},{"t0":78.31,"t1":81.42,"words":[{"text":"Here","t0":78.37,"t1":78.69},{"text":"lies","t0":78.69,"t1":79.02},{"text":"the","t0":79.02,"t1":79.26},{"text":"strongest","t0":79.26,"t1":79.99},{"text":"pedagogical","t0":79.99,"t1":80.88},{"text":"tool:","t0":80.88,"t1":81.28}]},{"t0":81.22,"t1":83.85,"words":[{"text":"choose","t0":81.28,"t1":81.77},{"text":"a","t0":81.77,"t1":81.93},{"text":"teaching","t0":81.93,"t1":82.58},{"text":"strategy","t0":82.58,"t1":83.22},{"text":"—","t0":83.22,"t1":83.38},{"text":"such","t0":83.38,"t1":83.71}]},{"t0":83.65,"t1":87.08,"words":[{"text":"as","t0":83.71,"t1":83.87},{"text":"inquiry-based","t0":83.87,"t1":84.92},{"text":"learning","t0":84.92,"t1":85.57},{"text":"or","t0":85.57,"t1":85.73},{"text":"guided","t0":85.73,"t1":86.22},{"text":"discovery","t0":86.22,"t1":86.94}]},{"t0":86.88,"t1":89.11,"words":[{"text":"—","t0":86.94,"t1":87.11},{"text":"along","t0":87.11,"t1":87.51},{"text":"with","t0":87.51,"t1":87.83},{"text":"the","t0":87.83,"t1":88.08},{"text":"exact","t0":88.08,"t1":88.48},{"text":"skills","t0":88.48,"t1":88.97}]},{"t0":88.91,"t1":90.4,"words":[{"text":"you","t0":88.97,"t1":89.21},{"text":"want","t0":89.21,"t1":89.53},{"text":"to","t0":89.53,"t1":89.69},{"text":"target.","t0":89.69,"t1":90.26}]},{"t0":92.17,"t1":95.49,"words":[{"text":"The","t0":92.23,"t1":92.45},{"text":"scenario","t0":92.45,"t1":93.05},{"text":"builds","t0":93.05,"t1":93.49},{"text":"automatically","t0":93.49,"t1":94.46},{"text":"following","t0":94.46,"t1":95.13},{"text":"the","t0":95.13,"t1":95.35}]},{"t0":95.29,"t1":97.87,"words":[{"text":"phases","t0":95.35,"t1":95.8},{"text":"of","t0":95.8,"t1":95.95},{"text":"your","t0":95.95,"t1":96.25},{"text":"chosen","t0":96.25,"t1":96.69},{"text":"strategy,","t0":96.69,"t1":97.36},{"text":"while","t0":97.36,"t1":97.73}]},{"t0":97.67,"t1":100.33,"words":[{"text":"Albert","t0":97.73,"t1":98.18},{"text":"adapts","t0":98.18,"t1":98.63},{"text":"his","t0":98.63,"t1":98.85},{"text":"guiding","t0":98.85,"t1":99.37},{"text":"questions","t0":99.37,"t1":100.04},{"text":"to","t0":100.04,"t1":100.19}]},{"t0":100.13,"t1":102.26,"words":[{"text":"match","t0":100.19,"t1":100.56},{"text":"those","t0":100.56,"t1":100.93},{"text":"exact","t0":100.93,"t1":101.3},{"text":"same","t0":101.3,"t1":101.6},{"text":"skills.","t0":101.6,"t1":102.12}]},{"t0":104.03,"t1":106.72,"words":[{"text":"Already","t0":104.09,"t1":104.71},{"text":"have","t0":104.71,"t1":105.07},{"text":"a","t0":105.07,"t1":105.25},{"text":"worksheet","t0":105.25,"t1":106.05},{"text":"in","t0":106.05,"t1":106.22},{"text":"Word","t0":106.22,"t1":106.58}]},{"t0":106.52,"t1":108.77,"words":[{"text":"or","t0":106.58,"t1":106.76},{"text":"PDF?","t0":106.76,"t1":107.11},{"text":"Click","t0":107.11,"t1":107.56},{"text":"Import","t0":107.56,"t1":108.09},{"text":"Word","t0":108.09,"t1":108.45},{"text":"or","t0":108.45,"t1":108.63}]},{"t0":108.57,"t1":110.72,"words":[{"text":"PDF,","t0":108.63,"t1":108.98},{"text":"upload","t0":108.98,"t1":109.51},{"text":"it,","t0":109.51,"t1":109.78},{"text":"and","t0":109.78,"t1":110.05},{"text":"the","t0":110.05,"t1":110.31},{"text":"app","t0":110.31,"t1":110.58}]},{"t0":110.52,"t1":114.81,"words":[{"text":"automatically","t0":110.58,"t1":111.74},{"text":"converts","t0":111.74,"t1":112.45},{"text":"prompts,","t0":112.45,"t1":113.16},{"text":"images,","t0":113.16,"t1":113.78},{"text":"tables,","t0":113.78,"t1":114.41},{"text":"and","t0":114.41,"t1":114.67}]},{"t0":114.61,"t1":118.28,"words":[{"text":"exercises","t0":114.67,"t1":115.47},{"text":"into","t0":115.47,"t1":115.83},{"text":"editable","t0":115.83,"t1":116.54},{"text":"interactive","t0":116.54,"t1":117.52},{"text":"blocks.","t0":117.52,"t1":118.14}]},{"t0":120.05,"t1":123.14,"words":[{"text":"Every","t0":120.11,"t1":120.54},{"text":"element","t0":120.54,"t1":121.13},{"text":"stays","t0":121.13,"t1":121.56},{"text":"fully","t0":121.56,"t1":121.98},{"text":"editable","t0":121.98,"t1":122.66},{"text":"with","t0":122.66,"t1":123}]},{"t0":122.94,"t1":126.2,"words":[{"text":"text,","t0":123,"t1":123.43},{"text":"reordering,","t0":123.43,"t1":124.36},{"text":"and","t0":124.36,"t1":124.62},{"text":"undo.","t0":124.62,"t1":125.04},{"text":"Using","t0":125.04,"t1":125.47},{"text":"Student","t0":125.47,"t1":126.06}]},{"t0":126,"t1":127.9,"words":[{"text":"Preview","t0":126.06,"t1":126.66},{"text":"at","t0":126.66,"t1":126.83},{"text":"the","t0":126.83,"t1":127.08},{"text":"top","t0":127.08,"t1":127.34},{"text":"of","t0":127.34,"t1":127.51},{"text":"the","t0":127.51,"t1":127.76}]},{"t0":127.7,"t1":130.37,"words":[{"text":"menu,","t0":127.76,"t1":128.19},{"text":"test","t0":128.19,"t1":128.53},{"text":"the","t0":128.53,"t1":128.78},{"text":"scenario","t0":128.78,"t1":129.46},{"text":"exactly","t0":129.46,"t1":130.06},{"text":"as","t0":130.06,"t1":130.23}]},{"t0":130.17,"t1":132.58,"words":[{"text":"your","t0":130.23,"t1":130.57},{"text":"class","t0":130.57,"t1":130.99},{"text":"will","t0":130.99,"t1":131.33},{"text":"experience","t0":131.33,"t1":132.18},{"text":"it.","t0":132.18,"t1":132.44}]},{"t0":134.35,"t1":136.79,"words":[{"text":"Once","t0":134.41,"t1":134.74},{"text":"ready,","t0":134.74,"t1":135.24},{"text":"click","t0":135.24,"t1":135.66},{"text":"Share","t0":135.66,"t1":136.07},{"text":"Live","t0":136.07,"t1":136.41},{"text":"PDF","t0":136.41,"t1":136.65}]},{"t0":136.59,"t1":138.37,"words":[{"text":"to","t0":136.65,"t1":136.82},{"text":"send","t0":136.82,"t1":137.15},{"text":"the","t0":137.15,"t1":137.4},{"text":"link","t0":137.4,"t1":137.74},{"text":"to","t0":137.74,"t1":137.9},{"text":"your","t0":137.9,"t1":138.23}]},{"t0":138.17,"t1":141.62,"words":[{"text":"students.","t0":138.23,"t1":138.98},{"text":"Every","t0":138.98,"t1":139.4},{"text":"answer,","t0":139.4,"t1":139.98},{"text":"Albert","t0":139.98,"t1":140.48},{"text":"dialogue,","t0":140.48,"t1":141.23},{"text":"and","t0":141.23,"t1":141.48}]},{"t0":141.42,"t1":145.36,"words":[{"text":"statistical","t0":141.48,"t1":142.39},{"text":"analysis","t0":142.39,"t1":143.05},{"text":"flows","t0":143.05,"t1":143.47},{"text":"automatically","t0":143.47,"t1":144.55},{"text":"into","t0":144.55,"t1":144.88},{"text":"your","t0":144.88,"t1":145.22}]},{"t0":145.16,"t1":146.52,"words":[{"text":"Teacher","t0":145.22,"t1":145.8},{"text":"Portal.","t0":145.8,"t1":146.38}]},{"t0":148.29,"t1":150.23,"words":[{"text":"In","t0":148.35,"t1":148.51},{"text":"just","t0":148.51,"t1":148.82},{"text":"a","t0":148.82,"t1":148.98},{"text":"few","t0":148.98,"t1":149.22},{"text":"minutes,","t0":149.22,"t1":149.85},{"text":"you","t0":149.85,"t1":150.09}]},{"t0":150.03,"t1":153.79,"words":[{"text":"design","t0":150.09,"t1":150.56},{"text":"targeted","t0":150.56,"t1":151.2},{"text":"interactive","t0":151.2,"t1":152.07},{"text":"scenarios","t0":152.07,"t1":152.78},{"text":"that","t0":152.78,"t1":153.1},{"text":"combine","t0":153.1,"t1":153.65}]},{"t0":153.59,"t1":156.64,"words":[{"text":"your","t0":153.65,"t1":153.97},{"text":"teaching","t0":153.97,"t1":154.6},{"text":"craft","t0":154.6,"t1":154.99},{"text":"with","t0":154.99,"t1":155.31},{"text":"live","t0":155.31,"t1":155.63},{"text":"simulations","t0":155.63,"t1":156.5}]},{"t0":156.44,"t1":158.14,"words":[{"text":"and","t0":156.5,"t1":156.73},{"text":"guided","t0":156.73,"t1":157.21},{"text":"AI","t0":157.21,"t1":157.37},{"text":"support.","t0":157.37,"t1":158}]}];
+      const PAPER = { x: 244, y: 102, w: 988, h: 794, grid: 20 };
+      const LEFT_PILL = { x: 162, y: 40, w: 620, h: 38 };
+      const RIGHT_PILL = { x: 786, y: 40, w: 460, h: 38 };
+      const SUBBAR_TITLEBOX_X = 170;
+      const SUBBAR_BULB_X = 746;
+      const SUBBAR_BATTERY_X = 798;
+      const SUBBAR_Y = 109;
+      const DOCK = { x: 14, y: 96, w: 208, h: 742 };
+      const TOOLS = [
+        { id: 'pen', x: 184, label: 'Pen' },
+        { id: 'eraser', x: 213, label: 'Eraser' },
+        { id: 'highlighter', x: 242, label: 'Highlighter' },
+        { id: 'shape', x: 271, label: 'Shapes & Objects' },
+        { id: 'text', x: 300, label: 'Text' },
+        { id: 'rectSelect', x: 329, label: 'Rect Select' },
+        { id: 'lasso', x: 358, label: 'Freehand Lasso' },
+        { id: 'nodes', x: 387, label: 'Edit Nodes' },
+        { id: 'connectors', x: 416, label: 'Connectors' },
+        { id: 'laser', x: 445, label: 'Laser' },
+        { id: 'export', x: 484, label: 'Export' },
+        { id: 'paste', x: 513, label: 'Paste' },
+        { id: 'image', x: 542, label: 'Image' },
+        { id: 'ruler', x: 571, label: 'Ruler' },
+        { id: 'calc', x: 600, label: 'Calculator' },
+        { id: 'layers', x: 629, label: 'Layers' },
+      ];
+
+      const SWATCHES = [
+        { id: 'black', x: 982, color: '#1e293b' },
+        { id: 'red', x: 1004, color: '#e14141' },
+        { id: 'blue', x: 1026, color: '#3b78f6' },
+        { id: 'green', x: 1048, color: '#22a559' },
+        { id: 'purple', x: 1070, color: '#9b51e0' },
+      ];
+
+      const clamp01 = (v) => Math.max(0, Math.min(1, v));
+      const prog = (t, t0, t1) => clamp01((t - t0) / Math.max(0.0001, t1 - t0));
+      const easeInOut = (u) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
+      const smootherstep = (u) => {
+        const x = clamp01(u);
+        return x * x * x * (x * (x * 6 - 15) + 10);
+      };
+      const easeOutBack = (u) => {
+        const c1 = 1.55;
+        const c3 = c1 + 1;
+        const x = clamp01(u);
+        return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+      };
+      const lerp = (a, b, u) => a + (b - a) * u;
+
+      function b64ToArrayBuffer(b64) {
+        const bin = atob(b64);
+        const len = bin.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes.buffer;
+      }
+
+      let hlSpans = [
+        { x0: 472, x1: 682, y: 552 },
+        { x0: 368, x1: 428, y: 594 },
+        { x0: 386, x1: 866, y: 636 },
+      ];
+
+      function recomputeHighlighterSpans() {}
+
+      async function loadCustomPenFonts() {
+        try {
+          if (typeof FontFace !== 'undefined' && document.fonts) {
+            const fReg = new FontFace('ExplainBoardsPen', 'url(/fonts/ExplainBoardsPen.otf)', {
+              weight: '400',
+              style: 'normal',
+            });
+            const fBold = new FontFace('ExplainBoardsPenBold', 'url(/fonts/ExplainBoardsPenBold.otf)', {
+              weight: '700',
+              style: 'normal',
+            });
+            const [loadedReg, loadedBold] = await Promise.all([fReg.load(), fBold.load()]);
+            document.fonts.add(loadedReg);
+            document.fonts.add(loadedBold);
+            await document.fonts.ready;
+          }
+        } catch (_) {}
+        recomputeHighlighterSpans();
+      }
+
+      const S = VO_CLIPS;
+      const st = (idx, frac) => lerp(S[idx].sceneStart, S[idx].sceneEnd, frac);
+
+      // =========================================================================
+      // DECLARATIVE INTERACTION TIMELINE: CLICKS, SNAPS & MAGIC OCR SFX!
+      // =========================================================================
+      const INTERACTION_EVENTS = [
+        { t: st(0, 0.12), x: 118, y: 120, kind: 'click', badge: null, badgePos: 'below' },
+        { t: st(1, 0.44), x: 410, y: 210, kind: 'click', badge: null, badgePos: 'below' },
+        { t: st(3, 0.38), x: 1020, y: 310, kind: 'click', badge: null, badgePos: 'below' },
+        { t: st(4, 0.08), x: 118, y: 235, kind: 'click', badge: null, badgePos: 'below' },
+        { t: st(5, 0.45), x: 640, y: 360, kind: 'click', badge: null, badgePos: 'below' },
+        { t: st(6, 0.10), x: 640, y: 400, kind: 'ocr', badge: null, badgePos: 'below' },
+        { t: st(7, 0.08), x: 118, y: 185, kind: 'click', badge: null, badgePos: 'below' },
+        { t: st(8, 0.55), x: 1160, y: 230, kind: 'snap', badge: null, badgePos: 'below' },
+        { t: st(9, 0.12), x: 118, y: 810, kind: 'click', badge: null, badgePos: 'below' },
+      ];
+
+      // =========================================================================
+      // ULTRA-SMOOTH CINEMA CAMERA KEYFRAMES (OPEN ~1.36x-1.42x WRITING + HANN FILTER!)
+      // =========================================================================
+
+      const CAM_KEYFRAMES = [
+        { t: 0.0, cx: 640, cy: 463, s: 1.00 },
+        { t: 175.05, cx: 640, cy: 463, s: 1.00 },
+      ];
+
+      function arcPoint(x0, y0, x1, y1, rawU, liftPx = 34) {
+        const u = smootherstep(clamp01(rawU));
+        const mx = (x0 + x1) * 0.5;
+        const my = (y0 + y1) * 0.5 - liftPx;
+        const inv = 1 - u;
+        return {
+          x: inv * inv * x0 + 2 * inv * u * mx + u * u * x1,
+          y: inv * inv * y0 + 2 * inv * u * my + u * u * y1,
+        };
+      }
+
+      function getRawCameraAt(t) {
+        if (t <= CAM_KEYFRAMES[0].t) return CAM_KEYFRAMES[0];
+        const last = CAM_KEYFRAMES[CAM_KEYFRAMES.length - 1];
+        if (t >= last.t) return last;
+        for (let i = 0; i < CAM_KEYFRAMES.length - 1; i++) {
+          const a = CAM_KEYFRAMES[i];
+          const b = CAM_KEYFRAMES[i + 1];
+          if (t >= a.t && t <= b.t) {
+            const u = smootherstep((t - a.t) / Math.max(0.001, b.t - a.t));
+            return { cx: lerp(a.cx, b.cx, u), cy: lerp(a.cy, b.cy, u), s: lerp(a.s, b.s, u) };
+          }
+        }
+        return last;
+      }
+
+      function getCameraAt(t) {
+        const half = 0.42;
+        const taps = 9;
+        let sw = 0, cx = 0, cy = 0, s = 0;
+        for (let i = 0; i < taps; i++) {
+          const f = i / (taps - 1);
+          const off = (f - 0.5) * 2 * half;
+          const w = 0.5 * (1 - Math.cos(2 * Math.PI * f)) + 0.08;
+          const c = getRawCameraAt(Math.max(0, Math.min(TOTAL_DUR, t + off)));
+          cx += c.cx * w; cy += c.cy * w; s += c.s * w; sw += w;
+        }
+        return { cx: cx / sw, cy: cy / sw, s: s / sw };
+      }
+      // =========================================================================
+      // WEBAUDIO ENGINE: VOICE + DUCKED NEUTRAL MUSIC + CRISP CLICK & FANTASY OCR SFX!
+      // =========================================================================
+      let audioCtx = null;
+      let mediaStreamDest = null;
+      let voiceMasterBuffer = null;
+      let musicMasterBuffer = null;
+      let voiceGainNode = null;
+      let musicGainNode = null;
+      let activeVoiceSrc = null;
+      let activeMusicSrc = null;
+      let audioReady = false;
+      let audioPlaying = false;
+      let audioAnchorT = 0;
+      let audioAnchorCtxTime = 0;
+      let voiceEnabled = true;
+      let musicEnabled = true;
+      let subsEnabled = true;
+      let wordHlEnabled = true;
+      const RMS_FPS = 60;
+      const voiceRmsEnvelope = new Float32Array(Math.ceil(TOTAL_DUR * RMS_FPS) + 10);
+
+      function synthesizeNeutralMusicAndSfx(sampleRate) {
+        const totalSamples = Math.ceil(TOTAL_DUR * sampleRate);
+        const buf = audioCtx.createBuffer(2, totalSamples, sampleRate);
+        const L = buf.getChannelData(0);
+        const R = buf.getChannelData(1);
+
+        const chords = [
+          [130.81, 196.00, 246.94, 293.66, 329.63],
+          [110.00, 164.81, 220.00, 246.94, 261.63],
+          [87.31,  174.61, 220.00, 261.63, 329.63],
+          [98.00,  196.00, 246.94, 293.66, 329.63],
+          [130.81, 196.00, 246.94, 293.66, 329.63],
+          [110.00, 164.81, 220.00, 246.94, 261.63],
+          [87.31,  174.61, 220.00, 261.63, 329.63],
+          [130.81, 196.00, 261.63, 293.66, 329.63],
+        ];
+        const chordSpan = TOTAL_DUR / chords.length;
+        const overlap = 2.0;
+
+        chords.forEach((freqs, ci) => {
+          const tStart = Math.max(0, ci * chordSpan - (ci > 0 ? overlap * 0.5 : 0));
+          const tEnd = Math.min(TOTAL_DUR, (ci + 1) * chordSpan + (ci < chords.length - 1 ? overlap * 0.5 : 0));
+          const s0 = Math.floor(tStart * sampleRate);
+          const s1 = Math.min(totalSamples, Math.ceil(tEnd * sampleRate));
+          const dur = (s1 - s0) / sampleRate;
+
+          for (let fi = 0; fi < freqs.length; fi++) {
+            const fBase = freqs[fi];
+            const fL = fBase * (1 - 0.0009 * (fi % 2 === 0 ? 1 : -1));
+            const fR = fBase * (1 + 0.0009 * (fi % 2 === 0 ? 1 : -1));
+            const noteAmp = fi === 0 ? 0.046 : 0.025 / Math.sqrt(fi);
+            let phL = fi * 1.1;
+            let phR = fi * 1.1 + 0.45;
+            const dPhL = (2 * Math.PI * fL) / sampleRate;
+            const dPhR = (2 * Math.PI * fR) / sampleRate;
+
+            for (let s = s0; s < s1; s++) {
+              const localT = (s - s0) / sampleRate;
+              let env = 1.0;
+              const fadeIn = ci === 0 ? 0.85 : overlap;
+              const fadeOut = ci === chords.length - 1 ? 2.0 : overlap;
+              if (localT < fadeIn) env *= 0.5 - 0.5 * Math.cos((Math.PI * localT) / fadeIn);
+              if (dur - localT < fadeOut) env *= 0.5 - 0.5 * Math.cos((Math.PI * Math.max(0, dur - localT)) / fadeOut);
+
+              const feltHarm = 0.11 * Math.exp(-localT * 0.85);
+              L[s] += (Math.sin(phL) + feltHarm * Math.sin(phL * 2)) * noteAmp * env;
+              R[s] += (Math.sin(phR) + feltHarm * Math.sin(phR * 2)) * noteAmp * env;
+              phL += dPhL;
+              phR += dPhR;
+            }
+          }
+        });
+
+        const dropletScale = [523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 392.00];
+        let dropIdx = 0;
+        for (let tDrop = 1.0; tDrop < TOTAL_DUR - 1.8; tDrop += 2.7) {
+          const freq = dropletScale[dropIdx % dropletScale.length];
+          const panL = dropIdx % 2 === 0 ? 0.70 : 0.40;
+          const panR = dropIdx % 2 === 0 ? 0.40 : 0.70;
+          dropIdx++;
+          const s0 = Math.floor(tDrop * sampleRate);
+          const sLen = Math.min(totalSamples - s0, Math.floor(2.1 * sampleRate));
+          const dPh = (2 * Math.PI * freq) / sampleRate;
+          let ph = 0;
+          for (let i = 0; i < sLen; i++) {
+            const lt = i / sampleRate;
+            const atk = lt < 0.035 ? lt / 0.035 : 1.0;
+            const dec = Math.exp(-lt * 2.4);
+            const sample = (Math.sin(ph) + 0.07 * Math.sin(ph * 2) * Math.exp(-lt * 6)) * 0.019 * atk * dec;
+            L[s0 + i] += sample * panL;
+            R[s0 + i] += sample * panR;
+            ph += dPh;
+          }
+        }
+
+        for (let s = 0; s < totalSamples; s++) {
+          const t = s / sampleRate;
+          let duck = 0.70;
+          for (let k = 0; k < VO_CLIPS.length; k++) {
+            const vs = VO_CLIPS[k].voStart;
+            const ve = VO_CLIPS[k].voEnd;
+            if (t >= vs - 0.35 && t <= ve + 0.35) {
+              let w = 1.0;
+              if (t < vs) w = clamp01((t - (vs - 0.35)) / 0.35);
+              else if (t > ve) w = clamp01(((ve + 0.35) - t) / 0.35);
+              const smoothW = 0.5 - 0.5 * Math.cos(Math.PI * w);
+              duck = Math.min(duck, lerp(0.70, 0.31, smoothW));
+            }
+          }
+          if (t < 0.5) duck *= t / 0.5;
+          if (t > TOTAL_DUR - 1.8) {
+            const rem = clamp01((TOTAL_DUR - t) / 1.8);
+            duck *= 0.5 - 0.5 * Math.cos(Math.PI * rem);
+          }
+          L[s] *= duck;
+          R[s] *= duck;
+        }
+
+        const rc = 1 / (2 * Math.PI * 920);
+        const dt = 1 / sampleRate;
+        const alpha = dt / (rc + dt);
+        let prevL = 0;
+        let prevR = 0;
+        for (let s = 0; s < totalSamples; s++) {
+          prevL = prevL + alpha * (L[s] - prevL);
+          prevR = prevR + alpha * (R[s] - prevR);
+          L[s] = prevL;
+          R[s] = prevR;
+        }
+
+        const randNoise = (i) => Math.sin(i * 12.9898 + 78.233) * 43758.5453 % 1;
+        for (const ev of INTERACTION_EVENTS) {
+          if (ev.kind === 'click') {
+            const subClicks = [
+              { offset: 0.000, amp: 0.23, f1: 1950, f2: 820, dur: 0.022 },
+              { offset: 0.046, amp: 0.10, f1: 2450, f2: 1180, dur: 0.015 },
+            ];
+            for (const sc of subClicks) {
+              const s0 = Math.floor((ev.t + sc.offset) * sampleRate);
+              const sLen = Math.min(totalSamples - s0, Math.floor(sc.dur * sampleRate));
+              for (let i = 0; i < sLen; i++) {
+                if (s0 + i < 0) continue;
+                const lt = i / sampleRate;
+                const env = Math.exp(-lt * 210);
+                const crisp = (
+                  0.58 * Math.sin(2 * Math.PI * sc.f1 * lt) +
+                  0.32 * Math.sin(2 * Math.PI * sc.f2 * lt) +
+                  0.22 * (randNoise(i) - 0.5) * Math.exp(-lt * 450)
+                ) * sc.amp * env;
+                L[s0 + i] += crisp;
+                R[s0 + i] += crisp;
+              }
+            }
+          } else if (ev.kind === 'ocr') {
+            const sClick = Math.floor(ev.t * sampleRate);
+            const cLen = Math.min(totalSamples - sClick, Math.floor(0.018 * sampleRate));
+            for (let i = 0; i < cLen; i++) {
+              if (sClick + i < 0) continue;
+              const lt = i / sampleRate;
+              const v = Math.sin(2 * Math.PI * 1800 * lt) * 0.18 * Math.exp(-lt * 220);
+              L[sClick + i] += v;
+              R[sClick + i] += v;
+            }
+            const magicNotes = [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98, 1975.53];
+            magicNotes.forEach((nf, ni) => {
+              const noteStart = ev.t + 0.04 + ni * 0.046;
+              const s0 = Math.floor(noteStart * sampleRate);
+              const sLen = Math.min(totalSamples - s0, Math.floor(0.72 * sampleRate));
+              const panL = 0.5 + 0.32 * Math.sin(ni * 1.3);
+              const panR = 1.0 - panL * 0.45;
+              let phL = 0;
+              let phR = 0.3;
+              const dPhL = (2 * Math.PI * nf) / sampleRate;
+              const dPhR = (2 * Math.PI * (nf * 1.0025)) / sampleRate;
+              for (let i = 0; i < sLen; i++) {
+                if (s0 + i < 0) continue;
+                const lt = i / sampleRate;
+                const atk = lt < 0.008 ? lt / 0.008 : 1.0;
+                const dec = Math.exp(-lt * (5.2 + ni * 0.35));
+                const bellL = Math.sin(phL) + 0.28 * Math.sin(phL * 2) * Math.exp(-lt * 11) + 0.12 * Math.sin(phL * 3) * Math.exp(-lt * 18);
+                const bellR = Math.sin(phR) + 0.28 * Math.sin(phR * 2) * Math.exp(-lt * 11) + 0.12 * Math.sin(phR * 3) * Math.exp(-lt * 18);
+                const gain = 0.070 * atk * dec;
+                L[s0 + i] += bellL * gain * panL;
+                R[s0 + i] += bellR * gain * panR;
+                phL += dPhL;
+                phR += dPhR;
+              }
+            });
+          } else if (ev.kind === 'snap') {
+            const s0 = Math.floor(ev.t * sampleRate);
+            const sLen = Math.min(totalSamples - s0, Math.floor(0.085 * sampleRate));
+            let ph = 0;
+            for (let i = 0; i < sLen; i++) {
+              if (s0 + i < 0) continue;
+              const lt = i / sampleRate;
+              const freq = lerp(280, 660, Math.min(1, lt / 0.055));
+              ph += (2 * Math.PI * freq) / sampleRate;
+              const env = Math.sin((Math.PI * Math.min(i, sLen - 1)) / sLen) * Math.exp(-lt * 26);
+              const lockTick = Math.sin(2 * Math.PI * 1520 * lt) * Math.exp(-lt * 140) * 0.35;
+              const v = (Math.sin(ph) + lockTick) * 0.14 * env;
+              L[s0 + i] += v;
+              R[s0 + i] += v;
+            }
+          }
+        }
+
+        return buf;
+      }
+
+      // =========================================================================
+      // PROGRESSIVE PER-SCENE AAC (.M4A) STREAMING ENGINE (0 KB IDLE, <80ms START)
+      // =========================================================================
+      const clipBuffers = new Array(VO_CLIPS.length).fill(null);
+      const clipLoadingPromises = new Array(VO_CLIPS.length).fill(null);
+      let activeVoiceSrcs = [];
+      let loadedClipsCount = 0;
+      let bgPreloadStarted = false;
+      const streamBadgeEl = document.getElementById('streamBadge');
+
+      function updateStreamBadge() {
+        if (!streamBadgeEl) return;
+        if (loadedClipsCount >= VO_CLIPS.length) {
+          streamBadgeEl.textContent = '✓ HD Audio';
+          streamBadgeEl.style.color = '#059669';
+          streamBadgeEl.style.background = 'rgba(16,185,129,0.10)';
+          streamBadgeEl.style.borderColor = 'rgba(16,185,129,0.28)';
+        } else {
+          streamBadgeEl.textContent = '⚡ Loading ' + loadedClipsCount + '/' + VO_CLIPS.length;
+          streamBadgeEl.style.color = '#234978';
+          streamBadgeEl.style.background = 'rgba(35,73,120,0.08)';
+          streamBadgeEl.style.borderColor = 'rgba(35,73,120,0.22)';
+        }
+      }
+
+      function scheduleSingleVoiceClip(idx, anchorT, anchorCtxTime) {
+        const buf = clipBuffers[idx];
+        if (!buf || !audioCtx || !voiceGainNode) return;
+        // Avoid duplicate scheduling for the same scene index
+        for (let k = 0; k < activeVoiceSrcs.length; k++) {
+          if (activeVoiceSrcs[k].idx === idx) return;
+        }
+        const clip = VO_CLIPS[idx];
+        const clipDur = buf.duration;
+        const clipStartT = clip.voStart;
+        const clipEndT = clipStartT + clipDur;
+        const nowCtx = audioCtx.currentTime;
+        const curPlayT = anchorT + Math.max(0, nowCtx - anchorCtxTime) * speed;
+        if (clipEndT <= curPlayT + 0.015) return;
+
+        const vSrc = audioCtx.createBufferSource();
+        vSrc.buffer = buf;
+        vSrc.playbackRate.value = speed;
+        vSrc.connect(voiceGainNode);
+
+        if (clipStartT >= curPlayT) {
+          const whenCtx = anchorCtxTime + (clipStartT - anchorT) / speed;
+          vSrc.start(Math.max(nowCtx + 0.005, whenCtx), 0);
+        } else {
+          const offsetInClip = Math.max(0, curPlayT - clipStartT);
+          if (offsetInClip < clipDur - 0.015) {
+            vSrc.start(nowCtx + 0.005, offsetInClip);
+          } else {
+            return;
+          }
+        }
+        activeVoiceSrcs.push({ idx, node: vSrc });
+      }
+
+      async function loadSingleClipBuffer(idx) {
+        if (idx < 0 || idx >= VO_CLIPS.length) return null;
+        if (clipBuffers[idx]) return clipBuffers[idx];
+        if (clipLoadingPromises[idx]) return clipLoadingPromises[idx];
+        clipLoadingPromises[idx] = (async () => {
+          try {
+            const res = await fetch(VO_CLIPS[idx].audioUrl);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const arr = await res.arrayBuffer();
+            const decoded = await audioCtx.decodeAudioData(arr);
+            const ch = decoded.getChannelData(0);
+            const fadeSamples = Math.min(360, Math.floor(ch.length * 0.05));
+            for (let i = 0; i < ch.length; i++) {
+              let gain = 0.96;
+              if (i < fadeSamples) gain *= i / fadeSamples;
+              else if (ch.length - i < fadeSamples) gain *= (ch.length - i) / fadeSamples;
+              ch[i] *= gain;
+            }
+            clipBuffers[idx] = decoded;
+            loadedClipsCount++;
+
+            // Populate RMS envelope slice for this scene
+            const sr = decoded.sampleRate;
+            const win = Math.max(1, Math.floor(sr / RMS_FPS));
+            const fStart = Math.max(0, Math.floor(VO_CLIPS[idx].voStart * RMS_FPS));
+            const clipFrames = Math.ceil((ch.length / sr) * RMS_FPS);
+            for (let lf = 0; lf < clipFrames; lf++) {
+              const f = fStart + lf;
+              if (f >= voiceRmsEnvelope.length) break;
+              const s0 = lf * win;
+              if (s0 >= ch.length) break;
+              const s1 = Math.min(ch.length, s0 + win);
+              let sumSq = 0;
+              for (let s = s0; s < s1; s++) sumSq += ch[s] * ch[s];
+              voiceRmsEnvelope[f] = Math.min(1, Math.sqrt(sumSq / Math.max(1, s1 - s0)) * 4.6);
+            }
+
+            updateStreamBadge();
+            if (audioPlaying && audioCtx && audioCtx.state === 'running') {
+              scheduleSingleVoiceClip(idx, audioAnchorT, audioAnchorCtxTime);
+            }
+            return decoded;
+          } catch (err) {
+            clipLoadingPromises[idx] = null;
+            return null;
+          }
+        })();
+        return clipLoadingPromises[idx];
+      }
+
+      async function preloadRemainingClips() {
+        if (bgPreloadStarted) return;
+        bgPreloadStarted = true;
+        for (let k = 1; k < VO_CLIPS.length; k++) {
+          await loadSingleClipBuffer(k);
+        }
+      }
+
+      // iOS / iPadOS Safari & Chrome (WebKit) synchronous audio-session + AudioContext unlocker.
+      // Must be invoked synchronously inside a user-gesture stack (BEFORE any `await`),
+      // and plays a 1-sample silent <audio playsinline> WAV + sets navigator.audioSession='playback'
+      // so audio plays audibly even when the iPhone/iPad Silent/Ringer switch is ON.
+      let iosSessionAudioEl = null;
+      let iosSessionUnlocked = false;
+      function unlockIosAudioSessionSync() {
+        try {
+          if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+            navigator.audioSession.type = 'playback';
+          }
+        } catch (_) {}
+        if (iosSessionUnlocked) return;
+        try {
+          if (!iosSessionAudioEl) {
+            iosSessionAudioEl = document.createElement('audio');
+            iosSessionAudioEl.setAttribute('playsinline', '');
+            iosSessionAudioEl.setAttribute('webkit-playsinline', '');
+            iosSessionAudioEl.preload = 'auto';
+            iosSessionAudioEl.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+          }
+          const p = iosSessionAudioEl.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => { iosSessionUnlocked = true; }).catch(() => {});
+          } else {
+            iosSessionUnlocked = true;
+          }
+        } catch (_) {}
+      }
+
+      function ensureAudioContextSync() {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        if (!audioCtx) {
+          audioCtx = new AC();
+          try {
+            if (typeof audioCtx.createMediaStreamDestination === 'function') {
+              mediaStreamDest = audioCtx.createMediaStreamDestination();
+            }
+          } catch (_) {
+            mediaStreamDest = null;
+          }
+
+          voiceGainNode = audioCtx.createGain();
+          musicGainNode = audioCtx.createGain();
+          voiceGainNode.gain.value = voiceEnabled ? 1.0 : 0.0;
+          musicGainNode.gain.value = musicEnabled ? 1.0 : 0.0;
+
+          voiceGainNode.connect(audioCtx.destination);
+          musicGainNode.connect(audioCtx.destination);
+          if (mediaStreamDest) {
+            try { voiceGainNode.connect(mediaStreamDest); } catch (_) {}
+            try { musicGainNode.connect(mediaStreamDest); } catch (_) {}
+          }
+
+          musicMasterBuffer = synthesizeNeutralMusicAndSfx(audioCtx.sampleRate);
+        }
+        return audioCtx;
+      }
+
+      function unlockAudioSync() {
+        unlockIosAudioSessionSync();
+        const ctx = ensureAudioContextSync();
+        if (!ctx) return null;
+        if (ctx.state !== 'running') {
+          try {
+            const p = ctx.resume();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          } catch (_) {}
+        }
+        try {
+          const silent = ctx.createBuffer(1, 1, ctx.sampleRate || 24000);
+          const src = ctx.createBufferSource();
+          src.buffer = silent;
+          src.connect(ctx.destination);
+          src.start(0);
+        } catch (_) {}
+        return ctx;
+      }
+
+      const __isSilentPreviewUrl = new URLSearchParams(window.location.search).get('preview') === '1';
+      function onAnyUserGestureUnlock() {
+        if (__isSilentPreviewUrl) return;
+        const ctx = unlockAudioSync();
+        if (ctx && isPlaying && audioReady && !audioPlaying) {
+          if (ctx.state === 'running') {
+            startAudioAt(currentT);
+          } else {
+            try {
+              ctx.resume().then(() => {
+                if (isPlaying && audioReady && !audioPlaying && ctx.state === 'running') {
+                  startAudioAt(currentT);
+                }
+              }).catch(() => {});
+            } catch (_) {}
+          }
+        }
+      }
+      document.addEventListener('touchstart', onAnyUserGestureUnlock, { capture: true, passive: true });
+      document.addEventListener('pointerdown', onAnyUserGestureUnlock, { capture: true, passive: true });
+      document.addEventListener('click', onAnyUserGestureUnlock, { capture: true, passive: true });
+
+      async function initAudioEngine() {
+        if (audioCtx && audioReady) return;
+        if (!ensureAudioContextSync()) return;
+
+        updateStreamBadge();
+        // Fetch ONLY Scene 1 (~48 KB) before starting playback -> instant <80ms start!
+        await loadSingleClipBuffer(0);
+        audioReady = true;
+        // Stream remaining scenes sequentially in the background while Scene 1 plays
+        void preloadRemainingClips();
+      }
+
+      function stopAudioNodes() {
+        if (activeVoiceSrcs.length > 0) {
+          for (const item of activeVoiceSrcs) {
+            try { item.node.stop(); } catch (_) {}
+            try { item.node.disconnect(); } catch (_) {}
+          }
+          activeVoiceSrcs = [];
+        }
+        if (activeMusicSrc) {
+          try { activeMusicSrc.stop(); } catch (_) {}
+          try { activeMusicSrc.disconnect(); } catch (_) {}
+          activeMusicSrc = null;
+        }
+        audioPlaying = false;
+      }
+
+      function startAudioAt(offsetSec) {
+        stopAudioNodes();
+        if (!audioReady || !audioCtx || audioCtx.state !== 'running') return;
+        const clamped = Math.max(0, Math.min(TOTAL_DUR - 0.02, offsetSec));
+
+        const mSrc = audioCtx.createBufferSource();
+        mSrc.buffer = musicMasterBuffer;
+        mSrc.playbackRate.value = speed;
+        mSrc.connect(musicGainNode);
+
+        const nowCtx = audioCtx.currentTime + 0.01;
+        mSrc.start(nowCtx, clamped);
+
+        activeMusicSrc = mSrc;
+        audioAnchorT = clamped;
+        audioAnchorCtxTime = nowCtx;
+        audioPlaying = true;
+
+        // Schedule all already-decoded clips, and prioritize fetching the active/upcoming clip if user scrubbed ahead!
+        for (let i = 0; i < VO_CLIPS.length; i++) {
+          if (clipBuffers[i]) {
+            scheduleSingleVoiceClip(i, clamped, nowCtx);
+          } else if (VO_CLIPS[i].sceneEnd >= clamped) {
+            void loadSingleClipBuffer(i);
+          }
+        }
+      }
+
+      function getVoiceRms(t) {
+        if (!voiceEnabled) return 0;
+        const idx = Math.floor(clamp01(t / TOTAL_DUR) * TOTAL_DUR * RMS_FPS);
+        return voiceRmsEnvelope[idx] || 0;
+      }
+
+      // =========================================================================
+      // VECTOR STROKE-BY-STROKE "MESSY HUMAN HANDWRITING" ENGINE (PRE-OCR)
+      // =========================================================================
+      const GLYPHS = {
+        'Α': [[[0.06,1],[0.48,0.04],[0.92,1]], [[0.2,0.66],[0.78,0.63]]],
+        'Β': [[[0.15,0.05],[0.13,1.0]], [[0.15,0.06],[0.74,0.1],[0.82,0.3],[0.64,0.48],[0.15,0.5],[0.78,0.56],[0.85,0.8],[0.68,0.98],[0.13,1.0]]],
+        'Γ': [[[0.16,1.0],[0.18,0.06],[0.88,0.05]]],
+        'Δ': [[[0.06,1],[0.48,0.04],[0.92,0.98],[0.04,1.02]]],
+        'Ε': [[[0.85,0.06],[0.16,0.08],[0.12,0.98],[0.88,0.96]], [[0.15,0.52],[0.72,0.5]]],
+        'Η': [[[0.14,0.04],[0.1,1]], [[0.84,0.03],[0.82,1.02]], [[0.12,0.52],[0.85,0.48]]],
+        'Ι': [[[0.48,0.05],[0.45,1.0]]],
+        'Κ': [[[0.16,0.04],[0.14,1.0]], [[0.84,0.06],[0.18,0.54],[0.86,0.99]]],
+        'Λ': [[[0.08,1],[0.48,0.04],[0.9,1.02]]],
+        'Μ': [[[0.08,1],[0.16,0.05],[0.5,0.62],[0.84,0.04],[0.92,1.02]]],
+        'Ν': [[[0.1,1],[0.14,0.05],[0.84,0.98],[0.88,0.03]]],
+        'Ο': [[[0.52,0.06],[0.16,0.28],[0.12,0.76],[0.46,1.0],[0.84,0.78],[0.86,0.28],[0.5,0.08]]],
+        'Π': [[[0.14,1],[0.16,0.08],[0.86,0.06],[0.84,1.02]]],
+        'Ρ': [[[0.16,1.02],[0.18,0.06],[0.76,0.1],[0.84,0.34],[0.68,0.52],[0.16,0.54]]],
+        'Σ': [[[0.86,0.08],[0.16,0.1],[0.56,0.52],[0.14,0.96],[0.88,0.98]]],
+        'Τ': [[[0.06,0.08],[0.94,0.05]], [[0.5,0.07],[0.47,1.02]]],
+        'Υ': [[[0.1,0.06],[0.48,0.52],[0.88,0.05]], [[0.48,0.52],[0.46,1.02]]],
+        'Φ': [[[0.5,0.04],[0.48,1.02]], [[0.5,0.2],[0.16,0.36],[0.16,0.68],[0.5,0.82],[0.84,0.68],[0.84,0.36],[0.5,0.2]]],
+        'α': [[[0.84,0.4],[0.55,0.35],[0.2,0.48],[0.14,0.82],[0.42,1.0],[0.72,0.78],[0.88,0.38],[0.82,0.96],[0.96,0.98]]],
+        'β': [[[0.2,1.32],[0.22,0.12],[0.64,0.06],[0.78,0.24],[0.52,0.46],[0.82,0.64],[0.72,0.94],[0.32,0.98],[0.22,0.88]]],
+        'γ': [[[0.12,0.38],[0.46,0.92],[0.54,1.34],[0.36,1.32],[0.44,0.95],[0.86,0.36]]],
+        'δ': [[[0.78,0.04],[0.32,0.22],[0.68,0.48],[0.82,0.78],[0.52,1.0],[0.18,0.84],[0.22,0.54],[0.62,0.46]]],
+        'ε': [[[0.78,0.42],[0.34,0.38],[0.2,0.54],[0.64,0.66],[0.18,0.82],[0.32,1.0],[0.82,0.94]]],
+        'ζ': [[[0.22,0.12],[0.78,0.1],[0.28,0.56],[0.24,0.88],[0.66,1.02],[0.74,1.24],[0.48,1.34]]],
+        'η': [[[0.14,0.4],[0.12,0.98]], [[0.14,0.54],[0.48,0.38],[0.76,0.46],[0.74,1.32]]],
+        'θ': [[[0.5,0.1],[0.18,0.38],[0.16,0.84],[0.48,1.0],[0.8,0.82],[0.82,0.36],[0.5,0.1]], [[0.2,0.56],[0.8,0.54]]],
+        'ι': [[[0.46,0.38],[0.42,0.96],[0.58,0.98]]],
+        'κ': [[[0.16,0.34],[0.14,1.0]], [[0.78,0.38],[0.2,0.68],[0.82,0.98]]],
+        'λ': [[[0.18,0.06],[0.84,1.0]], [[0.52,0.52],[0.12,1.0]]],
+        'μ': [[[0.14,1.34],[0.18,0.38],[0.22,0.92],[0.52,0.96],[0.76,0.4],[0.76,0.98],[0.9,1.0]]],
+        'ν': [[[0.12,0.4],[0.46,0.98],[0.86,0.36]]],
+        'ξ': [[[0.74,0.08],[0.26,0.18],[0.66,0.42],[0.24,0.62],[0.72,0.86],[0.58,1.26],[0.34,1.32]]],
+        'ο': [[[0.5,0.38],[0.18,0.54],[0.18,0.86],[0.5,1.0],[0.8,0.84],[0.78,0.52],[0.48,0.38]]],
+        'π': [[[0.08,0.42],[0.92,0.38]], [[0.3,0.42],[0.26,0.98]], [[0.72,0.4],[0.7,0.99]]],
+        'ρ': [[[0.18,1.34],[0.18,0.52],[0.48,0.38],[0.8,0.52],[0.76,0.84],[0.44,0.96],[0.18,0.88]]],
+        'σ': [[[0.92,0.4],[0.38,0.38],[0.14,0.56],[0.18,0.88],[0.5,1.0],[0.76,0.82],[0.72,0.52],[0.44,0.4]]],
+        'ς': [[[0.78,0.4],[0.28,0.46],[0.2,0.72],[0.62,0.92],[0.68,1.16],[0.36,1.3]]],
+        'τ': [[[0.1,0.42],[0.88,0.38]], [[0.48,0.4],[0.44,0.96],[0.62,0.98]]],
+        'υ': [[[0.16,0.4],[0.2,0.84],[0.48,1.0],[0.78,0.82],[0.8,0.38]]],
+        'φ': [[[0.5,0.44],[0.16,0.58],[0.2,0.86],[0.52,0.94],[0.84,0.82],[0.82,0.54],[0.5,0.44]], [[0.52,0.22],[0.46,1.34]]],
+        'χ': [[[0.16,0.38],[0.82,1.26]], [[0.82,0.38],[0.16,1.26]]],
+        'ψ': [[[0.16,0.4],[0.22,0.84],[0.5,0.92],[0.78,0.82],[0.82,0.4]], [[0.5,0.22],[0.48,1.32]]],
+        'ω': [[[0.14,0.42],[0.16,0.88],[0.38,0.98],[0.5,0.62],[0.64,0.98],[0.86,0.86],[0.84,0.4]]],
+        '(': [[[0.66,0.04],[0.32,0.48],[0.64,1.08]]],
+        ')': [[[0.34,0.04],[0.68,0.48],[0.36,1.08]]],
+        ',': [[[0.52,0.88],[0.4,1.18]]],
+        '.': [[[0.46,0.9],[0.54,0.94]]],
+      };
+
+      const ACCENTED_BASE = {
+        'ά': 'α', 'έ': 'ε', 'ή': 'η', 'ί': 'ι', 'ό': 'ο', 'ύ': 'υ', 'ώ': 'ω',
+        'ϊ': 'ι', 'ϋ': 'υ', 'ΐ': 'ι', 'ΰ': 'υ',
+        'Ά': 'Α', 'Έ': 'Ε', 'Ή': 'Η', 'Ί': 'Ι', 'Ό': 'Ο', 'Ύ': 'Υ', 'Ώ': 'Ω',
+      };
+
+
+      function drawHeaderAndToolbar(activeTool, activeSwatch, simOpen, shapesSubOpen, scenarioOpen = false) {
+        ctx.save();
+        // Top Navy Header Bar
+        ctx.fillStyle = '#172b4d';
+        ctx.fillRect(0, 0, W, 32);
+
+        // App icon + Home icon
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect(10, 6, 20, 20, 5);
+        ctx.fill();
+        ctx.fillStyle = '#172b4d';
+        ctx.font = '900 10px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('E?', 20, 16.5);
+
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(41, 15); ctx.lineTo(47, 10); ctx.lineTo(53, 15);
+        ctx.moveTo(43, 14); ctx.lineTo(43, 21); ctx.lineTo(51, 21); ctx.lineTo(51, 14);
+        ctx.stroke();
+
+        // Active Tab Pill
+        ctx.fillStyle = '#fdfbf7';
+        ctx.beginPath();
+        ctx.roundRect(62, 4, 178, 28, [7, 7, 0, 0]);
+        ctx.fill();
+        ctx.fillStyle = '#64748b';
+        ctx.font = '600 7.8px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText('📁 Drafts · Scenarios', 70, 13);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 9.2px system-ui, sans-serif';
+        ctx.fillText('Scenario — Pressure   ×', 70, 24);
+
+        // '+' new tab pill
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+        ctx.beginPath();
+        ctx.roundRect(246, 7, 18, 18, 5);
+        ctx.fill();
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = 'bold 12px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('+', 255, 20);
+
+        const pills = ['140%', '1/1', 'Synced', '⬇ Download', '• Live TV', 'Live PDF', 'Share'];
+        let px = 766;
+        for (const pl of pills) {
+          const pw = pl.length * 6.0 + 18;
+          ctx.fillStyle = 'rgba(255,255,255,0.12)';
+          ctx.beginPath();
+          ctx.roundRect(px, 6, pw, 20, 6);
+          ctx.fill();
+          ctx.fillStyle = pl === 'Synced' ? '#34d399' : '#e2e8f0';
+          ctx.font = 'bold 9.2px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(pl, px + pw / 2, 19);
+          px += pw + 6;
+        }
+
+        // Cream Toolbar Background Strip
+        ctx.fillStyle = '#faf8f3';
+        ctx.fillRect(0, 32, W, 54);
+        ctx.strokeStyle = '#e7e2d8';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, 86);
+        ctx.lineTo(W, 86);
+        ctx.stroke();
+
+        // Far-Left "Pencil Only" Navy Pill (matching real ExplainBoards toolbar)
+        ctx.fillStyle = '#1e3a5f';
+        ctx.beginPath();
+        ctx.roundRect(14, 46, 86, 26, 8);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(23, 62); ctx.lineTo(29, 56); ctx.lineTo(31, 58); ctx.lineTo(25, 64); ctx.closePath();
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 9.2px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Pencil Only', 35, 59.5);
+
+        // Main Center & Right Liquid Glass Toolbar Pills
+        ctx.shadowColor = 'rgba(15,23,42,0.06)';
+        ctx.shadowBlur = 8;
+        ctx.fillStyle = 'rgba(253, 251, 247, 0.97)';
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.roundRect(LEFT_PILL.x, LEFT_PILL.y, LEFT_PILL.w, LEFT_PILL.h, 11);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.roundRect(RIGHT_PILL.x, RIGHT_PILL.y, RIGHT_PILL.w, RIGHT_PILL.h, 11);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.shadowColor = 'transparent';
+
+        // Vertical Divider inside Left Pill (between Laser and Export)
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(465, 48);
+        ctx.lineTo(465, 70);
+        ctx.stroke();
+
+        // Exact 16 Real ExplainBoards Tool Icons (Zero placeholder circles!)
+        for (const tl of TOOLS) {
+          const isAct = tl.id === activeTool || (tl.id === 'shape' && shapesSubOpen);
+          if (isAct) {
+            ctx.fillStyle = '#1e3a5f';
+            ctx.beginPath();
+            ctx.roundRect(tl.x - 13, 45, 26, 28, 7);
+            ctx.fill();
+          }
+          ctx.strokeStyle = isAct ? '#ffffff' : '#334155';
+          ctx.fillStyle = isAct ? '#ffffff' : '#334155';
+          ctx.lineWidth = 1.45;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          const cx = tl.x;
+          const cy = 59;
+
+          if (tl.id === 'pen') {
+            ctx.beginPath();
+            ctx.moveTo(cx - 5.5, cy + 5.5);
+            ctx.lineTo(cx - 4.2, cy + 1.5);
+            ctx.lineTo(cx + 3.2, cy - 5.8);
+            ctx.lineTo(cx + 5.8, cy - 3.2);
+            ctx.lineTo(cx - 1.5, cy + 4.2);
+            ctx.closePath();
+            ctx.stroke();
+          } else if (tl.id === 'eraser') {
+            ctx.beginPath();
+            ctx.moveTo(cx - 1.5, cy + 5);
+            ctx.lineTo(cx - 5.5, cy + 1);
+            ctx.lineTo(cx + 1.2, cy - 5.5);
+            ctx.lineTo(cx + 5.8, cy - 1);
+            ctx.lineTo(cx + 0.5, cy + 5);
+            ctx.closePath();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(cx - 2.5, cy + 5.2);
+            ctx.lineTo(cx + 5.5, cy + 5.2);
+            ctx.stroke();
+          } else if (tl.id === 'highlighter') {
+            ctx.beginPath();
+            ctx.moveTo(cx - 5, cy + 5);
+            ctx.lineTo(cx - 2.5, cy + 1);
+            ctx.lineTo(cx + 3.2, cy - 5.2);
+            ctx.lineTo(cx + 5.8, cy - 2.6);
+            ctx.lineTo(cx, cy + 3.6);
+            ctx.closePath();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(cx - 5.5, cy + 5.5);
+            ctx.lineTo(cx - 1, cy + 5.5);
+            ctx.stroke();
+          } else if (tl.id === 'shape') {
+            // Real ExplainBoards Shapes & Objects Icon: Triangle top, Square bottom-left, Circle bottom-right!
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - 6.2);
+            ctx.lineTo(cx - 3.2, cy - 1.2);
+            ctx.lineTo(cx + 3.2, cy - 1.2);
+            ctx.closePath();
+            ctx.stroke();
+            ctx.strokeRect(cx - 5.8, cy + 1.2, 4.6, 4.6);
+            ctx.beginPath();
+            ctx.arc(cx + 3.4, cy + 3.5, 2.5, 0, Math.PI * 2);
+            ctx.stroke();
+          } else if (tl.id === 'text') {
+            ctx.font = 'bold 13px Georgia, serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('T', cx, cy + 0.5);
+          } else if (tl.id === 'rectSelect') {
+            ctx.save();
+            ctx.setLineDash([2.5, 2.2]);
+            ctx.strokeRect(cx - 5.2, cy - 5.2, 10.4, 10.4);
+            ctx.restore();
+            for (const [dx, dy] of [[-5.2,-5.2],[5.2,-5.2],[-5.2,5.2],[5.2,5.2]]) {
+              ctx.beginPath();
+              ctx.arc(cx + dx, cy + dy, 1.3, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          } else if (tl.id === 'lasso') {
+            ctx.beginPath();
+            ctx.ellipse(cx + 0.5, cy - 0.5, 5.8, 4.6, -0.25, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx - 3.2, cy + 3.2, 1.6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(cx - 3.2, cy + 4.8);
+            ctx.quadraticCurveTo(cx - 2.5, cy + 7.2, cx - 0.5, cy + 7.2);
+            ctx.stroke();
+          } else if (tl.id === 'nodes') {
+            ctx.beginPath();
+            ctx.moveTo(cx - 4.8, cy + 4.2);
+            ctx.quadraticCurveTo(cx, cy - 7, cx + 4.8, cy + 4.2);
+            ctx.stroke();
+            ctx.strokeRect(cx - 1.5, cy - 5.8, 3, 3);
+            ctx.strokeRect(cx - 6.2, cy + 2.8, 3, 3);
+            ctx.strokeRect(cx + 3.2, cy + 2.8, 3, 3);
+          } else if (tl.id === 'connectors') {
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - 6); ctx.lineTo(cx, cy + 6);
+            ctx.moveTo(cx - 5, cy - 2.5); ctx.lineTo(cx + 4, cy - 2.5); ctx.lineTo(cx + 5.5, cy - 1); ctx.lineTo(cx + 4, cy + 0.5); ctx.lineTo(cx - 5, cy + 0.5);
+            ctx.moveTo(cx + 5, cy + 2); ctx.lineTo(cx - 4, cy + 2); ctx.lineTo(cx - 5.5, cy + 3.5); ctx.lineTo(cx - 4, cy + 5); ctx.lineTo(cx + 5, cy + 5);
+            ctx.stroke();
+          } else if (tl.id === 'laser') {
+            ctx.beginPath();
+            ctx.arc(cx, cy, 1.4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(cx, cy, 4, -0.7, 0.7);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx, cy, 4, Math.PI - 0.7, Math.PI + 0.7);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx, cy, 6.8, -0.75, 0.75);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx, cy, 6.8, Math.PI - 0.75, Math.PI + 0.75);
+            ctx.stroke();
+          } else if (tl.id === 'export') {
+            ctx.beginPath();
+            ctx.moveTo(cx, cy + 1.5); ctx.lineTo(cx, cy - 5.5);
+            ctx.moveTo(cx - 3, cy - 2.5); ctx.lineTo(cx, cy - 5.5); ctx.lineTo(cx + 3, cy - 2.5);
+            ctx.moveTo(cx - 5.5, cy + 1.5); ctx.lineTo(cx - 5.5, cy + 5.2); ctx.lineTo(cx + 5.5, cy + 5.2); ctx.lineTo(cx + 5.5, cy + 1.5);
+            ctx.stroke();
+          } else if (tl.id === 'paste') {
+            ctx.strokeRect(cx - 4.8, cy - 4.2, 8.6, 10);
+            ctx.strokeRect(cx - 2.5, cy - 6, 4, 2.2);
+            ctx.beginPath();
+            ctx.moveTo(cx, cy + 1.5); ctx.lineTo(cx + 6, cy + 1.5);
+            ctx.moveTo(cx + 3.8, cy - 0.8); ctx.lineTo(cx + 6, cy + 1.5); ctx.lineTo(cx + 3.8, cy + 3.8);
+            ctx.stroke();
+          } else if (tl.id === 'image') {
+            ctx.beginPath();
+            ctx.roundRect(cx - 5.8, cy - 5.2, 11.6, 10.4, 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx - 2.2, cy - 1.8, 1.1, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(cx - 5.2, cy + 3.8); ctx.lineTo(cx - 1.5, cy + 0.5); ctx.lineTo(cx + 1.2, cy + 2.8); ctx.lineTo(cx + 3.5, cy + 0.2); ctx.lineTo(cx + 5.4, cy + 3.8);
+            ctx.stroke();
+          } else if (tl.id === 'ruler') {
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(-Math.PI / 4);
+            ctx.strokeRect(-7, -2.8, 14, 5.6);
+            ctx.beginPath();
+            ctx.moveTo(-3.5, -2.8); ctx.lineTo(-3.5, -0.4);
+            ctx.moveTo(0, -2.8); ctx.lineTo(0, 0.2);
+            ctx.moveTo(3.5, -2.8); ctx.lineTo(3.5, -0.4);
+            ctx.stroke();
+            ctx.restore();
+          } else if (tl.id === 'calc') {
+            ctx.beginPath();
+            ctx.roundRect(cx - 4.8, cy - 5.8, 9.6, 11.6, 1.8);
+            ctx.stroke();
+            ctx.strokeRect(cx - 3, cy - 4, 6, 2.5);
+            for (const bx of [-2.4, 0, 2.4]) {
+              for (const by of [1, 3.4]) {
+                ctx.beginPath();
+                ctx.arc(cx + bx, cy + by, 0.75, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          } else if (tl.id === 'layers') {
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - 5.8); ctx.lineTo(cx + 6.2, cy - 2.4); ctx.lineTo(cx, cy + 1); ctx.lineTo(cx - 6.2, cy - 2.4); ctx.closePath();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(cx - 6.2, cy + 0.8); ctx.lineTo(cx, cy + 4.2); ctx.lineTo(cx + 6.2, cy + 0.8);
+            ctx.moveTo(cx - 6.2, cy + 3.6); ctx.lineTo(cx, cy + 6.8); ctx.lineTo(cx + 6.2, cy + 3.6);
+            ctx.stroke();
+          }
+        }
+
+        // Real "▶ Sim" Pill Button + "📋 Scenarios" Pill Button (matching real ExplainBoards top toolbar!)
+        ctx.fillStyle = simOpen ? '#1e3a5f' : '#f3efe6';
+        ctx.strokeStyle = simOpen ? '#1e3a5f' : '#dfd8cb';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(648, 46, 54, 26, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = simOpen ? '#ffffff' : '#334155';
+        ctx.fillStyle = simOpen ? '#ffffff' : '#334155';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.arc(662, 59, 5.6, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(660.7, 56.5); ctx.lineTo(665.0, 59); ctx.lineTo(660.7, 61.5); ctx.closePath();
+        ctx.fill();
+        ctx.font = 'bold 10px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Sim', 672, 59.5);
+
+        // Real "📋 Scenarios" Pill Button (center: x=741, y=59)
+        ctx.fillStyle = scenarioOpen ? '#1b2a4a' : '#f3efe6';
+        ctx.strokeStyle = scenarioOpen ? '#1b2a4a' : '#dfd8cb';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(706, 46, 70, 26, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = scenarioOpen ? '#ffffff' : '#1b2a4a';
+        ctx.font = 'bold 10px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('📋 Scenarios', 741, 59.5);
+
+        // Right Pill: 3 Thickness Dots + 2.5px + Line Style + Swatches + Rainbow + Transparent + 90%
+        const activeColor = (SWATCHES.find((s) => s.id === activeSwatch) || SWATCHES[0]).color;
+        ctx.strokeStyle = activeColor;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(808, 59, 10, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(808, 59, 2.0, 0, Math.PI * 2);
+        ctx.arc(832, 59, 2.9, 0, Math.PI * 2);
+        ctx.arc(854, 59, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // "2.5px" pill
+        ctx.fillStyle = '#f3efe6';
+        ctx.beginPath();
+        ctx.roundRect(870, 48, 38, 22, 6);
+        ctx.fill();
+        ctx.fillStyle = '#334155';
+        ctx.font = 'bold 9.2px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('2.5px', 889, 59.5);
+
+        // Line style pill
+        ctx.fillStyle = '#f3efe6';
+        ctx.beginPath();
+        ctx.roundRect(914, 48, 40, 22, 6);
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(923, 59); ctx.lineTo(945, 59);
+        ctx.stroke();
+
+        // Divider
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(963, 48); ctx.lineTo(963, 70);
+        ctx.stroke();
+
+        // 5 Color Swatches
+        for (const sw of SWATCHES) {
+          const sel = sw.id === activeSwatch;
+          if (sel) {
+            ctx.strokeStyle = sw.color;
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.arc(sw.x, 59, 10.2, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.fillStyle = sw.color;
+          ctx.beginPath();
+          ctx.arc(sw.x, 59, 7.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Rainbow Color Picker Swatch
+        const rbGrad = ctx.createLinearGradient(1084, 51, 1100, 67);
+        rbGrad.addColorStop(0, '#06b6d4');
+        rbGrad.addColorStop(0.35, '#a855f7');
+        rbGrad.addColorStop(0.7, '#f97316');
+        rbGrad.addColorStop(1, '#facc15');
+        ctx.fillStyle = rbGrad;
+        ctx.beginPath();
+        ctx.arc(1092, 59, 7.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Divider
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(1108, 48); ctx.lineTo(1108, 70);
+        ctx.stroke();
+
+        // "Transparent" button
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.roundRect(1116, 47, 58, 24, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 9.2px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Transparent', 1145, 59.5);
+
+        // "90% ▾" pill
+        ctx.fillStyle = '#f3efe6';
+        ctx.beginPath();
+        ctx.roundRect(1180, 47, 46, 24, 6);
+        ctx.fill();
+        ctx.fillStyle = '#334155';
+        ctx.font = 'bold 9.2px system-ui, sans-serif';
+        ctx.fillText('90% ▾', 1203, 59.5);
+
+        ctx.restore();
+      }
+
+
+      let prevCursorPos = { x: 640, y: 455 };
+      let smoothedStylusTilt = 0;
+      function drawStylusCursor(x, y, mode = 'pen', clicking = false, tNow = 0) {
+        if (x < -20 || y < -20) return;
+        const dx = x - prevCursorPos.x;
+        const dy = y - prevCursorPos.y;
+        prevCursorPos = { x, y };
+
+        ctx.save();
+        const spd = Math.hypot(dx, dy);
+        ctx.translate(x, y);
+        if (clicking) ctx.scale(0.88, 0.88);
+
+        if (mode === 'pointer') {
+          ctx.shadowColor = 'rgba(0,0,0,0.28)';
+          ctx.shadowBlur = 6;
+          ctx.fillStyle = '#0f172a';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(0, 18);
+          ctx.lineTo(4.8, 13.8);
+          ctx.lineTo(8.4, 21);
+          ctx.lineTo(11.2, 19.5);
+          ctx.lineTo(7.6, 12.4);
+          ctx.lineTo(13.2, 12.4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = mode === 'highlighter' ? 'rgba(250, 204, 21, 0.45)' : 'rgba(37, 99, 235, 0.24)';
+          ctx.beginPath();
+          ctx.arc(0, 0, mode === 'highlighter' ? 6.2 : 3.6, 0, Math.PI * 2);
+          ctx.fill();
+
+          const rawTilt = Math.abs(dx) < 35 ? Math.max(-0.06, Math.min(0.06, dx * 0.009)) : 0;
+          smoothedStylusTilt = lerp(smoothedStylusTilt, rawTilt, 0.14);
+          const writeRock = spd > 0.15 && spd < 35 ? 0.010 * Math.sin(tNow * 13) : 0;
+          ctx.rotate(-0.62 + smoothedStylusTilt + writeRock);
+          ctx.shadowColor = 'rgba(15, 23, 42, 0.24)';
+          ctx.shadowBlur = 8;
+          ctx.shadowOffsetX = 2;
+          ctx.shadowOffsetY = 4;
+          ctx.fillStyle = mode === 'highlighter' ? '#eab308' : '#334155';
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(3.2, -9);
+          ctx.lineTo(-3.2, -9);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillRect(-3.4, -14, 6.8, 5);
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect(-3.8, -56, 7.6, 42, 3);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      
+      // =========================================================================
+      // PRO CINEMA KARAOKE SUBTITLES (LARGE WHITE + SHADOW + ORANGE ACTIVE WORD!)
+      // Toggled live via `subsEnabled` ("Υπότιτλοι: ON/OFF") & `wordHlEnabled` ("Πορτοκαλί Λέξη: ON/OFF")!
+      // =========================================================================
+      function drawKaraokeSubtitles(t) {
+        if (!subsEnabled) return;
+        let activePhrase = null;
+        for (let i = 0; i < KARAOKE_PHRASES.length; i++) {
+          const p = KARAOKE_PHRASES[i];
+          if (t >= p.t0 && t <= p.t1) {
+            activePhrase = p;
+            break;
+          }
+        }
+        if (!activePhrase || !activePhrase.words || activePhrase.words.length === 0) return;
+
+        const fadeIn = clamp01((t - activePhrase.t0) / 0.11);
+        const fadeOut = clamp01((activePhrase.t1 - t) / 0.14);
+        const alpha = Math.min(fadeIn, fadeOut);
+        if (alpha <= 0.01) return;
+
+        let activeWordIdx = -1;
+        if (wordHlEnabled) {
+          for (let i = 0; i < activePhrase.words.length; i++) {
+            const w = activePhrase.words[i];
+            const nextT0 = i < activePhrase.words.length - 1 ? activePhrase.words[i + 1].t0 : w.t1 + 0.20;
+            if (t >= w.t0 - 0.03 && t < nextT0) {
+              activeWordIdx = i;
+              break;
+            }
+          }
+          if (activeWordIdx === -1 && t >= activePhrase.words[activePhrase.words.length - 1].t0) {
+            activeWordIdx = activePhrase.words.length - 1;
+          }
+        }
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        const fontSpec = '800 38px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif';
+        ctx.font = fontSpec;
+        ctx.textBaseline = 'alphabetic';
+        ctx.textAlign = 'left';
+
+        const spaceW = ctx.measureText(' ').width * 1.65;
+        const wordWidths = activePhrase.words.map((w) => ctx.measureText(w.text).width);
+        let totalW = 0;
+        for (let i = 0; i < wordWidths.length; i++) {
+          totalW += wordWidths[i] + (i < wordWidths.length - 1 ? spaceW : 0);
+        }
+
+        const maxLineW = W - 110;
+        const fitScale = totalW > maxLineW ? maxLineW / totalW : 1.0;
+        const centerX = W / 2;
+        const baseY = H - 96;
+
+        ctx.translate(centerX, baseY);
+        ctx.scale(fitScale, fitScale);
+        ctx.translate(-centerX, -baseY);
+
+        // Pure Floating Letters (NO background pill/ellipse!):
+        // Crisp Black Contour + Subtle Soft Grey Shadow + Pure White / Warm Orange Active Word!
+        let curX = centerX - totalW / 2;
+        const activeOrangeGrad = ctx.createLinearGradient(0, baseY - 28, 0, baseY + 4);
+        activeOrangeGrad.addColorStop(0, '#fbbf24');
+        activeOrangeGrad.addColorStop(0.45, '#f59e0b');
+        activeOrangeGrad.addColorStop(1, '#ea580c');
+
+        for (let i = 0; i < activePhrase.words.length; i++) {
+          const w = activePhrase.words[i];
+          const ww = wordWidths[i];
+          const isAct = i === activeWordIdx;
+
+          ctx.save();
+          if (isAct) {
+            const popU = clamp01((t - w.t0) / 0.09);
+            const microScale = 1 + 0.042 * Math.sin(popU * Math.PI * 0.5);
+            const wCx = curX + ww / 2;
+            const wCy = baseY - 11;
+            ctx.translate(wCx, wCy);
+            ctx.scale(microScale, microScale);
+            ctx.translate(-wCx, -wCy);
+          }
+
+          // Pass A: Thin subtle soft grey drop-shadow + crisp black outline
+          ctx.shadowColor = 'rgba(15, 23, 42, 0.32)';
+          ctx.shadowBlur = 5.5;
+          ctx.shadowOffsetX = 0;
+          ctx.shadowOffsetY = 2.0;
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 4.4;
+          ctx.lineJoin = 'round';
+          ctx.miterLimit = 2;
+          ctx.strokeText(w.text, curX, baseY);
+
+          // Pass B: Luminous fill (Vibrant Warm Orange for active spoken word, Pure White otherwise)
+          ctx.shadowBlur = 0;
+          ctx.shadowOffsetY = 0;
+          ctx.fillStyle = isAct ? activeOrangeGrad : '#ffffff';
+          ctx.fillText(w.text, curX, baseY);
+
+          ctx.restore();
+          curX += ww + spaceW;
+        }
+
+        ctx.restore();
+      }
+
+      function drawCinemaSubtitleBar(t, sceneIdx) {
+        if (!subsEnabled) return;
+        const sc = S[sceneIdx] || S[0];
+        const fadeIn = clamp01((t - sc.sceneStart) / 0.25);
+        const fadeOut = clamp01((sc.sceneEnd - t) / 0.25);
+        const textAlpha = Math.min(fadeIn, fadeOut);
+        const midVo = lerp(sc.voStart, sc.voEnd, 0.50);
+        const activeSub = t < midVo ? sc.subA : sc.subB;
+
+        ctx.save();
+        const bx = 92;
+        const by = 918;
+        const bw = 1096;
+        const bh = 52;
+
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 14;
+        ctx.shadowOffsetY = 3;
+        ctx.fillStyle = 'rgba(253, 251, 247, 0.97)';
+        ctx.strokeStyle = '#dfd8cb';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, bw, bh, 15);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.shadowColor = 'transparent';
+
+        const tagText = sc.tag;
+        ctx.font = 'bold 11.5px system-ui, -apple-system, sans-serif';
+        const tagW = ctx.measureText(tagText).width + 44;
+        ctx.fillStyle = '#1b2a4a';
+        ctx.beginPath();
+        ctx.roundRect(bx + 10, by + 9, tagW, 34, 10);
+        ctx.fill();
+
+        const rms = getVoiceRms(t);
+        const barBaseX = bx + 22;
+        const barMidY = by + 26;
+        for (let b = 0; b < 4; b++) {
+          const wave = 0.45 + 0.55 * Math.abs(Math.sin(t * 14 + b * 1.15));
+          const h = 4 + rms * 16 * wave;
+          ctx.fillStyle = rms > 0.06 ? '#60a5fa' : '#94a3b8';
+          ctx.beginPath();
+          ctx.roundRect(barBaseX + b * 4.5, barMidY - h / 2, 2.8, h, 1.4);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tagText, bx + 45, by + 26.5);
+
+        ctx.globalAlpha = 0.25 + 0.75 * textAlpha;
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '600 14.2px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        const subX = bx + tagW + 20;
+        const maxSubW = bw - tagW - 34;
+        if (ctx.measureText(activeSub).width <= maxSubW) {
+          ctx.fillText(activeSub, subX, by + 26.5);
+        } else {
+          const words = activeSub.split(' ');
+          let l1 = '';
+          let l2 = '';
+          for (const w of words) {
+            const cand = l1 ? l1 + ' ' + w : w;
+            if (!l2 && ctx.measureText(cand).width <= maxSubW) l1 = cand;
+            else l2 = l2 ? l2 + ' ' + w : w;
+          }
+          ctx.fillText(l1, subX, by + 18);
+          ctx.fillText(l2, subX, by + 35.5, maxSubW);
+        }
+
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // MAIN 7-SCENE RENDERER: DIAFORA DYNAMIKOU MASTERCLASS
+      // =========================================================================
+
+
+      // Authentic Left Dock: "Scenarios BETA" (matches real WorksheetLeftDock.tsx 1-to-1)
+      function drawScenarioLeftDock(alpha, opts = {}) {
+        if (alpha <= 0.01) return;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        const { x, y, w, h } = DOCK;
+        ctx.shadowColor = 'rgba(27,42,74,0.12)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+        ctx.fillStyle = 'rgba(253,251,247,0.96)';
+        ctx.beginPath(); ctx.roundRect(x, y, w, h, 14); ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1.1; ctx.stroke();
+
+        // Header
+        ctx.fillStyle = '#1b2a4a'; ctx.font = '800 12px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText('📋 Scenarios', x + 12, y + 18);
+        ctx.fillStyle = '#e0eaf6'; ctx.beginPath(); ctx.roundRect(x + 84, y + 10, 34, 15, 4); ctx.fill();
+        ctx.fillStyle = '#234978'; ctx.font = '800 8.5px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('BETA', x + 101, y + 18);
+
+        // Teacher / Student segmented toggle
+        const isStu = Boolean(opts.studentMode);
+        ctx.fillStyle = '#ece7dc'; ctx.beginPath(); ctx.roundRect(x + 10, y + 34, w - 20, 26, 7); ctx.fill();
+        ctx.fillStyle = !isStu ? '#1b2a4a' : 'transparent';
+        ctx.beginPath(); ctx.roundRect(x + 12, y + 36, (w - 24) / 2, 22, 6); ctx.fill();
+        ctx.fillStyle = isStu ? '#1b2a4a' : 'transparent';
+        ctx.beginPath(); ctx.roundRect(x + 12 + (w - 24) / 2, y + 36, (w - 24) / 2, 22, 6); ctx.fill();
+        ctx.font = '800 10.5px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillStyle = !isStu ? '#ffffff' : '#475569';
+        ctx.fillText('Teacher', x + 12 + (w - 24) * 0.25, y + 47);
+        ctx.fillStyle = isStu ? '#ffffff' : '#475569';
+        ctx.fillText('Student', x + 12 + (w - 24) * 0.75, y + 47);
+
+        // 2 primary import/AI cards
+        const drawActionTile = (ty, bg, border, title, sub, active) => {
+          ctx.fillStyle = active ? '#1b2a4a' : bg;
+          ctx.strokeStyle = active ? '#1b2a4a' : border;
+          ctx.lineWidth = active ? 1.8 : 1;
+          ctx.beginPath(); ctx.roundRect(x + 10, ty, w - 20, 42, 9); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = active ? '#ffffff' : '#1b2a4a';
+          ctx.font = '800 10.5px system-ui, sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText(title, x + 20, ty + 15);
+          ctx.fillStyle = active ? '#cbd5e1' : '#5c768d';
+          ctx.font = '600 9px system-ui, sans-serif';
+          ctx.fillText(sub, x + 20, ty + 30);
+        };
+        drawActionTile(y + 70, '#eef4fa', '#c5d7ec', '📄 Import Word / PDF', 'Bring a file to life', opts.highlight === 'import');
+        drawActionTile(y + 118, '#f4effa', '#d7c6ee', '✨ New Scenario (Template / AI)', 'From topic or book link', opts.highlight === 'ai');
+
+        // Layout Mode toggle: A4 Pages | Single Page
+        ctx.fillStyle = '#5c768d'; ctx.font = '800 8.5px system-ui, sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText('SCENARIO LAYOUT', x + 12, y + 176);
+        const isFlow = opts.flowMode !== false;
+        ctx.fillStyle = '#ece7dc'; ctx.beginPath(); ctx.roundRect(x + 10, y + 186, w - 20, 26, 7); ctx.fill();
+        ctx.fillStyle = !isFlow ? '#1b2a4a' : 'transparent';
+        ctx.beginPath(); ctx.roundRect(x + 12, y + 188, (w - 24) / 2, 22, 6); ctx.fill();
+        ctx.fillStyle = isFlow ? '#1b2a4a' : 'transparent';
+        ctx.beginPath(); ctx.roundRect(x + 12 + (w - 24) / 2, y + 188, (w - 24) / 2, 22, 6); ctx.fill();
+        ctx.font = '800 9.8px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillStyle = !isFlow ? '#ffffff' : '#475569';
+        ctx.fillText('A4 Pages', x + 12 + (w - 24) * 0.25, y + 199);
+        ctx.fillStyle = isFlow ? '#ffffff' : '#475569';
+        ctx.fillText('Single Page', x + 12 + (w - 24) * 0.75, y + 199);
+
+        // Insert block palette
+        ctx.fillStyle = '#5c768d'; ctx.font = '800 8.5px system-ui, sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText('INSERT ON PAGE', x + 12, y + 228);
+        const items = [
+          ['🔖 Section Header', 'Intro, Experiment, etc.'],
+          ['🖼 Text / Image', 'Theory, prompt & photo'],
+          ['📊 Data Table', 'Columns, values & blanks'],
+          ['📈 Graph', 'Table-linked / Drag'],
+          ['🎬 Simulation / Video', 'PhET, GeoGebra, YouTube'],
+          ['☑ Multiple Choice', 'Auto-graded'],
+          ['✓ True / False', 'Statement check'],
+          ['🧩 Hypothesis (Puzzle)', 'Sentence builder'],
+          ['⬆ Upload / Response', 'Text, voice or photo'],
+        ];
+        items.forEach(([t0, d0], i) => {
+          const ry = y + 238 + i * 48;
+          const hl = opts.highlightBlockIdx === i;
+          ctx.fillStyle = hl ? '#e0eaf6' : '#ffffff';
+          ctx.strokeStyle = hl ? '#234978' : '#e6e0d4';
+          ctx.lineWidth = hl ? 1.5 : 1;
+          ctx.beginPath(); ctx.roundRect(x + 10, ry, w - 20, 42, 8); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#1b2a4a'; ctx.font = '700 10.5px system-ui, sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText(t0, x + 18, ry + 15);
+          ctx.fillStyle = '#64748b'; ctx.font = '600 8.8px system-ui, sans-serif';
+          ctx.fillText(d0, x + 18, ry + 30);
+        });
+
+        // Bottom Live PDF Share button
+        ctx.fillStyle = opts.highlight === 'share' ? '#047857' : '#234978';
+        ctx.beginPath(); ctx.roundRect(x + 10, y + h - 44, w - 20, 34, 8); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = '800 11px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('🔗 Share (Live PDF)', x + w / 2, y + h - 27);
+        ctx.restore();
+      }
+
+      function drawFlowSheetBase(title, activityCount, opts = {}) {
+        ctx.fillStyle = '#f1f3f6';
+        ctx.fillRect(0, 0, W, STAGE_H);
+        const sx = PAPER.x, sy = PAPER.y, sw = PAPER.w, sh = PAPER.h;
+        ctx.save();
+        ctx.shadowColor = 'rgba(27,42,74,0.09)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fillStyle = '#fdfbf7';
+        ctx.beginPath(); ctx.roundRect(sx, sy, sw, sh, 16); ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.roundRect(sx, sy, sw, sh, 16); ctx.stroke();
+
+        // Top badge + title
+        ctx.fillStyle = '#e0eaf6'; ctx.beginPath(); ctx.roundRect(sx + 24, sy + 20, 148, 20, 5); ctx.fill();
+        ctx.fillStyle = '#1b2a4a'; ctx.font = '800 9.5px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText('CONTINUOUS FLOW SCENARIO', sx + 32, sy + 30);
+        ctx.fillStyle = '#1b2a4a'; ctx.font = '900 20px system-ui, sans-serif';
+        ctx.fillText(title, sx + 24, sy + 58);
+
+        // Activity count pill
+        ctx.fillStyle = '#f1ede4'; ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.roundRect(sx + sw - 150, sy + 42, 126, 26, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#1b2a4a'; ctx.font = '800 10.5px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(activityCount + ' activities', sx + sw - 87, sy + 55);
+
+        ctx.strokeStyle = '#e8e2d6'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(sx + 24, sy + 80); ctx.lineTo(sx + sw - 24, sy + 80); ctx.stroke();
+      }
+
+      function drawFlowRowHeader(x, y, w, rowNum, activeLayout = '1/1') {
+        ctx.save();
+        ctx.fillStyle = '#64748b'; ctx.font = '800 9.5px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText('ROW ' + rowNum + ':', x + 8, y + 12);
+        const layouts = ['1/1', '1/2 | 1/2', '1/3 | 2/3', '2/3 | 1/3'];
+        let lx = x + 64;
+        for (const ly of layouts) {
+          const lw = ly.length * 5.8 + 14;
+          const act = ly === activeLayout;
+          ctx.fillStyle = act ? '#234978' : '#ffffff';
+          ctx.strokeStyle = act ? '#234978' : '#dfd8cb';
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.roundRect(lx, y + 2, lw, 20, 5); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = act ? '#ffffff' : '#64748b';
+          ctx.font = '800 9.5px system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(ly, lx + lw / 2, y + 12);
+          lx += lw + 5;
+        }
+        ctx.restore();
+      }
+
+      function drawMcqCard(x, y, w, h, num, promptText, options, selectedIdx, albertLabel = 'Albert', showCheck = true, checkedCorrect = false) {
+        ctx.save();
+        ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.roundRect(x, y, w, h, 12); ctx.fill(); ctx.stroke();
+        // Header row
+        ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.roundRect(x + 14, y + 12, 20, 20, 5); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = '800 10.5px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(String(num), x + 24, y + 22);
+        ctx.fillStyle = '#e0eaf6'; ctx.beginPath(); ctx.roundRect(x + 40, y + 13, 118, 18, 5); ctx.fill();
+        ctx.fillStyle = '#1b2a4a'; ctx.font = '800 9px system-ui, sans-serif';
+        ctx.fillText('MULTIPLE CHOICE', x + 99, y + 22);
+
+        // Right toolbar pills: Albert + Check
+        const isAlbActive = albertLabel !== 'Albert';
+        ctx.fillStyle = isAlbActive ? '#1b2a4a' : '#f7f5f0';
+        ctx.strokeStyle = isAlbActive ? '#1b2a4a' : '#d6cfc0';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.roundRect(x + w - 186, y + 10, 102, 22, 6); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = isAlbActive ? '#ffffff' : '#1b2a4a';
+        ctx.font = '800 10px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('🧑‍🔬 ' + albertLabel, x + w - 135, y + 21);
+
+        if (showCheck) {
+          ctx.fillStyle = checkedCorrect ? '#047857' : '#eef4fa';
+          ctx.strokeStyle = checkedCorrect ? '#047857' : '#bfd1e6';
+          ctx.beginPath(); ctx.roundRect(x + w - 76, y + 10, 64, 22, 6); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = checkedCorrect ? '#ffffff' : '#1b2a4a';
+          ctx.font = '800 10px system-ui, sans-serif';
+          ctx.fillText('✓ Check', x + w - 44, y + 21);
+        }
+
+        // Question text
+        ctx.fillStyle = '#1b2a4a'; ctx.font = '700 13.5px ExplainBoardsPen, system-ui, sans-serif';
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText(promptText, x + 16, y + 52);
+
+        // Options
+        options.forEach((opt, i) => {
+          const oy = y + 72 + i * 32;
+          const isSel = selectedIdx === i;
+          ctx.fillStyle = isSel ? '#ecfdf5' : '#faf8f4';
+          ctx.strokeStyle = isSel ? '#059669' : '#e5dfd3';
+          ctx.lineWidth = isSel ? 1.5 : 1;
+          ctx.beginPath(); ctx.roundRect(x + 14, oy, w - 28, 26, 7); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = isSel ? '#059669' : '#ffffff';
+          ctx.strokeStyle = isSel ? '#059669' : '#cbd5e1';
+          ctx.beginPath(); ctx.roundRect(x + 22, oy + 6, 14, 14, 4); ctx.fill(); ctx.stroke();
+          if (isSel) {
+            ctx.fillStyle = '#ffffff'; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'center';
+            ctx.fillText('✓', x + 29, oy + 13.5);
+          }
+          ctx.fillStyle = '#1e293b'; ctx.font = '600 12px ExplainBoardsPen, system-ui, sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText(opt, x + 44, oy + 13.5);
+        });
+        ctx.restore();
+      }
+
+      function drawModalBackdrop(alpha) {
+        ctx.save();
+        ctx.fillStyle = `rgba(15, 23, 42, ${0.36 * alpha})`;
+        ctx.fillRect(0, 0, W, STAGE_H);
+        ctx.restore();
+      }
+
+      function drawAiStrategyModal(alpha, opts = {}) {
+        if (alpha <= 0.01) return;
+        const a = Math.min(1, alpha * 1.45);
+        drawModalBackdrop(a);
+        ctx.save();
+        ctx.globalAlpha = a;
+        const mx = 220, my = 114, mw = 840, mh = 674;
+        ctx.shadowColor = 'rgba(15,23,42,0.30)'; ctx.shadowBlur = 32; ctx.shadowOffsetY = 12;
+        ctx.fillStyle = '#fdfbf7';
+        ctx.beginPath(); ctx.roundRect(mx, my, mw, mh, 18); ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1.4; ctx.stroke();
+
+        // Modal Header matching real Scenario AI Modal
+        ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.roundRect(mx + 22, my + 18, 34, 34, 9); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 16px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('✨', mx + 39, my + 35);
+        ctx.fillStyle = '#1b2a4a'; ctx.font = '900 16.5px system-ui, sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText('Create Scenario with AI', mx + 66, my + 29);
+        ctx.fillStyle = '#64748b'; ctx.font = '600 10.5px system-ui, sans-serif';
+        ctx.fillText('Topic or textbook link → new interactive scenario with our tools (review before inserting)', mx + 66, my + 47);
+        ctx.fillStyle = '#64748b'; ctx.font = 'bold 16px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('×', mx + mw - 24, my + 34);
+
+        // Section 1: Topic + Grade + Book Link card
+        ctx.fillStyle = '#f5f2eb'; ctx.strokeStyle = '#e5dfd2'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.roundRect(mx + 20, my + 66, mw - 40, 128, 12); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#64748b'; ctx.font = '800 9px system-ui, sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText('TOPIC / UNIT', mx + 34, my + 82);
+        ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#234978'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.roundRect(mx + 34, my + 90, mw - 68, 30, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#1b2a4a'; ctx.font = '700 12px system-ui, sans-serif';
+        ctx.fillText(opts.topicText || 'Pressure, Hydrostatic Pressure & Pascal’s Law', mx + 44, my + 105.5);
+
+        ctx.fillStyle = '#64748b'; ctx.font = '800 9px system-ui, sans-serif';
+        ctx.fillText('GRADE / SUBJECT', mx + 34, my + 134);
+        ctx.fillText('🔗 TEXTBOOK LINK (OPTIONAL)', mx + 360, my + 134);
+        ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#d6cfc0'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.roundRect(mx + 34, my + 142, 314, 28, 7); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(mx + 360, my + 142, mw - 394, 28, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#1b2a4a'; ctx.font = '600 11.5px system-ui, sans-serif';
+        ctx.fillText('Grade 8 Physics', mx + 44, my + 156.5);
+        ctx.fillStyle = '#234978';
+        ctx.fillText('https://ebooks.edu.gr/ebooks/v/html/.../index4_1.html', mx + 370, my + 156.5);
+        ctx.fillStyle = '#64748b'; ctx.font = '600 9.5px system-ui, sans-serif';
+        ctx.fillText('With a textbook link, the scenario closely follows the definitions & examples from your curriculum.', mx + 34, my + 183);
+
+        // Section 2: Pedagogical Strategy & Albert AI Panel (exact match to real ExplainBoards UI!)
+        ctx.fillStyle = '#e7edf5'; ctx.strokeStyle = '#cdd9e8'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.roundRect(mx + 20, my + 204, mw - 40, 294, 12); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#234978'; ctx.font = '800 10px system-ui, sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText('🧭 PEDAGOGICAL FOCUS & ALBERT AI STRATEGY', mx + 34, my + 222);
+        // Auto Albert checkbox
+        ctx.fillStyle = '#234978'; ctx.beginPath(); ctx.roundRect(mx + mw - 236, my + 215, 13, 13, 3); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 9.5px system-ui'; ctx.textAlign = 'center';
+        ctx.fillText('✓', mx + mw - 229.5, my + 222);
+        ctx.fillStyle = '#1b2a4a'; ctx.font = '700 10px system-ui, sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText('Auto-configure Albert AI (Hint / AI)', mx + mw - 218, my + 222);
+
+        // Work Mode: Ατομικό | Ομαδικό (2-4)
+        ctx.fillStyle = '#475569'; ctx.font = '800 9px system-ui, sans-serif';
+        ctx.fillText('WORK MODE:', mx + 34, my + 247);
+        ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.roundRect(mx + 132, my + 236, 74, 22, 6); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = '700 10px system-ui'; ctx.textAlign = 'center';
+        ctx.fillText('👤 Individual', mx + 169, my + 247.5);
+        ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#cbd5e1';
+        ctx.beginPath(); ctx.roundRect(mx + 212, my + 236, 108, 22, 6); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#1b2a4a'; ctx.fillText('👥 Group (2–4)', mx + 266, my + 247.5);
+
+        // All 7 Real Strategies in 3-col grid
+        const realStrategies = [
+          '5E Inquiry',
+          'Pedaste Inquiry Cycle',
+          'POE Discovery',
+          'Deductive (CER)',
+          'Calculations & Problem Solving',
+          'Misconceptions',
+          'Worksheet',
+        ];
+        const activeStratIdx = opts.strategy ?? 0;
+        const stW = (mw - 68 - 16) / 3;
+        realStrategies.forEach((stLbl, i) => {
+          const col = i % 3, row = Math.floor(i / 3);
+          const bx = mx + 34 + col * (stW + 8), by = my + 268 + row * 34;
+          const act = activeStratIdx === i;
+          ctx.fillStyle = act ? '#1b2a4a' : '#ffffff';
+          ctx.strokeStyle = act ? '#1b2a4a' : '#cbd5e1';
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.roundRect(bx, by, stW, 28, 7); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = act ? '#ffffff' : '#1b2a4a'; ctx.font = '700 10.5px system-ui, sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText(stLbl, bx + 12, by + 14.5);
+        });
+
+        // Strategy explanation line
+        ctx.fillStyle = '#334155'; ctx.font = '600 10px system-ui, sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText('Inquiry-Based Learning (5E): Engage → Hypothesize → Explore (Table/PhET) → Explain → Apply.', mx + 34, my + 382);
+
+        // Real Skills including 4C!
+        ctx.fillStyle = '#475569'; ctx.font = '800 9px system-ui, sans-serif';
+        ctx.fillText('SKILLS:', mx + 34, my + 408);
+        const realSkills = [
+          ['Conceptual Understanding', true],
+          ['Calculations & SI Units', Boolean(opts.skillsStep >= 2)],
+          ['Deductive Reasoning', true],
+          ['Experimental Skills', true],
+          ['Critical Thinking (4C)', Boolean(opts.skillsStep >= 1)],
+          ['Creativity (4C)', false],
+          ['Collaboration (4C)', Boolean(opts.skillsStep >= 1)],
+          ['Communication (4C)', Boolean(opts.skillsStep >= 2)],
+        ];
+        let sx0 = mx + 106, sy0 = my + 397;
+        realSkills.forEach(([sk, sel]) => {
+          const sw = sk.length * 5.9 + 26;
+          if (sx0 + sw > mx + mw - 30) { sx0 = mx + 34; sy0 += 30; }
+          ctx.fillStyle = sel ? '#234978' : '#ffffff';
+          ctx.strokeStyle = sel ? '#234978' : '#cbd5e1';
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.roundRect(sx0, sy0, sw, 23, 6); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = sel ? '#ffffff' : '#1b2a4a'; ctx.font = '700 9.8px system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText((sel ? '✓ ' : '+ ') + sk, sx0 + sw / 2, sy0 + 12);
+          sx0 += sw + 6;
+        });
+
+        // Section 3: Structure Summary card (SCENARIO STRUCTURE)
+        ctx.fillStyle = '#f5f2eb'; ctx.strokeStyle = '#e5dfd2'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.roundRect(mx + 20, my + 508, mw - 40, 88, 12); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#64748b'; ctx.font = '800 9px system-ui, sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText('SCENARIO STRUCTURE', mx + 34, my + 524);
+        const structItems = ['☑ Hypothesis (Puzzle)', '☑ Variable Control', '☑ Table + Graph', '☑ PhET Simulation', '☑ Multiple Choice (4)'];
+        let ix = mx + 34;
+        structItems.forEach((it) => {
+          const iw = it.length * 5.8 + 18;
+          ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#d6cfc0';
+          ctx.beginPath(); ctx.roundRect(ix, my + 536, iw, 26, 6); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#1b2a4a'; ctx.font = '700 9.8px system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(it, ix + iw / 2, my + 549.5);
+          ix += iw + 7;
+        });
+        ctx.fillStyle = '#64748b'; ctx.font = '600 9.5px system-ui, sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText('1 AI call · ~15–40s · You will see a preview to edit or remove anything before inserting on the page.', mx + 34, my + 580);
+
+        // Footer CTA
+        ctx.fillStyle = '#234978';
+        ctx.beginPath(); ctx.roundRect(mx + mw - 246, my + mh - 56, 226, 38, 9); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = '800 12px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('✨ Create Scenario with AI', mx + mw - 133, my + mh - 37);
+        ctx.restore();
+      }
+
+      function drawWordPdfImportModal(alpha, u) {
+        if (alpha <= 0.01) return;
+        drawModalBackdrop(alpha);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        const mx = 230, my = 128, mw = 820, mh = 640;
+        ctx.fillStyle = 'rgba(253,251,247,0.97)';
+        ctx.beginPath(); ctx.roundRect(mx, my, mw, mh, 18); ctx.fill();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
+
+        ctx.fillStyle = '#1b2a4a'; ctx.font = '900 17px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText('📄 Bring Worksheet to Life (Word / PDF)', mx + 24, my + 34);
+        ctx.fillStyle = '#64748b'; ctx.font = '600 11px system-ui, sans-serif';
+        ctx.fillText('3-Experiment-Design-Problems.docx · 3 pages · 14/14 items (prompts, images & questions)', mx + 24, my + 56);
+
+        // Mode toggle badge
+        ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.roundRect(mx + mw - 146, my + 20, 122, 26, 7); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = '800 10.5px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('✨ Smart (AI)', mx + mw - 85, my + 33);
+
+        const extracted = [
+          ['SECTION', 'Design Problem 1: Radiation Absorption', '#1b2a4a'],
+          ['TEXT / IMAGE', 'Alex gave his mother two identical cups (white & black) + [Word Image]', '#0284c7'],
+          ['MULTIPLE CHOICE', 'Which of the two cups will keep the drink cool longer?', '#047857'],
+          ['OPEN', 'Design (describe) an experiment to test your prediction.', '#7c3aed'],
+          ['DATA TABLE', 'Record temperature every 2 minutes (White vs Black)', '#d97706'],
+        ];
+        extracted.forEach(([tag, desc, col], i) => {
+          const a = easeOutBack(prog(u, i * 0.12, i * 0.12 + 0.25));
+          if (a <= 0.01) return;
+          const ry = my + 96 + i * 86;
+          ctx.save(); ctx.globalAlpha = alpha * clamp01(a);
+          ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.roundRect(mx + 24, ry, mw - 48, 74, 11); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(mx + 40, ry + 14, 116, 20, 5); ctx.fill();
+          ctx.fillStyle = '#ffffff'; ctx.font = '800 9.5px system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(tag, mx + 98, ry + 24);
+          ctx.fillStyle = '#1b2a4a'; ctx.font = '700 12.5px system-ui, sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText(desc, mx + 40, ry + 52);
+          ctx.restore();
+        });
+
+        ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.roundRect(mx + mw - 236, my + mh - 54, 212, 36, 9); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = '800 12px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('✓ Create Scenario (14)', mx + mw - 130, my + mh - 36);
+        ctx.restore();
+      }
+
+      function drawClickRipple(x, y, p, label = '') {
+        if (p <= 0 || p >= 1) return;
+        ctx.save();
+        ctx.strokeStyle = `rgba(35, 73, 120, ${(1 - p) * 0.85})`;
+        ctx.lineWidth = 2.6 * (1 - p * 0.5);
+        ctx.beginPath();
+        ctx.arc(x, y, 6 + p * 26, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = `rgba(35, 73, 120, ${(1 - p) * 0.24})`;
+        ctx.beginPath();
+        ctx.arc(x, y, 5 + p * 10, 0, Math.PI * 2);
+        ctx.fill();
+        if (label) {
+          const la = p < 0.78 ? 1 : (1 - p) / 0.22;
+          ctx.globalAlpha = clamp01(la);
+          ctx.font = '800 11.5px system-ui, sans-serif';
+          const tw = ctx.measureText(label).width;
+          const bw = tw + 22, bh = 26;
+          const bx = Math.max(16, Math.min(W - bw - 16, x + 18));
+          const by = y < 110 ? y + 20 : y - bh - 12;
+          ctx.shadowColor = 'rgba(15,23,42,0.22)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
+          ctx.fillStyle = '#1b2a4a';
+          ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 7); ctx.fill();
+          ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+          ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(label, bx + bw / 2, by + bh / 2 + 0.5);
+        }
+        ctx.restore();
+      }
+
+      function renderSceneAt(t) {
+        const cam = getCameraAt(t);
+        const sIdx = VO_CLIPS.findIndex((c) => t >= c.sceneStart && t < c.sceneEnd);
+        const sceneIdx = sIdx >= 0 ? sIdx : VO_CLIPS.length - 1;
+        const sc = VO_CLIPS[sceneIdx];
+        const u = prog(t, sc.sceneStart, sc.sceneEnd);
+
+        ctx.save();
+        ctx.clearRect(0, 0, W, STAGE_H);
+        ctx.translate(W * 0.5, STAGE_H * 0.5);
+        ctx.scale(cam.s, cam.s);
+        ctx.translate(-cam.cx, -cam.cy);
+
+        let dockOpts = { flowMode: true };
+        let scenarioOpen = true;
+        let cursor = null;
+        let ripple = null;
+
+        drawFlowSheetBase('Teaching Scenario — Pressure (Grade 8)', sceneIdx >= 6 ? 10 : 6);
+
+        if (sceneIdx === 0) {
+          // Scene 1: Starts on clean page (NO left panel!) -> cursor clicks "📋 Scenarios" on top toolbar -> panel opens -> highlights 3 creation modes!
+          const panelOpened = u >= 0.20;
+          scenarioOpen = panelOpened;
+          const hlCycle = !panelOpened ? 'none' : u < 0.52 ? 'blocks' : u < 0.76 ? 'ai' : 'import';
+          dockOpts = { flowMode: true, highlight: hlCycle === 'ai' ? 'ai' : hlCycle === 'import' ? 'import' : undefined, highlightBlockIdx: hlCycle === 'blocks' ? 0 : -1 };
+          // Authentic empty page canvas state
+          ctx.save();
+          ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 5]);
+          ctx.beginPath(); ctx.roundRect(PAPER.x + 28, 430, PAPER.w - 56, 128, 12); ctx.fill(); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#234978'; ctx.font = '800 14.5px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(
+            panelOpened
+              ? '+ Pick a tool from the left "Scenarios" panel'
+              : 'Click "📋 Scenarios" on the top bar to open the builder menu',
+            PAPER.x + PAPER.w / 2,
+            480
+          );
+          ctx.fillStyle = '#64748b'; ctx.font = '600 12px system-ui, sans-serif';
+          ctx.fillText('Manual blocks · New Scenario (Template / AI) · Import Word / PDF', PAPER.x + PAPER.w / 2, 508);
+          // Authentic active-button callout tooltip next to the hovered left-dock button
+          const callout =
+            hlCycle === 'blocks' ? { y: 372, title: '1. Manual with Tools', sub: 'Add blocks, columns & Albert AI settings' } :
+            hlCycle === 'ai' ? { y: 240, title: '2. New Scenario (Template / AI)', sub: 'Generate from a topic or textbook link' } :
+            hlCycle === 'import' ? { y: 194, title: '3. Import Word / PDF', sub: 'Convert a ready worksheet into an interactive scenario' } : null;
+          if (callout) {
+            ctx.shadowColor = 'rgba(27,42,74,0.18)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 6;
+            ctx.fillStyle = '#1b2a4a';
+            ctx.beginPath(); ctx.roundRect(242, callout.y - 26, 310, 52, 10); ctx.fill();
+            ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+            ctx.beginPath(); ctx.moveTo(234, callout.y); ctx.lineTo(243, callout.y - 7); ctx.lineTo(243, callout.y + 7); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#ffffff'; ctx.font = '800 12px system-ui, sans-serif'; ctx.textAlign = 'left';
+            ctx.fillText(callout.title, 256, callout.y - 7);
+            ctx.fillStyle = '#cbd5e1'; ctx.font = '600 10.5px system-ui, sans-serif';
+            ctx.fillText(callout.sub, 256, callout.y + 11);
+          }
+          ctx.restore();
+          if (panelOpened) {
+            drawScenarioLeftDock(prog(u, 0.20, 0.30), dockOpts);
+          }
+          const topSenBtn = { x: 741, y: 59 };
+          if (u < 0.26) {
+            const p = arcPoint(540, 320, topSenBtn.x, topSenBtn.y, prog(u, 0.04, 0.17), 30);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.16 && u <= 0.22 };
+            if (u >= 0.17 && u <= 0.26) ripple = { x: topSenBtn.x, y: topSenBtn.y, p: prog(u, 0.17, 0.26), label: 'Click: 📋 Scenarios' };
+          } else if (u < 0.52) {
+            const p = arcPoint(topSenBtn.x, topSenBtn.y, 120, 372, prog(u, 0.26, 0.36), 28);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.35 && u <= 0.40 };
+            if (u >= 0.36 && u <= 0.46) ripple = { x: 120, y: 372, p: prog(u, 0.36, 0.46) };
+          } else if (u < 0.74) {
+            const p = arcPoint(120, 372, 120, 240, prog(u, 0.52, 0.58), 14);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.57 && u <= 0.62 };
+            if (u >= 0.58 && u <= 0.68) ripple = { x: 120, y: 240, p: prog(u, 0.58, 0.68) };
+          } else {
+            const p = arcPoint(120, 240, 120, 194, prog(u, 0.74, 0.80), 12);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.79 && u <= 0.84 };
+            if (u >= 0.80 && u <= 0.90) ripple = { x: 120, y: 194, p: prog(u, 0.80, 0.90) };
+          }
+        } else if (sceneIdx === 1) {
+          // Scene 2: Clicks "📋 Scenarios" (matching voice-over!) -> Left dock opens -> Clicks Single Page -> Clicks 1/2 | 1/2 -> Splits into 2 columns!
+          const panelOpened = u >= 0.12;
+          scenarioOpen = panelOpened;
+          const layout = u < 0.52 ? '1/1' : '1/2 | 1/2';
+          if (panelOpened) {
+            drawFlowRowHeader(PAPER.x + 28, 198, PAPER.w - 56, 1, layout);
+            if (layout === '1/1') {
+              drawMcqCard(PAPER.x + 28, 226, PAPER.w - 56, 200, 1, 'How is pressure on a surface defined?', ['As perpendicular force divided by surface area', 'As force multiplied by surface area', 'As the total mass of the body'], 0);
+            } else {
+              const halfW = (PAPER.w - 72) / 2;
+              const splitA = easeOutBack(prog(u, 0.52, 0.66));
+              ctx.save(); ctx.globalAlpha = clamp01(splitA);
+              ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1.2;
+              ctx.beginPath(); ctx.roundRect(PAPER.x + 28, 226, halfW, 220, 12); ctx.fill(); ctx.stroke();
+              ctx.fillStyle = '#e0eaf6'; ctx.beginPath(); ctx.roundRect(PAPER.x + 42, 238, 114, 18, 5); ctx.fill();
+              ctx.fillStyle = '#1b2a4a'; ctx.font = '800 9px system-ui, sans-serif'; ctx.textAlign = 'center';
+              ctx.fillText('TEXT / IMAGE', PAPER.x + 99, 247);
+              ctx.fillStyle = '#1b2a4a'; ctx.font = '600 12.5px ExplainBoardsPen, system-ui, sans-serif'; ctx.textAlign = 'left';
+              ctx.fillText('The smaller the contact surface area,', PAPER.x + 42, 280);
+              ctx.fillText('the greater the pressure (P = F / A).', PAPER.x + 42, 304);
+              drawMcqCard(PAPER.x + 44 + halfW, 226, halfW, 220, 1, 'Why are snowshoes wide?', ['They reduce pressure on snow', 'They increase the skier’s weight', 'They cancel gravity'], 0);
+              ctx.restore();
+            }
+            drawScenarioLeftDock(prog(u, 0.12, 0.21), { flowMode: true });
+          }
+          const topSenBtn = { x: 741, y: 59 };
+          const flowBtn = { x: 162, y: 314 };
+          const splitBtn = { x: PAPER.x + 148, y: 207 };
+          if (u < 0.18) {
+            const p = arcPoint(580, 260, topSenBtn.x, topSenBtn.y, prog(u, 0.01, 0.10), 22);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.09 && u <= 0.14 };
+            if (u >= 0.10 && u <= 0.18) ripple = { x: topSenBtn.x, y: topSenBtn.y, p: prog(u, 0.10, 0.18), label: 'Click: 📋 Scenarios' };
+          } else if (u < 0.36) {
+            const p = arcPoint(topSenBtn.x, topSenBtn.y, flowBtn.x, flowBtn.y, prog(u, 0.18, 0.28), 28);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.27 && u <= 0.32 };
+            if (u >= 0.28 && u <= 0.36) ripple = { x: flowBtn.x, y: flowBtn.y, p: prog(u, 0.28, 0.36), label: 'Selected: Single Page' };
+          } else if (u < 0.66) {
+            const p = arcPoint(flowBtn.x, flowBtn.y, splitBtn.x, splitBtn.y, prog(u, 0.36, 0.50), 24);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.49 && u <= 0.54 };
+            if (u >= 0.50 && u <= 0.62) ripple = { x: splitBtn.x, y: splitBtn.y, p: prog(u, 0.50, 0.62), label: 'Click: 2 Columns (1/2 | 1/2)' };
+          }
+        } else if (sceneIdx === 2) {
+          // Scene 3: Click Επικεφαλίδα -> appears -> Click Πολλαπλής -> appears -> Click Υπόθεση (Puzzle) -> appears!
+          const hlIdx = u < 0.30 ? 0 : u < 0.62 ? 5 : 7;
+          drawScenarioLeftDock(1, { flowMode: true, highlightBlockIdx: hlIdx });
+          drawFlowRowHeader(PAPER.x + 28, 196, PAPER.w - 56, 1, '1/1');
+          if (u >= 0.14) {
+            const a1 = easeOutBack(prog(u, 0.14, 0.24));
+            ctx.save(); ctx.globalAlpha = clamp01(a1);
+            ctx.fillStyle = '#f1f5f9'; ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.roundRect(PAPER.x + 28, 224, PAPER.w - 56, 48, 10); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#1b2a4a'; ctx.font = '800 14px system-ui, sans-serif'; ctx.textAlign = 'left';
+            ctx.fillText('🔖 Section 1: Exploring Pressure & Area', PAPER.x + 44, 248);
+            ctx.restore();
+          }
+          if (u >= 0.44) {
+            const a2 = easeOutBack(prog(u, 0.44, 0.54));
+            ctx.save(); ctx.globalAlpha = clamp01(a2);
+            drawMcqCard(PAPER.x + 28, 286, PAPER.w - 56, 185, 1, 'What is the SI unit of pressure?', ['1 Pascal (1 N/m²)', '1 Newton (1 N)', '1 Joule (1 J)'], 0);
+            ctx.restore();
+          }
+          if (u >= 0.76) {
+            const a3 = easeOutBack(prog(u, 0.76, 0.86));
+            ctx.save(); ctx.globalAlpha = clamp01(a3);
+            ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.roundRect(PAPER.x + 28, 486, PAPER.w - 56, 130, 12); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#f3e8ff'; ctx.beginPath(); ctx.roundRect(PAPER.x + 44, 498, 118, 18, 5); ctx.fill();
+            ctx.fillStyle = '#6b21a8'; ctx.font = '800 9px system-ui, sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText('HYPOTHESIS (PUZZLE)', PAPER.x + 103, 507);
+            ctx.fillStyle = '#1b2a4a'; ctx.font = '700 13px system-ui, sans-serif'; ctx.textAlign = 'left';
+            ctx.fillText('[ If we increase area A ]  +  [ with constant force F ]  →  [ pressure P decreases ]', PAPER.x + 44, 558);
+            ctx.restore();
+          }
+          if (u < 0.30) {
+            const p = arcPoint(340, 320, 120, 372, prog(u, 0.0, 0.13), 20);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.12 && u <= 0.17 };
+            if (u >= 0.13 && u <= 0.22) ripple = { x: 120, y: 372, p: prog(u, 0.13, 0.22), label: '+ Header' };
+          } else if (u < 0.62) {
+            const p = arcPoint(120, 372, 120, 602, prog(u, 0.30, 0.43), 18);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.42 && u <= 0.47 };
+            if (u >= 0.43 && u <= 0.52) ripple = { x: 120, y: 602, p: prog(u, 0.43, 0.52), label: '+ Multiple Choice' };
+          } else {
+            const p = arcPoint(120, 602, 120, 694, prog(u, 0.62, 0.75), 14);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.74 && u <= 0.79 };
+            if (u >= 0.75 && u <= 0.84) ripple = { x: 120, y: 694, p: prog(u, 0.75, 0.84), label: '+ Hypothesis (Puzzle)' };
+          }
+        } else if (sceneIdx === 3) {
+          // Scene 4: Click Albert button -> ONLY THEN popover opens -> Click Hint -> Click AI!
+          drawScenarioLeftDock(1, { flowMode: true });
+          const popOpen = u >= 0.18;
+          const modeLabel = u < 0.46 ? 'Albert' : u < 0.72 ? 'Albert Hint' : 'Albert AI';
+          drawMcqCard(PAPER.x + 28, 210, PAPER.w - 56, 200, 1, 'Why do skiers wear snowshoes with wide soles?', ['To increase area and reduce pressure', 'To increase force on the snow', 'To reduce their mass'], 0, modeLabel);
+          const albertBtn = { x: PAPER.x + PAPER.w - 178, y: 229 };
+          const px = PAPER.x + PAPER.w - 360, py = 252, pw = 316, ph = 246;
+          if (popOpen) {
+            const pa = easeOutBack(prog(u, 0.18, 0.28));
+            ctx.save(); ctx.globalAlpha = clamp01(pa);
+            ctx.shadowColor = 'rgba(27,42,74,0.22)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 10;
+            ctx.fillStyle = 'rgba(253,251,247,0.98)';
+            ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 14); ctx.fill();
+            ctx.shadowBlur = 0; ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1.4; ctx.stroke();
+            ctx.fillStyle = '#1b2a4a'; ctx.font = '800 12px system-ui, sans-serif'; ctx.textAlign = 'left';
+            ctx.fillText('🧑‍🔬 Help Level — Albert AI', px + 14, py + 24);
+            const modes = [
+              ['No help', 'Independent student answer', u < 0.46],
+              ['Albert Hint', '1 targeted hint before answering', u >= 0.46 && u < 0.72],
+              ['Albert AI (5–10 turns)', 'Socratic guided dialogue', u >= 0.72],
+            ];
+            modes.forEach(([mT, mD, act], i) => {
+              const my = py + 44 + i * 62;
+              ctx.fillStyle = act ? '#1b2a4a' : '#f7f5f0';
+              ctx.strokeStyle = act ? '#1b2a4a' : '#dfd8cb';
+              ctx.lineWidth = 1.2;
+              ctx.beginPath(); ctx.roundRect(px + 14, my, pw - 28, 52, 9); ctx.fill(); ctx.stroke();
+              ctx.fillStyle = act ? '#ffffff' : '#1b2a4a'; ctx.font = '800 11.5px system-ui, sans-serif';
+              ctx.fillText((act ? '✓ ' : '') + mT, px + 26, my + 19);
+              ctx.fillStyle = act ? '#cbd5e1' : '#64748b'; ctx.font = '600 10px system-ui, sans-serif';
+              ctx.fillText(mD, px + 26, my + 37);
+            });
+            ctx.restore();
+          }
+          if (u < 0.30) {
+            const p = arcPoint(620, 380, albertBtn.x, albertBtn.y, prog(u, 0.02, 0.17), 22);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.16 && u <= 0.21 };
+            if (u >= 0.17 && u <= 0.26) ripple = { x: albertBtn.x, y: albertBtn.y, p: prog(u, 0.17, 0.26), label: 'Albert AI Setting' };
+          } else if (u < 0.60) {
+            const p = arcPoint(albertBtn.x, albertBtn.y, px + 140, py + 132, prog(u, 0.34, 0.45), 14);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.44 && u <= 0.49 };
+            if (u >= 0.45 && u <= 0.54) ripple = { x: px + 140, y: py + 132, p: prog(u, 0.45, 0.54), label: 'Selected: Hint' };
+          } else {
+            const p = arcPoint(px + 140, py + 132, px + 140, py + 194, prog(u, 0.62, 0.71), 10);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.70 && u <= 0.75 };
+            if (u >= 0.71 && u <= 0.80) ripple = { x: px + 140, y: py + 194, p: prog(u, 0.71, 0.80), label: 'Selected: Albert AI' };
+          }
+        } else if (sceneIdx === 4) {
+          // Scene 5: Click ✨ New Scenario (Template / AI) -> ONLY THEN AI modal opens!
+          drawScenarioLeftDock(1, { flowMode: true, highlight: 'ai' });
+          if (u >= 0.18) {
+            drawAiStrategyModal(prog(u, 0.18, 0.30), { strategy: 0, skillsStep: 0 });
+          }
+          const aiDockBtn = { x: 120, y: 240 };
+          if (u < 0.24) {
+            const p = arcPoint(420, 360, aiDockBtn.x, aiDockBtn.y, prog(u, 0.02, 0.17), 26);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.16 && u <= 0.21 };
+            if (u >= 0.17) ripple = { x: aiDockBtn.x, y: aiDockBtn.y, p: prog(u, 0.17, 0.26), label: 'Click: New Scenario with AI' };
+          } else {
+            const p = arcPoint(aiDockBtn.x, aiDockBtn.y, 480, 220, prog(u, 0.28, 0.44), 22);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.42 && u <= 0.48 };
+          }
+        } else if (sceneIdx === 5) {
+          // Scene 6: Click Pedaste -> Click 4C skills -> Click ✨ Create Scenario with AI!
+          drawScenarioLeftDock(1, { flowMode: true, highlight: 'ai' });
+          const strat = u < 0.36 ? 0 : 1;
+          const skStep = u < 0.50 ? 0 : u < 0.72 ? 1 : 2;
+          drawAiStrategyModal(1, { strategy: strat, skillsStep: skStep });
+          const pedasteBtn = { x: 580, y: 396 };
+          const skillBtn1 = { x: 380, y: 552 };
+          const createBtn = { x: 926, y: 750 };
+          if (u < 0.42) {
+            const p = arcPoint(380, 396, pedasteBtn.x, pedasteBtn.y, prog(u, 0.16, 0.34), 16);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.33 && u <= 0.39 };
+            if (u >= 0.34) ripple = { x: pedasteBtn.x, y: pedasteBtn.y, p: prog(u, 0.34, 0.42), label: 'Teaching Strategy' };
+          } else if (u < 0.76) {
+            const p = arcPoint(pedasteBtn.x, pedasteBtn.y, skillBtn1.x, skillBtn1.y, prog(u, 0.42, 0.50), 18);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: (u >= 0.49 && u <= 0.54) || (u >= 0.70 && u <= 0.75) };
+            if (u >= 0.50 && u <= 0.58) ripple = { x: skillBtn1.x, y: skillBtn1.y, p: prog(u, 0.50, 0.58), label: 'Target Skills' };
+          } else {
+            const p = arcPoint(skillBtn1.x, skillBtn1.y, createBtn.x, createBtn.y, prog(u, 0.76, 0.90), 22);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.89 };
+            if (u >= 0.90) ripple = { x: createBtn.x, y: createBtn.y, p: prog(u, 0.90, 0.99), label: '✨ Generate with AI' };
+          }
+        } else if (sceneIdx === 6) {
+          // Scene 7: Generated strategy-aligned scenario with phases + Albert AI
+          drawScenarioLeftDock(1, { flowMode: true });
+          const phases = [
+            ['PHASE 1 · ENGAGE & QUESTIONING', 'Observing pressure in daily life (snowshoes vs heels)'],
+            ['PHASE 2 · HYPOTHESIS & EXPERIMENT', 'Interactive hypothesis puzzle + embedded PhET simulation'],
+            ['PHASE 3 · CHECK & ALBERT AI', 'Deductive reasoning questions with Socratic dialogue'],
+            ['PHASE 4 · CONCLUSION & TRANSFER', 'Knowledge synthesis & real-world application'],
+          ];
+          phases.forEach(([phT, phD], i) => {
+            const a = easeOutBack(prog(u, i * 0.16, i * 0.16 + 0.25));
+            if (a <= 0.01) return;
+            const py = 204 + i * 124;
+            ctx.save(); ctx.globalAlpha = clamp01(a);
+            ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#bfd1e6'; ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.roundRect(PAPER.x + 28, py, PAPER.w - 56, 108, 12); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.roundRect(PAPER.x + 44, py + 14, 290, 22, 6); ctx.fill();
+            ctx.fillStyle = '#ffffff'; ctx.font = '800 10px system-ui, sans-serif'; ctx.textAlign = 'left';
+            ctx.fillText(phT, PAPER.x + 54, py + 25);
+            ctx.fillStyle = '#1e293b'; ctx.font = '700 13.5px ExplainBoardsPen, system-ui, sans-serif';
+            ctx.fillText(phD, PAPER.x + 44, py + 62);
+            ctx.fillStyle = '#047857'; ctx.font = '700 10.5px system-ui, sans-serif';
+            ctx.fillText('🧑‍🔬 Albert AI: aligned with 5E Inquiry & Deductive Reasoning', PAPER.x + 44, py + 88);
+            ctx.restore();
+          });
+        } else if (sceneIdx === 7) {
+          // Scene 8: Click 📄 Import Word / PDF -> ONLY THEN import modal opens -> Click Create!
+          drawScenarioLeftDock(1, { flowMode: true, highlight: 'import' });
+          if (u >= 0.16) {
+            drawWordPdfImportModal(prog(u, 0.16, 0.28), prog(u, 0.22, 0.90));
+          }
+          const impBtn = { x: 120, y: 194 };
+          const impCreateBtn = { x: 920, y: 732 };
+          if (u < 0.24) {
+            const p = arcPoint(420, 360, impBtn.x, impBtn.y, prog(u, 0.02, 0.15), 24);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.14 && u <= 0.19 };
+            if (u >= 0.15) ripple = { x: impBtn.x, y: impBtn.y, p: prog(u, 0.15, 0.24), label: '📄 Import Word / PDF' };
+          } else if (u >= 0.74) {
+            const p = arcPoint(540, 480, impCreateBtn.x, impCreateBtn.y, prog(u, 0.74, 0.88), 22);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.87 };
+            if (u >= 0.88) ripple = { x: impCreateBtn.x, y: impCreateBtn.y, p: prog(u, 0.88, 0.98), label: 'Convert to Scenario' };
+          }
+        } else if (sceneIdx === 8) {
+          // Scene 9: Click Student tab -> selects option 1 -> clicks Albert AI -> ONLY THEN chat opens -> clicks Έλεγχος!
+          const stuMode = u >= 0.14;
+          drawScenarioLeftDock(1, { flowMode: true, studentMode: stuMode });
+          const optPicked = u >= 0.34;
+          const chatOpen = u >= 0.52;
+          const checked = u >= 0.78;
+          drawMcqCard(PAPER.x + 28, 210, PAPER.w - 56, 198, 1, 'How does pressure change if we double the surface area?', ['It halves (P / 2)', 'It doubles (2P)', 'It stays constant'], optPicked ? 0 : -1, 'Albert AI', true, checked);
+          if (chatOpen) {
+            const chatA = easeOutBack(prog(u, 0.52, 0.64));
+            const cx = PAPER.x + 120, cy = 430, cw = PAPER.w - 240, ch = 264;
+            ctx.save(); ctx.globalAlpha = clamp01(chatA);
+            ctx.shadowColor = 'rgba(27,42,74,0.18)'; ctx.shadowBlur = 22; ctx.shadowOffsetY = 8;
+            ctx.fillStyle = 'rgba(253,251,247,0.97)';
+            ctx.beginPath(); ctx.roundRect(cx, cy, cw, ch, 16); ctx.fill();
+            ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; ctx.shadowColor = 'transparent'; ctx.strokeStyle = '#bfd1e6'; ctx.lineWidth = 1.5; ctx.stroke();
+            ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.roundRect(cx, cy, cw, 40, [16, 16, 0, 0]); ctx.fill();
+            ctx.fillStyle = '#ffffff'; ctx.font = '800 12.5px system-ui, sans-serif'; ctx.textAlign = 'left';
+            ctx.fillText('🧑‍🔬 Albert AI — Guided Inquiry (1/5)', cx + 18, cy + 20);
+            ctx.fillStyle = '#e0eaf6'; ctx.beginPath(); ctx.roundRect(cx + cw - 330, cy + 56, 310, 42, 10); ctx.fill();
+            ctx.fillStyle = '#1b2a4a'; ctx.font = '600 11.5px system-ui, sans-serif';
+            ctx.fillText('I’m not sure if pressure increases or decreases...', cx + cw - 316, cy + 77);
+            ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.roundRect(cx + 18, cy + 114, cw - 80, 74, 10); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#1b2a4a'; ctx.font = '700 11.5px system-ui, sans-serif';
+            ctx.fillText('Think of P = F / A: when the same weight F is spread over', cx + 32, cy + 138);
+            ctx.fillText('twice the area (2A), what happens to the fraction F / (2A)?', cx + 32, cy + 160);
+            ctx.restore();
+          }
+          const stuBtn = { x: 162, y: 150 };
+          const opt1Btn = { x: PAPER.x + 140, y: 294 };
+          const albBtn = { x: PAPER.x + PAPER.w - 178, y: 229 };
+          const chkBtn = { x: PAPER.x + PAPER.w - 86, y: 229 };
+          if (u < 0.20) {
+            const p = arcPoint(380, 320, stuBtn.x, stuBtn.y, prog(u, 0.02, 0.13), 22);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.12 && u <= 0.16 };
+            if (u >= 0.13) ripple = { x: stuBtn.x, y: stuBtn.y, p: prog(u, 0.13, 0.21), label: 'Preview: Student' };
+          } else if (u < 0.40) {
+            const p = arcPoint(stuBtn.x, stuBtn.y, opt1Btn.x, opt1Btn.y, prog(u, 0.20, 0.33), 24);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.32 && u <= 0.36 };
+            if (u >= 0.33) ripple = { x: opt1Btn.x, y: opt1Btn.y, p: prog(u, 0.33, 0.41), label: 'Student Answer' };
+          } else if (u < 0.60) {
+            const p = arcPoint(opt1Btn.x, opt1Btn.y, albBtn.x, albBtn.y, prog(u, 0.40, 0.51), 20);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.50 && u <= 0.54 };
+            if (u >= 0.51) ripple = { x: albBtn.x, y: albBtn.y, p: prog(u, 0.51, 0.59), label: '🧑‍🔬 Albert Dialogue' };
+          } else if (u >= 0.68 && u < 0.88) {
+            const p = arcPoint(albBtn.x, albBtn.y, chkBtn.x, chkBtn.y, prog(u, 0.68, 0.77), 10);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.76 && u <= 0.81 };
+            if (u >= 0.77) ripple = { x: chkBtn.x, y: chkBtn.y, p: prog(u, 0.77, 0.86), label: '✓ Check' };
+          }
+        } else if (sceneIdx === 9) {
+          // Scene 10: Click 🔗 Share (Live PDF) in left dock -> ONLY THEN Teacher Portal & Live PDF panel opens!
+          drawScenarioLeftDock(1, { flowMode: true, highlight: 'share' });
+          if (u >= 0.16) {
+            const pa = easeOutBack(prog(u, 0.16, 0.28));
+            ctx.save(); ctx.globalAlpha = clamp01(pa);
+            const px = PAPER.x + 28, py = 204, pw = PAPER.w - 56, ph = 520;
+            ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 14); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#1b2a4a'; ctx.font = '900 16px system-ui, sans-serif'; ctx.textAlign = 'left';
+            ctx.fillText('📊 Teacher Portal — Results, Albert Dialogues & Statistics (SPSS)', px + 22, py + 32);
+            ctx.fillStyle = '#047857'; ctx.font = '700 11.5px system-ui, sans-serif';
+            ctx.fillText('🔗 Live PDF: explainboards.web.app/?live=... · 28 students submitted answers', px + 22, py + 56);
+            const bars = [
+              ['Q1', 0.68, '#47658a'], ['Q2', 0.64, '#47658a'], ['Q3 (Hint)', 0.82, '#0d9488'],
+              ['Q4', 0.56, '#47658a'], ['Q5 (AI)', 0.89, '#7c3aed'], ['Q6', 0.72, '#47658a'],
+            ];
+            bars.forEach(([lbl, val, col], i) => {
+              const bx = px + 48 + i * 140;
+              const maxH = 220;
+              const bh = maxH * val * easeInOut(prog(u, 0.22, 0.76));
+              ctx.fillStyle = col;
+              ctx.beginPath(); ctx.roundRect(bx, py + 330 - bh, 76, bh, [8, 8, 0, 0]); ctx.fill();
+              ctx.fillStyle = '#1b2a4a'; ctx.font = '800 12px system-ui, sans-serif'; ctx.textAlign = 'center';
+              ctx.fillText(Math.round(val * 100) + '%', bx + 38, py + 318 - bh);
+              ctx.fillStyle = '#475569'; ctx.font = '700 11px system-ui, sans-serif';
+              ctx.fillText(lbl, bx + 38, py + 350);
+            });
+            ctx.fillStyle = '#eef4fa'; ctx.beginPath(); ctx.roundRect(px + 22, py + 388, pw - 44, 108, 10); ctx.fill();
+            ctx.fillStyle = '#1b2a4a'; ctx.font = '800 12px system-ui, sans-serif'; ctx.textAlign = 'left';
+            ctx.fillText('✓ Logged Albert AI dialogues · Cronbach α reliability · Factor Analysis (EFA)', px + 36, py + 416);
+            ctx.fillStyle = '#334155'; ctx.font = '600 11.5px system-ui, sans-serif';
+            ctx.fillText('Questions with Albert guidance (Hint & AI) showed +24% higher accuracy', px + 36, py + 446);
+            ctx.fillText('and measurable growth in classroom deductive reasoning.', px + 36, py + 468);
+            ctx.restore();
+          }
+          if (u < 0.24) {
+            const shareBtn = { x: 120, y: 780 };
+            const p = arcPoint(420, 480, shareBtn.x, shareBtn.y, prog(u, 0.02, 0.15), 28);
+            cursor = { x: p.x, y: p.y, mode: 'pointer', clicking: u >= 0.14 && u <= 0.19 };
+            if (u >= 0.15) ripple = { x: shareBtn.x, y: shareBtn.y, p: prog(u, 0.15, 0.24), label: '🔗 Share Live PDF' };
+          }
+        } else {
+          // Scene 11: Final crisp overview
+          drawScenarioLeftDock(1, { flowMode: true });
+          drawFlowRowHeader(PAPER.x + 28, 198, PAPER.w - 56, 1, '1/2 | 1/2');
+          drawMcqCard(PAPER.x + 28, 228, PAPER.w - 56, 196, 1, 'How is pressure on a surface defined?', ['As perpendicular force divided by surface area', 'As force multiplied by surface area', 'As the total mass of the body'], 0, 'Albert AI', true, true);
+          drawMcqCard(PAPER.x + 28, 444, PAPER.w - 56, 196, 2, 'What is the SI unit of pressure?', ['1 Pascal (1 N/m²)', '1 Newton (1 N)', '1 Joule (1 J)'], 0, 'Albert Hint', true, true);
+        }
+
+        drawHeaderAndToolbar('pen', 'black', false, false, scenarioOpen);
+        if (ripple) {
+          drawClickRipple(ripple.x, ripple.y, ripple.p, ripple.label || '');
+        }
+        if (cursor) {
+          drawStylusCursor(cursor.x, cursor.y, cursor.mode, cursor.clicking, t);
+        }
+        ctx.restore();
+
+        if (subsEnabled) {
+          drawKaraokeSubtitles(t);
+        }
+      }
+      let currentT = 0;
+      let isPlaying = false;
+      let speed = 1;
+      let lastWallMs = performance.now();
+
+      const btnPlay = document.getElementById('btnPlay');
+      const playIcon = document.getElementById('playIcon');
+      const playLabel = document.getElementById('playLabel');
+      const btnRestart = document.getElementById('btnRestart');
+      const btnVoice = document.getElementById('btnVoice');
+      const lblVoice = document.getElementById('lblVoice');
+      const btnMusic = document.getElementById('btnMusic');
+      const lblMusic = document.getElementById('lblMusic');
+      const btnSubs = document.getElementById('btnSubs');
+      const lblSubs = document.getElementById('lblSubs');
+      const scrubber = document.getElementById('scrubber');
+      const timeCur = document.getElementById('timeCur');
+      const btnRecord = document.getElementById('btnRecord');
+      const recLabel = document.getElementById('recLabel');
+      const unlockOverlay = document.getElementById('soundUnlockOverlay');
+
+      function syncPlayUi() {
+        playIcon.textContent = isPlaying ? '⏸' : '▶';
+        playLabel.textContent = isPlaying ? 'Pause' : 'Play';
+      }
+
+      async function ensureAudioUnlockedAndStart(offsetSec) {
+        // CRITICAL for iOS/iPadOS Safari & Chrome: unlock synchronously BEFORE any `await`!
+        unlockAudioSync();
+        await initAudioEngine();
+        if (audioCtx && audioCtx.state !== 'running') {
+          try { await audioCtx.resume(); } catch (_) {}
+        }
+        unlockOverlay.classList.add('hidden');
+        if (isPlaying) startAudioAt(offsetSec);
+      }
+
+      unlockOverlay.addEventListener('click', async () => {
+        isPlaying = true;
+        syncPlayUi();
+        await ensureAudioUnlockedAndStart(currentT >= TOTAL_DUR - 0.05 ? 0 : currentT);
+      });
+
+      btnPlay.addEventListener('click', async () => {
+        if (currentT >= TOTAL_DUR - 0.05) currentT = 0;
+        isPlaying = !isPlaying;
+        syncPlayUi();
+        lastWallMs = performance.now();
+        if (isPlaying) await ensureAudioUnlockedAndStart(currentT);
+        else stopAudioNodes();
+      });
+
+      btnRestart.addEventListener('click', async () => {
+        currentT = 0;
+        isPlaying = true;
+        syncPlayUi();
+        lastWallMs = performance.now();
+        await ensureAudioUnlockedAndStart(0);
+      });
+
+      btnVoice.addEventListener('click', () => {
+        voiceEnabled = !voiceEnabled;
+        if (voiceGainNode) voiceGainNode.gain.value = voiceEnabled ? 1.0 : 0.0;
+        lblVoice.textContent = voiceEnabled ? 'Voice: ON' : 'Voice: OFF';
+        btnVoice.className = voiceEnabled ? 'eb-btn eb-btn-primary' : 'eb-btn eb-btn-muted';
+      });
+
+      btnMusic.addEventListener('click', () => {
+        musicEnabled = !musicEnabled;
+        if (musicGainNode) musicGainNode.gain.value = musicEnabled ? 1.0 : 0.0;
+        lblMusic.textContent = musicEnabled ? 'Music & SFX: ON' : 'Music & SFX: OFF';
+        btnMusic.className = musicEnabled ? 'eb-btn eb-btn-primary' : 'eb-btn eb-btn-muted';
+      });
+
+      btnSubs.addEventListener('click', () => {
+        subsEnabled = !subsEnabled;
+        lblSubs.textContent = subsEnabled ? 'Subtitles: ON' : 'Subtitles: OFF';
+        btnSubs.className = subsEnabled ? 'eb-btn eb-btn-secondary' : 'eb-btn eb-btn-muted';
+        renderSceneAt(currentT);
+      });
+      const btnWordHl = document.getElementById('btnWordHl');
+      const lblWordHl = document.getElementById('lblWordHl');
+      if (btnWordHl) {
+        btnWordHl.addEventListener('click', () => {
+          wordHlEnabled = !wordHlEnabled;
+          lblWordHl.textContent = wordHlEnabled ? 'Word Highlight: ON' : 'Word Highlight: OFF';
+          btnWordHl.className = wordHlEnabled ? 'eb-btn eb-btn-primary' : 'eb-btn eb-btn-muted';
+          renderSceneAt(currentT);
+        });
+      }
+
+      scrubber.addEventListener('input', () => {
+        currentT = (Number(scrubber.value) / 1000) * TOTAL_DUR;
+        timeCur.textContent = currentT.toFixed(1).padStart(4, '0') + 's';
+        if (isPlaying && audioReady) startAudioAt(currentT);
+        renderSceneAt(currentT);
+      });
+
+      document.querySelectorAll('.spd-btn').forEach((b) => {
+        b.addEventListener('click', () => {
+          speed = Number(b.dataset.speed || 1);
+          document.querySelectorAll('.spd-btn').forEach((x) => {
+            x.className = 'spd-btn eb-btn eb-btn-secondary';
+          });
+          b.className = 'spd-btn eb-btn eb-btn-primary';
+          if (isPlaying && audioReady) startAudioAt(currentT);
+        });
+      });
+
+      let activeRecorder = null;
+      btnRecord.addEventListener('click', async () => {
+        if (activeRecorder && activeRecorder.state === 'recording') {
+          activeRecorder.stop();
+          return;
+        }
+        await initAudioEngine();
+        if (audioCtx && audioCtx.state === 'suspended') await audioCtx.resume();
+        unlockOverlay.classList.add('hidden');
+
+        const canvasStream = canvas.captureStream(60);
+        const combinedTracks = [...canvasStream.getVideoTracks()];
+        if (mediaStreamDest) {
+          combinedTracks.push(...mediaStreamDest.stream.getAudioTracks());
+        }
+        const mixedStream = new MediaStream(combinedTracks);
+
+        const mimeCandidates = [
+          'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+          'video/mp4',
+          'video/webm;codecs=vp9,opus',
+          'video/webm;codecs=vp8,opus',
+          'video/webm',
+        ];
+        const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || 'video/webm';
+        const chunks = [];
+        const rec = new MediaRecorder(mixedStream, {
+          mimeType,
+          videoBitsPerSecond: 6_500_000,
+          audioBitsPerSecond: 128_000,
+        });
+        activeRecorder = rec;
+        rec.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data);
+        };
+        rec.onstop = () => {
+          const blob = new Blob(chunks, { type: mimeType });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'explainboards-diafora-dynamikou-kykloma.' + (mime.includes('mp4') ? 'mp4' : 'webm');
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 10000);
+          recLabel.textContent = 'Record .webm (60fps + Voice + SFX)';
+          activeRecorder = null;
+        };
+
+        currentT = 0;
+        isPlaying = true;
+        syncPlayUi();
+        recLabel.textContent = 'Recording... (Click to stop)';
+        rec.start(200);
+        startAudioAt(0);
+      });
+
+      function tick(nowMs) {
+        const dt = Math.min(0.1, (nowMs - lastWallMs) / 1000);
+        lastWallMs = nowMs;
+
+        if (isPlaying) {
+          if (audioPlaying && audioCtx && audioCtx.state === 'running') {
+            const elapsedAudio = Math.max(0, audioCtx.currentTime - audioAnchorCtxTime) * speed;
+            currentT = audioAnchorT + elapsedAudio;
+          } else {
+            currentT += dt * speed;
+          }
+          if (currentT >= TOTAL_DUR) {
+            currentT = TOTAL_DUR;
+            isPlaying = false;
+            stopAudioNodes();
+            syncPlayUi();
+            if (activeRecorder && activeRecorder.state === 'recording') {
+              activeRecorder.stop();
+            }
+          }
+          scrubber.value = String(Math.round((currentT / TOTAL_DUR) * 1000));
+          timeCur.textContent = currentT.toFixed(1).padStart(4, '0') + 's';
+        }
+
+        renderSceneAt(currentT);
+        requestAnimationFrame(tick);
+      }
+
+      (async () => {
+        await loadCustomPenFonts();
+        const previewTParam = new URLSearchParams(window.location.search).get('previewT');
+        if (previewTParam !== null && !Number.isNaN(Number(previewTParam))) {
+          isPlaying = false;
+          currentT = Math.max(0, Math.min(TOTAL_DUR, Number(previewTParam)));
+          if (unlockOverlay) unlockOverlay.classList.add('hidden');
+          const ytCenter = document.getElementById('ytCenterPlay');
+          const ytBar = document.getElementById('ytBottomBar');
+          if (ytCenter) ytCenter.style.display = 'none';
+          if (ytBar) ytBar.style.display = 'none';
+          renderSceneAt(currentT);
+          return;
+        }
+        renderSceneAt(0);
+        lastWallMs = performance.now();
+        requestAnimationFrame(tick);
+        try {
+          await initAudioEngine();
+          if (audioCtx && audioCtx.state === 'suspended') {
+            try { await audioCtx.resume(); } catch (_) {}
+          }
+          if (audioCtx && audioCtx.state === 'running') {
+            isPlaying = true;
+            syncPlayUi();
+            startAudioAt(0);
+          } else {
+            currentT = st(0, 0.85);
+            renderSceneAt(currentT);
+            unlockOverlay.classList.remove('hidden');
+          }
+        } catch (_) {
+          isPlaying = true;
+          syncPlayUi();
+        }
+      })();
+
+
+
+
+
+      window.__ebTotalDur = TOTAL_DUR;
+      window.__ebSeekForExport = async function(t) {
+        isPlaying = false;
+        stopAudioNodes();
+        if (unlockOverlay) unlockOverlay.classList.add('hidden');
+        currentT = Math.max(0, Math.min(TOTAL_DUR, t));
+        scrubber.value = String(Math.round((currentT / TOTAL_DUR) * 1000));
+        timeCur.textContent = currentT.toFixed(1).padStart(4, '0') + 's';
+        renderSceneAt(currentT);
+      };
+      window.__ebRenderMasterWavBlob = async function() {
+        const sr = 24000;
+        const totalSamples = Math.ceil(TOTAL_DUR * sr);
+        const offCtx = new OfflineAudioContext(2, totalSamples, sr);
+        const prevCtx = audioCtx;
+        audioCtx = offCtx;
+        const mBuf = synthesizeNeutralMusicAndSfx(sr);
+        audioCtx = prevCtx;
+
+        const outL = new Float32Array(mBuf.getChannelData(0));
+        const outR = new Float32Array(mBuf.getChannelData(1));
+
+        for (const clip of VO_CLIPS) {
+          let arr;
+          if (clip.audioB64) {
+            arr = b64ToArrayBuffer(clip.audioB64);
+          } else if (clip.audioUrl) {
+            const r = await fetch(clip.audioUrl);
+            arr = await r.arrayBuffer();
+          } else {
+            continue;
+          }
+          const decoded = await offCtx.decodeAudioData(arr);
+          const src = decoded.getChannelData(0);
+          const ratio = decoded.sampleRate / sr;
+          const outLen = Math.floor(src.length / ratio);
+          const dstStart = Math.floor(clip.voStart * sr);
+          const copyLen = Math.min(outLen, totalSamples - dstStart);
+          const fadeSamples = Math.min(360, Math.floor(copyLen * 0.05));
+          for (let i = 0; i < copyLen; i++) {
+            let g = 0.96;
+            if (i < fadeSamples) g *= i / fadeSamples;
+            else if (copyLen - i < fadeSamples) g *= (copyLen - i) / fadeSamples;
+            const sIdx = ratio === 1 ? i : Math.min(src.length - 1, Math.floor(i * ratio));
+            const v = src[sIdx] * g;
+            outL[dstStart + i] += v;
+            outR[dstStart + i] += v;
+          }
+        }
+
+        const numChannels = 2;
+        const bytesPerSample = 2;
+        const dataBytes = totalSamples * numChannels * bytesPerSample;
+        const buf = new ArrayBuffer(44 + dataBytes);
+        const view = new DataView(buf);
+        const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + dataBytes, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, numChannels, true);
+        view.setUint32(24, sr, true);
+        view.setUint32(28, sr * numChannels * bytesPerSample, true);
+        view.setUint16(32, numChannels * bytesPerSample, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        view.setUint32(40, dataBytes, true);
+        let off = 44;
+        for (let i = 0; i < totalSamples; i++) {
+          const sL = Math.max(-1, Math.min(1, outL[i]));
+          const sR = Math.max(-1, Math.min(1, outR[i]));
+          view.setInt16(off, sL < 0 ? sL * 0x8000 : sL * 0x7FFF, true);
+          view.setInt16(off + 2, sR < 0 ? sR * 0x8000 : sR * 0x7FFF, true);
+          off += 4;
+        }
+        return new Blob([buf], { type: 'audio/wav' });
+      };
+
+
+      // =========================================================================
+      // YOUTUBE-STYLE EMBED OVERLAY CONTROLS (PLAY/PAUSE, SCRUBBER, CC ONLY)
+      // =========================================================================
+      (function initYtEmbedControls() {
+        if (!isEmbedMode) return;
+        const stageWrap = document.querySelector('.eb-stage-wrap');
+        const ytCenter = document.getElementById('ytCenterPlay');
+        const ytControls = document.getElementById('ytControls');
+        const ytBtnPlay = document.getElementById('ytBtnPlay');
+        const ytIconPlay = document.getElementById('ytIconPlay');
+        const ytIconPause = document.getElementById('ytIconPause');
+        const ytScrubber = document.getElementById('ytScrubber');
+        const ytTime = document.getElementById('ytTime');
+        const ytBtnCC = document.getElementById('ytBtnCC');
+        if (!stageWrap || !ytControls || !ytScrubber) return;
+
+        let hideTimer = null;
+        let controlsVisible = true;
+        let lastPointerType = 'mouse';
+
+        const fmtMinSec = (sec) => {
+          const s = Math.max(0, Math.floor(sec || 0));
+          const m = Math.floor(s / 60);
+          const r = s % 60;
+          return m + ':' + String(r).padStart(2, '0');
+        };
+
+        const setControlsVisible = (vis) => {
+          controlsVisible = vis;
+          ytControls.classList.toggle('yt-visible', vis);
+        };
+
+        const scheduleAutoHide = (ms) => {
+          if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+          if (isPlaying) {
+            hideTimer = setTimeout(() => {
+              if (isPlaying) setControlsVisible(false);
+            }, ms);
+          }
+        };
+
+        const syncYtUi = () => {
+          const pct = Math.max(0, Math.min(100, (currentT / Math.max(0.01, TOTAL_DUR)) * 100));
+          ytScrubber.value = String(Math.round(pct * 10));
+          ytScrubber.style.background =
+            'linear-gradient(to right, #ef4444 0%, #ef4444 ' + pct.toFixed(2) + '%, rgba(255,255,255,0.34) ' + pct.toFixed(2) + '%, rgba(255,255,255,0.34) 100%)';
+          ytTime.textContent = fmtMinSec(currentT) + ' / ' + fmtMinSec(TOTAL_DUR);
+          if (ytIconPlay && ytIconPause) {
+            ytIconPlay.style.display = isPlaying ? 'none' : 'block';
+            ytIconPause.style.display = isPlaying ? 'block' : 'none';
+          }
+          if (ytCenter) {
+            ytCenter.classList.toggle('yt-hidden', isPlaying);
+          }
+          if (!isPlaying) {
+            setControlsVisible(true);
+            if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+          }
+          if (ytBtnCC) {
+            ytBtnCC.classList.toggle('yt-cc-on', Boolean(subsEnabled));
+          }
+        };
+
+        // Sync UI smoothly with playback
+        setInterval(syncYtUi, 120);
+        syncYtUi();
+
+        const triggerPlayToggle = () => {
+          const origPlay = document.getElementById('btnPlay');
+          if (origPlay) origPlay.click();
+          setTimeout(() => {
+            syncYtUi();
+            if (isPlaying) scheduleAutoHide(lastPointerType === 'touch' ? 2400 : 1800);
+          }, 40);
+        };
+
+        if (ytCenter) {
+          ytCenter.addEventListener('click', (e) => {
+            e.stopPropagation();
+            triggerPlayToggle();
+          });
+        }
+
+        if (ytBtnPlay) {
+          ytBtnPlay.addEventListener('click', (e) => {
+            e.stopPropagation();
+            triggerPlayToggle();
+          });
+        }
+
+        ytControls.addEventListener('click', (e) => e.stopPropagation());
+        ytControls.addEventListener('pointerdown', (e) => e.stopPropagation());
+
+        ytScrubber.addEventListener('input', (e) => {
+          e.stopPropagation();
+          const origScrubber = document.getElementById('scrubber');
+          if (origScrubber) {
+            origScrubber.value = ytScrubber.value;
+            origScrubber.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+          syncYtUi();
+          scheduleAutoHide(2400);
+        });
+
+        if (ytBtnCC) {
+          ytBtnCC.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const origSubs = document.getElementById('btnSubs');
+            if (origSubs) origSubs.click();
+            syncYtUi();
+            scheduleAutoHide(2200);
+          });
+        }
+
+        // Desktop: hover shows transparent controls, leaving or pausing mouse hides them
+        stageWrap.addEventListener('pointerenter', (e) => {
+          lastPointerType = e.pointerType || 'mouse';
+          if (lastPointerType !== 'touch') {
+            setControlsVisible(true);
+            scheduleAutoHide(2200);
+          }
+        });
+        stageWrap.addEventListener('pointermove', (e) => {
+          lastPointerType = e.pointerType || 'mouse';
+          if (lastPointerType !== 'touch') {
+            setControlsVisible(true);
+            scheduleAutoHide(2200);
+          }
+        });
+        stageWrap.addEventListener('pointerleave', (e) => {
+          if ((e.pointerType || 'mouse') !== 'touch' && isPlaying) {
+            setControlsVisible(false);
+          }
+        });
+
+        // iPad & Mobile touch: tapping video toggles controls on/off (instead of immediately pausing)
+        canvas.addEventListener('pointerdown', (e) => {
+          lastPointerType = e.pointerType || 'mouse';
+        }, true);
+        canvas.addEventListener('click', (e) => {
+          if (lastPointerType === 'touch') {
+            e.stopImmediatePropagation();
+            if (!isPlaying) {
+              triggerPlayToggle();
+              return;
+            }
+            const nextVis = !controlsVisible;
+            setControlsVisible(nextVis);
+            if (nextVis) scheduleAutoHide(3000);
+          } else {
+            // Desktop click on video toggles play/pause smoothly and updates overlay
+            setTimeout(() => {
+              syncYtUi();
+              if (isPlaying) scheduleAutoHide(1800);
+            }, 40);
+          }
+        }, true);
+      })();
+
+      // Silent full-bleed preview mode for iPadOS Welcome Screen (`?preview=1&start=<sec>`)
+      try {
+        const previewParams = new URLSearchParams(window.location.search);
+        if (previewParams.get('preview') === '1') {
+          voiceEnabled = false;
+          musicEnabled = false;
+          subsEnabled = false;
+          const styleEl = document.createElement('style');
+          styleEl.textContent =
+            'html,body{margin:0!important;padding:0!important;overflow:hidden!important;background:transparent!important;width:100%!important;height:100%!important;}' +
+            '.eb-bar,.yt-only,#ytCenterPlay,#ytOverlay,#soundUnlockOverlay,header,footer{display:none!important;}' +
+            '.eb-shell{max-width:none!important;width:100vw!important;height:100vh!important;margin:0!important;padding:0!important;background:transparent!important;}' +
+            '.eb-stage-wrap{width:100vw!important;height:100vh!important;max-width:none!important;border-radius:0!important;box-shadow:none!important;border:0!important;margin:0!important;background:transparent!important;}' +
+            '#stage,canvas{width:100%!important;height:100%!important;object-fit:contain!important;display:block!important;pointer-events:none!important;background:transparent!important;}';
+          document.head.appendChild(styleEl);
+          const startSec = Number(previewParams.get('start') || 0);
+          currentT = Number.isFinite(startSec) ? Math.max(0, Math.min(TOTAL_DUR - 1, startSec)) : 0;
+          lastWallMs = performance.now();
+          isPlaying = true;
+          renderSceneAt(currentT);
+          setTimeout(() => renderSceneAt(currentT), 120);
+        }
+      } catch (_) {}
+
+    })();
+  </script>
+</body>
+</html>
+

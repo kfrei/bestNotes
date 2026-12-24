@@ -1,0 +1,2531 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8" />
+  <title>ExplainBoards — Επίλυση Σεναρίου · Εμπειρία Μαθητή στο Live PDF</title>
+  <style>
+    @font-face {
+      font-family: 'ExplainBoardsPen';
+      src: url('/fonts/ExplainBoardsPen.otf') format('opentype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: block;
+    }
+    @font-face {
+      font-family: 'ExplainBoardsPenBold';
+      src: url('/fonts/ExplainBoardsPenBold.otf') format('opentype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: block;
+    }
+    :root {
+      --background: #f5f3ee;
+      --foreground: #0f172a;
+      --card: #fdfbf7;
+      --border: #dfd8cb;
+      --primary: #1b2a4a;
+      --primary-foreground: #ffffff;
+      --secondary: #ede8dd;
+      --secondary-foreground: #1e293b;
+      --muted-foreground: #64748b;
+    }
+    body {
+      background: var(--background);
+      color: var(--foreground);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+      margin: 0;
+      padding: 16px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .eb-shell { max-width: 1024px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .eb-bar { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; box-shadow: 0 2px 10px rgba(15,23,42,0.04); }
+    .eb-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .eb-btn { border: 1px solid transparent; border-radius: 12px; padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: opacity 0.15s, transform 0.12s; }
+    .eb-btn:hover { opacity: 0.92; }
+    .eb-btn-primary { background: #1b2a4a; color: #ffffff; }
+    .eb-btn-secondary { background: #ede8dd; color: #1e293b; border-color: #dfd8cb; }
+    .eb-btn-muted { background: #f3efe6; color: #64748b; border-color: #e5e0d5; }
+    .eb-stage-wrap { position: relative; border-radius: 18px; overflow: hidden; border: 1px solid var(--border); box-shadow: 0 14px 34px rgba(15,23,42,0.10); background: #f3f4f6; }
+    .eb-canvas { width: 100%; height: auto; display: block; }
+    .eb-unlock { position: absolute; inset: 0; background: rgba(15,23,42,0.26); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; z-index: 20; cursor: pointer; }
+    .eb-unlock.hidden { display: none !important; }
+    .eb-stream-pill { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(35,73,120,0.22); background: rgba(35,73,120,0.08); color: #234978; white-space: nowrap; }
+    .yt-only { display: none; }
+    body.eb-embed { padding: 0 !important; margin: 0 !important; width: 100vw; height: 100vh; overflow: hidden; background: #0f172a; }
+    body.eb-embed .eb-shell { max-width: 100% !important; width: 100vw; height: 100vh; margin: 0; gap: 0; }
+    body.eb-embed .eb-bar { display: none !important; }
+    body.eb-embed .eb-stage-wrap { width: 100%; height: 100%; border-radius: 0 !important; border: 0 !important; box-shadow: none !important; background: #0f172a; display: flex; align-items: center; justify-content: center; }
+    body.eb-embed .eb-canvas { width: 100%; height: 100%; object-fit: contain; display: block; cursor: pointer; }
+    body.eb-embed #soundUnlockOverlay { display: none !important; }
+    body.eb-embed .yt-only { display: flex; }
+
+    /* Centered YouTube-style circular Play button when paused */
+    .yt-center-play {
+      position: absolute;
+      inset: 0;
+      align-items: center;
+      justify-content: center;
+      background: rgba(15, 23, 42, 0.22);
+      z-index: 25;
+      cursor: pointer;
+      opacity: 1;
+      transition: opacity 220ms ease;
+    }
+    .yt-center-play.yt-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .yt-center-circle {
+      width: 78px;
+      height: 78px;
+      border-radius: 999px;
+      border: 2.5px solid rgba(255, 255, 255, 0.94);
+      background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+      transition: transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1), background 180ms ease;
+    }
+    .yt-center-play:hover .yt-center-circle {
+      transform: scale(1.1);
+      background: rgba(15, 23, 42, 0.72);
+    }
+
+    /* YouTube-style transparent bottom gradient overlay bar */
+    .yt-controls {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      padding: 28px 54px 12px 16px;
+      background: linear-gradient(to top, rgba(15, 23, 42, 0.84) 0%, rgba(15, 23, 42, 0.42) 58%, rgba(15, 23, 42, 0) 100%);
+      flex-direction: row;
+      align-items: center;
+      gap: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 220ms ease;
+    }
+    .yt-controls.yt-visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .yt-icon-btn {
+      background: transparent;
+      border: 0;
+      color: #ffffff;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+      transition: background 150ms ease, transform 150ms ease, opacity 150ms ease;
+    }
+    .yt-icon-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      transform: scale(1.06);
+    }
+    .yt-scrubber-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .yt-range {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.32);
+      outline: none;
+      cursor: pointer;
+      transition: height 140ms ease;
+    }
+    .yt-range:hover {
+      height: 6px;
+    }
+    .yt-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 999px;
+      background: #ef4444;
+      box-shadow: 0 0 0 2px rgba(255,255,255,0.92);
+      cursor: pointer;
+      transition: transform 140ms ease;
+    }
+    .yt-range:hover::-webkit-slider-thumb {
+      transform: scale(1.18);
+    }
+    .yt-range::-moz-range-thumb {
+      width: 13px;
+      height: 13px;
+      border: 2px solid rgba(255,255,255,0.92);
+      border-radius: 999px;
+      background: #ef4444;
+      cursor: pointer;
+    }
+    .yt-time {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.94);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+    }
+    .yt-cc-btn {
+      position: relative;
+      background: transparent;
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      color: #ffffff;
+      height: 26px;
+      padding: 0 7px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      opacity: 0.62;
+      transition: opacity 160ms ease, background 160ms ease, transform 150ms ease;
+    }
+    .yt-cc-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      opacity: 1;
+      transform: scale(1.05);
+    }
+    .yt-cc-btn.yt-cc-on {
+      opacity: 1;
+      background: rgba(255, 255, 255, 0.14);
+    }
+    .yt-cc-btn.yt-cc-on::after {
+      content: '';
+      position: absolute;
+      left: 3px;
+      right: 3px;
+      bottom: -5px;
+      height: 2.5px;
+      border-radius: 999px;
+      background: #ef4444;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 m-0 select-none">
+  <div class="eb-shell max-w-5xl mx-auto space-y-3">
+    <!-- Top Player & Audio Controls Card -->
+    <div class="eb-bar bg-[var(--card)] border border-[var(--border)] rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="eb-group flex flex-wrap items-center gap-2">
+        <button id="btnPlay" class="eb-btn eb-btn-primary">
+          <span id="playIcon">⏸</span>
+          <span id="playLabel">Παύση</span>
+        </button>
+        <button id="btnRestart" class="eb-btn eb-btn-secondary">
+          ↺ Από την αρχή
+        </button>
+
+        <button id="btnVoice" class="eb-btn eb-btn-primary">
+          <span>🎙</span><span id="lblVoice">Φωνή: ON</span>
+        </button>
+        <button id="btnMusic" class="eb-btn eb-btn-primary">
+          <span>🎵</span><span id="lblMusic">Μουσική &amp; Εφέ: ON</span>
+        </button>
+        <button id="btnSubs" class="eb-btn eb-btn-secondary">
+          <span>💬</span><span id="lblSubs">Υπότιτλοι: ON</span>
+        </button>
+        <button id="btnWordHl" class="eb-btn eb-btn-primary" title="Πορτοκαλί τονισμός της λέξης που εκφωνείται">
+          <span style="color:#fb923c;">●</span><span id="lblWordHl">Πορτοκαλί Λέξη: ON</span>
+        </button>
+
+        <div class="eb-group" style="font-size:12px;color:#64748b;padding-left:4px;">
+          <span>Ταχ.:</span>
+          <button data-speed="1" class="spd-btn eb-btn eb-btn-primary" style="padding:4px 8px;border-radius:8px;">1×</button>
+          <button data-speed="1.25" class="spd-btn eb-btn eb-btn-secondary" style="padding:4px 8px;border-radius:8px;">1.25×</button>
+          <button data-speed="1.5" class="spd-btn eb-btn eb-btn-secondary" style="padding:4px 8px;border-radius:8px;">1.5×</button>
+        </div>
+      </div>
+
+      <div class="eb-group">
+        <span id="streamBadge" class="eb-stream-pill" title="Σταδιακή φόρτωση ήχου ανά σκηνή (~50 KB/σκηνή)">⚡ Streaming</span>
+        <span id="stepBadge" style="font-size:12px;font-weight:600;color:#64748b;">1/8 · Άνοιγμα Live PDF — Είμαι Μαθητής &amp; Nickname</span>
+        <button id="btnRecord" class="eb-btn eb-btn-secondary">
+          <span style="width:8px;height:8px;border-radius:999px;background:#f43f5e;display:inline-block;"></span>
+          <span id="recLabel">Εγγραφή .webm (60fps + Φωνή + Εφέ)</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Scrubber Bar -->
+    <div class="eb-bar" style="padding:8px 16px;font-size:12px;">
+      <span id="timeCur" style="font-family:ui-monospace,monospace;color:#64748b;width:46px;">00.0s</span>
+      <input id="scrubber" type="range" min="0" max="1000" value="0" style="flex:1;accent-color:#1b2a4a;cursor:pointer;" />
+      <span id="timeTot" style="font-family:ui-monospace,monospace;color:#64748b;width:46px;text-align:right;">127.4s</span>
+    </div>
+
+    <!-- Recorded Viewport Canvas -->
+    <div class="eb-stage-wrap">
+      <canvas id="stage" width="1280" height="926" class="eb-canvas"></canvas>
+      <div id="ytCenterPlay" class="yt-only yt-center-play" aria-label="Αναπαραγωγή">
+        <div class="yt-center-circle">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="#ffffff" style="margin-left:3px;">
+            <polygon points="6,4 20,12 6,20"></polygon>
+          </svg>
+        </div>
+      </div>
+      <div id="ytControls" class="yt-only yt-controls">
+        <button id="ytBtnPlay" type="button" class="yt-icon-btn" title="Αναπαραγωγή / Παύση" aria-label="Αναπαραγωγή / Παύση">
+          <svg id="ytIconPlay" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="6,4 20,12 6,20"></polygon>
+          </svg>
+          <svg id="ytIconPause" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="display:none;">
+            <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+            <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+          </svg>
+        </button>
+        <div class="yt-scrubber-wrap">
+          <input id="ytScrubber" class="yt-range" type="range" min="0" max="1000" value="0" aria-label="Μπάρα χρόνου" />
+          <span id="ytTime" class="yt-time">0:00 / 2:07</span>
+        </div>
+        <button id="ytBtnCC" type="button" class="yt-cc-btn yt-cc-on" title="Υπότιτλοι ON / OFF" aria-label="Υπότιτλοι ON / OFF">CC</button>
+      </div>
+      <div id="soundUnlockOverlay" class="eb-unlock hidden">
+        <div style="background:rgba(253,251,247,0.96);border:1px solid #fff;box-shadow:0 24px 48px rgba(15,23,42,0.24);border-radius:24px;padding:20px 28px;display:flex;align-items:center;gap:16px;">
+          <div style="width:48px;height:48px;border-radius:16px;background:#1b2a4a;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;">🔊</div>
+          <div>
+            <div style="font-size:14px;font-weight:700;color:#1b2a4a;">Πατήστε για Αναπαραγωγή — Επίλυση Σεναρίου (Μαθητής)</div>
+            <div style="font-size:12px;color:#475569;margin-top:2px;">Ενιαίο Φύλλο Εργασίας · Χειρόγραφο · Πίνακας &amp; Διάγραμμα · Αλβέρτος AI</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      let isEmbedMode = false;
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('embed') === '1') {
+          isEmbedMode = true;
+          document.body.classList.add('eb-embed');
+        }
+      } catch (_) {}
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1280;
+      const H = 926;
+      const STAGE_H = 926;
+      
+      const TOTAL_DUR = 127.43;
+      const VO_CLIPS = [{"id":"s1","tag":"1/8 · Άνοιγμα Live PDF — Είμαι Μαθητής & Nickname","subtitle":"Όταν ο μαθητής ανοίξει τον σύνδεσμο του Live PDF, επιλέγει «Είμαι Μαθητής», συμπληρώνει το nickname του καθηγητή και το δικό του σύντομο, μοναδικό nickname, και μπαίνει αμέσως στο φύλλο εργασίας.","voStart":0.55,"voEnd":13.79,"duration":13.24,"sceneStart":0,"sceneEnd":15.19,"audioUrl":"./s1.m4a"},{"id":"s2","tag":"2/8 · Εισαγωγή, Βίντεο & Ζωντανό Πείραμα Ελατηρίου","subtitle":"Ξεκινώντας από την κορυφή του φύλλου για τον Νόμο του Hooke, βλέπει το εισαγωγικό βίντεο και πειραματίζεται ζωντανά στην ενσωματωμένη προσομοίωση ελατηρίου, κρεμώντας βαρίδια και μετρώντας την επιμήκυνση.","voStart":15.69,"voEnd":29.96,"duration":14.27,"sceneStart":15.19,"sceneEnd":31.36,"audioUrl":"./s2.m4a"},{"id":"s3","tag":"3/8 · Χειρόγραφη Υπόθεση Πειράματος","subtitle":"Προχωρώντας πιο κάτω στο φύλλο, στο πλαίσιο της υπόθεσης μπορεί να γράψει ελεύθερα χειρόγραφα με στυλό ή με το δάχτυλο, διατυπώνοντας τη δική του πρόβλεψη — ή να πληκτρολογήσει την απάντησή του.","voStart":31.86,"voEnd":45.02,"duration":13.16,"sceneStart":31.36,"sceneEnd":46.42,"audioUrl":"./s3.m4a"},{"id":"s4","tag":"4/8 · Πίνακας Τιμών & Ζωντανό Διάγραμμα F – x","subtitle":"Στην επόμενη ενότητα καταχωρίζει τις μετρήσεις του στον πίνακα τιμών. Με κάθε ζεύγος δύναμης και επιμήκυνσης που προσθέτει, τα σημεία εμφανίζονται αυτόματα στο διάγραμμα F–x και σχηματίζουν την ευθεία της αναλογίας.","voStart":46.92,"voEnd":61.85,"duration":14.93,"sceneStart":46.42,"sceneEnd":63.25,"audioUrl":"./s4.m4a"},{"id":"s5","tag":"5/8 · Ερωτήσεις & Άμεσος Έλεγχος Απάντησης","subtitle":"Πιο κάτω απαντά στις ερωτήσεις κατανόησης και πατάει Έλεγχος. Βλέπει άμεσα αν απάντησε σωστά ή λαμβάνει καθαρή ανατροφοδότηση για να ξανασκεφτεί και να διορθώσει την επιλογή του.","voStart":63.75,"voEnd":77.27,"duration":13.52,"sceneStart":63.25,"sceneEnd":78.67,"audioUrl":"./s5.m4a"},{"id":"s6","tag":"6/8 · Σωκρατικός Διάλογος με τον Αλβέρτο AI","subtitle":"Αν χρειαστεί βοήθεια σε κάποια ερώτηση, πατάει «Ρώτα τον Αλβέρτο AI» μέσα στην κάρτα. Ο Αλβέρτος δεν δίνει έτοιμη τη λύση — τον καθοδηγεί βήμα-βήμα με ερωτήσεις μέχρι να τη βρει μόνος του.","voStart":79.17,"voEnd":92.62,"duration":13.45,"sceneStart":78.67,"sceneEnd":94.02,"audioUrl":"./s6.m4a"},{"id":"s7","tag":"7/8 · Δεύτερο Σενάριο: Φύλλο Εργασίας «Πίεση»","subtitle":"Αντίστοιχα, στο δεύτερο σενάριο για την Πίεση, ο μαθητής διαβάζει την εισαγωγή, ελέγχει τις ερωτήσεις για τη δύναμη και το εμβαδόν επιφάνειας, και συζητά με τον Αλβέρτο AI για καθημερινές εφαρμογές όπως τα χιονοπέδιλα.","audioUrl":"./s7.m4a","voStart":94.52,"voEnd":110.58,"duration":16.06,"sceneStart":94.02,"sceneEnd":111.98},{"id":"s8","tag":"8/8 · Υποβολή στον Καθηγητή","subtitle":"Μόλις ολοκληρώσει το φύλλο, πατάει Υποβολή στην επάνω μπάρα. Όλες οι απαντήσεις, τα χειρόγραφα, τα διαγράμματα και η πορεία του με τον Αλβέρτο φτάνουν άμεσα στον καθηγητή.","audioUrl":"./s8.m4a","voStart":112.48,"voEnd":125.03,"duration":12.55,"sceneStart":111.98,"sceneEnd":127.43}];
+      const KARAOKE_PHRASES = [{"t0":0.53,"t1":2.54,"words":[{"text":"Όταν","t0":0.59,"t1":0.9},{"text":"ο","t0":0.9,"t1":1.06},{"text":"μαθητής","t0":1.06,"t1":1.61},{"text":"ανοίξει","t0":1.61,"t1":2.16},{"text":"τον","t0":2.16,"t1":2.4}]},{"t0":2.34,"t1":4.66,"words":[{"text":"σύνδεσμο","t0":2.4,"t1":3.03},{"text":"του","t0":3.03,"t1":3.26},{"text":"Live","t0":3.26,"t1":3.58},{"text":"PDF,","t0":3.58,"t1":3.89},{"text":"επιλέγει","t0":3.89,"t1":4.52}]},{"t0":4.46,"t1":7.49,"words":[{"text":"«Είμαι","t0":4.52,"t1":4.99},{"text":"Μαθητής»,","t0":4.99,"t1":5.7},{"text":"συμπληρώνει","t0":5.7,"t1":6.56},{"text":"το","t0":6.56,"t1":6.72},{"text":"nickname","t0":6.72,"t1":7.35}]},{"t0":7.29,"t1":9.06,"words":[{"text":"του","t0":7.35,"t1":7.58},{"text":"καθηγητή","t0":7.58,"t1":8.21},{"text":"και","t0":8.21,"t1":8.45},{"text":"το","t0":8.45,"t1":8.6},{"text":"δικό","t0":8.6,"t1":8.92}]},{"t0":8.86,"t1":11.49,"words":[{"text":"του","t0":8.92,"t1":9.15},{"text":"σύντομο,","t0":9.15,"t1":9.78},{"text":"μοναδικό","t0":9.78,"t1":10.41},{"text":"nickname,","t0":10.41,"t1":11.12},{"text":"και","t0":11.12,"t1":11.35}]},{"t0":11.29,"t1":13.85,"words":[{"text":"μπαίνει","t0":11.35,"t1":11.9},{"text":"αμέσως","t0":11.9,"t1":12.37},{"text":"στο","t0":12.37,"t1":12.61},{"text":"φύλλο","t0":12.61,"t1":13},{"text":"εργασίας.","t0":13,"t1":13.71}]},{"t0":15.67,"t1":17.87,"words":[{"text":"Ξεκινώντας","t0":15.73,"t1":16.53},{"text":"από","t0":16.53,"t1":16.77},{"text":"την","t0":16.77,"t1":17.01},{"text":"κορυφή","t0":17.01,"t1":17.49},{"text":"του","t0":17.49,"t1":17.73}]},{"t0":17.67,"t1":19.39,"words":[{"text":"φύλλου","t0":17.73,"t1":18.21},{"text":"για","t0":18.21,"t1":18.45},{"text":"τον","t0":18.45,"t1":18.69},{"text":"Νόμο","t0":18.69,"t1":19.01},{"text":"του","t0":19.01,"t1":19.25}]},{"t0":19.19,"t1":21.79,"words":[{"text":"Hooke,","t0":19.25,"t1":19.73},{"text":"βλέπει","t0":19.73,"t1":20.21},{"text":"το","t0":20.21,"t1":20.37},{"text":"εισαγωγικό","t0":20.37,"t1":21.17},{"text":"βίντεο","t0":21.17,"t1":21.65}]},{"t0":21.59,"t1":24.98,"words":[{"text":"και","t0":21.65,"t1":21.89},{"text":"πειραματίζεται","t0":21.89,"t1":23},{"text":"ζωντανά","t0":23,"t1":23.56},{"text":"στην","t0":23.56,"t1":23.88},{"text":"ενσωματωμένη","t0":23.88,"t1":24.84}]},{"t0":24.78,"t1":28.18,"words":[{"text":"προσομοίωση","t0":24.84,"t1":25.72},{"text":"ελατηρίου,","t0":25.72,"t1":26.52},{"text":"κρεμώντας","t0":26.52,"t1":27.24},{"text":"βαρίδια","t0":27.24,"t1":27.8},{"text":"και","t0":27.8,"t1":28.04}]},{"t0":27.98,"t1":30.02,"words":[{"text":"μετρώντας","t0":28.04,"t1":28.76},{"text":"την","t0":28.76,"t1":29},{"text":"επιμήκυνση.","t0":29,"t1":29.88}]},{"t0":31.84,"t1":34.16,"words":[{"text":"Προχωρώντας","t0":31.9,"t1":32.76},{"text":"πιο","t0":32.76,"t1":33},{"text":"κάτω","t0":33,"t1":33.31},{"text":"στο","t0":33.31,"t1":33.55},{"text":"φύλλο,","t0":33.55,"t1":34.02}]},{"t0":33.96,"t1":36.28,"words":[{"text":"στο","t0":34.02,"t1":34.26},{"text":"πλαίσιο","t0":34.26,"t1":34.81},{"text":"της","t0":34.81,"t1":35.04},{"text":"υπόθεσης","t0":35.04,"t1":35.67},{"text":"μπορεί","t0":35.67,"t1":36.14}]},{"t0":36.08,"t1":38.48,"words":[{"text":"να","t0":36.14,"t1":36.3},{"text":"γράψει","t0":36.3,"t1":36.77},{"text":"ελεύθερα","t0":36.77,"t1":37.4},{"text":"χειρόγραφα","t0":37.4,"t1":38.18},{"text":"με","t0":38.18,"t1":38.34}]},{"t0":38.28,"t1":39.97,"words":[{"text":"στυλό","t0":38.34,"t1":38.73},{"text":"ή","t0":38.73,"t1":38.89},{"text":"με","t0":38.89,"t1":39.05},{"text":"το","t0":39.05,"t1":39.21},{"text":"δάχτυλο,","t0":39.21,"t1":39.83}]},{"t0":39.77,"t1":42.33,"words":[{"text":"διατυπώνοντας","t0":39.83,"t1":40.86},{"text":"τη","t0":40.86,"t1":41.01},{"text":"δική","t0":41.01,"t1":41.33},{"text":"του","t0":41.33,"t1":41.56},{"text":"πρόβλεψη","t0":41.56,"t1":42.19}]},{"t0":42.13,"t1":44.14,"words":[{"text":"—","t0":42.19,"t1":42.35},{"text":"ή","t0":42.35,"t1":42.5},{"text":"να","t0":42.5,"t1":42.66},{"text":"πληκτρολογήσει","t0":42.66,"t1":43.76},{"text":"την","t0":43.76,"t1":44}]},{"t0":43.94,"t1":45.08,"words":[{"text":"απάντησή","t0":44,"t1":44.63},{"text":"του.","t0":44.63,"t1":44.94}]},{"t0":46.9,"t1":49.66,"words":[{"text":"Στην","t0":46.96,"t1":47.28},{"text":"επόμενη","t0":47.28,"t1":47.84},{"text":"ενότητα","t0":47.84,"t1":48.4},{"text":"καταχωρίζει","t0":48.4,"t1":49.28},{"text":"τις","t0":49.28,"t1":49.52}]},{"t0":49.46,"t1":51.9,"words":[{"text":"μετρήσεις","t0":49.52,"t1":50.24},{"text":"του","t0":50.24,"t1":50.48},{"text":"στον","t0":50.48,"t1":50.8},{"text":"πίνακα","t0":50.8,"t1":51.28},{"text":"τιμών.","t0":51.28,"t1":51.76}]},{"t0":51.7,"t1":53.66,"words":[{"text":"Με","t0":51.76,"t1":51.92},{"text":"κάθε","t0":51.92,"t1":52.24},{"text":"ζεύγος","t0":52.24,"t1":52.72},{"text":"δύναμης","t0":52.72,"t1":53.28},{"text":"και","t0":53.28,"t1":53.52}]},{"t0":53.46,"t1":56.23,"words":[{"text":"επιμήκυνσης","t0":53.52,"t1":54.41},{"text":"που","t0":54.41,"t1":54.65},{"text":"προσθέτει,","t0":54.65,"t1":55.45},{"text":"τα","t0":55.45,"t1":55.61},{"text":"σημεία","t0":55.61,"t1":56.09}]},{"t0":56.03,"t1":59.03,"words":[{"text":"εμφανίζονται","t0":56.09,"t1":57.05},{"text":"αυτόματα","t0":57.05,"t1":57.69},{"text":"στο","t0":57.69,"t1":57.93},{"text":"διάγραμμα","t0":57.93,"t1":58.65},{"text":"F–x","t0":58.65,"t1":58.89}]},{"t0":58.83,"t1":61.11,"words":[{"text":"και","t0":58.89,"t1":59.13},{"text":"σχηματίζουν","t0":59.13,"t1":60.01},{"text":"την","t0":60.01,"t1":60.25},{"text":"ευθεία","t0":60.25,"t1":60.73},{"text":"της","t0":60.73,"t1":60.97}]},{"t0":60.91,"t1":61.91,"words":[{"text":"αναλογίας.","t0":60.97,"t1":61.77}]},{"t0":63.73,"t1":66.21,"words":[{"text":"Πιο","t0":63.79,"t1":64.05},{"text":"κάτω","t0":64.05,"t1":64.4},{"text":"απαντά","t0":64.4,"t1":64.93},{"text":"στις","t0":64.93,"t1":65.28},{"text":"ερωτήσεις","t0":65.28,"t1":66.07}]},{"t0":66.01,"t1":69.1,"words":[{"text":"κατανόησης","t0":66.07,"t1":66.94},{"text":"και","t0":66.94,"t1":67.21},{"text":"πατάει","t0":67.21,"t1":67.73},{"text":"Έλεγχος.","t0":67.73,"t1":68.43},{"text":"Βλέπει","t0":68.43,"t1":68.96}]},{"t0":68.9,"t1":71.02,"words":[{"text":"άμεσα","t0":68.96,"t1":69.4},{"text":"αν","t0":69.4,"t1":69.57},{"text":"απάντησε","t0":69.57,"t1":70.27},{"text":"σωστά","t0":70.27,"t1":70.71},{"text":"ή","t0":70.71,"t1":70.88}]},{"t0":70.82,"t1":73.91,"words":[{"text":"λαμβάνει","t0":70.88,"t1":71.58},{"text":"καθαρή","t0":71.58,"t1":72.11},{"text":"ανατροφοδότηση","t0":72.11,"t1":73.34},{"text":"για","t0":73.34,"t1":73.6},{"text":"να","t0":73.6,"t1":73.77}]},{"t0":73.71,"t1":76.37,"words":[{"text":"ξανασκεφτεί","t0":73.77,"t1":74.74},{"text":"και","t0":74.74,"t1":75},{"text":"να","t0":75,"t1":75.18},{"text":"διορθώσει","t0":75.18,"t1":75.96},{"text":"την","t0":75.96,"t1":76.23}]},{"t0":76.17,"t1":77.33,"words":[{"text":"επιλογή","t0":76.23,"t1":76.84},{"text":"του.","t0":76.84,"t1":77.19}]},{"t0":79.15,"t1":81.54,"words":[{"text":"Αν","t0":79.21,"t1":79.38},{"text":"χρειαστεί","t0":79.38,"t1":80.14},{"text":"βοήθεια","t0":80.14,"t1":80.73},{"text":"σε","t0":80.73,"t1":80.9},{"text":"κάποια","t0":80.9,"t1":81.4}]},{"t0":81.34,"t1":83.99,"words":[{"text":"ερώτηση,","t0":81.4,"t1":82.08},{"text":"πατάει","t0":82.08,"t1":82.58},{"text":"«Ρώτα","t0":82.58,"t1":83.01},{"text":"τον","t0":83.01,"t1":83.26},{"text":"Αλβέρτο","t0":83.26,"t1":83.85}]},{"t0":83.79,"t1":85.59,"words":[{"text":"AI»","t0":83.85,"t1":84.1},{"text":"μέσα","t0":84.1,"t1":84.44},{"text":"στην","t0":84.44,"t1":84.78},{"text":"κάρτα.","t0":84.78,"t1":85.28},{"text":"Ο","t0":85.28,"t1":85.45}]},{"t0":85.39,"t1":87.62,"words":[{"text":"Αλβέρτος","t0":85.45,"t1":86.13},{"text":"δεν","t0":86.13,"t1":86.38},{"text":"δίνει","t0":86.38,"t1":86.8},{"text":"έτοιμη","t0":86.8,"t1":87.31},{"text":"τη","t0":87.31,"t1":87.48}]},{"t0":87.42,"t1":89.9,"words":[{"text":"λύση","t0":87.48,"t1":87.82},{"text":"—","t0":87.82,"t1":87.98},{"text":"τον","t0":87.98,"t1":88.24},{"text":"καθοδηγεί","t0":88.24,"t1":89},{"text":"βήμα-βήμα","t0":89,"t1":89.76}]},{"t0":89.7,"t1":91.58,"words":[{"text":"με","t0":89.76,"t1":89.92},{"text":"ερωτήσεις","t0":89.92,"t1":90.68},{"text":"μέχρι","t0":90.68,"t1":91.11},{"text":"να","t0":91.11,"t1":91.27},{"text":"τη","t0":91.27,"t1":91.44}]},{"t0":91.38,"t1":92.68,"words":[{"text":"βρει","t0":91.44,"t1":91.78},{"text":"μόνος","t0":91.78,"t1":92.2},{"text":"του.","t0":92.2,"t1":92.54}]},{"t0":94.5,"t1":97.36,"words":[{"text":"Αντίστοιχα,","t0":94.56,"t1":95.5},{"text":"στο","t0":95.5,"t1":95.76},{"text":"δεύτερο","t0":95.76,"t1":96.36},{"text":"σενάριο","t0":96.36,"t1":96.96},{"text":"για","t0":96.96,"t1":97.22}]},{"t0":97.16,"t1":99.58,"words":[{"text":"την","t0":97.22,"t1":97.47},{"text":"Πίεση,","t0":97.47,"t1":97.99},{"text":"ο","t0":97.99,"t1":98.16},{"text":"μαθητής","t0":98.16,"t1":98.76},{"text":"διαβάζει","t0":98.76,"t1":99.44}]},{"t0":99.38,"t1":102.24,"words":[{"text":"την","t0":99.44,"t1":99.7},{"text":"εισαγωγή,","t0":99.7,"t1":100.47},{"text":"ελέγχει","t0":100.47,"t1":101.07},{"text":"τις","t0":101.07,"t1":101.33},{"text":"ερωτήσεις","t0":101.33,"t1":102.1}]},{"t0":102.04,"t1":103.61,"words":[{"text":"για","t0":102.1,"t1":102.36},{"text":"τη","t0":102.36,"t1":102.53},{"text":"δύναμη","t0":102.53,"t1":103.04},{"text":"και","t0":103.04,"t1":103.3},{"text":"το","t0":103.3,"t1":103.47}]},{"t0":103.41,"t1":106.1,"words":[{"text":"εμβαδόν","t0":103.47,"t1":104.07},{"text":"επιφάνειας,","t0":104.07,"t1":105.02},{"text":"και","t0":105.02,"t1":105.27},{"text":"συζητά","t0":105.27,"t1":105.79},{"text":"με","t0":105.79,"t1":105.96}]},{"t0":105.9,"t1":108.33,"words":[{"text":"τον","t0":105.96,"t1":106.22},{"text":"Αλβέρτο","t0":106.22,"t1":106.81},{"text":"AI","t0":106.81,"t1":106.99},{"text":"για","t0":106.99,"t1":107.24},{"text":"καθημερινές","t0":107.24,"t1":108.19}]},{"t0":108.13,"t1":110.64,"words":[{"text":"εφαρμογές","t0":108.19,"t1":108.96},{"text":"όπως","t0":108.96,"t1":109.3},{"text":"τα","t0":109.3,"t1":109.47},{"text":"χιονοπέδιλα.","t0":109.47,"t1":110.5}]},{"t0":112.46,"t1":115.21,"words":[{"text":"Μόλις","t0":112.52,"t1":112.95},{"text":"ολοκληρώσει","t0":112.95,"t1":113.88},{"text":"το","t0":113.88,"t1":114.05},{"text":"φύλλο,","t0":114.05,"t1":114.56},{"text":"πατάει","t0":114.56,"t1":115.07}]},{"t0":115.01,"t1":117.43,"words":[{"text":"Υποβολή","t0":115.07,"t1":115.67},{"text":"στην","t0":115.67,"t1":116.01},{"text":"επάνω","t0":116.01,"t1":116.44},{"text":"μπάρα.","t0":116.44,"t1":116.95},{"text":"Όλες","t0":116.95,"t1":117.29}]},{"t0":117.23,"t1":119.81,"words":[{"text":"οι","t0":117.29,"t1":117.46},{"text":"απαντήσεις,","t0":117.46,"t1":118.39},{"text":"τα","t0":118.39,"t1":118.56},{"text":"χειρόγραφα,","t0":118.56,"t1":119.5},{"text":"τα","t0":119.5,"t1":119.67}]},{"t0":119.61,"t1":121.94,"words":[{"text":"διαγράμματα","t0":119.67,"t1":120.61},{"text":"και","t0":120.61,"t1":120.86},{"text":"η","t0":120.86,"t1":121.03},{"text":"πορεία","t0":121.03,"t1":121.54},{"text":"του","t0":121.54,"t1":121.8}]},{"t0":121.74,"t1":123.98,"words":[{"text":"με","t0":121.8,"t1":121.97},{"text":"τον","t0":121.97,"t1":122.23},{"text":"Αλβέρτο","t0":122.23,"t1":122.82},{"text":"φτάνουν","t0":122.82,"t1":123.42},{"text":"άμεσα","t0":123.42,"t1":123.84}]},{"t0":123.78,"t1":125.09,"words":[{"text":"στον","t0":123.84,"t1":124.18},{"text":"καθηγητή.","t0":124.18,"t1":124.95}]}];
+
+      // Load real ExplainBoards app icon & real Albert AI avatar
+      const APP_ICON_IMG = new Image();
+      APP_ICON_IMG.src = '/explainboards-icon.png?v=1';
+      const ALBERT_IMG = new Image();
+      ALBERT_IMG.src = '/images/albert-avatar.webp';
+
+      async function loadCustomPenFonts() {
+        try {
+          if (typeof FontFace !== 'undefined' && document.fonts) {
+            const fReg = new FontFace('ExplainBoardsPen', 'url(/fonts/ExplainBoardsPen.otf)', { weight: '400', style: 'normal' });
+            const fBold = new FontFace('ExplainBoardsPenBold', 'url(/fonts/ExplainBoardsPenBold.otf)', { weight: '700', style: 'normal' });
+            const [loadedReg, loadedBold] = await Promise.all([fReg.load(), fBold.load()]);
+            document.fonts.add(loadedReg);
+            document.fonts.add(loadedBold);
+            await document.fonts.ready;
+          }
+        } catch (_) {}
+      }
+
+      const S = VO_CLIPS;
+      const st = (idx, frac) => S[idx].sceneStart + (S[idx].sceneEnd - S[idx].sceneStart) * frac;
+      const INTERACTION_EVENTS = [
+        { t: st(0, 0.24), x: 640, y: 428, kind: 'click' },
+        { t: st(0, 0.74), x: 760, y: 600, kind: 'click' },
+        { t: st(1, 0.42), x: 320, y: 310, kind: 'snap' },
+        { t: st(1, 0.68), x: 320, y: 350, kind: 'snap' },
+        { t: st(3, 0.24), x: 340, y: 420, kind: 'snap' },
+        { t: st(3, 0.44), x: 340, y: 480, kind: 'snap' },
+        { t: st(3, 0.64), x: 340, y: 540, kind: 'snap' },
+        { t: st(3, 0.82), x: 340, y: 600, kind: 'snap' },
+        { t: st(4, 0.40), x: 960, y: 420, kind: 'snap' },
+        { t: st(4, 0.82), x: 960, y: 740, kind: 'snap' },
+        { t: st(5, 0.14), x: 960, y: 790, kind: 'click' },
+        { t: st(6, 0.28), x: 960, y: 420, kind: 'snap' },
+        { t: st(6, 0.62), x: 860, y: 690, kind: 'click' },
+        { t: st(7, 0.28), x: 880, y: 24, kind: 'ocr' },
+      ];
+
+      function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function easeInOutCubic(x) { const t = clamp01(x); return t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3)/2; }
+      function easeOutBack(x) { const t = clamp01(x); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); }
+      function lerp(a, b, t) { return a + (b - a) * clamp01(t); }
+
+      function roundRectPath(c, x, y, w, h, r) {
+        const rr = Math.min(r, w / 2, h / 2);
+        c.beginPath();
+        c.moveTo(x + rr, y);
+        c.arcTo(x + w, y, x + w, y + h, rr);
+        c.arcTo(x + w, y + h, x, y + h, rr);
+        c.arcTo(x, y + h, x, y, rr);
+        c.arcTo(x, y, x + w, y, rr);
+        c.closePath();
+      }
+
+      function drawClickRipple(x, y, progress, color) {
+        const p = clamp01(progress);
+        if (p <= 0 || p >= 1) return;
+        ctx.save();
+        ctx.strokeStyle = color || '#2563eb';
+        ctx.lineWidth = 2.8 * (1 - p);
+        ctx.globalAlpha = (1 - p) * 0.9;
+        ctx.beginPath(); ctx.arc(x, y, 8 + p * 34, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = color || '#2563eb';
+        ctx.globalAlpha = (1 - p) * 0.25;
+        ctx.beginPath(); ctx.arc(x, y, 4 + p * 20, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      function drawCursor(x, y, alpha) {
+        if (alpha <= 0.01) return;
+        ctx.save();
+        ctx.globalAlpha = clamp01(alpha);
+        ctx.translate(x, y);
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.28)';
+        ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0); ctx.lineTo(0, 21); ctx.lineTo(5.5, 16.5);
+        ctx.lineTo(9.5, 24.5); ctx.lineTo(12.5, 23); ctx.lineTo(8.5, 15); ctx.lineTo(15, 14.5);
+        ctx.closePath();
+        ctx.fillStyle = '#0f172a'; ctx.fill();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.8; ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawPencilTip(x, y, alpha) {
+        if (alpha <= 0.01) return;
+        ctx.save();
+        ctx.globalAlpha = clamp01(alpha);
+        ctx.translate(x, y);
+        ctx.rotate(-0.62);
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.22)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 3;
+        roundRectPath(ctx, 14, -5.5, 84, 11, 4);
+        ctx.fillStyle = '#ffffff'; ctx.fill();
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.2; ctx.stroke();
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(14, -5.5, 4, 11);
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(14, -5.5); ctx.lineTo(14, 5.5); ctx.closePath();
+        ctx.fillStyle = '#f8fafc'; ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(4.5, -1.8); ctx.lineTo(4.5, 1.8); ctx.closePath();
+        ctx.fillStyle = '#1d4ed8'; ctx.fill();
+        ctx.restore();
+      }
+
+      function drawCircleImg(img, cx, cy, r, borderCol, fallbackChar) {
+        ctx.save();
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip();
+        if (img && img.complete && img.naturalWidth > 0) {
+          ctx.drawImage(img, cx - r, cy - r, r * 2, r * 2);
+        } else {
+          ctx.fillStyle = '#e8eef6'; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+          ctx.fillStyle = '#1b2a4a'; ctx.font = '800 ' + Math.round(r) + 'px system-ui';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(fallbackChar || 'A', cx, cy + 1);
+        }
+        ctx.restore();
+        if (borderCol) {
+          ctx.save();
+          ctx.strokeStyle = borderCol; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function drawCoilSpring(x0, y0, x1, y1, coils, radius, color, lw) {
+        const dx = x1 - x0, dy = y1 - y0;
+        const len = Math.hypot(dx, dy);
+        if (len < 6) return;
+        const ux = dx / len, uy = dy / len;
+        const px = -uy, py = ux;
+        const lead = Math.min(10, len * 0.10);
+        const bodyLen = Math.max(4, len - lead * 2);
+        ctx.save();
+        ctx.strokeStyle = color || '#1e293b'; ctx.lineWidth = lw || 2.0;
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x0 + ux * lead, y0 + uy * lead);
+        const steps = coils * 10;
+        for (let i = 0; i <= steps; i++) {
+          const f = i / steps;
+          const ang = f * coils * Math.PI * 2;
+          const along = lead + f * bodyLen + Math.sin(ang) * (bodyLen / (coils * 5.2));
+          const perp = Math.cos(ang) * radius;
+          ctx.lineTo(x0 + ux * along + px * perp, y0 + uy * along + py * perp);
+        }
+        ctx.lineTo(x1 - ux * lead, y1 - uy * lead);
+        ctx.lineTo(x1, y1);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // === 100% AUTHENTIC REAL StudentLivePdfHeader (exact copy of StudentLivePdfHeader.tsx!) ===
+      function drawRealStudentLivePdfHeader(docTitle, studentBadge, isSubmitted, pageNum) {
+        ctx.fillStyle = '#1b2a4a';
+        ctx.fillRect(0, 0, W, 46);
+        ctx.strokeStyle = 'rgba(255,255,255,0.15)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(0, 46); ctx.lineTo(W, 46); ctx.stroke();
+
+        // Left: real ExplainBoards icon + emerald LIVE PDF pill + title
+        if (APP_ICON_IMG.complete && APP_ICON_IMG.naturalWidth > 0) {
+          ctx.save();
+          roundRectPath(ctx, 14, 11, 24, 24, 6); ctx.clip();
+          ctx.drawImage(APP_ICON_IMG, 14, 11, 24, 24);
+          ctx.restore();
+        } else {
+          roundRectPath(ctx, 14, 11, 24, 24, 6);
+          ctx.fillStyle = '#2563eb'; ctx.fill();
+        }
+        roundRectPath(ctx, 46, 13, 74, 20, 5);
+        ctx.fillStyle = '#059669'; ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = '800 10px -apple-system, system-ui, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('🌐 LIVE PDF', 83, 23.5);
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#ffffff'; ctx.font = '700 13.5px -apple-system, system-ui, sans-serif';
+        ctx.fillText(docTitle, 130, 23.5);
+
+        // Right authentic controls (from right to left, exact StudentLivePdfHeader.tsx layout!)
+        const pillH = 26, pillY = 10;
+        const drawHeaderPill = (x, w, bg, border, textCol, label) => {
+          roundRectPath(ctx, x, pillY, w, pillH, 8);
+          ctx.fillStyle = bg; ctx.fill();
+          if (border) { ctx.strokeStyle = border; ctx.lineWidth = 1; ctx.stroke(); }
+          ctx.fillStyle = textCol; ctx.font = '700 11.5px -apple-system, system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(label, x + w / 2, pillY + pillH / 2 + 0.5);
+        };
+
+        // 1. Zoom: - 100% +
+        drawHeaderPill(W - 102, 88, '#263961', 'rgba(255,255,255,0.16)', '#e0f2fe', '−  100%  +');
+        // 2. Pages: ‹ 1/3 ›
+        drawHeaderPill(W - 178, 68, '#263961', 'rgba(255,255,255,0.16)', '#e0f2fe', '‹  ' + (pageNum || 1) + '/3  ›');
+        // 3. Χάρακας
+        drawHeaderPill(W - 266, 80, '#263961', 'rgba(255,255,255,0.16)', '#e0f2fe', '📏 Χάρακας');
+        // 4. Λήψη PDF
+        drawHeaderPill(W - 360, 86, '#263961', 'rgba(255,255,255,0.16)', '#e0f2fe', '📄 Λήψη PDF');
+        // 5. Υποβολή / Υποβλήθηκε (returns its center X for cursor!)
+        const subX = W - 466, subW = 98;
+        drawHeaderPill(
+          subX, subW,
+          isSubmitted ? '#059669' : '#2e5b96',
+          isSubmitted ? null : 'rgba(255,255,255,0.22)',
+          '#ffffff',
+          isSubmitted ? '✓ Υποβλήθηκε' : '➤ Υποβολή'
+        );
+        // 6. Student badge (nikos14 · Β1)
+        if (studentBadge) {
+          drawHeaderPill(W - 586, 112, '#263961', 'rgba(255,255,255,0.16)', '#e0f2fe', '🎓 ' + studentBadge);
+        }
+        ctx.textAlign = 'left';
+        return { submitCenterX: subX + subW / 2, submitCenterY: pillY + pillH / 2 };
+      }
+
+      function drawBlockCard(x, y, w, h, headerTitle, accent) {
+        ctx.save();
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.05)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
+        roundRectPath(ctx, x, y, w, h, 10);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.96)'; ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = accent || '#cbd5e1'; ctx.lineWidth = 1.4; ctx.stroke();
+        ctx.save();
+        roundRectPath(ctx, x, y, w, h, 10); ctx.clip();
+        ctx.fillStyle = '#eef4fb';
+        ctx.fillRect(x, y, w, 32);
+        ctx.strokeStyle = '#dbe5f1'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x, y + 32); ctx.lineTo(x + w, y + 32); ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = '#1b2a4a';
+        ctx.font = '700 13px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif';
+        ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+        ctx.fillText(headerTitle, x + 14, y + 16);
+        ctx.restore();
+      }
+
+      function drawOptionRow(x, y, w, h, letter, label, state) {
+        ctx.save();
+        roundRectPath(ctx, x, y, w, h, 8);
+        if (state === 'correct') { ctx.fillStyle = '#ecfdf5'; ctx.strokeStyle = '#10b981'; }
+        else if (state === 'wrong') { ctx.fillStyle = '#fef2f2'; ctx.strokeStyle = '#ef4444'; }
+        else if (state === 'selected') { ctx.fillStyle = '#eff6ff'; ctx.strokeStyle = '#2563eb'; }
+        else { ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#e2e8f0'; }
+        ctx.fill(); ctx.lineWidth = state === 'idle' ? 1.2 : 2; ctx.stroke();
+
+        ctx.beginPath(); ctx.arc(x + 20, y + h / 2, 10.5, 0, Math.PI * 2);
+        ctx.fillStyle = state === 'correct' ? '#10b981' : state === 'wrong' ? '#ef4444' : state === 'selected' ? '#2563eb' : '#f1f5f9';
+        ctx.fill();
+        ctx.fillStyle = state === 'idle' ? '#334155' : '#ffffff';
+        ctx.font = '800 11.5px -apple-system, system-ui, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(state === 'correct' ? '✓' : state === 'wrong' ? '✕' : letter, x + 20, y + h / 2 + 0.5);
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '600 13px -apple-system, system-ui, sans-serif';
+        ctx.fillText(label, x + 38, y + h / 2 + 0.5);
+        ctx.restore();
+      }
+
+      function wrapLines(text, maxW, font) {
+        ctx.font = font;
+        const words = text.split(' ');
+        const lines = [];
+        let cur = '';
+        for (const w of words) {
+          const test = cur ? cur + ' ' + w : w;
+          if (ctx.measureText(test).width > maxW && cur) { lines.push(cur); cur = w; }
+          else cur = test;
+        }
+        if (cur) lines.push(cur);
+        return lines;
+      }
+
+      // === Karaoke Subtitles ===
+      function drawKaraokeSubtitles(t) {
+        if (!subsEnabled) return;
+        let activePh = null;
+        for (let i = 0; i < KARAOKE_PHRASES.length; i++) {
+          const ph = KARAOKE_PHRASES[i];
+          if (t >= ph.t0 && t <= ph.t1) { activePh = ph; break; }
+        }
+        if (!activePh || !activePh.words.length) return;
+        ctx.save();
+        const fontSize = 30;
+        ctx.font = `800 ${fontSize}px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif`;
+        ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+        const spaceW = ctx.measureText(' ').width + 5;
+        const widths = activePh.words.map((w) => ctx.measureText(w.text).width);
+        const totalW = widths.reduce((a, b) => a + b, 0) + spaceW * Math.max(0, widths.length - 1);
+        let curX = (W - totalW) / 2;
+        const baseY = STAGE_H - 50;
+        for (let i = 0; i < activePh.words.length; i++) {
+          const wd = activePh.words[i];
+          const isCur = wordHlEnabled && t >= wd.t0 - 0.03 && t <= wd.t1 + 0.05;
+          ctx.save();
+          if (isCur) {
+            const cx = curX + widths[i] / 2;
+            ctx.translate(cx, baseY); ctx.scale(1.035, 1.035); ctx.translate(-cx, -baseY);
+          }
+          ctx.lineJoin = 'round'; ctx.miterLimit = 2;
+          ctx.shadowColor = 'rgba(15, 23, 42, 0.36)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
+          ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 5.0;
+          ctx.strokeText(wd.text, curX, baseY);
+          ctx.shadowColor = 'transparent';
+          if (isCur) {
+            const g = ctx.createLinearGradient(curX, baseY - 18, curX, baseY + 18);
+            g.addColorStop(0, '#fbbf24'); g.addColorStop(1, '#ea580c');
+            ctx.fillStyle = g;
+          } else {
+            ctx.fillStyle = '#ffffff';
+          }
+          ctx.fillText(wd.text, curX, baseY);
+          ctx.restore();
+          curX += widths[i] + spaceW;
+        }
+        ctx.restore();
+      }
+
+      // === Unified Continuous Scrolling Worksheet ("Φύλλο Εργασίας - Νόμος του Hooke") ===
+      function renderSceneAt(t) {
+        let sIdx = 0;
+        for (let i = 0; i < VO_CLIPS.length; i++) {
+          if (t >= VO_CLIPS[i].sceneStart) sIdx = i;
+        }
+        const sc = VO_CLIPS[sIdx];
+        const u = clamp01((t - sc.sceneStart) / Math.max(0.1, sc.sceneEnd - sc.sceneStart));
+
+        // Compute smooth continuous scrollY across the unified Hooke worksheet!
+        let scrollY = 0;
+        if (sIdx === 0 || sIdx === 1) scrollY = 0;
+        else if (sIdx === 2) scrollY = lerp(0, 440, easeInOutCubic(Math.min(1, u / 0.16)));
+        else if (sIdx === 3) scrollY = lerp(440, 885, easeInOutCubic(Math.min(1, u / 0.14)));
+        else if (sIdx === 4) scrollY = lerp(885, 1465, easeInOutCubic(Math.min(1, u / 0.14)));
+        else scrollY = 1465;
+
+        // State derived continuously from scene progress (so previous sections stay completed as you scroll!)
+        const hasEntered = sIdx > 0 || u >= 0.78;
+        const springStage = sIdx === 1 ? (u < 0.34 ? 1 : u < 0.64 ? 2 : 3) : (sIdx > 1 ? 3 : 1);
+        const handProgress = sIdx < 2 ? 0 : sIdx === 2 ? clamp01((u - 0.16) / 0.74) : 1;
+        const tableProgress = sIdx < 3 ? 0 : sIdx === 3 ? clamp01((u - 0.12) / 0.80) : 1;
+        const q1Sel = sIdx > 4 || (sIdx === 4 && u >= 0.24);
+        const q1Chk = sIdx > 4 || (sIdx === 4 && u >= 0.38);
+        const q2WrongSel = sIdx === 4 && u >= 0.56 && u < 0.76;
+        const q2WrongChk = sIdx === 4 && u >= 0.64 && u < 0.76;
+        const q2RightSel = sIdx > 4 || (sIdx === 4 && u >= 0.76);
+        const q2RightChk = (sIdx === 4 && u >= 0.84) || (sIdx === 5 && u >= 0.88) || sIdx > 5;
+        const isPiesiScene = sIdx >= 6;
+        const isSubmitted = sIdx === 7 && u >= 0.30;
+
+        // 1. Desk background
+        ctx.fillStyle = '#e9edf3';
+        ctx.fillRect(0, 0, W, STAGE_H);
+
+        if (isPiesiScene) {
+          // === 2ND SCENARIO (Scenes 7 & 8): Unified Scrolling "Φύλλο Εργασίας AI - Πίεση" + Real Albert + Real Submit ===
+          const pScroll = sIdx === 6 ? lerp(0, 340, easeInOutCubic(clamp01((u - 0.26) / 0.22))) : 340;
+          const pQ1Sel = sIdx > 6 || u >= 0.16;
+          const pQ1Chk = sIdx > 6 || u >= 0.24;
+          const pQ2Sel = sIdx > 6 || u >= 0.44;
+          const pQ2Chk = sIdx > 6 || u >= 0.52;
+          const pQ3Correct = sIdx > 6 || u >= 0.90;
+
+          ctx.save();
+          ctx.beginPath(); ctx.rect(0, 46, W, STAGE_H - 46); ctx.clip();
+          ctx.save();
+          ctx.translate(0, -pScroll);
+
+          const px = 110, py = 66, pw = 1060, ph = 1140;
+          ctx.shadowColor = 'rgba(15, 23, 42, 0.11)'; ctx.shadowBlur = 22; ctx.shadowOffsetY = 6;
+          roundRectPath(ctx, px, py, pw, ph, 12);
+          ctx.fillStyle = '#fdfbf7'; ctx.fill();
+          ctx.shadowColor = 'transparent';
+          ctx.save();
+          roundRectPath(ctx, px, py, pw, ph, 12); ctx.clip();
+          ctx.strokeStyle = 'rgba(203, 213, 225, 0.42)'; ctx.lineWidth = 1;
+          ctx.beginPath();
+          for (let gx = px; gx <= px + pw; gx += 24) { ctx.moveTo(gx, py); ctx.lineTo(gx, py + ph); }
+          for (let gy = py; gy <= py + ph; gy += 24) { ctx.moveTo(px, gy); ctx.lineTo(px + pw, gy); }
+          ctx.stroke();
+          ctx.restore();
+          ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1.2;
+          roundRectPath(ctx, px, py, pw, ph, 12); ctx.stroke();
+
+          // Burgundy Title Banner ("Φύλλο Εργασίας AI - Πίεση")
+          ctx.save();
+          ctx.shadowColor = 'rgba(136, 19, 55, 0.14)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
+          const tg = ctx.createLinearGradient(340, 88, 340, 148);
+          tg.addColorStop(0, '#fff1f2'); tg.addColorStop(1, '#ffe4e6');
+          roundRectPath(ctx, 340, 88, 600, 60, 10);
+          ctx.fillStyle = tg; ctx.fill();
+          ctx.shadowColor = 'transparent';
+          ctx.strokeStyle = '#9f1239'; ctx.lineWidth = 2; ctx.stroke();
+          ctx.fillStyle = '#881337';
+          ctx.font = '700 30px "ExplainBoardsPenBold", "ExplainBoardsPen", system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('Φύλλο Εργασίας AI - Πίεση', 640, 119);
+          ctx.restore();
+
+          // Section Pill: Εισαγωγή
+          roundRectPath(ctx, 148, 170, 114, 24, 6);
+          ctx.fillStyle = '#1b2a4a'; ctx.fill();
+          ctx.fillStyle = '#ffffff'; ctx.font = '700 11.5px -apple-system, system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('Εισαγωγή', 205, 182);
+          ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(274, 182); ctx.lineTo(1132, 182); ctx.stroke();
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#334155'; ctx.font = '500 14px -apple-system, system-ui, sans-serif';
+          ctx.fillText('Σε αυτό το φύλλο εργασίας μελετάμε την έννοια της πίεσης, τη σχέση της με τη δύναμη F και το εμβαδόν επιφάνειας A (P = F / A).', 148, 214);
+
+          // Ερώτηση 1 (Δύναμη & Πίεση)
+          drawBlockCard(148, 240, 984, 256, 'Ερώτηση 1 · Αν διπλασιάσουμε τη δύναμη F σε σταθερή επιφάνεια A, τι συμβαίνει στην πίεση P;');
+          drawOptionRow(168, 286, 462, 40, 'Α', 'Μειώνεται στο μισό', 'idle');
+          drawOptionRow(650, 286, 462, 40, 'Β', 'Διπλασιάζεται (P = F / A)', pQ1Chk ? 'correct' : pQ1Sel ? 'selected' : 'idle');
+          drawOptionRow(168, 336, 462, 40, 'Γ', 'Μένει σταθερή', 'idle');
+          drawOptionRow(650, 336, 462, 40, 'Δ', 'Μηδενίζεται', 'idle');
+          roundRectPath(ctx, 976, 390, 136, 32, 8);
+          ctx.fillStyle = pQ1Chk ? '#059669' : '#1b2a4a'; ctx.fill();
+          ctx.fillStyle = '#ffffff'; ctx.font = '700 12.5px -apple-system, system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(pQ1Chk ? '✓ Ελέγχθηκε' : '✓ Έλεγχος', 1044, 406);
+          ctx.textAlign = 'left';
+          if (pQ1Chk) {
+            roundRectPath(ctx, 168, 434, 944, 40, 8);
+            ctx.fillStyle = '#ecfdf5'; ctx.fill(); ctx.strokeStyle = '#10b981'; ctx.lineWidth = 1.4; ctx.stroke();
+            ctx.fillStyle = '#065f46'; ctx.font = '700 13px -apple-system, system-ui, sans-serif';
+            ctx.fillText('✓ Σωστά! Για σταθερό εμβαδόν επιφάνειας A, η πίεση είναι ανάλογη της δύναμης F.', 184, 454);
+          }
+
+          // Ερώτηση 2 (Εμβαδόν επιφάνειας)
+          drawBlockCard(148, 514, 984, 256, 'Ερώτηση 2 · Σε ποια θέση ένα τούβλο ασκεί μεγαλύτερη πίεση στο τραπέζι;');
+          drawOptionRow(168, 560, 462, 40, 'Α', 'Στη μεγαλύτερη έδρα του', 'idle');
+          drawOptionRow(650, 560, 462, 40, 'Β', 'Ασκεί ίδια πίεση σε όλες τις έδρες', 'idle');
+          drawOptionRow(168, 610, 462, 40, 'Γ', 'Στη μικρότερη έδρα του', pQ2Chk ? 'correct' : pQ2Sel ? 'selected' : 'idle');
+          drawOptionRow(650, 610, 462, 40, 'Δ', 'Δεν εξαρτάται από το εμβαδόν', 'idle');
+          roundRectPath(ctx, 976, 664, 136, 32, 8);
+          ctx.fillStyle = pQ2Chk ? '#059669' : '#1b2a4a'; ctx.fill();
+          ctx.fillStyle = '#ffffff'; ctx.font = '700 12.5px -apple-system, system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(pQ2Chk ? '✓ Ελέγχθηκε' : '✓ Έλεγχος', 1044, 680);
+          ctx.textAlign = 'left';
+          if (pQ2Chk) {
+            roundRectPath(ctx, 168, 708, 944, 40, 8);
+            ctx.fillStyle = '#ecfdf5'; ctx.fill(); ctx.strokeStyle = '#10b981'; ctx.lineWidth = 1.4; ctx.stroke();
+            ctx.fillStyle = '#065f46'; ctx.font = '700 13px -apple-system, system-ui, sans-serif';
+            ctx.fillText('✓ Σωστά! Μικρότερο εμβαδόν επαφής A σημαίνει μεγαλύτερη πίεση P.', 184, 728);
+          }
+
+          // Ερώτηση 3 (Χιονοπέδιλα + REAL "[avatar] Ρώτα τον Αλβέρτο AI" button!)
+          drawBlockCard(148, 788, 984, 300, 'Ερώτηση 3 · Γιατί με χιονοπέδιλα δεν βουλιάζουμε στο χιόνι;');
+          drawOptionRow(168, 836, 462, 42, 'Α', 'Επειδή μειώνεται το βάρος μας', 'idle');
+          drawOptionRow(650, 836, 462, 42, 'Β', 'Αυξάνεται η επιφάνεια A και μειώνεται η πίεση P', pQ3Correct ? 'correct' : 'idle');
+          const pAlbX = 770, pAlbY = 900, pAlbW = 192, pAlbH = 34;
+          roundRectPath(ctx, pAlbX, pAlbY, pAlbW, pAlbH, 8);
+          ctx.fillStyle = '#fdfbf7'; ctx.fill(); ctx.strokeStyle = '#234978'; ctx.lineWidth = 1.5; ctx.stroke();
+          drawCircleImg(ALBERT_IMG, pAlbX + 18, pAlbY + 17, 11, '#234978', 'A');
+          ctx.fillStyle = '#1b2a4a'; ctx.font = '700 12px -apple-system, system-ui, sans-serif';
+          ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          ctx.fillText('Ρώτα τον Αλβέρτο AI', pAlbX + 35, pAlbY + 17.5);
+          roundRectPath(ctx, 976, 900, 136, 34, 8);
+          ctx.fillStyle = pQ3Correct ? '#059669' : '#1b2a4a'; ctx.fill();
+          ctx.fillStyle = '#ffffff'; ctx.font = '700 13px -apple-system, system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.fillText(pQ3Correct ? '✓ Ελέγχθηκε' : '✓ Έλεγχος', 1044, 917);
+          ctx.textAlign = 'left';
+          if (pQ3Correct) {
+            roundRectPath(ctx, 168, 952, 944, 42, 8);
+            ctx.fillStyle = '#ecfdf5'; ctx.fill(); ctx.strokeStyle = '#10b981'; ctx.lineWidth = 1.4; ctx.stroke();
+            ctx.fillStyle = '#065f46'; ctx.font = '700 13px -apple-system, system-ui, sans-serif';
+            ctx.fillText('✓ Πολύ σωστά! Μεγαλύτερη επιφάνεια επαφής A → μικρότερη πίεση P στο χιόνι.', 184, 973);
+          }
+
+          ctx.restore();
+          ctx.restore();
+
+          const hdrPiesi = drawRealStudentLivePdfHeader('Φύλλο Εργασίας - Πίεση', 'nikos14 · Β1', isSubmitted, pScroll > 160 ? 2 : 1);
+
+          if (sIdx === 6 && u >= 0.56 && u < 0.92) {
+            // REAL Albert Modal for Pressure (Snowshoes)!
+            const openA = u < 0.86 ? easeOutCubic((u - 0.56) / 0.06) : 1 - easeInOutCubic((u - 0.86) / 0.06);
+            ctx.save(); ctx.globalAlpha = openA;
+            ctx.fillStyle = 'rgba(27, 42, 74, 0.36)'; ctx.fillRect(0, 46, W, STAGE_H - 46);
+            const mw = 486, mh = 436, mx = (W - mw) / 2, my = 186;
+            ctx.shadowColor = 'rgba(27, 42, 74, 0.32)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 14;
+            roundRectPath(ctx, mx, my, mw, mh, 18);
+            ctx.fillStyle = 'rgba(253, 251, 247, 0.96)'; ctx.fill();
+            ctx.shadowColor = 'transparent'; ctx.strokeStyle = '#cfc8ba'; ctx.lineWidth = 1.6; ctx.stroke();
+            ctx.save(); roundRectPath(ctx, mx, my, mw, mh, 18); ctx.clip();
+            ctx.fillStyle = '#f7f5f0'; ctx.fillRect(mx, my, mw, 64);
+            ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.moveTo(mx, my + 64); ctx.lineTo(mx + mw, my + 64); ctx.stroke();
+            drawCircleImg(ALBERT_IMG, mx + 36, my + 32, 19, 'rgba(35,73,120,0.35)', 'A');
+            ctx.fillStyle = '#1b2a4a'; ctx.font = '800 14.5px -apple-system, system-ui, sans-serif';
+            ctx.fillText('Αλβέρτος · Επιστημονικός Βοηθός', mx + 66, my + 22);
+            ctx.fillStyle = '#5c768d'; ctx.font = '600 11.5px -apple-system, system-ui, sans-serif';
+            ctx.fillText('Καθοδήγηση • Επίπεδο 2/3', mx + 66, my + 43);
+            roundRectPath(ctx, mx + 224, my + 34, 96, 18, 5);
+            ctx.fillStyle = '#e8f5ee'; ctx.fill(); ctx.strokeStyle = '#9bcbb1'; ctx.lineWidth = 1; ctx.stroke();
+            ctx.fillStyle = '#236b47'; ctx.font = '800 9.5px -apple-system, system-ui, sans-serif';
+            ctx.textAlign = 'center'; ctx.fillText('ΔΕΝ ΔΙΝΕΙ ΛΥΣΗ', mx + 272, my + 43.5);
+            ctx.textAlign = 'left';
+
+            const pMsgs = [
+              { at: 0.58, who: 'albert',  text: 'Όταν φοράς χιονοπέδιλα, αλλάζει το βάρος σου F ή η επιφάνεια A που πατάς;' },
+              { at: 0.68, who: 'student', text: 'Το βάρος μένει ίδιο, αλλά μεγαλώνει πολύ η επιφάνεια A!' },
+              { at: 0.76, who: 'albert',  text: 'Μπράβο! Άρα στον τύπο P = F / A η πίεση μειώνεται — γι’ αυτό δεν βουλιάζεις!' },
+            ];
+            let cyCur = my + 82;
+            for (const m of pMsgs) {
+              if (u < m.at) break;
+              const isSt = m.who === 'student';
+              const font = '600 13px -apple-system, system-ui, sans-serif';
+              const lines = wrapLines(m.text, mw - 122, font);
+              const bh = lines.length * 18 + 20;
+              const bw = mw - 92;
+              const bx = isSt ? mx + mw - bw - 18 : mx + 52;
+              if (!isSt) drawCircleImg(ALBERT_IMG, mx + 28, cyCur + 16, 13, 'rgba(35,73,120,0.3)', 'A');
+              roundRectPath(ctx, bx, cyCur, bw, bh, 12);
+              ctx.fillStyle = isSt ? '#1b2a4a' : '#ffffff'; ctx.fill();
+              if (!isSt) { ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1.2; ctx.stroke(); }
+              ctx.fillStyle = isSt ? '#ffffff' : '#1b2a4a'; ctx.font = font; ctx.textBaseline = 'top';
+              lines.forEach((ln, li) => ctx.fillText(ln, bx + 13, cyCur + 10 + li * 18));
+              cyCur += bh + 12;
+            }
+            ctx.restore(); ctx.restore();
+          } else if (sIdx === 7) {
+            if (!isSubmitted) {
+              const cx = lerp(780, hdrPiesi.submitCenterX, easeOutCubic(u / 0.24));
+              const cy = lerp(280, hdrPiesi.submitCenterY, easeOutCubic(u / 0.24));
+              if (u >= 0.24) drawClickRipple(hdrPiesi.submitCenterX, hdrPiesi.submitCenterY, (u - 0.24) / 0.10, '#10b981');
+              drawCursor(cx, cy, 1);
+            } else {
+              const a = easeOutCubic((u - 0.30) / 0.10);
+              ctx.save(); ctx.globalAlpha = a;
+              const bw = 540, bh = 44, bx = (W - bw) / 2, by = 60;
+              ctx.shadowColor = 'rgba(15, 23, 42, 0.28)'; ctx.shadowBlur = 22; ctx.shadowOffsetY = 8;
+              roundRectPath(ctx, bx, by, bw, bh, 12);
+              ctx.fillStyle = '#1b2a4a'; ctx.fill();
+              ctx.shadowColor = 'transparent'; ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1.4; ctx.stroke();
+              ctx.fillStyle = '#ffffff'; ctx.font = '700 14px -apple-system, system-ui, sans-serif';
+              ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+              ctx.fillText('✓ Υποβλήθηκε στον καθηγητή @freiderikosK (5 απαντήσεις)', W / 2, by + bh / 2 + 0.5);
+              ctx.textAlign = 'left'; ctx.restore();
+            }
+          }
+          drawKaraokeSubtitles(t);
+          return;
+        }
+
+        // 2. Clipped Scrollable Unified A4 Worksheet Viewport (below the 46px sticky header)
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 46, W, STAGE_H - 46);
+        ctx.clip();
+
+        ctx.save();
+        ctx.translate(0, -scrollY);
+
+        // Continuous Warm Studio grid paper (y: 66 .. 2320)
+        const px = 110, py = 66, pw = 1060, ph = 2240;
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.11)'; ctx.shadowBlur = 22; ctx.shadowOffsetY = 6;
+        roundRectPath(ctx, px, py, pw, ph, 12);
+        ctx.fillStyle = '#fdfbf7'; ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.save();
+        roundRectPath(ctx, px, py, pw, ph, 12); ctx.clip();
+        ctx.strokeStyle = 'rgba(203, 213, 225, 0.42)'; ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let gx = px; gx <= px + pw; gx += 24) { ctx.moveTo(gx, py); ctx.lineTo(gx, py + ph); }
+        for (let gy = py; gy <= py + ph; gy += 24) { ctx.moveTo(px, gy); ctx.lineTo(px + pw, gy); }
+        ctx.stroke();
+        ctx.restore();
+        ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1.2;
+        roundRectPath(ctx, px, py, pw, ph, 12); ctx.stroke();
+
+        // === SECTION 1 (y: 92..500): Εισαγωγή & Πείραμα (Spring Sim + Video) ===
+        roundRectPath(ctx, 148, 92, 168, 26, 6);
+        ctx.fillStyle = '#1b2a4a'; ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = '700 12px -apple-system, system-ui, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('Εισαγωγή & Πείραμα', 232, 105);
+        ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(328, 105); ctx.lineTo(1132, 105); ctx.stroke();
+        ctx.textAlign = 'left';
+
+        // Top-Left Card: Προσομοίωση Ελατηρίου (Exp)
+        drawBlockCard(148, 134, 480, 354, 'Προσομοίωση Ελατηρίου (Exp)', '#2563eb');
+        const wobble = sIdx === 1 ? Math.sin(t * 7.5) * Math.exp(-((u * 3) % 1) * 3.8) * 10 : 0;
+        const ceilY = 192;
+        const massY = 266 + springStage * 38 + wobble;
+        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.moveTo(222, ceilY); ctx.lineTo(372, ceilY); ctx.stroke();
+        drawCoilSpring(292, ceilY, 292, massY, 10, 17, '#1b2a4a', 2.3);
+        for (let wi = 0; wi < springStage; wi++) {
+          const wy = massY + wi * 26;
+          roundRectPath(ctx, 266, wy, 52, 23, 5);
+          ctx.fillStyle = wi === 0 ? '#2563eb' : wi === 1 ? '#0ea5e9' : '#059669'; ctx.fill();
+          ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.4; ctx.stroke();
+          ctx.fillStyle = '#ffffff'; ctx.font = '800 11px -apple-system, system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('1 N', 292, wy + 11.5);
+        }
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#fefce8'; ctx.strokeStyle = '#ca8a04'; ctx.lineWidth = 1.3;
+        ctx.fillRect(394, 258, 32, 194); ctx.strokeRect(394, 258, 32, 194);
+        ctx.fillStyle = '#713f12'; ctx.font = '700 10px ui-monospace, monospace';
+        for (let cm = 0; cm <= 8; cm += 2) {
+          const ry = 266 + cm * 19;
+          ctx.beginPath(); ctx.moveTo(394, ry); ctx.lineTo(408, ry); ctx.stroke();
+          ctx.fillText(cm + 'cm', 432, ry + 3);
+        }
+        roundRectPath(ctx, 482, 212, 126, 78, 9);
+        ctx.fillStyle = '#eff6ff'; ctx.fill();
+        ctx.strokeStyle = '#93c5fd'; ctx.lineWidth = 1.3; ctx.stroke();
+        ctx.fillStyle = '#1e3a8a'; ctx.font = '800 13px -apple-system, system-ui, sans-serif';
+        ctx.fillText('F = ' + springStage + ',0 N', 498, 236);
+        ctx.fillStyle = '#059669';
+        ctx.fillText('x = ' + (springStage * 2) + ',0 cm', 498, 264);
+
+        // Top-Right Card: Βίντεο: Δύναμη & Παραμόρφωση
+        drawBlockCard(648, 134, 484, 354, 'Βίντεο: Δύναμη & Παραμόρφωση');
+        roundRectPath(ctx, 668, 182, 444, 286, 10);
+        ctx.fillStyle = '#1e293b'; ctx.fill();
+        const vExt = 44 + Math.sin(t * 3.2) * 24;
+        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(736, 214); ctx.lineTo(836, 214); ctx.stroke();
+        drawCoilSpring(786, 214, 786, 254 + vExt, 8, 12, '#38bdf8', 2.2);
+        roundRectPath(ctx, 764, 254 + vExt, 44, 24, 5);
+        ctx.fillStyle = '#f59e0b'; ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = '700 16px -apple-system, system-ui, sans-serif';
+        ctx.fillText('F = k · x', 892, 290);
+        ctx.fillStyle = '#94a3b8'; ctx.font = '500 13px -apple-system, system-ui, sans-serif';
+        ctx.fillText('Ελαστική παραμόρφωση ελατηρίου', 892, 318);
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        roundRectPath(ctx, 686, 442, 408, 6, 3); ctx.fill();
+        ctx.fillStyle = '#ef4444';
+        roundRectPath(ctx, 686, 442, 408 * (sIdx === 1 ? clamp01(0.18 + u * 0.72) : 0.9), 6, 3); ctx.fill();
+
+        // === SECTION 2 (y: 514..910): Υπόθεση Πειράματος (Handwriting in ExplainBoardsPen!) ===
+        drawBlockCard(148, 514, 984, 390, 'Υπόθεση Πειράματος', sIdx === 2 ? '#2563eb' : '#cbd5e1');
+        // Authentic dark-navy & cream toggle bar inside WorksheetBlockCard (matches user's Hooke screenshot!)
+        const pills = [
+          { x: 168, w: 122, lbl: '✏️ Στυλό', active: true },
+          { x: 298, w: 118, lbl: '⌨️ Κείμενο', active: false },
+          { x: 424, w: 102, lbl: '🧽 Γόμα', active: false },
+        ];
+        pills.forEach((p) => {
+          roundRectPath(ctx, p.x, 560, p.w, 30, 7);
+          ctx.fillStyle = p.active ? '#1b2a4a' : '#eef4fb'; ctx.fill();
+          ctx.fillStyle = p.active ? '#ffffff' : '#1b2a4a';
+          ctx.font = '700 12px -apple-system, system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(p.lbl, p.x + p.w / 2, 575);
+        });
+        ctx.textAlign = 'left';
+        ['#1d4ed8', '#0f172a', '#dc2626', '#059669'].forEach((col, ci) => {
+          ctx.beginPath(); ctx.arc(556 + ci * 24, 575, ci === 0 ? 8.5 : 7, 0, Math.PI * 2);
+          ctx.fillStyle = col; ctx.fill();
+          if (ci === 0) { ctx.strokeStyle = '#93c5fd'; ctx.lineWidth = 2.2; ctx.stroke(); }
+        });
+
+        roundRectPath(ctx, 168, 602, 944, 282, 8);
+        ctx.fillStyle = '#fdfbf7'; ctx.fill();
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.2; ctx.stroke();
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)'; ctx.lineWidth = 1;
+        for (let ly = 656; ly <= 850; ly += 54) {
+          ctx.beginPath(); ctx.moveTo(186, ly); ctx.lineTo(1094, ly); ctx.stroke();
+        }
+        const handLines = [
+          'Όσο αυξάνεται η δύναμη F που ασκούμε στο ελατήριο,',
+          'τόσο αυξάνεται ανάλογα και η επιμήκυνση x.',
+          'Άρα ο λόγος F / x μένει σταθερός (= k)!',
+        ];
+        const totalChars = handLines.reduce((a, s) => a + s.length, 0);
+        let rem = handProgress * totalChars;
+        let penX = 204, penY = 652;
+        ctx.font = '400 32px "ExplainBoardsPen", system-ui, sans-serif';
+        ctx.fillStyle = '#1d4ed8'; ctx.textBaseline = 'alphabetic';
+        for (let li = 0; li < handLines.length; li++) {
+          const ln = handLines[li];
+          const yBase = 652 + li * 54;
+          if (rem <= 0) break;
+          const take = Math.min(ln.length, Math.floor(rem));
+          const sub = ln.slice(0, take);
+          ctx.fillText(sub, 204, yBase);
+          if (rem <= ln.length) {
+            penX = 204 + ctx.measureText(sub).width;
+            penY = yBase - 6 + Math.sin(t * 24) * 3;
+          }
+          rem -= ln.length;
+        }
+        if (sIdx === 2 && handProgress > 0.01 && handProgress < 0.99) {
+          drawPencilTip(penX, penY, 1);
+        }
+
+        // === SECTION 3 (y: 944..1480): Μετρήσεις Ελατηρίου (Table) + Διάγραμμα F – x ===
+        const rows = [
+          { f: '0', x: '0.0', fx: 0, fy: 0, at: 0.04 },
+          { f: '1', x: '2.0', fx: 2, fy: 1, at: 0.22 },
+          { f: '2', x: '4.0', fx: 4, fy: 2, at: 0.44 },
+          { f: '3', x: '6.0', fx: 6, fy: 3, at: 0.66 },
+          { f: '4', x: '8.0', fx: 8, fy: 4, at: 0.84 },
+        ];
+        drawBlockCard(148, 944, 438, 520, 'Μετρήσεις Ελατηρίου', sIdx === 3 ? '#1b2a4a' : '#cbd5e1');
+        ctx.fillStyle = '#dbeafe';
+        ctx.fillRect(168, 994, 398, 40);
+        ctx.strokeStyle = '#93c5fd'; ctx.lineWidth = 1.2;
+        ctx.strokeRect(168, 994, 398, 40);
+        ctx.fillStyle = '#1e3a8a'; ctx.font = '800 13.5px -apple-system, system-ui, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('Δύναμη F (N)', 267, 1014);
+        ctx.fillText('Επιμήκυνση x (cm)', 466, 1014);
+
+        let visibleCount = 0;
+        rows.forEach((r, ri) => {
+          const ry = 1034 + ri * 62;
+          const isShown = tableProgress >= r.at;
+          const isActive = sIdx === 3 && isShown && (ri === rows.length - 1 || tableProgress < rows[ri + 1].at);
+          if (isShown) visibleCount = ri + 1;
+          ctx.fillStyle = isActive ? '#eff6ff' : '#ffffff';
+          ctx.fillRect(168, ry, 398, 62);
+          ctx.strokeStyle = isActive ? '#2563eb' : '#cbd5e1';
+          ctx.lineWidth = isActive ? 2 : 1.1;
+          ctx.strokeRect(168, ry, 398, 62);
+          ctx.beginPath(); ctx.moveTo(367, ry); ctx.lineTo(367, ry + 62); ctx.stroke();
+          if (isShown) {
+            ctx.fillStyle = '#0f172a'; ctx.font = '700 19px ui-monospace, SFMono-Regular, monospace';
+            ctx.fillText(r.f, 267, ry + 31);
+            ctx.fillStyle = '#1d4ed8';
+            ctx.fillText(r.x, 466, ry + 31);
+          }
+        });
+        if (visibleCount >= 4) {
+          roundRectPath(ctx, 168, 1368, 398, 48, 8);
+          ctx.fillStyle = '#ecfdf5'; ctx.fill();
+          ctx.strokeStyle = '#10b981'; ctx.lineWidth = 1.4; ctx.stroke();
+          ctx.fillStyle = '#065f46'; ctx.font = '800 14px -apple-system, system-ui, sans-serif';
+          ctx.fillText('✓ Σταθερά ελατηρίου: k = F / x = 0,5 N/cm', 367, 1392);
+        }
+        ctx.textAlign = 'left';
+
+        // Right Card: Διάγραμμα F – x
+        drawBlockCard(606, 944, 526, 520, 'Διάγραμμα F – x', sIdx === 3 ? '#2563eb' : '#cbd5e1');
+        const ox = 680, oy = 1406, gw = 396, gh = 360;
+        ctx.strokeStyle = 'rgba(203, 213, 225, 0.55)'; ctx.lineWidth = 1;
+        for (let i = 1; i <= 4; i++) {
+          const gy = oy - (gh / 4) * i;
+          const gx = ox + (gw / 4) * i;
+          ctx.beginPath(); ctx.moveTo(ox, gy); ctx.lineTo(ox + gw, gy); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(gx, oy); ctx.lineTo(gx, oy - gh); ctx.stroke();
+        }
+        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(ox, oy + 8); ctx.lineTo(ox, oy - gh - 20);
+        ctx.moveTo(ox - 8, oy); ctx.lineTo(ox + gw + 20, oy);
+        ctx.stroke();
+        ctx.fillStyle = '#0f172a'; ctx.font = '800 14px -apple-system, system-ui, sans-serif';
+        ctx.fillText('F (N)', ox - 40, oy - gh - 10);
+        ctx.fillText('x (cm)', ox + gw - 14, oy + 28);
+        ctx.font = '600 12px ui-monospace, monospace'; ctx.fillStyle = '#475569';
+        for (let i = 1; i <= 4; i++) {
+          ctx.fillText(String(i), ox - 20, oy - (gh / 4) * i + 4);
+          ctx.fillText(String(i * 2), ox + (gw / 4) * i - 4, oy + 18);
+        }
+        const pts = rows.map((r) => ({ px: ox + (r.fx / 8) * gw, py: oy - (r.fy / 4) * gh, at: r.at, label: '(' + r.x + ', ' + r.f + ')' }));
+        if (visibleCount >= 2) {
+          const lastIdx = visibleCount - 1;
+          const segP = sIdx === 3 ? easeOutCubic((tableProgress - pts[lastIdx].at) / 0.12) : 1;
+          ctx.save();
+          ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(pts[0].px, pts[0].py);
+          for (let k = 1; k < lastIdx; k++) ctx.lineTo(pts[k].px, pts[k].py);
+          ctx.lineTo(lerp(pts[lastIdx - 1].px, pts[lastIdx].px, segP), lerp(pts[lastIdx - 1].py, pts[lastIdx].py, segP));
+          ctx.stroke();
+          ctx.restore();
+        }
+        for (let k = 0; k < visibleCount; k++) {
+          const pt = pts[k];
+          const pop = sIdx === 3 ? easeOutBack((tableProgress - pt.at) / 0.12) : 1;
+          ctx.save();
+          if (k > 0) {
+            ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(37, 99, 235, 0.35)'; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.moveTo(pt.px, oy); ctx.lineTo(pt.px, pt.py); ctx.moveTo(ox, pt.py); ctx.lineTo(pt.px, pt.py); ctx.stroke();
+            ctx.setLineDash([]);
+          }
+          ctx.fillStyle = '#2563eb'; ctx.shadowColor = 'rgba(37,99,235,0.45)'; ctx.shadowBlur = 9;
+          ctx.beginPath(); ctx.arc(pt.px, pt.py, 7 * Math.min(1.12, pop), 0, Math.PI * 2); ctx.fill();
+          ctx.shadowColor = 'transparent'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+          if (k > 0) {
+            ctx.fillStyle = '#1e3a8a'; ctx.font = '700 11.5px ui-monospace, monospace';
+            ctx.fillText(pt.label, pt.px - 16, pt.py - 14);
+          }
+          ctx.restore();
+        }
+
+        // === SECTION 4 (y: 1506..2210): Ερωτήσεις Ελέγχου + REAL "Ρώτα τον Αλβέρτο AI" inside card! ===
+        roundRectPath(ctx, 148, 1510, 174, 26, 6);
+        ctx.fillStyle = '#1b2a4a'; ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = '700 12px -apple-system, system-ui, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('Ερωτήσεις Κατανόησης', 235, 1523);
+        ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(334, 1523); ctx.lineTo(1132, 1523); ctx.stroke();
+        ctx.textAlign = 'left';
+
+        // Question 1
+        drawBlockCard(148, 1552, 984, 268, 'Ερώτηση 1 · Αν διπλασιάσουμε το βάρος (F) στο ελατήριο, τι συμβαίνει στην επιμήκυνση x;');
+        drawOptionRow(168, 1600, 462, 42, 'Α', 'Μειώνεται στο μισό', 'idle');
+        drawOptionRow(650, 1600, 462, 42, 'Β', 'Διπλασιάζεται (Νόμος του Hooke)', q1Chk ? 'correct' : q1Sel ? 'selected' : 'idle');
+        drawOptionRow(168, 1652, 462, 42, 'Γ', 'Μένει σταθερή', 'idle');
+        drawOptionRow(650, 1652, 462, 42, 'Δ', 'Μηδενίζεται', 'idle');
+        roundRectPath(ctx, 976, 1708, 136, 34, 8);
+        ctx.fillStyle = q1Chk ? '#059669' : '#1b2a4a'; ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = '700 13px -apple-system, system-ui, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(q1Chk ? '✓ Ελέγχθηκε' : '✓ Έλεγχος', 1044, 1725);
+        ctx.textAlign = 'left';
+        if (q1Chk) {
+          roundRectPath(ctx, 168, 1756, 944, 42, 8);
+          ctx.fillStyle = '#ecfdf5'; ctx.fill(); ctx.strokeStyle = '#10b981'; ctx.lineWidth = 1.4; ctx.stroke();
+          ctx.fillStyle = '#065f46'; ctx.font = '700 13px -apple-system, system-ui, sans-serif';
+          ctx.fillText('✓ Σωστά! Σύμφωνα με τον Νόμο του Hooke (F = k·x), η επιμήκυνση είναι ανάλογη της δύναμης.', 184, 1777);
+        }
+
+        // Question 2 (with REAL bottom-right "Ρώτα τον Αλβέρτο AI" button matching AlbertStudentAssistant.tsx!)
+        drawBlockCard(148, 1840, 984, 336, 'Ερώτηση 2 · Τι εκφράζει η κλίση της ευθείας στο διάγραμμα F – x;');
+        drawOptionRow(168, 1888, 462, 42, 'Α', 'Το αρχικό μήκος του ελατηρίου', q2WrongChk ? 'wrong' : q2WrongSel ? 'selected' : 'idle');
+        drawOptionRow(650, 1888, 462, 42, 'Β', 'Τη σταθερά k του ελατηρίου (k = F / x)', q2RightChk ? 'correct' : q2RightSel ? 'selected' : 'idle');
+        drawOptionRow(168, 1940, 462, 42, 'Γ', 'Την ταχύτητα της ταλάντωσης', 'idle');
+        drawOptionRow(650, 1940, 462, 42, 'Δ', 'Τον χρόνο της μέτρησης', 'idle');
+
+        // Bottom action row inside Question 2: Check button + REAL "[avatar] Ρώτα τον Αλβέρτο AI" button!
+        const albBtnX = 770, albBtnY = 2002, albBtnW = 192, albBtnH = 34;
+        roundRectPath(ctx, albBtnX, albBtnY, albBtnW, albBtnH, 8);
+        ctx.fillStyle = '#fdfbf7'; ctx.fill();
+        ctx.strokeStyle = sIdx === 5 ? '#234978' : '#b9c9dd'; ctx.lineWidth = 1.5; ctx.stroke();
+        drawCircleImg(ALBERT_IMG, albBtnX + 18, albBtnY + 17, 11, '#234978', 'A');
+        ctx.fillStyle = '#1b2a4a'; ctx.font = '700 12px -apple-system, system-ui, sans-serif';
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText('Ρώτα τον Αλβέρτο AI', albBtnX + 35, albBtnY + 17.5);
+
+        roundRectPath(ctx, 976, 2002, 136, 34, 8);
+        ctx.fillStyle = q2RightChk ? '#059669' : '#1b2a4a'; ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = '700 13px -apple-system, system-ui, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(q2RightChk ? '✓ Ελέγχθηκε' : '✓ Έλεγχος', 1044, 2019);
+        ctx.textAlign = 'left';
+
+        if (q2WrongChk) {
+          roundRectPath(ctx, 168, 2052, 944, 46, 8);
+          ctx.fillStyle = '#fffbeb'; ctx.fill(); ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.4; ctx.stroke();
+          ctx.fillStyle = '#92400e'; ctx.font = '700 13px -apple-system, system-ui, sans-serif';
+          ctx.fillText('💡 Ξανασκέψου το: Ποιος σταθερός αριθμός συνδέει τη δύναμη F με την επιμήκυνση x στον τύπο F = k·x;', 184, 2075);
+        } else if (q2RightChk) {
+          roundRectPath(ctx, 168, 2052, 944, 46, 8);
+          ctx.fillStyle = '#ecfdf5'; ctx.fill(); ctx.strokeStyle = '#10b981'; ctx.lineWidth = 1.4; ctx.stroke();
+          ctx.fillStyle = '#065f46'; ctx.font = '700 13px -apple-system, system-ui, sans-serif';
+          ctx.fillText('✓ Πολύ σωστά! Η κλίση F / x ισούται με τη σταθερά k του ελατηρίου (0,5 N/cm).', 184, 2075);
+        }
+
+        ctx.restore(); // end translate(-scrollY)
+        ctx.restore(); // end viewport clip
+
+        // 3. Always-on-top REAL StudentLivePdfHeader
+        const hdrPos = drawRealStudentLivePdfHeader(
+          'Φύλλο Εργασίας - Νόμος του Hooke',
+          hasEntered ? 'nikos14 · Β1' : '',
+          isSubmitted,
+          scrollY < 700 ? 1 : scrollY < 1300 ? 2 : 3
+        );
+
+        // 4. Scene-specific Floating Overlays (Modals, Real Albert Modal, Cursors, Real Submit Banner)
+        if (sIdx === 0) {
+          const modalFade = hasEntered ? 1 - easeInOutCubic((u - 0.78) / 0.10) : 1;
+          if (modalFade > 0.01) {
+            ctx.save();
+            ctx.globalAlpha = modalFade;
+            ctx.fillStyle = 'rgba(100, 116, 139, 0.52)';
+            ctx.fillRect(0, 46, W, STAGE_H - 46);
+            const isStep2 = u >= 0.30;
+            if (!isStep2) {
+              const mw = 540, mh = 342, mx = (W - mw) / 2, my = 250;
+              ctx.shadowColor = 'rgba(15, 23, 42, 0.24)'; ctx.shadowBlur = 32; ctx.shadowOffsetY = 12;
+              roundRectPath(ctx, mx, my, mw, mh, 18);
+              ctx.fillStyle = 'rgba(226, 232, 240, 0.90)'; ctx.fill();
+              ctx.shadowColor = 'transparent'; ctx.strokeStyle = 'rgba(255,255,255,0.92)'; ctx.lineWidth = 2; ctx.stroke();
+              roundRectPath(ctx, mx + 28, my + 28, 198, 24, 6);
+              ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.fill();
+              ctx.fillStyle = '#1b2a4a'; ctx.font = '800 11px -apple-system, system-ui, sans-serif';
+              ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+              ctx.fillText('ΖΩΝΤΑΝΟ ΦΥΛΛΟ ΕΡΓΑΣΙΑΣ', mx + 127, my + 40);
+              ctx.textAlign = 'left'; ctx.fillStyle = '#1b2a4a'; ctx.font = '800 21px -apple-system, system-ui, sans-serif';
+              ctx.fillText('Φύλλο Εργασίας - Νόμος του Hooke', mx + 28, my + 78);
+              ctx.fillStyle = '#475569'; ctx.font = '500 14px -apple-system, system-ui, sans-serif';
+              ctx.fillText('Επίλεξε πώς θέλεις να συνεχίσεις:', mx + 28, my + 106);
+
+              roundRectPath(ctx, mx + 28, my + 136, mw - 56, 82, 14);
+              ctx.fillStyle = u >= 0.18 ? '#1e3a6d' : '#264575'; ctx.fill();
+              roundRectPath(ctx, mx + 46, my + 157, 40, 40, 10);
+              ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fill();
+              ctx.fillStyle = '#ffffff'; ctx.font = '20px system-ui'; ctx.textAlign = 'center';
+              ctx.fillText('🎓', mx + 66, my + 178);
+              ctx.textAlign = 'left'; ctx.fillStyle = '#ffffff'; ctx.font = '800 16.5px -apple-system, system-ui, sans-serif';
+              ctx.fillText('Είμαι Μαθητής', mx + 102, my + 168);
+              ctx.fillStyle = '#cbd5e1'; ctx.font = '500 13px -apple-system, system-ui, sans-serif';
+              ctx.fillText('Αποθήκευση απαντήσεων στον καθηγητή μου', mx + 102, my + 190);
+              ctx.fillStyle = '#ffffff'; ctx.font = '700 18px system-ui'; ctx.textAlign = 'right';
+              ctx.fillText('→', mx + mw - 48, my + 178);
+
+              ctx.textAlign = 'left';
+              roundRectPath(ctx, mx + 28, my + 232, mw - 56, 82, 14);
+              ctx.fillStyle = '#f5f0e4'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.4; ctx.stroke();
+              roundRectPath(ctx, mx + 46, my + 253, 40, 40, 10);
+              ctx.fillStyle = '#ffffff'; ctx.fill();
+              ctx.fillStyle = '#1b2a4a'; ctx.font = '19px system-ui'; ctx.textAlign = 'center';
+              ctx.fillText('👁', mx + 66, my + 274);
+              ctx.textAlign = 'left'; ctx.fillStyle = '#0f172a'; ctx.font = '800 16.5px -apple-system, system-ui, sans-serif';
+              ctx.fillText('Συνέχεια ως Επισκέπτης', mx + 102, my + 264);
+              ctx.fillStyle = '#475569'; ctx.font = '500 13px -apple-system, system-ui, sans-serif';
+              ctx.fillText('Άμεση δοκιμή χωρίς αποθήκευση δεδομένων', mx + 102, my + 286);
+              ctx.fillStyle = '#475569'; ctx.font = '700 18px system-ui'; ctx.textAlign = 'right';
+              ctx.fillText('→', mx + mw - 48, my + 274);
+              ctx.textAlign = 'left';
+
+              const cx = lerp(mx + 390, mx + 220, easeOutCubic(u / 0.20));
+              const cy = lerp(my + 310, my + 178, easeOutCubic(u / 0.20));
+              if (u >= 0.22) drawClickRipple(mx + 220, my + 178, (u - 0.22) / 0.08, '#60a5fa');
+              drawCursor(cx, cy, 1);
+            } else {
+              const mw = 540, mh = 446, mx = (W - mw) / 2, my = 196;
+              ctx.shadowColor = 'rgba(15, 23, 42, 0.24)'; ctx.shadowBlur = 32; ctx.shadowOffsetY = 12;
+              roundRectPath(ctx, mx, my, mw, mh, 18);
+              ctx.fillStyle = 'rgba(226, 232, 240, 0.92)'; ctx.fill();
+              ctx.shadowColor = 'transparent'; ctx.strokeStyle = 'rgba(255,255,255,0.92)'; ctx.lineWidth = 2; ctx.stroke();
+              roundRectPath(ctx, mx + 28, my + 28, 198, 24, 6);
+              ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.fill();
+              ctx.fillStyle = '#1b2a4a'; ctx.font = '800 11px -apple-system, system-ui, sans-serif';
+              ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+              ctx.fillText('ΖΩΝΤΑΝΟ ΦΥΛΛΟ ΕΡΓΑΣΙΑΣ', mx + 127, my + 40);
+              ctx.textAlign = 'left'; ctx.fillStyle = '#1b2a4a'; ctx.font = '800 21px -apple-system, system-ui, sans-serif';
+              ctx.fillText('Φύλλο Εργασίας - Νόμος του Hooke', mx + 28, my + 78);
+              ctx.fillStyle = '#475569'; ctx.font = '500 13.5px -apple-system, system-ui, sans-serif';
+              ctx.fillText('Συμπλήρωσε τον κωδικό του καθηγητή σου και το δικό σου nickname', mx + 28, my + 104);
+              ctx.fillText('(το τμήμα είναι προαιρετικό).', mx + 28, my + 122);
+
+              const tShown = 'freiderikosK'.slice(0, Math.floor(clamp01((u - 0.34) / 0.14) * 12));
+              ctx.fillStyle = '#1e293b'; ctx.font = '700 13px -apple-system, system-ui, sans-serif';
+              ctx.fillText('Nickname Καθηγητή *', mx + 28, my + 154);
+              roundRectPath(ctx, mx + 28, my + 168, mw - 56, 42, 10);
+              ctx.fillStyle = '#ffffff'; ctx.fill();
+              ctx.strokeStyle = (u >= 0.32 && u < 0.50) ? '#2563eb' : 'rgba(203,213,225,0.9)'; ctx.lineWidth = 1.8; ctx.stroke();
+              ctx.fillStyle = tShown ? '#0f172a' : '#94a3b8'; ctx.font = '600 15px -apple-system, system-ui, sans-serif';
+              ctx.fillText(tShown || 'π.χ. freiderikosK', mx + 42, my + 189);
+
+              const cShown = 'Β1'.slice(0, Math.floor(clamp01((u - 0.50) / 0.05) * 2));
+              ctx.fillStyle = '#1e293b'; ctx.font = '700 13px -apple-system, system-ui, sans-serif';
+              ctx.fillText('Τμήμα (προαιρετικό — π.χ. Α1, Β2, Γ1)', mx + 28, my + 232);
+              roundRectPath(ctx, mx + 28, my + 246, mw - 56, 42, 10);
+              ctx.fillStyle = '#ffffff'; ctx.fill();
+              ctx.strokeStyle = (u >= 0.50 && u < 0.56) ? '#2563eb' : 'rgba(203,213,225,0.9)'; ctx.lineWidth = 1.8; ctx.stroke();
+              ctx.fillStyle = cShown ? '#0f172a' : '#94a3b8'; ctx.font = '600 15px -apple-system, system-ui, sans-serif';
+              ctx.fillText(cShown || 'π.χ. Α1 (προαιρετικό)', mx + 42, my + 267);
+
+              const sShown = 'nikos14'.slice(0, Math.floor(clamp01((u - 0.56) / 0.12) * 7));
+              ctx.fillStyle = '#1e293b'; ctx.font = '700 13px -apple-system, system-ui, sans-serif';
+              ctx.fillText('Δικό σου Nickname / Κωδικός Μαθητή *', mx + 28, my + 310);
+              roundRectPath(ctx, mx + 28, my + 324, mw - 56, 42, 10);
+              ctx.fillStyle = '#ffffff'; ctx.fill();
+              ctx.strokeStyle = (u >= 0.56 && u < 0.70) ? '#2563eb' : 'rgba(203,213,225,0.9)'; ctx.lineWidth = 1.8; ctx.stroke();
+              ctx.fillStyle = sShown ? '#0f172a' : '#94a3b8'; ctx.font = '600 15px -apple-system, system-ui, sans-serif';
+              ctx.fillText(sShown ? '👤  ' + sShown : '👤  π.χ. nikos14 ή Μαρία Κ.', mx + 42, my + 345);
+
+              roundRectPath(ctx, mx + 28, my + 384, 82, 40, 10);
+              ctx.fillStyle = '#f5f0e4'; ctx.fill();
+              ctx.fillStyle = '#1b2a4a'; ctx.font = '700 14px -apple-system, system-ui, sans-serif';
+              ctx.textAlign = 'center'; ctx.fillText('Πίσω', mx + 69, my + 404);
+              roundRectPath(ctx, mx + mw - 226, my + 384, 198, 40, 10);
+              ctx.fillStyle = u >= 0.70 ? '#2563eb' : '#1b2a4a'; ctx.fill();
+              ctx.fillStyle = '#ffffff'; ctx.font = '700 14px -apple-system, system-ui, sans-serif';
+              ctx.fillText('Είσοδος στο Φύλλο →', mx + mw - 127, my + 404);
+              ctx.textAlign = 'left';
+
+              if (u >= 0.66) {
+                const cx = lerp(mx + 220, mx + mw - 127, easeOutCubic((u - 0.66) / 0.07));
+                const cy = lerp(my + 350, my + 404, easeOutCubic((u - 0.66) / 0.07));
+                if (u >= 0.73) drawClickRipple(mx + mw - 127, my + 404, (u - 0.73) / 0.07, '#2563eb');
+                drawCursor(cx, cy, modalFade);
+              }
+            }
+            ctx.restore();
+          }
+        } else if (sIdx === 4) {
+          // Cursor interacting with Q1 & Q2 Check buttons
+          let cx = 780, cy = 1621 - scrollY;
+          if (u < 0.28) { cx = lerp(540, 780, easeOutCubic(u / 0.24)); cy = lerp(240, 1621 - scrollY, easeOutCubic(u / 0.24)); }
+          else if (u < 0.48) { cx = lerp(780, 1044, easeOutCubic((u - 0.28) / 0.10)); cy = lerp(1621 - scrollY, 1725 - scrollY, easeOutCubic((u - 0.28) / 0.10)); }
+          else if (u < 0.60) { cx = lerp(1044, 340, easeOutCubic((u - 0.48) / 0.10)); cy = lerp(1725 - scrollY, 1909 - scrollY, easeOutCubic((u - 0.48) / 0.10)); }
+          else if (u < 0.72) { cx = lerp(340, 1044, easeOutCubic((u - 0.60) / 0.06)); cy = lerp(1909 - scrollY, 2019 - scrollY, easeOutCubic((u - 0.60) / 0.06)); }
+          else { cx = lerp(1044, 780, easeOutCubic((u - 0.72) / 0.08)); cy = lerp(2019 - scrollY, 1909 - scrollY, easeOutCubic((u - 0.72) / 0.08)); }
+          if (Math.abs(u - 0.38) < 0.08) drawClickRipple(1044, 1725 - scrollY, (u - 0.38) / 0.08, '#059669');
+          if (Math.abs(u - 0.64) < 0.08) drawClickRipple(1044, 2019 - scrollY, (u - 0.64) / 0.08, '#f59e0b');
+          drawCursor(cx, cy, 1);
+        } else if (sIdx === 5) {
+          // SCENE 6: Click REAL "[avatar] Ρώτα τον Αλβέρτο AI" -> REAL Warm Liquid Glass Albert Modal!
+          const btnScreenX = 866, btnScreenY = 2019 - scrollY;
+          if (u < 0.16) {
+            const cx = lerp(740, btnScreenX, easeOutCubic(u / 0.12));
+            const cy = lerp(btnScreenY - 70, btnScreenY, easeOutCubic(u / 0.12));
+            if (u >= 0.11) drawClickRipple(btnScreenX, btnScreenY, (u - 0.11) / 0.06, '#234978');
+            drawCursor(cx, cy, 1);
+          } else {
+            const openA = u < 0.88 ? easeOutCubic((u - 0.16) / 0.08) : 1 - easeInOutCubic((u - 0.88) / 0.10);
+            if (openA > 0.01) {
+              ctx.save();
+              ctx.globalAlpha = openA;
+              ctx.fillStyle = 'rgba(27, 42, 74, 0.36)';
+              ctx.fillRect(0, 46, W, STAGE_H - 46);
+
+              // Exact centered Warm Liquid Glass AlbertStudentAssistant modal (max-w-md = 468px)
+              const mw = 486, mh = 598, mx = (W - mw) / 2, my = 122;
+              ctx.shadowColor = 'rgba(27, 42, 74, 0.32)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 14;
+              roundRectPath(ctx, mx, my, mw, mh, 18);
+              ctx.fillStyle = 'rgba(253, 251, 247, 0.96)'; ctx.fill();
+              ctx.shadowColor = 'transparent';
+              ctx.strokeStyle = '#cfc8ba'; ctx.lineWidth = 1.6; ctx.stroke();
+
+              // Authentic warm header (bg-[#f7f5f0] border-b border-[#dfd8cb])
+              ctx.save();
+              roundRectPath(ctx, mx, my, mw, mh, 18); ctx.clip();
+              ctx.fillStyle = '#f7f5f0';
+              ctx.fillRect(mx, my, mw, 64);
+              ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1.2;
+              ctx.beginPath(); ctx.moveTo(mx, my + 64); ctx.lineTo(mx + mw, my + 64); ctx.stroke();
+
+              drawCircleImg(ALBERT_IMG, mx + 36, my + 32, 19, 'rgba(35,73,120,0.35)', 'A');
+              ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+              ctx.fillStyle = '#1b2a4a'; ctx.font = '800 14.5px -apple-system, system-ui, sans-serif';
+              ctx.fillText('Αλβέρτος · Επιστημονικός Βοηθός', mx + 66, my + 22);
+              ctx.fillStyle = '#5c768d'; ctx.font = '600 11.5px -apple-system, system-ui, sans-serif';
+              ctx.fillText('Καθοδήγηση • Επίπεδο 2/3', mx + 66, my + 43);
+              // Green NO SPOILERS badge ("ΔΕΝ ΔΙΝΕΙ ΛΥΣΗ")
+              roundRectPath(ctx, mx + 224, my + 34, 96, 18, 5);
+              ctx.fillStyle = '#e8f5ee'; ctx.fill();
+              ctx.strokeStyle = '#9bcbb1'; ctx.lineWidth = 1; ctx.stroke();
+              ctx.fillStyle = '#236b47'; ctx.font = '800 9.5px -apple-system, system-ui, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText('ΔΕΝ ΔΙΝΕΙ ΛΥΣΗ', mx + 272, my + 43.5);
+              ctx.fillStyle = '#5c768d'; ctx.font = '700 16px system-ui';
+              ctx.fillText('✕', mx + mw - 24, my + 32);
+              ctx.textAlign = 'left';
+
+              // Authentic Socratic chat bubbles with Albert's real circular avatar
+              const msgs = [
+                { at: 0.18, who: 'albert',  text: 'Γεια σου! Δεν θα σου πω έτοιμη την απάντηση, αλλά θα τη βρούμε μαζί. Τι παρατήρησες στον λόγο F / x στον πίνακά σου;' },
+                { at: 0.36, who: 'student', text: 'Σε όλες τις μετρήσεις έβγαινε πάντα 0,5 N/cm!' },
+                { at: 0.52, who: 'albert',  text: 'Πολύ σωστά! Και στον Νόμο του Hooke F = k · x, πώς ονομάζουμε αυτόν τον σταθερό αριθμό k;' },
+                { at: 0.68, who: 'student', text: 'Τη σταθερά k του ελατηρίου!' },
+                { at: 0.78, who: 'albert',  text: 'Ακριβώς! Άρα η κλίση της ευθείας F–x εκφράζει τη σταθερά k. Επίλεξε τη σωστή απάντηση!' },
+              ];
+              let cyCur = my + 80;
+              for (const m of msgs) {
+                if (u < m.at) break;
+                const ma = easeOutCubic((u - m.at) / 0.06);
+                const isSt = m.who === 'student';
+                const font = '600 13px -apple-system, system-ui, sans-serif';
+                const lines = wrapLines(m.text, mw - 122, font);
+                const bh = lines.length * 18 + 20;
+                const bw = mw - 92;
+                const bx = isSt ? mx + mw - bw - 18 : mx + 52;
+                ctx.save(); ctx.globalAlpha = openA * ma;
+                if (!isSt) drawCircleImg(ALBERT_IMG, mx + 28, cyCur + 16, 13, 'rgba(35,73,120,0.3)', 'A');
+                roundRectPath(ctx, bx, cyCur, bw, bh, 12);
+                ctx.fillStyle = isSt ? '#1b2a4a' : '#ffffff'; ctx.fill();
+                if (!isSt) { ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1.2; ctx.stroke(); }
+                ctx.fillStyle = isSt ? '#ffffff' : '#1b2a4a';
+                ctx.font = font; ctx.textBaseline = 'top';
+                lines.forEach((ln, li) => ctx.fillText(ln, bx + 13, cyCur + 10 + li * 18));
+                ctx.restore();
+                cyCur += bh + 11;
+              }
+
+              // Bottom chat input bar (real AlbertStudentAssistant footer)
+              ctx.fillStyle = '#f7f5f0';
+              ctx.fillRect(mx, my + mh - 56, mw, 56);
+              ctx.strokeStyle = '#dfd8cb'; ctx.lineWidth = 1;
+              ctx.beginPath(); ctx.moveTo(mx, my + mh - 56); ctx.lineTo(mx + mw, my + mh - 56); ctx.stroke();
+              roundRectPath(ctx, mx + 14, my + mh - 46, mw - 72, 36, 10);
+              ctx.fillStyle = '#ffffff'; ctx.fill();
+              ctx.strokeStyle = '#cbd5e1'; ctx.stroke();
+              ctx.fillStyle = '#94a3b8'; ctx.font = '500 12.5px -apple-system, system-ui, sans-serif';
+              ctx.textBaseline = 'middle';
+              ctx.fillText('Γράψε την ερώτησή σου στον Αλβέρτο…', mx + 26, my + mh - 28);
+              roundRectPath(ctx, mx + mw - 48, my + mh - 46, 36, 36, 10);
+              ctx.fillStyle = '#1b2a4a'; ctx.fill();
+              ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.font = '700 14px system-ui';
+              ctx.fillText('➤', mx + mw - 30, my + mh - 28);
+              ctx.textAlign = 'left';
+
+              ctx.restore();
+              ctx.restore();
+            }
+          }
+        } else if (sIdx === 6) {
+          // SCENE 7: Cursor clicks REAL "➤ Υποβολή" in StudentLivePdfHeader -> REAL dark-navy submitBanner!
+          if (!isSubmitted) {
+            const cx = lerp(780, hdrPos.submitCenterX, easeOutCubic(u / 0.24));
+            const cy = lerp(280, hdrPos.submitCenterY, easeOutCubic(u / 0.24));
+            if (u >= 0.24) drawClickRipple(hdrPos.submitCenterX, hdrPos.submitCenterY, (u - 0.24) / 0.10, '#10b981');
+            drawCursor(cx, cy, 1);
+          } else {
+            const a = easeOutCubic((u - 0.30) / 0.10);
+            ctx.save(); ctx.globalAlpha = a;
+            // Exact real submitBanner from StudentLivePdfHeader.tsx: fixed top-14 left-1/2 -translate-x-1/2 bg-[#1b2a4a]
+            const bw = 540, bh = 44, bx = (W - bw) / 2, by = 60;
+            ctx.shadowColor = 'rgba(15, 23, 42, 0.28)'; ctx.shadowBlur = 22; ctx.shadowOffsetY = 8;
+            roundRectPath(ctx, bx, by, bw, bh, 12);
+            ctx.fillStyle = '#1b2a4a'; ctx.fill();
+            ctx.shadowColor = 'transparent';
+            ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1.4; ctx.stroke();
+            ctx.fillStyle = '#ffffff'; ctx.font = '700 14px -apple-system, system-ui, sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('✓ Υποβλήθηκε στον καθηγητή @freiderikosK (5 απαντήσεις)', W / 2, by + bh / 2 + 0.5);
+            ctx.textAlign = 'left';
+            ctx.restore();
+          }
+        }
+
+        drawKaraokeSubtitles(t);
+      }
+
+      function getSceneIndexAt(t) {
+        for (let i = VO_CLIPS.length - 1; i >= 0; i--) {
+          if (t >= VO_CLIPS[i].sceneStart) return i;
+        }
+        return 0;
+      }
+
+      let audioCtx = null;
+      let mediaStreamDest = null;
+      let voiceMasterBuffer = null;
+      let musicMasterBuffer = null;
+      let voiceGainNode = null;
+      let musicGainNode = null;
+      let activeVoiceSrc = null;
+      let activeMusicSrc = null;
+      let audioReady = false;
+      let audioPlaying = false;
+      let audioAnchorT = 0;
+      let audioAnchorCtxTime = 0;
+      let voiceEnabled = true;
+      let musicEnabled = true;
+      let subsEnabled = true;
+      let wordHlEnabled = true;
+      const RMS_FPS = 60;
+      const voiceRmsEnvelope = new Float32Array(Math.ceil(TOTAL_DUR * RMS_FPS) + 10);
+
+      function synthesizeNeutralMusicAndSfx(sampleRate) {
+        const totalSamples = Math.ceil(TOTAL_DUR * sampleRate);
+        const buf = audioCtx.createBuffer(2, totalSamples, sampleRate);
+        const L = buf.getChannelData(0);
+        const R = buf.getChannelData(1);
+
+        const chords = [
+          [130.81, 196.00, 246.94, 293.66, 329.63],
+          [110.00, 164.81, 220.00, 246.94, 261.63],
+          [87.31,  174.61, 220.00, 261.63, 329.63],
+          [98.00,  196.00, 246.94, 293.66, 329.63],
+          [130.81, 196.00, 246.94, 293.66, 329.63],
+          [110.00, 164.81, 220.00, 246.94, 261.63],
+          [87.31,  174.61, 220.00, 261.63, 329.63],
+          [130.81, 196.00, 261.63, 293.66, 329.63],
+        ];
+        const chordSpan = TOTAL_DUR / chords.length;
+        const overlap = 2.0;
+
+        chords.forEach((freqs, ci) => {
+          const tStart = Math.max(0, ci * chordSpan - (ci > 0 ? overlap * 0.5 : 0));
+          const tEnd = Math.min(TOTAL_DUR, (ci + 1) * chordSpan + (ci < chords.length - 1 ? overlap * 0.5 : 0));
+          const s0 = Math.floor(tStart * sampleRate);
+          const s1 = Math.min(totalSamples, Math.ceil(tEnd * sampleRate));
+          const dur = (s1 - s0) / sampleRate;
+
+          for (let fi = 0; fi < freqs.length; fi++) {
+            const fBase = freqs[fi];
+            const fL = fBase * (1 - 0.0009 * (fi % 2 === 0 ? 1 : -1));
+            const fR = fBase * (1 + 0.0009 * (fi % 2 === 0 ? 1 : -1));
+            const noteAmp = fi === 0 ? 0.046 : 0.025 / Math.sqrt(fi);
+            let phL = fi * 1.1;
+            let phR = fi * 1.1 + 0.45;
+            const dPhL = (2 * Math.PI * fL) / sampleRate;
+            const dPhR = (2 * Math.PI * fR) / sampleRate;
+
+            for (let s = s0; s < s1; s++) {
+              const localT = (s - s0) / sampleRate;
+              let env = 1.0;
+              const fadeIn = ci === 0 ? 0.85 : overlap;
+              const fadeOut = ci === chords.length - 1 ? 2.0 : overlap;
+              if (localT < fadeIn) env *= 0.5 - 0.5 * Math.cos((Math.PI * localT) / fadeIn);
+              if (dur - localT < fadeOut) env *= 0.5 - 0.5 * Math.cos((Math.PI * Math.max(0, dur - localT)) / fadeOut);
+
+              const feltHarm = 0.11 * Math.exp(-localT * 0.85);
+              L[s] += (Math.sin(phL) + feltHarm * Math.sin(phL * 2)) * noteAmp * env;
+              R[s] += (Math.sin(phR) + feltHarm * Math.sin(phR * 2)) * noteAmp * env;
+              phL += dPhL;
+              phR += dPhR;
+            }
+          }
+        });
+
+        const dropletScale = [523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 392.00];
+        let dropIdx = 0;
+        for (let tDrop = 1.0; tDrop < TOTAL_DUR - 1.8; tDrop += 2.7) {
+          const freq = dropletScale[dropIdx % dropletScale.length];
+          const panL = dropIdx % 2 === 0 ? 0.70 : 0.40;
+          const panR = dropIdx % 2 === 0 ? 0.40 : 0.70;
+          dropIdx++;
+          const s0 = Math.floor(tDrop * sampleRate);
+          const sLen = Math.min(totalSamples - s0, Math.floor(2.1 * sampleRate));
+          const dPh = (2 * Math.PI * freq) / sampleRate;
+          let ph = 0;
+          for (let i = 0; i < sLen; i++) {
+            const lt = i / sampleRate;
+            const atk = lt < 0.035 ? lt / 0.035 : 1.0;
+            const dec = Math.exp(-lt * 2.4);
+            const sample = (Math.sin(ph) + 0.07 * Math.sin(ph * 2) * Math.exp(-lt * 6)) * 0.019 * atk * dec;
+            L[s0 + i] += sample * panL;
+            R[s0 + i] += sample * panR;
+            ph += dPh;
+          }
+        }
+
+        for (let s = 0; s < totalSamples; s++) {
+          const t = s / sampleRate;
+          let duck = 0.70;
+          for (let k = 0; k < VO_CLIPS.length; k++) {
+            const vs = VO_CLIPS[k].voStart;
+            const ve = VO_CLIPS[k].voEnd;
+            if (t >= vs - 0.35 && t <= ve + 0.35) {
+              let w = 1.0;
+              if (t < vs) w = clamp01((t - (vs - 0.35)) / 0.35);
+              else if (t > ve) w = clamp01(((ve + 0.35) - t) / 0.35);
+              const smoothW = 0.5 - 0.5 * Math.cos(Math.PI * w);
+              duck = Math.min(duck, lerp(0.70, 0.31, smoothW));
+            }
+          }
+          if (t < 0.5) duck *= t / 0.5;
+          if (t > TOTAL_DUR - 1.8) {
+            const rem = clamp01((TOTAL_DUR - t) / 1.8);
+            duck *= 0.5 - 0.5 * Math.cos(Math.PI * rem);
+          }
+          L[s] *= duck;
+          R[s] *= duck;
+        }
+
+        const rc = 1 / (2 * Math.PI * 920);
+        const dt = 1 / sampleRate;
+        const alpha = dt / (rc + dt);
+        let prevL = 0;
+        let prevR = 0;
+        for (let s = 0; s < totalSamples; s++) {
+          prevL = prevL + alpha * (L[s] - prevL);
+          prevR = prevR + alpha * (R[s] - prevR);
+          L[s] = prevL;
+          R[s] = prevR;
+        }
+
+        const randNoise = (i) => Math.sin(i * 12.9898 + 78.233) * 43758.5453 % 1;
+        for (const ev of INTERACTION_EVENTS) {
+          if (ev.kind === 'click') {
+            const subClicks = [
+              { offset: 0.000, amp: 0.23, f1: 1950, f2: 820, dur: 0.022 },
+              { offset: 0.046, amp: 0.10, f1: 2450, f2: 1180, dur: 0.015 },
+            ];
+            for (const sc of subClicks) {
+              const s0 = Math.floor((ev.t + sc.offset) * sampleRate);
+              const sLen = Math.min(totalSamples - s0, Math.floor(sc.dur * sampleRate));
+              for (let i = 0; i < sLen; i++) {
+                if (s0 + i < 0) continue;
+                const lt = i / sampleRate;
+                const env = Math.exp(-lt * 210);
+                const crisp = (
+                  0.58 * Math.sin(2 * Math.PI * sc.f1 * lt) +
+                  0.32 * Math.sin(2 * Math.PI * sc.f2 * lt) +
+                  0.22 * (randNoise(i) - 0.5) * Math.exp(-lt * 450)
+                ) * sc.amp * env;
+                L[s0 + i] += crisp;
+                R[s0 + i] += crisp;
+              }
+            }
+          } else if (ev.kind === 'ocr') {
+            const sClick = Math.floor(ev.t * sampleRate);
+            const cLen = Math.min(totalSamples - sClick, Math.floor(0.018 * sampleRate));
+            for (let i = 0; i < cLen; i++) {
+              if (sClick + i < 0) continue;
+              const lt = i / sampleRate;
+              const v = Math.sin(2 * Math.PI * 1800 * lt) * 0.18 * Math.exp(-lt * 220);
+              L[sClick + i] += v;
+              R[sClick + i] += v;
+            }
+            const magicNotes = [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98, 1975.53];
+            magicNotes.forEach((nf, ni) => {
+              const noteStart = ev.t + 0.04 + ni * 0.046;
+              const s0 = Math.floor(noteStart * sampleRate);
+              const sLen = Math.min(totalSamples - s0, Math.floor(0.72 * sampleRate));
+              const panL = 0.5 + 0.32 * Math.sin(ni * 1.3);
+              const panR = 1.0 - panL * 0.45;
+              let phL = 0;
+              let phR = 0.3;
+              const dPhL = (2 * Math.PI * nf) / sampleRate;
+              const dPhR = (2 * Math.PI * (nf * 1.0025)) / sampleRate;
+              for (let i = 0; i < sLen; i++) {
+                if (s0 + i < 0) continue;
+                const lt = i / sampleRate;
+                const atk = lt < 0.008 ? lt / 0.008 : 1.0;
+                const dec = Math.exp(-lt * (5.2 + ni * 0.35));
+                const bellL = Math.sin(phL) + 0.28 * Math.sin(phL * 2) * Math.exp(-lt * 11) + 0.12 * Math.sin(phL * 3) * Math.exp(-lt * 18);
+                const bellR = Math.sin(phR) + 0.28 * Math.sin(phR * 2) * Math.exp(-lt * 11) + 0.12 * Math.sin(phR * 3) * Math.exp(-lt * 18);
+                const gain = 0.070 * atk * dec;
+                L[s0 + i] += bellL * gain * panL;
+                R[s0 + i] += bellR * gain * panR;
+                phL += dPhL;
+                phR += dPhR;
+              }
+            });
+          } else if (ev.kind === 'snap') {
+            const s0 = Math.floor(ev.t * sampleRate);
+            const sLen = Math.min(totalSamples - s0, Math.floor(0.085 * sampleRate));
+            let ph = 0;
+            for (let i = 0; i < sLen; i++) {
+              if (s0 + i < 0) continue;
+              const lt = i / sampleRate;
+              const freq = lerp(280, 660, Math.min(1, lt / 0.055));
+              ph += (2 * Math.PI * freq) / sampleRate;
+              const env = Math.sin((Math.PI * Math.min(i, sLen - 1)) / sLen) * Math.exp(-lt * 26);
+              const lockTick = Math.sin(2 * Math.PI * 1520 * lt) * Math.exp(-lt * 140) * 0.35;
+              const v = (Math.sin(ph) + lockTick) * 0.14 * env;
+              L[s0 + i] += v;
+              R[s0 + i] += v;
+            }
+          }
+        }
+
+        return buf;
+      }
+
+      // =========================================================================
+      // PROGRESSIVE PER-SCENE AAC (.M4A) STREAMING ENGINE (0 KB IDLE, <80ms START)
+      // =========================================================================
+      const clipBuffers = new Array(VO_CLIPS.length).fill(null);
+      const clipLoadingPromises = new Array(VO_CLIPS.length).fill(null);
+      let activeVoiceSrcs = [];
+      let loadedClipsCount = 0;
+      let bgPreloadStarted = false;
+      const streamBadgeEl = document.getElementById('streamBadge');
+
+      function updateStreamBadge() {
+        if (!streamBadgeEl) return;
+        if (loadedClipsCount >= VO_CLIPS.length) {
+          streamBadgeEl.textContent = '✓ HD Ήχος';
+          streamBadgeEl.style.color = '#059669';
+          streamBadgeEl.style.background = 'rgba(16,185,129,0.10)';
+          streamBadgeEl.style.borderColor = 'rgba(16,185,129,0.28)';
+        } else {
+          streamBadgeEl.textContent = '⚡ Φόρτωση ' + loadedClipsCount + '/' + VO_CLIPS.length;
+          streamBadgeEl.style.color = '#234978';
+          streamBadgeEl.style.background = 'rgba(35,73,120,0.08)';
+          streamBadgeEl.style.borderColor = 'rgba(35,73,120,0.22)';
+        }
+      }
+
+      function scheduleSingleVoiceClip(idx, anchorT, anchorCtxTime) {
+        const buf = clipBuffers[idx];
+        if (!buf || !audioCtx || !voiceGainNode) return;
+        // Avoid duplicate scheduling for the same scene index
+        for (let k = 0; k < activeVoiceSrcs.length; k++) {
+          if (activeVoiceSrcs[k].idx === idx) return;
+        }
+        const clip = VO_CLIPS[idx];
+        const clipDur = buf.duration;
+        const clipStartT = clip.voStart;
+        const clipEndT = clipStartT + clipDur;
+        const nowCtx = audioCtx.currentTime;
+        const curPlayT = anchorT + Math.max(0, nowCtx - anchorCtxTime) * speed;
+        if (clipEndT <= curPlayT + 0.015) return;
+
+        const vSrc = audioCtx.createBufferSource();
+        vSrc.buffer = buf;
+        vSrc.playbackRate.value = speed;
+        vSrc.connect(voiceGainNode);
+
+        if (clipStartT >= curPlayT) {
+          const whenCtx = anchorCtxTime + (clipStartT - anchorT) / speed;
+          vSrc.start(Math.max(nowCtx + 0.005, whenCtx), 0);
+        } else {
+          const offsetInClip = Math.max(0, curPlayT - clipStartT);
+          if (offsetInClip < clipDur - 0.015) {
+            vSrc.start(nowCtx + 0.005, offsetInClip);
+          } else {
+            return;
+          }
+        }
+        activeVoiceSrcs.push({ idx, node: vSrc });
+      }
+
+      async function loadSingleClipBuffer(idx) {
+        if (idx < 0 || idx >= VO_CLIPS.length) return null;
+        if (clipBuffers[idx]) return clipBuffers[idx];
+        if (clipLoadingPromises[idx]) return clipLoadingPromises[idx];
+        clipLoadingPromises[idx] = (async () => {
+          try {
+            const res = await fetch(VO_CLIPS[idx].audioUrl);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const arr = await res.arrayBuffer();
+            const decoded = await audioCtx.decodeAudioData(arr);
+            const ch = decoded.getChannelData(0);
+            const fadeSamples = Math.min(360, Math.floor(ch.length * 0.05));
+            for (let i = 0; i < ch.length; i++) {
+              let gain = 0.96;
+              if (i < fadeSamples) gain *= i / fadeSamples;
+              else if (ch.length - i < fadeSamples) gain *= (ch.length - i) / fadeSamples;
+              ch[i] *= gain;
+            }
+            clipBuffers[idx] = decoded;
+            loadedClipsCount++;
+
+            // Populate RMS envelope slice for this scene
+            const sr = decoded.sampleRate;
+            const win = Math.max(1, Math.floor(sr / RMS_FPS));
+            const fStart = Math.max(0, Math.floor(VO_CLIPS[idx].voStart * RMS_FPS));
+            const clipFrames = Math.ceil((ch.length / sr) * RMS_FPS);
+            for (let lf = 0; lf < clipFrames; lf++) {
+              const f = fStart + lf;
+              if (f >= voiceRmsEnvelope.length) break;
+              const s0 = lf * win;
+              if (s0 >= ch.length) break;
+              const s1 = Math.min(ch.length, s0 + win);
+              let sumSq = 0;
+              for (let s = s0; s < s1; s++) sumSq += ch[s] * ch[s];
+              voiceRmsEnvelope[f] = Math.min(1, Math.sqrt(sumSq / Math.max(1, s1 - s0)) * 4.6);
+            }
+
+            updateStreamBadge();
+            if (audioPlaying && audioCtx && audioCtx.state === 'running') {
+              scheduleSingleVoiceClip(idx, audioAnchorT, audioAnchorCtxTime);
+            }
+            return decoded;
+          } catch (err) {
+            clipLoadingPromises[idx] = null;
+            return null;
+          }
+        })();
+        return clipLoadingPromises[idx];
+      }
+
+      async function preloadRemainingClips() {
+        if (bgPreloadStarted) return;
+        bgPreloadStarted = true;
+        for (let k = 1; k < VO_CLIPS.length; k++) {
+          await loadSingleClipBuffer(k);
+        }
+      }
+
+      // iOS / iPadOS Safari & Chrome (WebKit) synchronous audio-session + AudioContext unlocker.
+      // Must be invoked synchronously inside a user-gesture stack (BEFORE any `await`),
+      // and plays a 1-sample silent <audio playsinline> WAV + sets navigator.audioSession='playback'
+      // so audio plays audibly even when the iPhone/iPad Silent/Ringer switch is ON.
+      let iosSessionAudioEl = null;
+      let iosSessionUnlocked = false;
+      function unlockIosAudioSessionSync() {
+        try {
+          if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+            navigator.audioSession.type = 'playback';
+          }
+        } catch (_) {}
+        if (iosSessionUnlocked) return;
+        try {
+          if (!iosSessionAudioEl) {
+            iosSessionAudioEl = document.createElement('audio');
+            iosSessionAudioEl.setAttribute('playsinline', '');
+            iosSessionAudioEl.setAttribute('webkit-playsinline', '');
+            iosSessionAudioEl.preload = 'auto';
+            iosSessionAudioEl.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+          }
+          const p = iosSessionAudioEl.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => { iosSessionUnlocked = true; }).catch(() => {});
+          } else {
+            iosSessionUnlocked = true;
+          }
+        } catch (_) {}
+      }
+
+      function ensureAudioContextSync() {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        if (!audioCtx) {
+          audioCtx = new AC();
+          try {
+            if (typeof audioCtx.createMediaStreamDestination === 'function') {
+              mediaStreamDest = audioCtx.createMediaStreamDestination();
+            }
+          } catch (_) {
+            mediaStreamDest = null;
+          }
+
+          voiceGainNode = audioCtx.createGain();
+          musicGainNode = audioCtx.createGain();
+          voiceGainNode.gain.value = voiceEnabled ? 1.0 : 0.0;
+          musicGainNode.gain.value = musicEnabled ? 1.0 : 0.0;
+
+          voiceGainNode.connect(audioCtx.destination);
+          musicGainNode.connect(audioCtx.destination);
+          if (mediaStreamDest) {
+            try { voiceGainNode.connect(mediaStreamDest); } catch (_) {}
+            try { musicGainNode.connect(mediaStreamDest); } catch (_) {}
+          }
+
+          musicMasterBuffer = synthesizeNeutralMusicAndSfx(audioCtx.sampleRate);
+        }
+        return audioCtx;
+      }
+
+      function unlockAudioSync() {
+        unlockIosAudioSessionSync();
+        const ctx = ensureAudioContextSync();
+        if (!ctx) return null;
+        if (ctx.state !== 'running') {
+          try {
+            const p = ctx.resume();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          } catch (_) {}
+        }
+        try {
+          const silent = ctx.createBuffer(1, 1, ctx.sampleRate || 24000);
+          const src = ctx.createBufferSource();
+          src.buffer = silent;
+          src.connect(ctx.destination);
+          src.start(0);
+        } catch (_) {}
+        return ctx;
+      }
+
+      const __isSilentPreviewUrl = new URLSearchParams(window.location.search).get('preview') === '1';
+      function onAnyUserGestureUnlock() {
+        if (__isSilentPreviewUrl) return;
+        const ctx = unlockAudioSync();
+        if (ctx && isPlaying && audioReady && !audioPlaying) {
+          if (ctx.state === 'running') {
+            startAudioAt(currentT);
+          } else {
+            try {
+              ctx.resume().then(() => {
+                if (isPlaying && audioReady && !audioPlaying && ctx.state === 'running') {
+                  startAudioAt(currentT);
+                }
+              }).catch(() => {});
+            } catch (_) {}
+          }
+        }
+      }
+      document.addEventListener('touchstart', onAnyUserGestureUnlock, { capture: true, passive: true });
+      document.addEventListener('pointerdown', onAnyUserGestureUnlock, { capture: true, passive: true });
+      document.addEventListener('click', onAnyUserGestureUnlock, { capture: true, passive: true });
+
+      async function initAudioEngine() {
+        if (audioCtx && audioReady) return;
+        if (!ensureAudioContextSync()) return;
+
+        updateStreamBadge();
+        // Fetch ONLY Scene 1 (~48 KB) before starting playback -> instant <80ms start!
+        await loadSingleClipBuffer(0);
+        audioReady = true;
+        // Stream remaining scenes sequentially in the background while Scene 1 plays
+        void preloadRemainingClips();
+      }
+
+      function stopAudioNodes() {
+        if (activeVoiceSrcs.length > 0) {
+          for (const item of activeVoiceSrcs) {
+            try { item.node.stop(); } catch (_) {}
+            try { item.node.disconnect(); } catch (_) {}
+          }
+          activeVoiceSrcs = [];
+        }
+        if (activeMusicSrc) {
+          try { activeMusicSrc.stop(); } catch (_) {}
+          try { activeMusicSrc.disconnect(); } catch (_) {}
+          activeMusicSrc = null;
+        }
+        audioPlaying = false;
+      }
+
+      function startAudioAt(offsetSec) {
+        stopAudioNodes();
+        if (!audioReady || !audioCtx || audioCtx.state !== 'running') return;
+        const clamped = Math.max(0, Math.min(TOTAL_DUR - 0.02, offsetSec));
+
+        const mSrc = audioCtx.createBufferSource();
+        mSrc.buffer = musicMasterBuffer;
+        mSrc.playbackRate.value = speed;
+        mSrc.connect(musicGainNode);
+
+        const nowCtx = audioCtx.currentTime + 0.01;
+        mSrc.start(nowCtx, clamped);
+
+        activeMusicSrc = mSrc;
+        audioAnchorT = clamped;
+        audioAnchorCtxTime = nowCtx;
+        audioPlaying = true;
+
+        // Schedule all already-decoded clips, and prioritize fetching the active/upcoming clip if user scrubbed ahead!
+        for (let i = 0; i < VO_CLIPS.length; i++) {
+          if (clipBuffers[i]) {
+            scheduleSingleVoiceClip(i, clamped, nowCtx);
+          } else if (VO_CLIPS[i].sceneEnd >= clamped) {
+            void loadSingleClipBuffer(i);
+          }
+        }
+      }
+
+      function getVoiceRms(t) {
+        if (!voiceEnabled) return 0;
+        const idx = Math.floor(clamp01(t / TOTAL_DUR) * TOTAL_DUR * RMS_FPS);
+        return voiceRmsEnvelope[idx] || 0;
+      }
+
+      // =========================================================================
+      // VECTOR STROKE-BY-STROKE "MESSY HUMAN HANDWRITING" ENGINE (PRE-OCR)
+      // =========================================================================
+      const GLYPHS = {
+        'Α': [[[0.06,1],[0.48,0.04],[0.92,1]], [[0.2,0.66],[0.78,0.63]]],
+        'Β': [[[0.15,0.05],[0.13,1.0]], [[0.15,0.06],[0.74,0.1],[0.82,0.3],[0.64,0.48],[0.15,0.5],[0.78,0.56],[0.85,0.8],[0.68,0.98],[0.13,1.0]]],
+        'Γ': [[[0.16,1.0],[0.18,0.06],[0.88,0.05]]],
+        'Δ': [[[0.06,1],[0.48,0.04],[0.92,0.98],[0.04,1.02]]],
+        'Ε': [[[0.85,0.06],[0.16,0.08],[0.12,0.98],[0.88,0.96]], [[0.15,0.52],[0.72,0.5]]],
+        'Η': [[[0.14,0.04],[0.1,1]], [[0.84,0.03],[0.82,1.02]], [[0.12,0.52],[0.85,0.48]]],
+        'Ι': [[[0.48,0.05],[0.45,1.0]]],
+        'Κ': [[[0.16,0.04],[0.14,1.0]], [[0.84,0.06],[0.18,0.54],[0.86,0.99]]],
+        'Λ': [[[0.08,1],[0.48,0.04],[0.9,1.02]]],
+        'Μ': [[[0.08,1],[0.16,0.05],[0.5,0.62],[0.84,0.04],[0.92,1.02]]],
+        'Ν': [[[0.1,1],[0.14,0.05],[0.84,0.98],[0.88,0.03]]],
+        'Ο': [[[0.52,0.06],[0.16,0.28],[0.12,0.76],[0.46,1.0],[0.84,0.78],[0.86,0.28],[0.5,0.08]]],
+        'Π': [[[0.14,1],[0.16,0.08],[0.86,0.06],[0.84,1.02]]],
+        'Ρ': [[[0.16,1.02],[0.18,0.06],[0.76,0.1],[0.84,0.34],[0.68,0.52],[0.16,0.54]]],
+        'Σ': [[[0.86,0.08],[0.16,0.1],[0.56,0.52],[0.14,0.96],[0.88,0.98]]],
+        'Τ': [[[0.06,0.08],[0.94,0.05]], [[0.5,0.07],[0.47,1.02]]],
+        'Υ': [[[0.1,0.06],[0.48,0.52],[0.88,0.05]], [[0.48,0.52],[0.46,1.02]]],
+        'Φ': [[[0.5,0.04],[0.48,1.02]], [[0.5,0.2],[0.16,0.36],[0.16,0.68],[0.5,0.82],[0.84,0.68],[0.84,0.36],[0.5,0.2]]],
+        'α': [[[0.84,0.4],[0.55,0.35],[0.2,0.48],[0.14,0.82],[0.42,1.0],[0.72,0.78],[0.88,0.38],[0.82,0.96],[0.96,0.98]]],
+        'β': [[[0.2,1.32],[0.22,0.12],[0.64,0.06],[0.78,0.24],[0.52,0.46],[0.82,0.64],[0.72,0.94],[0.32,0.98],[0.22,0.88]]],
+        'γ': [[[0.12,0.38],[0.46,0.92],[0.54,1.34],[0.36,1.32],[0.44,0.95],[0.86,0.36]]],
+        'δ': [[[0.78,0.04],[0.32,0.22],[0.68,0.48],[0.82,0.78],[0.52,1.0],[0.18,0.84],[0.22,0.54],[0.62,0.46]]],
+        'ε': [[[0.78,0.42],[0.34,0.38],[0.2,0.54],[0.64,0.66],[0.18,0.82],[0.32,1.0],[0.82,0.94]]],
+        'ζ': [[[0.22,0.12],[0.78,0.1],[0.28,0.56],[0.24,0.88],[0.66,1.02],[0.74,1.24],[0.48,1.34]]],
+        'η': [[[0.14,0.4],[0.12,0.98]], [[0.14,0.54],[0.48,0.38],[0.76,0.46],[0.74,1.32]]],
+        'θ': [[[0.5,0.1],[0.18,0.38],[0.16,0.84],[0.48,1.0],[0.8,0.82],[0.82,0.36],[0.5,0.1]], [[0.2,0.56],[0.8,0.54]]],
+        'ι': [[[0.46,0.38],[0.42,0.96],[0.58,0.98]]],
+        'κ': [[[0.16,0.34],[0.14,1.0]], [[0.78,0.38],[0.2,0.68],[0.82,0.98]]],
+        'λ': [[[0.18,0.06],[0.84,1.0]], [[0.52,0.52],[0.12,1.0]]],
+        'μ': [[[0.14,1.34],[0.18,0.38],[0.22,0.92],[0.52,0.96],[0.76,0.4],[0.76,0.98],[0.9,1.0]]],
+        'ν': [[[0.12,0.4],[0.46,0.98],[0.86,0.36]]],
+        'ξ': [[[0.74,0.08],[0.26,0.18],[0.66,0.42],[0.24,0.62],[0.72,0.86],[0.58,1.26],[0.34,1.32]]],
+        'ο': [[[0.5,0.38],[0.18,0.54],[0.18,0.86],[0.5,1.0],[0.8,0.84],[0.78,0.52],[0.48,0.38]]],
+        'π': [[[0.08,0.42],[0.92,0.38]], [[0.3,0.42],[0.26,0.98]], [[0.72,0.4],[0.7,0.99]]],
+        'ρ': [[[0.18,1.34],[0.18,0.52],[0.48,0.38],[0.8,0.52],[0.76,0.84],[0.44,0.96],[0.18,0.88]]],
+        'σ': [[[0.92,0.4],[0.38,0.38],[0.14,0.56],[0.18,0.88],[0.5,1.0],[0.76,0.82],[0.72,0.52],[0.44,0.4]]],
+        'ς': [[[0.78,0.4],[0.28,0.46],[0.2,0.72],[0.62,0.92],[0.68,1.16],[0.36,1.3]]],
+        'τ': [[[0.1,0.42],[0.88,0.38]], [[0.48,0.4],[0.44,0.96],[0.62,0.98]]],
+        'υ': [[[0.16,0.4],[0.2,0.84],[0.48,1.0],[0.78,0.82],[0.8,0.38]]],
+        'φ': [[[0.5,0.44],[0.16,0.58],[0.2,0.86],[0.52,0.94],[0.84,0.82],[0.82,0.54],[0.5,0.44]], [[0.52,0.22],[0.46,1.34]]],
+        'χ': [[[0.16,0.38],[0.82,1.26]], [[0.82,0.38],[0.16,1.26]]],
+        'ψ': [[[0.16,0.4],[0.22,0.84],[0.5,0.92],[0.78,0.82],[0.82,0.4]], [[0.5,0.22],[0.48,1.32]]],
+        'ω': [[[0.14,0.42],[0.16,0.88],[0.38,0.98],[0.5,0.62],[0.64,0.98],[0.86,0.86],[0.84,0.4]]],
+        '(': [[[0.66,0.04],[0.32,0.48],[0.64,1.08]]],
+        ')': [[[0.34,0.04],[0.68,0.48],[0.36,1.08]]],
+        ',': [[[0.52,0.88],[0.4,1.18]]],
+        '.': [[[0.46,0.9],[0.54,0.94]]],
+      };
+
+      const ACCENTED_BASE = {
+        'ά': 'α', 'έ': 'ε', 'ή': 'η', 'ί': 'ι', 'ό': 'ο', 'ύ': 'υ', 'ώ': 'ω',
+        'ϊ': 'ι', 'ϋ': 'υ', 'ΐ': 'ι', 'ΰ': 'υ',
+        'Ά': 'Α', 'Έ': 'Ε', 'Ή': 'Η', 'Ί': 'Ι', 'Ό': 'Ο', 'Ύ': 'Υ', 'Ώ': 'Ω',
+      };
+
+
+
+      let currentT = 0;
+      let isPlaying = false;
+      let speed = 1;
+      let lastWallMs = performance.now();
+
+      const btnPlay = document.getElementById('btnPlay');
+      const playIcon = document.getElementById('playIcon');
+      const playLabel = document.getElementById('playLabel');
+      const btnRestart = document.getElementById('btnRestart');
+      const btnVoice = document.getElementById('btnVoice');
+      const lblVoice = document.getElementById('lblVoice');
+      const btnMusic = document.getElementById('btnMusic');
+      const lblMusic = document.getElementById('lblMusic');
+      const btnSubs = document.getElementById('btnSubs');
+      const lblSubs = document.getElementById('lblSubs');
+      const scrubber = document.getElementById('scrubber');
+      const timeCur = document.getElementById('timeCur');
+      const btnRecord = document.getElementById('btnRecord');
+      const recLabel = document.getElementById('recLabel');
+      const unlockOverlay = document.getElementById('soundUnlockOverlay');
+
+      function syncPlayUi() {
+        playIcon.textContent = isPlaying ? '⏸' : '▶';
+        playLabel.textContent = isPlaying ? 'Παύση' : 'Αναπαραγωγή';
+      }
+
+      async function ensureAudioUnlockedAndStart(offsetSec) {
+        // CRITICAL for iOS/iPadOS Safari & Chrome: unlock synchronously BEFORE any `await`!
+        unlockAudioSync();
+        await initAudioEngine();
+        if (audioCtx && audioCtx.state !== 'running') {
+          try { await audioCtx.resume(); } catch (_) {}
+        }
+        unlockOverlay.classList.add('hidden');
+        if (isPlaying) startAudioAt(offsetSec);
+      }
+
+      unlockOverlay.addEventListener('click', async () => {
+        isPlaying = true;
+        syncPlayUi();
+        await ensureAudioUnlockedAndStart(currentT >= TOTAL_DUR - 0.05 ? 0 : currentT);
+      });
+
+      btnPlay.addEventListener('click', async () => {
+        if (currentT >= TOTAL_DUR - 0.05) currentT = 0;
+        isPlaying = !isPlaying;
+        syncPlayUi();
+        lastWallMs = performance.now();
+        if (isPlaying) await ensureAudioUnlockedAndStart(currentT);
+        else stopAudioNodes();
+      });
+
+      btnRestart.addEventListener('click', async () => {
+        currentT = 0;
+        isPlaying = true;
+        syncPlayUi();
+        lastWallMs = performance.now();
+        await ensureAudioUnlockedAndStart(0);
+      });
+
+      btnVoice.addEventListener('click', () => {
+        voiceEnabled = !voiceEnabled;
+        if (voiceGainNode) voiceGainNode.gain.value = voiceEnabled ? 1.0 : 0.0;
+        lblVoice.textContent = voiceEnabled ? 'Φωνή: ON' : 'Φωνή: OFF';
+        btnVoice.className = voiceEnabled ? 'eb-btn eb-btn-primary' : 'eb-btn eb-btn-muted';
+      });
+
+      btnMusic.addEventListener('click', () => {
+        musicEnabled = !musicEnabled;
+        if (musicGainNode) musicGainNode.gain.value = musicEnabled ? 1.0 : 0.0;
+        lblMusic.textContent = musicEnabled ? 'Μουσική & Εφέ: ON' : 'Μουσική & Εφέ: OFF';
+        btnMusic.className = musicEnabled ? 'eb-btn eb-btn-primary' : 'eb-btn eb-btn-muted';
+      });
+
+      btnSubs.addEventListener('click', () => {
+        subsEnabled = !subsEnabled;
+        lblSubs.textContent = subsEnabled ? 'Υπότιτλοι: ON' : 'Υπότιτλοι: OFF';
+        btnSubs.className = subsEnabled ? 'eb-btn eb-btn-secondary' : 'eb-btn eb-btn-muted';
+        renderSceneAt(currentT);
+      });
+      const btnWordHl = document.getElementById('btnWordHl');
+      const lblWordHl = document.getElementById('lblWordHl');
+      if (btnWordHl) {
+        btnWordHl.addEventListener('click', () => {
+          wordHlEnabled = !wordHlEnabled;
+          lblWordHl.textContent = wordHlEnabled ? 'Πορτοκαλί Λέξη: ON' : 'Πορτοκαλί Λέξη: OFF';
+          btnWordHl.className = wordHlEnabled ? 'eb-btn eb-btn-primary' : 'eb-btn eb-btn-muted';
+          renderSceneAt(currentT);
+        });
+      }
+
+      scrubber.addEventListener('input', () => {
+        currentT = (Number(scrubber.value) / 1000) * TOTAL_DUR;
+        timeCur.textContent = currentT.toFixed(1).padStart(4, '0') + 's';
+        if (isPlaying && audioReady) startAudioAt(currentT);
+        renderSceneAt(currentT);
+      });
+
+      document.querySelectorAll('.spd-btn').forEach((b) => {
+        b.addEventListener('click', () => {
+          speed = Number(b.dataset.speed || 1);
+          document.querySelectorAll('.spd-btn').forEach((x) => {
+            x.className = 'spd-btn eb-btn eb-btn-secondary';
+          });
+          b.className = 'spd-btn eb-btn eb-btn-primary';
+          if (isPlaying && audioReady) startAudioAt(currentT);
+        });
+      });
+
+      let activeRecorder = null;
+      btnRecord.addEventListener('click', async () => {
+        if (activeRecorder && activeRecorder.state === 'recording') {
+          activeRecorder.stop();
+          return;
+        }
+        await initAudioEngine();
+        if (audioCtx && audioCtx.state === 'suspended') await audioCtx.resume();
+        unlockOverlay.classList.add('hidden');
+
+        const canvasStream = canvas.captureStream(60);
+        const combinedTracks = [...canvasStream.getVideoTracks()];
+        if (mediaStreamDest) {
+          combinedTracks.push(...mediaStreamDest.stream.getAudioTracks());
+        }
+        const mixedStream = new MediaStream(combinedTracks);
+
+        const mimeCandidates = [
+          'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+          'video/mp4',
+          'video/webm;codecs=vp9,opus',
+          'video/webm;codecs=vp8,opus',
+          'video/webm',
+        ];
+        const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || 'video/webm';
+        const chunks = [];
+        const rec = new MediaRecorder(mixedStream, {
+          mimeType,
+          videoBitsPerSecond: 6_500_000,
+          audioBitsPerSecond: 128_000,
+        });
+        activeRecorder = rec;
+        rec.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data);
+        };
+        rec.onstop = () => {
+          const blob = new Blob(chunks, { type: mimeType });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'explainboards-diafora-dynamikou-kykloma.' + (mime.includes('mp4') ? 'mp4' : 'webm');
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 10000);
+          recLabel.textContent = 'Εγγραφή .webm (60fps + Φωνή + Εφέ)';
+          activeRecorder = null;
+        };
+
+        currentT = 0;
+        isPlaying = true;
+        syncPlayUi();
+        recLabel.textContent = 'Εγγραφή σε εξέλιξη... (Κλικ για διακοπή)';
+        rec.start(200);
+        startAudioAt(0);
+      });
+
+      function tick(nowMs) {
+        const dt = Math.min(0.1, (nowMs - lastWallMs) / 1000);
+        lastWallMs = nowMs;
+
+        if (isPlaying) {
+          if (audioPlaying && audioCtx && audioCtx.state === 'running') {
+            const elapsedAudio = Math.max(0, audioCtx.currentTime - audioAnchorCtxTime) * speed;
+            currentT = audioAnchorT + elapsedAudio;
+          } else {
+            currentT += dt * speed;
+          }
+          if (currentT >= TOTAL_DUR) {
+            currentT = TOTAL_DUR;
+            isPlaying = false;
+            stopAudioNodes();
+            syncPlayUi();
+            if (activeRecorder && activeRecorder.state === 'recording') {
+              activeRecorder.stop();
+            }
+          }
+          scrubber.value = String(Math.round((currentT / TOTAL_DUR) * 1000));
+          timeCur.textContent = currentT.toFixed(1).padStart(4, '0') + 's';
+        }
+
+        try {
+          renderSceneAt(currentT);
+        } catch (err) {
+          console.error('[prosomoioseis-fysikis] renderSceneAt error:', err);
+        }
+        requestAnimationFrame(tick);
+      }
+
+      (async () => {
+        await loadCustomPenFonts();
+        const previewTParam = new URLSearchParams(window.location.search).get('previewT');
+        if (previewTParam !== null && !Number.isNaN(Number(previewTParam))) {
+          isPlaying = false;
+          currentT = Math.max(0, Math.min(TOTAL_DUR, Number(previewTParam)));
+          if (unlockOverlay) unlockOverlay.classList.add('hidden');
+          const ytCenter = document.getElementById('ytCenterPlay');
+          const ytBar = document.getElementById('ytBottomBar');
+          if (ytCenter) ytCenter.style.display = 'none';
+          if (ytBar) ytBar.style.display = 'none';
+          renderSceneAt(currentT);
+          return;
+        }
+        renderSceneAt(0);
+        lastWallMs = performance.now();
+        requestAnimationFrame(tick);
+        try {
+          await initAudioEngine();
+          if (audioCtx && audioCtx.state === 'suspended') {
+            try { await audioCtx.resume(); } catch (_) {}
+          }
+          if (audioCtx && audioCtx.state === 'running') {
+            isPlaying = true;
+            syncPlayUi();
+            startAudioAt(0);
+          } else {
+            currentT = st(0, 0.85);
+            renderSceneAt(currentT);
+            unlockOverlay.classList.remove('hidden');
+          }
+        } catch (_) {
+          isPlaying = true;
+          syncPlayUi();
+        }
+      })();
+
+
+
+
+
+      window.__ebTotalDur = TOTAL_DUR;
+      window.__ebSeekForExport = async function(t) {
+        isPlaying = false;
+        stopAudioNodes();
+        if (unlockOverlay) unlockOverlay.classList.add('hidden');
+        currentT = Math.max(0, Math.min(TOTAL_DUR, t));
+        scrubber.value = String(Math.round((currentT / TOTAL_DUR) * 1000));
+        timeCur.textContent = currentT.toFixed(1).padStart(4, '0') + 's';
+        renderSceneAt(currentT);
+      };
+      window.__ebRenderMasterWavBlob = async function() {
+        const sr = 24000;
+        const totalSamples = Math.ceil(TOTAL_DUR * sr);
+        const offCtx = new OfflineAudioContext(2, totalSamples, sr);
+        const prevCtx = audioCtx;
+        audioCtx = offCtx;
+        const mBuf = synthesizeNeutralMusicAndSfx(sr);
+        audioCtx = prevCtx;
+
+        const outL = new Float32Array(mBuf.getChannelData(0));
+        const outR = new Float32Array(mBuf.getChannelData(1));
+
+        for (const clip of VO_CLIPS) {
+          let arr;
+          if (clip.audioB64) {
+            arr = b64ToArrayBuffer(clip.audioB64);
+          } else if (clip.audioUrl) {
+            const r = await fetch(clip.audioUrl);
+            arr = await r.arrayBuffer();
+          } else {
+            continue;
+          }
+          const decoded = await offCtx.decodeAudioData(arr);
+          const src = decoded.getChannelData(0);
+          const ratio = decoded.sampleRate / sr;
+          const outLen = Math.floor(src.length / ratio);
+          const dstStart = Math.floor(clip.voStart * sr);
+          const copyLen = Math.min(outLen, totalSamples - dstStart);
+          const fadeSamples = Math.min(360, Math.floor(copyLen * 0.05));
+          for (let i = 0; i < copyLen; i++) {
+            let g = 0.96;
+            if (i < fadeSamples) g *= i / fadeSamples;
+            else if (copyLen - i < fadeSamples) g *= (copyLen - i) / fadeSamples;
+            const sIdx = ratio === 1 ? i : Math.min(src.length - 1, Math.floor(i * ratio));
+            const v = src[sIdx] * g;
+            outL[dstStart + i] += v;
+            outR[dstStart + i] += v;
+          }
+        }
+
+        const numChannels = 2;
+        const bytesPerSample = 2;
+        const dataBytes = totalSamples * numChannels * bytesPerSample;
+        const buf = new ArrayBuffer(44 + dataBytes);
+        const view = new DataView(buf);
+        const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + dataBytes, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, numChannels, true);
+        view.setUint32(24, sr, true);
+        view.setUint32(28, sr * numChannels * bytesPerSample, true);
+        view.setUint16(32, numChannels * bytesPerSample, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        view.setUint32(40, dataBytes, true);
+        let off = 44;
+        for (let i = 0; i < totalSamples; i++) {
+          const sL = Math.max(-1, Math.min(1, outL[i]));
+          const sR = Math.max(-1, Math.min(1, outR[i]));
+          view.setInt16(off, sL < 0 ? sL * 0x8000 : sL * 0x7FFF, true);
+          view.setInt16(off + 2, sR < 0 ? sR * 0x8000 : sR * 0x7FFF, true);
+          off += 4;
+        }
+        return new Blob([buf], { type: 'audio/wav' });
+      };
+
+
+      // =========================================================================
+      // YOUTUBE-STYLE EMBED OVERLAY CONTROLS (PLAY/PAUSE, SCRUBBER, CC ONLY)
+      // =========================================================================
+      (function initYtEmbedControls() {
+        if (!isEmbedMode) return;
+        const stageWrap = document.querySelector('.eb-stage-wrap');
+        const ytCenter = document.getElementById('ytCenterPlay');
+        const ytControls = document.getElementById('ytControls');
+        const ytBtnPlay = document.getElementById('ytBtnPlay');
+        const ytIconPlay = document.getElementById('ytIconPlay');
+        const ytIconPause = document.getElementById('ytIconPause');
+        const ytScrubber = document.getElementById('ytScrubber');
+        const ytTime = document.getElementById('ytTime');
+        const ytBtnCC = document.getElementById('ytBtnCC');
+        if (!stageWrap || !ytControls || !ytScrubber) return;
+
+        let hideTimer = null;
+        let controlsVisible = true;
+        let lastPointerType = 'mouse';
+
+        const fmtMinSec = (sec) => {
+          const s = Math.max(0, Math.floor(sec || 0));
+          const m = Math.floor(s / 60);
+          const r = s % 60;
+          return m + ':' + String(r).padStart(2, '0');
+        };
+
+        const setControlsVisible = (vis) => {
+          controlsVisible = vis;
+          ytControls.classList.toggle('yt-visible', vis);
+        };
+
+        const scheduleAutoHide = (ms) => {
+          if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+          if (isPlaying) {
+            hideTimer = setTimeout(() => {
+              if (isPlaying) setControlsVisible(false);
+            }, ms);
+          }
+        };
+
+        const syncYtUi = () => {
+          const pct = Math.max(0, Math.min(100, (currentT / Math.max(0.01, TOTAL_DUR)) * 100));
+          ytScrubber.value = String(Math.round(pct * 10));
+          ytScrubber.style.background =
+            'linear-gradient(to right, #ef4444 0%, #ef4444 ' + pct.toFixed(2) + '%, rgba(255,255,255,0.34) ' + pct.toFixed(2) + '%, rgba(255,255,255,0.34) 100%)';
+          ytTime.textContent = fmtMinSec(currentT) + ' / ' + fmtMinSec(TOTAL_DUR);
+          if (ytIconPlay && ytIconPause) {
+            ytIconPlay.style.display = isPlaying ? 'none' : 'block';
+            ytIconPause.style.display = isPlaying ? 'block' : 'none';
+          }
+          if (ytCenter) {
+            ytCenter.classList.toggle('yt-hidden', isPlaying);
+          }
+          if (!isPlaying) {
+            setControlsVisible(true);
+            if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+          }
+          if (ytBtnCC) {
+            ytBtnCC.classList.toggle('yt-cc-on', Boolean(subsEnabled));
+          }
+        };
+
+        // Sync UI smoothly with playback
+        setInterval(syncYtUi, 120);
+        syncYtUi();
+
+        const triggerPlayToggle = () => {
+          const origPlay = document.getElementById('btnPlay');
+          if (origPlay) origPlay.click();
+          setTimeout(() => {
+            syncYtUi();
+            if (isPlaying) scheduleAutoHide(lastPointerType === 'touch' ? 2400 : 1800);
+          }, 40);
+        };
+
+        if (ytCenter) {
+          ytCenter.addEventListener('click', (e) => {
+            e.stopPropagation();
+            triggerPlayToggle();
+          });
+        }
+
+        if (ytBtnPlay) {
+          ytBtnPlay.addEventListener('click', (e) => {
+            e.stopPropagation();
+            triggerPlayToggle();
+          });
+        }
+
+        ytControls.addEventListener('click', (e) => e.stopPropagation());
+        ytControls.addEventListener('pointerdown', (e) => e.stopPropagation());
+
+        ytScrubber.addEventListener('input', (e) => {
+          e.stopPropagation();
+          const origScrubber = document.getElementById('scrubber');
+          if (origScrubber) {
+            origScrubber.value = ytScrubber.value;
+            origScrubber.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+          syncYtUi();
+          scheduleAutoHide(2400);
+        });
+
+        if (ytBtnCC) {
+          ytBtnCC.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const origSubs = document.getElementById('btnSubs');
+            if (origSubs) origSubs.click();
+            syncYtUi();
+            scheduleAutoHide(2200);
+          });
+        }
+
+        // Desktop: hover shows transparent controls, leaving or pausing mouse hides them
+        stageWrap.addEventListener('pointerenter', (e) => {
+          lastPointerType = e.pointerType || 'mouse';
+          if (lastPointerType !== 'touch') {
+            setControlsVisible(true);
+            scheduleAutoHide(2200);
+          }
+        });
+        stageWrap.addEventListener('pointermove', (e) => {
+          lastPointerType = e.pointerType || 'mouse';
+          if (lastPointerType !== 'touch') {
+            setControlsVisible(true);
+            scheduleAutoHide(2200);
+          }
+        });
+        stageWrap.addEventListener('pointerleave', (e) => {
+          if ((e.pointerType || 'mouse') !== 'touch' && isPlaying) {
+            setControlsVisible(false);
+          }
+        });
+
+        // iPad & Mobile touch: tapping video toggles controls on/off (instead of immediately pausing)
+        canvas.addEventListener('pointerdown', (e) => {
+          lastPointerType = e.pointerType || 'mouse';
+        }, true);
+        canvas.addEventListener('click', (e) => {
+          if (lastPointerType === 'touch') {
+            e.stopImmediatePropagation();
+            if (!isPlaying) {
+              triggerPlayToggle();
+              return;
+            }
+            const nextVis = !controlsVisible;
+            setControlsVisible(nextVis);
+            if (nextVis) scheduleAutoHide(3000);
+          } else {
+            // Desktop click on video toggles play/pause smoothly and updates overlay
+            setTimeout(() => {
+              syncYtUi();
+              if (isPlaying) scheduleAutoHide(1800);
+            }, 40);
+          }
+        }, true);
+      })();
+
+      // Silent full-bleed preview mode for iPadOS Welcome Screen (`?preview=1&start=<sec>`)
+      try {
+        const previewParams = new URLSearchParams(window.location.search);
+        if (previewParams.get('preview') === '1') {
+          voiceEnabled = false;
+          musicEnabled = false;
+          subsEnabled = false;
+          const styleEl = document.createElement('style');
+          styleEl.textContent =
+            'html,body{margin:0!important;padding:0!important;overflow:hidden!important;background:transparent!important;width:100%!important;height:100%!important;}' +
+            '.eb-bar,.yt-only,#ytCenterPlay,#ytOverlay,#soundUnlockOverlay,header,footer{display:none!important;}' +
+            '.eb-shell{max-width:none!important;width:100vw!important;height:100vh!important;margin:0!important;padding:0!important;background:transparent!important;}' +
+            '.eb-stage-wrap{width:100vw!important;height:100vh!important;max-width:none!important;border-radius:0!important;box-shadow:none!important;border:0!important;margin:0!important;background:transparent!important;}' +
+            '#stage,canvas{width:100%!important;height:100%!important;object-fit:contain!important;display:block!important;pointer-events:none!important;background:transparent!important;}';
+          document.head.appendChild(styleEl);
+          const startSec = Number(previewParams.get('start') || 0);
+          currentT = Number.isFinite(startSec) ? Math.max(0, Math.min(TOTAL_DUR - 1, startSec)) : 0;
+          lastWallMs = performance.now();
+          isPlaying = true;
+          renderSceneAt(currentT);
+          setTimeout(() => renderSceneAt(currentT), 120);
+        }
+      } catch (_) {}
+
+    })();
+  </script>
+</body>
+</html>
+

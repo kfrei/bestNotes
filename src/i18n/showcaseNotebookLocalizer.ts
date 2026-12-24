@@ -176,11 +176,49 @@ export function localizeShowcaseNotebookSync(
       return updated;
     });
 
+    const nextBlocks = Array.isArray((page as any).worksheetBlocks) && entry.worksheetBlocksById
+      ? (page as any).worksheetBlocks.map((blk: any) => {
+          const btr = entry.worksheetBlocksById?.[blk.id];
+          if (!btr) return { ...blk, locale };
+          const nextBlk: any = { ...blk, locale };
+          if (btr.title !== undefined) nextBlk.title = btr.title;
+          if (btr.prompt !== undefined) nextBlk.prompt = btr.prompt;
+          if (btr.statement !== undefined) nextBlk.statement = btr.statement;
+          if (btr.template !== undefined) nextBlk.template = btr.template;
+          if (btr.distractors) nextBlk.distractors = [...btr.distractors];
+          if (btr.sentence !== undefined) nextBlk.sentence = btr.sentence;
+          if (btr.piecesById && Array.isArray(blk.pieces)) {
+            nextBlk.pieces = blk.pieces.map((pc: any) => ({
+              ...pc,
+              text: btr.piecesById?.[pc.id] ?? pc.text,
+            }));
+          }
+          if (btr.verbAlternatives) nextBlk.verbAlternatives = [...btr.verbAlternatives];
+          if (btr.variableAlternatives) nextBlk.variableAlternatives = [...btr.variableAlternatives];
+          if (btr.optionsById && Array.isArray(blk.options)) {
+            nextBlk.options = blk.options.map((opt: any) => ({
+              ...opt,
+              text: btr.optionsById?.[opt.id] ?? opt.text,
+            }));
+          }
+          if (btr.columns) nextBlk.columns = [...btr.columns];
+          if (btr.xLabel !== undefined) nextBlk.xLabel = btr.xLabel;
+          if (btr.yLabel !== undefined) nextBlk.yLabel = btr.yLabel;
+          return nextBlk;
+        })
+      : (page as any).worksheetBlocks;
+
     const nextPage = {
       ...page,
-      title: pIdx === 0 && entry.pageTitle ? entry.pageTitle : page.title,
+      title:
+        pIdx === 0 && entry.pageTitle
+          ? entry.pageTitle
+          : typeof page.title === 'string' && page.title.startsWith('Σελίδα ')
+          ? page.title.replace('Σελίδα ', 'Page ')
+          : page.title,
       layers: nextLayers,
       texts: nextTexts,
+      ...(nextBlocks ? { worksheetBlocks: nextBlocks } : {}),
     };
     delete (nextPage as any).previewDataUrl;
     return nextPage;

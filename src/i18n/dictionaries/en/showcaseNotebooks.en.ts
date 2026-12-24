@@ -14,11 +14,28 @@ export interface ShowcaseTextTranslation {
   fontSize?: number;
 }
 
+export interface ShowcaseWorksheetBlockTranslation {
+  title?: string;
+  prompt?: string;
+  statement?: string;
+  template?: string;
+  distractors?: readonly string[];
+  sentence?: string;
+  piecesById?: Readonly<Record<string, string>>;
+  verbAlternatives?: readonly string[];
+  variableAlternatives?: readonly string[];
+  optionsById?: Readonly<Record<string, string>>;
+  columns?: readonly string[];
+  xLabel?: string;
+  yLabel?: string;
+}
+
 export interface ShowcaseNotebookTranslation {
   title: string;
   pageTitle?: string;
   tags: readonly string[];
   textsById: Readonly<Record<string, string | ShowcaseTextTranslation>>;
+  worksheetBlocksById?: Readonly<Record<string, ShowcaseWorksheetBlockTranslation>>;
 }
 
 export const SHOWCASE_LAYER_NAMES_EN: Readonly<Record<string, string>> = {
@@ -432,6 +449,8 @@ export const SHOWCASE_NOTEBOOKS_EN: Readonly<Record<string, ShowcaseNotebookTran
       'physics',
     ],
     textsById: {
+      'txt-wphases-tr1-4': 'T < 0 °C',
+      'txt-wphases-tr3-4': 'T > 100 °C',
       'txt-wphases-title-1': 'WATER',
       'txt-wphases-title-2': 'PHASES',
       'txt-wphases-subtitle':
@@ -527,6 +546,112 @@ export const SHOWCASE_NOTEBOOKS_EN: Readonly<Record<string, ShowcaseNotebookTran
       'txt-1794340433695-fq2z': 'SPRING  FORCE',
     },
   },
+
+  // ---------------------------------------------------------------------------
+  // 11. Επίλυση Σεναρίου (Φύλλο Εργασίας - Πίεση) -> Student Scenario
+  // ---------------------------------------------------------------------------
+  'showcase-tutorial-epilysi-senariou': {
+    title: 'Student Scenario',
+    pageTitle: 'Page 1',
+    tags: ['pressure', 'force', 'area'],
+    textsById: {
+      'txt-ws-1797612945209-67d7s':
+        'In this worksheet we will study the concept of pressure, its relationship with force and surface area, as well as its S.I. units of measurement.',
+      'txt-1797613084100-fcl4': 'AI Worksheet - Pressure',
+    },
+    worksheetBlocksById: {
+      'ws-sec-mxt8c1mh-cv0s': { title: 'Introduction' },
+      'ws-mc-mxt8c1mh-scu7': {
+        title: 'Question 1',
+        prompt: 'How is the pressure exerted on a surface defined?',
+        optionsById: {
+          'opt-0-3n5': 'As the ratio of surface area to perpendicular force',
+          'opt-1-r8c': 'As the total force exerted on the entire body',
+          'opt-2-up9': 'As the ratio of perpendicular force to surface area',
+          'opt-3-k3q': 'As the product of perpendicular force times surface area',
+        },
+      },
+      'ws-mc-mxt8c1mh-5ga8': {
+        title: 'Question 2',
+        prompt: 'What is the fundamental unit of pressure in the International System of Units (S.I.)?',
+        optionsById: {
+          'opt-0-awk': '1 Joule (1 J)',
+          'opt-1-otb': '1 Kilogram (1 kg)',
+          'opt-2-59d': '1 Newton (1 N)',
+          'opt-3-caj': '1 Pascal (1 N/m²)',
+        },
+      },
+      'ws-mc-mxt8c1mh-k7dr': {
+        title: 'Question 3',
+        prompt: 'Why do skiers wear wide snowshoes when walking on snow?',
+        optionsById: {
+          'opt-0-27t': 'To increase the force they exert on the snow',
+          'opt-1-g9s': 'To increase surface area and reduce the pressure on the snow',
+          'opt-2-sn7': 'To increase pressure so they glide faster',
+          'opt-3-8gv': 'To reduce their weight so they do not sink',
+        },
+      },
+      'ws-mc-mxt8c1mh-ya82': {
+        title: 'Question 4',
+        prompt: 'What is the fundamental difference between force and pressure?',
+        optionsById: {
+          'opt-0-2qi': 'Force is a vector quantity, whereas pressure is a scalar quantity',
+          'opt-1-45n': 'Force is measured in Pascals, whereas pressure is measured in Newtons',
+          'opt-2-sap': 'Force depends on area, whereas pressure depends only on mass',
+          'opt-3-epb': 'Pressure has direction, whereas force has no direction',
+        },
+      },
+      'ws-tf-mxt8c1mh-33nf': {
+        title: 'Question 5',
+        statement:
+          'For a given perpendicular force, the pressure exerted on a surface is greater the smaller its area is.',
+      },
+      'ws-tf-mxt8c1mh-9zu0': {
+        title: 'Question 6',
+        statement:
+          'Pressure is a vector physical quantity and always has the direction of the applied force.',
+      },
+      'ws-tf-mxt8c1mh-d3y7': {
+        title: 'Question 7',
+        statement: '1 kPa (kilopascal) equals 1000 Pa.',
+      },
+      'ws-cloze-mxt8c1mh-q0o5': {
+        title: 'Question 8',
+        template:
+          'Pressure is defined as the ratio of the [force] applied perpendicularly to a surface over the [area] of that surface.',
+        distractors: ['mass', 'volume'],
+      },
+      'ws-hyp-mxt8c1mh-fh1n': {
+        title: 'Question 9',
+        sentence: 'When surface area increases, then pressure decreases',
+        piecesById: {
+          'hp-0-1mi': 'When',
+          'hp-1-1mi': 'increases',
+          'hp-2-1mi': 'surface',
+          'hp-3-1mi': 'area',
+          'hp-4-1mi': ', then',
+          'hp-5-1mi': 'decreases',
+          'hp-6-1mi': 'pressure',
+        },
+        verbAlternatives: ['increases', 'stays constant'],
+        variableAlternatives: ['force'],
+      },
+      'ws-tbl-mxt8c1mi-32qf': {
+        title: 'Question 10 - Calculating Pressure',
+        columns: ['Perpendicular Force F (N)', 'Area A (m²)', 'Pressure p (Pa)'],
+      },
+      'ws-grp-mxt8c1mi-p9uf': {
+        title: 'Pressure vs. Area Graph',
+        xLabel: 'Area A (m²)',
+        yLabel: 'Pressure p (Pa)',
+      },
+      'ws-upl-mxt8c1mj-lud0': {
+        title: 'Question 11',
+        prompt:
+          'Why do knives and scissors have very thin blades (small contact area)? Explain using the definition and formula of pressure.',
+      },
+    },
+  },
 };
 
 export const SHOWCASE_TITLE_TO_ID_EN: Readonly<Record<string, string>> = {
@@ -544,4 +669,6 @@ export const SHOWCASE_TITLE_TO_ID_EN: Readonly<Record<string, string>> = {
   'φασεις & μεταβολες του νερου': 'showcase-seed-7',
   'διαφορα δυναμικου': 'showcase-tutorial-diafora-dynamikou',
   'νομος hooke': 'showcase-tutorial-nomos-hooke',
+  'επιλυση σεναριου': 'showcase-tutorial-epilysi-senariou',
+  'φυλλο εργασιας - πιεση': 'showcase-tutorial-epilysi-senariou',
 };

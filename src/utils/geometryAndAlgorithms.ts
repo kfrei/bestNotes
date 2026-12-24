@@ -301,6 +301,8 @@ export function getPrioritizedVisionModels(baseModels?: string[]): string[] {
     'gemini-3.5-flash-lite',
     'gemini-3.1-flash-lite',
     'gemini-2.5-flash',
+    'gemma-4-31b-it',
+    'gemma-4-26b-a4b-it',
   ];
   const all = Array.from(
     new Set([
@@ -330,12 +332,17 @@ export function getPrioritizedVisionModels(baseModels?: string[]): string[] {
   return [
     'gemini-3.5-flash-lite',
     'gemini-3.1-flash-lite',
+    'gemma-4-31b-it',
+    'gemma-4-26b-a4b-it',
     'gemini-4-hydrogen',
     'gemini-3.8-flash',
   ];
 }
 
 function buildVisionGenerationConfig(cleanModelName: string): Record<string, any> {
+  if (cleanModelName.startsWith('gemma-')) {
+    return { responseMimeType: 'application/json' };
+  }
   if (cleanModelName.startsWith('gemini-4')) {
     return {
       responseMimeType: 'application/json',

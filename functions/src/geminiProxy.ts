@@ -22,7 +22,7 @@ import {
 // and automatic multi-key failover.
 // ============================================================================
 
-const GEMINI_MODEL_NAME_RE = /^gemini-[a-z0-9.-]{2,64}$/i;
+const GEMINI_MODEL_NAME_RE = /^(?:gemini|gemma)-[a-z0-9.-]{2,64}$/i;
 const MAX_PROXY_BODY_CHARS = 5_500_000;
 const USER_RATE_WINDOW_MS = 60_000;
 const USER_MAX_CALLS_PER_MINUTE = 30;

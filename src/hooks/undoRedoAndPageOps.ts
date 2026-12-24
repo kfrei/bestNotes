@@ -263,7 +263,7 @@ export function createUpdateActivePage(fnCtx: createUpdateActivePageCtx) {
   } = fnCtx;
 
   const updateActivePage = (updater: (prev: NotePage) => NotePage, recordUndo = true) => {
-      const isSandbox = Boolean(fnCtx.isLivePdfModeRef?.current);
+      const isSandbox = Boolean(fnCtx.isLivePdfModeRef?.current || fnCtx.isAdminViewerModeRef?.current);
       const liveNbId = activeNotebookLiveRef.current.id;
       const targetIdx = isDrawingRef.current
         ? (activeDrawingPageIndexRef.current ?? activePageIndexLiveRef.current)

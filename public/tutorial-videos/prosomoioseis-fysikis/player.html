@@ -401,12 +401,13 @@
         const sc = scale || 1;
         const cx = dx + dw * (fx !== undefined ? fx : 0.5);
         const cy = dy + dh * (fy !== undefined ? fy : 0.5);
+        let tx = 0, ty = 0;
         ctx.save();
         ctx.globalAlpha = clamp01(alpha);
         if (sc !== 1) {
           // Clamp transform so stage never shows awkward empty margins
-          let tx = W / 2 - cx * sc;
-          let ty = STAGE_H / 2 - cy * sc;
+          tx = W / 2 - cx * sc;
+          ty = STAGE_H / 2 - cy * sc;
           const minTx = W - (dx + dw) * sc;
           const maxTx = -dx * sc;
           const minTy = STAGE_H - (dy + dh) * sc;
@@ -436,7 +437,335 @@
         roundRectPath(ctx, dx, dy, dw, dh, 12);
         ctx.stroke();
         ctx.restore();
-        return { dx, dy, dw, dh, sc };
+        return { dx, dy, dw, dh, sc, tx, ty };
+      }
+
+      // === Live Physics & Progressive Graph Overlay Helpers (pixel-locked to screenshot) ===
+      function withFrameSpace(rect, alpha, fn) {
+        if (!rect || alpha <= 0.005) return;
+        ctx.save();
+        ctx.globalAlpha = clamp01(alpha);
+        if (rect.sc !== 1) {
+          ctx.translate(rect.tx, rect.ty);
+          ctx.scale(rect.sc, rect.sc);
+        }
+        roundRectPath(ctx, rect.dx, rect.dy, rect.dw, rect.dh, 12);
+        ctx.clip();
+        const nx = (p) => rect.dx + rect.dw * p;
+        const ny = (p) => rect.dy + rect.dh * p;
+        const nw = (p) => rect.dw * p;
+        const nh = (p) => rect.dh * p;
+        fn(nx, ny, nw, nh);
+        ctx.restore();
+      }
+
+      function paintPaperPatch(x, y, w, h, step, bg, lineColor) {
+        const gs = step || 18.5;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x, y, w, h);
+        ctx.clip();
+        ctx.fillStyle = bg || '#fdfbf5';
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeStyle = lineColor || 'rgba(214, 211, 198, 0.42)';
+        ctx.lineWidth = 0.85;
+        const x0 = Math.floor(x / gs) * gs;
+        const y0 = Math.floor(y / gs) * gs;
+        ctx.beginPath();
+        for (let gx = x0; gx <= x + w + gs; gx += gs) {
+          ctx.moveTo(gx, y); ctx.lineTo(gx, y + h);
+        }
+        for (let gy = y0; gy <= y + h + gs; gy += gs) {
+          ctx.moveTo(x, gy); ctx.lineTo(x + w, gy);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawCoilSpring(x0, y0, x1, y1, coils, radius, color, lw) {
+        const dx = x1 - x0, dy = y1 - y0;
+        const len = Math.hypot(dx, dy);
+        if (len < 6) return;
+        const ux = dx / len, uy = dy / len;
+        const px = -uy, py = ux;
+        const lead = Math.min(10, len * 0.10);
+        const bodyLen = Math.max(4, len - lead * 2);
+        ctx.save();
+        ctx.strokeStyle = color || '#1e293b';
+        ctx.lineWidth = lw || 1.9;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x0 + ux * lead, y0 + uy * lead);
+        const steps = coils * 10;
+        for (let i = 0; i <= steps; i++) {
+          const f = i / steps;
+          const ang = f * coils * Math.PI * 2;
+          const along = lead + f * bodyLen + Math.sin(ang) * (bodyLen / (coils * 5.2));
+          const perp = Math.cos(ang) * radius;
+          ctx.lineTo(x0 + ux * along + px * perp, y0 + uy * along + py * perp);
+        }
+        ctx.lineTo(x1 - ux * lead, y1 - uy * lead);
+        ctx.lineTo(x1, y1);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawGlowingDot(x, y, r, color) {
+        ctx.save();
+        ctx.fillStyle = color;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawPolylineFlowDots(pts, t, speedPx, spacing, color, r) {
+        const segs = [];
+        let total = 0;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const d = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+          segs.push({ x0: pts[i][0], y0: pts[i][1], x1: pts[i + 1][0], y1: pts[i + 1][1], d, s0: total });
+          total += d;
+        }
+        if (total < 1) return;
+        const phase = ((t * speedPx) % spacing + spacing) % spacing;
+        ctx.save();
+        for (let dist = phase; dist < total; dist += spacing) {
+          for (let i = 0; i < segs.length; i++) {
+            const sg = segs[i];
+            if (dist >= sg.s0 && dist <= sg.s0 + sg.d) {
+              const f = sg.d > 0 ? (dist - sg.s0) / sg.d : 0;
+              const px = sg.x0 + (sg.x1 - sg.x0) * f;
+              const py = sg.y0 + (sg.y1 - sg.y0) * f;
+              ctx.fillStyle = color;
+              ctx.shadowColor = color;
+              ctx.shadowBlur = 6;
+              ctx.beginPath();
+              ctx.arc(px, py, r || 4.2, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.shadowColor = 'transparent';
+              ctx.fillStyle = 'rgba(255,255,255,0.75)';
+              ctx.beginPath();
+              ctx.arc(px - 1, py - 1, (r || 4.2) * 0.36, 0, Math.PI * 2);
+              ctx.fill();
+              break;
+            }
+          }
+        }
+        ctx.restore();
+      }
+
+      // Live SHM animation overlay for shm_u.jpg (oscillating spring+mass + progressive x(t) & u(t) reveal)
+      function overlayLiveShmU(rect, alpha, p) {
+        withFrameSpace(rect, alpha, (nx, ny, nw, nh) => {
+          const pp = clamp01(p);
+          const phi = pp * Math.PI * 6; // 3 full periods matching shm_u.jpg
+          const yCenter = ny(0.550);
+          const amp = nh(0.083);
+          const massY = yCenter - amp * Math.cos(phi);
+          const massX = nx(0.313);
+          const ceilY = ny(0.309);
+          const mW = nw(0.029), mH = nh(0.030);
+
+          // 1. Erase static spring, static mass & static horizontal dashed guide line
+          paintPaperPatch(nx(0.292), ny(0.310), nw(0.044), nh(0.345), 18.5);
+          paintPaperPatch(nx(0.336), ny(0.456), nw(0.136), nh(0.025), 18.5);
+          // Re-draw ceiling line segment & equilibrium/amplitude dashed lines in that column
+          ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(nx(0.285), ceilY); ctx.lineTo(nx(0.345), ceilY); ctx.stroke();
+          // Re-draw +A / 0 / -A guide dashes to the right of the mass
+          ctx.save();
+          ctx.setLineDash([6, 4]);
+          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = '#2563eb';
+          ctx.beginPath();
+          ctx.moveTo(nx(0.334), ny(0.467)); ctx.lineTo(nx(0.396), ny(0.467));
+          ctx.moveTo(nx(0.334), ny(0.633)); ctx.lineTo(nx(0.396), ny(0.633));
+          ctx.stroke();
+          ctx.strokeStyle = '#1e293b';
+          ctx.beginPath();
+          ctx.moveTo(nx(0.334), yCenter); ctx.lineTo(nx(0.396), yCenter);
+          ctx.stroke();
+          ctx.restore();
+
+          // 2. Draw live oscillating coiled spring & shaded mass box
+          drawCoilSpring(massX, ceilY + 2, massX, massY - mH / 2, 10, nw(0.012), '#1e293b', 1.8);
+          const mg = ctx.createLinearGradient(massX - mW / 2, massY - mH / 2, massX + mW / 2, massY + mH / 2);
+          mg.addColorStop(0, '#f1f5f9'); mg.addColorStop(1, '#cbd5e1');
+          ctx.fillStyle = mg;
+          ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.8;
+          ctx.fillRect(massX - mW / 2, massY - mH / 2, mW, mH);
+          ctx.strokeRect(massX - mW / 2, massY - mH / 2, mW, mH);
+
+          // 3. Mask undrawn right part of x(t) and u(t) graphs
+          const gx0 = nx(0.479), gx1 = nx(0.812);
+          const xCur = lerp(gx0, nx(0.803), pp);
+          if (xCur < gx1 - 1) {
+            // x(t) mask
+            paintPaperPatch(xCur, ny(0.456), gx1 - xCur, nh(0.188), 18.5);
+            // u(t) mask
+            paintPaperPatch(xCur, ny(0.706), gx1 - xCur, nh(0.186), 18.5);
+            // Restore horizontal t-axes & blue dashed amplitude bounds across masked region
+            ctx.save();
+            ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.9;
+            ctx.beginPath();
+            ctx.moveTo(xCur, yCenter); ctx.lineTo(gx1, yCenter);
+            ctx.moveTo(xCur, ny(0.797)); ctx.lineTo(gx1, ny(0.797));
+            ctx.stroke();
+            ctx.setLineDash([6, 4]); ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(xCur, ny(0.467)); ctx.lineTo(nx(0.804), ny(0.467));
+            ctx.moveTo(xCur, ny(0.633)); ctx.lineTo(nx(0.804), ny(0.633));
+            ctx.moveTo(xCur, ny(0.714)); ctx.lineTo(nx(0.804), ny(0.714));
+            ctx.moveTo(xCur, ny(0.880)); ctx.lineTo(nx(0.804), ny(0.880));
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // 4. Live horizontal dashed tracker from mass to x(t) head + glowing dots on x(t) & u(t)
+          ctx.save();
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = 'rgba(120, 53, 15, 0.55)';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(massX + mW / 2 + 2, massY);
+          ctx.lineTo(xCur, massY);
+          ctx.stroke();
+          ctx.restore();
+
+          const uY = ny(0.797) + nh(0.083) * Math.sin(phi);
+          drawGlowingDot(xCur, massY, 5.2, '#92400e');
+          drawGlowingDot(xCur, uY, 5.2, '#7c3aed');
+        });
+      }
+
+      // Live SHM + Energy overlay for shm_e.jpg
+      function overlayLiveShmE(rect, alpha, p) {
+        withFrameSpace(rect, alpha, (nx, ny, nw, nh) => {
+          const pp = clamp01(p);
+          const phi = pp * Math.PI * 4.55;
+          const yCenter = ny(0.529);
+          const amp = nh(0.080);
+          const massY = yCenter + amp * Math.cos(phi);
+          const massX = nx(0.311);
+          const ceilY = ny(0.298);
+          const mW = nw(0.028), mH = nh(0.028);
+
+          paintPaperPatch(nx(0.290), ny(0.299), nw(0.044), nh(0.330), 18.5);
+          paintPaperPatch(nx(0.334), ny(0.552), nw(0.136), nh(0.018), 18.5);
+          ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(nx(0.285), ceilY); ctx.lineTo(nx(0.345), ceilY); ctx.stroke();
+
+          drawCoilSpring(massX, ceilY + 2, massX, massY - mH / 2, 10, nw(0.012), '#1e293b', 1.8);
+          const mg = ctx.createLinearGradient(massX - mW / 2, massY - mH / 2, massX + mW / 2, massY + mH / 2);
+          mg.addColorStop(0, '#f1f5f9'); mg.addColorStop(1, '#cbd5e1');
+          ctx.fillStyle = mg; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.8;
+          ctx.fillRect(massX - mW / 2, massY - mH / 2, mW, mH);
+          ctx.strokeRect(massX - mW / 2, massY - mH / 2, mW, mH);
+
+          const gx0 = nx(0.477), gx1 = nx(0.780);
+          const xCur = lerp(gx0, nx(0.772), pp);
+          if (xCur < gx1 - 1) {
+            paintPaperPatch(xCur, ny(0.440), gx1 - xCur, nh(0.180), 18.5);
+            paintPaperPatch(xCur, ny(0.716), gx1 - xCur, nh(0.172), 18.5);
+            ctx.save();
+            ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.9;
+            ctx.beginPath();
+            ctx.moveTo(xCur, yCenter); ctx.lineTo(gx1, yCenter);
+            ctx.moveTo(xCur, ny(0.880)); ctx.lineTo(gx1, ny(0.880));
+            ctx.stroke();
+            ctx.setLineDash([6, 4]); ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(xCur, ny(0.449)); ctx.lineTo(nx(0.773), ny(0.449));
+            ctx.moveTo(xCur, ny(0.609)); ctx.lineTo(nx(0.773), ny(0.609));
+            ctx.moveTo(xCur, ny(0.722)); ctx.lineTo(nx(0.773), ny(0.722));
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          ctx.save();
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = 'rgba(120, 53, 15, 0.55)'; ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.moveTo(massX + mW / 2 + 2, massY); ctx.lineTo(xCur, massY); ctx.stroke();
+          ctx.restore();
+
+          const cosV = Math.cos(phi);
+          const uFrac = cosV * cosV;
+          const kFrac = 1 - uFrac;
+          const eBot = ny(0.880), eH = nh(0.158);
+          drawGlowingDot(xCur, massY, 5.0, '#92400e');
+          drawGlowingDot(xCur, eBot - kFrac * eH, 4.8, '#2563eb');
+          drawGlowingDot(xCur, eBot - uFrac * eH, 4.8, '#059669');
+        });
+      }
+
+      // Live Coupled Springs & Pulley overlay for pulley_mini.jpg
+      function overlayLivePulleyMini(rect, alpha, t) {
+        withFrameSpace(rect, alpha, (nx, ny, nw, nh) => {
+          const disp = Math.sin(t * 2.6) * 0.032; // smooth harmonic oscillation
+          const greenX = nx(0.303 + disp);
+          const greenY = ny(0.289);
+          const gW = nw(0.026), gH = nh(0.064);
+          const blueX = nx(0.478);
+          const blueY = ny(0.676 + disp * 1.45);
+          const bW = nw(0.038), bH = nh(0.038);
+          const pulX = nx(0.460), pulY = ny(0.293), pulR = nw(0.019);
+
+          // Erase static horizontal spring + green block + string
+          paintPaperPatch(nx(0.165), ny(0.252), nw(0.275), nh(0.067), 18.5);
+          // Erase static vertical string + blue block + vertical spring
+          paintPaperPatch(nx(0.446), ny(0.316), nw(0.056), nh(0.600), 18.5);
+          // Re-draw horizontal shelf & vertical wall lines
+          ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(nx(0.163), ny(0.321)); ctx.lineTo(nx(0.442), ny(0.321));
+          ctx.moveTo(nx(0.442), ny(0.321)); ctx.lineTo(nx(0.442), ny(0.917));
+          ctx.stroke();
+
+          // Horizontal spring + green block
+          drawCoilSpring(nx(0.164), greenY, greenX - gW / 2, greenY, 10, nh(0.019), '#1e293b', 1.8);
+          ctx.fillStyle = 'rgba(134, 239, 172, 0.72)'; ctx.strokeStyle = '#15803d'; ctx.lineWidth = 2;
+          ctx.fillRect(greenX - gW / 2, greenY - gH / 2, gW, gH);
+          ctx.strokeRect(greenX - gW / 2, greenY - gH / 2, gW, gH);
+
+          // Connecting string over pulley
+          ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.7;
+          ctx.beginPath();
+          ctx.moveTo(greenX + gW / 2, ny(0.268));
+          ctx.lineTo(pulX, ny(0.268));
+          ctx.moveTo(blueX, pulY);
+          ctx.lineTo(blueX, blueY - bH / 2);
+          ctx.stroke();
+
+          // Rotating spoke inside pulley
+          ctx.save();
+          ctx.translate(pulX, pulY);
+          ctx.fillStyle = '#fdfbf5';
+          ctx.beginPath(); ctx.arc(0, 0, pulR * 0.85, 0, Math.PI * 2); ctx.fill();
+          ctx.rotate(disp * 26);
+          ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.moveTo(-pulR * 0.7, 0); ctx.lineTo(pulR * 0.7, 0); ctx.stroke();
+          ctx.fillStyle = '#1e293b';
+          ctx.beginPath(); ctx.arc(0, 0, 2.8, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+
+          // Vertical blue block + bottom vertical spring (compresses when blue moves down!)
+          const sprTopY = Math.max(ny(0.750), blueY + bH / 2 + 2);
+          drawCoilSpring(nx(0.469), sprTopY, nx(0.469), ny(0.914), 10, nw(0.014), '#1e293b', 1.8);
+          const bg = ctx.createLinearGradient(blueX - bW / 2, blueY - bH / 2, blueX - bW / 2, blueY + bH / 2);
+          bg.addColorStop(0, '#93c5fd'); bg.addColorStop(1, '#dbeafe');
+          ctx.fillStyle = bg; ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 2;
+          ctx.fillRect(blueX - bW / 2, blueY - bH / 2, bW, bH);
+          ctx.strokeRect(blueX - bW / 2, blueY - bH / 2, bW, bH);
+        });
       }
 
       // Crisp Warm Liquid Glass callout badge (top-right or contextual)
@@ -605,8 +934,8 @@
         for (let i = 1; i <= nDraw; i++) ctx.lineTo(pts[i].x, pts[i].y);
         ctx.stroke();
 
-        // Draw ball at left top (u: 0.38..0.52)
-        const pBall = easeOutCubic((u - 0.38) / 0.14);
+        // Draw ball at left top (u: 0.38..0.58)
+        const pBall = easeOutCubic((u - 0.38) / 0.16);
         if (pBall > 0) {
           ctx.beginPath();
           ctx.arc(285, 265, 22 * pBall, 0, Math.PI * 2);
@@ -617,25 +946,8 @@
           ctx.stroke();
         }
 
-        // Draw horizontal spring at bottom-right (u: 0.50..0.64)
-        const pSpr = easeOutCubic((u - 0.50) / 0.14);
-        if (pSpr > 0) {
-          ctx.strokeStyle = '#0f172a';
-          ctx.lineWidth = 3.2;
-          ctx.beginPath();
-          const sx0 = 760, sy0 = 590;
-          ctx.moveTo(sx0, sy0);
-          const coils = Math.floor(pSpr * 18);
-          for (let k = 1; k <= coils; k++) {
-            const cx = sx0 + k * 7;
-            const cy = sy0 - k * 5.2 + (k % 2 === 0 ? 12 : -12);
-            ctx.lineTo(cx, cy);
-          }
-          ctx.stroke();
-        }
-
-        // Animated Lasso selection around the whole sketch (u: 0.65..0.84)
-        const pLasso = easeInOutCubic((u - 0.65) / 0.18);
+        // Animated Lasso selection around the whole sketch (u: 0.58..0.84)
+        const pLasso = easeInOutCubic((u - 0.58) / 0.22);
         if (pLasso > 0) {
           ctx.save();
           ctx.strokeStyle = '#2563eb';
@@ -652,7 +964,7 @@
         if (u < 0.38) {
           const pt = pts[nDraw];
           drawCursor(pt.x, pt.y, 1);
-        } else if (u < 0.52) {
+        } else if (u < 0.56) {
           drawCursor(285 + Math.cos(pBall * Math.PI * 2) * 22, 265 + Math.sin(pBall * Math.PI * 2) * 22, 1);
         } else if (u < 0.84) {
           drawCursor(215 + 760 * pLasso, 215 + 525 * pLasso, 1);
@@ -674,19 +986,19 @@
         ctx.font = `800 ${fontSize}px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif`;
         ctx.textBaseline = 'middle';
         ctx.textAlign = 'left';
-        const spaceW = ctx.measureText(' ').width;
+        const spaceW = ctx.measureText(' ').width + 5;
         const widths = activePh.words.map((w) => ctx.measureText(w.text).width);
         const totalW = widths.reduce((a, b) => a + b, 0) + spaceW * Math.max(0, widths.length - 1);
         let curX = (W - totalW) / 2;
         const baseY = STAGE_H - 58;
         for (let i = 0; i < activePh.words.length; i++) {
           const wd = activePh.words[i];
-          const isCur = wordHighlightEnabled && t >= wd.t0 - 0.03 && t <= wd.t1 + 0.05;
+          const isCur = wordHlEnabled && t >= wd.t0 - 0.03 && t <= wd.t1 + 0.05;
           ctx.save();
           if (isCur) {
             const cx = curX + widths[i] / 2;
             ctx.translate(cx, baseY);
-            ctx.scale(1.045, 1.045);
+            ctx.scale(1.035, 1.035);
             ctx.translate(-cx, -baseY);
           }
           ctx.lineJoin = 'round';
@@ -728,152 +1040,406 @@
         const u = clamp01((t - sc.sceneStart) / Math.max(0.1, sc.sceneEnd - sc.sceneStart));
 
         if (sIdx === 0) {
-          // Scene 1: Sim Panel (6 labs) -> Mini-Player
+          // Scene 1: Sim Panel (6 labs) -> Mini-Player (with live oscillating springs & pulley!)
           const fadeToMini = easeInOutCubic((u - 0.48) / 0.14);
           if (fadeToMini < 0.99) {
-            const z1 = lerp(1.0, 1.32, easeInOutCubic(Math.min(1, u / 0.48)));
+            const z1 = lerp(1.0, 1.28, easeInOutCubic(Math.min(1, u / 0.48)));
             drawFrame('shm_0', 1 - fadeToMini, z1, 0.14, 0.24);
-            // Soft highlight box around the 6 lab tabs
             if (u > 0.10 && u < 0.46) {
               drawGlassBadge(W - 375, 28, '6 Εργαστήρια στο Πάνελ Sim', 'Κυκλώματα · Ελατήρια · Δυνάμεις · Θερμότητα · Άτομο · Μηχανική', '#1b2a4a', easeOutCubic((u - 0.10) / 0.10) * (1 - fadeToMini));
             }
           }
           if (fadeToMini > 0.01) {
-            const z2 = lerp(1.02, 1.36, easeInOutCubic((u - 0.54) / 0.40));
-            drawFrame('pulley_mini', fadeToMini, z2, 0.50, 0.12);
+            const z2 = lerp(1.02, 1.24, easeInOutCubic((u - 0.54) / 0.40));
+            const rMini = drawFrame('pulley_mini', fadeToMini, z2, 0.44, 0.34);
+            overlayLivePulleyMini(rMini, fadeToMini, t);
             drawGlassBadge(28, 28, 'Νέο Πλωτό Mini-Player', '▶ Έναρξη · ↺ Επαναφορά · Δυνάμεις · Ρυθμίσεις ▾', '#2563eb', fadeToMini);
           }
         } else if (sIdx === 1) {
-          // Scene 2: Circuits — inserting bulbs/battery/ammeter -> live colored current flow
-          if (u < 0.24) {
-            drawFrame('circ_0', 1, lerp(1.0, 1.08, u / 0.24), 0.5, 0.5);
+          // Scene 2: Circuits — inserting bulbs/battery/ammeter -> LIVE animated current flow & glowing bulbs!
+          if (u < 0.22) {
+            drawFrame('circ_0', 1, lerp(1.0, 1.07, u / 0.22), 0.5, 0.5);
             drawGlassBadge(28, 28, 'Κυκλώματα · Εισαγωγή Στοιχείων', 'Λαμπτήρες, μπαταρίες, διακόπτες & αμπερόμετρα', '#1b2a4a', easeOutCubic(u / 0.10));
-          } else if (u < 0.48) {
-            const a = easeInOutCubic((u - 0.24) / 0.10);
-            drawFrame('circ_0', 1 - a, 1.08, 0.5, 0.5);
-            drawFrame('circ_1', a, lerp(1.0, 1.06, (u - 0.24) / 0.24), 0.5, 0.55);
+          } else if (u < 0.44) {
+            const a = easeInOutCubic((u - 0.22) / 0.09);
+            drawFrame('circ_0', 1 - a, 1.07, 0.5, 0.5);
+            drawFrame('circ_1', a, lerp(1.0, 1.05, (u - 0.22) / 0.22), 0.5, 0.55);
             drawGlassBadge(28, 28, 'Σύνδεση με Καλώδια', 'Κλειστό κύκλωμα σε σειρά & παράλληλα', '#2563eb', 1);
           } else {
-            const a = easeInOutCubic((u - 0.48) / 0.10);
-            drawFrame('circ_1', 1 - a, 1.06, 0.5, 0.55);
-            const rect = drawFrame('circ_2', a, lerp(1.0, 1.14, (u - 0.52) / 0.44), 0.62, 0.52);
-            // Subtle animated golden bulb glow pulse on top-right glowing bulb
-            if (rect && a > 0.5) {
-              const pulse = 0.5 + 0.5 * Math.sin(t * 7.5);
-              ctx.save();
-              ctx.globalAlpha = 0.22 + 0.18 * pulse;
-              const gx = rect.dx + rect.dw * 0.785;
-              const gy = rect.dy + rect.dh * 0.47;
-              const grd = ctx.createRadialGradient(gx, gy, 4, gx, gy, 58 + pulse * 14);
-              grd.addColorStop(0, '#fde047');
-              grd.addColorStop(1, 'rgba(253, 224, 71, 0)');
-              ctx.fillStyle = grd;
-              ctx.beginPath();
-              ctx.arc(gx, gy, 72, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.restore();
+            const a = easeInOutCubic((u - 0.44) / 0.09);
+            drawFrame('circ_1', 1 - a, 1.05, 0.5, 0.55);
+            const rect = drawFrame('circ_2', a, lerp(1.0, 1.12, (u - 0.48) / 0.48), 0.60, 0.52);
+            if (rect && a > 0.15) {
+              withFrameSpace(rect, a, (nx, ny, nw, nh) => {
+                // Live conventional current flow dots along main & parallel branches
+                const mainRight = [
+                  [nx(0.638), ny(0.418)], [nx(0.762), ny(0.418)], [nx(0.801), ny(0.440)],
+                  [nx(0.801), ny(0.842)], [nx(0.536), ny(0.842)]
+                ];
+                const mainLeft = [
+                  [nx(0.464), ny(0.842)], [nx(0.402), ny(0.842)], [nx(0.402), ny(0.530)]
+                ];
+                const topBranch = [
+                  [nx(0.402), ny(0.530)], [nx(0.402), ny(0.296)], [nx(0.638), ny(0.296)], [nx(0.638), ny(0.418)]
+                ];
+                const midBranch = [
+                  [nx(0.402), ny(0.530)], [nx(0.490), ny(0.530)], [nx(0.638), ny(0.552)], [nx(0.638), ny(0.418)]
+                ];
+                drawPolylineFlowDots(mainLeft, t, 88, 26, '#0ea5e9', 4.4);
+                drawPolylineFlowDots(mainRight, t, 88, 26, '#0ea5e9', 4.4);
+                drawPolylineFlowDots(topBranch, t, 46, 26, '#22c55e', 4.0);
+                drawPolylineFlowDots(midBranch, t, 46, 26, '#10b981', 4.0);
+
+                // Pulsing golden glow on all 3 bulbs (strongest on main-branch bulb!)
+                const pulse = 0.5 + 0.5 * Math.sin(t * 6.5);
+                const bulbs = [
+                  { x: nx(0.762), y: ny(0.375), r: 66 + pulse * 14, al: 0.28 + 0.16 * pulse },
+                  { x: nx(0.556), y: ny(0.258), r: 38 + pulse * 8,  al: 0.16 + 0.10 * pulse },
+                  { x: nx(0.490), y: ny(0.492), r: 38 + pulse * 8,  al: 0.16 + 0.10 * pulse },
+                ];
+                for (const b of bulbs) {
+                  ctx.save();
+                  ctx.globalAlpha = b.al;
+                  const grd = ctx.createRadialGradient(b.x, b.y, 4, b.x, b.y, b.r);
+                  grd.addColorStop(0, '#fde047');
+                  grd.addColorStop(1, 'rgba(253, 224, 71, 0)');
+                  ctx.fillStyle = grd;
+                  ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+                  ctx.restore();
+                }
+              });
             }
             drawGlassBadge(W - 355, 28, 'Ζωντανή Ροή & Λάμψη', 'Ξεχωριστό χρώμα ρεύματος ανά κλάδο (I₁, I₂, Iολ)', '#ea580c', a);
           }
         } else if (sIdx === 2) {
-          // Scene 3: Forces — Step-by-step vector decomposition
-          const stepMorph = easeInOutCubic((u - 0.36) / 0.18);
-          drawFrame('force_0', 1 - stepMorph, lerp(1.0, 1.08, u), 0.5, 0.52);
-          drawFrame('force_1', stepMorph, lerp(1.0, 1.12, Math.max(0, (u - 0.36) / 0.64)), 0.52, 0.55);
-          if (u > 0.20 && u < 0.48) {
-            drawClickRipple(162, 316, (u - 0.24) / 0.22, '#2563eb');
-            drawCursor(lerp(240, 162, easeOutCubic((u - 0.14) / 0.12)), lerp(380, 316, easeOutCubic((u - 0.14) / 0.12)), 1 - Math.max(0, (u - 0.40) / 0.08));
+          // Scene 3: Forces — CRISP 4-step progressive decomposition (zero ghosting!)
+          const rect = drawFrame('force_1', 1, lerp(1.0, 1.10, u), 0.50, 0.56);
+          if (rect) {
+            withFrameSpace(rect, 1, (nx, ny, nw, nh) => {
+              const ox = nx(0.323), oy = ny(0.756);
+              const tipX = nx(0.687), tipY = ny(0.435);
+              // Step progress gates
+              const pAxes = easeOutCubic((u - 0.22) / 0.16);
+              const pDash = easeOutCubic((u - 0.40) / 0.16);
+              const pFx   = easeOutCubic((u - 0.56) / 0.16);
+              const pFy   = easeOutCubic((u - 0.72) / 0.16);
+
+              // Mask out axes, dashed lines, Fx, Fy progressively until each step reveals them!
+              if (pAxes < 0.99) {
+                // Hide y-axis top arrow + label until pAxes
+                const yHideTop = ny(0.335);
+                const yHideBot = lerp(ny(0.745), yHideTop, pAxes);
+                if (yHideBot > yHideTop) paintPaperPatch(nx(0.305), yHideTop, nw(0.036), yHideBot - yHideTop, 18.5);
+                // Hide x-axis right arrow + label until pAxes
+                const xHideLeft = lerp(nx(0.336), nx(0.758), pAxes);
+                if (nx(0.758) > xHideLeft) paintPaperPatch(xHideLeft, ny(0.738), nx(0.758) - xHideLeft, nh(0.038), 18.5);
+              }
+              if (pDash < 0.99) {
+                // Hide horizontal dashed line (from tipX leftwards to ox)
+                const hxEnd = lerp(tipX - 8, ox + 4, pDash);
+                if (hxEnd > ox + 4) paintPaperPatch(ox + 4, tipY - 8, hxEnd - (ox + 4), 16, 18.5);
+                // Hide vertical dashed line (from tipY downwards to oy)
+                const vyEnd = lerp(tipY + 8, oy - 4, pDash);
+                if (oy - 4 > vyEnd) paintPaperPatch(tipX - 8, vyEnd, 16, (oy - 4) - vyEnd, 18.5);
+              }
+              if (pFx < 0.99) {
+                // Hide red Fx vector & "Fx = Fσυν(θ)" label until pFx grows from left to right
+                const fxCut = lerp(ox + 6, tipX + 4, pFx);
+                if (tipX + 4 > fxCut) {
+                  paintPaperPatch(fxCut, oy - 7, (tipX + 4) - fxCut, 14, 18.5);
+                  // Re-draw black x-axis underneath if axes already revealed
+                  if (pAxes > 0.2) {
+                    ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.9;
+                    ctx.beginPath(); ctx.moveTo(fxCut, oy); ctx.lineTo(Math.min(tipX + 4, lerp(ox, nx(0.728), pAxes)), oy); ctx.stroke();
+                  }
+                }
+                if (pFx < 0.85) paintPaperPatch(nx(0.455), ny(0.764), nw(0.110), nh(0.036), 18.5);
+              }
+              if (pFy < 0.99) {
+                // Hide red Fy vector & "Fy = Fημ(θ)" label until pFy grows upward
+                const fyCut = lerp(oy - 6, tipY - 4, pFy);
+                if (fyCut > tipY - 4) {
+                  paintPaperPatch(ox - 7, tipY - 4, 14, fyCut - (tipY - 4), 18.5);
+                  if (pAxes > 0.2) {
+                    ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.9;
+                    ctx.beginPath(); ctx.moveTo(ox, fyCut); ctx.lineTo(ox, Math.max(tipY - 4, lerp(oy, ny(0.370), pAxes)), oy); ctx.stroke();
+                  }
+                }
+                if (pFy < 0.85) paintPaperPatch(nx(0.246), ny(0.576), nw(0.072), nh(0.036), 18.5);
+              }
+
+              // Subtle glowing leading bead on the actively growing step
+              if (pFx > 0.02 && pFx < 0.98) drawGlowingDot(lerp(ox, tipX, pFx), oy, 5.2, '#dc2626');
+              if (pFy > 0.02 && pFy < 0.98) drawGlowingDot(ox, lerp(oy, tipY, pFy), 5.2, '#dc2626');
+            });
+          }
+          // Visible hand/pointer clicking "Επόμ. ▶" on every step (u = 0.22, 0.40, 0.56, 0.72)
+          if (rect && u > 0.10 && u < 0.90) {
+            withFrameSpace(rect, 1, (nx, ny) => {
+              const btnX = nx(0.132), btnY = ny(0.326);
+              const enterP = easeOutCubic((u - 0.10) / 0.10);
+              const exitP = clamp01((u - 0.82) / 0.08);
+              const cx = lerp(nx(0.24), btnX, enterP);
+              const cy = lerp(ny(0.46), btnY, enterP);
+              const stepTimes = [0.22, 0.40, 0.56, 0.72];
+              let pressScale = 1.0;
+              for (const stT of stepTimes) {
+                if (u >= stT && u <= stT + 0.14) {
+                  const rp = (u - stT) / 0.14;
+                  drawClickRipple(btnX, btnY, rp, '#2563eb');
+                  if (rp < 0.35) pressScale = 0.88;
+                }
+              }
+              ctx.save();
+              ctx.globalAlpha = 1 - exitP;
+              ctx.translate(cx, cy);
+              ctx.scale(pressScale, pressScale);
+              // Clean pointing hand cursor
+              ctx.font = '26px -apple-system, "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'top';
+              ctx.shadowColor = 'rgba(15, 23, 42, 0.28)';
+              ctx.shadowBlur = 6;
+              ctx.shadowOffsetY = 2;
+              ctx.fillText('👆', 0, -4);
+              ctx.restore();
+            });
           }
           drawGlassBadge(W - 365, 28, 'Δυνάμεις · Επόμενο Βήμα', 'Σταδιακή ανάλυση σε Fx = F·συν(θ) & Fy = F·ημ(θ)', '#dc2626', easeOutCubic(u / 0.12));
         } else if (sIdx === 3) {
-          // Scene 4: Heat — Empty vessels -> Thermal Equilibrium (80°C & 20°C) -> Heating to 100°C Boiling!
-          if (u < 0.22) {
-            drawFrame('heat_empty', 1, lerp(1.0, 1.18, u / 0.22), 0.14, 0.48);
+          // Scene 4: Heat — Empty vessels -> LIVE Thermal Equilibrium -> LIVE Heating & Boiling 100°C!
+          if (u < 0.18) {
+            drawFrame('heat_empty', 1, lerp(1.0, 1.14, u / 0.18), 0.14, 0.48);
             drawGlassBadge(W - 375, 28, 'Θερμότητα · Εισαγωγή Στοιχείων', 'Δοχεία, θερμόμετρα & λύχνος από το πάνελ Sim', '#ea580c', 1);
-          } else if (u < 0.44) {
-            const a = easeInOutCubic((u - 0.22) / 0.08);
-            drawFrame('heat_empty', 1 - a, 1.18, 0.14, 0.48);
-            drawFrame('heat_eq0', a, 1.02, 0.5, 0.5);
-            drawGlassBadge(W - 340, 28, 'Θερμική Ισορροπία', 'Αρχικές θερμοκρασίες: 80,0 °C & 20,0 °C', '#2563eb', a);
-          } else if (u < 0.68) {
-            const m1 = easeInOutCubic((u - 0.44) / 0.10);
-            const m2 = easeInOutCubic((u - 0.56) / 0.10);
-            drawFrame('heat_eq0', 1 - m1, 1.02, 0.5, 0.5);
-            drawFrame('heat_eq1', m1 * (1 - m2), 1.04, 0.55, 0.54);
-            drawFrame('heat_eq2', m2, 1.08, 0.60, 0.54);
-            drawGlassBadge(W - 355, 28, 'Σύγκλιση Καμπυλών θ–t', '55,8 °C ↔ 55,7 °C · Επίτευξη ισορροπίας', '#0f766e', 1);
+          } else if (u < 0.64) {
+            const fadeIn = easeInOutCubic((u - 0.18) / 0.06);
+            if (fadeIn < 0.99) drawFrame('heat_empty', 1 - fadeIn, 1.14, 0.14, 0.48);
+            const pEq = easeInOutCubic((u - 0.22) / 0.38);
+            const rEq = drawFrame('heat_eq2', fadeIn, lerp(1.0, 1.07, pEq), 0.56, 0.55);
+            withFrameSpace(rEq, fadeIn, (nx, ny, nw, nh) => {
+              // 1. Progressive left-to-right curve reveal on white chart card
+              const gx0 = nx(0.538), gx1 = nx(0.968);
+              const xCur = lerp(gx0, nx(0.933), pEq);
+              const gyTop = ny(0.408), gyBot = ny(0.768);
+              if (xCur < gx1 - 1) {
+                ctx.fillStyle = '#fdfdfb';
+                ctx.fillRect(xCur, gyTop, gx1 - xCur, gyBot - gyTop);
+                // Re-draw subtle chart gridlines & ambient 20°C dashed line
+                ctx.strokeStyle = 'rgba(203, 213, 225, 0.35)'; ctx.lineWidth = 0.8;
+                for (let f = 0.25; f <= 0.75; f += 0.25) {
+                  const ly = lerp(gyTop, gyBot, f);
+                  ctx.beginPath(); ctx.moveTo(xCur, ly); ctx.lineTo(nx(0.935), ly); ctx.stroke();
+                }
+                ctx.save();
+                ctx.setLineDash([5, 4]); ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.2;
+                ctx.beginPath(); ctx.moveTo(xCur, ny(0.697)); ctx.lineTo(nx(0.935), ny(0.697)); ctx.stroke();
+                ctx.restore();
+              }
+              // 2. Live temperatures along Newton's cooling/heating exponentials
+              const tA = 55.9 + 24.1 * Math.exp(-3.45 * pEq);
+              const tB = 55.7 - 35.7 * Math.exp(-3.45 * pEq);
+              const yA = lerp(gyBot, gyTop, tA / 100);
+              const yB = lerp(gyBot, gyTop, tB / 100);
+              drawGlowingDot(xCur, yA, 4.8, '#334155');
+              drawGlowingDot(xCur, yB, 4.8, '#7c3aed');
+              ctx.font = '700 12px -apple-system, system-ui, sans-serif';
+              ctx.fillStyle = '#334155'; ctx.fillText(tA.toFixed(1) + '°', xCur + 7, yA - 3);
+              ctx.fillStyle = '#7c3aed'; ctx.fillText(tB.toFixed(1) + '°', xCur + 7, yB + 11);
+
+              // 3. Live temperature badges above Thermometers A & B
+              const drawTempPill = (cx, cy, val, borderCol) => {
+                const pw = nw(0.056), ph = nh(0.029);
+                roundRectPath(ctx, cx - pw / 2, cy - ph / 2, pw, ph, 5);
+                ctx.fillStyle = '#ffffff'; ctx.fill();
+                ctx.strokeStyle = borderCol; ctx.lineWidth = 1.5; ctx.stroke();
+                ctx.fillStyle = '#0f172a'; ctx.font = '700 12.5px -apple-system, system-ui, sans-serif';
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText(val.toFixed(1) + ' °C', cx, cy + 0.5);
+                ctx.textAlign = 'left';
+              };
+              drawTempPill(nx(0.270), ny(0.382), tA, '#475569');
+              drawTempPill(nx(0.380), ny(0.382), tB, '#7c3aed');
+
+              // 4. Live ticking digital stopwatch (bottom-left)
+              const mins = Math.floor((pEq * 16.238));
+              const secs = ((pEq * 16.238) - mins) * 60;
+              const swStr = String(mins).padStart(2, '0') + ':' + secs.toFixed(1).padStart(4, '0');
+              ctx.fillStyle = '#0f172a';
+              ctx.fillRect(nx(0.025), ny(0.794), nw(0.110), nh(0.036));
+              ctx.fillStyle = '#ffffff'; ctx.font = '700 20px ui-monospace, SFMono-Regular, monospace';
+              ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+              ctx.fillText(swStr, nx(0.080), ny(0.812));
+              ctx.textAlign = 'left';
+            });
+            drawGlassBadge(W - 355, 28, 'Θερμική Ισορροπία (80 °C ↔ 20 °C)', 'Ζωντανή σύγκλιση καμπυλών θ–t στους 55,8 °C', '#0f766e', fadeIn);
           } else {
-            const m3 = easeInOutCubic((u - 0.68) / 0.09);
-            const m4 = easeInOutCubic((u - 0.80) / 0.12);
-            drawFrame('heat_eq2', 1 - m3, 1.08, 0.60, 0.54);
-            drawFrame('heat_boil0', m3 * (1 - m4), 1.03, 0.5, 0.54);
-            drawFrame('heat_boil1', m4, lerp(1.03, 1.12, Math.max(0, (u - 0.82) / 0.18)), 0.52, 0.54);
-            drawGlassBadge(W - 365, 28, 'Θέρμανση & Βρασμός 100 °C', 'Οριζόντιο πλατό αλλαγής φάσης στο διάγραμμα θ–t', '#dc2626', m3);
+            const fadeB = easeInOutCubic((u - 0.64) / 0.06);
+            if (fadeB < 0.99) drawFrame('heat_eq2', 1 - fadeB, 1.07, 0.56, 0.55);
+            const pBoil = easeInOutCubic((u - 0.67) / 0.30);
+            const rBoil = drawFrame('heat_boil1', fadeB, lerp(1.0, 1.09, pBoil), 0.52, 0.56);
+            withFrameSpace(rBoil, fadeB, (nx, ny, nw, nh) => {
+              // 1. Progressive reveal of blue heating curve + 100°C boiling plateau
+              const gx0 = nx(0.449), gxEnd = nx(0.855);
+              const xCur = lerp(gx0, gxEnd, pBoil);
+              const gyTop = ny(0.410), gyBot = ny(0.896);
+              if (xCur < nx(0.895)) {
+                ctx.fillStyle = '#fdfdfb';
+                ctx.fillRect(xCur, gyTop, nx(0.895) - xCur, gyBot - gyTop);
+                ctx.save();
+                ctx.setLineDash([5, 4]); ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.2;
+                ctx.beginPath(); ctx.moveTo(xCur, ny(0.806)); ctx.lineTo(nx(0.910), ny(0.806)); ctx.stroke();
+                ctx.restore();
+              }
+              const plateauP = 0.84;
+              const tempC = pBoil < plateauP ? lerp(20, 100, pBoil / plateauP) : 100.0;
+              const yCur = lerp(ny(0.898), ny(0.432), tempC / 100);
+              drawGlowingDot(xCur, yCur, 5.0, '#0284c7');
+              ctx.fillStyle = '#0284c7'; ctx.font = '700 12.5px -apple-system, system-ui, sans-serif';
+              ctx.fillText(tempC.toFixed(1) + '°C', xCur + 8, yCur - 3);
+
+              // 2. Flickering Bunsen burner flame
+              const flick = Math.sin(t * 22) * 3 + Math.cos(t * 15) * 2;
+              const fx = nx(0.317), fy = ny(0.774);
+              ctx.save();
+              ctx.globalAlpha = 0.72;
+              const fg = ctx.createRadialGradient(fx, fy - 4, 2, fx, fy - 6, 26 + flick);
+              fg.addColorStop(0, '#fef08a'); fg.addColorStop(0.55, '#fb923c'); fg.addColorStop(1, 'rgba(234,88,12,0)');
+              ctx.fillStyle = fg;
+              ctx.beginPath(); ctx.ellipse(fx, fy - 6, 15 + flick * 0.4, 24 + flick, 0, 0, Math.PI * 2); ctx.fill();
+              ctx.restore();
+
+              // 3. Rising boiling bubbles inside beaker
+              const bubbleIntensity = clamp01((tempC - 45) / 55);
+              if (bubbleIntensity > 0.05) {
+                const nBub = Math.floor(6 + bubbleIntensity * 16);
+                ctx.save();
+                for (let bi = 0; bi < nBub; bi++) {
+                  const bx = nx(0.287 + ((bi * 37) % 62) * 0.001);
+                  const speedB = 0.45 + (bi % 4) * 0.18 + bubbleIntensity * 0.4;
+                  const phaseB = ((t * speedB + bi * 0.23) % 1);
+                  const by = lerp(ny(0.732), ny(0.618), phaseB);
+                  const br = (2.0 + (bi % 3) * 1.3) * (0.6 + 0.5 * bubbleIntensity);
+                  ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+                  ctx.beginPath(); ctx.arc(bx + Math.sin(t * 6 + bi) * 2, by, br, 0, Math.PI * 2); ctx.fill();
+                }
+                ctx.restore();
+              }
+
+              // 4. Live thermometer badge + stopwatch
+              const pw = nw(0.058), ph = nh(0.029);
+              roundRectPath(ctx, nx(0.296) - pw / 2, ny(0.369) - ph / 2, pw, ph, 5);
+              ctx.fillStyle = '#ffffff'; ctx.fill();
+              ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 1.5; ctx.stroke();
+              ctx.fillStyle = '#0f172a'; ctx.font = '700 12.5px -apple-system, system-ui, sans-serif';
+              ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+              ctx.fillText(tempC.toFixed(1) + ' °C', nx(0.296), ny(0.369));
+              const swM = Math.floor(pBoil * 4.37);
+              const swS = ((pBoil * 4.37) - swM) * 60;
+              ctx.fillStyle = '#0f172a';
+              ctx.fillRect(nx(0.285), ny(0.200), nw(0.110), nh(0.036));
+              ctx.fillStyle = '#ffffff'; ctx.font = '700 20px ui-monospace, SFMono-Regular, monospace';
+              ctx.fillText(String(swM).padStart(2, '0') + ':' + swS.toFixed(1).padStart(4, '0'), nx(0.340), ny(0.218));
+              ctx.textAlign = 'left';
+            });
+            drawGlassBadge(W - 365, 28, 'Θέρμανση & Βρασμός 100 °C', 'Οριζόντιο πλατό αλλαγής φάσης στο διάγραμμα θ–t', '#dc2626', fadeB);
           }
         } else if (sIdx === 4) {
-          // Scene 5: Springs & SHM — scale pointer arrow + live x-t, u-t, K-U-E graphs
-          if (u < 0.42) {
-            const z = lerp(1.0, 1.24, easeInOutCubic(u / 0.40));
-            drawFrame('shm_0', 1, z, 0.40, 0.54);
+          // Scene 5: Springs & SHM — LIVE oscillating spring + synchronized x(t), u(t) & K/U/E graphs!
+          if (u < 0.34) {
+            const z = lerp(1.0, 1.18, easeInOutCubic(u / 0.34));
+            const r0 = drawFrame('shm_0', 1, z, 0.38, 0.54);
+            // Gently pull the SINGLE spring & mass up to +A and down to -A along the exact shm_0.jpg scale!
+            withFrameSpace(r0, 1, (nx, ny, nw, nh) => {
+              const pull = Math.sin(easeInOutCubic(u / 0.34) * Math.PI * 1.5); // 0 -> +1 (+A) -> 0 -> -1 (-A)
+              const massX = nx(0.314), ceilY = ny(0.446);
+              const y0 = ny(0.761), ampY = nh(0.1075);
+              const massY = y0 - pull * ampY;
+              const mW = nw(0.029), mH = nh(0.039);
+
+              // 1. Cleanly erase ONLY the static spring & mass (leaving +A/0/-A scale and dashed lines intact!)
+              paintPaperPatch(nx(0.295), ny(0.448), nw(0.039), nh(0.365), 18.5);
+              // Erase old black pointer arrow at 0 on the scale
+              paintPaperPatch(nx(0.278), ny(0.750), nw(0.017), nh(0.022), 18.5);
+              // Re-draw ceiling line & equilibrium 0 tick
+              ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+              ctx.beginPath(); ctx.moveTo(nx(0.290), ceilY); ctx.lineTo(nx(0.340), ceilY); ctx.stroke();
+
+              // 2. Draw the single live coiled spring & mass box
+              drawCoilSpring(massX, ceilY + 2, massX, massY - mH / 2, 10, nw(0.013), '#1e293b', 1.9);
+              const mg = ctx.createLinearGradient(massX - mW / 2, massY - mH / 2, massX + mW / 2, massY + mH / 2);
+              mg.addColorStop(0, '#f1f5f9'); mg.addColorStop(1, '#cbd5e1');
+              ctx.fillStyle = mg; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.9;
+              ctx.fillRect(massX - mW / 2, massY - mH / 2, mW, mH);
+              ctx.strokeRect(massX - mW / 2, massY - mH / 2, mW, mH);
+
+              // 3. Draw the live pointer arrow on the +A/0/-A scale moving with the mass!
+              ctx.strokeStyle = '#1b2a4a'; ctx.fillStyle = '#1b2a4a'; ctx.lineWidth = 2;
+              const ax0 = nx(0.278), ax1 = nx(0.295);
+              ctx.beginPath(); ctx.moveTo(ax0, massY); ctx.lineTo(ax1 - 4, massY); ctx.stroke();
+              ctx.beginPath(); ctx.moveTo(ax1, massY); ctx.lineTo(ax1 - 6, massY - 3.5); ctx.lineTo(ax1 - 6, massY + 3.5); ctx.closePath(); ctx.fill();
+            });
             drawGlassBadge(W - 390, 28, 'Ελατήρια · Αρχική Θέση (+A / 0 / -A)', 'Σύρεις το βελάκι στη Θ.Ι. ή στα άκρα πριν την Έναρξη', '#1b2a4a', easeOutCubic(u / 0.10));
-          } else if (u < 0.72) {
-            const a = easeInOutCubic((u - 0.42) / 0.10);
-            drawFrame('shm_0', 1 - a, 1.24, 0.40, 0.54);
-            drawFrame('shm_u', a, lerp(1.0, 1.08, (u - 0.42) / 0.30), 0.56, 0.55);
+          } else if (u < 0.70) {
+            const a = easeInOutCubic((u - 0.34) / 0.07);
+            if (a < 0.99) drawFrame('shm_0', 1 - a, 1.18, 0.38, 0.54);
+            const pShm = clamp01((u - 0.36) / 0.33);
+            const rU = drawFrame('shm_u', a, lerp(1.0, 1.06, pShm), 0.55, 0.56);
+            overlayLiveShmU(rU, a, pShm);
             drawGlassBadge(W - 365, 28, 'Ζωντανά Διαγράμματα ΑΑΤ', 'x(t) & υ(t) συγχρονισμένα σε 3 πλήρεις περιόδους', '#2563eb', a);
           } else {
-            const a = easeInOutCubic((u - 0.72) / 0.10);
-            drawFrame('shm_u', 1 - a, 1.08, 0.56, 0.55);
-            drawFrame('shm_e', a, lerp(1.0, 1.08, (u - 0.72) / 0.28), 0.56, 0.58);
+            const a = easeInOutCubic((u - 0.70) / 0.07);
+            if (a < 0.99) {
+              const rPrev = drawFrame('shm_u', 1 - a, 1.06, 0.55, 0.56);
+              overlayLiveShmU(rPrev, 1 - a, 1.0);
+            }
+            const pE = clamp01((u - 0.72) / 0.27);
+            const rE = drawFrame('shm_e', a, lerp(1.0, 1.06, pE), 0.55, 0.58);
+            overlayLiveShmE(rE, a, pE);
             drawGlassBadge(W - 360, 28, 'Ενέργειες Ταλάντωσης (K, U, E)', 'Συνεχής εναλλαγή κινητικής & δυναμικής ενέργειας', '#059669', a);
           }
         } else if (sIdx === 5) {
-          // Scene 6: STEP-BY-STEP IN SHM AT EXTREME POSITIONS (+A & -A)!
-          drawFrame('shm_u', 1, 1.0, 0.5, 0.5);
+          // Scene 6: LIVE STEP-BY-STEP IN SHM — runs, FREEZES at +A peak (υ=0), steps to -A trough (υ=0)!
+          let pStep = 0;
+          if (u < 0.22) {
+            pStep = lerp(0.06, 1 / 3, easeInOutCubic(u / 0.22)); // Runs smoothly to exact +A peak (p=1/3)
+          } else if (u < 0.48) {
+            pStep = 1 / 3; // FROZEN at +A!
+          } else if (u < 0.58) {
+            pStep = lerp(1 / 3, 0.50, easeInOutCubic((u - 0.48) / 0.10)); // Steps smoothly to exact -A trough (p=1/2)
+          } else {
+            pStep = 0.50; // FROZEN at -A!
+          }
+          const rU = drawFrame('shm_u', 1, 1.0, 0.5, 0.5);
+          overlayLiveShmU(rU, 1, pStep);
 
-          // Exact pixel-aligned markers on shm_u at scale=1.0:
-          // +A peak: x=725, y_x=414, y_u=729 (where u = 0!)
-          // -A trough: x=648, y_x=573, y_u=729 (where u = 0!)
-          const atPlusA = u >= 0.22 && u < 0.58;
+          const atPlusA = u >= 0.22 && u < 0.54;
           const atMinusA = u >= 0.58;
           const pulseBtn = (Math.abs(u - 0.22) < 0.04 || Math.abs(u - 0.58) < 0.04) ? 1 : 0;
           drawStepIndicator(W - 278, 24, 'Βήμα: 0,05 s', pulseBtn, easeOutCubic(u / 0.10));
 
-          if (atPlusA) {
-            const a = easeOutCubic((u - 0.22) / 0.08);
-            ctx.save();
-            ctx.globalAlpha = a;
-            const px = 747, pyX = 434, pyU = 729;
-            ctx.strokeStyle = '#ea580c';
-            ctx.lineWidth = 2.4;
-            ctx.setLineDash([6, 5]);
-            ctx.beginPath(); ctx.moveTo(px, pyX - 10); ctx.lineTo(px, pyU + 14); ctx.stroke();
-            ctx.setLineDash([]);
-            ctx.fillStyle = '#ea580c';
-            ctx.beginPath(); ctx.arc(px, pyX, 7.5, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
-            ctx.fillStyle = '#7c3aed';
-            ctx.beginPath(); ctx.arc(px, pyU, 7.5, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
-            ctx.restore();
+          if (atPlusA && rU) {
+            const a = easeOutCubic((u - 0.22) / 0.07);
+            withFrameSpace(rU, a, (nx, ny) => {
+              const px = lerp(nx(0.479), nx(0.803), 1 / 3);
+              const pyX = ny(0.467), pyU = ny(0.797);
+              ctx.strokeStyle = '#ea580c'; ctx.lineWidth = 2.4; ctx.setLineDash([6, 5]);
+              ctx.beginPath(); ctx.moveTo(px, pyX - 10); ctx.lineTo(px, pyU + 14); ctx.stroke();
+              ctx.setLineDash([]);
+              drawGlowingDot(px, pyX, 7.5, '#ea580c');
+              drawGlowingDot(px, pyU, 7.5, '#7c3aed');
+            });
             drawGlassBadge(28, 24, 'Ακραία Θέση +A (Βηματική Στάση)', 'x = +A  ·  υ = 0  ·  K = 0  ·  U = E_μηχ', '#ea580c', a);
-          } else if (atMinusA) {
-            const a = easeOutCubic((u - 0.58) / 0.08);
-            ctx.save();
-            ctx.globalAlpha = a;
-            const px = 679, pyX = 581, pyU = 729;
-            ctx.strokeStyle = '#2563eb';
-            ctx.lineWidth = 2.4;
-            ctx.setLineDash([6, 5]);
-            ctx.beginPath(); ctx.moveTo(px, pyX - 10); ctx.lineTo(px, pyU + 14); ctx.stroke();
-            ctx.setLineDash([]);
-            ctx.fillStyle = '#2563eb';
-            ctx.beginPath(); ctx.arc(px, pyX, 7.5, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
-            ctx.fillStyle = '#7c3aed';
-            ctx.beginPath(); ctx.arc(px, pyU, 7.5, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
-            ctx.restore();
+          } else if (atMinusA && rU) {
+            const a = easeOutCubic((u - 0.58) / 0.07);
+            withFrameSpace(rU, a, (nx, ny) => {
+              const px = lerp(nx(0.479), nx(0.803), 0.50);
+              const pyX = ny(0.633), pyU = ny(0.797);
+              ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2.4; ctx.setLineDash([6, 5]);
+              ctx.beginPath(); ctx.moveTo(px, pyX - 10); ctx.lineTo(px, pyU + 14); ctx.stroke();
+              ctx.setLineDash([]);
+              drawGlowingDot(px, pyX, 7.5, '#2563eb');
+              drawGlowingDot(px, pyU, 7.5, '#7c3aed');
+            });
             drawGlassBadge(28, 24, 'Ακραία Θέση -A (Βηματική Στάση)', 'x = -A  ·  υ = 0  ·  K = 0  ·  U = E_μηχ', '#2563eb', a);
           } else {
             drawGlassBadge(28, 24, 'Βηματική Παρακολούθηση', 'Σταματάς καρέ-καρέ στις κρίσιμες θέσεις', '#1b2a4a', easeOutCubic(u / 0.12));
@@ -892,114 +1458,364 @@
           }
           drawGlassBadge(28, 28, 'Μηχανική · Ελεύθερο Σχέδιο', 'Ζωγραφίζεις επίπεδα, καμπύλες, σώματα & επιλέγεις με Λάσο', '#1b2a4a', easeOutCubic(u / 0.10));
         } else if (sIdx === 7) {
-          // Scene 8: Conservation of Energy (U-track) -> Inclined Plane & Spring -> Pulleys!
+          // Scene 8: LIVE Conservation of Energy (U-track) -> LIVE Inclined Plane & Spring -> LIVE Pulleys!
           if (u < 0.44) {
-            const m = easeInOutCubic((u - 0.14) / 0.16);
-            drawFrame('energy_0', 1 - m, 1.02, 0.52, 0.52);
-            drawFrame('energy_1', m, lerp(1.02, 1.12, Math.max(0, (u - 0.14) / 0.30)), 0.54, 0.52);
+            const pEn = clamp01(u / 0.43);
+            const rEn = drawFrame('energy_1', 1, lerp(1.0, 1.08, pEn), 0.55, 0.56);
+            withFrameSpace(rEn, 1, (nx, ny, nw, nh) => {
+              // 1. Erase static grey steel ball at (0.344, 0.504)
+              paintPaperPatch(nx(0.326), ny(0.484), nw(0.036), nh(0.042), 18.5);
+              // 2. Compute ball rolling back and forth along the exact blue U-curve + straight incline
+              // 2.75 oscillations synced to the 5.5 K/U half-cycles on the E-t graph!
+              const phi = pEn * Math.PI * 5.2;
+              const s = Math.cos(phi); // +1 = right incline top, 0 = bottom (0.558, 0.943), -1 = left curve top
+              let bx, by;
+              if (s >= 0) {
+                bx = lerp(nx(0.558), nx(0.904), s);
+                by = lerp(ny(0.932), ny(0.498), s);
+              } else {
+                const f = -s; // 0 (bottom) -> 1 (left top)
+                if (f <= 0.74) {
+                  const g = f / 0.74;
+                  bx = lerp(nx(0.558), nx(0.338), Math.sin(g * Math.PI * 0.5));
+                  by = lerp(ny(0.932), ny(0.625), 1 - Math.cos(g * Math.PI * 0.5));
+                } else {
+                  const g = (f - 0.74) / 0.26;
+                  bx = nx(0.338);
+                  by = lerp(ny(0.625), ny(0.504), g);
+                }
+              }
+              // Draw live metallic steel ball
+              const br = nw(0.0105);
+              ctx.save();
+              const bg = ctx.createRadialGradient(bx - br * 0.3, by - br * 0.3, 1, bx, by, br);
+              bg.addColorStop(0, '#f1f5f9'); bg.addColorStop(0.65, '#94a3b8'); bg.addColorStop(1, '#475569');
+              ctx.fillStyle = bg; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+              ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+              ctx.restore();
+
+              // 3. Progressive left-to-right reveal of K(t) and U(t) on E-t graph
+              const gx0 = nx(0.431), gx1 = nx(0.722);
+              const xCur = lerp(gx0, nx(0.715), pEn);
+              if (xCur < gx1 - 1) {
+                paintPaperPatch(xCur, ny(0.346), gx1 - xCur, nh(0.242), 18.5);
+                ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.9;
+                ctx.beginPath(); ctx.moveTo(xCur, ny(0.581)); ctx.lineTo(gx1, ny(0.581)); ctx.stroke();
+                ctx.save(); ctx.setLineDash([6, 4]); ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 1.5;
+                ctx.beginPath(); ctx.moveTo(xCur, ny(0.341)); ctx.lineTo(nx(0.716), ny(0.341)); ctx.stroke();
+                ctx.restore();
+              }
+              const uFrac = clamp01((ny(0.932) - by) / (ny(0.932) - ny(0.504)));
+              const kFrac = 1 - uFrac;
+              drawGlowingDot(xCur, lerp(ny(0.581), ny(0.358), kFrac), 4.8, '#2563eb');
+              drawGlowingDot(xCur, lerp(ny(0.581), ny(0.358), uFrac), 4.8, '#059669');
+            });
             drawGlassBadge(W - 390, 28, 'Διατήρηση Μηχανικής Ενέργειας', 'K(t) & U(t) εναλλάσσονται κάτω από σταθερή E_μηχ', '#059669', 1);
           } else if (u < 0.70) {
-            const a = easeInOutCubic((u - 0.44) / 0.08);
-            drawFrame('energy_1', 1 - a, 1.12, 0.54, 0.52);
-            drawFrame('incline', a, lerp(1.0, 1.08, (u - 0.44) / 0.26), 0.55, 0.55);
+            const a = easeInOutCubic((u - 0.44) / 0.06);
+            if (a < 0.99) drawFrame('energy_1', 1 - a, 1.08, 0.55, 0.56);
+            const pInc = clamp01((u - 0.45) / 0.25);
+            const rInc = drawFrame('incline', a, lerp(1.0, 1.07, pInc), 0.56, 0.62);
+            withFrameSpace(rInc, a, (nx, ny, nw, nh) => {
+              // Erase static blue block & static spring along the incline
+              const xTop = nx(0.391), yTop = ny(0.471);
+              const xBot = nx(0.735), yBot = ny(0.905);
+              const ang = Math.atan2(yBot - yTop, xBot - xTop);
+              const len = Math.hypot(xBot - xTop, yBot - yTop);
+              ctx.save();
+              ctx.translate(xTop, yTop);
+              ctx.rotate(ang);
+              // Clean grid patch rotated along the ramp surface (above the line)
+              ctx.fillStyle = '#fdfbf5';
+              ctx.fillRect(0, -68, len + 8, 67);
+              ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.2;
+              ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(len, 0); ctx.stroke();
+
+              // Smooth slide down -> spring compression -> bounce back!
+              const cyc = (pInc * 1.45) % 1;
+              let sFrac;
+              if (cyc < 0.45) sFrac = lerp(0.11, 0.68, Math.pow(cyc / 0.45, 1.8));
+              else if (cyc < 0.62) sFrac = 0.68 + Math.sin(((cyc - 0.45) / 0.17) * Math.PI) * 0.15;
+              else sFrac = lerp(0.68, 0.20, easeOutCubic((cyc - 0.62) / 0.38));
+
+              const blkW = 46, blkH = 38;
+              const blkCenter = sFrac * len;
+              const springEnd = Math.max(blkCenter + blkW / 2 + 2, len * 0.68 + blkW / 2 + 2);
+              // Draw coiled spring from stopper wall (len - 4) up to springEnd
+              drawCoilSpring(len - 4, -blkH * 0.5, springEnd, -blkH * 0.5, 10, 15, '#1e293b', 2.0);
+              // Draw spring bumper cap
+              ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2.4;
+              ctx.beginPath(); ctx.moveTo(springEnd, -blkH * 0.92); ctx.lineTo(springEnd, -blkH * 0.08); ctx.stroke();
+              // Draw blue block sliding on the incline
+              ctx.fillStyle = '#2563eb'; ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 2;
+              ctx.fillRect(blkCenter - blkW / 2, -blkH - 1, blkW, blkH);
+              ctx.strokeRect(blkCenter - blkW / 2, -blkH - 1, blkW, blkH);
+              ctx.restore();
+            });
             drawGlassBadge(W - 345, 28, 'Κεκλιμένο Επίπεδο & Ελατήριο', 'Αυτόματη επαφή, τριβή & συμπίεση ελατηρίου', '#2563eb', a);
           } else {
-            const a1 = easeInOutCubic((u - 0.70) / 0.08);
-            const a2 = easeInOutCubic((u - 0.84) / 0.08);
-            drawFrame('incline', 1 - a1, 1.08, 0.55, 0.55);
-            drawFrame('pulley_dbl', a1 * (1 - a2), 1.04, 0.55, 0.52);
-            drawFrame('pulley_mini', a2, 1.06, 0.52, 0.50);
+            const a1 = easeInOutCubic((u - 0.70) / 0.06);
+            const a2 = easeInOutCubic((u - 0.84) / 0.06);
+            if (a1 < 0.99) drawFrame('incline', 1 - a1, 1.07, 0.56, 0.62);
+            if (a2 < 0.99) {
+              const pPul = clamp01((u - 0.70) / 0.16);
+              const rPul = drawFrame('pulley_dbl', a1 * (1 - a2), 1.04, 0.56, 0.54);
+              withFrameSpace(rPul, a1 * (1 - a2), (nx, ny, nw, nh) => {
+                // Live pulley rotation + gentle acceleration of heavier m1 down right slope
+                const pulX = nx(0.587), pulY = ny(0.419), pulR = nw(0.017);
+                const rot = easeInOutCubic(pPul) * 3.8;
+                ctx.save();
+                ctx.translate(pulX, pulY);
+                ctx.fillStyle = '#fdfbf5';
+                ctx.beginPath(); ctx.arc(0, 0, pulR * 0.84, 0, Math.PI * 2); ctx.fill();
+                ctx.rotate(rot);
+                ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.8;
+                ctx.beginPath(); ctx.moveTo(-pulR * 0.75, 0); ctx.lineTo(pulR * 0.75, 0); ctx.stroke();
+                ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(0, 0, 2.8, 0, Math.PI * 2); ctx.fill();
+                ctx.restore();
+              });
+            }
+            if (a2 > 0.01) {
+              const rM = drawFrame('pulley_mini', a2, 1.05, 0.48, 0.48);
+              overlayLivePulleyMini(rM, a2, t);
+            }
             drawGlassBadge(W - 340, 28, 'Τροχαλίες & Συνδυασμοί', 'Νήματα, ελατήρια & πολλαπλά σώματα', '#1b2a4a', a1);
           }
         } else if (sIdx === 8) {
-          // Scene 9: Elastic Collisions (Pendulum + Block + Spring) -> Rectilinear Motion
-          if (u < 0.28) {
-            drawFrame('coll_0', 1, 1.02, 0.55, 0.55);
-            drawGlassBadge(W - 355, 28, 'Ελαστικές Κρούσεις', 'Εκκρεμές + σώμα + οριζόντιο ελατήριο', '#dc2626', 1);
-          } else if (u < 0.52) {
-            const a = easeInOutCubic((u - 0.28) / 0.08);
-            drawFrame('coll_0', 1 - a, 1.02, 0.55, 0.55);
-            drawFrame('coll_1', a, 1.06, 0.62, 0.55);
-            drawGlassBadge(W - 355, 28, 'Μεταφορά Ενέργειας & Κρούση', 'Το σώμα συμπιέζει το ελατήριο (πορτοκαλί)', '#ea580c', 1);
-          } else if (u < 0.76) {
-            const a = easeInOutCubic((u - 0.52) / 0.08);
-            drawFrame('coll_1', 1 - a, 1.06, 0.62, 0.55);
-            drawFrame('coll_2', a, 1.04, 0.55, 0.58);
-            drawGlassBadge(W - 345, 28, 'Ζωντανά Διαγράμματα x(t) & υ(t)', 'Καταγραφή κρούσης & ταλάντωσης σε πραγματικό χρόνο', '#2563eb', a);
+          // Scene 9: LIVE Elastic Collisions (Pendulum + Block + Spring + x(t)/u_x(t)) -> LIVE Rectilinear Motion!
+          if (u < 0.72) {
+            const pCol = clamp01(u / 0.70);
+            const rCol = drawFrame('coll_2', 1, lerp(1.0, 1.05, pCol), 0.56, 0.56);
+            withFrameSpace(rCol, 1, (nx, ny, nw, nh) => {
+              // 1. Erase static pendulum, block & spring above the horizontal floor (y = 0.456)
+              const floorY = ny(0.457);
+              const ceilY = ny(0.184);
+              const pivX = nx(0.487);
+              const strLen = floorY - ceilY - nh(0.019);
+              paintPaperPatch(nx(0.340), ceilY + 2, nw(0.612), floorY - ceilY - 3, 18.5);
+              // Re-draw horizontal floor line & right wall stopper
+              ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.2;
+              ctx.beginPath();
+              ctx.moveTo(nx(0.340), floorY); ctx.lineTo(nx(0.952), floorY);
+              ctx.moveTo(nx(0.941), floorY - nh(0.044)); ctx.lineTo(nx(0.941), floorY);
+              ctx.stroke();
+
+              // 2. Exact 1-to-1 kinematics synced to the REAL x(t) & u_x(t) graphs of m2 in coll_2.jpg!
+              let theta = 0; // pendulum angle (rad, negative = left)
+              const xMin = nx(0.522); // contact point with m1
+              const xSprTouch = nx(0.795); // contact point with uncompressed spring
+              const xMaxComp = nx(0.835); // max spring compression
+              let m2X = xMaxComp;
+              let sprLeft = nx(0.814);
+              const blkW = nw(0.036), blkH = nh(0.034);
+              const ballR = nw(0.0135);
+
+              if (pCol < 0.08) {
+                // Phase 1 (0.00..0.08): m2 launches LEFT from compressed spring (u_x: 0 -> -v, x curves down)
+                const f = pCol / 0.08;
+                m2X = lerp(xMaxComp, xSprTouch, 1 - Math.cos(f * Math.PI * 0.5));
+                sprLeft = Math.max(nx(0.814), m2X + blkW / 2);
+              } else if (pCol < 0.20) {
+                // Phase 2 (0.08..0.20): m2 glides LEFT at constant velocity (u_x = -v, x linear down)
+                const f = (pCol - 0.08) / 0.12;
+                m2X = lerp(xSprTouch, xMin, f);
+              } else if (pCol < 0.44) {
+                // Phase 3 (0.20..0.44): m2 STOPS at xMin (u_x = 0, x flat bottom) while pendulum m1 swings left & back!
+                const f = (pCol - 0.20) / 0.24;
+                m2X = xMin;
+                theta = -0.62 * Math.sin(f * Math.PI);
+              } else if (pCol < 0.60) {
+                // Phase 4 (0.44..0.60): m1 strikes m2 -> m2 glides RIGHT at constant velocity (u_x = +v, x linear up)
+                const f = (pCol - 0.44) / 0.16;
+                m2X = lerp(xMin, xSprTouch, f);
+              } else if (pCol < 0.72) {
+                // Phase 5 (0.60..0.72): m2 compresses spring & rebounds (u_x: +v -> 0 -> -v, x peaks & turns)
+                const f = (pCol - 0.60) / 0.12;
+                m2X = xSprTouch + Math.sin(f * Math.PI) * (xMaxComp - xSprTouch);
+                sprLeft = Math.max(nx(0.814), m2X + blkW / 2);
+              } else if (pCol < 0.84) {
+                // Phase 6 (0.72..0.84): m2 glides LEFT again (u_x = -v, x linear down)
+                const f = (pCol - 0.72) / 0.12;
+                m2X = lerp(xSprTouch, xMin, f);
+              } else if (pCol < 0.96) {
+                // Phase 7 (0.84..0.96): m2 STOPS at xMin (u_x = 0) while m1 swings left & back!
+                const f = (pCol - 0.84) / 0.12;
+                m2X = xMin;
+                theta = -0.58 * Math.sin(f * Math.PI);
+              } else {
+                // Phase 8 (0.96..1.00): m1 strikes m2 -> m2 starts gliding RIGHT (u_x = +v)
+                const f = (pCol - 0.96) / 0.04;
+                m2X = lerp(xMin, xMin + nw(0.065), f);
+              }
+
+              // Draw horizontal spring (orange tint when compressed!)
+              const isComp = sprLeft > nx(0.816);
+              drawCoilSpring(nx(0.941), floorY - blkH * 0.5, sprLeft, floorY - blkH * 0.5, 11, nh(0.015), isComp ? '#ea580c' : '#1e293b', 2.0);
+              ctx.strokeStyle = isComp ? '#ea580c' : '#1e293b'; ctx.lineWidth = 2;
+              ctx.beginPath(); ctx.moveTo(sprLeft, floorY - blkH * 0.9); ctx.lineTo(sprLeft, floorY - blkH * 0.1); ctx.stroke();
+
+              // Draw pendulum string & red sphere m1
+              const b1x = pivX + Math.sin(theta) * strLen;
+              const b1y = ceilY + Math.cos(theta) * strLen;
+              ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.9;
+              ctx.beginPath(); ctx.moveTo(pivX, ceilY); ctx.lineTo(b1x, b1y); ctx.stroke();
+              ctx.fillStyle = '#dc2626'; ctx.strokeStyle = '#991b1b'; ctx.lineWidth = 1.6;
+              ctx.beginPath(); ctx.arc(b1x, b1y, ballR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+              // Draw dark grey block m2
+              const m2g = ctx.createLinearGradient(m2X - blkW / 2, floorY - blkH, m2X - blkW / 2, floorY);
+              m2g.addColorStop(0, '#64748b'); m2g.addColorStop(1, '#334155');
+              ctx.fillStyle = m2g; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+              ctx.fillRect(m2X - blkW / 2, floorY - blkH - 1, blkW, blkH);
+              ctx.strokeRect(m2X - blkW / 2, floorY - blkH - 1, blkW, blkH);
+
+              // 3. Progressive left-to-right reveal of x(t) and u_x(t) graphs below!
+              const gx0 = nx(0.484), gx1 = nx(0.830);
+              const xCur = lerp(gx0, nx(0.820), pCol);
+              if (xCur < gx1 - 1) {
+                paintPaperPatch(xCur, ny(0.515), gx1 - xCur, nh(0.184), 18.5);
+                paintPaperPatch(xCur, ny(0.748), gx1 - xCur, nh(0.186), 18.5);
+                ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.9;
+                ctx.beginPath();
+                ctx.moveTo(xCur, ny(0.695)); ctx.lineTo(gx1, ny(0.695));
+                ctx.moveTo(xCur, ny(0.840)); ctx.lineTo(gx1, ny(0.840));
+                ctx.stroke();
+              }
+            });
+            drawGlassBadge(W - 355, 28, 'Ελαστικές Κρούσεις & Διαγράμματα', 'Εκκρεμές m₁ · Σώμα m₂ · Ελατήριο · Ζωντανά x(t) & υ(t)', '#dc2626', 1);
           } else {
-            const a = easeInOutCubic((u - 0.76) / 0.08);
-            drawFrame('coll_2', 1 - a, 1.04, 0.55, 0.58);
-            drawFrame('linear', a, 1.06, 0.55, 0.52);
-            drawGlassBadge(W - 355, 28, 'Ευθύγραμμες Κινήσεις (u₀)', 'Ορισμός αρχικής ταχύτητας & διάγραμμα υ–t', '#0f766e', a);
+            const a = easeInOutCubic((u - 0.72) / 0.06);
+            if (a < 0.99) drawFrame('coll_2', 1 - a, 1.05, 0.56, 0.56);
+            const pLin = clamp01((u - 0.74) / 0.25);
+            const rLin = drawFrame('linear', a, lerp(1.0, 1.06, pLin), 0.56, 0.54);
+            withFrameSpace(rLin, a, (nx, ny, nw, nh) => {
+              // Erase static blue block at (0.470, 0.426) & short static u_x segment
+              paintPaperPatch(nx(0.440), ny(0.396), nw(0.062), nh(0.053), 18.5);
+              paintPaperPatch(nx(0.642), ny(0.352), nw(0.044), nh(0.036), 18.5);
+              // Re-draw horizontal track line
+              ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+              ctx.beginPath(); ctx.moveTo(nx(0.435), ny(0.450)); ctx.lineTo(nx(0.500), ny(0.450)); ctx.stroke();
+
+              // Animate blue block sliding across top flat -> accelerating down ramp -> faster flat!
+              const blkW = nw(0.046), blkH = nh(0.044);
+              let bx, by, ang = 0;
+              if (pLin < 0.36) {
+                const f = pLin / 0.36;
+                bx = lerp(nx(0.300), nx(0.488), f);
+                by = ny(0.450);
+              } else if (pLin < 0.72) {
+                const f = Math.pow((pLin - 0.36) / 0.36, 1.45);
+                bx = lerp(nx(0.500), nx(0.631), f);
+                by = lerp(ny(0.450), ny(0.774), f);
+                ang = Math.atan2(ny(0.774) - ny(0.450), nx(0.631) - nx(0.500));
+              } else {
+                const f = (pLin - 0.72) / 0.28;
+                bx = lerp(nx(0.645), nx(0.920), f);
+                by = ny(0.774);
+              }
+              ctx.save();
+              ctx.translate(bx, by);
+              ctx.rotate(ang);
+              const bg = ctx.createLinearGradient(-blkW / 2, -blkH, -blkW / 2, 0);
+              bg.addColorStop(0, '#60a5fa'); bg.addColorStop(1, '#dbeafe');
+              ctx.fillStyle = bg; ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 2;
+              ctx.fillRect(-blkW / 2, -blkH - 1, blkW, blkH);
+              ctx.strokeRect(-blkW / 2, -blkH - 1, blkW, blkH);
+              ctx.restore();
+
+              // Live u_x(t) graph drawn progressively!
+              const gx0 = nx(0.640), gxMax = nx(0.855);
+              const x1 = lerp(gx0, gxMax, 0.36);
+              const x2 = lerp(gx0, gxMax, 0.72);
+              const xCur = lerp(gx0, gxMax, pLin);
+              const yLow = ny(0.370), yHigh = ny(0.312);
+              ctx.save();
+              ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2.6;
+              ctx.beginPath();
+              ctx.moveTo(gx0, yLow);
+              let yHead = yLow;
+              if (pLin <= 0.36) {
+                ctx.lineTo(xCur, yLow); yHead = yLow;
+              } else if (pLin <= 0.72) {
+                const f = (pLin - 0.36) / 0.36;
+                yHead = lerp(yLow, yHigh, f);
+                ctx.lineTo(x1, yLow); ctx.lineTo(xCur, yHead);
+              } else {
+                yHead = yHigh;
+                ctx.lineTo(x1, yLow); ctx.lineTo(x2, yHigh); ctx.lineTo(xCur, yHigh);
+              }
+              ctx.stroke();
+              drawGlowingDot(xCur, yHead, 4.8, '#2563eb');
+              ctx.restore();
+            });
+            drawGlassBadge(W - 355, 28, 'Ευθύγραμμες Κινήσεις (u₀)', 'Ορισμός αρχικής ταχύτητας & ζωντανό διάγραμμα υ–t', '#0f766e', a);
           }
         } else if (sIdx === 9) {
-          // Scene 10: PROJECTILE MOTION — STEP-BY-STEP FREEZE AT HIGHEST POINT (APEX)!
+          // Scene 10: PROJECTILE MOTION — LIVE launch + u_y(t) / u_x(t) tracing -> STEP FREEZE AT APEX!
           const rect = drawFrame('proj', 1, 1.0, 0.50, 0.50);
-
-          // Live animated blue ball tracing the EXACT dashed parabola of proj.jpg at scale=1.0:
-          // Launch: (304, 468) -> Apex: (385, 418)
           const pFlight = u < 0.34 ? easeOutCubic(u / 0.34) : 1.0;
           const isAtApex = u >= 0.34;
           if (rect) {
-            const x0 = 304, y0 = 468;
-            const xApex = 385, yApex = 418;
-            const bx = lerp(x0, xApex, pFlight);
-            const by = y0 - (y0 - yApex) * (1 - Math.pow(1 - pFlight, 2));
+            withFrameSpace(rect, 1, (nx, ny, nw, nh) => {
+              // 1. Erase static landing ball & post-apex half of parabola, u_y(t) & u_x(t)
+              paintPaperPatch(nx(0.240), ny(0.410), nw(0.135), nh(0.072), 18.5);
+              // Re-draw horizontal ground line
+              ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.8;
+              ctx.beginPath(); ctx.moveTo(nx(0.235), ny(0.483)); ctx.lineTo(nx(0.380), ny(0.483)); ctx.stroke();
 
-            ctx.save();
-            ctx.fillStyle = '#2563eb';
-            ctx.shadowColor = 'rgba(37, 99, 235, 0.55)';
-            ctx.shadowBlur = isAtApex ? 14 : 6;
-            ctx.beginPath();
-            ctx.arc(bx, by, isAtApex ? 9 : 7.5, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 2;
-            ctx.stroke();
-
-            if (isAtApex) {
-              const a = easeOutCubic((u - 0.34) / 0.10);
-              ctx.globalAlpha = a;
-              ctx.shadowColor = 'transparent';
-              // Horizontal velocity arrow υx = const
-              ctx.strokeStyle = '#059669';
-              ctx.fillStyle = '#059669';
-              ctx.lineWidth = 3.2;
+              // Progressive mask on u_y(t) and u_x(t) so they trace live up to the apex (u_y = 0)!
+              const gx0 = nx(0.145), gxApex = nx(0.171), gxEnd = nx(0.220);
+              const xGCur = lerp(gx0, gxApex, pFlight);
+              paintPaperPatch(xGCur, ny(0.558), gxEnd - xGCur, nh(0.165), 18.5);
+              paintPaperPatch(xGCur, ny(0.842), gxEnd - xGCur, nh(0.095), 18.5);
+              // Re-draw t-axes cleanly
+              ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.9;
               ctx.beginPath();
-              ctx.moveTo(bx + 10, by);
-              ctx.lineTo(bx + 70, by);
+              ctx.moveTo(xGCur, ny(0.645)); ctx.lineTo(gxEnd + 4, ny(0.645));
+              ctx.moveTo(xGCur, ny(0.925)); ctx.lineTo(gxEnd + 4, ny(0.925));
               ctx.stroke();
-              ctx.beginPath();
-              ctx.moveTo(bx + 76, by);
-              ctx.lineTo(bx + 64, by - 6);
-              ctx.lineTo(bx + 64, by + 6);
-              ctx.closePath();
-              ctx.fill();
-              ctx.font = '800 14px system-ui';
-              ctx.fillText('υx = σταθ.', bx + 14, by - 11);
-              ctx.fillStyle = '#dc2626';
-              ctx.fillText('υy = 0 (Ανώτερο Σημείο)', bx - 30, by - 30);
 
-              // Highlight exact u_y = 0 crossing on u_y(t) graph below
-              const gx = 352, gy = 594;
-              ctx.fillStyle = '#dc2626';
-              ctx.beginPath();
-              ctx.arc(gx, gy, 7, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.strokeStyle = '#ffffff';
-              ctx.lineWidth = 2;
-              ctx.stroke();
-            }
-            ctx.restore();
+              // Live dots on u_y(t) and u_x(t)
+              const uyY = lerp(ny(0.568), ny(0.645), pFlight);
+              drawGlowingDot(xGCur, uyY, 5.2, '#dc2626');
+              drawGlowingDot(xGCur, ny(0.854), 5.0, '#2563eb');
+
+              // 2. Live blue ball flying along the exact parabola from launch to Apex!
+              const x0 = nx(0.125), y0 = ny(0.470);
+              const xApex = nx(0.236), yApex = ny(0.421);
+              const bx = lerp(x0, xApex, pFlight);
+              const by = y0 - (y0 - yApex) * (1 - Math.pow(1 - pFlight, 2));
+
+              // Erase pre-drawn dashed parabola ahead of ball
+              if (pFlight < 0.99) paintPaperPatch(bx + 2, ny(0.410), xApex - bx + 8, nh(0.068), 18.5);
+
+              drawGlowingDot(bx, by, isAtApex ? 8.5 : 7.2, '#2563eb');
+
+              if (isAtApex) {
+                const a = easeOutCubic((u - 0.34) / 0.10);
+                ctx.save();
+                ctx.globalAlpha = a;
+                // Horizontal velocity arrow υx = const
+                ctx.strokeStyle = '#059669'; ctx.fillStyle = '#059669'; ctx.lineWidth = 3.2;
+                ctx.beginPath(); ctx.moveTo(bx + 10, by); ctx.lineTo(bx + 72, by); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(bx + 78, by); ctx.lineTo(bx + 66, by - 6); ctx.lineTo(bx + 66, by + 6); ctx.closePath(); ctx.fill();
+                ctx.font = '800 14px system-ui';
+                ctx.fillText('υx = σταθ.', bx + 14, by - 11);
+                ctx.fillStyle = '#dc2626';
+                ctx.fillText('υy = 0 (Ανώτερο Σημείο)', bx - 24, by - 30);
+                ctx.restore();
+              }
+            });
           }
 
           const stepPulse = Math.abs(u - 0.34) < 0.05 ? 1 : 0;
           drawStepIndicator(28, 24, 'Βήμα: 0,05 s', stepPulse, easeOutCubic(u / 0.10));
           drawGlassBadge(W - 395, 24, 'Βολή Σφαίρας · Ανώτερο Σημείο', 'Βηματική στάση στο μέγιστο ύψος: υy = 0, υx = σταθερή', '#1d4ed8', isAtApex ? easeOutCubic((u - 0.34) / 0.10) : 0.75);
         } else {
-          // Scene 11: Save Simulation -> Clean Mini-Player + Student Live PDF!
+          // Scene 11: Save Simulation -> Clean Mini-Player (with live animated springs & pulley!) + Student Live PDF!
           const fadeOut = easeInOutCubic((u - 0.45) / 0.16);
-          drawFrame('pulley_mini', 1, lerp(1.0, 1.06, u), 0.5, 0.36);
+          const rEnd = drawFrame('pulley_mini', 1, lerp(1.0, 1.06, u), 0.5, 0.36);
+          overlayLivePulleyMini(rEnd, 1, t);
           if (u < 0.52) {
             drawGlassBadge(28, 28, 'Αποθήκευση Προσομοίωσης', 'Κάθε πείραμα μένει έτοιμο στη σελίδα για άμεση χρήση', '#1b2a4a', 1 - fadeOut * 0.5);
           }
@@ -1758,7 +2574,11 @@
           timeCur.textContent = currentT.toFixed(1).padStart(4, '0') + 's';
         }
 
-        renderSceneAt(currentT);
+        try {
+          renderSceneAt(currentT);
+        } catch (err) {
+          console.error('[prosomoioseis-fysikis] renderSceneAt error:', err);
+        }
         requestAnimationFrame(tick);
       }
 

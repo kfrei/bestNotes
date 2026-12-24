@@ -7,7 +7,8 @@ export type TutorialVideoId =
   | 'nomos-hooke'
   | 'diafora-dynamikou'
   | 'prosomoioseis-fysikis'
-  | 'dimiourgia-senariou';
+  | 'dimiourgia-senariou'
+  | 'epilysi-senariou';
 
 export const TUTORIAL_VIDEO_NONE = 'none';
 
@@ -79,9 +80,9 @@ export const TUTORIAL_VIDEOS_CATALOG: readonly TutorialVideoEntry[] = [
   },
   {
     id: 'prosomoioseis-fysikis',
-    title: 'Προσομοιώσεις Φυσικής — Ταλάντωση, Θερμική Ισορροπία & 6 Εργαστήρια',
-    shortTitle: 'Προσομοιώσεις Φυσικής',
-    sourceNotebookTitles: ['Προσομοιώσεις Φυσικής'],
+    title: 'Δημιουργία Προσομοιώσεων — Ταλάντωση, Θερμική Ισορροπία & 6 Εργαστήρια',
+    shortTitle: 'Δημιουργία Προσομοιώσεων',
+    sourceNotebookTitles: ['Δημιουργία Προσομοιώσεων', 'Προσομοιώσεις Φυσικής'],
     badge: 'Προσομοίωση',
     topicIcon: 'oscillation',
     cardSubtitle: 'Όλα τα εργαστήρια, δημιουργία & βηματική κίνηση',
@@ -89,7 +90,7 @@ export const TUTORIAL_VIDEOS_CATALOG: readonly TutorialVideoEntry[] = [
     sizeLabel: '~0,95 MB',
     description:
       'Αναλυτική παρουσίαση όλων των εργαστηρίων του Sim & του νέου Mini-Player: εισαγωγή στοιχείων, ελεύθερο σχέδιο Μηχανικής, ζωντανά διαγράμματα, βηματική παρακολούθηση (+A/-A & ανώτερο σημείο βολής) και Live PDF.',
-    playerUrl: '/tutorial-videos/prosomoioseis-fysikis/player.html?embed=1&v=8',
+    playerUrl: '/tutorial-videos/prosomoioseis-fysikis/player.html?embed=1&v=11',
     thumbUrl: '/tutorial-videos/prosomoioseis-fysikis/thumb.jpg?v=2',
     thumbWideUrl: '/tutorial-videos/prosomoioseis-fysikis/thumb-wide.jpg?v=2',
   },
@@ -108,6 +109,22 @@ export const TUTORIAL_VIDEOS_CATALOG: readonly TutorialVideoEntry[] = [
     playerUrl: '/tutorial-videos/dimiourgia-senariou/player.html?embed=1&v=6',
     thumbUrl: '/tutorial-videos/dimiourgia-senariou/thumb.jpg?v=1',
     thumbWideUrl: '/tutorial-videos/dimiourgia-senariou/thumb-wide.jpg?v=1',
+  },
+  {
+    id: 'epilysi-senariou',
+    title: 'Επίλυση Σεναρίου — Αλβέρτος AI, Έλεγχος, Πίνακας Τιμών & Χειρόγραφο',
+    shortTitle: 'Επίλυση Σεναρίου',
+    sourceNotebookTitles: ['Φύλλο Εργασίας - Πίεση', 'Φύλλο Εργασίας - Νόμος του Hooke', 'Επίλυση Σεναρίου'],
+    badge: 'Σενάρια',
+    topicIcon: 'worksheet',
+    cardSubtitle: 'Αλβέρτος AI, έλεγχος, πίνακας τιμών & χειρόγραφο',
+    durationLabel: '2:07',
+    sizeLabel: '~0,92 MB',
+    description:
+      'Ενιαία ροή επίλυσης διαδραστικών φύλλων εργασίας (Νόμος του Hooke & Πίεση) στο Live PDF: είσοδος μαθητή με nickname, βίντεο & προσομοίωση ελατηρίου, χειρόγραφη υπόθεση, πίνακας τιμών → αυτόματο διάγραμμα F–x, έλεγχος απαντήσεων, Αλβέρτος AI και υποβολή στον καθηγητή.',
+    playerUrl: '/tutorial-videos/epilysi-senariou/player.html?embed=1&v=4',
+    thumbUrl: '/tutorial-videos/epilysi-senariou/thumb.jpg?v=2',
+    thumbWideUrl: '/tutorial-videos/epilysi-senariou/thumb-wide.jpg?v=2',
   },
 ] as const;
 
@@ -171,24 +188,43 @@ export const TUTORIAL_VIDEOS_EN_OVERRIDES: Readonly<
     thumbWideUrl: '/tutorial-videos/hookes-law-en/thumb-wide.jpg?v=1',
   },
   'prosomoioseis-fysikis': {
-    title: 'Physics Simulations — All Labs, Creation & Step-by-Step Control',
-    shortTitle: 'Physics Simulations',
+    title: 'Simulation Creation — All Labs, Creation & Step-by-Step Control',
+    shortTitle: 'Simulation Creation',
     badge: 'Simulation',
     cardSubtitle: 'All labs, creation & step-by-step control',
-    durationLabel: '3:09',
-    sizeLabel: '~0.95 MB',
+    durationLabel: '2:57',
+    sizeLabel: '~0.92 MB',
     description:
       'Full walkthrough of all Sim labs & the floating Mini-Player: component insertion, freehand Mechanics, live graphs, step-by-step freeze (+A/-A & projectile apex), and Live PDF.',
+    playerUrl: '/tutorial-videos/simulation-creation-en/player.html?embed=1&v=4',
+    thumbUrl: '/tutorial-videos/simulation-creation-en/thumb.jpg?v=1',
+    thumbWideUrl: '/tutorial-videos/simulation-creation-en/thumb-wide.jpg?v=1',
   },
   'dimiourgia-senariou': {
     title: 'Scenario Creation — Tools, AI, Word/PDF & Strategies',
     shortTitle: 'Scenario Creation',
     badge: 'Scenarios',
     cardSubtitle: 'Manual, AI, Word/PDF & teaching strategies',
-    durationLabel: '2:55',
-    sizeLabel: '~0.81 MB',
+    durationLabel: '2:40',
+    sizeLabel: '~0.79 MB',
     description:
       'Complete guide to building interactive scenarios: manual blocks & columns, AI generation with teaching strategies & target skills, Word/PDF import, Albert AI & Live PDF.',
+    playerUrl: '/tutorial-videos/scenario-creation-en/player.html?embed=1&v=1',
+    thumbUrl: '/tutorial-videos/scenario-creation-en/thumb.jpg?v=1',
+    thumbWideUrl: '/tutorial-videos/scenario-creation-en/thumb-wide.jpg?v=1',
+  },
+  'epilysi-senariou': {
+    title: 'Student Scenario — Albert AI, Instant Check, Data Table & Handwriting',
+    shortTitle: 'Student Scenario',
+    badge: 'Scenarios',
+    cardSubtitle: 'Albert AI, instant check, data table & handwriting',
+    durationLabel: '2:11',
+    sizeLabel: '~0.65 MB',
+    description:
+      'How a student completes an interactive Live PDF worksheet: instant answer checks, Socratic Albert AI dialogue, live spring simulation, freehand hypothesis, data table auto-plotting F–x, and teacher submission.',
+    playerUrl: '/tutorial-videos/student-scenario-en/player.html?embed=1&v=1',
+    thumbUrl: '/tutorial-videos/student-scenario-en/thumb.jpg?v=1',
+    thumbWideUrl: '/tutorial-videos/student-scenario-en/thumb-wide.jpg?v=1',
   },
 };
 
@@ -233,10 +269,16 @@ const EXACT_NOTEBOOK_TITLE_TO_VIDEO: Readonly<Record<string, TutorialVideoId>> =
   'διαφορα δυναμικου': 'diafora-dynamikou',
   'potential difference': 'diafora-dynamikou',
   '2026-11-11 φυσικη, ταση': 'diafora-dynamikou',
+  'δημιουργια προσομοιωσεων': 'prosomoioseis-fysikis',
+  'simulation creation': 'prosomoioseis-fysikis',
   'προσομοιωσεις φυσικης': 'prosomoioseis-fysikis',
   'physics simulations': 'prosomoioseis-fysikis',
   'δημιουργια σεναριου': 'dimiourgia-senariou',
   'scenario creation': 'dimiourgia-senariou',
+  'επιλυση σεναριου': 'epilysi-senariou',
+  'student scenario': 'epilysi-senariou',
+  'φυλλο εργασιας - πιεση': 'epilysi-senariou',
+  'φυλλο εργασιας - νομος του hooke': 'epilysi-senariou',
 };
 
 /**

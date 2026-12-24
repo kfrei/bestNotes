@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, LayoutGrid, LayoutList, Link2, Play } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, LayoutGrid, LayoutList, Link2, Play } from 'lucide-react';
 import {
   getLocalizedTutorialVideos,
   type TutorialVideoId,
@@ -31,6 +31,7 @@ function readSavedViewMode(): TutorialViewMode {
 }
 
 function computeVisibleVideoCount(containerWidth: number): number {
+  if (containerWidth >= 1900) return 6;
   if (containerWidth >= 1340) return 5;
   if (containerWidth >= 1040) return 4;
   if (containerWidth >= 760) return 3;
@@ -55,8 +56,29 @@ export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
 }) => {
   const { locale } = useI18n();
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
   const [copiedVideoId, setCopiedVideoId] = useState<TutorialVideoId | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+
+  const updateScrollArrows = useCallback(() => {
+    const el = scrollerRef.current;
+    if (!el) {
+      setCanScrollLeft(false);
+      setCanScrollRight(false);
+      return;
+    }
+    setCanScrollLeft(el.scrollLeft > 4);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
+
+  const scrollCarouselBy = useCallback((direction: -1 | 1) => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const step = Math.max(240, Math.round(el.clientWidth * 0.65));
+    el.scrollBy({ left: direction * step, behavior: 'smooth' });
+  }, []);
 
   const handleCopyVideoShareLink = async (
     e: React.MouseEvent,
@@ -70,7 +92,11 @@ export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
     setCopiedVideoId(videoId);
     if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
     copyTimerRef.current = window.setTimeout(() => setCopiedVideoId(null), 1800);
-    onShowToast?.(`🔗 Αντιγράφηκε ο σύνδεσμος βίντεο «${shortTitle}» για αποστολή σε μαθητές!`);
+    onShowToast?.(
+      locale !== 'el'
+        ? `🔗 Copied video link "${shortTitle}" for students!`
+        : `🔗 Αντιγράφηκε ο σύνδεσμος βίντεο «${shortTitle}» για αποστολή σε μαθητές!`
+    );
   };
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() =>
     typeof window !== 'undefined' ? readSavedCollapsed() : false
@@ -125,12 +151,22 @@ export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
     });
   };
 
-  const recentVideos = getLocalizedTutorialVideos(locale).slice(0, 5);
+  const recentVideos = getLocalizedTutorialVideos(locale);
+
+  useEffect(() => {
+    updateScrollArrows();
+    const t = window.setTimeout(updateScrollArrows, 120);
+    return () => window.clearTimeout(t);
+  }, [visibleCols, viewMode, isCollapsed, recentVideos.length, updateScrollArrows]);
+
   if (recentVideos.length === 0) return null;
 
-  const gridStyle: React.CSSProperties = {
-    gridTemplateColumns: `repeat(${visibleCols}, minmax(0, 1fr))`,
-  };
+  const isEn = locale !== 'el';
+  const gapPx = viewMode === 'cards' ? 16 : 14;
+  const cardWidthExpr =
+    visibleCols === 1
+      ? '86%'
+      : `calc((100% - ${(visibleCols - 1) * gapPx}px) / ${visibleCols})`;
 
   return (
     <div ref={containerRef} className="select-none">
@@ -140,7 +176,15 @@ export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
           type="button"
           onClick={toggleCollapsed}
           className="group/hdr inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 hover:text-[#1b2a4a] transition cursor-pointer focus:outline-none"
-          title={isCollapsed ? 'Άνοιγμα «Βίντεο Οδηγιών»' : 'Σύμπτυξη «Βίντεο Οδηγιών»'}
+          title={
+            isEn
+              ? isCollapsed
+                ? 'Expand Tutorial Videos'
+                : 'Collapse Tutorial Videos'
+              : isCollapsed
+              ? 'Άνοιγμα «Βίντεο Οδηγιών»'
+              : 'Σύμπτυξη «Βίντεο Οδηγιών»'
+          }
           aria-expanded={!isCollapsed}
         >
           <ChevronDown
@@ -148,7 +192,7 @@ export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
               isCollapsed ? '-rotate-90' : 'rotate-0'
             }`}
           />
-          <span>Βίντεο Οδηγιών</span>
+          <span>{isEn ? 'Tutorial Videos' : 'Βίντεο Οδηγιών'}</span>
         </button>
 
         {!isCollapsed && (
@@ -157,7 +201,11 @@ export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
             onClick={toggleViewMode}
             className="p-0.5 rounded text-slate-400 hover:text-[#234978] transition cursor-pointer focus:outline-none"
             title={
-              viewMode === 'horizontal'
+              isEn
+                ? viewMode === 'horizontal'
+                  ? 'Switch to video thumbnails'
+                  : 'Switch to horizontal cards'
+                : viewMode === 'horizontal'
                 ? 'Πάτα για προβολή μικρογραφιών βίντεο'
                 : 'Πάτα για εναλλαγή σε οριζόντιες κάρτες'
             }
@@ -179,18 +227,50 @@ export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
       >
         <div className="overflow-hidden">
           <div
-            className={`pt-3 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] origin-top ${
+            className={`relative group/carousel pt-3 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] origin-top ${
               isCollapsed ? '-translate-y-2 scale-[0.985]' : 'translate-y-0 scale-100'
             }`}
           >
+            {/* Netflix-style Left Swipe Arrow (only when scrolled right) */}
+            {canScrollLeft && (
+              <button
+                type="button"
+                onClick={() => scrollCarouselBy(-1)}
+                aria-label={isEn ? 'Previous videos' : 'Προηγούμενα βίντεο'}
+                title={isEn ? 'Previous videos' : 'Προηγούμενα βίντεο'}
+                className="hidden sm:flex absolute left-1.5 top-1/2 -translate-y-1/2 z-30 w-9 h-9 rounded-lg items-center justify-center bg-[#fdfbf7]/92 hover:bg-[#1b2a4a] text-[#1b2a4a] hover:text-white border border-white/90 shadow-[0_8px_22px_-6px_rgba(15,23,42,0.28)] backdrop-blur-md transition-all duration-150 cursor-pointer"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+            )}
+
+            {/* Netflix-style Right Swipe Arrow (only when more videos exist to the right) */}
+            {canScrollRight && (
+              <button
+                type="button"
+                onClick={() => scrollCarouselBy(1)}
+                aria-label={isEn ? 'More videos' : 'Περισσότερα βίντεο'}
+                title={isEn ? 'More videos' : 'Περισσότερα βίντεο'}
+                className="hidden sm:flex absolute right-1.5 top-1/2 -translate-y-1/2 z-30 w-9 h-9 rounded-lg items-center justify-center bg-[#fdfbf7]/92 hover:bg-[#1b2a4a] text-[#1b2a4a] hover:text-white border border-white/90 shadow-[0_8px_22px_-6px_rgba(15,23,42,0.28)] backdrop-blur-md transition-all duration-150 cursor-pointer"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            )}
+
             {viewMode === 'cards' ? (
-              /* MODE B: Pure Video Frame Thumbnails (1280:926 aspect) with Top & Bottom Frosted Grey Ribbons */
-              <div className="grid gap-4 sm:gap-5" style={gridStyle}>
-                {recentVideos.slice(0, visibleCols).map((video) => (
+              /* MODE B: Pure Video Frame Thumbnails (1280:926 aspect) in Netflix-style Horizontal Swipe Track */
+              <div
+                ref={scrollerRef}
+                onScroll={updateScrollArrows}
+                style={{ gap: `${gapPx}px`, scrollbarWidth: 'none' }}
+                className="flex items-stretch overflow-x-auto snap-x snap-mandatory scroll-smooth pb-1.5 -mx-0.5 px-0.5 [&::-webkit-scrollbar]:hidden"
+              >
+                {recentVideos.map((video) => (
                   <div
                     key={`tut-card-${video.id}`}
                     role="button"
                     tabIndex={0}
+                    style={{ width: cardWidthExpr }}
                     onClick={() => onOpenTutorialVideo(video.id)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
@@ -198,8 +278,12 @@ export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
                         onOpenTutorialVideo(video.id);
                       }
                     }}
-                    title={`Αναπαραγωγή βίντεο: «${video.shortTitle}» — ${video.cardSubtitle} (${video.durationLabel})`}
-                    className="group relative aspect-[1280/926] w-full rounded-2xl overflow-hidden shadow-xs hover:shadow-lg hover:-translate-y-1 transition-all duration-200 cursor-pointer select-none ring-1 ring-slate-200/90 hover:ring-[#234978]/40 bg-[#fffdf7] text-left"
+                    title={
+                      isEn
+                        ? `Play video: "${video.shortTitle}" — ${video.cardSubtitle} (${video.durationLabel})`
+                        : `Αναπαραγωγή βίντεο: «${video.shortTitle}» — ${video.cardSubtitle} (${video.durationLabel})`
+                    }
+                    className="group relative shrink-0 snap-start aspect-[1280/926] rounded-2xl overflow-hidden shadow-xs hover:shadow-lg hover:-translate-y-1 transition-all duration-200 cursor-pointer select-none ring-1 ring-slate-200/90 hover:ring-[#234978]/40 bg-[#fffdf7] text-left"
                   >
                     <img
                       src={video.thumbWideUrl}
@@ -212,7 +296,11 @@ export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
                     <button
                       type="button"
                       onClick={(e) => void handleCopyVideoShareLink(e, video.id, video.shortTitle)}
-                      title={`Αντιγραφή συνδέσμου βίντεο «${video.shortTitle}»`}
+                      title={
+                        isEn
+                          ? `Copy video link "${video.shortTitle}"`
+                          : `Αντιγραφή συνδέσμου βίντεο «${video.shortTitle}»`
+                      }
                       className="absolute top-2 right-2 z-20 p-1.5 rounded-lg bg-white/90 hover:bg-[#234978] text-slate-600 hover:text-white border border-slate-200/90 shadow-xs backdrop-blur-xs opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-pointer"
                     >
                       {copiedVideoId === video.id ? (
@@ -243,13 +331,19 @@ export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
                 ))}
               </div>
             ) : (
-              /* MODE A: Uniform Horizontal White Cards (matching RecentlyOpenedStrip horizontal cards) */
-              <div className="grid gap-3.5" style={gridStyle}>
-                {recentVideos.slice(0, visibleCols).map((video) => (
+              /* MODE A: Uniform Horizontal White Cards in Netflix-style Horizontal Swipe Track */
+              <div
+                ref={scrollerRef}
+                onScroll={updateScrollArrows}
+                style={{ gap: `${gapPx}px`, scrollbarWidth: 'none' }}
+                className="flex items-stretch overflow-x-auto snap-x snap-mandatory scroll-smooth pb-1.5 -mx-0.5 px-0.5 [&::-webkit-scrollbar]:hidden"
+              >
+                {recentVideos.map((video) => (
                   <div
                     key={`tut-strip-${video.id}`}
                     role="button"
                     tabIndex={0}
+                    style={{ width: cardWidthExpr }}
                     onClick={() => onOpenTutorialVideo(video.id)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
@@ -257,14 +351,22 @@ export const TutorialVideosStrip: React.FC<TutorialVideosStripProps> = ({
                         onOpenTutorialVideo(video.id);
                       }
                     }}
-                    title={`Αναπαραγωγή βίντεο: «${video.title}» (${video.durationLabel})`}
-                    className="group relative text-left bg-white/95 hover:bg-white rounded-2xl border border-slate-200/90 hover:border-slate-300 p-3.5 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition flex items-center gap-4 cursor-pointer select-none"
+                    title={
+                      isEn
+                        ? `Play video: "${video.title}" (${video.durationLabel})`
+                        : `Αναπαραγωγή βίντεο: «${video.title}» (${video.durationLabel})`
+                    }
+                    className="group relative shrink-0 snap-start text-left bg-white/95 hover:bg-white rounded-2xl border border-slate-200/90 hover:border-slate-300 p-3.5 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition flex items-center gap-4 cursor-pointer select-none"
                   >
                     {/* Direct 1-Click Share Link Button (Top-Right) */}
                     <button
                       type="button"
                       onClick={(e) => void handleCopyVideoShareLink(e, video.id, video.shortTitle)}
-                      title={`Αντιγραφή συνδέσμου βίντεο «${video.shortTitle}»`}
+                      title={
+                        isEn
+                          ? `Copy video link "${video.shortTitle}"`
+                          : `Αντιγραφή συνδέσμου βίντεο «${video.shortTitle}»`
+                      }
                       className="absolute top-2.5 right-2.5 z-20 p-1.5 rounded-lg bg-slate-100/90 hover:bg-[#234978] text-slate-500 hover:text-white border border-slate-200/80 opacity-85 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-pointer"
                     >
                       {copiedVideoId === video.id ? (

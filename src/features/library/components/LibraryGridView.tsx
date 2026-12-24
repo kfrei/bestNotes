@@ -26,11 +26,14 @@ import { matchesGreekSmartQuery, matchesNotebookSmartSearch } from "../../../uti
 import { loadFirebase } from "../../../services/firebaseLazy";
 import { loadRawPdfFromIndexedDB, saveRawPdfToIndexedDB } from "../../../utils/lazyPdfAndDrive";
 import { trackFileCreation } from "../../admin";
+import { useI18n } from "../../../i18n/I18nContext";
 
 
 import type { LibraryWorkspaceViewCtx } from "../LibraryWorkspaceView";
 
 export const LibraryGridView: React.FC<{ ctx: LibraryWorkspaceViewCtx; viewCtx: any }> = ({ ctx, viewCtx }) => {
+  const { locale } = useI18n();
+  const isEn = locale !== 'el';
   const {
     activeDrawingPageIndexRef,
     activeDriveUploadingNbId,
@@ -309,7 +312,7 @@ export const LibraryGridView: React.FC<{ ctx: LibraryWorkspaceViewCtx; viewCtx: 
                                       <div className="mt-1 -mr-1.5 flex items-center gap-1.5">
                                         {isShowcaseRoot && (
                                           <span className="text-[10px] font-bold tracking-wide text-slate-700/75 whitespace-nowrap">
-                                            Δημόσιο
+                                            {isEn ? 'Public' : 'Δημόσιο'}
                                           </span>
                                         )}
                                         {!isLockedShowcaseFolder && (
@@ -475,16 +478,29 @@ export const LibraryGridView: React.FC<{ ctx: LibraryWorkspaceViewCtx; viewCtx: 
 
                                   <div className="relative z-10">
                                     <p className="text-sm font-extrabold text-[#1b2a4a] group-hover:text-[#234978] transition truncate">
-                                      {folder.name}
+                                      {isShowcaseRoot && isEn ? 'Ideas' : folder.name}
                                     </p>
                                     <p className="text-[11px] font-medium text-slate-600 truncate">
                                       {folder.subfolderCount > 0
                                         ? `${folder.subfolderCount} ${
-                                            folder.subfolderCount === 1 ? 'υποφάκελος' : 'υποφάκελοι'
+                                            isEn
+                                              ? folder.subfolderCount === 1
+                                                ? 'subfolder'
+                                                : 'subfolders'
+                                              : folder.subfolderCount === 1
+                                              ? 'υποφάκελος'
+                                              : 'υποφάκελοι'
                                           } • `
                                         : ''}
-                                      {folder.count} {folder.count === 1 ? 'αρχείο' : 'αρχεία'} (
-                                      {formatNotebookSizeLabel(folder.totalBytes)})
+                                      {folder.count}{' '}
+                                      {isEn
+                                        ? folder.count === 1
+                                          ? 'file'
+                                          : 'files'
+                                        : folder.count === 1
+                                        ? 'αρχείο'
+                                        : 'αρχεία'}{' '}
+                                      ({formatNotebookSizeLabel(folder.totalBytes)})
                                     </p>
                                   </div>
                                 </div>

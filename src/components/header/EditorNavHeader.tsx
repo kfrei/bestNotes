@@ -8,6 +8,7 @@ import { isExplainBoardsBrand } from "../../utils/brand";
 import { markSimLoopStopped } from "../../utils/perfTelemetry";
 import type { Notebook, NotePage } from "../../types/note";
 import { LanguageSwitcher } from "../../i18n/LanguageSwitcher";
+import { getActiveCanvasLocale } from "../../i18n/canvasLocale";
 
 const LazyAdminPerfPill = React.lazy(() =>
   import("../AdminPerfPill").then((m) => ({ default: m.AdminPerfPill }))
@@ -367,7 +368,14 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                           title={`Φάκελος: ${folderBreadcrumb}`}
                         >
                           <span className="text-[9px] opacity-75">📁</span>
-                          <span className="truncate">{folderBreadcrumb}</span>
+                          <span className="truncate">
+                            {getActiveCanvasLocale() !== 'el' &&
+                            (folderBreadcrumb === 'Ιδέες' || folderBreadcrumb === 'Σημειώσεις')
+                              ? folderBreadcrumb === 'Ιδέες'
+                                ? 'Ideas'
+                                : 'Notes'
+                              : folderBreadcrumb}
+                          </span>
                         </div>
                       )}
                       <span
