@@ -1,13 +1,14 @@
 # Πλήρης Οδηγός & Τεκμηρίωση Προσομοιώσεων BestNotes (Simulations Reference Manual)
 
-> **Έκδοση:** `v1.2.3` (`mechanisDiagrammsReady` / `package.json v1.1.10`)  
+> **Έκδοση:** `v1.4.0` (`extraSimLibraryCollection` / `package.json v1.1.13` — 25 Δεκεμβρίου 2026)  
 > **Πλατφόρμα:** BestNotes / ExplainBoards ([https://explainboards.web.app](https://explainboards.web.app))  
-> **Φιλοσοφία Σχεδίασης:** *"Pencil & Shapes First"* — Ο χρήστης σχεδιάζει ελεύθερα με το μολύβι και η φυσική ζωντανεύει πάνω στα σχήματά του.  
+> **Φιλοσοφία Σχεδίασης:** *"Pencil & Shapes First"* (6 Sketch-to-Sim προσομοιώσεις) + **Βιβλιοθήκη 10 Αυτόνομων HTML Προσομοιώσεων (`Sim → Βιβλιοθήκη`)**.  
 > **Κανόνας Απόδοσης:** [`SIMULATION_GUIDELINES.md`](./SIMULATION_GUIDELINES.md) (`Zero-Slowdown Charter`).
 
-> **Νέα στη `v1.2.3` (`mechanisDiagrammsReady`):**
-> - **Μηχανική (`GravityLab`) — Διάφανα Διαγράμματα `x-t`, `u-t`, `K, U - t` (`gravityGraphsRenderer.ts`):** Επιλογή από την ενότητα `ΔΙΑΓΡΑΜΜΑΤΑ` του panel Μηχανικής, με καθαρούς άξονες πάνω στο χαρτί (χωρίς οριζόντιες μπλε γραμμές σε `x-t`/`u-t`, ενιαίο διάγραμμα `K` μπλε + `U` πράσινη), resize handles (`↔`/`↕`), άμεσο drag, multi-select με Λάσο και υποστήριξη εικόνων/stickers ως δυναμικών σωμάτων.
-> - **Ταλάντωση — Drag, Multi-Select & Μαγνητικό Κλείδωμα στη Θ.Ι. (`renderSpringOverlay.ts`):** Ελεύθερη μετακίνηση και πολλαπλή επιλογή των διαγραμμάτων `x-t`, `u-t`, `a-t` ακόμα και με κλειστό το Sim panel, και αυτόματο μαγνητικό κλείδωμα (`±14 px`) στη Θέση Ισορροπίας με πράσινη γραμμή οδηγού & ετικέτα `Θ.Ι.`.
+> **Νέα στις `v1.2.4 – v1.4.0` (`extraSimLibraryCollection`):**
+> - **Νέα «Βιβλιοθήκη Προσομοιώσεων» (`Sim → Βιβλιοθήκη`, `public/simulations/`):** 10 αυτόνομες Warm Studio HTML προσομοιώσεις σε 4 κατηγορίες (**Μηχανική**, **Χημεία**, **Βιολογία**, **Ηλεκτρισμός**) με 2 τρόπους ανοίγματος μέσω Liquid Glass slider (**`Νέο Tab`** με sheet-only zoom ή **`Στη σελίδα`** ενσωματωμένες σε οποιαδήποτε σημείωση με drag/resize/Cut/Copy/Paste/Undo, κόκκινο Laser pass-through & auto-pause εκτός οθόνης).
+> - **Σύνθετη Μηχανική (`GravityLab`), Τροχαλίες & Ελαστικοί Προφυλακτήρες (`gravityPulleys.ts`, `gravitySpringBumpers.ts`, `gravityMagneticSnap.ts`, `gravityPresetHelpers.ts`):** Τροχαλίες & 2-σώματα (`m1`, `m2`), προφυλακτήρες-ελατήρια ($U_{el}$, αυθαίρετη κλίση μέσω 2D PCA), δεμένο εκκρεμές με οδηγό ισορροπίας, sliders μάζας (`m1=m2` 1-κλικ), **6 διάφανα διαγράμματα ανά σελίδα** (`x-t, y-t, u-t, uₓ-t, uᵧ-t, K/U-t`) με επιλογέα **`m1 / m2 / Σύστημα`** & `Αρχή (0,0)`.
+> - **Ενιαίος Draggable Mini-Player (`UniversalMiniSimPlayerBar.tsx`), Βήμα-βήμα `◀ / ▶` (`SimStepPlaybackCard.tsx`) & «Χρυσή Τομή» UI:** Κατάργηση κωδικών `sim01`/`ελ01`, αποθήκευση πειράματος με διατήρηση $u_0$, αλλαγή $u_0$ απευθείας από τον Mini-Player, βηματική παρακολούθηση `0,01–0,10 s` σε Μηχανική/Εκκρεμές/Ταλάντωση, οδηγοί **`+A / -A`**, 3 ακριβείς περίοδοι & διάγραμμα `K, U(t)` στα Ελατήρια, και **παράλληλη έγχρωμη ροή Kirchhoff** στα Κυκλώματα.
 
 ---
 
@@ -339,20 +340,37 @@ src/simulations/
 └── ui/
     ├── StopwatchWidget.tsx          // Αυτόνομο widget ψηφιακού χρονομέτρου (dual-corner resize & 1x/2x/5x ταχύτητα)
     ├── FullscreenLaserCanvas.tsx    // Αυτόνομος καμβάς κόκκινου laser z-[100000]
-    └── SimulationObjectRibbon.tsx   // Επαναχρησιμοποιήσιμη swipeable μπάρα αντικειμένων προσομοίωσης
+    ├── SimulationObjectRibbon.tsx   // Επαναχρησιμοποιήσιμη swipeable μπάρα αντικειμένων προσομοίωσης
+    ├── SimStepPlaybackCard.tsx      // Κοινή μπάρα βήματος ◀ / ▶ (0,01–0,10 s) για Μηχανική, Εκκρεμές & Ταλάντωση
+    ├── UniversalMiniSimPlayerBar.tsx // Ενιαίος draggable Mini-Player (Play/Pause/Reset, u₀ slider, presets)
+    ├── unifiedMiniSimEntries.ts     // Ενιαία καταχώριση entries για τον Mini-Player
+    ├── simLibraryCatalog.ts         // Κατάλογος 10 HTML προσομοιώσεων Βιβλιοθήκης σε 4 κατηγορίες
+    ├── SimLibraryModal.tsx          // Modal Βιβλιοθήκης με Liquid Glass slider (Νέο Tab ↔ Στη σελίδα)
+    ├── SimSheetTabWorkspace.tsx     // Άνοιγμα προσομοίωσης ως φύλλο-καρτέλα με sheet-only zoom
+    ├── PageEmbeddedSimsOverlay.tsx  // Ενσωμάτωση προσομοιώσεων μέσα στη σελίδα (drag, resize, Laser pass-through, auto-pause)
+    ├── embeddedSimClipboard.ts      // Cut/Copy/Paste ενσωματωμένων προσομοιώσεων μεταξύ σελίδων
+    └── EmbeddedSimPastePill.tsx     // Πλωτό κουμπί επικόλλησης ενσωματωμένης προσομοίωσης
 ```
-
-### Βασικά Χαρακτηριστικά Αρχιτεκτονικής:
-1. **Διεπαφή `ISimulationModule`:** Κάθε νέα προσομοίωση υλοποιεί σαφές συμβόλαιο (`canAssemble`, `initState`, `stepPhysics`, `render`, `onStopwatchEvent`).
-2. **Κατάλογος Εγγραφής `SimulationRegistry`:** Επιτρέπει δυναμική εγγραφή (`register`), αναζήτηση ανά ID και ομαδοποίηση ανά κατηγορία (`mechanics`, `electricity`, `heat`, `fluids`, `waves`, `chemistry`, `math`).
-3. **Καθολική Γέφυρα Χρονομέτρου (`UniversalStopwatchBridge`) & Επιλογέας Ταχύτητας (`1x → 2x → 5x`):** Όλες οι προσομοιώσεις συνδέονται αμφίδρομα με το Χρονόμετρο, με δυνατότητα επιτάχυνσης της εξέλιξης στην τάξη.
-4. **Πλήρης Απομόνωση & Code Splitting (`feature-simulations`):** Οι μηχανές Κυκλωμάτων (`modules/circuits/`), Θερμότητας (`modules/heat/`) και Εκκρεμούς (`modules/mechanics/pendulum/`), μαζί με τα UI Dashboards τους, φορτώνονται ως ανεξάρτητο, cached bundle.
 
 ---
 
-### Αναβαθμίσεις Μηχανικής & Βαρύτητας (`buttonHoverAnimations v1.1.2`)
-- **Ακριβής Επαφή Κεκλιμένων Σωμάτων (`OBB`)**: Το `getOrientedHalfExtents` στο `gravityGeometry.ts` υπολογίζει το πραγματικό κάθετο μισό-πάχος περιστραμμένων ορθογώνιων σωμάτων (αντί του φουσκωμένου AABB), εξαλείφοντας κάθε αρχική απομάκρυνση από κεκλιμένα επίπεδα.
-- **Ομαλή Στροφή Προσανατολισμού (`45° ↔ 0°`)**: Τα ορθογώνια σώματα (`box`) στρίβουν ομαλά ανάλογα με την κλίση της επιφάνειας πάνω στην οποία γλιστρούν (τόσο από οριζόντιο σε κεκλιμένο όσο και από κεκλιμένο σε οριζόντιο δάπεδο).
-- **Καθαρή Προεπισκόπηση & Inline Επεξεργασία `u₀`**: Όταν το checkbox «Ταχύτητα» είναι ανενεργό, δεν εμφανίζεται το μπλε διάνυσμα αρχικά — μόνο η ζωντανή τιμή `u₀ = ... m/s`. Με κλικ στο `u = ... m/s` στο panel, ο χρήστης πληκτρολογεί ακριβή τιμή `u₀` χωρίς να αλλάξει το μήκος του ζωγραφιστού βέλους (με double-pulse μπλε flash highlight τόσο στην τιμή όσο και στο βέλος).
+## 9. Βιβλιοθήκη Προσομοιώσεων (`Sim → Βιβλιοθήκη` — `v1.4.0`)
 
-*Τελευταία ενημέρωση τεκμηρίωσης: 23 Νοεμβρίου 2026 — `buttonHoverAnimations v1.1.2`*
+Η **Βιβλιοθήκη Προσομοιώσεων** συμπληρώνει τις 6 Sketch-to-Sim προσομοιώσεις με **10 αυτόνομα, έτοιμα διαδραστικά HTML εργαστήρια** (`public/simulations/`), ενοποιημένα οπτικά στο **Warm Studio Liquid Glass** σύστημα της εφαρμογής:
+
+| Κατηγορία | Προσομοιώσεις (`public/simulations/<slug>/`) | Κύριες Δυνατότητες |
+| :--- | :--- | :--- |
+| **Μηχανική** (`#234978`) | `video-analysis`, `buoyancy` | Video Motion Analysis με 11 τοπικά `.mp4` βίντεο, shimmer loading & exact-fit καμβά · Άνωση & Υδροστατική Πίεση. |
+| **Χημεία** (`#0d9488`) | `states-of-matter` | Στερεό / Υγρό / Αέριο (45 μόρια, `-30..130 °C`) με fast glow rendering. |
+| **Βιολογία** (`#15803d`) | `animal-cell`, `plant-cell` | Διαδραστική ανάδειξη οργανιδίων σε καθαρό `#f5f3ee` φόντο με frosted info card. |
+| **Ηλεκτρισμός** (`#d97706`) | `dccurrent`, `dccurrenthydraylic`, `electronmotion`, `conductors_insulators`, `metal_conductivity` | Κύκλωμα DC, υδραυλικό ανάλογο, κίνηση ηλεκτρονίων σε πλέγμα, αγωγοί/μονωτές & αγωγιμότητα μετάλλων (60fps, `dpr ≤ 1.5`, sprite caching). |
+
+### Τρόποι Ανοίγματος & Κανόνες Απόδοσης
+- **`Νέο Tab` (`SimSheetTabWorkspace.tsx`):** Ανοίγει ως ξεχωριστό φύλλο-καρτέλα με **sheet-only zoom** (`0.55..2.2`) — η πάνω navy μπάρα μένει σταθερή στο `100%` και οι κινήσεις pinch/wheel μέσα από το iframe προωθούνται μέσω `explainboards-sim-zoom-delta`.
+- **`Στη σελίδα` (`PageEmbeddedSimsOverlay.tsx`, `NotePage.simEmbeds`):** Ενσωματώνεται σε πλήρες πλάτος μέσα σε οποιαδήποτε σελίδα σημείωσης:
+  - **Διαδραστική από προεπιλογή** (τα κουμπιά της προσομοίωσης λειτουργούν άμεσα).
+  - **Κόκκινο Laser pass-through:** Όταν επιλέγεται το Laser, περνά πάνω από την προσομοίωση, ενώ εκτός αυτής όλα τα εργαλεία (μολύβι, σχήματα, κείμενο, σβήστρα) λειτουργούν ελεύθερα.
+  - **Drag / Resize / Cut / Copy / Paste / 1-Click Undo** & **`IntersectionObserver` auto-pause** (`explainboards-sim-visibility`) για `0% CPU/GPU` όταν βγαίνει εκτός οθόνης.
+- **Firebase Hosting `cleanUrls: true`:** Όλα τα τοπικά assets (εικόνες, βίντεο) μέσα στο `public/simulations/` χρησιμοποιούν **απόλυτα paths** (`/simulations/<slug>/...`) ώστε να μη σπάνε από το `301` redirect χωρίς trailing slash.
+
+*Τελευταία ενημέρωση τεκμηρίωσης: 25 Δεκεμβρίου 2026 — `extraSimLibraryCollection v1.4.0`*

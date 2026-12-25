@@ -8,12 +8,24 @@
   <style>
     html, body {
       margin: 0;
-      padding: 12px;
+      padding: 6px;
       background: #f5f3ee;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
       color: #1e293b;
       box-sizing: border-box;
     }
+    html.is-embedded, html.is-embedded body {
+      overflow: hidden !important;
+      padding: 4px 6px 6px;
+    }
+    html.is-embedded #phys-lab-v73 { padding-bottom: 4px !important; }
+    html.is-embedded .top-header-line { padding: 3px 0; margin-bottom: 6px; }
+    html.is-embedded .toolbar { padding: 6px 9px; margin-bottom: 8px; }
+    html.is-embedded #vid { max-height: 495px; }
+    html.is-embedded #trackerScreen.is-loading .stage-wrapper { min-height: 390px; }
+    html.is-embedded .settings-panel { padding: 6px 10px; margin: 7px 0; gap: 7px; }
+    html.is-embedded .charts-grid { gap: 10px; margin-top: 8px; }
+    html.is-embedded .chart-box { height: 270px; padding: 8px; }
     *, *::before, *::after { box-sizing: border-box; }
 
     .video-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 11px; margin-top: 16px; }
@@ -305,15 +317,28 @@
   </style>
 </head>
 <body>
-<div id="phys-lab-v73" style="width:100%; max-width:960px; margin:0 auto; padding-bottom:16px;">
+<div id="phys-lab-v73" style="width:100%; max-width:1060px; margin:0 auto; padding-bottom:12px;">
 
-    <div id="menuScreen" style="text-align:center; padding:24px 18px; background:rgba(253,251,247,0.72); backdrop-filter:blur(8px) saturate(140%); -webkit-backdrop-filter:blur(8px) saturate(140%); border-radius:14px; border:1px solid rgba(255,255,255,0.85); box-shadow:0 8px 24px -10px rgba(27,42,74,0.14), inset 0 1px 0 rgba(255,255,255,0.92);">
-        <h2 style="color:#1b2a4a; margin:0 0 5px; font-size:17px; font-weight:800; letter-spacing:-0.01em;">🔭 Video Motion Analysis</h2>
+    <div id="menuScreen" style="text-align:center; padding:20px 18px 18px; background:rgba(253,251,247,0.78); backdrop-filter:blur(10px) saturate(150%); -webkit-backdrop-filter:blur(10px) saturate(150%); border-radius:14px; border:1px solid rgba(255,255,255,0.88); box-shadow:0 8px 24px -10px rgba(27,42,74,0.14), inset 0 1px 0 rgba(255,255,255,0.92);">
+        <h2 style="color:#1b2a4a; margin:0 0 5px; font-size:17px; font-weight:800; letter-spacing:-0.01em; display:inline-flex; align-items:center; justify-content:center; gap:8px;">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="2.5" y="5.5" width="13.5" height="13" rx="3" fill="#dbeafe" stroke="#1b2a4a" stroke-width="1.8"/>
+            <path d="M16 10l5.5-3v10L16 14v-4z" fill="#cbd5e1" stroke="#1b2a4a" stroke-width="1.8" stroke-linejoin="round"/>
+            <circle cx="9.25" cy="12" r="2.4" fill="#ea580c"/>
+          </svg>
+          <span>Video Motion Analysis</span>
+        </h2>
         <p style="color:#64748b; margin:0 0 14px; font-size:12.5px;">Επίλεξε βίντεο κίνησης από τη βιβλιοθήκη ή ανέβασε το δικό σου για καρέ-καρέ ανάλυση &amp; διαγράμματα.</p>
         <div id="videoGrid" class="video-grid"></div>
-        <hr style="border:0; border-top:1px solid #e5dfd2; margin:24px 0 18px;">
+        <hr style="border:0; border-top:1px solid #e5dfd2; margin:18px 0 14px;">
         <div style="position:relative; overflow:hidden; display:inline-block;">
-            <button class="btn-menu">📂 Ανέβασμα δικού μου Βίντεο</button>
+            <button class="btn-menu" style="display:inline-flex; align-items:center; gap:7px;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M3 16.5v2A2.5 2.5 0 0 0 5.5 21h13a2.5 2.5 0 0 0 2.5-2.5v-2" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round"/>
+                <path d="M12 3v12m0-12l-4.5 4.5M12 3l4.5 4.5" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Ανέβασμα δικού μου Βίντεο</span>
+            </button>
             <input type="file" id="fileIn" accept="video/*" onchange="window.PL.loadUser(this)" style="font-size:100px; position:absolute; left:0; top:0; opacity:0; cursor:pointer;">
         </div>
     </div>
@@ -439,6 +464,9 @@
 
 <script>
 document.addEventListener("DOMContentLoaded", function() {
+    if (window.location.search.indexOf('embedded=1') !== -1) {
+        document.documentElement.classList.add('is-embedded');
+    }
     window.PL = {
         state: 'idle',
         currentTitle: '',
@@ -473,6 +501,18 @@ document.addEventListener("DOMContentLoaded", function() {
 
         loadUser: function(el) { if(el.files[0]) this.loadVideo(URL.createObjectURL(el.files[0]), el.files[0].name || "My Video", "📂"); },
 
+        notifyParentView: function(view) {
+            if (window.parent && window.parent !== window) {
+                var root = this.el('phys-lab-v73');
+                var m = this.el('menuScreen');
+                var isMenu = view === 'menu' || (m && m.style.display !== 'none');
+                var measured = isMenu
+                    ? (m && m.getBoundingClientRect().height > 40 ? Math.ceil(m.getBoundingClientRect().height) + 14 : 410)
+                    : (root && root.getBoundingClientRect().height > 40 ? Math.ceil(root.getBoundingClientRect().height) + 14 : 900);
+                window.parent.postMessage({ type: 'explainboards-video-view', view: isMenu ? 'menu' : 'tracker', contentHeight: measured }, '*');
+            }
+        },
+
         loadVideo: function(url, title, icon) {
             this.currentTitle = title || 'Video Motion Analysis';
             document.title = this.currentTitle + ' — Video Motion Analysis';
@@ -480,6 +520,7 @@ document.addEventListener("DOMContentLoaded", function() {
             var tracker = this.el('trackerScreen');
             tracker.style.display='block';
             tracker.classList.add('is-loading');
+            this.notifyParentView('tracker');
             this.msg("Φόρτωση βίντεο…");
             this.initCharts();
 
@@ -497,6 +538,7 @@ document.addEventListener("DOMContentLoaded", function() {
                 PL.resetTrack();
                 PL.redraw();
                 tracker.classList.remove('is-loading');
+                setTimeout(function() { PL.notifyParentView('tracker'); }, 60);
             };
 
             vid.onerror = null;
@@ -532,6 +574,8 @@ document.addEventListener("DOMContentLoaded", function() {
             tracker.classList.remove('is-loading');
             tracker.style.display='none';
             this.el('menuScreen').style.display='block';
+            var self = this;
+            requestAnimationFrame(function(){ self.notifyParentView('menu'); });
         },
 
         resetTrack: function() {
@@ -953,32 +997,39 @@ document.addEventListener("DOMContentLoaded", function() {
                     }
                 }
 
-                var rw = cvs.width - 40, rh = 50, rx = 20, ry = 15, r = 25;
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+                var uiScale = Math.max(1, Math.min(1.85, cvs.width / 1000));
+                var padEdge = Math.round(16 * uiScale);
+                var rw = cvs.width - padEdge * 2;
+                var rh = Math.round(56 * uiScale);
+                var rx = padEdge, ry = Math.round(12 * uiScale), r = Math.round(rh / 2);
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.62)';
                 ctx.beginPath();
                 ctx.moveTo(rx + r, ry); ctx.lineTo(rx + rw - r, ry); ctx.quadraticCurveTo(rx + rw, ry, rx + rw, ry + r);
                 ctx.lineTo(rx + rw, ry + rh - r); ctx.quadraticCurveTo(rx + rw, ry + rh, rx + rw - r, ry + rh);
                 ctx.lineTo(rx + r, ry + rh); ctx.quadraticCurveTo(rx, ry + rh, rx, ry + rh - r);
                 ctx.lineTo(rx, ry + r); ctx.quadraticCurveTo(rx, ry, rx + r, ry); ctx.closePath(); ctx.fill();
 
-                ctx.fillStyle = 'white'; ctx.font = 'bold 20px "Segoe UI", sans-serif';
+                var titlePx = Math.round(21 * uiScale);
+                ctx.fillStyle = 'white'; ctx.font = 'bold ' + titlePx + 'px "Segoe UI", sans-serif';
                 ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-                ctx.fillText("Στιγμιότυπο " + currentFrame + "/" + totalFrames, rx + 20, ry + rh/2);
+                ctx.fillText("Στιγμιότυπο " + currentFrame + "/" + totalFrames, rx + Math.round(20 * uiScale), ry + rh / 2);
 
-                var startX = rx + 190, endX = rx + rw - 30, spacing = (endX - startX) / 14;
+                var startX = rx + Math.round(215 * uiScale), endX = rx + rw - Math.round(28 * uiScale), spacing = (endX - startX) / 14;
+                var lineY = ry + rh * 0.64;
                 var themeColor = TColors.m;
-                ctx.strokeStyle = themeColor; ctx.lineWidth = 2; ctx.beginPath();
-                ctx.moveTo(startX, ry + rh/2); ctx.lineTo(startX + (endDot - startDot) * spacing, ry + rh/2); ctx.stroke();
+                ctx.strokeStyle = themeColor; ctx.lineWidth = Math.max(2, Math.round(2 * uiScale)); ctx.beginPath();
+                ctx.moveTo(startX, lineY); ctx.lineTo(startX + (endDot - startDot) * spacing, lineY); ctx.stroke();
 
-                ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.font = 'bold 12px Arial';
+                var numPx = Math.round(15.5 * uiScale);
+                ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.font = 'bold ' + numPx + 'px Arial';
                 for (var k = 0; k <= (endDot - startDot); k++) {
-                    var num = startDot + k, px = startX + k * spacing, py = ry + rh/2;
+                    var num = startDot + k, px = startX + k * spacing, py = lineY;
                     this.previewDots.push({frame: num, x: px, y: py});
-                    ctx.fillStyle = themeColor; ctx.fillText(num, px, py - 8);
+                    ctx.fillStyle = themeColor; ctx.fillText(num, px, py - Math.round(9 * uiScale));
                     ctx.beginPath();
-                    if (num === currentFrame) { ctx.fillStyle = '#ffff00'; ctx.arc(px, py, 7, 0, 2 * Math.PI); }
-                    else if (num === this.hoveredFrame) { ctx.fillStyle = '#ffffff'; ctx.arc(px, py, 6, 0, 2 * Math.PI); ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 8; }
-                    else { ctx.fillStyle = themeColor; ctx.arc(px, py, 4, 0, 2 * Math.PI); }
+                    if (num === currentFrame) { ctx.fillStyle = '#ffff00'; ctx.arc(px, py, Math.round(7 * uiScale), 0, 2 * Math.PI); }
+                    else if (num === this.hoveredFrame) { ctx.fillStyle = '#ffffff'; ctx.arc(px, py, Math.round(6 * uiScale), 0, 2 * Math.PI); ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 8; }
+                    else { ctx.fillStyle = themeColor; ctx.arc(px, py, Math.round(4.2 * uiScale), 0, 2 * Math.PI); }
                     ctx.fill(); ctx.shadowBlur = 0;
                 }
             }
@@ -1284,28 +1335,53 @@ document.addEventListener("DOMContentLoaded", function() {
         initCharts: function() { this.rebuildCharts(); }
     };
 
+    var duotoneIcons = {
+        1: '<svg width="34" height="34" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="11.5" fill="#f1f5f9" stroke="#1b2a4a" stroke-width="1.7"/><polygon points="16,10.2 20.8,13.7 19,19.2 13,19.2 11.2,13.7" fill="#0d9488" stroke="#1b2a4a" stroke-width="1.2"/><path d="M16 10.2V4.8M20.8 13.7l5-1.6M19 19.2l3.3 4.6M13 19.2l-3.3 4.6M11.2 13.7l-5-1.6" stroke="#1b2a4a" stroke-width="1.3"/></svg>',
+        2: '<svg width="34" height="34" viewBox="0 0 32 32" fill="none"><circle cx="9" cy="21" r="5" fill="#dbeafe" stroke="#1b2a4a" stroke-width="1.7"/><circle cx="23" cy="21" r="5" fill="#dbeafe" stroke="#1b2a4a" stroke-width="1.7"/><path d="M9 21l5.5-9h6L23 21M14.5 12l2.5 9h-8" stroke="#0284c7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 12h4.5M20 9.5h3.2" stroke="#1b2a4a" stroke-width="1.8" stroke-linecap="round"/><circle cx="9" cy="21" r="1.4" fill="#ea580c"/><circle cx="23" cy="21" r="1.4" fill="#ea580c"/></svg>',
+        3: '<svg width="34" height="34" viewBox="0 0 32 32" fill="none"><path d="M4 26l24-8" stroke="#bae6fd" stroke-width="3" stroke-linecap="round"/><path d="M7 22l18-6" stroke="#0284c7" stroke-width="2.1" stroke-linecap="round"/><circle cx="17.5" cy="8.8" r="2.6" fill="#fed7aa" stroke="#ea580c" stroke-width="1.6"/><path d="M16 12l-3 4.5 4.5 1.5-2 3.5M16 13.5l4.5 1.5" stroke="#1b2a4a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+        4: '<svg width="34" height="34" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="11.5" fill="#fed7aa" stroke="#1b2a4a" stroke-width="1.7"/><path d="M4.5 16h23M16 4.5v23M8.5 7.8c3.2 2.4 3.2 14 0 16.4M23.5 7.8c-3.2 2.4-3.2 14 0 16.4" stroke="#ea580c" stroke-width="1.6"/></svg>',
+        5: '<svg width="34" height="34" viewBox="0 0 32 32" fill="none"><path d="M6 25V9M26 25V9" stroke="#94a3b8" stroke-width="1.7" stroke-linecap="round"/><path d="M6 12h20" stroke="#0284c7" stroke-width="1.8" stroke-linecap="round"/><path d="M8 25c4-11 9-15 15-15" stroke="#1b2a4a" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 2"/><circle cx="20" cy="8.5" r="2.6" fill="#fed7aa" stroke="#ea580c" stroke-width="1.6"/></svg>',
+        6: '<svg width="34" height="34" viewBox="0 0 32 32" fill="none"><line x1="4" y1="16" x2="28" y2="16" stroke="#cbd5e1" stroke-width="1.6" stroke-dasharray="3 2"/><path d="M4 16c2.5-9 5.5-9 8 0s5.5 9 8 0 5.5-9 8 0" stroke="#0284c7" stroke-width="2.2" stroke-linecap="round" fill="none"/><circle cx="8" cy="9.5" r="2.3" fill="#fed7aa" stroke="#ea580c" stroke-width="1.4"/><circle cx="16" cy="22.5" r="2.3" fill="#dbeafe" stroke="#1b2a4a" stroke-width="1.4"/><circle cx="24" cy="9.5" r="2.3" fill="#fed7aa" stroke="#ea580c" stroke-width="1.4"/></svg>',
+        7: '<svg width="34" height="34" viewBox="0 0 32 32" fill="none"><line x1="9" y1="6" x2="23" y2="6" stroke="#1b2a4a" stroke-width="2.2" stroke-linecap="round"/><path d="M9.5 21a9.5 9.5 0 0 0 13 0" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="2.5 2.5"/><line x1="16" y1="6" x2="21.5" y2="21" stroke="#0284c7" stroke-width="1.9"/><circle cx="22.5" cy="23.5" r="3.8" fill="#fed7aa" stroke="#ea580c" stroke-width="1.7"/><circle cx="16" cy="6" r="1.6" fill="#1b2a4a"/></svg>',
+        8: '<svg width="34" height="34" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="14" r="9.5" fill="#dbeafe" fill-opacity="0.6" stroke="#0284c7" stroke-width="1.7"/><path d="M16 4.5v19M6.5 14h19M9.3 7.3l13.4 13.4M22.7 7.3L9.3 20.7" stroke="#94a3b8" stroke-width="1.2"/><circle cx="16" cy="14" r="2.6" fill="#ea580c"/><path d="M10 27l6-11 6 11M8 27h16" stroke="#1b2a4a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+        9: '<svg width="34" height="34" viewBox="0 0 32 32" fill="none"><rect x="6" y="8" width="20" height="14" rx="3" fill="#e2e8f0" stroke="#1b2a4a" stroke-width="1.7"/><rect x="9" y="11" width="6" height="5" rx="1" fill="#bae6fd" stroke="#0284c7" stroke-width="1.4"/><rect x="17" y="11" width="6" height="5" rx="1" fill="#bae6fd" stroke="#0284c7" stroke-width="1.4"/><circle cx="11" cy="24" r="2.3" fill="#ea580c"/><circle cx="21" cy="24" r="2.3" fill="#ea580c"/><line x1="4" y1="26.5" x2="28" y2="26.5" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round"/></svg>',
+        10: '<svg width="34" height="34" viewBox="0 0 32 32" fill="none"><path d="M4 13h8" stroke="#1b2a4a" stroke-width="2.2" stroke-linecap="round"/><path d="M12 13c5-5 11-1 13 9" stroke="#ea580c" stroke-width="1.9" stroke-dasharray="3 2" stroke-linecap="round"/><circle cx="18" cy="9.8" r="2.5" fill="#fed7aa" stroke="#ea580c" stroke-width="1.6"/><path d="M4 25c2.5-2 5-2 7.5 0s5 2 7.5 0 5-2 9 0" stroke="#0284c7" stroke-width="2" stroke-linecap="round"/></svg>',
+        11: '<svg width="34" height="34" viewBox="0 0 32 32" fill="none"><path d="M5 24C9 9 20 8 26 21" stroke="#0284c7" stroke-width="2.1" stroke-dasharray="3 2.5" stroke-linecap="round"/><circle cx="15.5" cy="12" r="3.2" fill="#fed7aa" stroke="#ea580c" stroke-width="1.7"/><path d="M23.5 19l2.8 2.5.6-3.7" stroke="#1b2a4a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><line x1="4" y1="25.5" x2="28" y2="25.5" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round"/></svg>'
+    };
+
     var library = [
-        { id: 1, title: "1. Πέναλτυ", icon: "⚽", file: "/simulations/video-analysis/videos/01-penalty.mp4" },
-        { id: 2, title: "2. Ποδηλάτης", icon: "🚲", file: "/simulations/video-analysis/videos/02-cyclist.mp4" },
-        { id: 3, title: "3. Σκιέρ", icon: "⛷️", file: "/simulations/video-analysis/videos/03-skier.mp4" },
-        { id: 4, title: "4. Μπάσκετ", icon: "🏀", file: "/simulations/video-analysis/videos/04-basketball.mp4" },
-        { id: 5, title: "5. Άλμα επί κοντώ", icon: "🏃", file: "/simulations/video-analysis/videos/05-pole-vault.mp4" },
-        { id: 6, title: "6. Ταλάντωση", icon: "〰️", file: "/simulations/video-analysis/videos/06-oscillation.mp4" },
-        { id: 7, title: "7. Εκκρεμές", icon: "🕰️", file: "/simulations/video-analysis/videos/07-pendulum.mp4" },
-        { id: 8, title: "8. LunaPark", icon: "🎡", file: "/simulations/video-analysis/videos/08-lunapark.mp4" },
-        { id: 9, title: "9. Τραίνο", icon: "🚂", file: "/simulations/video-analysis/videos/09-train.mp4" },
-        { id: 10, title: "10. Κατάδυση", icon: "🏊", file: "/simulations/video-analysis/videos/10-diving.mp4" },
-        { id: 11, title: "11. Βολή", icon: "🎯", file: "/simulations/video-analysis/videos/11-projectile.mp4" }
+        { id: 1, title: "1. Πέναλτυ", icon: duotoneIcons[1], file: "/simulations/video-analysis/videos/01-penalty.mp4?v=2" },
+        { id: 2, title: "2. Ποδηλάτης", icon: duotoneIcons[2], file: "/simulations/video-analysis/videos/02-cyclist.mp4" },
+        { id: 3, title: "3. Σκιέρ", icon: duotoneIcons[3], file: "/simulations/video-analysis/videos/03-skier.mp4" },
+        { id: 4, title: "4. Μπάσκετ", icon: duotoneIcons[4], file: "/simulations/video-analysis/videos/04-basketball.mp4" },
+        { id: 5, title: "5. Άλμα επί κοντώ", icon: duotoneIcons[5], file: "/simulations/video-analysis/videos/05-pole-vault.mp4" },
+        { id: 6, title: "6. Ταλάντωση", icon: duotoneIcons[6], file: "/simulations/video-analysis/videos/06-oscillation.mp4" },
+        { id: 7, title: "7. Εκκρεμές", icon: duotoneIcons[7], file: "/simulations/video-analysis/videos/07-pendulum.mp4" },
+        { id: 8, title: "8. LunaPark", icon: duotoneIcons[8], file: "/simulations/video-analysis/videos/08-lunapark.mp4" },
+        { id: 9, title: "9. Τραίνο", icon: duotoneIcons[9], file: "/simulations/video-analysis/videos/09-train.mp4" },
+        { id: 10, title: "10. Κατάδυση", icon: duotoneIcons[10], file: "/simulations/video-analysis/videos/10-diving.mp4" },
+        { id: 11, title: "11. Βολή", icon: duotoneIcons[11], file: "/simulations/video-analysis/videos/11-projectile.mp4" }
     ];
 
     var grid = document.getElementById('videoGrid');
     grid.innerHTML = '';
     library.forEach(function(x){
         var d = document.createElement('div'); d.className='video-card';
-        d.innerHTML = '<div style="font-size:32px;margin-bottom:6px">'+x.icon+'</div><div style="font-weight:700;font-size:13px;color:#1b2a4a">'+x.title+'</div>';
+        d.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;margin-bottom:7px;height:34px">'+x.icon+'</div><div style="font-weight:700;font-size:12.5px;color:#1b2a4a">'+x.title+'</div>';
         d.onclick = function() { PL.loadVideo(x.file, x.title, x.icon); };
         grid.appendChild(d);
     });
+
+    // Notify parent of exact content height on Menu, Tracking & Analysis so frame always fits tightly with 0 scroll
+    setTimeout(function() { PL.notifyParentView('menu'); }, 80);
+    if (typeof ResizeObserver !== 'undefined') {
+        var rootRo = new ResizeObserver(function() {
+            var m = document.getElementById('menuScreen');
+            var isMenu = m && m.style.display !== 'none';
+            PL.notifyParentView(isMenu ? 'menu' : 'tracker');
+        });
+        rootRo.observe(document.getElementById('phys-lab-v73'));
+    }
 
     var c = document.getElementById('cvs');
     c.addEventListener('mousedown', function(e){ PL.handleDown(e); });
@@ -1316,16 +1392,16 @@ document.addEventListener("DOMContentLoaded", function() {
         if(PL.dragChart) { PL.dragChart=false; }
     });
 
-    c.addEventListener('touchstart', function(e){ e.preventDefault(); PL.handleDown(e.touches[0]); }, {passive:false});
-    c.addEventListener('touchmove', function(e){ e.preventDefault(); PL.handleMove(e.touches[0]); }, {passive:false});
-    c.addEventListener('touchend', function(e){ e.preventDefault(); PL.drag.active=false; }, {passive:false});
+    c.addEventListener('touchstart', function(e){ if(e.touches.length>=2) return; e.preventDefault(); PL.handleDown(e.touches[0]); }, {passive:false});
+    c.addEventListener('touchmove', function(e){ if(e.touches.length>=2) return; e.preventDefault(); PL.handleMove(e.touches[0]); }, {passive:false});
+    c.addEventListener('touchend', function(e){ if(e.touches.length>=2) return; e.preventDefault(); PL.drag.active=false; }, {passive:false});
 
     ['cPos', 'cVel'].forEach(function(id) {
         var canvas = document.getElementById(id);
         canvas.addEventListener('mousedown', function(e){ PL.handleChartDown(e, id); });
         canvas.addEventListener('mousemove', function(e){ PL.handleChartMove(e, id); });
-        canvas.addEventListener('touchstart', function(e){ e.preventDefault(); PL.handleChartDown(e.touches[0], id); }, {passive:false});
-        canvas.addEventListener('touchmove', function(e){ e.preventDefault(); PL.handleChartMove(e.touches[0], id); }, {passive:false});
+        canvas.addEventListener('touchstart', function(e){ if(e.touches.length>=2) return; e.preventDefault(); PL.handleChartDown(e.touches[0], id); }, {passive:false});
+        canvas.addEventListener('touchmove', function(e){ if(e.touches.length>=2) return; e.preventDefault(); PL.handleChartMove(e.touches[0], id); }, {passive:false});
     });
     window.addEventListener('touchend', function(){
         if(PL.dragChart) PL.dragChart = false;
@@ -1342,5 +1418,84 @@ window.addEventListener('wheel', function(e) {
   }
 }, { passive: false });
 </script>
+
+<script>
+/* ExplainBoards 2-finger touch pinch+pan & trackpad scroll bridge (iPad + Mac) */
+(function() {
+  if (window.__ebPinchPanBridgeV2) return;
+  window.__ebPinchPanBridgeV2 = true;
+  var prevDist = 0, prevMidX = 0, prevMidY = 0;
+  function getMetrics(t) {
+    var dx = t[0].clientX - t[1].clientX;
+    var dy = t[0].clientY - t[1].clientY;
+    return {
+      dist: Math.hypot(dx, dy),
+      mx: (t[0].clientX + t[1].clientX) / 2,
+      my: (t[0].clientY + t[1].clientY) / 2
+    };
+  }
+  window.addEventListener('touchstart', function(e) {
+    if (e.touches && e.touches.length === 2) {
+      var m = getMetrics(e.touches);
+      prevDist = m.dist; prevMidX = m.mx; prevMidY = m.my;
+    } else {
+      prevDist = 0;
+    }
+  }, { capture: true, passive: true });
+  window.addEventListener('touchmove', function(e) {
+    if (e.touches && e.touches.length === 2) {
+      var m = getMetrics(e.touches);
+      if (prevDist > 10 && m.dist > 10) {
+        e.preventDefault();
+        var scaleFactor = m.dist / prevDist;
+        var panDx = m.mx - prevMidX;
+        var panDy = m.my - prevMidY;
+        prevDist = m.dist; prevMidX = m.mx; prevMidY = m.my;
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({
+            type: 'explainboards-sim-zoom-delta',
+            scaleFactor: scaleFactor,
+            panDx: panDx,
+            panDy: panDy
+          }, '*');
+        }
+      } else {
+        prevDist = m.dist; prevMidX = m.mx; prevMidY = m.my;
+      }
+    }
+  }, { capture: true, passive: false });
+  window.addEventListener('touchend', function(e) {
+    if (!e.touches || e.touches.length < 2) prevDist = 0;
+  }, { capture: true, passive: true });
+  // Forward 2-finger trackpad / mouse-wheel scroll to parent page when embedded
+  window.addEventListener('wheel', function(e) {
+    if (e.ctrlKey || e.metaKey) return;
+    if (!(window.parent && window.parent !== window)) return;
+    var el = e.target;
+    while (el && el !== document.body && el !== document.documentElement) {
+      var st = window.getComputedStyle(el);
+      if ((st.overflowY === 'auto' || st.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 4) {
+        var atTop = el.scrollTop <= 0 && e.deltaY < 0;
+        var atBot = el.scrollTop + el.clientHeight >= el.scrollHeight - 1 && e.deltaY > 0;
+        if (!atTop && !atBot) return;
+      }
+      el = el.parentElement;
+    }
+    var docEl = document.scrollingElement || document.documentElement;
+    if (docEl && docEl.scrollHeight > docEl.clientHeight + 6) {
+      var dTop = docEl.scrollTop <= 0 && e.deltaY < 0;
+      var dBot = docEl.scrollTop + docEl.clientHeight >= docEl.scrollHeight - 1 && e.deltaY > 0;
+      if (!dTop && !dBot) return;
+    }
+    e.preventDefault();
+    window.parent.postMessage({
+      type: 'explainboards-sim-pan-delta',
+      panDx: -e.deltaX,
+      panDy: -e.deltaY
+    }, '*');
+  }, { capture: true, passive: false });
+})();
+</script>
+
 </body>
 </html>

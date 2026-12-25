@@ -557,6 +557,7 @@ export function createHandleAlignSelected(fnCtx: createHandleAlignSelectedCtx) {
         maxY: number;
         cx: number;
         cy: number;
+        opticalCy?: number;
       };
 
       const unitMap = new Map<string, AlignUnit>();
@@ -613,6 +614,16 @@ export function createHandleAlignSelected(fnCtx: createHandleAlignSelectedCtx) {
         if (tb.minY < u.minY) u.minY = tb.minY;
         if (tb.maxX > u.maxX) u.maxX = tb.maxX;
         if (tb.maxY > u.maxY) u.maxY = tb.maxY;
+        if (
+          typeof tb.opticalCy === 'number' &&
+          u.textIds.length === 1 &&
+          u.strokeIds.length === 0 &&
+          u.imageIds.length === 0
+        ) {
+          u.opticalCy = tb.opticalCy;
+        } else {
+          u.opticalCy = undefined;
+        }
       }
 
       const selReactionSet = new Set<string>(selectedReactionSimIds || []);
@@ -722,11 +733,11 @@ export function createHandleAlignSelected(fnCtx: createHandleAlignSelectedCtx) {
           else if (mode === 'center-x') dx = overallCx - u.cx;
           else if (mode === 'right') dx = overallMaxX - u.maxX;
           else if (mode === 'top') dy = overallMinY - u.minY;
-          else if (mode === 'center-y') dy = overallCy - u.cy;
+          else if (mode === 'center-y') dy = overallCy - (u.opticalCy ?? u.cy);
           else if (mode === 'bottom') dy = overallMaxY - u.maxY;
           else if (mode === 'center-both') {
             dx = overallCx - u.cx;
-            dy = overallCy - u.cy;
+            dy = overallCy - (u.opticalCy ?? u.cy);
           }
           assignDelta(u, dx, dy);
         }

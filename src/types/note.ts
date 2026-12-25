@@ -510,6 +510,8 @@ export interface EmbeddedSimBlock {
   y: number;
   width: number;
   height: number;
+  /** Optional relative offset (from block x,y) for an external draggable Mini-Player */
+  controlsOffset?: { dx: number; dy: number };
 }
 
 export interface NotePage {

@@ -760,6 +760,38 @@ export default function App() {
     () => (activeSimTabId ? openSimTabs.find((t) => t.id === activeSimTabId) || null : null),
     [activeSimTabId, openSimTabs]
   );
+
+  // Forward pinch-to-zoom & 2-finger/trackpad scroll from embedded page sim iframes
+  useEffect(() => {
+    if (activeSimTab) return; // SimSheetTabWorkspace handles zoom when a Sim Tab is active
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin) return;
+      const data = e.data;
+      if (!data || typeof data !== 'object') return;
+      if (data.type === 'explainboards-sim-zoom-delta') {
+        const factor =
+          typeof data.scaleFactor === 'number' && Number.isFinite(data.scaleFactor) && data.scaleFactor > 0.2
+            ? Math.max(0.8, Math.min(1.25, data.scaleFactor))
+            : typeof data.deltaY === 'number' && Number.isFinite(data.deltaY)
+            ? Math.exp(-data.deltaY * 0.0045)
+            : 1;
+        const panDx = typeof data.panDx === 'number' && Number.isFinite(data.panDx) ? data.panDx : 0;
+        const panDy = typeof data.panDy === 'number' && Number.isFinite(data.panDy) ? data.panDy : 0;
+        const nextZoom = Math.max(0.45, Math.min(3.5, zoomRef.current * factor));
+        applyPaperTransformDirect(nextZoom, panRef.current.x + panDx, panRef.current.y + panDy, false);
+        return;
+      }
+      if (data.type === 'explainboards-sim-pan-delta') {
+        const panDx = typeof data.panDx === 'number' && Number.isFinite(data.panDx) ? data.panDx : 0;
+        const panDy = typeof data.panDy === 'number' && Number.isFinite(data.panDy) ? data.panDy : 0;
+        if (Math.abs(panDx) > 0.01 || Math.abs(panDy) > 0.01) {
+          applyPaperTransformDirect(zoomRef.current, panRef.current.x + panDx, panRef.current.y + panDy, false);
+        }
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [activeSimTab]);
   const [activePageIndex, setActivePageIndex] = useState<number>(() => {
     return typeof initialSession?.activePageIndex === 'number' ? initialSession.activePageIndex : 0;
   });
@@ -4493,11 +4525,23 @@ export default function App() {
     (item: SimLibraryItem) => {
       const pW = getPageLogicalWidth(activePage);
       const pH = getPageLogicalHeight(activePage);
-      const width = Math.max(320, pW - 32);
-      const idealH = Math.round(width * item.embedAspectRatio);
-      const height = Math.max(300, Math.min(pH - 120, idealH));
+      const isVideoAnalysis = item.id === 'video-analysis';
+      const isBuoyancy = item.id === 'buoyancy';
+      const width = isBuoyancy
+        ? Math.min(430, Math.max(340, pW - 32))
+        : isVideoAnalysis
+        ? Math.max(320, pW - 12)
+        : Math.min(Math.max(480, Math.round(pW * 0.72)), pW - 32);
+      const idealH = isBuoyancy
+        ? Math.round(width * 1.03)
+        : Math.round(width * item.embedAspectRatio);
+      const height = isVideoAnalysis
+        ? Math.max(680, pH - 40)
+        : Math.max(280, Math.min(pH - 120, idealH));
       const existingCount = (activePage.simEmbeds || []).length;
-      const y = Math.min(Math.max(40, pH - height - 24), 72 + existingCount * 40);
+      const y = isVideoAnalysis
+        ? 20
+        : Math.min(Math.max(40, pH - height - 24), 72 + existingCount * 40);
       suppressNextUndoRecordRef.current = false;
       updateActivePage(
         (page) => ({
@@ -4507,7 +4551,7 @@ export default function App() {
             {
               id: `sim-embed-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
               simId: item.id,
-              x: 16,
+              x: isVideoAnalysis ? 6 : 24,
               y,
               width,
               height,
@@ -4525,8 +4569,8 @@ export default function App() {
     (entry: EmbeddedSimClipboardEntry) => {
       const pW = getPageLogicalWidth(activePage);
       const pH = getPageLogicalHeight(activePage);
-      const width = Math.max(320, Math.min(pW - 32, entry.width || pW - 32));
-      const height = Math.max(260, Math.min(pH - 60, entry.height || Math.round(width * 0.78)));
+      const width = Math.max(240, Math.min(pW - 16, entry.width || pW - 32));
+      const height = Math.max(220, Math.min(pH - 40, entry.height || Math.round(width * 0.78)));
       const existingCount = (activePage.simEmbeds || []).length;
       const y = Math.min(Math.max(40, pH - height - 24), 72 + existingCount * 40);
       suppressNextUndoRecordRef.current = false;

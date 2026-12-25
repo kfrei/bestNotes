@@ -285,8 +285,8 @@ export const SimulationHostPanel: React.FC<{ ctx: SimulationHostPanelCtx }> = ({
                     <LazySimLibraryModal
                       onClose={() => setShowSimLibraryModal(false)}
                       onOpenSimTab={(item) => {
+                        setShowSimLibraryModal(false);
                         ctx.openSimLibraryTab?.(item);
-                        setShowSimulationPanel(false);
                       }}
                       onEmbedSimInPage={(item) => {
                         ctx.embedSimInActivePage?.(item);

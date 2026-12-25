@@ -456,6 +456,7 @@ export function createGetTextVisualBounds(fnCtx: createGetTextVisualBoundsCtx) {
       maxY: number;
       cx: number;
       cy: number;
+      opticalCy?: number;
       width: number;
       height: number;
     } => {
@@ -477,6 +478,7 @@ export function createGetTextVisualBounds(fnCtx: createGetTextVisualBoundsCtx) {
             let maxX = t.x + (rRect.right - domRect.left) * scaleX;
             let minY = t.y + (rRect.top - domRect.top) * scaleY;
             let maxY = t.y + (rRect.bottom - domRect.top) * scaleY;
+            let opticalCy: number | undefined;
             // Refine single-line plain text vertical & horizontal ink bounds via 2D Canvas TextMetrics
             if (!t.isMath && !t.chemRawInput && t.text && !t.text.includes('\n')) {
               const trimmed = t.text.trim();
@@ -504,6 +506,21 @@ export function createGetTextVisualBounds(fnCtx: createGetTextVisualBoundsCtx) {
                     if (inkMaxY > inkMinY + 2) {
                       minY = inkMinY;
                       maxY = inkMaxY;
+                      // Optical vertical center for centering titles inside boxes:
+                      // Anchor to cap-height/x-height to baseline (ignoring deep descenders like γ, ρ, φ, ψ
+                      // and high tonos accents) so titles visually sit dead-center inside shapes.
+                      const capM = mCtx.measureText('ΠΗ');
+                      const capAscent =
+                        typeof capM.actualBoundingBoxAscent === 'number' &&
+                        capM.actualBoundingBoxAscent > 2
+                          ? capM.actualBoundingBoxAscent
+                          : m.actualBoundingBoxAscent;
+                      const optAscent = Math.min(capAscent, m.actualBoundingBoxAscent);
+                      const optDescent = Math.min(
+                        Math.max(0, m.actualBoundingBoxDescent),
+                        optAscent * 0.1
+                      );
+                      opticalCy = baselineY - (optAscent - optDescent) / 2;
                     }
                   }
                 }
@@ -518,6 +535,7 @@ export function createGetTextVisualBounds(fnCtx: createGetTextVisualBoundsCtx) {
               maxY,
               cx: (minX + maxX) / 2,
               cy: (minY + maxY) / 2,
+              opticalCy,
               width,
               height,
             };

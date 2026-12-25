@@ -10,53 +10,122 @@
     margin: 0;
     padding: 0;
     width: 100%;
-    min-height: 100%;
-    background: #f5f3ee;
+    height: 100%;
+    background: linear-gradient(155deg, #f8f5ee 0%, #f2ede3 100%);
     color: #1b2a4a;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    overflow-x: hidden;
-    overflow-y: auto;
+    overflow: hidden;
     user-select: none;
     -webkit-user-select: none;
   }
+  html.is-embedded, html.is-embedded body {
+    background: transparent !important;
+  }
+  html.is-embedded .mini-player {
+    display: none !important;
+  }
   .app {
+    position: relative;
     display: flex;
     flex-direction: column;
-    max-width: 820px;
-    margin: 0 auto;
-    padding: 16px 18px 20px;
-    gap: 14px;
-  }
-  .header-row {
-    display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
+    width: 100%;
+    height: 100%;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 6px 8px 4px;
+  }
+  .title-block {
+    text-align: center;
+    padding: 2px 6px 2px;
+    pointer-events: none;
+    flex-shrink: 0;
   }
   .title-block h1 {
     margin: 0;
-    font-size: 16px;
+    font-size: clamp(13px, 3.2vw, 17px);
     font-weight: 800;
     color: #1b2a4a;
     letter-spacing: -0.01em;
+    line-height: 1.2;
   }
   .title-block p {
     margin: 2px 0 0;
-    font-size: 12px;
+    font-size: clamp(10.5px, 2.3vw, 12px);
     color: #64748b;
+    line-height: 1.25;
+  }
+  /* Floating Draggable Warm Liquid Glass Mini-Player */
+  .mini-player {
+    position: absolute;
+    top: 46px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 25;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 7px 4px 5px;
+    border-radius: 10px;
+    background: rgba(253, 251, 247, 0.76);
+    backdrop-filter: blur(14px) saturate(170%);
+    -webkit-backdrop-filter: blur(14px) saturate(170%);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 10px 26px -10px rgba(27, 42, 74, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+    cursor: grab;
+    touch-action: none;
+    white-space: nowrap;
+  }
+  .mini-player:active { cursor: grabbing; }
+  .mini-grip {
+    color: #94a3b8;
+    font-size: 13px;
+    line-height: 1;
+    padding: 0 2px;
+    letter-spacing: -1px;
+  }
+  .mini-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 26px;
+    padding: 0 9px;
+    border-radius: 7px;
+    border: 1px solid rgba(223, 216, 203, 0.95);
+    background: rgba(255, 255, 255, 0.82);
+    color: #475569;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .mini-btn:hover:not(.disabled) {
+    background: #ffffff;
+    border-color: rgba(35, 73, 120, 0.35);
+    color: #1b2a4a;
+  }
+  .mini-btn.icon-only {
+    width: 26px;
+    padding: 0;
+    font-size: 13px;
+    color: #1b2a4a;
+  }
+  .mini-btn.active {
+    background: #1b2a4a;
+    border-color: #1b2a4a;
+    color: #ffffff;
+  }
+  .mini-btn.disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
   }
   .stage-card {
     position: relative;
+    flex: 1 1 auto;
     width: 100%;
-    aspect-ratio: 650 / 575;
-    max-height: calc(100vh - 185px);
-    margin-top: 8px;
+    min-height: 0;
     background: transparent;
-    border: none;
-    border-radius: 0;
-    box-shadow: none;
-    overflow: visible;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -71,110 +140,67 @@
   canvas.dragging { cursor: grabbing; }
   .info-card {
     position: absolute;
-    top: 12px;
-    left: 12px;
-    background: rgba(253, 251, 247, 0.78);
-    backdrop-filter: blur(8px) saturate(140%);
-    -webkit-backdrop-filter: blur(8px) saturate(140%);
-    border: 1px solid rgba(255, 255, 255, 0.85);
-    border-radius: 12px;
-    padding: 9px 13px;
-    box-shadow: 0 8px 24px -10px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    top: 6px;
+    left: 8px;
+    background: rgba(253, 251, 247, 0.80);
+    backdrop-filter: blur(12px) saturate(160%);
+    -webkit-backdrop-filter: blur(12px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    border-radius: 10px;
+    padding: 6px 10px;
+    box-shadow: 0 8px 22px -10px rgba(27, 42, 74, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.94);
     display: none;
     pointer-events: none;
   }
   .info-card.visible { display: block; }
   .info-line {
-    font-size: 13px;
+    font-size: 11.5px;
     font-weight: 700;
-    line-height: 1.45;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
   }
-  .info-weight { color: #2e7d32; }
+  .info-weight { color: #15803d; }
   .info-buoyancy { color: #0284c7; }
-  .controls-bar {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    flex-wrap: wrap;
-    padding: 2px 0;
+  .info-volume { color: #334155; font-size: 11px; }
+  .dv-pill {
+    position: absolute;
+    top: 6px;
+    left: 8px;
+    background: rgba(253, 251, 247, 0.78);
+    backdrop-filter: blur(10px) saturate(150%);
+    -webkit-backdrop-filter: blur(10px) saturate(150%);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    border-radius: 7px;
+    padding: 4px 9px;
+    box-shadow: 0 6px 16px -8px rgba(27, 42, 74, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.94);
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #0369a1;
+    font-variant-numeric: tabular-nums;
+    opacity: 0;
+    transition: opacity 0.18s ease;
+    pointer-events: none;
   }
-  .chk-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding: 6px 11px;
-    border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.85);
-    background: rgba(253, 251, 247, 0.72);
-    backdrop-filter: blur(8px) saturate(140%);
-    -webkit-backdrop-filter: blur(8px) saturate(140%);
-    box-shadow: 0 8px 24px -10px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
-    color: #475569;
-    font-size: 12.5px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.16s ease;
-  }
-  .chk-btn:hover:not(.disabled) {
-    border-color: rgba(35, 73, 120, 0.35);
-    background: rgba(253, 251, 247, 0.9);
-    color: #1b2a4a;
-  }
-  .chk-btn.active {
-    background: rgba(35, 73, 120, 0.10);
-    border-color: rgba(35, 73, 120, 0.38);
-    color: #1b2a4a;
-  }
-  .chk-btn.disabled {
-    opacity: 0.42;
-    cursor: not-allowed;
-  }
-  .chk-box {
-    width: 15px;
-    height: 15px;
-    border-radius: 4px;
-    border: 1.5px solid currentColor;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 10.5px;
-    line-height: 1;
-    font-weight: 800;
-  }
-  .chk-btn.active .chk-box {
-    background: #234978;
-    color: #ffffff;
-    border-color: #234978;
-  }
-  .reset-btn {
-    padding: 6px 11px;
-    border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.85);
-    background: rgba(253, 251, 247, 0.72);
-    backdrop-filter: blur(8px) saturate(140%);
-    -webkit-backdrop-filter: blur(8px) saturate(140%);
-    box-shadow: 0 8px 24px -10px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
-    color: #1b2a4a;
-    font-size: 12.5px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.15s ease;
-  }
-  .reset-btn:hover {
-    background: #ede8dd;
-    border-color: #dfd8cb;
-  }
+  .dv-pill.visible { opacity: 1; }
 </style>
 </head>
 <body>
-<div class="app">
-  <div class="header-row">
-    <div class="title-block">
-      <h1>Άνωση και δυνάμεις υγρών</h1>
-      <p>Σύρε το σώμα πάνω-κάτω μέσα στο δοχείο για να παρατηρήσεις την Άνωση και την υδροστατική πίεση.</p>
-    </div>
-    <button id="btnReset" class="reset-btn" type="button">↺ Επαναφορά</button>
+<div class="app" id="appRoot">
+  <div class="title-block">
+    <h1>Άνωση και δυνάμεις υγρών</h1>
+    <p>Σύρε το σώμα μέσα στο δοχείο για Άνωση, στάθμη (ΔV) &amp; υδροστατική πίεση</p>
+  </div>
+
+  <!-- Draggable Warm Liquid Glass Mini-Player -->
+  <div id="miniPlayer" class="mini-player" title="Σύρε για μετακίνηση">
+    <span class="mini-grip">⋮⋮</span>
+    <button id="btnReset" class="mini-btn icon-only" type="button" title="Επαναφορά">↺</button>
+    <button id="chkForces" class="mini-btn" type="button" title="Εμφάνιση Βάρους (B) & Άνωσης (A)">
+      <span id="lblForces">Βάρος, Άνωση</span>
+    </button>
+    <button id="chkLiquid" class="mini-btn active" type="button" title="Εμφάνιση δυνάμεων από το υγρό">
+      <span id="lblLiquid">✓ Δυνάμεις από Υγρό</span>
+    </button>
   </div>
 
   <div class="stage-card">
@@ -182,54 +208,96 @@
     <div id="infoCard" class="info-card">
       <div class="info-line info-weight">Βάρος (B): 10.0 N</div>
       <div id="buoyancyReadout" class="info-line info-buoyancy">Άνωση (A): 0.0 N</div>
+      <div id="volumeReadout" class="info-line info-volume">ΔV = 0 mL</div>
     </div>
-  </div>
-
-  <div class="controls-bar">
-    <button id="chkForces" class="chk-btn" type="button">
-      <span class="chk-box" id="boxForces"></span>
-      <span>Δυνάμεις (B, A)</span>
-    </button>
-    <button id="chkLiquid" class="chk-btn active" type="button">
-      <span class="chk-box" id="boxLiquid">✓</span>
-      <span>Δυνάμεις από υγρό</span>
-    </button>
+    <div id="dvPill" class="dv-pill">ΔV = +0 mL</div>
   </div>
 </div>
 
 <script>
 (function() {
-  const LOGICAL_W = 650;
-  const LOGICAL_H = 575;
-  const BLOCK_W = 180;
-  const BLOCK_H = 180;
-  const CONTAINER_TOP = 95;
-  const CONTAINER_BOTTOM = 555;
-  const CONTAINER_LEFT = 110;
-  const CONTAINER_RIGHT = 540;
-  const WATER_TOP = 240;
+  try {
+    if (window.self !== window.top) {
+      document.documentElement.classList.add('is-embedded');
+    }
+  } catch (e) {
+    document.documentElement.classList.add('is-embedded');
+  }
 
-  let blockY = 130;
+  // Logical coordinate box anchored tight below mini-player, with generous bottom clearance so B & bottom arrows NEVER clip
+  const LOGICAL_W = 500;
+  const LOGICAL_H = 490;
+  const BLOCK_W = 148;
+  const BLOCK_H = 140;
+  const CONTAINER_TOP = 84;
+  const CONTAINER_BOTTOM = 432;
+  const BOTTOM_CURVE = 22;
+  const CONTAINER_LEFT = 56;
+  const CONTAINER_RIGHT = 444;
+  const BASE_WATER_TOP = 216; // 400 mL mark
+  const MAX_WATER_RISE = 50;  // rises cleanly to 500 mL mark when 100% submerged
+
+  let blockY = 98;
   let showForces = false;
   let showLiquidForces = true;
   let isDragging = false;
   let dragOffsetY = 0;
 
+  // Live sloshing wave state (auto-sleeps to 0 RAF when settled)
+  let waveAmp = 0;
+  let wavePhase = 0;
+  let waveRafId = null;
+  let isPageVisible = true;
+
+  const appRoot = document.getElementById('appRoot');
+  const miniPlayer = document.getElementById('miniPlayer');
   const canvas = document.getElementById('simCanvas');
   const ctx = canvas.getContext('2d');
   const infoCard = document.getElementById('infoCard');
   const buoyancyReadout = document.getElementById('buoyancyReadout');
+  const volumeReadout = document.getElementById('volumeReadout');
+  const dvPill = document.getElementById('dvPill');
   const chkForces = document.getElementById('chkForces');
-  const boxForces = document.getElementById('boxForces');
+  const lblForces = document.getElementById('lblForces');
   const chkLiquid = document.getElementById('chkLiquid');
-  const boxLiquid = document.getElementById('boxLiquid');
+  const lblLiquid = document.getElementById('lblLiquid');
   const btnReset = document.getElementById('btnReset');
+
+  // --- Draggable Mini-Player ---
+  let miniDrag = null;
+  miniPlayer.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button')) return;
+    e.stopPropagation();
+    miniPlayer.setPointerCapture(e.pointerId);
+    const rr = appRoot.getBoundingClientRect();
+    const mr = miniPlayer.getBoundingClientRect();
+    const ox = mr.left - rr.left;
+    const oy = mr.top - rr.top;
+    miniDrag = { sx: e.clientX, sy: e.clientY, ox, oy };
+    miniPlayer.style.transform = 'none';
+    miniPlayer.style.left = ox + 'px';
+    miniPlayer.style.top = oy + 'px';
+  });
+  miniPlayer.addEventListener('pointermove', (e) => {
+    if (!miniDrag) return;
+    e.stopPropagation();
+    const rr = appRoot.getBoundingClientRect();
+    const mr = miniPlayer.getBoundingClientRect();
+    const nx = Math.max(4, Math.min(rr.width - mr.width - 4, miniDrag.ox + (e.clientX - miniDrag.sx)));
+    const ny = Math.max(4, Math.min(rr.height - mr.height - 4, miniDrag.oy + (e.clientY - miniDrag.sy)));
+    miniPlayer.style.left = nx + 'px';
+    miniPlayer.style.top = ny + 'px';
+  });
+  const endMiniDrag = () => { miniDrag = null; };
+  miniPlayer.addEventListener('pointerup', endMiniDrag);
+  miniPlayer.addEventListener('pointercancel', endMiniDrag);
 
   function getTransform() {
     const rect = canvas.getBoundingClientRect();
     const scale = Math.min(rect.width / LOGICAL_W, rect.height / LOGICAL_H);
     const offsetX = (rect.width - LOGICAL_W * scale) / 2;
-    const offsetY = (rect.height - LOGICAL_H * scale) / 2;
+    // Anchor close to top so there's never a huge blank gap below the Mini-Player in tall tabs
+    const offsetY = Math.min(14, Math.max(2, (rect.height - LOGICAL_H * scale) * 0.06));
     const dx = (LOGICAL_W - (CONTAINER_RIGHT + CONTAINER_LEFT)) / 2;
     return { rect, scale, offsetX, offsetY, dx };
   }
@@ -241,12 +309,22 @@
     return { x, y };
   }
 
-  function getImmersedRatio() {
+  function computeImmersionState() {
     const blockTop = blockY - BLOCK_H / 2;
     const blockBottom = blockY + BLOCK_H / 2;
-    if (blockBottom <= WATER_TOP) return 0;
-    if (blockTop >= WATER_TOP) return 1;
-    return (blockBottom - WATER_TOP) / BLOCK_H;
+    let waterTop = BASE_WATER_TOP;
+    let ratio = 0;
+    for (let i = 0; i < 4; i++) {
+      if (blockBottom <= waterTop) {
+        ratio = 0;
+      } else if (blockTop >= waterTop) {
+        ratio = 1;
+      } else {
+        ratio = (blockBottom - waterTop) / BLOCK_H;
+      }
+      waterTop = BASE_WATER_TOP - ratio * MAX_WATER_RISE;
+    }
+    return { ratio, waterTop };
   }
 
   function drawArrow(x1, y1, x2, y2, color, lineWidth, headSize) {
@@ -272,18 +350,50 @@
     ctx.restore();
   }
 
-  function updateControlsUI() {
-    const ratio = getImmersedRatio();
+  function updateControlsUI(ratio) {
     const isImmersed = ratio > 0;
+    const displacedMl = Math.round(ratio * 100);
+
     chkForces.classList.toggle('active', showForces);
-    boxForces.textContent = showForces ? '✓' : '';
+    lblForces.textContent = showForces ? '✓ Βάρος, Άνωση' : 'Βάρος, Άνωση';
 
     chkLiquid.classList.toggle('active', showLiquidForces);
     chkLiquid.classList.toggle('disabled', !isImmersed);
-    boxLiquid.textContent = showLiquidForces ? '✓' : '';
+    lblLiquid.textContent = showLiquidForces ? '✓ Δυνάμεις από Υγρό' : 'Δυνάμεις από Υγρό';
 
     infoCard.classList.toggle('visible', showForces);
     buoyancyReadout.textContent = 'Άνωση (A): ' + (ratio * 10).toFixed(1) + ' N';
+    volumeReadout.textContent = 'ΔV = +' + displacedMl + ' mL (' + (400 + displacedMl) + ' mL)';
+
+    dvPill.textContent = 'ΔV = +' + displacedMl + ' mL (' + (400 + displacedMl) + ' mL)';
+    dvPill.classList.toggle('visible', isImmersed && !showForces);
+
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage(
+        {
+          type: 'explainboards-buoyancy-state',
+          showForces,
+          showLiquidForces,
+          isImmersed,
+        },
+        '*'
+      );
+    }
+  }
+
+  function traceBeakerInterior() {
+    const bw = CONTAINER_RIGHT - CONTAINER_LEFT;
+    ctx.beginPath();
+    ctx.moveTo(CONTAINER_LEFT + 3, CONTAINER_TOP + 6);
+    ctx.lineTo(CONTAINER_LEFT + 3, CONTAINER_BOTTOM - 8);
+    ctx.quadraticCurveTo(
+      CONTAINER_LEFT + bw / 2,
+      CONTAINER_BOTTOM + BOTTOM_CURVE - 2,
+      CONTAINER_RIGHT - 3,
+      CONTAINER_BOTTOM - 8
+    );
+    ctx.lineTo(CONTAINER_RIGHT - 3, CONTAINER_TOP + 6);
+    ctx.closePath();
   }
 
   function render() {
@@ -305,115 +415,229 @@
     ctx.scale(scale, scale);
     ctx.translate(dx, 0);
 
-    // Water (calm translucent sky-blue gradient)
-    const waterGrad = ctx.createLinearGradient(0, WATER_TOP, 0, CONTAINER_BOTTOM);
-    waterGrad.addColorStop(0, 'rgba(125, 211, 252, 0.56)');
-    waterGrad.addColorStop(1, 'rgba(56, 189, 248, 0.72)');
-    ctx.fillStyle = waterGrad;
-    ctx.fillRect(CONTAINER_LEFT, WATER_TOP, CONTAINER_RIGHT - CONTAINER_LEFT, CONTAINER_BOTTOM - WATER_TOP);
-
-    // Subtle water surface highlight
-    ctx.strokeStyle = 'rgba(2, 132, 199, 0.45)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(CONTAINER_LEFT + 2, WATER_TOP);
-    ctx.lineTo(CONTAINER_RIGHT - 2, WATER_TOP);
-    ctx.stroke();
-
-    // Container U-shape
-    ctx.strokeStyle = '#1b2a4a';
-    ctx.lineWidth = 3.5;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(CONTAINER_LEFT, CONTAINER_TOP);
-    ctx.lineTo(CONTAINER_LEFT, CONTAINER_BOTTOM);
-    ctx.lineTo(CONTAINER_RIGHT, CONTAINER_BOTTOM);
-    ctx.lineTo(CONTAINER_RIGHT, CONTAINER_TOP);
-    ctx.stroke();
-
-    // Dashed water surface reference line
-    ctx.save();
-    ctx.strokeStyle = 'rgba(27, 42, 74, 0.32)';
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([6, 4]);
-    ctx.beginPath();
-    ctx.moveTo(CONTAINER_LEFT - 40, WATER_TOP);
-    ctx.lineTo(CONTAINER_RIGHT + 40, WATER_TOP);
-    ctx.stroke();
-    ctx.restore();
-
-    // Block
+    const { ratio: immersedRatio, waterTop } = computeImmersionState();
+    const bw = CONTAINER_RIGHT - CONTAINER_LEFT;
     const centerX = (CONTAINER_LEFT + CONTAINER_RIGHT) / 2;
     const bLeft = centerX - BLOCK_W / 2;
     const bTop = blockY - BLOCK_H / 2;
     const bRight = centerX + BLOCK_W / 2;
     const bBottom = blockY + BLOCK_H / 2;
 
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(bLeft, bTop, BLOCK_W, BLOCK_H);
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(bLeft, bTop, BLOCK_W, BLOCK_H);
+    // 1. Subtle dashed initial water level reference line (400 mL)
+    ctx.save();
+    ctx.strokeStyle = 'rgba(100, 116, 139, 0.34)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ctx.moveTo(CONTAINER_LEFT - 24, BASE_WATER_TOP);
+    ctx.lineTo(CONTAINER_RIGHT + 24, BASE_WATER_TOP);
+    ctx.stroke();
+    ctx.restore();
 
-    // Subtle grip handle lines on block
-    ctx.strokeStyle = 'rgba(51, 65, 85, 0.28)';
+    // 2. Soft glass frost ONLY inside the beaker (outside stays 100% transparent over grid paper!)
+    ctx.save();
+    traceBeakerInterior();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
+    ctx.fill();
+    ctx.restore();
+
+    // 3. 3D-Shaded ExplainBoards Cube with "100 mL" label
+    ctx.save();
+    const blkGrad = ctx.createLinearGradient(bLeft, bTop, bRight, bBottom);
+    blkGrad.addColorStop(0, '#e2e8f0');
+    blkGrad.addColorStop(0.45, '#cbd5e1');
+    blkGrad.addColorStop(1, '#94a3b8');
+    ctx.fillStyle = blkGrad;
+    ctx.beginPath();
+    ctx.roundRect(bLeft, bTop, BLOCK_W, BLOCK_H, 10);
+    ctx.fill();
+
+    // Crisp 3D top & left bevel highlight
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(bLeft + 3, bBottom - 8);
+    ctx.lineTo(bLeft + 3, bTop + 4);
+    ctx.lineTo(bRight - 8, bTop + 4);
+    ctx.stroke();
+
+    // Outer border
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.roundRect(bLeft, bTop, BLOCK_W, BLOCK_H, 10);
+    ctx.stroke();
+
+    // "100 mL" volume label cleanly printed on top-left of cube so vertical A arrow never covers it
+    ctx.fillStyle = '#1b2a4a';
+    ctx.font = '800 16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText('100 mL', bLeft + 11, bTop + 10);
+
+    // Subtle grip handle lines in the center of the cube
+    ctx.strokeStyle = 'rgba(51, 65, 85, 0.36)';
     ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
     for (let i = -1; i <= 1; i++) {
       ctx.beginPath();
       ctx.moveTo(centerX - 18, blockY + i * 7);
       ctx.lineTo(centerX + 18, blockY + i * 7);
       ctx.stroke();
     }
+    ctx.restore();
 
-    const immersedRatio = getImmersedRatio();
+    // 4. Option B Clear-Blue Translucent Water with Live Rising & Rippling Surface
+    ctx.save();
+    traceBeakerInterior();
+    ctx.clip();
 
-    // Hydrostatic liquid pressure arrows
+    const waterGrad = ctx.createLinearGradient(0, waterTop, 0, CONTAINER_BOTTOM + BOTTOM_CURVE);
+    waterGrad.addColorStop(0, 'rgba(56, 189, 248, 0.50)');
+    waterGrad.addColorStop(0.55, 'rgba(125, 211, 252, 0.42)');
+    waterGrad.addColorStop(1, 'rgba(186, 230, 253, 0.48)');
+
+    const steps = 36;
+    const waveYAt = (t) => {
+      if (waveAmp < 0.05) return waterTop;
+      const distCenter = Math.abs(t - 0.5) * 2;
+      return (
+        waterTop +
+        Math.sin(t * Math.PI * 3.5 + wavePhase) * waveAmp * (0.45 + 0.55 * distCenter) +
+        Math.cos(t * Math.PI * 2 - wavePhase * 1.3) * waveAmp * 0.35
+      );
+    };
+
+    ctx.beginPath();
+    ctx.moveTo(CONTAINER_LEFT, CONTAINER_BOTTOM + BOTTOM_CURVE + 10);
+    ctx.lineTo(CONTAINER_LEFT, waveYAt(0));
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      ctx.lineTo(CONTAINER_LEFT + t * bw, waveYAt(t));
+    }
+    ctx.lineTo(CONTAINER_RIGHT, CONTAINER_BOTTOM + BOTTOM_CURVE + 10);
+    ctx.closePath();
+    ctx.fillStyle = waterGrad;
+    ctx.fill();
+
+    // Meniscus line
+    ctx.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const px = CONTAINER_LEFT + t * bw;
+      const py = waveYAt(t);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.strokeStyle = 'rgba(2, 132, 199, 0.65)';
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+
+    // Soft glass highlight sheen along left wall
+    const sheenGrad = ctx.createLinearGradient(CONTAINER_LEFT + 10, 0, CONTAINER_LEFT + 48, 0);
+    sheenGrad.addColorStop(0, 'rgba(255, 255, 255, 0.46)');
+    sheenGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = sheenGrad;
+    ctx.fillRect(CONTAINER_LEFT + 10, CONTAINER_TOP + 12, 38, CONTAINER_BOTTOM - CONTAINER_TOP - 16);
+    ctx.restore();
+
+    // 5. ExplainBoards Beaker Glass Outline + Graduation Scale (100–500 mL)
+    ctx.save();
+    ctx.strokeStyle = '#1b2a4a';
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(CONTAINER_LEFT - 14, CONTAINER_TOP);
+    ctx.lineTo(CONTAINER_LEFT + 2, CONTAINER_TOP + 11);
+    ctx.lineTo(CONTAINER_LEFT + 2, CONTAINER_BOTTOM - 8);
+    ctx.quadraticCurveTo(
+      CONTAINER_LEFT + bw / 2,
+      CONTAINER_BOTTOM + BOTTOM_CURVE,
+      CONTAINER_RIGHT - 2,
+      CONTAINER_BOTTOM - 8
+    );
+    ctx.lineTo(CONTAINER_RIGHT - 2, CONTAINER_TOP + 4);
+    ctx.lineTo(CONTAINER_RIGHT + 6, CONTAINER_TOP);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(27, 42, 74, 0.26)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(CONTAINER_LEFT + 3, CONTAINER_TOP + 5);
+    ctx.lineTo(CONTAINER_RIGHT - 3, CONTAINER_TOP + 5);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(30, 41, 59, 0.42)';
+    ctx.fillStyle = 'rgba(30, 41, 59, 0.68)';
+    ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'alphabetic';
+    const marks = [
+      { y: BASE_WATER_TOP + MAX_WATER_RISE * 3, lbl: '100' },
+      { y: BASE_WATER_TOP + MAX_WATER_RISE * 2, lbl: '200' },
+      { y: BASE_WATER_TOP + MAX_WATER_RISE * 1, lbl: '300' },
+      { y: BASE_WATER_TOP, lbl: '400' },
+      { y: BASE_WATER_TOP - MAX_WATER_RISE, lbl: '500 mL' },
+    ];
+    for (const m of marks) {
+      ctx.beginPath();
+      ctx.moveTo(CONTAINER_RIGHT - 22, m.y);
+      ctx.lineTo(CONTAINER_RIGHT - 5, m.y);
+      ctx.stroke();
+      ctx.fillText(m.lbl, CONTAINER_RIGHT - 28, m.y + 4.5);
+    }
+    ctx.restore();
+
+    // 6. Hydrostatic Liquid Pressure Arrows
     if (showLiquidForces && immersedRatio > 0) {
-      const color = '#0284c7';
-      const waterLevel = Math.max(bTop, WATER_TOP);
+      const color = '#1d4ed8';
+      const waterLevel = Math.max(bTop, waterTop);
       const immersedH = bBottom - waterLevel;
       const numLat = 5;
       const spacing = immersedH / (numLat + 1);
       for (let i = 1; i <= numLat; i++) {
         const y = waterLevel + i * spacing;
-        const depth = y - WATER_TOP;
-        const len = 20 + depth * 0.20;
-        drawArrow(bLeft - len - 5, y, bLeft, y, color, 3.2, 11);
-        drawArrow(bRight + len + 5, y, bRight, y, color, 3.2, 11);
+        const depth = Math.max(0, y - waterTop);
+        const len = 18 + depth * 0.20;
+        drawArrow(bLeft - len - 5, y, bLeft, y, color, 3.0, 10.5);
+        drawArrow(bRight + len + 5, y, bRight, y, color, 3.0, 10.5);
       }
 
       const numVert = 5;
       const hSpacing = BLOCK_W / (numVert + 1);
-      const bottomDepth = bBottom - WATER_TOP;
-      const bottomLen = 25 + bottomDepth * 0.20;
+      const bottomDepth = Math.max(0, bBottom - waterTop);
+      const bottomLen = 22 + bottomDepth * 0.20;
       for (let i = 1; i <= numVert; i++) {
         const x = bLeft + i * hSpacing;
-        drawArrow(x, bBottom + bottomLen + 5, x, bBottom, color, 3.2, 11);
+        drawArrow(x, bBottom + bottomLen + 5, x, bBottom, color, 3.0, 10.5);
       }
 
-      if (bTop > WATER_TOP) {
-        const topDepth = bTop - WATER_TOP;
+      if (bTop > waterTop) {
+        const topDepth = bTop - waterTop;
         const topLen = 10 + topDepth * 0.15;
         for (let i = 1; i <= numVert; i++) {
           const x = bLeft + i * hSpacing;
-          drawArrow(x, bTop - topLen - 5, x, bTop, color, 3.2, 11);
+          drawArrow(x, bTop - topLen - 5, x, bTop, color, 3.0, 10.5);
         }
       }
     }
 
-    // Main Forces (Weight B & Buoyancy A)
+    // 7. Main Forces (Weight B & Buoyancy A) — sized to always fit cleanly within LOGICAL_H
     if (showForces) {
-      drawArrow(centerX, blockY, centerX, blockY + 200, '#2e7d32', 6, 20);
-      ctx.fillStyle = '#2e7d32';
-      ctx.font = 'bold 28px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-      ctx.fillText('B', centerX + 16, blockY + 190);
+      const vecLen = 140;
+      drawArrow(centerX, blockY, centerX, blockY + vecLen, '#15803d', 5.5, 18);
+      ctx.fillStyle = '#15803d';
+      ctx.font = 'bold 26px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText('B', centerX + 16, blockY + vecLen - 4);
 
       if (immersedRatio > 0.05) {
-        const buoyLen = 200 * immersedRatio;
-        drawArrow(centerX, blockY, centerX, blockY - buoyLen, '#0284c7', 6, 20);
+        const buoyLen = vecLen * immersedRatio;
+        drawArrow(centerX, blockY, centerX, blockY - buoyLen, '#0284c7', 5.5, 18);
         ctx.fillStyle = '#0284c7';
-        ctx.fillText('A', centerX + 16, blockY - buoyLen + 22);
+        ctx.fillText('A', centerX + 16, blockY - buoyLen + 20);
       }
     }
 
@@ -424,7 +648,36 @@
     ctx.fill();
 
     ctx.restore();
-    updateControlsUI();
+    updateControlsUI(immersedRatio);
+  }
+
+  function scheduleWaveLoop() {
+    if (waveRafId !== null || !isPageVisible) return;
+    const step = () => {
+      if (!isPageVisible) {
+        waveRafId = null;
+        return;
+      }
+      wavePhase += 0.14;
+      waveAmp *= 0.925;
+      if (waveAmp < 0.08) {
+        waveAmp = 0;
+        waveRafId = null;
+        render();
+        return;
+      }
+      render();
+      waveRafId = requestAnimationFrame(step);
+    };
+    waveRafId = requestAnimationFrame(step);
+  }
+
+  function exciteWave(deltaY) {
+    const { ratio } = computeImmersionState();
+    if (ratio > 0 || Math.abs((blockY + BLOCK_H / 2) - BASE_WATER_TOP) < 28) {
+      waveAmp = Math.min(9.5, waveAmp + Math.abs(deltaY) * 0.28);
+      scheduleWaveLoop();
+    }
   }
 
   function startDrag(clientX, clientY) {
@@ -442,9 +695,11 @@
   function moveDrag(clientX, clientY) {
     if (!isDragging) return;
     const p = clientToLogical(clientX, clientY);
-    const minY = BLOCK_H / 2 + 6;
-    const maxY = CONTAINER_BOTTOM - BLOCK_H / 2;
+    const minY = BLOCK_H / 2 + 24;
+    const maxY = CONTAINER_BOTTOM - BLOCK_H / 2 - 28;
+    const prevY = blockY;
     blockY = Math.max(minY, Math.min(maxY, p.y + dragOffsetY));
+    exciteWave(blockY - prevY);
     render();
   }
 
@@ -468,21 +723,51 @@
     render();
   });
   chkLiquid.addEventListener('click', () => {
-    if (getImmersedRatio() <= 0) return;
+    if (computeImmersionState().ratio <= 0) return;
     showLiquidForces = !showLiquidForces;
     render();
   });
   btnReset.addEventListener('click', () => {
-    blockY = 130;
+    const prevY = blockY;
+    blockY = 98;
     showForces = false;
     showLiquidForces = true;
+    exciteWave(blockY - prevY);
     render();
+  });
+
+  window.addEventListener('message', (e) => {
+    if (!e.data) return;
+    if (e.data.type === 'explainboards-sim-visibility') {
+      isPageVisible = Boolean(e.data.visible);
+      if (isPageVisible && waveAmp >= 0.08) scheduleWaveLoop();
+    } else if (e.data.type === 'explainboards-buoyancy-cmd') {
+      if (e.data.action === 'reset') {
+        const prevY = blockY;
+        blockY = 98;
+        showForces = false;
+        showLiquidForces = true;
+        exciteWave(blockY - prevY);
+        render();
+      } else if (e.data.action === 'toggle-forces') {
+        showForces = !showForces;
+        render();
+      } else if (e.data.action === 'toggle-liquid') {
+        if (computeImmersionState().ratio > 0) {
+          showLiquidForces = !showLiquidForces;
+          render();
+        }
+      }
+    }
+  });
+  document.addEventListener('visibilitychange', () => {
+    isPageVisible = !document.hidden;
+    if (isPageVisible && waveAmp >= 0.08) scheduleWaveLoop();
   });
 
   window.addEventListener('resize', render);
   render();
 
-  // Forward pinch-zoom / Ctrl+wheel to parent ExplainBoards sheet-zoom
   window.addEventListener('wheel', function(e) {
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault();
@@ -493,5 +778,85 @@
   }, { passive: false });
 })();
 </script>
+
+<script>
+/* ExplainBoards 2-finger touch pinch+pan & trackpad scroll bridge (iPad + Mac) */
+(function() {
+  if (window.__ebPinchPanBridgeV2) return;
+  window.__ebPinchPanBridgeV2 = true;
+  var prevDist = 0, prevMidX = 0, prevMidY = 0;
+  function getMetrics(t) {
+    var dx = t[0].clientX - t[1].clientX;
+    var dy = t[0].clientY - t[1].clientY;
+    return {
+      dist: Math.hypot(dx, dy),
+      mx: (t[0].clientX + t[1].clientX) / 2,
+      my: (t[0].clientY + t[1].clientY) / 2
+    };
+  }
+  window.addEventListener('touchstart', function(e) {
+    if (e.touches && e.touches.length === 2) {
+      var m = getMetrics(e.touches);
+      prevDist = m.dist; prevMidX = m.mx; prevMidY = m.my;
+    } else {
+      prevDist = 0;
+    }
+  }, { capture: true, passive: true });
+  window.addEventListener('touchmove', function(e) {
+    if (e.touches && e.touches.length === 2) {
+      var m = getMetrics(e.touches);
+      if (prevDist > 10 && m.dist > 10) {
+        e.preventDefault();
+        var scaleFactor = m.dist / prevDist;
+        var panDx = m.mx - prevMidX;
+        var panDy = m.my - prevMidY;
+        prevDist = m.dist; prevMidX = m.mx; prevMidY = m.my;
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({
+            type: 'explainboards-sim-zoom-delta',
+            scaleFactor: scaleFactor,
+            panDx: panDx,
+            panDy: panDy
+          }, '*');
+        }
+      } else {
+        prevDist = m.dist; prevMidX = m.mx; prevMidY = m.my;
+      }
+    }
+  }, { capture: true, passive: false });
+  window.addEventListener('touchend', function(e) {
+    if (!e.touches || e.touches.length < 2) prevDist = 0;
+  }, { capture: true, passive: true });
+  // Forward 2-finger trackpad / mouse-wheel scroll to parent page when embedded
+  window.addEventListener('wheel', function(e) {
+    if (e.ctrlKey || e.metaKey) return; // handled by zoom listener
+    if (!(window.parent && window.parent !== window)) return;
+    // Allow internal scroll if an element inside the iframe actually overflows (e.g. instructions modal)
+    var el = e.target;
+    while (el && el !== document.body && el !== document.documentElement) {
+      var st = window.getComputedStyle(el);
+      if ((st.overflowY === 'auto' || st.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 4) {
+        var atTop = el.scrollTop <= 0 && e.deltaY < 0;
+        var atBot = el.scrollTop + el.clientHeight >= el.scrollHeight - 1 && e.deltaY > 0;
+        if (!atTop && !atBot) return;
+      }
+      el = el.parentElement;
+    }
+    var docEl = document.scrollingElement || document.documentElement;
+    if (docEl && docEl.scrollHeight > docEl.clientHeight + 6) {
+      var dTop = docEl.scrollTop <= 0 && e.deltaY < 0;
+      var dBot = docEl.scrollTop + docEl.clientHeight >= docEl.scrollHeight - 1 && e.deltaY > 0;
+      if (!dTop && !dBot) return;
+    }
+    e.preventDefault();
+    window.parent.postMessage({
+      type: 'explainboards-sim-pan-delta',
+      panDx: -e.deltaX,
+      panDy: -e.deltaY
+    }, '*');
+  }, { capture: true, passive: false });
+})();
+</script>
+
 </body>
 </html>

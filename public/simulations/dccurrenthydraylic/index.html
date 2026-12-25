@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Ηλεκτρικό ρεύμα — Υδραυλικό Ανάλογο</title>
+<script>
+try { if (window.self !== window.top) document.documentElement.classList.add('is-embedded'); } catch (e) { document.documentElement.classList.add('is-embedded'); }
+</script>
 <style>
   *, *::before, *::after { box-sizing: border-box; }
   html, body {
@@ -117,6 +120,98 @@
     padding-top: 12px !important;
     padding-bottom: 8px !important;
   }
+
+  /* Embedded frameless transparent mode */
+  html.is-embedded, html.is-embedded body {
+    background: transparent !important;
+  }
+  html.is-embedded .app,
+  html.is-embedded #app,
+  html.is-embedded #app-container,
+  html.is-embedded .sim-container,
+  html.is-embedded .canvas-container,
+  html.is-embedded #cv-container,
+  html.is-embedded #canvas-container,
+  html.is-embedded canvas {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+  html.is-embedded .panel,
+  html.is-embedded .options-row {
+    background: rgba(253, 251, 247, 0.80) !important;
+    backdrop-filter: blur(12px) saturate(160%);
+    -webkit-backdrop-filter: blur(12px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 6px 18px -8px rgba(27, 42, 74, 0.18);
+  }
+
+  /* Slightly more compact buttons & labels when embedded on a note page */
+  html.is-embedded button,
+  html.is-embedded .btn,
+  html.is-embedded .chip,
+  html.is-embedded .org-btn,
+  html.is-embedded .tab-btn,
+  html.is-embedded .info-btn,
+  html.is-embedded .btn-clean,
+  html.is-embedded .seg-btn,
+  html.is-embedded .v-btn,
+  html.is-embedded .opt-btn {
+    font-size: 11px !important;
+    padding: 5px 10px !important;
+    min-height: 27px !important;
+    line-height: 1.2 !important;
+  }
+  html.is-embedded .panel,
+  html.is-embedded .options-row,
+  html.is-embedded .controls-row,
+  html.is-embedded .stats-row,
+  html.is-embedded .stats-bar,
+  html.is-embedded .trail-bar,
+  html.is-embedded .tabs-row {
+    padding: 6px 9px !important;
+  }
+  html.is-embedded .panel-title,
+  html.is-embedded .panel label,
+  html.is-embedded .stat-label {
+    font-size: 10.5px !important;
+  }
+  html.is-embedded .stat-value {
+    font-size: 12px !important;
+  }
+
+
+  /* Zero-scroll embedded flex fit: canvas flexes cleanly between top & bottom controls */
+  html.is-embedded,
+  html.is-embedded body {
+    height: 100% !important;
+    max-height: 100% !important;
+    overflow: hidden !important;
+  }
+  html.is-embedded .app,
+  html.is-embedded #app,
+  html.is-embedded .sim-container {
+    height: 100% !important;
+    max-height: 100% !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    padding-top: 6px !important;
+    padding-bottom: 6px !important;
+    gap: 6px !important;
+  }
+  html.is-embedded .canvas-container,
+  html.is-embedded #cv-container,
+  html.is-embedded #canvas-container,
+  html.is-embedded .stage-card,
+  html.is-embedded .stage {
+    flex: 1 1 0 !important;
+    min-height: 140px !important;
+    height: auto !important;
+    max-height: none !important;
+    aspect-ratio: auto !important;
+  }
+
 </style>
 </head>
 <body>
@@ -381,7 +476,7 @@ function drawPath(pts,col,w){ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);for(l
 function drawCircuitWire(pts){if(switchClosed){drawPath(pts,'#1E1E1E',WIRE_HH*2);}else{drawPath([pts[0],pts[1],{x:W_L,y:SW_Y2}],'#1E1E1E',WIRE_HH*2);let rest=[{x:W_L,y:SW_Y1}];for(let i=2;i<pts.length;i++)rest.push(pts[i]);drawPath(rest,'#1E1E1E',WIRE_HH*2);}}
 function drawSwitch(){const x=W_L,r=6;ctx.fillStyle='#333';ctx.strokeStyle='#888';ctx.lineWidth=1.5;[SW_Y1,SW_Y2].forEach(y=>{ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.stroke();});ctx.strokeStyle='#444';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x,SW_Y2);if(switchClosed)ctx.lineTo(x,SW_Y1);else{const len=SW_Y2-SW_Y1,a=40*Math.PI/180;ctx.lineTo(x+Math.sin(a)*len,SW_Y2-Math.cos(a)*len);}ctx.stroke();ctx.beginPath();ctx.arc(x+18,SW_MID,8,0,Math.PI*2);ctx.fillStyle=switchClosed?'#4CAF50':'#E53935';ctx.fill();ctx.strokeStyle='rgba(255,255,255,0.5)';ctx.stroke();}
 function drawBatteries(){let n=Math.round(voltage/1.5),cellW=98,sx=BAT_X-n*cellW/2;for(let i=0;i<n;i++){let x=sx+i*cellW;let g=ctx.createLinearGradient(0,CABLE_Y-25,0,CABLE_Y+25);g.addColorStop(0,'#6A8FAA');g.addColorStop(1,'#3F5F73');ctx.fillStyle=g;ctx.beginPath();ctx.roundRect(x,CABLE_Y-25,88,50,4);ctx.fill();ctx.strokeStyle='#334455';ctx.lineWidth=1.2;ctx.stroke();ctx.fillStyle='#445566';ctx.beginPath();ctx.roundRect(x,CABLE_Y-25,6,50,4);ctx.fill();ctx.fillStyle='#CC9933';ctx.beginPath();ctx.roundRect(x+88,CABLE_Y-12,10,24,2);ctx.fill();ctx.fillStyle='#555';ctx.font='bold 16px sans-serif';ctx.fillText('1.5 V',x+25,CABLE_Y+44);}ctx.fillStyle='#1565C0';ctx.font='bold 24px sans-serif';ctx.fillText('−',sx-16,CABLE_Y-30);ctx.fillStyle='#C62828';ctx.fillText('+',sx+n*cellW-5,CABLE_Y-30);}
-function drawBatterySymbol(){let n=Math.round(voltage/1.5),lg=18,cg=12,iW=n*lg+(n-1)*cg,l=BAT_X-iW/2-22,r=BAT_X+iW/2+22;ctx.strokeStyle='#555';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(l,CABLE_Y);ctx.lineTo(r,CABLE_Y);ctx.stroke();ctx.fillStyle='#EEE';ctx.fillRect(BAT_X-iW/2-3,CABLE_Y-22,iW+6,44);let cx0=BAT_X-iW/2;for(let i=0;i<n;i++){let cx=cx0+i*(lg+cg);ctx.beginPath();ctx.moveTo(cx,CABLE_Y-10);ctx.lineTo(cx,CABLE_Y+10);ctx.strokeStyle='#555';ctx.lineWidth=2.5;ctx.stroke();ctx.beginPath();ctx.moveTo(cx+lg,CABLE_Y-18);ctx.lineTo(cx+lg,CABLE_Y+18);ctx.strokeStyle='#C62828';ctx.lineWidth=5;ctx.stroke();}ctx.fillStyle='#1565C0';ctx.font='bold 13px sans-serif';ctx.fillText('−',l-10,CABLE_Y-15);ctx.fillStyle='#C62828';ctx.fillText('+',r+2,CABLE_Y-15);ctx.fillStyle='#444';ctx.font='bold 15px sans-serif';ctx.fillText(voltage.toFixed(1)+' V',BAT_X-18,CABLE_Y+42);}
+function drawBatterySymbol(){let n=Math.round(voltage/1.5),lg=18,cg=12,iW=n*lg+(n-1)*cg,l=BAT_X-iW/2-22,r=BAT_X+iW/2+22;ctx.strokeStyle='#555';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(l,CABLE_Y);ctx.lineTo(r,CABLE_Y);ctx.stroke();if(document.documentElement.classList.contains('is-embedded')){ctx.clearRect(BAT_X-iW/2-3,CABLE_Y-22,iW+6,44);}else{ctx.fillStyle='#EEE';ctx.fillRect(BAT_X-iW/2-3,CABLE_Y-22,iW+6,44);}let cx0=BAT_X-iW/2;for(let i=0;i<n;i++){let cx=cx0+i*(lg+cg);ctx.beginPath();ctx.moveTo(cx,CABLE_Y-10);ctx.lineTo(cx,CABLE_Y+10);ctx.strokeStyle='#555';ctx.lineWidth=2.5;ctx.stroke();ctx.beginPath();ctx.moveTo(cx+lg,CABLE_Y-18);ctx.lineTo(cx+lg,CABLE_Y+18);ctx.strokeStyle='#C62828';ctx.lineWidth=5;ctx.stroke();}ctx.fillStyle='#1565C0';ctx.font='bold 13px sans-serif';ctx.fillText('−',l-10,CABLE_Y-15);ctx.fillStyle='#C62828';ctx.fillText('+',r+2,CABLE_Y-15);ctx.fillStyle='#444';ctx.font='bold 15px sans-serif';ctx.fillText(voltage.toFixed(1)+' V',BAT_X-18,CABLE_Y+42);}
 function drawBulb(){let fOn=switchClosed,vR=voltage/1.5;ctx.fillStyle='#555';ctx.beginPath();ctx.arc(B_SW_L,WIRE_Y,4.5,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(B_SW_R,WIRE_Y,4.5,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#666';ctx.lineWidth=2;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(B_SW_L,WIRE_Y);ctx.lineTo(B_SW_L,B_FIL_Y);ctx.stroke();ctx.beginPath();ctx.moveTo(B_SW_R,WIRE_Y);ctx.lineTo(B_SW_R,B_FIL_Y);ctx.stroke();let gA=fOn?(0.33+0.2*vR/4):0.26;ctx.fillStyle=fOn?'rgba(255,251,224,'+gA+')':'rgba(240,237,232,0.26)';ctx.beginPath();ctx.arc(B_CX,B_GCY,B_GR,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#999';ctx.lineWidth=1.4;ctx.stroke();let fC='#888';if(fOn){let t=(voltage-1.5)/4.5;fC='rgb(255,'+Math.round(170+85*t)+','+Math.round(85+170*t)+')';}ctx.strokeStyle=fC;ctx.lineWidth=fOn?2.8+vR*0.3:1.5;ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(B_SW_L,B_FIL_Y);const zN=5,zA=7,zW=(B_SW_R-B_SW_L)/zN;for(let i=0;i<zN;i++)ctx.lineTo(B_SW_L+(i+0.5)*zW,B_FIL_Y+(i%2===0?-zA:zA));ctx.lineTo(B_SW_R,B_FIL_Y);ctx.stroke();if(fOn){ctx.save();ctx.strokeStyle=fC.replace('rgb','rgba').replace(')',',0.4)');ctx.lineWidth=10;ctx.stroke();ctx.restore();}}
 function drawBulbGlow(){let vR=voltage/1.5,p=0.8+0.2*Math.sin(time*5.5),i=vR*p;[{r:70,a:0.22},{r:48,a:0.4},{r:28,a:0.6}].forEach(c=>{let g=ctx.createRadialGradient(B_CX,B_GCY,0,B_CX,B_GCY,c.r);g.addColorStop(0,'rgba(255,230,80,'+(c.a*i)+')');g.addColorStop(1,'rgba(255,230,80,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(B_CX,B_GCY,c.r,0,Math.PI*2);ctx.fill();});}
 function drawRays(){let vR=voltage/1.5,p=0.8+0.2*Math.sin(time*5.5),nR=Math.round(8+5*vR),rL=(14+12*vR)*p,sR=B_GR+5;ctx.lineWidth=1.5+0.4*vR;ctx.lineCap='round';for(let i=0;i<nR;i++){let a=i*2*Math.PI/nR-Math.PI/4,n=((a%Math.PI*2)+Math.PI*2)%(Math.PI*2);if(n>0.9&&n<2.3)continue;ctx.strokeStyle='rgba(255,210,50,'+((0.4+0.25*vR)*p)+')';ctx.beginPath();ctx.moveTo(B_CX+Math.cos(a)*sR,B_GCY+Math.sin(a)*sR);ctx.lineTo(B_CX+Math.cos(a)*(sR+rL),B_GCY+Math.sin(a)*(sR+rL));ctx.stroke();}}
@@ -688,6 +783,86 @@ window.addEventListener('wheel', function(e) {
     }
   }
 }, { passive: false });
+</script>
+
+
+<script>
+/* ExplainBoards 2-finger touch pinch+pan & trackpad scroll bridge (iPad + Mac) */
+(function() {
+  if (window.__ebPinchPanBridgeV2) return;
+  window.__ebPinchPanBridgeV2 = true;
+  var prevDist = 0, prevMidX = 0, prevMidY = 0;
+  function getMetrics(t) {
+    var dx = t[0].clientX - t[1].clientX;
+    var dy = t[0].clientY - t[1].clientY;
+    return {
+      dist: Math.hypot(dx, dy),
+      mx: (t[0].clientX + t[1].clientX) / 2,
+      my: (t[0].clientY + t[1].clientY) / 2
+    };
+  }
+  window.addEventListener('touchstart', function(e) {
+    if (e.touches && e.touches.length === 2) {
+      var m = getMetrics(e.touches);
+      prevDist = m.dist; prevMidX = m.mx; prevMidY = m.my;
+    } else {
+      prevDist = 0;
+    }
+  }, { capture: true, passive: true });
+  window.addEventListener('touchmove', function(e) {
+    if (e.touches && e.touches.length === 2) {
+      var m = getMetrics(e.touches);
+      if (prevDist > 10 && m.dist > 10) {
+        e.preventDefault();
+        var scaleFactor = m.dist / prevDist;
+        var panDx = m.mx - prevMidX;
+        var panDy = m.my - prevMidY;
+        prevDist = m.dist; prevMidX = m.mx; prevMidY = m.my;
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({
+            type: 'explainboards-sim-zoom-delta',
+            scaleFactor: scaleFactor,
+            panDx: panDx,
+            panDy: panDy
+          }, '*');
+        }
+      } else {
+        prevDist = m.dist; prevMidX = m.mx; prevMidY = m.my;
+      }
+    }
+  }, { capture: true, passive: false });
+  window.addEventListener('touchend', function(e) {
+    if (!e.touches || e.touches.length < 2) prevDist = 0;
+  }, { capture: true, passive: true });
+  // Forward 2-finger trackpad / mouse-wheel scroll to parent page when embedded
+  window.addEventListener('wheel', function(e) {
+    if (e.ctrlKey || e.metaKey) return; // handled by zoom listener
+    if (!(window.parent && window.parent !== window)) return;
+    // Allow internal scroll if an element inside the iframe actually overflows (e.g. instructions modal)
+    var el = e.target;
+    while (el && el !== document.body && el !== document.documentElement) {
+      var st = window.getComputedStyle(el);
+      if ((st.overflowY === 'auto' || st.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 4) {
+        var atTop = el.scrollTop <= 0 && e.deltaY < 0;
+        var atBot = el.scrollTop + el.clientHeight >= el.scrollHeight - 1 && e.deltaY > 0;
+        if (!atTop && !atBot) return;
+      }
+      el = el.parentElement;
+    }
+    var docEl = document.scrollingElement || document.documentElement;
+    if (docEl && docEl.scrollHeight > docEl.clientHeight + 6) {
+      var dTop = docEl.scrollTop <= 0 && e.deltaY < 0;
+      var dBot = docEl.scrollTop + docEl.clientHeight >= docEl.scrollHeight - 1 && e.deltaY > 0;
+      if (!dTop && !dBot) return;
+    }
+    e.preventDefault();
+    window.parent.postMessage({
+      type: 'explainboards-sim-pan-delta',
+      panDx: -e.deltaX,
+      panDy: -e.deltaY
+    }, '*');
+  }, { capture: true, passive: false });
+})();
 </script>
 
 </body>

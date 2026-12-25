@@ -12,6 +12,7 @@ import {
   GripVertical,
   Zap,
   Clock,
+  X,
 } from 'lucide-react';
 import type { NotePage, SavedGravityPreset } from '../../types/note';
 import type { GravityBodyState, GravityGraphKey, GravityLabConfig } from '../modules/gravity/types';
@@ -20,6 +21,7 @@ import {
   getUnifiedMiniSimEntries,
   type UnifiedMiniSimEntry,
 } from './unifiedMiniSimEntries';
+import { SimStepPlaybackCard } from './SimStepPlaybackCard';
 
 export interface UniversalMiniSimPlayerBarProps {
   page: NotePage;
@@ -44,6 +46,8 @@ export const UniversalMiniSimPlayerBar: React.FC<UniversalMiniSimPlayerBarProps>
   const entries = React.useMemo(() => getUnifiedMiniSimEntries(page), [page]);
   const [activeIdx, setActiveIdx] = React.useState(0);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
+  const [miniStepSec, setMiniStepSec] = React.useState(0.05);
+  const [, setMiniStepTick] = React.useState(0);
   const [dragOffset, setDragOffset] = React.useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const dragStateRef = React.useRef<{
     pointerId: number;
@@ -391,6 +395,100 @@ export const UniversalMiniSimPlayerBar: React.FC<UniversalMiniSimPlayerBarProps>
     }));
   };
 
+  const supportsStepPlayback =
+    (activeEntry.category === 'gravity' && Boolean(ctx.stepGravityByDelta)) ||
+    (activeEntry.category === 'springs' && Boolean(activeSpring)) ||
+    (activeEntry.category === 'forces' && activeForce?.mode === 'pendulum');
+
+  const stepElapsedSec =
+    activeEntry.category === 'gravity'
+      ? Number(ctx.gravityStepMeta?.elapsedSec ?? 0)
+      : activeEntry.category === 'springs'
+      ? Number(ctx.springSimElapsedRef?.current ?? 0)
+      : activeEntry.category === 'forces' && activeForce?.mode === 'pendulum'
+      ? Number(ctx.pendulumPhysRef?.current?.[activeForce.id]?.elapsedSec ?? 0)
+      : 0;
+
+  const canStepBack =
+    activeEntry.category === 'gravity'
+      ? Boolean(ctx.gravityStepMeta?.canStepBack)
+      : activeEntry.category === 'springs'
+      ? stepElapsedSec > 0.0005
+      : activeEntry.category === 'forces' && activeForce?.mode === 'pendulum'
+      ? true
+      : false;
+
+  const handleStepByDelta = (direction: -1 | 1) => {
+    if (activeEntry.category === 'gravity') {
+      if (!gravityHasBound) {
+        ctx.loadSavedGravityPreset?.(false, activeGravityPreset);
+      }
+      ctx.stepGravityByDelta?.(direction, miniStepSec);
+      setMiniStepTick((t) => t + 1);
+      return;
+    }
+    if (activeEntry.category === 'springs' && activeSpring) {
+      ctx.updateActivePage?.((p: NotePage) => ({ ...p, activeSpringSimId: activeSpring.id }), false);
+      if (!ctx.isSpringSimulating) {
+        ctx.setIsSpringSimulating?.(true);
+        ctx.setIsSpringPaused?.(true);
+      }
+      if (ctx.springSimElapsedRef) {
+        const nextT = Math.max(
+          0,
+          Math.round((ctx.springSimElapsedRef.current + direction * miniStepSec) * 1000) / 1000
+        );
+        ctx.springSimElapsedRef.current = nextT;
+      }
+      if (ctx.springSimLastFrameTimeRef) {
+        ctx.springSimLastFrameTimeRef.current = null;
+      }
+      ctx.wakeSimCanvas?.();
+      ctx.renderStaticSceneRef?.current?.();
+      setMiniStepTick((t) => t + 1);
+      return;
+    }
+    if (activeEntry.category === 'forces' && activeForce?.mode === 'pendulum' && ctx.pendulumPhysRef) {
+      const L = activeForce.rodLengthPx || 230;
+      const L_m = Math.max(0.2, L / 230);
+      const G = 9.81;
+      let pState = ctx.pendulumPhysRef.current[activeForce.id];
+      if (!pState) {
+        pState = {
+          ang: activeForce.pendulumAngleRad ?? Math.PI / 4,
+          av: activeForce.pendulumAngVel ?? 0,
+          lastTime: performance.now(),
+          trajectory: [],
+          elapsedSec: 0,
+        };
+        ctx.pendulumPhysRef.current[activeForce.id] = pState;
+      }
+      const subSteps = Math.max(12, Math.round(miniStepSec * 400));
+      const subDt = miniStepSec / subSteps;
+      if (direction === 1) {
+        for (let k = 0; k < subSteps; k++) {
+          const aa = (-G / L_m) * Math.sin(pState.ang);
+          pState.av += aa * subDt;
+          pState.ang += pState.av * subDt;
+        }
+        pState.elapsedSec = Math.round(((pState.elapsedSec || 0) + miniStepSec) * 1000) / 1000;
+      } else {
+        for (let k = 0; k < subSteps; k++) {
+          pState.ang -= pState.av * subDt;
+          const aa = (-G / L_m) * Math.sin(pState.ang);
+          pState.av -= aa * subDt;
+        }
+        pState.elapsedSec = Math.max(
+          0,
+          Math.round(((pState.elapsedSec || 0) - miniStepSec) * 1000) / 1000
+        );
+      }
+      pState.lastTime = performance.now();
+      ctx.wakeSimCanvas?.();
+      setMiniStepTick((t) => t + 1);
+    }
+  };
+
   const handleToggleSettings = () => {
     if (!settingsOpen && activeEntry.category === 'gravity' && !gravityHasBound) {
       ctx.loadSavedGravityPreset?.(false, activeGravityPreset);
@@ -428,7 +526,7 @@ export const UniversalMiniSimPlayerBar: React.FC<UniversalMiniSimPlayerBarProps>
       className="fixed left-1/2 z-[100010] flex flex-col items-center gap-2 select-none print:hidden"
     >
       {/* Unified Draggable Liquid Glass Mini Simulation Player Bar */}
-      <div className="rounded-xl pl-1.5 pr-2 py-1.5 flex items-center gap-1.5 bg-[#fdfbf7]/95 backdrop-blur-2xl backdrop-saturate-180 border border-[#1b2a4a]/22 ring-1 ring-white/85 shadow-[0_12px_32px_-8px_rgba(27,42,74,0.28),inset_0_1px_0_rgba(255,255,255,0.98)]">
+      <div className="ipados-liquid-glass rounded-xl pl-1.5 pr-2 py-1.5 flex items-center gap-1.5 bg-[#fdfbf7]/74 backdrop-blur-2xl backdrop-saturate-180 border border-white/85 ring-1 ring-[#1b2a4a]/14 shadow-[0_12px_32px_-8px_rgba(27,42,74,0.24),inset_0_1px_0_rgba(255,255,255,0.95)]">
         {/* Drag Handle */}
         <div
           onPointerDown={handleDragPointerDown}
@@ -523,6 +621,37 @@ export const UniversalMiniSimPlayerBar: React.FC<UniversalMiniSimPlayerBarProps>
           </button>
         )}
 
+        {/* Compact Step-by-Step ◀ / ▶ buttons right on the bar when paused (Gravity, SHM Springs, Pendulum) */}
+        {supportsStepPlayback && !isRunning && (
+          <div className="h-8 px-1 rounded-lg bg-[#f3efe6]/90 border border-[#dfd8cb] flex items-center gap-0.5">
+            <button
+              type="button"
+              disabled={!canStepBack}
+              onClick={() => handleStepByDelta(-1)}
+              title={`Προηγούμενο βήμα (−${miniStepSec.toFixed(2).replace('.', ',')} s)`}
+              className={`w-6 h-6 rounded-md flex items-center justify-center transition ${
+                canStepBack
+                  ? 'bg-white/85 hover:bg-[#e5ded1] text-[#1b2a4a] cursor-pointer'
+                  : 'text-[#94a3b8] opacity-50 cursor-not-allowed'
+              }`}
+            >
+              <svg className="w-2.5 h-2.5 fill-current" viewBox="0 0 12 12" aria-hidden="true">
+                <path d="M9.5 1.75L2.5 6l7 4.25V1.75z" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleStepByDelta(1)}
+              title={`Επόμενο βήμα (+${miniStepSec.toFixed(2).replace('.', ',')} s)`}
+              className="w-6 h-6 rounded-md bg-white/85 hover:bg-[#e5ded1] text-[#1b2a4a] flex items-center justify-center transition cursor-pointer"
+            >
+              <svg className="w-2.5 h-2.5 fill-current" viewBox="0 0 12 12" aria-hidden="true">
+                <path d="M2.5 1.75L9.5 6l-7 4.25V1.75z" />
+              </svg>
+            </button>
+          </div>
+        )}
+
         {/* Quick 3rd Toggle (Gravity: Δυνάμεις | Heat: Χρονόμετρο) */}
         {activeEntry.category === 'gravity' && (
           <button
@@ -569,24 +698,46 @@ export const UniversalMiniSimPlayerBar: React.FC<UniversalMiniSimPlayerBarProps>
         </button>
       </div>
 
-      {/* Essential-Only Downward Settings Popover */}
+      {/* Essential-Only Downward Settings Popover (True Warm Liquid Glass) */}
       {settingsOpen && (
-        <div className="w-[300px] max-w-[92vw] rounded-xl p-3 space-y-2.5 text-[#1b2a4a] bg-[#fdfbf7]/92 backdrop-blur-2xl border border-[#dfd8cb] shadow-[0_14px_34px_-10px_rgba(27,42,74,0.22),inset_0_1px_0_rgba(255,255,255,0.95)]">
-          <div className="flex items-center justify-between border-b border-[#ece7dc] pb-1.5">
+        <div className="ipados-liquid-glass w-[300px] max-w-[92vw] rounded-xl p-3 space-y-2.5 text-[#1b2a4a] bg-[#fdfbf7]/72 backdrop-blur-2xl backdrop-saturate-180 border border-white/85 ring-1 ring-[#1b2a4a]/12 shadow-[0_16px_38px_-10px_rgba(27,42,74,0.22),inset_0_1px_0_rgba(255,255,255,0.95)]">
+          <div className="flex items-center justify-between gap-2 border-b border-[#1b2a4a]/10 pb-1.5">
             <span className="text-[11px] font-bold text-[#1b2a4a] truncate">
               {activeEntry.label}
             </span>
-            {!isLivePdfMode && (
+            <div className="flex items-center gap-1.5 shrink-0">
+              {!isLivePdfMode && (
+                <button
+                  type="button"
+                  onClick={openFullSimForActive}
+                  className="flex items-center gap-1 text-[10.5px] font-semibold text-[#234978] hover:text-[#1b2a4a] cursor-pointer"
+                >
+                  <span>Πλήρες Sim</span>
+                  <ExternalLink className="w-3 h-3" />
+                </button>
+              )}
               <button
                 type="button"
-                onClick={openFullSimForActive}
-                className="flex items-center gap-1 text-[10.5px] font-semibold text-[#234978] hover:text-[#1b2a4a] cursor-pointer shrink-0"
+                onClick={() => setSettingsOpen(false)}
+                title="Κλείσιμο ρυθμίσεων"
+                className="w-6 h-6 rounded-md bg-white/60 hover:bg-white/95 border border-white/80 text-[#475569] hover:text-[#1b2a4a] flex items-center justify-center transition cursor-pointer"
               >
-                <span>Πλήρες Sim</span>
-                <ExternalLink className="w-3 h-3" />
+                <X className="w-3.5 h-3.5" />
               </button>
-            )}
+            </div>
           </div>
+
+          {/* Step-by-Step Playback Slider Card when paused (Gravity, SHM Springs, Pendulum) */}
+          {supportsStepPlayback && !isRunning && (
+            <SimStepPlaybackCard
+              stepSec={miniStepSec}
+              onStepSecChange={setMiniStepSec}
+              onStepBack={() => handleStepByDelta(-1)}
+              onStepForward={() => handleStepByDelta(1)}
+              canStepBack={canStepBack}
+              elapsedSec={stepElapsedSec}
+            />
+          )}
 
           {/* 1. GRAVITY / MECHANICS ESSENTIAL CONTROLS */}
           {activeEntry.category === 'gravity' && gravityConfig && (

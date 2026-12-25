@@ -8,6 +8,7 @@ export interface SimLibraryItem {
   categoryLabel: string;
   badgeText?: string;
   url: string;
+  thumbnailUrl: string;
   accentColor: string;
   /** Default height/width aspect ratio when embedded directly inside a note page */
   embedAspectRatio: number;
@@ -27,11 +28,11 @@ export const SIM_LIBRARY_ITEMS: readonly SimLibraryItem[] = [
   {
     id: 'video-analysis',
     title: 'Video Motion Analysis',
-    subtitle: 'Καρέ-καρέ ανάλυση 11 πραγματικών βίντεο (ή δικού σου) με κλίμακα, άξονες & διαγράμματα Θέσης–Ταχύτητας.',
+    subtitle: 'Καρέ-καρέ ανάλυση πραγματικών βίντεο (ή δικού σου) με κλίμακα, άξονες & διαγράμματα Θέσης–Ταχύτητας.',
     category: 'mechanics',
     categoryLabel: SIM_CATEGORY_META.mechanics.label,
-    badgeText: '11 Βίντεο + Upload',
     url: '/simulations/video-analysis/index.html',
+    thumbnailUrl: '/simulations/thumbs/video-analysis.jpg?v=3',
     accentColor: SIM_CATEGORY_META.mechanics.color,
     embedAspectRatio: 0.92,
   },
@@ -42,6 +43,7 @@ export const SIM_LIBRARY_ITEMS: readonly SimLibraryItem[] = [
     category: 'mechanics',
     categoryLabel: SIM_CATEGORY_META.mechanics.label,
     url: '/simulations/buoyancy/index.html',
+    thumbnailUrl: '/simulations/thumbs/buoyancy.jpg',
     accentColor: SIM_CATEGORY_META.mechanics.color,
     embedAspectRatio: 0.88,
   },
@@ -52,6 +54,7 @@ export const SIM_LIBRARY_ITEMS: readonly SimLibraryItem[] = [
     category: 'chemistry',
     categoryLabel: SIM_CATEGORY_META.chemistry.label,
     url: '/simulations/states-of-matter/index.html',
+    thumbnailUrl: '/simulations/thumbs/states-of-matter.jpg',
     accentColor: SIM_CATEGORY_META.chemistry.color,
     embedAspectRatio: 0.82,
   },
@@ -62,6 +65,7 @@ export const SIM_LIBRARY_ITEMS: readonly SimLibraryItem[] = [
     category: 'biology',
     categoryLabel: SIM_CATEGORY_META.biology.label,
     url: '/simulations/animal-cell/index.html',
+    thumbnailUrl: '/simulations/thumbs/animal-cell.jpg',
     accentColor: SIM_CATEGORY_META.biology.color,
     embedAspectRatio: 0.86,
   },
@@ -72,6 +76,7 @@ export const SIM_LIBRARY_ITEMS: readonly SimLibraryItem[] = [
     category: 'biology',
     categoryLabel: SIM_CATEGORY_META.biology.label,
     url: '/simulations/plant-cell/index.html',
+    thumbnailUrl: '/simulations/thumbs/plant-cell.jpg',
     accentColor: SIM_CATEGORY_META.biology.color,
     embedAspectRatio: 0.9,
   },
@@ -82,6 +87,7 @@ export const SIM_LIBRARY_ITEMS: readonly SimLibraryItem[] = [
     category: 'electricity',
     categoryLabel: SIM_CATEGORY_META.electricity.label,
     url: '/simulations/electronmotion/index.html',
+    thumbnailUrl: '/simulations/thumbs/electronmotion.jpg',
     accentColor: SIM_CATEGORY_META.electricity.color,
     embedAspectRatio: 0.68,
   },
@@ -92,6 +98,7 @@ export const SIM_LIBRARY_ITEMS: readonly SimLibraryItem[] = [
     category: 'electricity',
     categoryLabel: SIM_CATEGORY_META.electricity.label,
     url: '/simulations/conductors_insulators/index.html',
+    thumbnailUrl: '/simulations/thumbs/conductors_insulators.jpg',
     accentColor: SIM_CATEGORY_META.electricity.color,
     embedAspectRatio: 0.68,
   },
@@ -102,6 +109,7 @@ export const SIM_LIBRARY_ITEMS: readonly SimLibraryItem[] = [
     category: 'electricity',
     categoryLabel: SIM_CATEGORY_META.electricity.label,
     url: '/simulations/metal_conductivity/index.html',
+    thumbnailUrl: '/simulations/thumbs/metal_conductivity.jpg',
     accentColor: SIM_CATEGORY_META.electricity.color,
     embedAspectRatio: 0.68,
   },
@@ -112,6 +120,7 @@ export const SIM_LIBRARY_ITEMS: readonly SimLibraryItem[] = [
     category: 'electricity',
     categoryLabel: SIM_CATEGORY_META.electricity.label,
     url: '/simulations/dccurrent/index.html',
+    thumbnailUrl: '/simulations/thumbs/dccurrent.jpg',
     accentColor: SIM_CATEGORY_META.electricity.color,
     embedAspectRatio: 0.68,
   },
@@ -122,6 +131,7 @@ export const SIM_LIBRARY_ITEMS: readonly SimLibraryItem[] = [
     category: 'electricity',
     categoryLabel: SIM_CATEGORY_META.electricity.label,
     url: '/simulations/dccurrenthydraylic/index.html',
+    thumbnailUrl: '/simulations/thumbs/dccurrenthydraylic.jpg',
     accentColor: SIM_CATEGORY_META.electricity.color,
     embedAspectRatio: 0.78,
   },

@@ -122,10 +122,15 @@ export function runAppEffect_18(fnCtx: Record<string, any> & {
         let hasDynamicBody = false;
         let allDynamicOutOfPage = true;
         let allDynamicAtRest = true;
+        const curCfg = gravityConfigRef.current;
+        const isDeadStopFriction =
+          curCfg.restitution <= 0.05 && curCfg.frictionEnabled && curCfg.frictionMu >= 1.5;
+        const restFreezeThreshold =
+          isDeadStopFriction && gravityElapsedSecRef.current > 0.08 ? 0.04 : 0.75;
         for (const b of gravityBodiesRef.current) {
           if (!b.pinned) {
             hasDynamicBody = true;
-            if (!b.onGround || (b.restSeconds ?? 0) < 0.75) {
+            if (!b.onGround || (b.restSeconds ?? 0) < restFreezeThreshold) {
               allDynamicAtRest = false;
             }
             const halfW = b.shapeKind === 'ball' ? b.radius : b.halfW;
@@ -174,7 +179,9 @@ export function runAppEffect_18(fnCtx: Record<string, any> & {
             if (!b.pinned) {
               b.vx = 0;
               b.vy = 0;
-              b.trail = [{ x: b.cx, y: b.cy }];
+              if (!isDeadStopFriction) {
+                b.trail = [{ x: b.cx, y: b.cy }];
+              }
             }
           }
           setGravityEnergyStats(

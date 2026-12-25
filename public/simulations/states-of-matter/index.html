@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Καταστάσεις Ύλης</title>
+<script>try { if (window.self !== window.top) document.documentElement.classList.add('is-embedded'); } catch (e) { document.documentElement.classList.add('is-embedded'); }</script>
 <style>
   *, *::before, *::after { box-sizing: border-box; }
   html, body {
@@ -208,6 +209,111 @@
     text-align: center;
   }
   th { background: rgba(35, 73, 120, 0.08); color: #1b2a4a; }
+
+  /* Frameless transparent mode when embedded inside an iframe */
+  html.is-embedded,
+  html.is-embedded body {
+    background: transparent !important;
+  }
+  html.is-embedded .app,
+  html.is-embedded .stage-card,
+  html.is-embedded canvas {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+  html.is-embedded .info-btn,
+  html.is-embedded .chip,
+  html.is-embedded .stats-row {
+    background: rgba(253, 251, 247, 0.80) !important;
+    backdrop-filter: blur(12px) saturate(160%);
+    -webkit-backdrop-filter: blur(12px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 6px 18px -8px rgba(27, 42, 74, 0.18);
+  }
+  html.is-embedded .info-btn:hover,
+  html.is-embedded .chip:hover {
+    background: rgba(253, 251, 247, 0.94) !important;
+  }
+  html.is-embedded .chip.active-0 {
+    background: rgba(227, 236, 248, 0.86) !important;
+    border-color: rgba(35, 73, 120, 0.42);
+  }
+  html.is-embedded .chip.active-1 {
+    background: rgba(224, 242, 254, 0.86) !important;
+    border-color: rgba(2, 132, 199, 0.42);
+  }
+  html.is-embedded .chip.active-2 {
+    background: rgba(254, 243, 199, 0.86) !important;
+    border-color: rgba(217, 119, 6, 0.42);
+  }
+
+  /* Slightly more compact buttons & labels when embedded on a note page */
+  html.is-embedded button,
+  html.is-embedded .btn,
+  html.is-embedded .chip,
+  html.is-embedded .org-btn,
+  html.is-embedded .tab-btn,
+  html.is-embedded .info-btn,
+  html.is-embedded .btn-clean,
+  html.is-embedded .seg-btn,
+  html.is-embedded .v-btn,
+  html.is-embedded .opt-btn {
+    font-size: 11px !important;
+    padding: 5px 10px !important;
+    min-height: 27px !important;
+    line-height: 1.2 !important;
+  }
+  html.is-embedded .panel,
+  html.is-embedded .options-row,
+  html.is-embedded .controls-row,
+  html.is-embedded .stats-row,
+  html.is-embedded .stats-bar,
+  html.is-embedded .trail-bar,
+  html.is-embedded .tabs-row {
+    padding: 6px 9px !important;
+  }
+  html.is-embedded .panel-title,
+  html.is-embedded .panel label,
+  html.is-embedded .stat-label {
+    font-size: 10.5px !important;
+  }
+  html.is-embedded .stat-value {
+    font-size: 12px !important;
+  }
+
+
+  /* Zero-scroll embedded flex fit: canvas flexes cleanly between top & bottom controls */
+  html.is-embedded,
+  html.is-embedded body {
+    height: 100% !important;
+    max-height: 100% !important;
+    overflow: hidden !important;
+  }
+  html.is-embedded .app,
+  html.is-embedded #app,
+  html.is-embedded .sim-container {
+    height: 100% !important;
+    max-height: 100% !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    padding-top: 6px !important;
+    padding-bottom: 6px !important;
+    gap: 6px !important;
+  }
+  html.is-embedded .canvas-container,
+  html.is-embedded #cv-container,
+  html.is-embedded #canvas-container,
+  html.is-embedded .stage-card,
+  html.is-embedded .stage {
+    flex: 1 1 0 !important;
+    min-height: 140px !important;
+    height: auto !important;
+    max-height: none !important;
+    aspect-ratio: auto !important;
+  }
+
 </style>
 </head>
 <body>
@@ -550,8 +656,13 @@
     }
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#f7f3ed';
-    ctx.fillRect(0, 0, rect.width, rect.height);
+    const isEmbedded = document.documentElement.classList.contains('is-embedded');
+    if (isEmbedded) {
+      ctx.clearRect(0, 0, rect.width, rect.height);
+    } else {
+      ctx.fillStyle = '#f7f3ed';
+      ctx.fillRect(0, 0, rect.width, rect.height);
+    }
 
     const { scale, offsetX, offsetY } = getTransform();
     ctx.save();
@@ -559,7 +670,7 @@
     ctx.scale(scale, scale);
 
     // Vessel interior
-    ctx.fillStyle = '#ede9e3';
+    ctx.fillStyle = isEmbedded ? 'rgba(255, 255, 255, 0.28)' : '#ede9e3';
     ctx.fillRect(VESSEL_L, VESSEL_T, VESSEL_R - VESSEL_L, VESSEL_B - VESSEL_T);
 
     // Matter background visual
@@ -794,5 +905,85 @@
   }, { passive: false });
 })();
 </script>
+
+<script>
+/* ExplainBoards 2-finger touch pinch+pan & trackpad scroll bridge (iPad + Mac) */
+(function() {
+  if (window.__ebPinchPanBridgeV2) return;
+  window.__ebPinchPanBridgeV2 = true;
+  var prevDist = 0, prevMidX = 0, prevMidY = 0;
+  function getMetrics(t) {
+    var dx = t[0].clientX - t[1].clientX;
+    var dy = t[0].clientY - t[1].clientY;
+    return {
+      dist: Math.hypot(dx, dy),
+      mx: (t[0].clientX + t[1].clientX) / 2,
+      my: (t[0].clientY + t[1].clientY) / 2
+    };
+  }
+  window.addEventListener('touchstart', function(e) {
+    if (e.touches && e.touches.length === 2) {
+      var m = getMetrics(e.touches);
+      prevDist = m.dist; prevMidX = m.mx; prevMidY = m.my;
+    } else {
+      prevDist = 0;
+    }
+  }, { capture: true, passive: true });
+  window.addEventListener('touchmove', function(e) {
+    if (e.touches && e.touches.length === 2) {
+      var m = getMetrics(e.touches);
+      if (prevDist > 10 && m.dist > 10) {
+        e.preventDefault();
+        var scaleFactor = m.dist / prevDist;
+        var panDx = m.mx - prevMidX;
+        var panDy = m.my - prevMidY;
+        prevDist = m.dist; prevMidX = m.mx; prevMidY = m.my;
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({
+            type: 'explainboards-sim-zoom-delta',
+            scaleFactor: scaleFactor,
+            panDx: panDx,
+            panDy: panDy
+          }, '*');
+        }
+      } else {
+        prevDist = m.dist; prevMidX = m.mx; prevMidY = m.my;
+      }
+    }
+  }, { capture: true, passive: false });
+  window.addEventListener('touchend', function(e) {
+    if (!e.touches || e.touches.length < 2) prevDist = 0;
+  }, { capture: true, passive: true });
+  // Forward 2-finger trackpad / mouse-wheel scroll to parent page when embedded
+  window.addEventListener('wheel', function(e) {
+    if (e.ctrlKey || e.metaKey) return; // handled by zoom listener
+    if (!(window.parent && window.parent !== window)) return;
+    // Allow internal scroll if an element inside the iframe actually overflows (e.g. instructions modal)
+    var el = e.target;
+    while (el && el !== document.body && el !== document.documentElement) {
+      var st = window.getComputedStyle(el);
+      if ((st.overflowY === 'auto' || st.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 4) {
+        var atTop = el.scrollTop <= 0 && e.deltaY < 0;
+        var atBot = el.scrollTop + el.clientHeight >= el.scrollHeight - 1 && e.deltaY > 0;
+        if (!atTop && !atBot) return;
+      }
+      el = el.parentElement;
+    }
+    var docEl = document.scrollingElement || document.documentElement;
+    if (docEl && docEl.scrollHeight > docEl.clientHeight + 6) {
+      var dTop = docEl.scrollTop <= 0 && e.deltaY < 0;
+      var dBot = docEl.scrollTop + docEl.clientHeight >= docEl.scrollHeight - 1 && e.deltaY > 0;
+      if (!dTop && !dBot) return;
+    }
+    e.preventDefault();
+    window.parent.postMessage({
+      type: 'explainboards-sim-pan-delta',
+      panDx: -e.deltaX,
+      panDy: -e.deltaY
+    }, '*');
+  }, { capture: true, passive: false });
+})();
+</script>
+
 </body>
 </html>

@@ -30,8 +30,11 @@ export interface SimLibraryModalProps {
   onInsertChartImage?: (dataUrl: string, title?: string) => void;
 }
 
-const renderCategoryIcon = (category: SimLibraryItem['category'], color: string) => {
-  const cls = 'w-5 h-5';
+const renderCategoryIcon = (
+  category: SimLibraryItem['category'],
+  color: string,
+  cls = 'w-3 h-3'
+) => {
   const style = { color };
   switch (category) {
     case 'mechanics':
@@ -52,7 +55,7 @@ export const SimLibraryModal: React.FC<SimLibraryModalProps> = ({
   onInsertChartImage,
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<SimLibraryCategory>('all');
-  const [openMode, setOpenMode] = useState<SimOpenMode>('tab');
+  const [openMode, setOpenMode] = useState<SimOpenMode>('embed');
   const [activeItem, setActiveItem] = useState<SimLibraryItem | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -255,44 +258,48 @@ export const SimLibraryModal: React.FC<SimLibraryModalProps> = ({
               })}
             </div>
 
-            {/* Cards Grid */}
+            {/* Cards Grid (Option B: Compact Horizontal Side Thumbnail) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {filteredItems.map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => handleCardSelect(item)}
-                  className="group text-left p-3.5 rounded-xl bg-white/88 hover:bg-white border border-[#dfd8cb] hover:border-[#234978]/50 shadow-2xs hover:shadow-md transition flex flex-col gap-2.5 cursor-pointer"
+                  className="group text-left p-2.5 rounded-xl bg-white/88 hover:bg-white border border-[#dfd8cb] hover:border-[#234978]/50 shadow-2xs hover:shadow-md transition flex items-center gap-3 cursor-pointer"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div
-                      className="w-10 h-10 rounded-lg flex items-center justify-center border border-black/5 shrink-0"
-                      style={{ backgroundColor: `${item.accentColor}14` }}
-                    >
-                      {renderCategoryIcon(item.category, item.accentColor)}
-                    </div>
-                    <div className="flex items-center gap-1 flex-wrap justify-end">
+                  {/* Real Simulation Thumbnail */}
+                  <div className="w-[100px] h-[88px] shrink-0 rounded-lg overflow-hidden border border-[#e3ddd2] bg-[#f8f5ee] flex items-center justify-center relative">
+                    <img
+                      src={item.thumbnailUrl}
+                      alt={item.title}
+                      loading="lazy"
+                      className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105"
+                    />
+                  </div>
+
+                  {/* Category + Title + Subtitle */}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center gap-1 flex-wrap">
                       <span
-                        className="px-2 py-0.5 rounded-[5px] text-[10px] font-bold"
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] text-[10px] font-bold"
                         style={{
                           backgroundColor: `${item.accentColor}16`,
                           color: item.accentColor,
                         }}
                       >
-                        {item.categoryLabel}
+                        {renderCategoryIcon(item.category, item.accentColor, 'w-3 h-3 shrink-0')}
+                        <span>{item.categoryLabel}</span>
                       </span>
                       {item.badgeText && (
-                        <span className="px-2 py-0.5 rounded-[5px] text-[10px] font-bold bg-[#1b2a4a]/10 text-[#1b2a4a]">
+                        <span className="px-1.5 py-0.5 rounded-[5px] text-[10px] font-bold bg-[#1b2a4a]/10 text-[#1b2a4a]">
                           {item.badgeText}
                         </span>
                       )}
                     </div>
-                  </div>
-                  <div className="space-y-1">
-                    <div className="text-[13.5px] font-bold text-[#1b2a4a] group-hover:text-[#234978] leading-snug">
+                    <div className="text-[13px] font-bold text-[#1b2a4a] group-hover:text-[#234978] leading-snug line-clamp-2">
                       {item.title}
                     </div>
-                    <div className="text-[11.5px] text-[#64748b] leading-relaxed line-clamp-3">
+                    <div className="text-[11px] text-[#64748b] leading-snug line-clamp-2">
                       {item.subtitle}
                     </div>
                   </div>

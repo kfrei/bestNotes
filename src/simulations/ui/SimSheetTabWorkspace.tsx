@@ -89,9 +89,16 @@ export const SimSheetTabWorkspace: React.FC<SimSheetTabWorkspaceProps> = ({
       if (e.origin !== window.location.origin) return;
       const data = e.data;
       if (!data || typeof data !== 'object') return;
-      if (data.type === 'explainboards-sim-zoom-delta' && typeof data.deltaY === 'number') {
-        const factor = Math.exp(-data.deltaY * 0.0045);
-        onZoomChangeRef.current(clampSimSheetZoom(zoomRef.current * factor));
+      if (data.type === 'explainboards-sim-zoom-delta') {
+        const factor =
+          typeof data.scaleFactor === 'number' && Number.isFinite(data.scaleFactor) && data.scaleFactor > 0.2
+            ? Math.max(0.8, Math.min(1.25, data.scaleFactor))
+            : typeof data.deltaY === 'number' && Number.isFinite(data.deltaY)
+            ? Math.exp(-data.deltaY * 0.0045)
+            : null;
+        if (factor) {
+          onZoomChangeRef.current(clampSimSheetZoom(zoomRef.current * factor));
+        }
         return;
       }
       if (
