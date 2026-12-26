@@ -240,7 +240,7 @@ try { if (window.self !== window.top) document.documentElement.classList.add('is
   <div class="controls-bar">
     <div class="controls-row">
       <div class="panel">
-        <div class="panel-title">Κίνηση Ηλεκτρονίων</div>
+        <div class="panel-title" id="panel-title-motion">Κίνηση Ηλεκτρονίων</div>
         <div class="mode-btns">
           <button id="btn-random" class="btn active">Τυχαία</button>
           <button id="btn-directed" class="btn">Κατευθυνόμενη</button>
@@ -249,9 +249,9 @@ try { if (window.self !== window.top) document.documentElement.classList.add('is
 
       <div class="panel">
         <div class="slider-row">
-          <div class="slider-label"><span class="dot-icon"></span> Ηλεκτρόνια: <span id="e-count">1</span></div>
+          <div class="slider-label"><span class="dot-icon"></span> <span id="label-electrons">Ηλεκτρόνια:</span> <span id="e-count">1</span></div>
           <div class="toggle-row">
-            Τροχιές 
+            <span id="label-trails">Τροχιές</span>
             <label class="switch">
               <input type="checkbox" id="chk-trails" checked>
               <span class="slider"></span>
@@ -609,6 +609,46 @@ window.onload = function() {
 
   requestAnimationFrame(loop);
 
+  // i18n (EL / EN)
+  let simLang = new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'el';
+  const I18N = {
+    el: {
+      title: 'Κίνηση ηλεκτρονίου στο πλέγμα μετάλλου',
+      headerRandom: 'Χωρίς ηλεκτρικό πεδίο: τα ηλεκτρόνια κινούνται τυχαία (θερμική κίνηση).',
+      headerDirected: 'Με ηλεκτρικό πεδίο: τα ηλεκτρόνια αποκτούν κατευθυνόμενη κίνηση → ηλεκτρικό ρεύμα.',
+      panelMotion: 'Κίνηση Ηλεκτρονίων',
+      btnRandom: 'Τυχαία',
+      btnDirected: 'Κατευθυνόμενη',
+      electronsLabel: 'Ηλεκτρόνια:',
+      trailsLabel: 'Τροχιές',
+      btnClean: '🧹 Καθαρισμός τροχιών'
+    },
+    en: {
+      title: 'Electron Motion in a Metal Lattice',
+      headerRandom: 'Without an electric field: electrons move randomly (thermal motion).',
+      headerDirected: 'With an electric field: electrons acquire directed drift motion → electric current.',
+      panelMotion: 'Electron Motion',
+      btnRandom: 'Random',
+      btnDirected: 'Directed',
+      electronsLabel: 'Electrons:',
+      trailsLabel: 'Trails',
+      btnClean: '🧹 Clear trails'
+    }
+  };
+
+  function applyLang() {
+    const t = I18N[simLang] || I18N.el;
+    document.documentElement.lang = simLang;
+    document.title = t.title;
+    txtHeader.innerText = isDirected ? t.headerDirected : t.headerRandom;
+    document.getElementById('panel-title-motion').innerText = t.panelMotion;
+    btnRand.innerText = t.btnRandom;
+    btnDir.innerText = t.btnDirected;
+    document.getElementById('label-electrons').innerText = t.electronsLabel;
+    document.getElementById('label-trails').innerText = t.trailsLabel;
+    document.getElementById('btn-clean').innerText = t.btnClean;
+  }
+
   // UI Event Listeners
   const btnRand = document.getElementById('btn-random');
   const btnDir = document.getElementById('btn-directed');
@@ -619,15 +659,23 @@ window.onload = function() {
     isDirected = dir;
     btnDir.classList.toggle('active', dir);
     btnRand.classList.toggle('active', !dir);
-    txtHeader.innerText = dir 
-      ? 'Με ηλεκτρικό πεδίο: τα ηλεκτρόνια αποκτούν κατευθυνόμενη κίνηση → ηλεκτρικό ρεύμα.'
-      : 'Χωρίς ηλεκτρικό πεδίο: τα ηλεκτρόνια κινούνται τυχαία (θερμική κίνηση).';
+    const t = I18N[simLang] || I18N.el;
+    txtHeader.innerText = dir ? t.headerDirected : t.headerRandom;
     
     for (const e of electrons) {
       e.trail.length = 0;
       e.vel = dir ? driftVelocity() : randomVelocity();
     }
   }
+
+  window.addEventListener('message', function(e) {
+    if (e.data && e.data.type === 'explainboards-set-lang' && (e.data.lang === 'en' || e.data.lang === 'el')) {
+      simLang = e.data.lang;
+      applyLang();
+      render();
+    }
+  });
+  applyLang();
   
   btnRand.onclick = () => setMode(false);
   btnDir.onclick = () => setMode(true);

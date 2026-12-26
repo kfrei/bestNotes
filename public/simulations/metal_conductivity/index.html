@@ -242,16 +242,16 @@ try { if (window.self !== window.top) document.documentElement.classList.add('is
 <div id="app-container">
   <div class="tabs-row">
     <div id="tab-Ag" class="metal-tab active-Ag" onclick="selectMetal('Ag')">
-      <span class="sym">Ag</span><span class="name">Άργυρος</span>
+      <span class="sym">Ag</span><span class="name" id="name-Ag">Άργυρος</span>
     </div>
     <div id="tab-Cu" class="metal-tab" onclick="selectMetal('Cu')">
-      <span class="sym">Cu</span><span class="name">Χαλκός</span>
+      <span class="sym">Cu</span><span class="name" id="name-Cu">Χαλκός</span>
     </div>
     <div id="tab-Au" class="metal-tab" onclick="selectMetal('Au')">
-      <span class="sym">Au</span><span class="name">Χρυσός</span>
+      <span class="sym">Au</span><span class="name" id="name-Au">Χρυσός</span>
     </div>
     <div id="tab-Al" class="metal-tab" onclick="selectMetal('Al')">
-      <span class="sym">Al</span><span class="name">Αλουμίνιο</span>
+      <span class="sym">Al</span><span class="name" id="name-Al">Αλουμίνιο</span>
     </div>
   </div>
 
@@ -261,25 +261,25 @@ try { if (window.self !== window.top) document.documentElement.classList.add('is
   
   <div class="stats-bar">
     <div class="stat" style="color: #2E7D32;">
-      <div class="stat-label">Αγωγιμ.</div>
+      <div class="stat-label" id="lbl-cond">Αγωγιμ.</div>
       <div class="stat-val-container">
         <span class="stat-val" id="val-cond">0</span><span class="stat-unit">MS/m</span>
       </div>
     </div>
     <div class="stat" style="color: #D32F2F;">
-      <div class="stat-label">Αντίστ.</div>
+      <div class="stat-label" id="lbl-res">Αντίστ.</div>
       <div class="stat-val-container">
         <span class="stat-val" id="val-res">0</span><span class="stat-unit">μΩ·cm</span>
       </div>
     </div>
     <div class="stat" style="color: #E65100;">
-      <div class="stat-label">Χρόνος</div>
+      <div class="stat-label" id="lbl-time">Χρόνος</div>
       <div class="stat-val-container">
         <span class="stat-val" id="val-time">0.0</span><span class="stat-unit">s</span>
       </div>
     </div>
     <div class="stat" style="color: #1565C0;">
-      <div class="stat-label">Κρούσεις</div>
+      <div class="stat-label" id="lbl-col">Κρούσεις</div>
       <div class="stat-val-container">
         <span class="stat-val" id="val-col">0</span><span class="stat-unit"></span>
       </div>
@@ -288,7 +288,7 @@ try { if (window.self !== window.top) document.documentElement.classList.add('is
 
   <div class="trail-bar">
     <div style="display: flex; align-items: center;">
-      <span class="trail-label">Τροχιά</span>
+      <span class="trail-label" id="lbl-trail">Τροχιά</span>
       <label class="switch">
         <input type="checkbox" id="trail-toggle" checked>
         <span class="slider"></span>
@@ -302,7 +302,7 @@ try { if (window.self !== window.top) document.documentElement.classList.add('is
       </button>
       <button class="reset-btn" onclick="resetElectron()">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
-        Επαναφορά
+        <span id="reset-label">Επαναφορά</span>
       </button>
     </div>
   </div>
@@ -387,12 +387,55 @@ try { if (window.self !== window.top) document.documentElement.classList.add('is
   let wanderTimer = 0;
   let wanderInterval = 15 + Math.random() * 15; // frames until next direction change
 
+  // i18n (EL / EN)
+  let simLang = new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'el';
+  const I18N = {
+    el: {
+      title: 'Αγωγιμότητα Μετάλλων',
+      Ag: 'Άργυρος', Cu: 'Χαλκός', Au: 'Χρυσός', Al: 'Αλουμίνιο',
+      cond: 'Αγωγιμ.', res: 'Αντίστ.', time: 'Χρόνος', col: 'Κρούσεις',
+      trail: 'Τροχιά', pause: 'Παύση', resume: 'Συνέχεια', reset: 'Επαναφορά'
+    },
+    en: {
+      title: 'Conductivity of Metals',
+      Ag: 'Silver', Cu: 'Copper', Au: 'Gold', Al: 'Aluminum',
+      cond: 'Conduct.', res: 'Resist.', time: 'Time', col: 'Collisions',
+      trail: 'Trail', pause: 'Pause', resume: 'Resume', reset: 'Reset'
+    }
+  };
+
+  function applyLang() {
+    const t = I18N[simLang] || I18N.el;
+    document.documentElement.lang = simLang;
+    document.title = t.title;
+    document.getElementById('name-Ag').innerText = t.Ag;
+    document.getElementById('name-Cu').innerText = t.Cu;
+    document.getElementById('name-Au').innerText = t.Au;
+    document.getElementById('name-Al').innerText = t.Al;
+    document.getElementById('lbl-cond').innerText = t.cond;
+    document.getElementById('lbl-res').innerText = t.res;
+    document.getElementById('lbl-time').innerText = t.time;
+    document.getElementById('lbl-col').innerText = t.col;
+    document.getElementById('lbl-trail').innerText = t.trail;
+    document.getElementById('pause-label').innerText = paused ? t.resume : t.pause;
+    document.getElementById('reset-label').innerText = t.reset;
+  }
+
+  window.addEventListener('message', function(e) {
+    if (e.data && e.data.type === 'explainboards-set-lang' && (e.data.lang === 'en' || e.data.lang === 'el')) {
+      simLang = e.data.lang;
+      applyLang();
+      draw();
+    }
+  });
+
   function init() {
     window.addEventListener('resize', resize);
     document.getElementById('trail-toggle').addEventListener('change', (e) => {
       showTrail = e.target.checked;
       if (!showTrail) electron.trail = [];
     });
+    applyLang();
     selectMetal('Cu'); // Initialize UI
     requestAnimationFrame(loop);
   }
@@ -610,9 +653,10 @@ try { if (window.self !== window.top) document.documentElement.classList.add('is
 
   function togglePause() {
     paused = !paused;
+    const t = I18N[simLang] || I18N.el;
     document.getElementById('pause-icon').style.display = paused ? 'none' : 'inline';
     document.getElementById('play-icon').style.display = paused ? 'inline' : 'none';
-    document.getElementById('pause-label').innerText = paused ? 'Συνέχεια' : 'Παύση';
+    document.getElementById('pause-label').innerText = paused ? t.resume : t.pause;
     if (!paused) lastTime = 0; // avoid time jump on resume
   }
 

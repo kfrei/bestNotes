@@ -276,19 +276,19 @@ try { if (window.self !== window.top) document.documentElement.classList.add('is
       </div>
       <button class="opt-btn" id="btnMag">
         <svg class="icon" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
-        Μεγέθυνση
+        <span id="lbl-mag">Μεγέθυνση</span>
       </button>
       <button class="opt-btn" id="btnLamp">
         <svg class="icon" viewBox="0 0 24 24"><path d="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7zm2.85 11.1l-.85.6V16h-4v-1.3l-.85-.6C7.8 12.16 7 10.63 7 9c0-2.76 2.24-5 5-5s5 2.24 5 5c0 1.63-.8 3.16-2.15 4.1z"/></svg>
-        Λαμπτήρας
+        <span id="lbl-lamp">Λαμπτήρας</span>
       </button>
       <button class="opt-btn" id="btnEnergy">
         <svg class="icon" viewBox="0 0 24 24"><path d="M11.71 3.59A1.99 1.99 0 0 1 12 3.14c.26 0 .5.11.71.29 2.05 1.7 3.52 3.86 4.3 5.92.51 1.34.8 2.82.8 4.65 0 2.45-.88 4.64-2.34 6.22C14.12 21.68 12.21 22.5 10 22.5c-2.45 0-4.64-.88-6.22-2.34C2.32 18.64 1.5 16.73 1.5 14.5c0-1.83.29-3.31.8-4.65.78-2.06 2.25-4.22 4.3-5.92.21-.18.45-.29.71-.29.27 0 .53.11.74.34.56.62 1.39 1.16 2.39 1.52.88.31 1.83.39 2.65.23 0 0-.25-1.57-1.38-2.14z"/></svg>
-        Ενέργεια
+        <span id="lbl-energy">Ενέργεια</span>
       </button>
     </div>
     <div class="panel">
-      <div class="panel-title">Συνολική Τάση</div>
+      <div class="panel-title" id="lbl-voltage">Συνολική Τάση</div>
       <div class="volt-row">
         <button class="volt-btn active" data-v="1.5">1.5 V</button>
         <button class="volt-btn" data-v="3.0">3.0 V</button>
@@ -427,19 +427,82 @@ document.querySelectorAll('.volt-btn').forEach(btn => {
   };
 });
 
+// i18n (EL / EN)
+let simLang = new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'el';
+const I18N = {
+  el: {
+    title: 'Ηλεκτρικό Ρεύμα (DC)',
+    mag: 'Μεγέθυνση',
+    lamp: 'Λαμπτήρας',
+    energy: 'Ενέργεια',
+    voltage: 'Συνολική Τάση',
+    pen: 'Μολύβι',
+    eraser: 'Σβήστρα',
+    eraseArea: 'Σβήσιμο περιοχής',
+    eraseAll: 'Διαγραφή όλων',
+    switchOpen: 'Ανοιχτός διακόπτης — Δεν ρέει ρεύμα.',
+    energyText: (mult) => 'Ο ανθρακωρύχος φορτώνει ' + mult + ' κάρβουν' + (mult===1?'ο':'α') + ' σε κάθε βαγονέτο. Το καζάνι τα καίει → θερμότητα + φως!',
+    lampText: 'Πριν τον λαμπτήρα: e⁻ με υψηλή ενέργεια. Μετά: χαμηλή.',
+    driftSingle: 'Τα ηλεκτρόνια ολισθαίνουν αργά μέσα στον αγωγό, σκεδαζόμενα από τα ιόντα.',
+    driftMult: (mult) => mult + 'πλάσια τάση → ' + mult + 'πλάσια ταχύτητα ολίσθησης.',
+    boiler: 'Καζάνι'
+  },
+  en: {
+    title: 'Direct Current (DC)',
+    mag: 'Zoom In',
+    lamp: 'Light Bulb',
+    energy: 'Energy',
+    voltage: 'Total Voltage',
+    pen: 'Pen',
+    eraser: 'Eraser',
+    eraseArea: 'Erase area',
+    eraseAll: 'Clear all',
+    switchOpen: 'Switch open — No current flows.',
+    energyText: (mult) => 'The miner loads ' + mult + ' coal piece' + (mult===1?'':'s') + ' into each cart. The boiler burns them → heat + light!',
+    lampText: 'Before the bulb: high-energy e⁻. After: low-energy e⁻.',
+    driftSingle: 'Electrons drift slowly through the conductor, scattering off the ions.',
+    driftMult: (mult) => mult + '× voltage → ' + mult + '× drift velocity.',
+    boiler: 'Boiler'
+  }
+};
+
+function applyLang() {
+  const t = I18N[simLang] || I18N.el;
+  document.documentElement.lang = simLang;
+  document.title = t.title;
+  document.getElementById('lbl-mag').innerText = t.mag;
+  document.getElementById('lbl-lamp').innerText = t.lamp;
+  document.getElementById('lbl-energy').innerText = t.energy;
+  document.getElementById('lbl-voltage').innerText = t.voltage;
+  const bp = document.getElementById('btnPen'); if (bp) bp.title = t.pen;
+  const be = document.getElementById('btnEraserMenu'); if (be) be.title = t.eraser;
+  const bea = document.getElementById('btnEraseArea'); if (bea) bea.title = t.eraseArea;
+  const bel = document.getElementById('btnEraseAll'); if (bel) bel.title = t.eraseAll;
+  updateInstruction();
+}
+
+window.addEventListener('message', function(e) {
+  if (e.data && e.data.type === 'explainboards-set-lang' && (e.data.lang === 'en' || e.data.lang === 'el')) {
+    simLang = e.data.lang;
+    applyLang();
+    render();
+  }
+});
+
 function updateInstruction() {
+  const t = I18N[simLang] || I18N.el;
   let text = '';
-  if(!switchClosed) text = 'Ανοιχτός διακόπτης — Δεν ρέει ρεύμα.';
+  if(!switchClosed) text = t.switchOpen;
   else {
     let mult = Math.round(voltage / 1.5);
     if(showEnergy) {
-      text = 'Ο ανθρακωρύχος φορτώνει ' + mult + ' κάρβουν' + (mult===1?'ο':'α') + ' σε κάθε βαγονέτο. Το καζάνι τα καίει → θερμότητα + φως!';
+      text = t.energyText(mult);
     } else if(showLamp) {
-      text = 'Πριν τον λαμπτήρα: e⁻ με υψηλή ενέργεια. Μετά: χαμηλή.';
+      text = t.lampText;
     } else if(mult === 1) {
-      text = 'Τα ηλεκτρόνια ολισθαίνουν αργά μέσα στον αγωγό, σκεδαζόμενα από τα ιόντα.';
+      text = t.driftSingle;
     } else {
-      text = mult + 'πλάσια τάση → ' + mult + 'πλάσια ταχύτητα ολίσθησης.';
+      text = t.driftMult(mult);
     }
   }
   headerText.innerText = text;
@@ -1281,7 +1344,10 @@ function drawBoiler() {
   ctx.beginPath(); ctx.moveTo(cx + 12, potCY + potH/2); ctx.lineTo(cx + 12, WIRE_Y); ctx.stroke();
   
   if(!fOn) {
-    ctx.fillStyle = '#888'; ctx.font = '12px sans-serif'; ctx.fillText('Καζάνι', cx - 18, potCY - 8);
+    const t = I18N[simLang] || I18N.el;
+    ctx.fillStyle = '#888'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(t.boiler, cx, potCY - 8);
+    ctx.textAlign = 'left';
   }
 }
 
@@ -1369,6 +1435,7 @@ function drawSingleTunnel(cx, cy, tw) {
 }
 
 // Start
+applyLang();
 init();
 </script>
 

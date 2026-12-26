@@ -1,8 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { GripVertical, Scissors, Copy, Trash2, ExternalLink, RotateCcw } from 'lucide-react';
 import type { EmbeddedSimBlock, NotePage } from '../../types/note';
-import { getSimLibraryItemById, type SimLibraryItem } from './simLibraryCatalog';
+import {
+  buildSimUrl,
+  getSimDisplayTitle,
+  getSimLibraryItemById,
+  type SimLibraryItem,
+} from './simLibraryCatalog';
 import { setEmbeddedSimClipboard } from './embeddedSimClipboard';
+import { useI18n } from '../../i18n/I18nContext';
 
 export interface PageEmbeddedSimsOverlayProps {
   pageObj: NotePage;
@@ -35,13 +41,49 @@ export const PageEmbeddedSimsOverlay: React.FC<PageEmbeddedSimsOverlayProps> = (
   onUpdatePage,
   onOpenSimTab,
 }) => {
+  const { locale } = useI18n();
+  const isEn = locale === 'en';
+  const initialLocaleRef = useRef(locale);
   const embeds = pageObj.simEmbeds || [];
   const iframeMapRef = useRef<Map<string, HTMLIFrameElement>>(new Map());
+
+  // Push live language updates to all already-mounted embedded simulation iframes
+  useEffect(() => {
+    const targetLang = locale === 'en' ? 'en' : 'el';
+    iframeMapRef.current.forEach((iframe) => {
+      try {
+        iframe.contentWindow?.postMessage(
+          { type: 'explainboards-set-lang', lang: targetLang },
+          window.location.origin
+        );
+      } catch {
+        // ignore
+      }
+    });
+  }, [locale]);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [buoyancyStates, setBuoyancyStates] = useState<Record<string, BuoyancyUiState>>({});
   const [videoAnalysisViews, setVideoAnalysisViews] = useState<
     Record<string, { view: 'menu' | 'tracker'; contentHeight: number }>
   >({});
+  const latestOverlayRef = useRef({
+    embeds,
+    videoAnalysisViews,
+    pageId: pageObj.id,
+    pW,
+    pH,
+    isReadOnly,
+    onUpdatePage,
+  });
+  latestOverlayRef.current = {
+    embeds,
+    videoAnalysisViews,
+    pageId: pageObj.id,
+    pW,
+    pH,
+    isReadOnly,
+    onUpdatePage,
+  };
   const [dragPreview, setDragPreview] = useState<{
     id: string;
     x: number;
@@ -91,6 +133,72 @@ export const PageEmbeddedSimsOverlay: React.FC<PageEmbeddedSimsOverlayProps> = (
             break;
           }
         }
+      } else if (
+        e.data.type === 'explainboards-insert-sim-image' &&
+        typeof e.data.dataUrl === 'string'
+      ) {
+        const ctx = latestOverlayRef.current;
+        if (ctx.isReadOnly) return;
+        let matchedBlockId: string | null = null;
+        for (const [blockId, iframe] of iframeMapRef.current.entries()) {
+          if (iframe.contentWindow === e.source) {
+            matchedBlockId = blockId;
+            break;
+          }
+        }
+        if (!matchedBlockId) return;
+        const block = ctx.embeds.find((b) => b.id === matchedBlockId);
+        if (!block) return;
+        const dataUrl: string = e.data.dataUrl;
+        const chartKind: string = typeof e.data.chartKind === 'string' ? e.data.chartKind : '';
+        const vView = ctx.videoAnalysisViews[block.id];
+        const blockH = vView
+          ? Math.min(ctx.pH - 16, Math.max(300, vView.contentHeight + HEADER_H + 6))
+          : block.height;
+        const blockY = vView ? Math.max(8, Math.min(block.y, ctx.pH - blockH - 8)) : block.y;
+
+        const imgEl = new Image();
+        imgEl.onload = () => {
+          const isSingleChart = chartKind === 'pos' || chartKind === 'vel';
+          const targetW = isSingleChart
+            ? Math.min(390, Math.round(ctx.pW * 0.46))
+            : Math.min(620, Math.round(ctx.pW * 0.78));
+          const aspect = imgEl.naturalHeight / Math.max(1, imgEl.naturalWidth);
+          const targetH = Math.max(120, Math.round(targetW * aspect));
+          const x =
+            chartKind === 'pos'
+              ? Math.max(16, Math.round(ctx.pW * 0.03))
+              : chartKind === 'vel'
+              ? Math.max(16, Math.round(ctx.pW - targetW - ctx.pW * 0.03))
+              : Math.round((ctx.pW - targetW) / 2);
+          const belowY = Math.round(blockY + blockH + 14);
+          const y =
+            belowY + targetH <= ctx.pH - 12
+              ? belowY
+              : Math.max(24, ctx.pH - targetH - 18);
+
+          ctx.onUpdatePage(
+            ctx.pageId,
+            (page) => ({
+              ...page,
+              images: [
+                ...(page.images || []),
+                {
+                  id: `sim-chart-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                  dataUrl,
+                  x,
+                  y,
+                  width: targetW,
+                  height: targetH,
+                  rotation: 0,
+                  layerId: page.layers?.[0]?.id,
+                },
+              ],
+            }),
+            true
+          );
+        };
+        imgEl.src = dataUrl;
       }
     };
     window.addEventListener('message', onMessage);
@@ -431,12 +539,8 @@ export const PageEmbeddedSimsOverlay: React.FC<PageEmbeddedSimsOverlayProps> = (
                   if (el) iframeMapRef.current.set(block.id, el);
                   else iframeMapRef.current.delete(block.id);
                 }}
-                src={
-                  isVideoAnalysis
-                    ? `${meta.url}${meta.url.includes('?') ? '&' : '?'}embedded=1`
-                    : meta.url
-                }
-                title={meta.title}
+                src={buildSimUrl(meta.url, initialLocaleRef.current, { embedded: isVideoAnalysis })}
+                title={getSimDisplayTitle(meta, locale)}
                 scrolling={isVideoAnalysis ? 'no' : undefined}
                 style={{
                   width: '100%',
@@ -462,7 +566,11 @@ export const PageEmbeddedSimsOverlay: React.FC<PageEmbeddedSimsOverlayProps> = (
                   top: `${miniAbsY}px`,
                   pointerEvents: isLaserPassThrough ? 'none' : 'auto',
                 }}
-                title="Σύρε το Mini-Player οπουδήποτε στη σελίδα (μετακινείται μαζί με το πλαίσιο)"
+                title={
+                  isEn
+                    ? 'Drag Mini-Player anywhere on the page (moves along with the frame)'
+                    : 'Σύρε το Mini-Player οπουδήποτε στη σελίδα (μετακινείται μαζί με το πλαίσιο)'
+                }
                 className="ipados-liquid-glass absolute z-[24] rounded-lg px-1.5 py-1 flex items-center gap-1.5 bg-[#fdfbf7]/82 backdrop-blur-xl backdrop-saturate-180 border border-white/90 ring-1 ring-[#1b2a4a]/12 shadow-[0_10px_26px_-8px_rgba(27,42,74,0.22),inset_0_1px_0_rgba(255,255,255,0.96)] select-none cursor-grab active:cursor-grabbing whitespace-nowrap"
               >
                 <GripVertical className="w-3.5 h-3.5 text-[#94a3b8] shrink-0" />
@@ -472,7 +580,7 @@ export const PageEmbeddedSimsOverlay: React.FC<PageEmbeddedSimsOverlayProps> = (
                     e.stopPropagation();
                     sendBuoyancyCmd(block.id, 'reset');
                   }}
-                  title="Επαναφορά"
+                  title={isEn ? 'Reset' : 'Επαναφορά'}
                   className="w-6 h-6 rounded-md bg-white/85 hover:bg-white border border-[#dfd8cb] text-[#1b2a4a] flex items-center justify-center transition cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" />
@@ -489,7 +597,13 @@ export const PageEmbeddedSimsOverlay: React.FC<PageEmbeddedSimsOverlayProps> = (
                       : 'bg-white/85 hover:bg-white border border-[#dfd8cb] text-[#475569] hover:text-[#1b2a4a]'
                   }`}
                 >
-                  {bState.showForces ? '✓ Βάρος, Άνωση' : 'Βάρος, Άνωση'}
+                  {bState.showForces
+                    ? isEn
+                      ? '✓ Weight, Buoyancy'
+                      : '✓ Βάρος, Άνωση'
+                    : isEn
+                    ? 'Weight, Buoyancy'
+                    : 'Βάρος, Άνωση'}
                 </button>
                 <button
                   type="button"
@@ -506,7 +620,13 @@ export const PageEmbeddedSimsOverlay: React.FC<PageEmbeddedSimsOverlayProps> = (
                       : 'bg-white/85 hover:bg-white border border-[#dfd8cb] text-[#475569] hover:text-[#1b2a4a] cursor-pointer'
                   }`}
                 >
-                  {bState.showLiquidForces ? '✓ Δυνάμεις από Υγρό' : 'Δυνάμεις από Υγρό'}
+                  {bState.showLiquidForces
+                    ? isEn
+                      ? '✓ Liquid Forces'
+                      : '✓ Δυνάμεις από Υγρό'
+                    : isEn
+                    ? 'Liquid Forces'
+                    : 'Δυνάμεις από Υγρό'}
                 </button>
               </div>
             )}
@@ -541,7 +661,7 @@ export const PageEmbeddedSimsOverlay: React.FC<PageEmbeddedSimsOverlayProps> = (
                           style={{ backgroundColor: meta.accentColor }}
                         />
                         <span className="text-[11.5px] font-bold text-[#1b2a4a] truncate">
-                          {meta.title}
+                          {getSimDisplayTitle(meta, locale)}
                         </span>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
@@ -554,7 +674,7 @@ export const PageEmbeddedSimsOverlay: React.FC<PageEmbeddedSimsOverlayProps> = (
                           type="button"
                           onClick={(e) => handleCut(e, block)}
                           className="p-1 rounded-[5px] text-[#475569] hover:text-[#1b2a4a] hover:bg-[#e5dfd2] transition cursor-pointer"
-                          title="Αποκοπή (Cut) για μεταφορά σε άλλη σελίδα"
+                          title={isEn ? 'Cut to move to another page' : 'Αποκοπή (Cut) για μεταφορά σε άλλη σελίδα'}
                         >
                           <Scissors className="w-3 h-3" />
                         </button>
@@ -562,7 +682,7 @@ export const PageEmbeddedSimsOverlay: React.FC<PageEmbeddedSimsOverlayProps> = (
                           type="button"
                           onClick={(e) => handleCopy(e, block)}
                           className="p-1 rounded-[5px] text-[#475569] hover:text-[#1b2a4a] hover:bg-[#e5dfd2] transition cursor-pointer"
-                          title="Αντιγραφή (Copy) για επικόλληση σε άλλη σελίδα"
+                          title={isEn ? 'Copy to paste on another page' : 'Αντιγραφή (Copy) για επικόλληση σε άλλη σελίδα'}
                         >
                           <Copy className="w-3 h-3" />
                         </button>
@@ -574,7 +694,7 @@ export const PageEmbeddedSimsOverlay: React.FC<PageEmbeddedSimsOverlayProps> = (
                               onOpenSimTab(meta);
                             }}
                             className="p-1 rounded-[5px] text-[#475569] hover:text-[#1b2a4a] hover:bg-[#e5dfd2] transition cursor-pointer"
-                            title="Άνοιγμα και σε ξεχωριστή καρτέλα"
+                            title={isEn ? 'Open in a separate tab' : 'Άνοιγμα και σε ξεχωριστή καρτέλα'}
                           >
                             <ExternalLink className="w-3 h-3" />
                           </button>
@@ -583,7 +703,7 @@ export const PageEmbeddedSimsOverlay: React.FC<PageEmbeddedSimsOverlayProps> = (
                           type="button"
                           onClick={(e) => handleDelete(e, block.id)}
                           className="p-1 rounded-[5px] text-[#64748b] hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
-                          title="Αφαίρεση από τη σελίδα (Undo διαθέσιμο)"
+                          title={isEn ? 'Remove from page (Undo available)' : 'Αφαίρεση από τη σελίδα (Undo διαθέσιμο)'}
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>
@@ -610,7 +730,7 @@ export const PageEmbeddedSimsOverlay: React.FC<PageEmbeddedSimsOverlayProps> = (
                       onPointerMove={handlePointerMove}
                       onPointerUp={handlePointerUp}
                       onPointerCancel={handlePointerUp}
-                      title="Σύρε για ελεύθερη μετακίνηση στη σελίδα"
+                      title={isEn ? 'Drag to move freely on the page' : 'Σύρε για ελεύθερη μετακίνηση στη σελίδα'}
                       className={`ipados-liquid-glass absolute z-[24] rounded-lg px-2 flex items-center justify-between gap-1.5 bg-[#fdfbf7]/84 backdrop-blur-xl border border-white/90 ring-1 ring-[#1b2a4a]/12 shadow-[0_8px_20px_-6px_rgba(27,42,74,0.22),inset_0_1px_0_rgba(255,255,255,0.96)] select-none cursor-grab active:cursor-grabbing transition-opacity duration-150 ${
                         showHoverChrome ? 'opacity-100' : 'opacity-25 hover:opacity-100'
                       }`}
@@ -622,7 +742,7 @@ export const PageEmbeddedSimsOverlay: React.FC<PageEmbeddedSimsOverlayProps> = (
                           style={{ backgroundColor: meta.accentColor }}
                         />
                         <span className="text-[10.5px] font-bold text-[#1b2a4a] whitespace-nowrap">
-                          {isLaserPassThrough ? 'Laser' : 'Μετακίνηση'}
+                          {isLaserPassThrough ? 'Laser' : isEn ? 'Move' : 'Μετακίνηση'}
                         </span>
                       </div>
                       <div className="flex items-center gap-0.5 shrink-0">
@@ -630,7 +750,7 @@ export const PageEmbeddedSimsOverlay: React.FC<PageEmbeddedSimsOverlayProps> = (
                           type="button"
                           onClick={(e) => handleCut(e, block)}
                           className="p-0.5 rounded-[5px] text-[#475569] hover:text-[#1b2a4a] hover:bg-[#e5dfd2] transition cursor-pointer"
-                          title="Αποκοπή (Cut)"
+                          title={isEn ? 'Cut' : 'Αποκοπή (Cut)'}
                         >
                           <Scissors className="w-3 h-3" />
                         </button>
@@ -638,7 +758,7 @@ export const PageEmbeddedSimsOverlay: React.FC<PageEmbeddedSimsOverlayProps> = (
                           type="button"
                           onClick={(e) => handleCopy(e, block)}
                           className="p-0.5 rounded-[5px] text-[#475569] hover:text-[#1b2a4a] hover:bg-[#e5dfd2] transition cursor-pointer"
-                          title="Αντιγραφή (Copy)"
+                          title={isEn ? 'Copy' : 'Αντιγραφή (Copy)'}
                         >
                           <Copy className="w-3 h-3" />
                         </button>
@@ -650,7 +770,7 @@ export const PageEmbeddedSimsOverlay: React.FC<PageEmbeddedSimsOverlayProps> = (
                               onOpenSimTab(meta);
                             }}
                             className="p-0.5 rounded-[5px] text-[#475569] hover:text-[#1b2a4a] hover:bg-[#e5dfd2] transition cursor-pointer"
-                            title="Άνοιγμα σε Νέο Tab"
+                            title={isEn ? 'Open in New Tab' : 'Άνοιγμα σε Νέο Tab'}
                           >
                             <ExternalLink className="w-3 h-3" />
                           </button>
@@ -659,7 +779,7 @@ export const PageEmbeddedSimsOverlay: React.FC<PageEmbeddedSimsOverlayProps> = (
                           type="button"
                           onClick={(e) => handleDelete(e, block.id)}
                           className="p-0.5 rounded-[5px] text-[#64748b] hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
-                          title="Αφαίρεση (Undo)"
+                          title={isEn ? 'Remove (Undo)' : 'Αφαίρεση (Undo)'}
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>
@@ -681,7 +801,11 @@ export const PageEmbeddedSimsOverlay: React.FC<PageEmbeddedSimsOverlayProps> = (
                       onPointerMove={handlePointerMove}
                       onPointerUp={handlePointerUp}
                       onPointerCancel={handlePointerUp}
-                      title="Σύρε για αναλογική αλλαγή μεγέθους (έως μισή σελίδα)"
+                      title={
+                        isEn
+                          ? 'Drag to resize proportionally (down to half page width)'
+                          : 'Σύρε για αναλογική αλλαγή μεγέθους (έως μισή σελίδα)'
+                      }
                       className={`ipados-liquid-glass absolute z-[24] rounded-lg flex items-center justify-center cursor-nwse-resize bg-[#fdfbf7]/86 hover:bg-[#1b2a4a] text-[#1b2a4a] hover:text-white border border-white/90 ring-1 ring-[#1b2a4a]/15 shadow-[0_6px_16px_-4px_rgba(27,42,74,0.22)] transition ${
                         showHoverChrome ? 'opacity-100' : 'opacity-45 hover:opacity-100'
                       }`}

@@ -316,9 +316,9 @@
   <div class="header">
     <div class="header-title">
       <span class="header-dot" aria-hidden="true"></span>
-      <h1>Φυτικό Κύτταρο</h1>
+      <h1 id="headerTitle">Φυτικό Κύτταρο</h1>
     </div>
-    <span class="header-sub">Επίλεξε ένα οργανίδιο για ανάδειξη &amp; περιγραφή</span>
+    <span id="headerSub" class="header-sub">Επίλεξε ένα οργανίδιο για ανάδειξη &amp; περιγραφή</span>
   </div>
 
   <div class="stage" id="stage">
@@ -337,54 +337,126 @@
 
 <script>
 (function() {
+  const UI_TEXT = {
+    el: {
+      title: 'Φυτικό Κύτταρο',
+      subtitle: 'Επίλεξε ένα οργανίδιο για ανάδειξη & περιγραφή',
+      cellAlt: 'Φυτικό κύτταρο'
+    },
+    en: {
+      title: 'Plant Cell',
+      subtitle: 'Select an organelle to highlight & inspect',
+      cellAlt: 'Plant cell'
+    }
+  };
+
   const ORGANELLES = [
     {
-      name: 'Πυρήνας',
+      id: 'nucleus',
       mask: '/simulations/plant-cell/images/plant_nucleus.png',
-      desc: 'Αποτελεί το κέντρο ελέγχου του κυττάρου. Εκεί βρίσκεται το γενετικό υλικό (DNA) στο οποίο είναι καταγεγραμμένες οι πληροφορίες για όλα τα δομικά και λειτουργικά χαρακτηριστικά του.'
+      el: {
+        name: 'Πυρήνας',
+        desc: 'Αποτελεί το κέντρο ελέγχου του κυττάρου. Εκεί βρίσκεται το γενετικό υλικό (DNA) στο οποίο είναι καταγεγραμμένες οι πληροφορίες για όλα τα δομικά και λειτουργικά χαρακτηριστικά του.'
+      },
+      en: {
+        name: 'Nucleus',
+        desc: 'Serves as the control center of the cell. It houses the genetic material (DNA), which contains the instructions for all structural and functional characteristics of the cell.'
+      }
     },
     {
-      name: 'Ενδοπλασματικό δίκτυο',
+      id: 'er',
       mask: '/simulations/plant-cell/images/plant_er.png',
-      desc: 'Σύστημα μεμβρανών που διασχίζει το κυτταρόπλασμα. Λειτουργεί ως σύστημα μεταφοράς ουσιών.'
+      el: {
+        name: 'Ενδοπλασματικό δίκτυο',
+        desc: 'Σύστημα μεμβρανών που διασχίζει το κυτταρόπλασμα. Λειτουργεί ως σύστημα μεταφοράς ουσιών.'
+      },
+      en: {
+        name: 'Endoplasmic Reticulum',
+        desc: 'A network of membranes extending through the cytoplasm. It functions as an internal transport system for cellular substances.'
+      }
     },
     {
-      name: 'Χλωροπλάστης',
+      id: 'chloroplast',
       mask: '/simulations/plant-cell/images/plant_chloroplast.png',
-      desc: 'Οργανίδιο όπου γίνεται η φωτοσύνθεση. Περιέχει τη χλωροφύλλη που του δίνει πράσινο χρώμα.'
+      el: {
+        name: 'Χλωροπλάστης',
+        desc: 'Οργανίδιο όπου γίνεται η φωτοσύνθεση. Περιέχει τη χλωροφύλλη που του δίνει πράσινο χρώμα.'
+      },
+      en: {
+        name: 'Chloroplast',
+        desc: 'The organelle where photosynthesis takes place. It contains chlorophyll, which gives it its green color.'
+      }
     },
     {
-      name: 'Χυμοτόπιο',
+      id: 'vacuole',
       mask: '/simulations/plant-cell/images/plant_vacuole.png',
-      desc: 'Αποθήκη νερού και άλλων ουσιών του φυτικού κυττάρου. Καταλαμβάνει μεγάλο χώρο.'
+      el: {
+        name: 'Χυμοτόπιο',
+        desc: 'Αποθήκη νερού και άλλων ουσιών του φυτικού κυττάρου. Καταλαμβάνει μεγάλο χώρο.'
+      },
+      en: {
+        name: 'Vacuole',
+        desc: 'A large storage compartment in the plant cell that holds water, nutrients, and other substances.'
+      }
     },
     {
-      name: 'Σύμπλεγμα Golgi',
+      id: 'golgi',
       mask: '/simulations/plant-cell/images/plant_golgi.png',
-      desc: 'Σύστημα μεμβρανών όπου τροποποιούνται οι πρωτεΐνες και άλλες ουσίες πριν την τελική τους χρήση.'
+      el: {
+        name: 'Σύμπλεγμα Golgi',
+        desc: 'Σύστημα μεμβρανών όπου τροποποιούνται οι πρωτεΐνες και άλλες ουσίες πριν την τελική τους χρήση.'
+      },
+      en: {
+        name: 'Golgi Apparatus',
+        desc: 'A membrane system where proteins and other molecules are modified, sorted, and packaged before their final use.'
+      }
     },
     {
-      name: 'Μιτοχόνδρια',
+      id: 'mitochondria',
       mask: '/simulations/plant-cell/images/plant_mitochondria.png',
-      desc: 'Εξασφαλίζουν ενέργεια για το κύτταρο (κυτταρική αναπνοή). Έχουν σχήμα ωοειδές.'
+      el: {
+        name: 'Μιτοχόνδρια',
+        desc: 'Εξασφαλίζουν ενέργεια για το κύτταρο (κυτταρική αναπνοή). Έχουν σχήμα ωοειδές.'
+      },
+      en: {
+        name: 'Mitochondria',
+        desc: 'Oval-shaped organelles that supply energy to the cell through cellular respiration.'
+      }
     },
     {
-      name: 'Κυτταρικό τοίχωμα',
+      id: 'wall',
       mask: '/simulations/plant-cell/images/plant_wall.png',
-      desc: 'Σκληρό περίβλημα που στηρίζει και προστατεύει το φυτικό κύτταρο.'
+      el: {
+        name: 'Κυτταρικό τοίχωμα',
+        desc: 'Σκληρό περίβλημα που στηρίζει και προστατεύει το φυτικό κύτταρο.'
+      },
+      en: {
+        name: 'Cell Wall',
+        desc: 'A rigid outer layer that supports and protects the plant cell.'
+      }
     },
     {
-      name: 'Ριβοσώματα',
+      id: 'ribosomes',
       mask: '/simulations/plant-cell/images/plant_ribosomes.png',
-      desc: 'Τα ριβοσώματα αποτελούνται από πρωτεΐνες και RNA. Σε αυτά γίνεται η σύνθεση των πρωτεϊνών.'
+      el: {
+        name: 'Ριβοσώματα',
+        desc: 'Τα ριβοσώματα αποτελούνται από πρωτεΐνες και RNA. Σε αυτά γίνεται η σύνθεση των πρωτεϊνών.'
+      },
+      en: {
+        name: 'Ribosomes',
+        desc: 'Composed of proteins and RNA, ribosomes are the sites where protein synthesis takes place.'
+      }
     }
   ];
 
   // Preload masks for instant highlight switching
   ORGANELLES.forEach((o) => { const im = new Image(); im.src = o.mask; });
 
-  let selected = null;
+  let currentLang = new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'el';
+  let selectedId = null;
   const app = document.getElementById('app');
+  const headerTitle = document.getElementById('headerTitle');
+  const headerSub = document.getElementById('headerSub');
   const cellBase = document.getElementById('cellBase');
   const maskOverlay = document.getElementById('maskOverlay');
   const infoBox = document.getElementById('infoBox');
@@ -392,19 +464,18 @@
   const infoDesc = document.getElementById('infoDesc');
   const controls = document.getElementById('controls');
 
-  function selectOrganelle(name) {
-    selected = (selected === name) ? null : name;
-    const item = ORGANELLES.find((o) => o.name === selected);
-
+  function renderActiveOrganelle() {
+    const item = ORGANELLES.find((o) => o.id === selectedId);
     app.classList.toggle('dimmed', !!item);
     cellBase.classList.toggle('dim', !!item);
 
     if (item) {
+      const copy = item[currentLang];
       maskOverlay.src = item.mask;
-      maskOverlay.alt = item.name;
+      maskOverlay.alt = copy.name;
       maskOverlay.classList.add('visible');
-      infoTitle.textContent = item.name;
-      infoDesc.textContent = item.desc;
+      infoTitle.textContent = copy.name;
+      infoDesc.textContent = copy.desc;
       infoBox.classList.add('visible');
     } else {
       maskOverlay.classList.remove('visible');
@@ -412,23 +483,54 @@
     }
 
     Array.from(controls.children).forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.name === selected);
+      btn.classList.toggle('active', btn.dataset.id === selectedId);
     });
+  }
+
+  function selectOrganelle(id) {
+    selectedId = (selectedId === id) ? null : id;
+    renderActiveOrganelle();
+  }
+
+  function applyLanguage(lang) {
+    currentLang = (lang === 'en') ? 'en' : 'el';
+    const t = UI_TEXT[currentLang];
+    document.documentElement.lang = currentLang;
+    document.title = t.title;
+    headerTitle.textContent = t.title;
+    headerSub.textContent = t.subtitle;
+    cellBase.alt = t.cellAlt;
+
+    Array.from(controls.children).forEach((btn) => {
+      const item = ORGANELLES.find((o) => o.id === btn.dataset.id);
+      if (item) btn.textContent = item[currentLang].name;
+    });
+
+    renderActiveOrganelle();
   }
 
   ORGANELLES.forEach((o) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'org-btn';
-    btn.dataset.name = o.name;
-    btn.textContent = o.name;
-    btn.addEventListener('click', () => selectOrganelle(o.name));
+    btn.dataset.id = o.id;
+    btn.textContent = o[currentLang].name;
+    btn.addEventListener('click', () => selectOrganelle(o.id));
     controls.appendChild(btn);
   });
 
+  applyLanguage(currentLang);
+
   // Tap empty stage to clear selection
   document.getElementById('stage').addEventListener('click', () => {
-    if (selected) selectOrganelle(null);
+    if (selectedId) selectOrganelle(null);
+  });
+
+  // Listen for dynamic language switch from parent ExplainBoards shell
+  window.addEventListener('message', (e) => {
+    if (e.data && e.data.type === 'explainboards-set-lang' && (e.data.lang === 'en' || e.data.lang === 'el')) {
+      applyLanguage(e.data.lang);
+    }
   });
 
   // Forward pinch-zoom / Ctrl+wheel to parent ExplainBoards sheet-zoom

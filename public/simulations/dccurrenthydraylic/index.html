@@ -221,19 +221,19 @@ try { if (window.self !== window.top) document.documentElement.classList.add('is
     <div class="options-row">
       <button class="opt-btn" id="btnMag">
         <svg class="icon" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
-        Μεγέθυνση
+        <span id="lbl-mag">Μεγέθυνση</span>
       </button>
       <button class="opt-btn" id="btnLamp">
         <svg class="icon" viewBox="0 0 24 24"><path d="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7zm2.85 11.1l-.85.6V16h-4v-1.3l-.85-.6C7.8 12.16 7 10.63 7 9c0-2.76 2.24-5 5-5s5 2.24 5 5c0 1.63-.8 3.16-2.15 4.1z"/></svg>
-        Λαμπτήρας
+        <span id="lbl-lamp">Λαμπτήρας</span>
       </button>
       <button class="opt-btn" id="btnEnergy">
         <svg class="icon" viewBox="0 0 24 24"><path d="M12 3C7.03 3 3 7.03 3 12s4.03 9 9 9 9-4.03 9-9-4.03-9-9-9zm0 16c-3.86 0-7-3.14-7-7s3.14-7 7-7 7 3.14 7 7-3.14 7-7 7zm-1-11h2v4h3l-4 4-4-4h3V8z"/></svg>
-        Ενέργεια
+        <span id="lbl-energy">Ενέργεια</span>
       </button>
     </div>
     <div class="panel">
-      <div class="panel-title">Συνολική Τάση</div>
+      <div class="panel-title" id="lbl-voltage">Συνολική Τάση</div>
       <div class="volt-row">
         <button class="volt-btn active" data-v="1.5">1.5 V</button>
         <button class="volt-btn" data-v="3.0">3.0 V</button>
@@ -306,19 +306,76 @@ document.querySelectorAll('.volt-btn').forEach(btn => {
   btn.onclick = (e) => { document.querySelectorAll('.volt-btn').forEach(b=>b.classList.remove('active')); e.target.classList.add('active'); voltage = parseFloat(e.target.getAttribute('data-v')); };
 });
 
+// i18n (EL / EN)
+let simLang = new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'el';
+const I18N = {
+  el: {
+    title: 'Ηλεκτρικό ρεύμα — Υδραυλικό Ανάλογο',
+    mag: 'Μεγέθυνση',
+    lamp: 'Λαμπτήρας',
+    energy: 'Ενέργεια',
+    voltage: 'Συνολική Τάση',
+    switchOpen: 'Ανοιχτός διακόπτης — Δεν ρέει ρεύμα.',
+    energyText: 'Η υδροτουρμπίνα μετατρέπει τη δυναμική ενέργεια σε κίνηση!',
+    lampText: 'Πριν τον λαμπτήρα: e⁻ με υψηλή ενέργεια. Μετά: χαμηλή.',
+    driftSingle: 'Τα ηλεκτρόνια ολισθαίνουν αργά μέσα στον αγωγό, σκεδαζόμενα από τα ιόντα.',
+    driftMult: (n) => n + 'πλάσια τάση → ' + n + 'πλάσια ταχύτητα ολίσθησης.',
+    valveOpen: 'ΑΝΟΙΧΤΗ',
+    valveClosed: 'ΚΛΕΙΣΤΗ',
+    pumps: (n) => n + ' αντλί' + (n===1?'α':'ες'),
+    waterWheel: 'Νερόμυλος'
+  },
+  en: {
+    title: 'Electric Current — Hydraulic Analogy',
+    mag: 'Zoom In',
+    lamp: 'Light Bulb',
+    energy: 'Energy',
+    voltage: 'Total Voltage',
+    switchOpen: 'Switch open — No current flows.',
+    energyText: 'The water turbine converts potential energy into motion!',
+    lampText: 'Before the bulb: high-energy e⁻. After: low-energy e⁻.',
+    driftSingle: 'Electrons drift slowly through the conductor, scattering off the ions.',
+    driftMult: (n) => n + '× voltage → ' + n + '× drift velocity.',
+    valveOpen: 'OPEN',
+    valveClosed: 'CLOSED',
+    pumps: (n) => n + ' pump' + (n===1?'':'s'),
+    waterWheel: 'Water Wheel'
+  }
+};
+
+function applyLang() {
+  const t = I18N[simLang] || I18N.el;
+  document.documentElement.lang = simLang;
+  document.title = t.title;
+  document.getElementById('lbl-mag').innerText = t.mag;
+  document.getElementById('lbl-lamp').innerText = t.lamp;
+  document.getElementById('lbl-energy').innerText = t.energy;
+  document.getElementById('lbl-voltage').innerText = t.voltage;
+  updateInstruction();
+}
+
+window.addEventListener('message', function(e) {
+  if (e.data && e.data.type === 'explainboards-set-lang' && (e.data.lang === 'en' || e.data.lang === 'el')) {
+    simLang = e.data.lang;
+    applyLang();
+    render();
+  }
+});
+
 function updateInstruction() {
+  const t = I18N[simLang] || I18N.el;
   let text = '';
-  if(!switchClosed) text = 'Ανοιχτός διακόπτης — Δεν ρέει ρεύμα.';
+  if(!switchClosed) text = t.switchOpen;
   else {
     let n = Math.round(voltage / 1.5);
     if(showEnergy) {
-      text = 'Η υδροτουρμπίνα μετατρέπει τη δυναμική ενέργεια σε κίνηση!';
+      text = t.energyText;
     } else if(showLamp) {
-      text = 'Πριν τον λαμπτήρα: e⁻ με υψηλή ενέργεια. Μετά: χαμηλή.';
+      text = t.lampText;
     } else if(n === 1) {
-      text = 'Τα ηλεκτρόνια ολισθαίνουν αργά μέσα στον αγωγό, σκεδαζόμενα από τα ιόντα.';
+      text = t.driftSingle;
     } else {
-      text = n + 'πλάσια τάση → ' + n + 'πλάσια ταχύτητα ολίσθησης.';
+      text = t.driftMult(n);
     }
   }
   headerText.innerText = text;
@@ -574,8 +631,10 @@ function drawValve() {
   } else {
     ctx.beginPath(); ctx.moveTo(vx, vy-r-2); ctx.lineTo(vx+12, vy-r-10); ctx.stroke();
   }
-  ctx.fillStyle = '#555'; ctx.font = '10px sans-serif';
-  ctx.fillText(switchClosed ? 'ΑΝΟΙΧΤΗ' : 'ΚΛΕΙΣΤΗ', vx - 18, vy + r + 14);
+  const t = I18N[simLang] || I18N.el;
+  ctx.fillStyle = '#555'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(switchClosed ? t.valveOpen : t.valveClosed, vx, vy + r + 14);
+  ctx.textAlign = 'left';
   if(switchClosed) {
     ctx.fillStyle = 'rgba(76,175,80,0.15)';
     ctx.beginPath(); ctx.arc(vx, vy, r+4, 0, Math.PI*2); ctx.fill();
@@ -595,8 +654,9 @@ function drawWaterPump() {
     drawSinglePump(cx, W_BASE_Y, pumpW);
   }
   
+  const t = I18N[simLang] || I18N.el;
   ctx.fillStyle = '#2E7D32'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText(n + ' αντλί' + (n===1?'α':'ες'), pumpCenterX, W_BASE_Y + 34);
+  ctx.fillText(t.pumps(n), pumpCenterX, W_BASE_Y + 34);
   ctx.textAlign = 'left';
 }
 
@@ -677,11 +737,12 @@ function drawWaterTurbine() {
   }
   
   // Label (offset to not overlap pipe)
+  const t = I18N[simLang] || I18N.el;
   ctx.fillStyle='#455A64'; ctx.font='bold 12px sans-serif'; ctx.textAlign='center';
   // Place label perpendicular to diagonal, on the upper-left side
   let labelDx = Math.sin(angle) * (r + 14);
   let labelDy = -Math.cos(angle) * (r + 14);
-  ctx.fillText('Νερόμυλος', cx + labelDx, cy + labelDy);
+  ctx.fillText(t.waterWheel, cx + labelDx, cy + labelDy);
   ctx.textAlign='left';
 }
 
@@ -763,6 +824,7 @@ function drawWaterDrops(pts, pLen) {
   }
 }
 
+applyLang();
 init();
 </script>
 <script>

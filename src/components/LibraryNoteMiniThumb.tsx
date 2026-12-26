@@ -14,6 +14,7 @@ import {
 import { PageHeatSimsThumbCanvas } from './PageHeatSimsThumbCanvas';
 import { renderSvgAtomReactionsPreview } from '../canvas-tools/text/renderSvgAtomReactionsPreview';
 import { renderSvgWorksheetBlocksPreview } from '../features/worksheets/renderSvgWorksheetBlocksPreview';
+import { renderSvgSimEmbedsPreview } from '../simulations/ui/renderSvgSimEmbedsPreview';
 
 export interface LibraryNoteMiniThumbProps {
   notebookId: string;
@@ -245,10 +246,13 @@ const LibraryNoteMiniThumbInner: React.FC<LibraryNoteMiniThumbProps> = ({
 
     const reactionEls = renderSvgAtomReactionsPreview(firstPage.atomSims);
     const worksheetEls = renderSvgWorksheetBlocksPreview(firstPage);
+    const simEmbedEls = renderSvgSimEmbedsPreview(firstPage.simEmbeds, pW, pH, `mini-${firstPage.id}`);
 
-    return { strokeEls, imageEls, textEls, reactionEls, worksheetEls };
+    return { strokeEls, imageEls, textEls, reactionEls, worksheetEls, simEmbedEls };
   }, [
     firstPage,
+    pW,
+    pH,
     cfg.maxStrokes,
     cfg.maxPts,
     cfg.maxImages,
@@ -283,6 +287,7 @@ const LibraryNoteMiniThumbInner: React.FC<LibraryNoteMiniThumbProps> = ({
           className={`absolute inset-0 w-full h-full ${cfg.svgPadClass}`}
         >
           {svgShapes.imageEls}
+          {svgShapes.simEmbedEls}
           {svgShapes.strokeEls}
           {svgShapes.textEls}
           {svgShapes.reactionEls}

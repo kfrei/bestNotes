@@ -48,11 +48,11 @@
       background: rgba(253, 251, 247, 0.94);
     }
 
-    .btn-menu { padding: 8px 16px; border: 1px solid #1b2a4a; border-radius: 8px; cursor: pointer; font-weight: 600; background: #1b2a4a; color: white; font-size: 12.5px; transition: all 0.16s ease; }
+    .btn-menu { padding: 8px 16px; border: 1px solid #1b2a4a; border-radius: 8px; cursor: pointer; font-weight: 500; background: #1b2a4a; color: white; font-size: 12.5px; transition: all 0.16s ease; }
     .btn-menu:hover { background: #234978; border-color: #234978; }
 
     .top-header-line { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; margin-bottom: 8px; background: transparent; gap: 8px; }
-    #status { font-weight: 700; color: #234978; white-space: nowrap; font-size: 13px; margin-right: 12px; overflow: hidden; text-overflow: ellipsis; }
+    #status { font-weight: 500; color: #234978; white-space: nowrap; font-size: 13px; margin-right: 12px; overflow: hidden; text-overflow: ellipsis; }
 
     .btn-mini-info {
       width: 26px; height: 26px; border-radius: 8px;
@@ -75,26 +75,28 @@
       border: 1px solid rgba(223, 216, 203, 0.85);
       padding: 3px; border-radius: 8px; margin-right: 6px;
     }
-    .btn-theme { border: none; border-radius: 6px; padding: 4px 8px; font-size: 11.5px; font-weight: 600; cursor: pointer; background: transparent; color: #475569; transition: 0.16s; }
+    .btn-theme { border: none; border-radius: 6px; padding: 4px 8px; font-size: 11.5px; font-weight: 500; cursor: pointer; background: transparent; color: #475569; transition: 0.16s; }
     .btn-theme:hover { background: rgba(253, 251, 247, 0.75); color: #1b2a4a; }
     #btn-lime.active { background: #2e7d32; color: #ffffff; }
     #btn-navy.active { background: #1b2a4a; color: #ffffff; }
-    #btn-red.active { background: #dc2626; color: #ffffff; }
+    #btn-white.active { background: #ffffff; color: #1b2a4a; box-shadow: 0 1px 4px rgba(27, 42, 74, 0.18); }
 
     .btn-reset {
+      display: inline-flex; align-items: center; gap: 5px;
       background: rgba(253, 251, 247, 0.72);
       backdrop-filter: blur(8px) saturate(140%);
       -webkit-backdrop-filter: blur(8px) saturate(140%);
       border: 1px solid rgba(255, 255, 255, 0.85);
       box-shadow: 0 6px 18px -8px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
-      color: #1b2a4a; padding: 6px 11px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 12px; margin-right: 4px; transition: 0.16s;
+      color: #1b2a4a; padding: 6px 11px; border-radius: 8px; cursor: pointer; font-weight: 500; font-size: 12px; margin-right: 4px; transition: 0.16s;
     }
     .btn-reset:hover { background: #ede8dd; border-color: #dfd8cb; }
 
-    .btn-back { background: #1b2a4a; border: 1px solid #1b2a4a; color: white; padding: 6px 11px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 12px; transition: 0.16s; }
+    .btn-back { display: inline-flex; align-items: center; gap: 5px; background: #1b2a4a; border: 1px solid #1b2a4a; color: white; padding: 6px 11px; border-radius: 8px; cursor: pointer; font-weight: 500; font-size: 12px; transition: 0.16s; }
     .btn-back:hover { background: #234978; border-color: #234978; }
 
     .toolbar {
+      position: relative; z-index: 200;
       display: flex; flex-wrap: wrap; gap: 7px; align-items: center;
       background: rgba(247, 245, 240, 0.72);
       backdrop-filter: blur(8px) saturate(140%);
@@ -104,10 +106,11 @@
       padding: 7px 10px; border-radius: 12px; margin-bottom: 11px;
     }
     .btn-tool {
+      display: inline-flex; align-items: center; gap: 5px;
       padding: 6px 11px;
       border: 1px solid #dfd8cb;
       border-radius: 8px;
-      font-weight: 600;
+      font-weight: 500;
       cursor: pointer;
       color: #1b2a4a;
       font-size: 12px;
@@ -115,6 +118,7 @@
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
       transition: all 0.16s ease;
     }
+    .vma-ico { width: 14px; height: 14px; flex-shrink: 0; display: inline-block; vertical-align: middle; }
     .btn-tool:hover:not(:disabled) { background: #ede8dd; border-color: #cbd5e1; }
     .btn-tool:disabled { opacity: 0.45; cursor: not-allowed; background: rgba(237, 232, 221, 0.55) !important; color: #64748b !important; border-color: #e5dfd2 !important; }
     .btn-tool.active-mode { background: #1b2a4a !important; color: #ffffff !important; border-color: #1b2a4a !important; box-shadow: 0 4px 12px -4px rgba(27, 42, 74, 0.35); }
@@ -145,11 +149,11 @@
       background: rgba(253, 251, 247, 0.78);
       border: 1px solid #dfd8cb;
       padding: 3px 8px; border-radius: 8px;
-      color: #475569; font-size: 12px; font-weight: 600;
+      color: #475569; font-size: 12px; font-weight: 500;
     }
     .stepper input {
       width: 36px; padding: 3px; text-align: center; border-radius: 6px;
-      border: 1px solid #dfd8cb; background: #f5f3ee; color: #1b2a4a; font-weight: 700; font-size: 12px;
+      border: 1px solid #dfd8cb; background: #f5f3ee; color: #1b2a4a; font-weight: 500; font-size: 12px;
     }
     .stepper input:disabled { background: #e5dfd2; color: #64748b; cursor: not-allowed; }
 
@@ -251,21 +255,108 @@
     }
 
     .playback-bar {
-      position: absolute; bottom: 10px; left: 5%; width: 90%;
-      background: rgba(27, 42, 74, 0.84);
-      backdrop-filter: blur(16px) saturate(180%);
-      -webkit-backdrop-filter: blur(16px) saturate(180%);
-      padding: 7px 13px; border-radius: 12px;
-      display: none; align-items: center; gap: 10px; z-index: 100;
-      border: 1px solid rgba(255,255,255,0.22); cursor: grab;
-      box-shadow: 0 8px 24px -8px rgba(15, 23, 42, 0.35);
+      position: absolute; bottom: 8px; left: 8px; right: 8px; width: auto; box-sizing: border-box;
+      background: rgba(27, 42, 74, 0.46);
+      backdrop-filter: blur(18px) saturate(185%);
+      -webkit-backdrop-filter: blur(18px) saturate(185%);
+      padding: 6px 11px; border-radius: 12px;
+      display: none; align-items: center; gap: 8px; z-index: 100;
+      border: 1px solid rgba(255,255,255,0.34); cursor: grab;
+      user-select: none; -webkit-user-select: none;
+      box-shadow: 0 8px 26px -8px rgba(15, 23, 42, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.28);
     }
     .playback-bar:active { cursor: grabbing; }
-    .drag-handle { color: #94a3b8; font-size: 15px; cursor: grab; margin-right: 2px; }
+    .drag-handle { color: #cbd5e1; font-size: 15px; cursor: grab; margin-right: 0; }
+    .btn-step-frame {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      color: #ffffff;
+      width: 24px; height: 24px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      flex-shrink: 0; padding: 0;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    .btn-step-frame:hover { background: rgba(255, 255, 255, 0.26); border-color: rgba(255, 255, 255, 0.42); }
     .btn-play { background: #0284c7; border: none; color: white; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 12px; }
     .btn-play:hover { background: #38bdf8; }
-    #timeSlider { flex-grow: 1; accent-color: #38bdf8; height: 4px; cursor: pointer; }
-    #timeDisplay { color: #fff; font-family: ui-monospace, monospace; font-size: 11.5px; min-width: 124px; text-align: right; pointer-events: none; }
+    #timeSlider { display: none; }
+    .play-timeline {
+      position: relative;
+      flex-grow: 1;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      margin: 0 4px;
+    }
+    .play-track {
+      position: absolute;
+      left: 0; right: 0;
+      height: 3.5px;
+      border-radius: 3px;
+      background: rgba(148, 163, 184, 0.35);
+      pointer-events: none;
+    }
+    .play-track-fill {
+      position: absolute;
+      left: 0;
+      height: 3.5px;
+      border-radius: 3px;
+      background: #38bdf8;
+      pointer-events: none;
+      width: 0%;
+    }
+    .play-dots {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .play-dot {
+      position: absolute;
+      top: 50%;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: auto;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.14s ease, box-shadow 0.14s ease;
+      box-sizing: border-box;
+    }
+    .play-dot.compact { width: 7px; height: 7px; }
+    .play-dot.recorded {
+      background: #38bdf8;
+      border: 1.5px solid #e0f2fe;
+    }
+    .play-dot.skipped {
+      background: rgba(148, 163, 184, 0.58);
+      border: 1.5px solid rgba(203, 213, 225, 0.52);
+    }
+    .play-dot:hover {
+      transform: translate(-50%, -50%) scale(1.38);
+      z-index: 4;
+    }
+    .play-dot.active {
+      width: 12px;
+      height: 12px;
+      background: #38bdf8;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 0 2.5px rgba(56, 189, 248, 0.45);
+      z-index: 5;
+    }
+    .play-dot.pending-add {
+      width: 12px;
+      height: 12px;
+      background: #f59e0b;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.45);
+      z-index: 6;
+    }
+    #timeDisplay { color: #fff; font-family: ui-monospace, monospace; font-size: 11.5px; font-weight: 600; min-width: 124px; text-align: right; pointer-events: none; text-shadow: 0 1px 2px rgba(15, 23, 42, 0.55); }
 
     .settings-panel {
       display: none; flex-wrap: wrap; justify-content: center; align-items: center; gap: 9px;
@@ -276,17 +367,15 @@
       box-shadow: 0 8px 24px -10px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
       padding: 8px 11px; border-radius: 12px; margin: 10px 0;
     }
-    .chk-label { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; cursor: pointer; background: #ede8dd; color: #1b2a4a; padding: 6px 10px; border-radius: 8px; border: 1px solid #dfd8cb; }
+    .chk-label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; cursor: pointer; background: #ede8dd; color: #1b2a4a; padding: 6px 10px; border-radius: 8px; border: 1px solid #dfd8cb; }
     .chk-label:hover { background: #e3ddd2; }
-    .chk-label input { accent-color: #234978; width: 14px; height: 14px; }
+    .chk-label input { accent-color: #234978; width: 14px; height: 14px; margin: 0; }
     .btn-group { display: flex; gap: 3px; background: #ede8dd; padding: 3px; border-radius: 8px; border: 1px solid rgba(223, 216, 203, 0.8); }
-    .btn-toggle { border: none; background: transparent; padding: 5px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: 600; color: #475569; transition: 0.16s; }
+    .btn-toggle { display: inline-flex; align-items: center; gap: 5px; border: none; background: transparent; padding: 5px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: 500; color: #475569; transition: 0.16s; }
     .btn-toggle:hover { background: rgba(253, 251, 247, 0.75); color: #1b2a4a; }
     .btn-toggle.active { background: #1b2a4a; color: white; box-shadow: 0 2px 5px rgba(27,42,74,0.18); }
-    .btn-lock { border: 1px solid #dfd8cb; background: #ede8dd; padding: 6px 11px; border-radius: 8px; font-size: 12px; cursor: pointer; font-weight: 600; color: #475569; transition: 0.16s; }
+    .btn-lock { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #dfd8cb; background: #ede8dd; padding: 6px 11px; border-radius: 8px; font-size: 12px; cursor: pointer; font-weight: 500; color: #475569; transition: 0.16s; }
     .btn-lock.active { background: rgba(2, 132, 199, 0.12); border-color: rgba(2, 132, 199, 0.35); color: #0369a1; }
-    .btn-insert-note { border: 1px solid #1b2a4a; background: #1b2a4a; color: white; padding: 6px 11px; border-radius: 8px; font-size: 12px; cursor: pointer; font-weight: 600; transition: 0.16s; }
-    .btn-insert-note:hover { background: #234978; border-color: #234978; }
     .divider { width: 1px; background: #dfd8cb; height: 24px; }
 
     .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
@@ -298,6 +387,27 @@
       border: 1px solid rgba(255, 255, 255, 0.85);
       box-shadow: 0 8px 24px -10px rgba(27, 42, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
       position: relative;
+    }
+    .chart-clone-btn {
+      position: absolute; top: 8px; right: 8px; z-index: 12;
+      width: 26px; height: 26px; padding: 0;
+      display: none; align-items: center; justify-content: center;
+      border-radius: 7px;
+      border: 1px solid rgba(223, 216, 203, 0.9);
+      background: rgba(253, 251, 247, 0.85);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #475569;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(27, 42, 74, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      transition: all 0.16s ease;
+    }
+    .chart-clone-btn:hover {
+      background: #1b2a4a; color: #ffffff; border-color: #1b2a4a;
+      box-shadow: 0 4px 10px -2px rgba(27, 42, 74, 0.25);
+    }
+    .chart-clone-btn.cloned {
+      background: #15803d; color: #ffffff; border-color: #15803d;
     }
 
     .info-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(27, 42, 74, 0.38); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); z-index: 1000; display: flex; justify-content: center; align-items: center; }
@@ -312,6 +422,90 @@
     }
     .close-info { position: absolute; top: 12px; right: 14px; font-size: 20px; cursor: pointer; font-weight: bold; color: #475569; width: 28px; height: 28px; border-radius: 8px; background: #ede8dd; display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
     .close-info:hover { background: #e2dacb; color: #1b2a4a; }
+
+    .scale-anchor { position: relative; display: inline-flex; align-items: center; }
+    .scale-popover {
+      display: none;
+      position: absolute;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 650;
+      width: 232px;
+      padding: 12px 13px 11px;
+      border-radius: 12px;
+      background: rgba(253, 251, 247, 0.90);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 16px 38px -10px rgba(27, 42, 74, 0.24), 0 0 0 1px rgba(223, 216, 203, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      color: #1b2a4a;
+    }
+    .scale-popover::before {
+      content: '';
+      position: absolute;
+      top: -6px;
+      left: 50%;
+      width: 11px;
+      height: 11px;
+      transform: translateX(-50%) rotate(45deg);
+      background: rgba(253, 251, 247, 0.94);
+      border-left: 1px solid rgba(223, 216, 203, 0.85);
+      border-top: 1px solid rgba(223, 216, 203, 0.85);
+    }
+    .scale-popover-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .scale-popover-title {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 12.5px; font-weight: 500; color: #1b2a4a; letter-spacing: -0.01em;
+    }
+    .scale-popover-close {
+      width: 22px; height: 22px; border: none; border-radius: 6px;
+      background: transparent; color: #64748b; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 15px; font-weight: 500; line-height: 1; transition: 0.14s;
+    }
+    .scale-popover-close:hover { background: #ede8dd; color: #1b2a4a; }
+    .scale-input-wrap {
+      position: relative; display: flex; align-items: center; margin-bottom: 10px;
+    }
+    .scale-input {
+      width: 100%; box-sizing: border-box;
+      padding: 7px 34px 7px 10px;
+      border-radius: 8px;
+      border: 1.5px solid #cbd5e1;
+      background: rgba(255, 255, 255, 0.9);
+      color: #1b2a4a; font-size: 14px; font-weight: 500;
+      outline: none; transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .scale-input:focus {
+      border-color: #234978;
+      box-shadow: 0 0 0 3px rgba(35, 73, 120, 0.14);
+    }
+    .scale-unit-tag {
+      position: absolute; right: 10px;
+      font-size: 12.5px; font-weight: 500; color: #64748b; pointer-events: none;
+    }
+    #infoModalTitle { font-weight: 500 !important; font-size: 16px; }
+    #infoModalBody strong, #infoModalBody b { font-weight: 500; color: #1b2a4a; }
+    .info-ico-inline { display: inline-flex; align-items: center; vertical-align: -2px; color: #234978; margin: 0 2px; }
+    .scale-popover-actions {
+      display: flex; justify-content: flex-end; gap: 6px;
+    }
+    .scale-btn-cancel {
+      padding: 5px 11px; border-radius: 8px;
+      border: 1px solid #dfd8cb; background: #ede8dd; color: #475569;
+      font-size: 12px; font-weight: 500; cursor: pointer; transition: 0.15s;
+    }
+    .scale-btn-cancel:hover { background: #e3dcd0; color: #1b2a4a; }
+    .scale-btn-ok {
+      padding: 5px 14px; border-radius: 8px;
+      border: 1px solid #1b2a4a; background: #1b2a4a; color: #ffffff;
+      font-size: 12px; font-weight: 500; cursor: pointer; transition: 0.15s;
+    }
+    .scale-btn-ok:hover { background: #234978; border-color: #234978; }
 
     @media(max-width: 720px) { .charts-grid { grid-template-columns: 1fr !important; } .divider { display: none; } .top-header-line { flex-wrap: wrap; gap: 8px; } #status { width: 100%; } }
   </style>
@@ -328,7 +522,7 @@
           </svg>
           <span>Video Motion Analysis</span>
         </h2>
-        <p style="color:#64748b; margin:0 0 14px; font-size:12.5px;">Επίλεξε βίντεο κίνησης από τη βιβλιοθήκη ή ανέβασε το δικό σου για καρέ-καρέ ανάλυση &amp; διαγράμματα.</p>
+        <p id="menuSubtitle" style="color:#64748b; margin:0 0 14px; font-size:12.5px;">Επίλεξε βίντεο κίνησης από τη βιβλιοθήκη ή ανέβασε το δικό σου για καρέ-καρέ ανάλυση &amp; διαγράμματα.</p>
         <div id="videoGrid" class="video-grid"></div>
         <hr style="border:0; border-top:1px solid #e5dfd2; margin:18px 0 14px;">
         <div style="position:relative; overflow:hidden; display:inline-block;">
@@ -337,36 +531,50 @@
                 <path d="M3 16.5v2A2.5 2.5 0 0 0 5.5 21h13a2.5 2.5 0 0 0 2.5-2.5v-2" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round"/>
                 <path d="M12 3v12m0-12l-4.5 4.5M12 3l4.5 4.5" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
-              <span>Ανέβασμα δικού μου Βίντεο</span>
+              <span id="uploadBtnText">Ανέβασμα δικού μου Βίντεο</span>
             </button>
             <input type="file" id="fileIn" accept="video/*" onchange="window.PL.loadUser(this)" style="font-size:100px; position:absolute; left:0; top:0; opacity:0; cursor:pointer;">
         </div>
     </div>
 
-    <div id="trackerScreen" style="display:none;">
+    <div id="trackerScreen" style="display:none; position:relative;">
+        <div id="scalePopover" class="scale-popover" role="dialog" aria-modal="false" aria-labelledby="scalePopTitle">
+            <div class="scale-popover-head">
+                <span id="scalePopTitle" class="scale-popover-title">Μήκος κλίμακας</span>
+                <button type="button" class="scale-popover-close" onclick="window.PL.cancelScaleModal()" aria-label="Close">×</button>
+            </div>
+            <div class="scale-input-wrap">
+                <input id="scalePopInput" class="scale-input" type="text" inputmode="decimal" value="1.0" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();window.PL.confirmScaleModal();}else if(event.key==='Escape'){event.preventDefault();window.PL.cancelScaleModal();}" />
+                <span class="scale-unit-tag">m</span>
+            </div>
+            <div class="scale-popover-actions">
+                <button type="button" id="scalePopCancel" class="scale-btn-cancel" onclick="window.PL.cancelScaleModal()">Ακύρωση</button>
+                <button type="button" id="scalePopOk" class="scale-btn-ok" onclick="window.PL.confirmScaleModal()">OK</button>
+            </div>
+        </div>
         <div class="top-header-line">
             <div id="status">Αναμονή...</div>
             <div style="display:flex; align-items:center; flex-wrap:wrap; gap:4px;">
-                <button class="btn-mini-info" onclick="window.PL.toggleInfo()" title="Οδηγίες">i</button>
+                <button id="btnMiniInfo" class="btn-mini-info" onclick="window.PL.toggleInfo()" title="Οδηγίες">i</button>
                 <div class="theme-group">
                     <button id="btn-lime" class="btn-theme active" onclick="window.PL.setTheme('lime')">Lime</button>
                     <button id="btn-navy" class="btn-theme" onclick="window.PL.setTheme('navy')">Navy</button>
-                    <button id="btn-red" class="btn-theme" onclick="window.PL.setTheme('red')">Red</button>
+                    <button id="btn-white" class="btn-theme" onclick="window.PL.setTheme('white')">White</button>
                 </div>
-                <button class="btn-reset" onclick="window.PL.resetTrack()">🔄 Reset</button>
-                <button class="btn-back" onclick="window.PL.resetAll()">🔙 Βίντεο</button>
+                <button id="btnResetTrack" class="btn-reset" onclick="window.PL.resetTrack()">🔄 Reset</button>
+                <button id="btnBackVideos" class="btn-back" onclick="window.PL.resetAll()">🔙 Βίντεο</button>
             </div>
         </div>
 
         <div class="toolbar" id="trackTools">
-            <button class="btn-tool btn-info" onclick="window.PL.toggleInfo()">ℹ️ Οδηγίες</button>
+            <button id="btnInfoTool" class="btn-tool btn-info" onclick="window.PL.toggleInfo()">ℹ️ Οδηγίες</button>
             <button id="btnPreviewPlay" class="btn-tool" onclick="window.PL.previewPlay()">▶</button>
 
             <div style="flex-grow:1;"></div>
             <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
                 <button id="btnScale" class="btn-tool" onclick="window.PL.setMode('scale')">📏 2. Κλίμακα</button>
                 <div class="stepper">
-                    Βήμα: <input type="number" id="frameStep" value="3" min="1" max="5" onchange="this.value=Math.max(1,Math.min(5,this.value)); window.PL.redraw();">
+                    <span id="lblStep">Βήμα:</span> <input type="number" id="frameStep" value="3" min="1" max="5" onchange="this.value=Math.max(1,Math.min(5,this.value)); window.PL.redraw();">
                 </div>
                 <button id="btnTrack" class="btn-tool" onclick="window.PL.setMode('track')" disabled>📍 3. Καταγραφή</button>
                 <button id="btnUndo" class="btn-tool btn-gray" onclick="window.PL.undo()" style="display:none;">↩ Undo</button>
@@ -377,9 +585,9 @@
         <div id="infoModal" class="info-modal" style="display:none;">
             <div class="info-content">
                 <span class="close-info" onclick="window.PL.toggleInfo()">×</span>
-                <h3 style="margin-top:0;color:#1b2a4a;">📖 Αναλυτικές Οδηγίες</h3>
+                <h3 id="infoModalTitle" style="margin-top:0;color:#1b2a4a;">📖 Αναλυτικές Οδηγίες</h3>
                 <hr style="border:0;border-top:1px solid #dfd8cb;">
-                <div style="text-align:left; font-size:13.5px; line-height:1.6;">
+                <div id="infoModalBody" style="text-align:left; font-size:13.5px; line-height:1.6;">
                     <p><strong>Βήμα 1: Προβολή &amp; Πλοήγηση (▶)</strong><br>
                     Πατήστε το μπλε κουμπί (▶) δίπλα στις οδηγίες για να παίξει το βίντεο. Μπορείτε επίσης να πλοηγηθείτε <b>καρέ-καρέ</b> κάνοντας κλικ πάνω στις κουκκίδες στη μπάρα στιγμιοτύπων.</p>
                     <p><strong>Βήμα 2: Ορισμός Κλίμακας (📏)</strong><br>
@@ -411,25 +619,36 @@
             <canvas id="cvs"></canvas>
             <div id="stageSkeleton" class="stage-skeleton shimmer-surface" aria-hidden="true">
                 <div class="stage-skeleton-bar"></div>
-                <div class="stage-skeleton-pill">⏳ Φόρτωση βίντεο…</div>
+                <div id="stageSkeletonPill" class="stage-skeleton-pill">⏳ Φόρτωση βίντεο…</div>
             </div>
             <div id="playTools" class="playback-bar" onmousedown="window.PL.startBarDrag(event)">
                 <div class="drag-handle">⣿</div>
+                <button id="btnPrevFrame" class="btn-step-frame" onclick="window.PL.stepPlaybackSlot(-1)" title="Προηγούμενο στιγμιότυπο" aria-label="Προηγούμενο στιγμιότυπο">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="19 20 9 12 19 4 19 20" fill="currentColor"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+                </button>
                 <button id="btnPlay" class="btn-play" onclick="window.PL.togglePlay()">▶</button>
+                <button id="btnNextFrame" class="btn-step-frame" onclick="window.PL.stepPlaybackSlot(1)" title="Επόμενο στιγμιότυπο" aria-label="Επόμενο στιγμιότυπο">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4" fill="currentColor"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+                </button>
                 <input type="range" id="timeSlider" min="0" max="0" value="0" oninput="window.PL.scrub(this.value)">
-                <span id="timeDisplay">t: 0.00s</span>
+                <div id="playTimeline" class="play-timeline">
+                    <div class="play-track"></div>
+                    <div id="playTrackFill" class="play-track-fill"></div>
+                    <div id="playDots" class="play-dots"></div>
+                </div>
+                <span id="timeDisplay">t: 0.0s</span>
             </div>
         </div>
 
         <div id="settingsPanel" class="settings-panel">
-            <label class="chk-label" title="Ενεργοποιήστε για να μετακινήσετε σημεία">
+            <label id="lblCorrectWrap" class="chk-label" title="Ενεργοποιήστε για να μετακινήσετε σημεία">
                 <input type="checkbox" id="chkCorrect" onchange="window.PL.redraw()">
-                <span>🔧 Διόρθωση</span>
+                <span id="lblCorrect">🔧 Διόρθωση</span>
             </label>
+            <button id="btnDeletePt" class="btn-lock" style="display:none; background:rgba(220,38,38,0.10); border-color:rgba(220,38,38,0.32); color:#b91c1c; padding:5px 8px; align-items:center; justify-content:center;" onclick="window.PL.deleteSelectedPoint()" title="Διαγραφή επιλεγμένου σημείου (ή Delete / Backspace)" aria-label="Διαγραφή"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button>
             <div class="divider"></div>
             <div class="btn-group">
                 <button class="btn-toggle active" id="opt-smooth" onclick="window.PL.setAlgo('smooth')">🌊 Ομαλή</button>
-                <button class="btn-toggle" id="opt-medium" onclick="window.PL.setAlgo('medium')">📉 Μεταβολές</button>
                 <button class="btn-toggle" id="opt-sharp" onclick="window.PL.setAlgo('sharp')">⚡ Απότομες</button>
             </div>
             <div class="divider"></div>
@@ -440,11 +659,13 @@
             </div>
             <div class="divider"></div>
             <button id="btnLock" class="btn-lock active" onclick="window.PL.toggleScale()">🔒 Κοινή Κλίμακα</button>
-            <button id="btnInsertNote" class="btn-insert-note" onclick="window.PL.exportChartsToNote()" title="Εισαγωγή των δύο διαγραμμάτων ως εικόνα στη σημείωση">📌 Εισαγωγή στη Σελίδα</button>
         </div>
 
         <div class="charts-grid">
             <div class="chart-box">
+                <button id="btnClonePos" class="chart-clone-btn" onclick="window.PL.exportSingleChartToNote('pos')" title="Κλώνος διαγράμματος στη σελίδα (διάφανο)" aria-label="Κλώνος διαγράμματος στη σελίδα">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                </button>
                 <canvas id="cPos"></canvas>
                 <div class="chart-skeleton shimmer-surface" aria-hidden="true">
                     <div class="chart-skeleton-title"></div>
@@ -452,6 +673,9 @@
                 </div>
             </div>
             <div class="chart-box">
+                <button id="btnCloneVel" class="chart-clone-btn" onclick="window.PL.exportSingleChartToNote('vel')" title="Κλώνος διαγράμματος στη σελίδα (διάφανο)" aria-label="Κλώνος διαγράμματος στη σελίδα">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                </button>
                 <canvas id="cVel"></canvas>
                 <div class="chart-skeleton shimmer-surface" aria-hidden="true">
                     <div class="chart-skeleton-title"></div>
@@ -467,9 +691,174 @@ document.addEventListener("DOMContentLoaded", function() {
     if (window.location.search.indexOf('embedded=1') !== -1) {
         document.documentElement.classList.add('is-embedded');
     }
+
+    var ICONS = {
+        info: '<svg class="vma-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>',
+        reset: '<svg class="vma-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>',
+        back: '<svg class="vma-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>',
+        play: '<svg class="vma-ico" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
+        stop: '<svg class="vma-ico" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+        pause: '<svg class="vma-ico" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',
+        ruler: '<svg class="vma-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg>',
+        track: '<svg class="vma-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>',
+        undo: '<svg class="vma-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>',
+        finish: '<svg class="vma-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>',
+        edit: '<svg class="vma-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l-3 3 3 3"/><path d="M9 5l3-3 3 3"/><path d="M15 19l-3 3-3-3"/><path d="M19 9l3 3-3 3"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>',
+        smooth: '<svg class="vma-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c2.5-5 5.5-5 8 0s5.5 5 8 0c1-2 2-3 4-3"/></svg>',
+        medium: '<svg class="vma-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 20 9 4 6 12 2 12"/></svg>',
+        sharp: '<svg class="vma-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+        axisY: '<svg class="vma-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6 4-4 4 4"/><path d="m8 18 4 4 4-4"/><line x1="12" y1="2" x2="12" y2="22"/></svg>',
+        axisX: '<svg class="vma-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 8-4 4 4 4"/><path d="m18 8 4 4-4 4"/><line x1="2" y1="12" x2="22" y2="12"/></svg>',
+        axisBoth: '<svg class="vma-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 16l4-4 4 4 5-6"/></svg>',
+        lock: '<svg class="vma-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+        unlock: '<svg class="vma-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>',
+        book: '<svg class="vma-ico" style="width:16px;height:16px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>'
+    };
+
+    var currentLang = (new URLSearchParams(window.location.search).get('lang') === 'en') ? 'en' : 'el';
+    var I18N = {
+        el: {
+            menuSubtitle: 'Επίλεξε βίντεο κίνησης από τη βιβλιοθήκη ή ανέβασε το δικό σου για καρέ-καρέ ανάλυση & διαγράμματα.',
+            uploadBtn: 'Ανέβασμα δικού μου Βίντεο',
+            btnMiniInfoTitle: 'Οδηγίες',
+            btnBack: 'Βίντεο',
+            btnInfo: 'Οδηγίες',
+            btnScale: '2. Κλίμακα',
+            lblStep: 'Βήμα:',
+            btnTrack: '3. Καταγραφή',
+            btnUndo: 'Undo',
+            btnFinish: '4. Ανάλυση',
+            btnReset: 'Reset',
+            loadingPill: 'Φόρτωση βίντεο…',
+            correctTitle: 'Ενεργοποιήστε για να μετακινήσετε σημεία',
+            correctLabel: 'Διόρθωση',
+            optSmooth: 'Ομαλή',
+            optSharp: 'Απότομες',
+            axBoth: 'Και τα δύο',
+            lockShared: 'Κοινή Κλίμακα',
+            lockFree: 'Ελεύθερη',
+            cloneChartTitle: 'Κλώνος διαγράμματος στη σελίδα (διάφανο)',
+            framePrefix: 'Στιγμιότυπο ',
+            chartPos: 'Θέση',
+            chartVel: 'Ταχύτητα',
+            promptMeters: 'Μέτρα:',
+            scalePopTitle: 'Μήκος κλίμακας',
+            scalePopCancel: 'Ακύρωση',
+            alertSetScale: 'Ορίστε κλίμακα!',
+            status: {
+                waiting: 'Αναμονή...',
+                loading: 'Φόρτωση βίντεο…',
+                loadError: 'Σφάλμα φόρτωσης βίντεο — δοκίμασε ξανά.',
+                step1: 'Βήμα 1: Πάτα Οδηγίες και ▶ ή τις κουκκίδες στα Στιγμιότυπα',
+                step2: "Βήμα 2: Πάτα '2. Κλίμακα'",
+                scalePrompt: 'Κλίμακα: Κάνε 2 κλικ στα άκρα γνωστής απόστασης',
+                scaleOk: "Κλίμακα OK. Πάτα '3. Καταγραφή'.",
+                trackStart: 'Καταγραφή: Κάνε κλικ στο σώμα',
+                trackDone: "Η καταγραφή ολοκληρώθηκε! Πάτα '4. Ανάλυση'.",
+                trackDoneShort: "Ολοκληρώθηκε! Πάτα '4. Ανάλυση'.",
+                trackContinue: "Συνέχισε τα κλικ ή πάτα 'Ανάλυση' για τέλος.",
+                analysis: 'Ανάλυση: Δοκίμασε άλλο διάγραμμα (X/Y) ή μέθοδο.'
+            },
+            infoTitle: 'Αναλυτικές Οδηγίες',
+            infoHtml: '<p><strong>Βήμα 1: Προβολή &amp; Πλοήγηση <span class="info-ico-inline">' + ICONS.play + '</span></strong><br>Πατήστε το κουμπί <span class="info-ico-inline">' + ICONS.play + '</span> δίπλα στις οδηγίες για να παίξει το βίντεο. Μπορείτε επίσης να πλοηγηθείτε <b>καρέ-καρέ</b> κάνοντας κλικ στις κουκκίδες της μπάρας στιγμιοτύπων.</p>' +
+                '<p><strong>Βήμα 2: Ορισμός Κλίμακας <span class="info-ico-inline">' + ICONS.ruler + '</span></strong><br>1. Πατήστε <b>«2. Κλίμακα»</b>.<br>2. Κάντε κλικ στα δύο άκρα ενός αντικειμένου γνωστού μήκους.<br>3. Εισάγετε το μήκος σε μέτρα (π.χ. 3.0 ή 0,4).<br><i>* Μπορείτε να σύρετε τα άκρα της κλίμακας ή να κάνετε κλικ πάνω της για να αλλάξετε το μήκος οποιαδήποτε στιγμή.</i></p>' +
+                '<p><strong>Βήμα 3: Καταγραφή Κίνησης <span class="info-ico-inline">' + ICONS.track + '</span></strong><br>1. Πατήστε <b>«3. Καταγραφή»</b> και επιλέξτε <b>«Βήμα»</b> (1 έως 5).<br>2. Κάντε κλικ στο σώμα σε κάθε στιγμιότυπο.</p>' +
+                '<p><strong>Βήμα 4: Ανάλυση <span class="info-ico-inline">' + ICONS.finish + '</span></strong><br>Πατήστε <b>«4. Ανάλυση»</b> για να δείτε τα διαγράμματα Θέσης και Ταχύτητας.</p>' +
+                '<p><strong>Βήμα 5: Σύστημα Αξόνων <span class="info-ico-inline">' + ICONS.axisBoth + '</span></strong><br>Σύρετε την αρχή των αξόνων ή πατήστε τα βελάκια για αλλαγή φοράς.</p>' +
+                '<p><strong>Βήμα 6: Διόρθωση &amp; Διαγραφή Μετρήσεων <span class="info-ico-inline">' + ICONS.edit + '</span></strong><br>Τικάρετε <b>«Διόρθωση»</b> για να σύρετε οποιοδήποτε σημείο, ή πατήστε <b>Delete</b> για διαγραφή. Με κλικ σε γκρι κουκκίδα και κλικ κοντά στη διακεκομμένη τροχιά προσθέτετε ξανά τη μέτρηση.</p>' +
+                '<p><strong>Βήμα 7: Μέθοδοι Υπολογισμού Ταχύτητας</strong><br>• <span class="info-ico-inline">' + ICONS.smooth + '</span> <b>Ομαλή:</b> Πολυωνυμική εξομάλυνση (9 σημεία) για συνεχείς κινήσεις με ελάχιστο θόρυβο.<br>• <span class="info-ico-inline">' + ICONS.sharp + '</span> <b>Απότομες:</b> Τοπική (3 σημεία) — ιδανική για κρούσεις, πέναλτυ και αναπηδήσεις.</p>' +
+                '<p><strong>Βήμα 8: Διαδραστική Αναπαραγωγή &amp; Διαγράμματα</strong><br>Πλοηγηθείτε από τη μπάρα αναπαραγωγής ή <b>σέρνοντας πάνω στα διαγράμματα</b>. Κάντε κλικ στον τίτλο ενός διαγράμματος για εναλλαγή <b>m/s ↔ km/h</b>, ή πατήστε το κουμπί αντιγραφής πάνω δεξιά για διάφανο κλώνο στη σελίδα.</p>',
+            videos: {
+                1: '1. Πέναλτυ',
+                2: '2. Ποδηλάτης',
+                3: '3. Σκιέρ',
+                4: '4. Μπάσκετ 1',
+                5: '5. Μπάσκετ 2',
+                6: '6. Άλμα επί κοντώ',
+                7: '7. Ταλάντωση',
+                8: '8. Εκκρεμές',
+                9: '9. LunaPark',
+                10: '10. Τραίνο',
+                11: '11. Shinkansen',
+                12: '12. Κατάδυση',
+                13: '13. Βολή'
+            }
+        },
+        en: {
+            menuSubtitle: 'Choose a motion video from the library or upload your own for frame-by-frame analysis & graphs.',
+            uploadBtn: 'Upload my own Video',
+            btnMiniInfoTitle: 'Instructions',
+            btnBack: 'Videos',
+            btnInfo: 'Instructions',
+            btnScale: '2. Scale',
+            lblStep: 'Step:',
+            btnTrack: '3. Track',
+            btnUndo: 'Undo',
+            btnFinish: '4. Analysis',
+            btnReset: 'Reset',
+            loadingPill: 'Loading video…',
+            correctTitle: 'Enable to drag and adjust tracked points',
+            correctLabel: 'Edit',
+            optSmooth: 'Smooth',
+            optSharp: 'Sharp',
+            axBoth: 'Both',
+            lockShared: 'Shared Scale',
+            lockFree: 'Free Scale',
+            cloneChartTitle: 'Clone graph onto page (transparent)',
+            framePrefix: 'Frame ',
+            chartPos: 'Position',
+            chartVel: 'Velocity',
+            promptMeters: 'Length in meters:',
+            scalePopTitle: 'Scale length',
+            scalePopCancel: 'Cancel',
+            alertSetScale: 'Please set the scale first!',
+            status: {
+                waiting: 'Waiting...',
+                loading: 'Loading video…',
+                loadError: 'Error loading video — please try again.',
+                step1: 'Step 1: Click Instructions and ▶ or the dots on the Frame bar',
+                step2: "Step 2: Click '2. Scale'",
+                scalePrompt: 'Scale: Click the two ends of a known distance',
+                scaleOk: "Scale OK. Click '3. Track'.",
+                trackStart: 'Track: Click on the moving object',
+                trackDone: "Tracking complete! Click '4. Analysis'.",
+                trackDoneShort: "Completed! Click '4. Analysis'.",
+                trackContinue: "Continue clicking or press 'Analysis' to finish.",
+                analysis: 'Analysis: Try another axis (X/Y) or velocity method.'
+            },
+            infoTitle: 'Detailed Instructions',
+            infoHtml: '<p><strong>Step 1: Preview &amp; Navigation <span class="info-ico-inline">' + ICONS.play + '</span></strong><br>Press the <span class="info-ico-inline">' + ICONS.play + '</span> button next to Instructions to preview the video. You can also step <b>frame by frame</b> by clicking the dots on the frame strip.</p>' +
+                '<p><strong>Step 2: Set Scale <span class="info-ico-inline">' + ICONS.ruler + '</span></strong><br>1. Click <b>"2. Scale"</b>.<br>2. Click the two ends of an object of known length.<br>3. Enter the length in meters (e.g. 3.0 or 0.4).<br><i>* Drag either end of the scale bar or click on it at any time to adjust the length.</i></p>' +
+                '<p><strong>Step 3: Motion Tracking <span class="info-ico-inline">' + ICONS.track + '</span></strong><br>1. Click <b>"3. Track"</b> and choose a <b>"Step"</b> (1 to 5 frames).<br>2. Click on the object in each frame.</p>' +
+                '<p><strong>Step 4: Analysis <span class="info-ico-inline">' + ICONS.finish + '</span></strong><br>Click <b>"4. Analysis"</b> to view the Position and Velocity graphs.</p>' +
+                '<p><strong>Step 5: Coordinate Axes <span class="info-ico-inline">' + ICONS.axisBoth + '</span></strong><br>Drag the origin of the axes or click the arrowheads to flip direction.</p>' +
+                '<p><strong>Step 6: Edit &amp; Delete Points <span class="info-ico-inline">' + ICONS.edit + '</span></strong><br>Check <b>"Edit"</b> to drag any tracked point, or press <b>Delete</b> to remove it. Click any grey dot and click near the dashed trajectory to add a missing point back.</p>' +
+                '<p><strong>Step 7: Velocity Calculation Methods</strong><br>• <span class="info-ico-inline">' + ICONS.smooth + '</span> <b>Smooth:</b> Polynomial smoothing (9-point) for continuous motion with minimal noise.<br>• <span class="info-ico-inline">' + ICONS.sharp + '</span> <b>Sharp:</b> Local 3-point fit — ideal for collisions, kicks and bounces.</p>' +
+                '<p><strong>Step 8: Interactive Playback &amp; Graphs</strong><br>Scrub with the playback bar or by <b>dragging directly on the graphs</b>. Click a graph title to toggle <b>m/s ↔ km/h</b>, or click the top-right copy icon to clone a transparent graph onto your page.</p>',
+            videos: {
+                1: '1. Penalty Kick',
+                2: '2. Cyclist',
+                3: '3. Skier',
+                4: '4. Basketball 1',
+                5: '5. Basketball 2',
+                6: '6. Pole Vault',
+                7: '7. Oscillation',
+                8: '8. Pendulum',
+                9: '9. LunaPark',
+                10: '10. Train',
+                11: '11. Shinkansen',
+                12: '12. Diving',
+                13: '13. Projectile'
+            }
+        }
+    };
+    function tr() { return I18N[currentLang] || I18N.el; }
+
     window.PL = {
         state: 'idle',
         currentTitle: '',
+        currentVideoId: null,
+        lastStatusKey: 'waiting',
         pxPerMeter: 0,
         calibPts: [],
         calibLengthNum: 0,
@@ -481,25 +870,30 @@ document.addEventListener("DOMContentLoaded", function() {
         curTheme: 'lime',
         curAlgo: 'smooth',
         curAxis: 'y',
+        unitMode: 'si',
         lockScale: true,
         drag: {active: false, type: null, idx: -1, startY: 0, startTop: 0},
         chartP: null,
         chartV: null,
         hoveredFrame: -1,
+        selectedPointIdx: -1,
+        pendingInsertFrameIdx: -1,
+        pendingInsertArmedAt: 0,
         dragChart: false,
         step1Done: false,
 
         el: function(id) { return document.getElementById(id); },
         msg: function(t) { var e = this.el('status'); if(e) e.innerText = t; },
+        msgKey: function(k) { this.lastStatusKey = k; this.msg(tr().status[k] || k); },
 
         checkStep1: function() {
             if (!this.step1Done && this.state === 'idle') {
                 this.step1Done = true;
-                this.msg("Βήμα 2: Πάτα '2. Κλίμακα'");
+                this.msgKey('step2');
             }
         },
 
-        loadUser: function(el) { if(el.files[0]) this.loadVideo(URL.createObjectURL(el.files[0]), el.files[0].name || "My Video", "📂"); },
+        loadUser: function(el) { if(el.files[0]) this.loadVideo(URL.createObjectURL(el.files[0]), el.files[0].name || "My Video", "📂", null); },
 
         notifyParentView: function(view) {
             if (window.parent && window.parent !== window) {
@@ -513,15 +907,16 @@ document.addEventListener("DOMContentLoaded", function() {
             }
         },
 
-        loadVideo: function(url, title, icon) {
-            this.currentTitle = title || 'Video Motion Analysis';
+        loadVideo: function(url, title, icon, videoId) {
+            this.currentVideoId = videoId || null;
+            this.currentTitle = (videoId && tr().videos[videoId]) ? tr().videos[videoId] : (title || 'Video Motion Analysis');
             document.title = this.currentTitle + ' — Video Motion Analysis';
             this.el('menuScreen').style.display='none';
             var tracker = this.el('trackerScreen');
             tracker.style.display='block';
             tracker.classList.add('is-loading');
             this.notifyParentView('tracker');
-            this.msg("Φόρτωση βίντεο…");
+            this.msgKey('loading');
             this.initCharts();
 
             var vid = this.el('vid');
@@ -533,7 +928,7 @@ document.addEventListener("DOMContentLoaded", function() {
                 if (vid.videoWidth && vid.videoHeight) {
                     cvs.width = vid.videoWidth;
                     cvs.height = vid.videoHeight;
-                    PL.origin = {x: 50, y: cvs.height - 50};
+                    PL.origin = { x: Math.max(54, Math.round(cvs.width * 0.055)), y: Math.max(80, Math.round(cvs.height - Math.max(105, cvs.height * 0.15))) };
                 }
                 PL.resetTrack();
                 PL.redraw();
@@ -545,7 +940,7 @@ document.addEventListener("DOMContentLoaded", function() {
             vid.onloadedmetadata = function() {
                 var cvs = PL.el('cvs');
                 cvs.width = vid.videoWidth; cvs.height = vid.videoHeight;
-                PL.origin = {x: 50, y: cvs.height - 50};
+                PL.origin = { x: Math.max(54, Math.round(cvs.width * 0.055)), y: Math.max(80, Math.round(cvs.height - Math.max(105, cvs.height * 0.15))) };
                 // If first frame is already decoded, reveal right away
                 if (vid.readyState >= 2) revealAll();
             };
@@ -554,7 +949,7 @@ document.addEventListener("DOMContentLoaded", function() {
             vid.onerror = function() {
                 if (!vid.getAttribute('src')) return;
                 tracker.classList.remove('is-loading');
-                PL.msg("Σφάλμα φόρτωσης βίντεο — δοκίμασε ξανά.");
+                PL.msgKey('loadError');
             };
             vid.preload = 'auto';
             vid.src = url;
@@ -567,6 +962,7 @@ document.addEventListener("DOMContentLoaded", function() {
         },
 
         resetAll: function() {
+            this.currentVideoId = null;
             document.title = 'Video Motion Analysis';
             var v = this.el('vid');
             if(v){ v.onerror = null; v.onloadeddata = null; v.oncanplay = null; v.pause(); v.removeAttribute('src'); v.load(); }
@@ -579,22 +975,26 @@ document.addEventListener("DOMContentLoaded", function() {
         },
 
         resetTrack: function() {
+            this.closeScaleModal();
             this.dataPoints=[]; this.calibPts=[]; this.pxPerMeter=0; this.previewDots=[];
             this.calibLengthNum = 0;
             this.calibLengthStr = "";
             var vid = this.el('vid'); vid.currentTime=0;
             this.state='idle';
             this.hoveredFrame = -1;
+            this.selectedPointIdx = -1;
+            this.pendingInsertFrameIdx = -1;
+            var delBtn = this.el('btnDeletePt'); if (delBtn) delBtn.style.display = 'none';
             this.step1Done = false;
             this.el('chkCorrect').checked = false;
             this.el('frameStep').disabled = false;
 
             var b = this.el('btnPreviewPlay');
-            if(b) { b.innerHTML = '▶'; b.disabled = false; }
+            if(b) { b.innerHTML = ICONS.play; b.disabled = false; }
             vid.onended = null;
 
             this.updateUI('idle');
-            this.msg("Βήμα 1: Πάτα Οδηγίες και ▶ ή τις κουκκίδες στα Στιγμιότυπα");
+            this.msgKey('step1');
 
             var ctx = this.el('cvs').getContext('2d');
             ctx.clearRect(0,0,this.el('cvs').width,this.el('cvs').height);
@@ -609,18 +1009,18 @@ document.addEventListener("DOMContentLoaded", function() {
                 v.currentTime = 0;
                 v.playbackRate = 1;
                 v.play();
-                if(b) b.innerHTML = '⏹';
+                if(b) b.innerHTML = ICONS.stop;
                 this.previewAnim();
                 v.onended = function() {
                     v.currentTime = 0;
-                    if(b) b.innerHTML = '▶';
+                    if(b) b.innerHTML = ICONS.play;
                     PL.redraw();
                     v.onended = null;
                 };
             } else {
                 v.pause();
                 v.currentTime = 0;
-                if(b) b.innerHTML = '▶';
+                if(b) b.innerHTML = ICONS.play;
                 this.redraw();
                 v.onended = null;
             }
@@ -641,21 +1041,120 @@ document.addEventListener("DOMContentLoaded", function() {
         },
 
         setMode: function(m) {
+            this.closeScaleModal();
             this.state = m;
             this.updateUI(m);
             if(m==='scale') {
                 this.calibPts=[];
                 this.calibLengthNum = 0;
                 this.calibLengthStr = "";
-                this.msg("Κλίμακα: Κάνε 2 κλικ στα άκρα γνωστής απόστασης");
+                this.msgKey('scalePrompt');
                 this.redraw();
             } else {
-                if(this.pxPerMeter===0) return alert("Ορίστε κλίμακα!");
-                this.msg("Καταγραφή: Κάνε κλικ στο σώμα");
+                if(this.pxPerMeter===0) { this.msg(tr().alertSetScale); this.setMode('scale'); return; }
+                this.msgKey('trackStart');
                 this.el('vid').currentTime=0; this.dataPoints=[]; this.rebuildCharts(); this.redraw();
                 this.el('frameStep').disabled = false;
                 this.el('btnUndo').style.display = 'none';
             }
+        },
+
+        pendingScalePx: 0,
+        scaleModalEditExisting: false,
+        isHitOnScaleBody: function(m) {
+            if (this.calibPts.length !== 2) return false;
+            var p1 = this.calibPts[0], p2 = this.calibPts[1];
+            // Endpoints stay reserved for dragging
+            if (Math.hypot(m.x - p1.x, m.y - p1.y) < 15 || Math.hypot(m.x - p2.x, m.y - p2.y) < 15) return false;
+            // Distance to line segment
+            var dx = p2.x - p1.x, dy = p2.y - p1.y;
+            var len2 = dx * dx + dy * dy;
+            if (len2 < 1) return false;
+            var t = Math.max(0, Math.min(1, ((m.x - p1.x) * dx + (m.y - p1.y) * dy) / len2));
+            var projX = p1.x + t * dx, projY = p1.y + t * dy;
+            var distSeg = Math.hypot(m.x - projX, m.y - projY);
+            if (distSeg < 14) return true;
+            // Also hit-test the label right above the midpoint
+            var mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+            if (Math.hypot(m.x - mx, m.y - (my - 14)) < 32) return true;
+            return false;
+        },
+        openScaleModal: function(pixelDist, editExisting, anchorClientPt) {
+            this.pendingScalePx = pixelDist;
+            this.scaleModalEditExisting = Boolean(editExisting);
+            var pop = this.el('scalePopover');
+            var inp = this.el('scalePopInput');
+            var tracker = this.el('trackerScreen');
+            if (!pop || !inp || !tracker) return;
+            var defaultsByVid = { 4: '2.0', 7: '0.20', 8: '0.4', 9: '5.0', 10: '3.0', 11: '100' };
+            var defVal = (this.calibLengthNum > 0)
+                ? String(this.calibLengthNum)
+                : (defaultsByVid[this.currentVideoId] || '1.0');
+            inp.value = defVal;
+            var trRect = tracker.getBoundingClientRect();
+            var popW = 232;
+            var targetLeft = trRect.width / 2;
+            var targetTop = 56;
+            if (editExisting && anchorClientPt) {
+                targetLeft = anchorClientPt.x - trRect.left;
+                targetTop = (anchorClientPt.y - trRect.top) + 18;
+            } else {
+                var btnScale = this.el('btnScale');
+                if (btnScale && btnScale.offsetParent !== null) {
+                    var bRect = btnScale.getBoundingClientRect();
+                    targetLeft = (bRect.left + bRect.width / 2) - trRect.left;
+                    targetTop = (bRect.bottom - trRect.top) + 10;
+                }
+            }
+            var clampedLeft = Math.max(popW / 2 + 8, Math.min(trRect.width - popW / 2 - 8, targetLeft));
+            var clampedTop = Math.max(8, Math.min(Math.max(8, trRect.height - 150), targetTop));
+            pop.style.left = Math.round(clampedLeft) + 'px';
+            pop.style.top = Math.round(clampedTop) + 'px';
+            pop.style.display = 'block';
+            setTimeout(function() { inp.focus(); inp.select(); }, 20);
+        },
+        closeScaleModal: function() {
+            var pop = this.el('scalePopover');
+            if (pop) pop.style.display = 'none';
+            this.pendingScalePx = 0;
+            this.scaleModalEditExisting = false;
+        },
+        confirmScaleModal: function() {
+            var inp = this.el('scalePopInput');
+            var raw = inp ? inp.value.trim().replace(',', '.') : '';
+            var num = parseFloat(raw);
+            if (!raw || !isFinite(num) || num <= 0) {
+                if (inp) { inp.focus(); inp.select(); }
+                return;
+            }
+            var wasEdit = this.scaleModalEditExisting;
+            var d = this.pendingScalePx || (this.calibPts.length === 2 ? Math.hypot(this.calibPts[1].x - this.calibPts[0].x, this.calibPts[1].y - this.calibPts[0].y) : 1);
+            this.closeScaleModal();
+            this.calibLengthNum = num;
+            this.pxPerMeter = d / this.calibLengthNum;
+            this.calibLengthStr = raw + 'm';
+            if (!wasEdit) {
+                this.msgKey('scaleOk');
+                this.el('btnTrack').disabled = false;
+                this.el('btnScale').className = 'btn-tool completed';
+                this.el('btnTrack').className = 'btn-tool active-mode';
+                this.state = 'idle';
+            }
+            this.recalc();
+            this.rebuildCharts();
+            if (this.state === 'playback') {
+                this.scrub(this.el('timeSlider').value);
+            } else {
+                this.redraw();
+            }
+        },
+        cancelScaleModal: function() {
+            var wasEdit = this.scaleModalEditExisting;
+            this.closeScaleModal();
+            if (!wasEdit) {
+                this.calibPts = [];
+            }
+            this.redraw();
         },
 
         updateUI: function(mode) {
@@ -706,6 +1205,11 @@ document.addEventListener("DOMContentLoaded", function() {
                         this.drag.active=true; this.drag.type='calib'; this.drag.idx=i; return;
                     }
                 }
+                if (this.isHitOnScaleBody(m)) {
+                    var dExisting = Math.hypot(this.calibPts[1].x - this.calibPts[0].x, this.calibPts[1].y - this.calibPts[0].y);
+                    this.openScaleModal(dExisting, true, { x: e.clientX, y: e.clientY });
+                    return;
+                }
             }
 
             if(Math.hypot(m.x-this.origin.x, m.y-this.origin.y)<25) { this.drag.active=true; this.drag.type='orig'; return; }
@@ -717,7 +1221,10 @@ document.addEventListener("DOMContentLoaded", function() {
                     if(Math.hypot(m.x-this.previewDots[i].x, m.y-this.previewDots[i].y) < 15) {
                         var targetFrame = this.previewDots[i].frame;
                         var step = parseInt(this.el('frameStep').value) || 3;
-                        this.el('vid').currentTime = (targetFrame - 1) * (step * 0.033);
+                        var dtF = 1 / 30;
+                        var vidEl = this.el('vid');
+                        var fIdx = (targetFrame - 1) * step;
+                        vidEl.currentTime = Math.min(Math.max(0, (vidEl.duration || 0) - 0.002), (fIdx + 0.5) * dtF);
                         this.redraw();
                         this.checkStep1();
                         return;
@@ -725,62 +1232,76 @@ document.addEventListener("DOMContentLoaded", function() {
                 }
             }
 
+            // If user clicked a grey (skipped) dot on the playback bar, ONLY accept intentional clicks
+            // directly on the canvas very close to its dashed segment (after brief guard after bar click)!
+            if (this.state === 'playback' && this.pendingInsertFrameIdx >= 0) {
+                if (Date.now() - this.pendingInsertArmedAt >= 220 && this.isPointNearPendingSegment(m)) {
+                    this.insertPointAtFrame(this.pendingInsertFrameIdx, m.x, m.y);
+                }
+                return;
+            }
+
             var allowCorrect = this.el('chkCorrect').checked;
-            if(this.dataPoints.length>0 && allowCorrect) {
+            if(this.dataPoints.length>0 && (allowCorrect || this.state === 'playback')) {
                 for(var i=this.dataPoints.length-1; i>=0; i--) {
                     if(Math.hypot(m.x-this.dataPoints[i].px, m.y-this.dataPoints[i].py)<15) {
-                        this.drag.active=true; this.drag.type='pt'; this.drag.idx=i; return;
+                        if (this.state === 'playback') {
+                            this.selectPoint(i);
+                            this.el('timeSlider').value = i;
+                            this.scrub(i);
+                        }
+                        if (allowCorrect) {
+                            this.drag.active=true; this.drag.type='pt'; this.drag.idx=i;
+                        }
+                        return;
                     }
                 }
             }
 
             if(this.state==='scale') {
+                if (this.calibPts.length >= 2) this.calibPts = [];
                 this.calibPts.push(m);
                 if(this.calibPts.length===2) {
                     var d=Math.hypot(this.calibPts[1].x-this.calibPts[0].x, this.calibPts[1].y-this.calibPts[0].y);
-                    var v=prompt("Μέτρα:","1.0");
-                    if(v) {
-                        v = v.replace(',','.');
-                        this.calibLengthNum = parseFloat(v);
-                        this.pxPerMeter = d / this.calibLengthNum;
-                        this.calibLengthStr = v + "m";
-                        this.msg("Κλίμακα OK. Πάτα '3. Καταγραφή'.");
-                        this.el('btnTrack').disabled=false;
-                        this.el('btnScale').className='btn-tool completed';
-                        this.el('btnTrack').className='btn-tool active-mode';
-                        this.state='idle';
-                        this.recalc(); this.rebuildCharts();
-                    } else this.calibPts=[];
+                    this.redraw();
+                    this.openScaleModal(d);
+                    return;
                 }
                 this.redraw();
             } else if(this.state==='track') {
                 if(allowCorrect) return;
                 var vid = this.el('vid');
                 var step = parseInt(this.el('frameStep').value) || 3;
+                var dtF = 1 / 30;
                 var dur = vid.duration || 0;
-                var totalFrames = dur > 0 ? Math.floor(dur / (step * 0.033)) + 1 : 1;
+                var totalFrames = dur > 0 ? Math.floor(Math.max(0, dur - 0.005) / (step * dtF)) + 1 : 1;
 
                 if (this.dataPoints.length >= totalFrames) {
-                    this.msg("Η καταγραφή ολοκληρώθηκε! Πάτα '✅ 4. Ανάλυση'.");
+                    this.msgKey('trackDone');
                     return;
                 }
 
-                var t=vid.currentTime;
-                var t0=(this.dataPoints.length>0)?this.dataPoints[0].rawT:t;
-                this.dataPoints.push({t:t-t0, rawT:t, px:m.x, py:m.y, x:0, y:0, vx:0, vy:0});
+                var frameIdx = (this.dataPoints.length === 0)
+                    ? Math.max(0, Math.floor((vid.currentTime + 0.001) / dtF))
+                    : (this.dataPoints[0].frameIdx + this.dataPoints.length * step);
+                var frameIdx0 = (this.dataPoints.length > 0) ? this.dataPoints[0].frameIdx : frameIdx;
+                var exactT = (frameIdx - frameIdx0) * dtF;
+                var exactRawT = Math.min(Math.max(0, dur - 0.002), (frameIdx + 0.5) * dtF);
+                this.dataPoints.push({t:exactT, rawT:exactRawT, frameIdx:frameIdx, px:m.x, py:m.y, x:0, y:0, vx:0, vy:0});
                 this.recalc();
 
-                vid.currentTime += step*0.033;
+                var nextFrameIdx = frameIdx + step;
+                vid.currentTime = Math.min(Math.max(0, dur - 0.002), (nextFrameIdx + 0.5) * dtF);
                 this.el('btnFinish').disabled=false;
                 this.el('frameStep').disabled = true;
                 this.el('btnTrack').disabled = true;
                 this.el('btnPreviewPlay').disabled = true;
-                this.el('btnUndo').style.display = 'inline-block';
+                this.el('btnUndo').style.display = 'inline-flex';
 
                 if (this.dataPoints.length >= totalFrames) {
-                    this.msg("Ολοκληρώθηκε! Πάτα '✅ 4. Ανάλυση'.");
+                    this.msgKey('trackDoneShort');
                 } else {
-                    this.msg("Συνέχισε τα κλικ ή πάτα 'Ανάλυση' για τέλος.");
+                    this.msgKey('trackContinue');
                 }
                 this.rebuildCharts(); this.redraw();
             }
@@ -794,6 +1315,15 @@ document.addEventListener("DOMContentLoaded", function() {
             var L=200;
             var xt={x:this.origin.x+L*this.axisDir.x, y:this.origin.y};
             var yt={x:this.origin.x, y:this.origin.y+L*this.axisDir.y};
+            // If user clicked a grey (skipped) dot on the playback bar, ONLY accept intentional clicks
+            // directly on the canvas very close to its dashed segment (after brief guard after bar click)!
+            if (this.state === 'playback' && this.pendingInsertFrameIdx >= 0) {
+                if (Date.now() - this.pendingInsertArmedAt >= 220 && this.isPointNearPendingSegment(m)) {
+                    this.insertPointAtFrame(this.pendingInsertFrameIdx, m.x, m.y);
+                }
+                return;
+            }
+
             var allowCorrect = this.el('chkCorrect').checked;
             var overDot = false;
             var newHover = -1;
@@ -814,10 +1344,12 @@ document.addEventListener("DOMContentLoaded", function() {
             }
 
             var overCalib = false;
+            var overCalibBody = false;
             if(this.calibPts.length === 2) {
                 for(var i=0; i<2; i++) {
                     if(Math.hypot(m.x-this.calibPts[i].x, m.y-this.calibPts[i].y)<15) overCalib = true;
                 }
+                if (!overCalib && this.isHitOnScaleBody(m)) overCalibBody = true;
             }
 
             if(this.drag.active) {
@@ -828,7 +1360,7 @@ document.addEventListener("DOMContentLoaded", function() {
                 var overYTip = Math.hypot(m.x-yt.x, m.y-yt.y) < 25;
 
                 if (overOrigin || overCalib) cur = 'grab';
-                else if (overDot || overXTip || overYTip) cur = 'pointer';
+                else if (overCalibBody || overDot || overXTip || overYTip) cur = 'pointer';
                 else {
                     var overPoint = false;
                     if (allowCorrect) {
@@ -838,6 +1370,7 @@ document.addEventListener("DOMContentLoaded", function() {
                     }
                     if (overPoint) cur = 'grab';
                     else if (this.state==='track' || this.state==='scale') cur = 'crosshair';
+                    else if (this.state==='playback' && this.pendingInsertFrameIdx >= 0 && this.isPointNearPendingSegment(m)) cur = 'crosshair';
                 }
             }
             this.el('cvs').style.cursor = cur;
@@ -872,40 +1405,76 @@ document.addEventListener("DOMContentLoaded", function() {
                 this.dataPoints[k].x = ((this.dataPoints[k].px-this.origin.x)*this.axisDir.x)/pps;
                 this.dataPoints[k].y = ((this.dataPoints[k].py-this.origin.y)*this.axisDir.y)/pps;
             }
-            if(N<3) return;
+            if(N<2) return;
 
-            if (this.curAlgo === 'sharp') {
-                for(var i=0; i<N; i++) {
-                    var prev = Math.max(0, i-1), next = Math.min(N-1, i+1);
-                    if (prev === next) continue;
-                    var dt = this.dataPoints[next].t - this.dataPoints[prev].t;
-                    if(dt > 0.0001) {
-                        this.dataPoints[i].vx = (this.dataPoints[next].x - this.dataPoints[prev].x)/dt;
-                        this.dataPoints[i].vy = (this.dataPoints[next].y - this.dataPoints[prev].y)/dt;
+            // Local polynomial least-squares derivative (generalized Savitzky-Golay
+            // supporting arbitrary/non-uniform time spacing & accurate 2nd/3rd-order boundaries)
+            var polyDerivAt = function(pts, idx, prop, halfWin, maxDeg) {
+                var winLen = Math.min(N, 2 * halfWin + 1);
+                var lo = Math.max(0, idx - halfWin);
+                var hi = lo + winLen - 1;
+                if (hi >= N) { hi = N - 1; lo = Math.max(0, hi - winLen + 1); }
+                var cnt = hi - lo + 1;
+                if (cnt < 2) return 0;
+                var deg = Math.min(maxDeg, cnt - 1);
+                var t0 = pts[idx].t;
+                var scale = 0;
+                for (var k = lo; k <= hi; k++) {
+                    var a = Math.abs(pts[k].t - t0);
+                    if (a > scale) scale = a;
+                }
+                if (scale < 1e-9) return 0;
+
+                var m = deg + 1;
+                var A = [];
+                var b = [];
+                for (var r = 0; r < m; r++) {
+                    A[r] = new Array(m).fill(0);
+                    b[r] = 0;
+                }
+                for (var k = lo; k <= hi; k++) {
+                    var u = (pts[k].t - t0) / scale;
+                    var yv = pts[k][prop];
+                    var pows = [1];
+                    for (var p = 1; p <= 2 * deg; p++) pows[p] = pows[p - 1] * u;
+                    for (var r = 0; r < m; r++) {
+                        b[r] += pows[r] * yv;
+                        for (var c = 0; c < m; c++) {
+                            A[r][c] += pows[r + c];
+                        }
                     }
                 }
-            } else {
-                var WinSize = (this.curAlgo==='smooth')?9:5;
-                var C = (WinSize===9) ? [-0.066,-0.05,-0.033,-0.016,0,0.016,0.033,0.05,0.066] : [-0.2,-0.1,0,0.1,0.2];
-                var H = Math.floor(WinSize/2);
-                for(var i=0; i<N; i++) {
-                    if(i<H || i>=N-H) {
-                        var n=Math.min(N-1, i+1), p=Math.max(0, i-1);
-                        var dt=this.dataPoints[n].t - this.dataPoints[p].t;
-                        if(dt>0.001) {
-                            this.dataPoints[i].vx=(this.dataPoints[n].x-this.dataPoints[p].x)/dt;
-                            this.dataPoints[i].vy=(this.dataPoints[n].y-this.dataPoints[p].y)/dt;
-                        }
-                    } else {
-                        var sx=0, sy=0, adt=(this.dataPoints[i+H].t - this.dataPoints[i-H].t)/(WinSize-1);
-                        for(var j=-H; j<=H; j++) {
-                            sx += C[j+H] * this.dataPoints[i+j].x;
-                            sy += C[j+H] * this.dataPoints[i+j].y;
-                        }
-                        this.dataPoints[i].vx = sx/adt;
-                        this.dataPoints[i].vy = sy/adt;
+                // Gaussian elimination with partial pivoting (m <= 4)
+                for (var col = 0; col < m; col++) {
+                    var piv = col;
+                    for (var r = col + 1; r < m; r++) {
+                        if (Math.abs(A[r][col]) > Math.abs(A[piv][col])) piv = r;
+                    }
+                    if (Math.abs(A[piv][col]) < 1e-12) return 0;
+                    if (piv !== col) {
+                        var tmpRow = A[col]; A[col] = A[piv]; A[piv] = tmpRow;
+                        var tmpB = b[col]; b[col] = b[piv]; b[piv] = tmpB;
+                    }
+                    for (var r = col + 1; r < m; r++) {
+                        var f = A[r][col] / A[col][col];
+                        for (var c = col; c < m; c++) A[r][c] -= f * A[col][c];
+                        b[r] -= f * b[col];
                     }
                 }
+                var coef = new Array(m).fill(0);
+                for (var r = m - 1; r >= 0; r--) {
+                    var s = b[r];
+                    for (var c = r + 1; c < m; c++) s -= A[r][c] * coef[c];
+                    coef[r] = s / A[r][r];
+                }
+                return coef[1] / scale;
+            };
+
+            var halfWin = (this.curAlgo === 'sharp') ? 1 : 4;
+            var maxDeg = (this.curAlgo === 'sharp') ? 2 : 3;
+            for (var i = 0; i < N; i++) {
+                this.dataPoints[i].vx = polyDerivAt(this.dataPoints, i, 'x', halfWin, maxDeg);
+                this.dataPoints[i].vy = polyDerivAt(this.dataPoints, i, 'y', halfWin, maxDeg);
             }
         },
 
@@ -919,10 +1488,13 @@ document.addEventListener("DOMContentLoaded", function() {
             var TColors = {
                 lime:{m:'#00ff00', a:'#77ff77'},
                 navy:{m:'#00ffff', a:'#88ffff'},
-                red:{m:'#ff0000', a:'#ff7777'}
-            }[this.curTheme];
+                white:{m:'#ffffff', a:'#f1f5f9'}
+            }[this.curTheme] || {m:'#00ff00', a:'#77ff77'};
+            var isWhiteTheme = (this.curTheme === 'white');
             var L=200;
 
+            ctx.save();
+            if (isWhiteTheme) { ctx.shadowColor = 'rgba(0,0,0,0.48)'; ctx.shadowBlur = 3; }
             ctx.strokeStyle=TColors.a; ctx.lineWidth=4; ctx.beginPath();
             var xt={x:this.origin.x+L*this.axisDir.x, y:this.origin.y}, yt={x:this.origin.x, y:this.origin.y+L*this.axisDir.y};
             ctx.moveTo(this.origin.x,this.origin.y); ctx.lineTo(xt.x,xt.y);
@@ -936,6 +1508,7 @@ document.addEventListener("DOMContentLoaded", function() {
             ctx.font="bold 14px Arial";
             ctx.fillText("X", xt.x+10*this.axisDir.x, this.origin.y+15);
             ctx.fillText("Y", this.origin.x-15, yt.y+20*this.axisDir.y);
+            ctx.restore();
 
             if(this.calibPts.length>0) {
                 ctx.strokeStyle='yellow'; ctx.lineWidth=2;
@@ -967,24 +1540,88 @@ document.addEventListener("DOMContentLoaded", function() {
             }
 
             if(this.dataPoints.length>0) {
-                ctx.strokeStyle=TColors.m; ctx.lineWidth=2; ctx.beginPath();
-                var mx=(this.state==='playback' && idx!==-1)?idx:this.dataPoints.length-1;
-                ctx.moveTo(this.dataPoints[0].px, this.dataPoints[0].py);
-                for(var i=0; i<=mx; i++) {
-                    ctx.lineTo(this.dataPoints[i].px, this.dataPoints[i].py);
-                    ctx.fillStyle=(i==idx)?'white':TColors.m;
-                    ctx.fillRect(this.dataPoints[i].px-3, this.dataPoints[i].py-3, 6, 6);
+                var step = Math.max(1, parseInt(this.el('frameStep').value) || 3);
+                var slots = (this.state === 'playback') ? this.getPlaybackSlots() : [];
+                var mx = (this.state==='playback' && idx!==-1) ? idx : this.dataPoints.length-1;
+                var activeSeg = (this.state === 'playback' && this.pendingInsertFrameIdx >= 0)
+                    ? this.getDashedInsertSegment(this.pendingInsertFrameIdx)
+                    : null;
+
+                ctx.save();
+                if (isWhiteTheme) { ctx.shadowColor = 'rgba(0,0,0,0.52)'; ctx.shadowBlur = 3; }
+                ctx.strokeStyle = TColors.m;
+                ctx.lineWidth = 2;
+
+                // Draw each segment: solid if consecutive frames (<= step), dashed if frames were skipped/deleted
+                for (var i = 1; i <= mx; i++) {
+                    var pPrev = this.dataPoints[i - 1], pCur = this.dataPoints[i];
+                    var df = (typeof pCur.frameIdx === 'number' && typeof pPrev.frameIdx === 'number')
+                        ? (pCur.frameIdx - pPrev.frameIdx) : step;
+                    var isGap = df > step;
+                    ctx.save();
+                    if (isGap) {
+                        ctx.setLineDash([7, 6]);
+                        ctx.lineWidth = (activeSeg && activeSeg.kind === 'mid' && activeSeg.prevIdx === i - 1) ? 3 : 2;
+                        ctx.globalAlpha = (activeSeg && activeSeg.kind === 'mid' && activeSeg.prevIdx === i - 1) ? 1.0 : 0.78;
+                    }
+                    ctx.beginPath();
+                    ctx.moveTo(pPrev.px, pPrev.py);
+                    ctx.lineTo(pCur.px, pCur.py);
+                    ctx.stroke();
+                    ctx.restore();
                 }
-                ctx.stroke();
+
+                // Draw dashed start/end extensions in playback if leading or trailing frames were skipped
+                if (this.state === 'playback' && slots.length > 0 && this.dataPoints.length >= 2) {
+                    var firstSlot = slots[0], lastSlot = slots[slots.length - 1];
+                    var f0 = this.dataPoints[0].frameIdx;
+                    var fLast = this.dataPoints[this.dataPoints.length - 1].frameIdx;
+                    if (typeof f0 === 'number' && f0 > firstSlot) {
+                        var startSeg = this.getDashedInsertSegment(firstSlot);
+                        if (startSeg) {
+                            ctx.save();
+                            ctx.setLineDash([7, 6]);
+                            ctx.lineWidth = (activeSeg && activeSeg.kind === 'start') ? 3 : 2;
+                            ctx.globalAlpha = (activeSeg && activeSeg.kind === 'start') ? 1.0 : 0.75;
+                            ctx.beginPath();
+                            ctx.moveTo(startSeg.ax, startSeg.ay);
+                            ctx.lineTo(startSeg.bx, startSeg.by);
+                            ctx.stroke();
+                            ctx.restore();
+                        }
+                    }
+                    if (typeof fLast === 'number' && fLast < lastSlot && mx === this.dataPoints.length - 1) {
+                        var endSeg = this.getDashedInsertSegment(lastSlot);
+                        if (endSeg) {
+                            ctx.save();
+                            ctx.setLineDash([7, 6]);
+                            ctx.lineWidth = (activeSeg && activeSeg.kind === 'end') ? 3 : 2;
+                            ctx.globalAlpha = (activeSeg && activeSeg.kind === 'end') ? 1.0 : 0.75;
+                            ctx.beginPath();
+                            ctx.moveTo(endSeg.ax, endSeg.ay);
+                            ctx.lineTo(endSeg.bx, endSeg.by);
+                            ctx.stroke();
+                            ctx.restore();
+                        }
+                    }
+                }
+
+                // Draw recorded point squares on top
+                for (var i = 0; i <= mx; i++) {
+                    ctx.fillStyle = (i == idx) ? (isWhiteTheme ? '#facc15' : 'white') : TColors.m;
+                    ctx.fillRect(this.dataPoints[i].px - 3, this.dataPoints[i].py - 3, 6, 6);
+                }
+                ctx.restore();
             }
 
             if (this.state === 'idle' || this.state === 'scale' || this.state === 'track') {
                 var vid = this.el('vid');
                 var step = parseInt(this.el('frameStep').value) || 3;
+                var dtF = 1 / 30;
                 var dur = vid.duration || 0;
-                var totalFrames = dur > 0 ? Math.floor(dur / (step * 0.033)) + 1 : 1;
+                var totalFrames = dur > 0 ? Math.floor(Math.max(0, dur - 0.005) / (step * dtF)) + 1 : 1;
                 var currentFrame = this.dataPoints.length + 1;
-                if (this.dataPoints.length === 0) currentFrame = dur > 0 ? Math.floor(vid.currentTime / (step * 0.033)) + 1 : 1;
+                if (this.dataPoints.length === 0) currentFrame = dur > 0 ? Math.floor((vid.currentTime + 0.001) / (step * dtF)) + 1 : 1;
                 if (currentFrame > totalFrames) currentFrame = totalFrames;
                 if (currentFrame < 1) currentFrame = 1;
 
@@ -998,48 +1635,50 @@ document.addEventListener("DOMContentLoaded", function() {
                 }
 
                 var uiScale = Math.max(1, Math.min(1.85, cvs.width / 1000));
-                var padEdge = Math.round(16 * uiScale);
+                var padEdge = Math.round(10 * uiScale);
                 var rw = cvs.width - padEdge * 2;
-                var rh = Math.round(56 * uiScale);
-                var rx = padEdge, ry = Math.round(12 * uiScale), r = Math.round(rh / 2);
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.62)';
+                var rh = Math.round(48 * uiScale);
+                var rx = padEdge, ry = Math.round(10 * uiScale), r = Math.round(rh / 2);
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.56)';
                 ctx.beginPath();
                 ctx.moveTo(rx + r, ry); ctx.lineTo(rx + rw - r, ry); ctx.quadraticCurveTo(rx + rw, ry, rx + rw, ry + r);
                 ctx.lineTo(rx + rw, ry + rh - r); ctx.quadraticCurveTo(rx + rw, ry + rh, rx + rw - r, ry + rh);
                 ctx.lineTo(rx + r, ry + rh); ctx.quadraticCurveTo(rx, ry + rh, rx, ry + rh - r);
                 ctx.lineTo(rx, ry + r); ctx.quadraticCurveTo(rx, ry, rx + r, ry); ctx.closePath(); ctx.fill();
 
-                var titlePx = Math.round(21 * uiScale);
-                ctx.fillStyle = 'white'; ctx.font = 'bold ' + titlePx + 'px "Segoe UI", sans-serif';
+                var titlePx = Math.round(15.5 * uiScale);
+                ctx.fillStyle = 'white'; ctx.font = '500 ' + titlePx + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
                 ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-                ctx.fillText("Στιγμιότυπο " + currentFrame + "/" + totalFrames, rx + Math.round(20 * uiScale), ry + rh / 2);
+                ctx.fillText(tr().framePrefix + currentFrame + "/" + totalFrames, rx + Math.round(16 * uiScale), ry + rh / 2);
 
-                var startX = rx + Math.round(215 * uiScale), endX = rx + rw - Math.round(28 * uiScale), spacing = (endX - startX) / 14;
-                var lineY = ry + rh * 0.64;
+                var startX = rx + Math.round(158 * uiScale), endX = rx + rw - Math.round(22 * uiScale), spacing = (endX - startX) / 14;
+                var lineY = ry + rh * 0.65;
                 var themeColor = TColors.m;
-                ctx.strokeStyle = themeColor; ctx.lineWidth = Math.max(2, Math.round(2 * uiScale)); ctx.beginPath();
+                ctx.strokeStyle = themeColor; ctx.lineWidth = Math.max(1.8, Math.round(1.8 * uiScale)); ctx.beginPath();
                 ctx.moveTo(startX, lineY); ctx.lineTo(startX + (endDot - startDot) * spacing, lineY); ctx.stroke();
 
-                var numPx = Math.round(15.5 * uiScale);
-                ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.font = 'bold ' + numPx + 'px Arial';
+                var numPx = Math.round(12.5 * uiScale);
+                ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.font = '500 ' + numPx + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
                 for (var k = 0; k <= (endDot - startDot); k++) {
                     var num = startDot + k, px = startX + k * spacing, py = lineY;
                     this.previewDots.push({frame: num, x: px, y: py});
-                    ctx.fillStyle = themeColor; ctx.fillText(num, px, py - Math.round(9 * uiScale));
+                    ctx.fillStyle = themeColor; ctx.fillText(num, px, py - Math.round(7.5 * uiScale));
                     ctx.beginPath();
-                    if (num === currentFrame) { ctx.fillStyle = '#ffff00'; ctx.arc(px, py, Math.round(7 * uiScale), 0, 2 * Math.PI); }
-                    else if (num === this.hoveredFrame) { ctx.fillStyle = '#ffffff'; ctx.arc(px, py, Math.round(6 * uiScale), 0, 2 * Math.PI); ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 8; }
-                    else { ctx.fillStyle = themeColor; ctx.arc(px, py, Math.round(4.2 * uiScale), 0, 2 * Math.PI); }
+                    if (num === currentFrame) { ctx.fillStyle = '#ffff00'; ctx.arc(px, py, Math.round(6 * uiScale), 0, 2 * Math.PI); }
+                    else if (num === this.hoveredFrame) { ctx.fillStyle = '#ffffff'; ctx.arc(px, py, Math.round(5.2 * uiScale), 0, 2 * Math.PI); ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 8; }
+                    else { ctx.fillStyle = themeColor; ctx.arc(px, py, Math.round(3.8 * uiScale), 0, 2 * Math.PI); }
                     ctx.fill(); ctx.shadowBlur = 0;
                 }
             }
         },
 
         undo: function() {
-            this.dataPoints.pop();
-            var step=parseInt(this.el('frameStep').value)||5;
+            var popped = this.dataPoints.pop();
+            var step=parseInt(this.el('frameStep').value)||3;
+            var dtF = 1 / 30;
             var vid=this.el('vid');
-            vid.currentTime = Math.max(0, vid.currentTime - step*0.033);
+            var targetIdx = popped && typeof popped.frameIdx === 'number' ? popped.frameIdx : Math.max(0, this.dataPoints.length * step);
+            vid.currentTime = Math.min(Math.max(0, (vid.duration || 0) - 0.002), (targetIdx + 0.5) * dtF);
             this.recalc(); this.redraw(); this.rebuildCharts();
             if (this.dataPoints.length === 0) {
                 this.el('frameStep').disabled = false;
@@ -1047,51 +1686,305 @@ document.addEventListener("DOMContentLoaded", function() {
                 this.el('btnPreviewPlay').disabled = false;
                 this.el('btnUndo').style.display = 'none';
                 this.el('btnFinish').disabled = true;
-                this.msg("Καταγραφή: Κάνε κλικ στο σώμα");
+                this.msgKey('trackStart');
             }
         },
 
         finish: function() {
             this.state = 'playback';
+            this.pendingInsertFrameIdx = -1;
             this.updateUI('playback');
             this.el('chkCorrect').checked = true;
             var mx=-999, mn=999, my=-999, ny=999;
             this.dataPoints.forEach(function(p){ if(p.x>mx)mx=p.x; if(p.x<mn)mn=p.x; if(p.y>my)my=p.y; if(p.y<ny)ny=p.y; });
             this.setAxis(((mx-mn) > (my-ny)) ? 'x' : 'y');
-            this.msg("Ανάλυση: Δοκίμασε άλλο διάγραμμα (X/Y) ή μέθοδο.");
+            this.msgKey('analysis');
             var sl=this.el('timeSlider'); sl.max=this.dataPoints.length-1; sl.value=this.dataPoints.length-1;
+            this.renderPlaybackDots();
             this.scrub(sl.value);
         },
 
-        exportChartsToNote: function() {
-            var c1 = this.el('cPos'), c2 = this.el('cVel');
-            if (!c1 || !c2) return;
+        getPlaybackSlots: function() {
+            var vid = this.el('vid');
+            var step = Math.max(1, parseInt(this.el('frameStep').value) || 3);
+            var dtF = 1 / 30;
+            var dur = (vid && vid.duration) ? vid.duration : 0;
+            var totalSlots = dur > 0 ? Math.floor(Math.max(0, dur - 0.005) / (step * dtF)) + 1 : 1;
+            var baseMod = 0;
+            if (this.dataPoints.length > 0 && typeof this.dataPoints[0].frameIdx === 'number') {
+                baseMod = this.dataPoints[0].frameIdx % step;
+            }
+            var slots = [];
+            for (var k = 0; k < totalSlots; k++) {
+                var fIdx = k * step + baseMod;
+                if (dur > 0 && fIdx * dtF > dur + 0.005) break;
+                slots.push(fIdx);
+            }
+            // Ensure every recorded point's frameIdx is represented even if step changed
+            var seen = {};
+            slots.forEach(function(f) { seen[f] = true; });
+            this.dataPoints.forEach(function(p) {
+                if (typeof p.frameIdx === 'number' && !seen[p.frameIdx]) {
+                    slots.push(p.frameIdx);
+                    seen[p.frameIdx] = true;
+                }
+            });
+            slots.sort(function(a, b) { return a - b; });
+            return slots;
+        },
+
+        renderPlaybackDots: function() {
+            var dotsEl = this.el('playDots');
+            var fillEl = this.el('playTrackFill');
+            if (!dotsEl || this.state !== 'playback') return;
+            var slots = this.getPlaybackSlots();
+            var mapPt = {};
+            for (var i = 0; i < this.dataPoints.length; i++) {
+                if (typeof this.dataPoints[i].frameIdx === 'number') {
+                    mapPt[this.dataPoints[i].frameIdx] = i;
+                }
+            }
+            var activePtIdx = parseInt(this.el('timeSlider').value);
+            if (isNaN(activePtIdx)) activePtIdx = -1;
+            var activeFrameIdx = (this.pendingInsertFrameIdx >= 0)
+                ? this.pendingInsertFrameIdx
+                : (this.dataPoints[activePtIdx] && typeof this.dataPoints[activePtIdx].frameIdx === 'number'
+                    ? this.dataPoints[activePtIdx].frameIdx
+                    : -1);
+
+            dotsEl.innerHTML = '';
+            var total = slots.length;
+            var isCompact = total > 28;
+            var activePct = 0;
+            for (var k = 0; k < total; k++) {
+                var fIdx = slots[k];
+                var pct = (total > 1) ? (k / (total - 1)) * 100 : 50;
+                var ptIdx = (mapPt[fIdx] !== undefined) ? mapPt[fIdx] : -1;
+                var dot = document.createElement('span');
+                var cls = 'play-dot' + (isCompact ? ' compact' : '') + (ptIdx >= 0 ? ' recorded' : ' skipped');
+                if (this.pendingInsertFrameIdx === fIdx) {
+                    cls += ' pending-add';
+                    activePct = pct;
+                } else if (this.pendingInsertFrameIdx < 0 && fIdx === activeFrameIdx) {
+                    cls += ' active';
+                    activePct = pct;
+                }
+                dot.className = cls;
+                dot.style.left = pct.toFixed(3) + '%';
+                dot.title = (ptIdx >= 0)
+                    ? (currentLang === 'en' ? ('Frame #' + (k + 1) + ' (recorded)') : ('Στιγμιότυπο #' + (k + 1) + ' (καταγεγραμμένο)'))
+                    : (currentLang === 'en' ? ('Frame #' + (k + 1) + ' (skipped — click to add)') : ('Στιγμιότυπο #' + (k + 1) + ' (παραλείφθηκε — κλικ για προσθήκη)'));
+                (function(slotNum, frameVal, recordedIdx) {
+                    dot.addEventListener('mousedown', function(ev) {
+                        ev.stopPropagation();
+                        PL.onPlaybackDotClick(slotNum, frameVal, recordedIdx);
+                    });
+                    dot.addEventListener('touchstart', function(ev) {
+                        ev.stopPropagation();
+                        ev.preventDefault();
+                        PL.onPlaybackDotClick(slotNum, frameVal, recordedIdx);
+                    }, { passive: false });
+                })(k + 1, fIdx, ptIdx);
+                dotsEl.appendChild(dot);
+            }
+            if (fillEl) fillEl.style.width = activePct.toFixed(2) + '%';
+        },
+
+        stepPlaybackSlot: function(delta) {
+            if (this.state !== 'playback') return;
+            var slots = this.getPlaybackSlots();
+            if (!slots.length) return;
+            var curFrame = -1;
+            if (this.pendingInsertFrameIdx >= 0) {
+                curFrame = this.pendingInsertFrameIdx;
+            } else {
+                var idx = parseInt(this.el('timeSlider').value);
+                if (!isNaN(idx) && this.dataPoints[idx] && typeof this.dataPoints[idx].frameIdx === 'number') {
+                    curFrame = this.dataPoints[idx].frameIdx;
+                }
+            }
+            var curSlotIdx = slots.indexOf(curFrame);
+            if (curSlotIdx < 0) curSlotIdx = 0;
+            var nextSlotIdx = Math.max(0, Math.min(slots.length - 1, curSlotIdx + delta));
+            var nextFrame = slots[nextSlotIdx];
+            var recordedIdx = -1;
+            for (var i = 0; i < this.dataPoints.length; i++) {
+                if (this.dataPoints[i].frameIdx === nextFrame) { recordedIdx = i; break; }
+            }
+            this.onPlaybackDotClick(nextSlotIdx + 1, nextFrame, recordedIdx);
+        },
+
+        onPlaybackDotClick: function(slotNum, frameIdx, recordedIdx) {
+            var v = this.el('vid');
+            if (v && !v.paused) { v.pause(); this.el('btnPlay').innerHTML = ICONS.play; }
+            if (recordedIdx >= 0) {
+                this.pendingInsertFrameIdx = -1;
+                this.el('timeSlider').value = recordedIdx;
+                this.selectPoint(recordedIdx);
+                this.scrub(recordedIdx);
+            } else {
+                this.pendingInsertFrameIdx = frameIdx;
+                this.pendingInsertArmedAt = Date.now();
+                this.selectedPointIdx = -1;
+                var delBtn = this.el('btnDeletePt');
+                if (delBtn) delBtn.style.display = 'none';
+                var dtF = 1 / 30;
+                var dur = (v && v.duration) ? v.duration : 0;
+                if (v) v.currentTime = Math.min(Math.max(0, dur - 0.002), (frameIdx + 0.5) * dtF);
+                this.el('timeDisplay').innerText = (currentLang === 'en') ? ('#' + slotNum + ' | + click object') : ('#' + slotNum + ' | + κλικ στο σώμα');
+                this.msg(
+                    currentLang === 'en'
+                        ? ('Skipped frame #' + slotNum + ' — click near the dashed trajectory to add this measurement.')
+                        : ('Στιγμιότυπο #' + slotNum + ' (κενό) — κάνε κλικ κοντά στη διακεκομμένη τροχιά για προσθήκη.')
+                );
+                this.renderPlaybackDots();
+                this.redraw(-1);
+            }
+        },
+
+        getDashedInsertSegment: function(frameIdx) {
+            var N = this.dataPoints.length;
+            if (N < 1) return null;
+            var cvs = this.el('cvs');
+            var cw = cvs ? cvs.width : 1280, ch = cvs ? cvs.height : 720;
+            var clampX = function(v) { return Math.max(8, Math.min(cw - 8, v)); };
+            var clampY = function(v) { return Math.max(8, Math.min(ch - 8, v)); };
+
+            var f0 = this.dataPoints[0].frameIdx;
+            var fLast = this.dataPoints[N - 1].frameIdx;
+
+            if (typeof f0 === 'number' && frameIdx < f0) {
+                var p0 = this.dataPoints[0];
+                var vx = -60, vy = 0;
+                if (N >= 2) {
+                    var p1 = this.dataPoints[1];
+                    var df0 = Math.max(1, (p1.frameIdx - p0.frameIdx));
+                    vx = (p0.px - p1.px) / df0;
+                    vy = (p0.py - p1.py) / df0;
+                }
+                var gapF = f0 - frameIdx;
+                var ex = clampX(p0.px + vx * gapF);
+                var ey = clampY(p0.py + vy * gapF);
+                // Ensure a minimum visible extension length (~40px) if object was stationary
+                if (Math.hypot(ex - p0.px, ey - p0.py) < 25) {
+                    ex = clampX(p0.px - 45);
+                }
+                return { kind: 'start', ax: ex, ay: ey, bx: p0.px, by: p0.py };
+            }
+            if (typeof fLast === 'number' && frameIdx > fLast) {
+                var pL = this.dataPoints[N - 1];
+                var vxE = 60, vyE = 0;
+                if (N >= 2) {
+                    var pPrev = this.dataPoints[N - 2];
+                    var dfL = Math.max(1, (pL.frameIdx - pPrev.frameIdx));
+                    vxE = (pL.px - pPrev.px) / dfL;
+                    vyE = (pL.py - pPrev.py) / dfL;
+                }
+                var gapFE = frameIdx - fLast;
+                var exE = clampX(pL.px + vxE * gapFE);
+                var eyE = clampY(pL.py + vyE * gapFE);
+                if (Math.hypot(exE - pL.px, eyE - pL.py) < 25) {
+                    exE = clampX(pL.px + 45);
+                }
+                return { kind: 'end', ax: pL.px, ay: pL.py, bx: exE, by: eyE };
+            }
+            // Middle gap between prevIdx and prevIdx + 1
+            for (var i = 0; i < N - 1; i++) {
+                var a = this.dataPoints[i], b = this.dataPoints[i + 1];
+                if (typeof a.frameIdx === 'number' && typeof b.frameIdx === 'number' && frameIdx > a.frameIdx && frameIdx < b.frameIdx) {
+                    return { kind: 'mid', prevIdx: i, ax: a.px, ay: a.py, bx: b.px, by: b.py };
+                }
+            }
+            return null;
+        },
+
+        isPointNearPendingSegment: function(m) {
+            if (this.pendingInsertFrameIdx < 0) return false;
+            var seg = this.getDashedInsertSegment(this.pendingInsertFrameIdx);
+            if (!seg) return false;
+            var dx = seg.bx - seg.ax, dy = seg.by - seg.ay;
+            var len2 = dx * dx + dy * dy;
+            var t = len2 > 1e-6 ? Math.max(0, Math.min(1, ((m.x - seg.ax) * dx + (m.y - seg.ay) * dy) / len2)) : 0;
+            var projX = seg.ax + t * dx, projY = seg.ay + t * dy;
+            // Tight tolerance (~18 video px): must click right on / very close to the dashed segment
+            var tol = 18;
+            return Math.hypot(m.x - projX, m.y - projY) <= tol;
+        },
+
+        insertPointAtFrame: function(frameIdx, px, py) {
+            var v = this.el('vid');
+            var dtF = 1 / 30;
+            var dur = (v && v.duration) ? v.duration : 0;
+            var rawT = Math.min(Math.max(0, dur - 0.002), (frameIdx + 0.5) * dtF);
+            this.dataPoints.push({ t: 0, rawT: rawT, frameIdx: frameIdx, px: px, py: py, x: 0, y: 0, vx: 0, vy: 0 });
+            this.dataPoints.sort(function(a, b) {
+                var fa = typeof a.frameIdx === 'number' ? a.frameIdx : a.rawT * 30;
+                var fb = typeof b.frameIdx === 'number' ? b.frameIdx : b.rawT * 30;
+                return fa - fb;
+            });
+            var f0 = this.dataPoints[0].frameIdx;
+            var raw0 = this.dataPoints[0].rawT;
+            var insertedIdx = 0;
+            for (var k = 0; k < this.dataPoints.length; k++) {
+                if (typeof f0 === 'number' && typeof this.dataPoints[k].frameIdx === 'number') {
+                    this.dataPoints[k].t = (this.dataPoints[k].frameIdx - f0) * dtF;
+                } else {
+                    this.dataPoints[k].t = Math.max(0, this.dataPoints[k].rawT - raw0);
+                }
+                if (this.dataPoints[k].frameIdx === frameIdx) insertedIdx = k;
+            }
+            this.pendingInsertFrameIdx = -1;
+            this.recalc();
+            var sl = this.el('timeSlider');
+            sl.max = this.dataPoints.length - 1;
+            sl.value = insertedIdx;
+            this.rebuildCharts();
+            this.selectPoint(insertedIdx);
+            this.scrub(insertedIdx);
+            this.msgKey('analysis');
+        },
+
+        exportSingleChartToNote: function(kind) {
+            var isPos = (kind === 'pos');
+            var srcCanvas = this.el(isPos ? 'cPos' : 'cVel');
+            if (!srcCanvas || !srcCanvas.width || !srcCanvas.height) return;
+            var pad = 8;
             var out = document.createElement('canvas');
-            var pad = 20, gap = 20;
-            out.width = c1.width + c2.width + pad * 2 + gap;
-            out.height = Math.max(c1.height, c2.height) + pad * 2 + 28;
+            out.width = srcCanvas.width + pad * 2;
+            out.height = srcCanvas.height + pad * 2;
             var ctx = out.getContext('2d');
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, out.width, out.height);
-            ctx.fillStyle = '#1b2a4a';
-            ctx.font = 'bold 16px -apple-system, BlinkMacSystemFont, sans-serif';
-            ctx.fillText('Video Motion Analysis — ' + (this.currentTitle || ''), pad, pad + 14);
-            ctx.drawImage(c1, pad, pad + 26);
-            ctx.drawImage(c2, pad + c1.width + gap, pad + 26);
+            // Fully transparent PNG background (no fillRect)
+            ctx.drawImage(srcCanvas, pad, pad);
             var dataUrl = out.toDataURL('image/png');
+            var chartTitle = (this.currentTitle ? this.currentTitle + ' — ' : '') + (isPos ? tr().chartPos : tr().chartVel);
             if (window.parent && window.parent !== window) {
-                window.parent.postMessage({ type: 'explainboards-insert-sim-image', dataUrl: dataUrl, title: this.currentTitle }, '*');
+                window.parent.postMessage({
+                    type: 'explainboards-insert-sim-image',
+                    dataUrl: dataUrl,
+                    title: chartTitle,
+                    chartKind: isPos ? 'pos' : 'vel'
+                }, '*');
             } else {
                 var a = document.createElement('a');
                 a.href = dataUrl;
-                a.download = 'video-motion-charts.png';
+                a.download = isPos ? 'position-graph.png' : 'velocity-graph.png';
                 a.click();
+            }
+            var btn = this.el(isPos ? 'btnClonePos' : 'btnCloneVel');
+            if (btn) {
+                var origHtml = btn.innerHTML;
+                btn.classList.add('cloned');
+                btn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+                setTimeout(function() {
+                    btn.classList.remove('cloned');
+                    btn.innerHTML = origHtml;
+                }, 1200);
             }
         },
 
         setAlgo: function(m) {
             this.curAlgo=m;
-            this.toggleBtns('opt', m, ['smooth','medium','sharp']);
+            this.toggleBtns('opt', m, ['smooth','sharp']);
             this.recalc(); this.rebuildCharts();
         },
         setAxis: function(m) {
@@ -1102,14 +1995,21 @@ document.addEventListener("DOMContentLoaded", function() {
             this.rebuildCharts();
             if(this.state==='playback') this.scrub(this.el('timeSlider').value);
         },
+        toggleUnitMode: function() {
+            this.unitMode = (this.unitMode === 'si') ? 'kmh' : 'si';
+            this.rebuildCharts();
+            if (this.state === 'playback') {
+                this.scrub(this.el('timeSlider').value);
+            }
+        },
         toggleScale: function() {
             if(this.curAxis==='both') return;
             this.lockScale=!this.lockScale; this.updateLockUI(); this.rebuildCharts();
         },
         updateLockUI: function() {
             var b=this.el('btnLock');
-            if(this.lockScale) { b.className='btn-lock active'; b.innerHTML='🔒 Κοινή Κλίμακα'; }
-            else { b.className='btn-lock'; b.innerHTML='🔓 Ελεύθερη'; }
+            if(this.lockScale) { b.className='btn-lock active'; b.innerHTML = ICONS.lock + '<span>' + tr().lockShared + '</span>'; }
+            else { b.className='btn-lock'; b.innerHTML = ICONS.unlock + '<span>' + tr().lockFree + '</span>'; }
         },
         toggleBtns: function(pre, val, list) {
             list.forEach(function(v){ var e = PL.el(pre+'-'+v); if(e) e.className='btn-toggle'; });
@@ -1122,6 +2022,7 @@ document.addEventListener("DOMContentLoaded", function() {
         },
 
         startBarDrag: function(e) {
+            if(e.target.closest && (e.target.closest('.play-timeline') || e.target.closest('button'))) return;
             if(e.target.tagName !== 'DIV') return;
             this.drag.active=true; this.drag.type='bar'; this.drag.startY=e.clientY; this.drag.startTop=this.el('playTools').offsetTop;
             window.addEventListener('mousemove', this.onBarDrag); window.addEventListener('mouseup', this.endBarDrag);
@@ -1145,16 +2046,16 @@ document.addEventListener("DOMContentLoaded", function() {
                 v.currentTime=this.dataPoints[0].rawT;
                 v.playbackRate=0.5;
                 v.play();
-                this.el('btnPlay').innerText='⏸';
+                this.el('btnPlay').innerHTML = ICONS.pause;
                 this.anim();
             } else {
                 v.pause();
-                this.el('btnPlay').innerText='▶';
+                this.el('btnPlay').innerHTML = ICONS.play;
             }
         },
         anim: function() {
             var v=PL.el('vid');
-            if(v.paused) { PL.el('btnPlay').innerText='▶'; return; }
+            if(v.paused) { PL.el('btnPlay').innerHTML = ICONS.play; return; }
             var t=v.currentTime, best=0, min=999;
             for(var i=0; i<PL.dataPoints.length; i++) { var d=Math.abs(PL.dataPoints[i].rawT-t); if(d<min){min=d; best=i;} }
             PL.el('timeSlider').value=best; PL.scrub(best);
@@ -1164,13 +2065,20 @@ document.addEventListener("DOMContentLoaded", function() {
             if(!this.dataPoints[i]) return;
             var p=this.dataPoints[i], v=this.el('vid');
             if(Math.abs(v.currentTime-p.rawT)>0.1 && v.paused) v.currentTime=p.rawT;
-            var valDisplay = (this.curAxis==='x')?p.vx : (this.curAxis==='y'?p.vy : Math.sqrt(p.vx*p.vx+p.vy*p.vy));
-            this.el('timeDisplay').innerText="t:"+p.t.toFixed(2)+"s | v:"+valDisplay.toFixed(2);
+            var isKmh = (this.unitMode === 'kmh');
+            var tMul = isKmh ? (1000 / 3600) : 1;
+            var pMul = isKmh ? (1 / 1000) : 1;
+            var vMul = isKmh ? 3.6 : 1;
+            var valRaw = (this.curAxis==='x')?p.vx : (this.curAxis==='y'?p.vy : Math.sqrt(p.vx*p.vx+p.vy*p.vy));
+            var tStr = isKmh ? (p.t * tMul).toFixed(2) + '×10\u207b\u00b3h' : p.t.toFixed(1) + 's';
+            var uStr = isKmh ? (valRaw * vMul).toFixed(1) + ' km/h' : valRaw.toFixed(1) + ' m/s';
+            this.el('timeDisplay').innerText="t:"+tStr+" | u:"+uStr;
 
-            var dotX = (this.curAxis==='x' || this.curAxis==='both') ? [{x:p.t, y:p.x}] : [];
-            var dotY = (this.curAxis==='y' || this.curAxis==='both') ? [{x:p.t, y:p.y}] : [];
-            var dotVx = (this.curAxis==='x' || this.curAxis==='both') ? [{x:p.t, y:p.vx}] : [];
-            var dotVy = (this.curAxis==='y' || this.curAxis==='both') ? [{x:p.t, y:p.vy}] : [];
+            var ptT = p.t * tMul;
+            var dotX = (this.curAxis==='x' || this.curAxis==='both') ? [{x:ptT, y:p.x * pMul}] : [];
+            var dotY = (this.curAxis==='y' || this.curAxis==='both') ? [{x:ptT, y:p.y * pMul}] : [];
+            var dotVx = (this.curAxis==='x' || this.curAxis==='both') ? [{x:ptT, y:p.vx * vMul}] : [];
+            var dotVy = (this.curAxis==='y' || this.curAxis==='both') ? [{x:ptT, y:p.vy * vMul}] : [];
 
             if(this.chartP) {
                 if(this.curAxis==='x') this.chartP.data.datasets[1].data = dotX;
@@ -1184,21 +2092,83 @@ document.addEventListener("DOMContentLoaded", function() {
                 else { this.chartV.data.datasets[1].data=dotVx; this.chartV.data.datasets[3].data=dotVy; }
                 this.chartV.update('none');
             }
+            this.pendingInsertFrameIdx = -1;
+            this.renderPlaybackDots();
             this.redraw(parseInt(i));
         },
 
+        selectPoint: function(idx) {
+            this.selectedPointIdx = (typeof idx === 'number' && idx >= 0 && idx < this.dataPoints.length) ? idx : -1;
+            var btn = this.el('btnDeletePt');
+            if (btn) {
+                var canDel = this.state === 'playback' && this.selectedPointIdx >= 0 && this.dataPoints.length > 2;
+                btn.style.display = canDel ? 'inline-flex' : 'none';
+                btn.title = (currentLang === 'en') ? 'Delete selected point (or Delete / Backspace)' : 'Διαγραφή επιλεγμένου σημείου (ή Delete / Backspace)';
+            }
+            if (this.state === 'playback' && this.selectedPointIdx >= 0) {
+                try { window.focus(); } catch(e) {}
+                this.msg(
+                    currentLang === 'en'
+                        ? ('Point #' + (this.selectedPointIdx + 1) + ' selected — press Delete/Backspace to remove.')
+                        : ('Επιλεγμένο σημείο #' + (this.selectedPointIdx + 1) + ' — πάτα Delete / Backspace για διαγραφή.')
+                );
+            }
+        },
+
+        deleteSelectedPoint: function() {
+            if (this.state !== 'playback') return;
+            var idx = this.selectedPointIdx;
+            if (idx < 0 || idx >= this.dataPoints.length) return;
+            if (this.dataPoints.length <= 2) {
+                this.msg(currentLang === 'en' ? 'At least 2 points are required.' : 'Απαιτούνται τουλάχιστον 2 σημεία.');
+                return;
+            }
+            this.dataPoints.splice(idx, 1);
+            // Re-base t cleanly to 0 if the first point was removed
+            var f0 = this.dataPoints[0].frameIdx;
+            var raw0 = this.dataPoints[0].rawT;
+            for (var k = 0; k < this.dataPoints.length; k++) {
+                if (typeof f0 === 'number' && typeof this.dataPoints[k].frameIdx === 'number') {
+                    this.dataPoints[k].t = (this.dataPoints[k].frameIdx - f0) * (1 / 30);
+                } else {
+                    this.dataPoints[k].t = Math.max(0, this.dataPoints[k].rawT - raw0);
+                }
+            }
+            this.recalc();
+            var sl = this.el('timeSlider');
+            sl.max = this.dataPoints.length - 1;
+            var nextIdx = Math.min(idx, this.dataPoints.length - 1);
+            sl.value = nextIdx;
+            this.selectPoint(nextIdx);
+            this.rebuildCharts();
+            this.scrub(nextIdx);
+        },
+
         handleChartDown: function(e, chartId) {
-            if(this.state !== 'playback') return;
             var chart = (chartId === 'cPos') ? this.chartP : this.chartV;
             if(!chart) return;
+            var rect = chart.canvas.getBoundingClientRect();
+            var yPos = (e.clientY || (e.touches && e.touches[0].clientY)) - rect.top;
+            if (chart.chartArea && yPos < chart.chartArea.top) {
+                this.toggleUnitMode();
+                return;
+            }
+            if(this.state !== 'playback') return;
+            try { window.focus(); } catch(err) {}
             this.dragChart = true;
             chart.canvas.style.cursor = 'grabbing';
             this.scrubFromChartEvent(e, chartId);
         },
         handleChartMove: function(e, chartId) {
-            if(this.state !== 'playback') return;
             var chart = (chartId === 'cPos') ? this.chartP : this.chartV;
-            if(!chart || !this.dataPoints.length) return;
+            if(!chart) return;
+            var rect = chart.canvas.getBoundingClientRect();
+            var yPos = (e.clientY || (e.touches && e.touches[0].clientY)) - rect.top;
+            if (!this.dragChart && chart.chartArea && yPos < chart.chartArea.top) {
+                chart.canvas.style.cursor = 'pointer';
+                return;
+            }
+            if(this.state !== 'playback' || !this.dataPoints.length) return;
             if(this.dragChart) {
                 chart.canvas.style.cursor = 'grabbing';
                 this.scrubFromChartEvent(e, chartId);
@@ -1217,119 +2187,221 @@ document.addEventListener("DOMContentLoaded", function() {
             if(!chart || !this.dataPoints.length) return;
             var rect = chart.canvas.getBoundingClientRect();
             var xPos = (e.clientX || (e.touches && e.touches[0].clientX)) - rect.left;
-            var tVal = chart.scales.x.getValueForPixel(xPos);
+            var tMul = (this.unitMode === 'kmh') ? (1000 / 3600) : 1;
+            var tValSec = chart.scales.x.getValueForPixel(xPos) / tMul;
             var bestIdx = 0, minDiff = 9999;
             for(var i=0; i<this.dataPoints.length; i++) {
-                var diff = Math.abs(this.dataPoints[i].t - tVal);
+                var diff = Math.abs(this.dataPoints[i].t - tValSec);
                 if(diff < minDiff) { minDiff = diff; bestIdx = i; }
             }
             var currentScrubIdx = parseInt(this.el('timeSlider').value);
             if (isNaN(currentScrubIdx)) currentScrubIdx = -1;
+            this.selectPoint(bestIdx);
             if (bestIdx !== currentScrubIdx) {
                 this.el('timeSlider').value = bestIdx;
                 this.scrub(bestIdx);
+            } else {
+                this.redraw(bestIdx);
             }
         },
 
         rebuildCharts: function() {
             if(this.chartP) this.chartP.destroy();
             if(this.chartV) this.chartV.destroy();
+            var isKmh = (this.unitMode === 'kmh');
+            var tMul = isKmh ? (1000 / 3600) : 1;
+            var pMul = isKmh ? (1 / 1000) : 1;
+            var vMul = isKmh ? 3.6 : 1;
+            var uPos = isKmh ? 'km' : 'm';
+            var uVel = isKmh ? 'km/h' : 'm/s';
+            var uTime = isKmh ? 'h \u00d7 10\u207b\u00b3' : 's';
+
             var currIdx = parseInt(this.el('timeSlider').value) || 0;
             var pCurr = this.dataPoints[currIdx];
-            var dotX = pCurr ? [{x:pCurr.t, y:pCurr.x}] : [];
-            var dotY = pCurr ? [{x:pCurr.t, y:pCurr.y}] : [];
-            var dotVx = pCurr ? [{x:pCurr.t, y:pCurr.vx}] : [];
-            var dotVy = pCurr ? [{x:pCurr.t, y:pCurr.vy}] : [];
+            var dotX = pCurr ? [{x:pCurr.t * tMul, y:pCurr.x * pMul}] : [];
+            var dotY = pCurr ? [{x:pCurr.t * tMul, y:pCurr.y * pMul}] : [];
+            var dotVx = pCurr ? [{x:pCurr.t * tMul, y:pCurr.vx * vMul}] : [];
+            var dotVy = pCurr ? [{x:pCurr.t * tMul, y:pCurr.vy * vMul}] : [];
 
             var dX=[], dY=[], dVx=[], dVy=[];
             for(var i=0; i<this.dataPoints.length; i++) {
                 var p=this.dataPoints[i];
-                dX.push({x:p.t, y:p.x}); dY.push({x:p.t, y:p.y});
-                dVx.push({x:p.t, y:p.vx}); dVy.push({x:p.t, y:p.vy});
+                var pt = p.t * tMul;
+                dX.push({x:pt, y:p.x * pMul}); dY.push({x:pt, y:p.y * pMul});
+                dVx.push({x:pt, y:p.vx * vMul}); dVy.push({x:pt, y:p.vy * vMul});
             }
+
+            var lblX = 'x (' + uPos + ')';
+            var lblY = 'y (' + uPos + ')';
+            var lblUx = 'u\u2093 (' + uVel + ')';
+            var lblUy = 'u\u1d67 (' + uVel + ')';
 
             var dsP = [], dsV = [];
             if (this.curAxis === 'x') {
-                dsP.push({ label: 'x (m)', borderColor:'#2563eb', backgroundColor:'#2563eb', data:dX, showLine:true, pointStyle:'line', borderWidth:2, pointHitRadius: 10 });
-                dsP.push({ label: '•', backgroundColor:'#2563eb', pointRadius:6, pointHitRadius: 15, hoverRadius:9, pointStyle:'circle', data:dotX, showLine:false });
-                dsV.push({ label: 'Vx (m/s)', borderColor:'#2563eb', backgroundColor:'#2563eb', data:dVx, showLine:true, pointStyle:'line', borderWidth:2, pointHitRadius: 10 });
-                dsV.push({ label: '•', backgroundColor:'#2563eb', pointRadius:6, pointHitRadius: 15, hoverRadius:9, pointStyle:'circle', data:dotVx, showLine:false });
+                dsP.push({ label: lblX, borderColor:'#2563eb', backgroundColor:'#2563eb', data:dX, showLine:true, pointStyle:'circle', borderWidth:2, pointHitRadius: 10 });
+                dsP.push({ label: '•', backgroundColor:'#2563eb', pointRadius:4.5, pointHitRadius: 14, hoverRadius:7, pointStyle:'circle', data:dotX, showLine:false });
+                dsV.push({ label: lblUx, borderColor:'#2563eb', backgroundColor:'#2563eb', data:dVx, showLine:true, pointStyle:'circle', borderWidth:2, pointHitRadius: 10 });
+                dsV.push({ label: '•', backgroundColor:'#2563eb', pointRadius:4.5, pointHitRadius: 14, hoverRadius:7, pointStyle:'circle', data:dotVx, showLine:false });
             } else if (this.curAxis === 'y') {
-                dsP.push({ label: 'y (m)', borderColor:'#ea580c', backgroundColor:'#ea580c', data:dY, showLine:true, pointStyle:'line', borderWidth:2, pointHitRadius: 10 });
-                dsP.push({ label: '•', backgroundColor:'#ea580c', pointRadius:6, pointHitRadius: 15, hoverRadius:9, pointStyle:'circle', data:dotY, showLine:false });
-                dsV.push({ label: 'Vy (m/s)', borderColor:'#ea580c', backgroundColor:'#ea580c', data:dVy, showLine:true, pointStyle:'line', borderWidth:2, pointHitRadius: 10 });
-                dsV.push({ label: '•', backgroundColor:'#ea580c', pointRadius:6, pointHitRadius: 15, hoverRadius:9, pointStyle:'circle', data:dotVy, showLine:false });
+                dsP.push({ label: lblY, borderColor:'#ea580c', backgroundColor:'#ea580c', data:dY, showLine:true, pointStyle:'circle', borderWidth:2, pointHitRadius: 10 });
+                dsP.push({ label: '•', backgroundColor:'#ea580c', pointRadius:4.5, pointHitRadius: 14, hoverRadius:7, pointStyle:'circle', data:dotY, showLine:false });
+                dsV.push({ label: lblUy, borderColor:'#ea580c', backgroundColor:'#ea580c', data:dVy, showLine:true, pointStyle:'circle', borderWidth:2, pointHitRadius: 10 });
+                dsV.push({ label: '•', backgroundColor:'#ea580c', pointRadius:4.5, pointHitRadius: 14, hoverRadius:7, pointStyle:'circle', data:dotVy, showLine:false });
             } else {
-                dsP.push({ label: 'x (m)', borderColor:'#2563eb', backgroundColor:'#2563eb', data:dX, showLine:true, pointStyle:'line', borderWidth:2, pointHitRadius: 10 });
-                dsP.push({ label: '•', backgroundColor:'#2563eb', pointRadius:6, pointHitRadius: 15, hoverRadius:9, pointStyle:'circle', data:dotX, showLine:false });
-                dsP.push({ label: 'y (m)', borderColor:'#ea580c', backgroundColor:'#ea580c', data:dY, showLine:true, pointStyle:'line', borderWidth:2, pointHitRadius: 10 });
-                dsP.push({ label: '•', backgroundColor:'#ea580c', pointRadius:6, pointHitRadius: 15, hoverRadius:9, pointStyle:'circle', data:dotY, showLine:false });
-                dsV.push({ label: 'Vx (m/s)', borderColor:'#2563eb', backgroundColor:'#2563eb', data:dVx, showLine:true, pointStyle:'line', borderWidth:2, pointHitRadius: 10 });
-                dsV.push({ label: '•', backgroundColor:'#2563eb', pointRadius:6, pointHitRadius: 15, hoverRadius:9, pointStyle:'circle', data:dotVx, showLine:false });
-                dsV.push({ label: 'Vy (m/s)', borderColor:'#ea580c', backgroundColor:'#ea580c', data:dVy, showLine:true, pointStyle:'line', borderWidth:2, pointHitRadius: 10 });
-                dsV.push({ label: '•', backgroundColor:'#ea580c', pointRadius:6, pointHitRadius: 15, hoverRadius:9, pointStyle:'circle', data:dotVy, showLine:false });
+                dsP.push({ label: lblX, borderColor:'#2563eb', backgroundColor:'#2563eb', data:dX, showLine:true, pointStyle:'circle', borderWidth:2, pointHitRadius: 10 });
+                dsP.push({ label: '•', backgroundColor:'#2563eb', pointRadius:4.5, pointHitRadius: 14, hoverRadius:7, pointStyle:'circle', data:dotX, showLine:false });
+                dsP.push({ label: lblY, borderColor:'#ea580c', backgroundColor:'#ea580c', data:dY, showLine:true, pointStyle:'circle', borderWidth:2, pointHitRadius: 10 });
+                dsP.push({ label: '•', backgroundColor:'#ea580c', pointRadius:4.5, pointHitRadius: 14, hoverRadius:7, pointStyle:'circle', data:dotY, showLine:false });
+                dsV.push({ label: lblUx, borderColor:'#2563eb', backgroundColor:'#2563eb', data:dVx, showLine:true, pointStyle:'circle', borderWidth:2, pointHitRadius: 10 });
+                dsV.push({ label: '•', backgroundColor:'#2563eb', pointRadius:4.5, pointHitRadius: 14, hoverRadius:7, pointStyle:'circle', data:dotVx, showLine:false });
+                dsV.push({ label: lblUy, borderColor:'#ea580c', backgroundColor:'#ea580c', data:dVy, showLine:true, pointStyle:'circle', borderWidth:2, pointHitRadius: 10 });
+                dsV.push({ label: '•', backgroundColor:'#ea580c', pointRadius:4.5, pointHitRadius: 14, hoverRadius:7, pointStyle:'circle', data:dotVy, showLine:false });
             }
 
-            var commonOpts = {
-                responsive:true, maintainAspectRatio:false, animation:false,
-                interaction: { mode: 'nearest', intersect: true },
-                onHover: function(e, elements, chart) {
-                    if (window.PL.dragChart) { chart.canvas.style.cursor = 'grabbing'; return; }
-                    if (elements && elements.length > 0) {
-                        var isCurrent = elements.some(function(el) { return el.datasetIndex % 2 !== 0; });
-                        chart.canvas.style.cursor = isCurrent ? 'grab' : 'pointer';
-                    } else {
-                        chart.canvas.style.cursor = 'default';
+            var fmtNum = function(val) {
+                var av = Math.abs(val);
+                if (av === 0) return '0';
+                if (av < 0.01) return Number(val.toPrecision(2)).toString();
+                if (av < 1) return Number(val.toFixed(3)).toString();
+                return Number(val.toFixed(2)).toString();
+            };
+
+            var legendClickFn = function() {
+                // Handled cleanly in handleChartDown to avoid double-toggling
+            };
+            var legendFilterFn = function(item) {
+                return item.text !== '•';
+            };
+            var legendGenFn = function(chart) {
+                var original = Chart.defaults.plugins.legend.labels.generateLabels;
+                return original.call(this, chart)
+                    .filter(function(l) { return l.text !== '•'; })
+                    .map(function(l) { l.lineWidth = 0; return l; });
+            };
+            var hoverFn = function(e, elements, chart) {
+                if (window.PL.dragChart) { chart.canvas.style.cursor = 'grabbing'; return; }
+                if (e && typeof e.y === 'number' && chart.chartArea && e.y < chart.chartArea.top) {
+                    chart.canvas.style.cursor = 'pointer';
+                    return;
+                }
+                if (elements && elements.length > 0) {
+                    var isCurrent = elements.some(function(el) { return el.datasetIndex % 2 !== 0; });
+                    chart.canvas.style.cursor = isCurrent ? 'grab' : 'pointer';
+                } else {
+                    chart.canvas.style.cursor = 'default';
+                }
+            };
+            var tooltipFilterFn = function(tooltipItem) { return tooltipItem.dataset.label !== '•'; };
+
+            var computeNiceAxisBounds = function(vals, minSpan) {
+                if (!vals || !vals.length) return null;
+                var mn = Math.min.apply(null, vals);
+                var mx = Math.max.apply(null, vals);
+                if (!isFinite(mn) || !isFinite(mx)) return null;
+                var span = mx - mn;
+                if (span < 1e-6) {
+                    var fallback = Math.max(Math.abs(mx) * 0.25, minSpan || 1);
+                    mn -= fallback * 0.5;
+                    mx += fallback * 0.5;
+                    span = mx - mn;
+                }
+                // Aim for ~5-8 clean intervals with nice step in {1, 2, 5} * 10^k
+                var rawStep = span / 6;
+                var pow10 = Math.pow(10, Math.floor(Math.log10(rawStep)));
+                var frac = rawStep / pow10;
+                var niceFrac = frac <= 1.2 ? 1 : (frac <= 2.4 ? 2 : (frac <= 6.0 ? 5 : 10));
+                var step = niceFrac * pow10;
+                var pad = span * 0.06;
+                var niceMin = Math.floor((mn - pad) / step) * step;
+                var niceMax = Math.ceil((mx + pad) / step) * step;
+                // Fix IEEE-754 rounding noise (e.g. 0.30000000000000004)
+                niceMin = Number(niceMin.toPrecision(10));
+                niceMax = Number(niceMax.toPrecision(10));
+                step = Number(step.toPrecision(10));
+                return { min: niceMin, max: niceMax, step: step };
+            };
+
+            var scaleP = { ticks: { callback: fmtNum } };
+            var scaleV = { ticks: { callback: fmtNum } };
+            var scaleX = {
+                title: { display: true, text: 't (' + uTime + ')', font: { size: 11, weight: '600' }, color: '#64748b', padding: { top: 2 } },
+                ticks: { callback: fmtNum }
+            };
+            if (PL.dataPoints.length) {
+                var arrP = [], arrV = [];
+                PL.dataPoints.forEach(function(p) {
+                    if (PL.lockScale || PL.curAxis === 'x' || PL.curAxis === 'both') {
+                        arrP.push(p.x * pMul);
+                        arrV.push(p.vx * vMul);
                     }
-                },
-                elements:{point:{radius:0, hoverRadius:5}, line:{tension:0.4, borderWidth:1.8}},
-                plugins:{
-                    tooltip: { filter: function(tooltipItem) { return tooltipItem.dataset.label !== '•'; } },
-                    legend:{
-                        labels:{
-                            usePointStyle:true,
-                            generateLabels: function(chart) {
-                                var original = Chart.defaults.plugins.legend.labels.generateLabels;
-                                var labels = original.call(this, chart);
-                                labels.forEach(function(label){
-                                    if(label.text === '•') label.boxWidth = 1.5;
-                                    else { label.boxWidth = 30; label.pointStyle = 'line'; }
-                                });
-                                return labels;
+                    if (PL.lockScale || PL.curAxis === 'y' || PL.curAxis === 'both') {
+                        arrP.push(p.y * pMul);
+                        arrV.push(p.vy * vMul);
+                    }
+                });
+                var bP = computeNiceAxisBounds(arrP, isKmh ? 0.001 : 1);
+                if (bP) {
+                    scaleP.min = bP.min;
+                    scaleP.max = bP.max;
+                    scaleP.ticks.stepSize = bP.step;
+                }
+                var bV = computeNiceAxisBounds(arrV, 1);
+                if (bV) {
+                    scaleV.min = bV.min;
+                    scaleV.max = bV.max;
+                    scaleV.ticks.stepSize = bV.step;
+                }
+            }
+
+            // Show per-chart clone buttons only when graph has data
+            var showClone = PL.dataPoints.length > 0;
+            var btnCP = PL.el('btnClonePos');
+            var btnCV = PL.el('btnCloneVel');
+            if (btnCP) btnCP.style.display = showClone ? 'inline-flex' : 'none';
+            if (btnCV) btnCV.style.display = showClone ? 'inline-flex' : 'none';
+
+            var makeOpts = function(titleText, yScaleObj, isVelChart) {
+                return {
+                    responsive: true, maintainAspectRatio: false, animation: false,
+                    interaction: { mode: 'nearest', intersect: true },
+                    onHover: hoverFn,
+                    elements: { point: { radius: 0, hoverRadius: 4.5 }, line: { tension: 0.4, borderWidth: 1.8 } },
+                    scales: { x: scaleX, y: yScaleObj },
+                    plugins: {
+                        title: { display: true, text: titleText, color: '#1b2a4a', font: { size: 12.5, weight: '700' }, padding: { top: 2, bottom: 4 } },
+                        tooltip: {
+                            filter: tooltipFilterFn,
+                            callbacks: {
+                                label: function(ctx) {
+                                    var lbl = ctx.dataset.label || '';
+                                    var xVal = ctx.parsed && typeof ctx.parsed.x === 'number' ? ctx.parsed.x : 0;
+                                    var yVal = ctx.parsed && typeof ctx.parsed.y === 'number' ? ctx.parsed.y : 0;
+                                    var xTxt = isKmh ? xVal.toFixed(2) : xVal.toFixed(1);
+                                    var yTxt = isVelChart
+                                        ? yVal.toFixed(1)
+                                        : (isKmh ? yVal.toFixed(3) : yVal.toFixed(2));
+                                    return lbl + ': (' + xTxt + ', ' + yTxt + ')';
+                                }
+                            }
+                        },
+                        legend: {
+                            onClick: legendClickFn,
+                            labels: {
+                                usePointStyle: false,
+                                boxWidth: 20,
+                                boxHeight: 2,
+                                padding: 10,
+                                font: { size: 12, weight: '600' },
+                                filter: legendFilterFn,
+                                generateLabels: legendGenFn
                             }
                         }
                     }
-                }
+                };
             };
 
-            var scaleP = {}, scaleV = {};
-            if (PL.lockScale) {
-                var arrP = []; PL.dataPoints.forEach(function(p) { arrP.push(p.x); arrP.push(p.y); });
-                if(arrP.length) {
-                    var mn=Math.min.apply(null,arrP), mx=Math.max.apply(null,arrP), sp=mx-mn; if(sp<0.1)sp=1;
-                    scaleP = { min: mn-sp*0.1, max: mx+sp*0.1 };
-                }
-                var arrV = []; PL.dataPoints.forEach(function(p) { arrV.push(p.vx); arrV.push(p.vy); });
-                if(arrV.length) {
-                    var mn=Math.min.apply(null,arrV), mx=Math.max.apply(null,arrV), sp=mx-mn; if(sp<0.1)sp=1;
-                    scaleV = { min: mn-sp*0.1, max: mx+sp*0.1 };
-                }
-            }
-
-            var opP = JSON.parse(JSON.stringify(commonOpts)); opP.plugins.title={display:true, text:'Θέση'};
-            if(PL.lockScale) opP.scales = { y: scaleP };
-            var opV = JSON.parse(JSON.stringify(commonOpts)); opV.plugins.title={display:true, text:'Ταχύτητα'};
-            if(PL.lockScale) opV.scales = { y: scaleV };
-
-            opP.plugins.legend.labels.generateLabels = commonOpts.plugins.legend.labels.generateLabels;
-            opV.plugins.legend.labels.generateLabels = commonOpts.plugins.legend.labels.generateLabels;
-            opP.plugins.tooltip.filter = commonOpts.plugins.tooltip.filter;
-            opV.plugins.tooltip.filter = commonOpts.plugins.tooltip.filter;
-            opP.onHover = commonOpts.onHover;
-            opV.onHover = commonOpts.onHover;
-
-            this.chartP = new Chart(this.el('cPos'), {type:'scatter', data:{datasets:dsP}, options:opP});
-            this.chartV = new Chart(this.el('cVel'), {type:'scatter', data:{datasets:dsV}, options:opV});
+            this.chartP = new Chart(this.el('cPos'), {type:'scatter', data:{datasets:dsP}, options:makeOpts(tr().chartPos, scaleP, false)});
+            this.chartV = new Chart(this.el('cVel'), {type:'scatter', data:{datasets:dsV}, options:makeOpts(tr().chartVel, scaleV, true)});
         },
 
         initCharts: function() { this.rebuildCharts(); }
@@ -1346,30 +2418,105 @@ document.addEventListener("DOMContentLoaded", function() {
         8: '<svg width="34" height="34" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="14" r="9.5" fill="#dbeafe" fill-opacity="0.6" stroke="#0284c7" stroke-width="1.7"/><path d="M16 4.5v19M6.5 14h19M9.3 7.3l13.4 13.4M22.7 7.3L9.3 20.7" stroke="#94a3b8" stroke-width="1.2"/><circle cx="16" cy="14" r="2.6" fill="#ea580c"/><path d="M10 27l6-11 6 11M8 27h16" stroke="#1b2a4a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
         9: '<svg width="34" height="34" viewBox="0 0 32 32" fill="none"><rect x="6" y="8" width="20" height="14" rx="3" fill="#e2e8f0" stroke="#1b2a4a" stroke-width="1.7"/><rect x="9" y="11" width="6" height="5" rx="1" fill="#bae6fd" stroke="#0284c7" stroke-width="1.4"/><rect x="17" y="11" width="6" height="5" rx="1" fill="#bae6fd" stroke="#0284c7" stroke-width="1.4"/><circle cx="11" cy="24" r="2.3" fill="#ea580c"/><circle cx="21" cy="24" r="2.3" fill="#ea580c"/><line x1="4" y1="26.5" x2="28" y2="26.5" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round"/></svg>',
         10: '<svg width="34" height="34" viewBox="0 0 32 32" fill="none"><path d="M4 13h8" stroke="#1b2a4a" stroke-width="2.2" stroke-linecap="round"/><path d="M12 13c5-5 11-1 13 9" stroke="#ea580c" stroke-width="1.9" stroke-dasharray="3 2" stroke-linecap="round"/><circle cx="18" cy="9.8" r="2.5" fill="#fed7aa" stroke="#ea580c" stroke-width="1.6"/><path d="M4 25c2.5-2 5-2 7.5 0s5 2 7.5 0 5-2 9 0" stroke="#0284c7" stroke-width="2" stroke-linecap="round"/></svg>',
-        11: '<svg width="34" height="34" viewBox="0 0 32 32" fill="none"><path d="M5 24C9 9 20 8 26 21" stroke="#0284c7" stroke-width="2.1" stroke-dasharray="3 2.5" stroke-linecap="round"/><circle cx="15.5" cy="12" r="3.2" fill="#fed7aa" stroke="#ea580c" stroke-width="1.7"/><path d="M23.5 19l2.8 2.5.6-3.7" stroke="#1b2a4a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><line x1="4" y1="25.5" x2="28" y2="25.5" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round"/></svg>'
+        11: '<svg width="34" height="34" viewBox="0 0 32 32" fill="none"><path d="M5 24C9 9 20 8 26 21" stroke="#0284c7" stroke-width="2.1" stroke-dasharray="3 2.5" stroke-linecap="round"/><circle cx="15.5" cy="12" r="3.2" fill="#fed7aa" stroke="#ea580c" stroke-width="1.7"/><path d="M23.5 19l2.8 2.5.6-3.7" stroke="#1b2a4a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><line x1="4" y1="25.5" x2="28" y2="25.5" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round"/></svg>',
+        12: '<svg width="34" height="34" viewBox="0 0 32 32" fill="none"><path d="M4 21h23v-6c0-2.5-3.5-4.5-8.5-4.5H12C7.5 10.5 4 15.5 4 21z" fill="#e2e8f0" stroke="#1b2a4a" stroke-width="1.7" stroke-linejoin="round"/><path d="M6.5 17.5h20.5" stroke="#0284c7" stroke-width="2.2" stroke-linecap="round"/><rect x="13" y="13" width="4.5" height="2.6" rx="0.8" fill="#bae6fd" stroke="#1b2a4a" stroke-width="1.1"/><rect x="19.5" y="13" width="4.5" height="2.6" rx="0.8" fill="#bae6fd" stroke="#1b2a4a" stroke-width="1.1"/><line x1="4" y1="24.5" x2="28" y2="24.5" stroke="#ea580c" stroke-width="1.8" stroke-linecap="round"/></svg>',
+        13: '<svg width="34" height="34" viewBox="0 0 32 32" fill="none"><path d="M5 23C9 9 18 8 24 14" stroke="#0284c7" stroke-width="1.9" stroke-dasharray="3 2" stroke-linecap="round"/><circle cx="11.5" cy="14" r="5" fill="#fed7aa" stroke="#ea580c" stroke-width="1.6"/><path d="M6.5 14h10M11.5 9v10" stroke="#ea580c" stroke-width="1.2"/><line x1="20" y1="15" x2="28" y2="15" stroke="#1b2a4a" stroke-width="2.1" stroke-linecap="round"/><path d="M21 15l1.5 8h4l1.5-8" stroke="#94a3b8" stroke-width="1.4" stroke-linejoin="round"/></svg>'
     };
 
     var library = [
-        { id: 1, title: "1. Πέναλτυ", icon: duotoneIcons[1], file: "/simulations/video-analysis/videos/01-penalty.mp4?v=2" },
-        { id: 2, title: "2. Ποδηλάτης", icon: duotoneIcons[2], file: "/simulations/video-analysis/videos/02-cyclist.mp4" },
-        { id: 3, title: "3. Σκιέρ", icon: duotoneIcons[3], file: "/simulations/video-analysis/videos/03-skier.mp4" },
-        { id: 4, title: "4. Μπάσκετ", icon: duotoneIcons[4], file: "/simulations/video-analysis/videos/04-basketball.mp4" },
-        { id: 5, title: "5. Άλμα επί κοντώ", icon: duotoneIcons[5], file: "/simulations/video-analysis/videos/05-pole-vault.mp4" },
-        { id: 6, title: "6. Ταλάντωση", icon: duotoneIcons[6], file: "/simulations/video-analysis/videos/06-oscillation.mp4" },
-        { id: 7, title: "7. Εκκρεμές", icon: duotoneIcons[7], file: "/simulations/video-analysis/videos/07-pendulum.mp4" },
-        { id: 8, title: "8. LunaPark", icon: duotoneIcons[8], file: "/simulations/video-analysis/videos/08-lunapark.mp4" },
-        { id: 9, title: "9. Τραίνο", icon: duotoneIcons[9], file: "/simulations/video-analysis/videos/09-train.mp4" },
-        { id: 10, title: "10. Κατάδυση", icon: duotoneIcons[10], file: "/simulations/video-analysis/videos/10-diving.mp4" },
-        { id: 11, title: "11. Βολή", icon: duotoneIcons[11], file: "/simulations/video-analysis/videos/11-projectile.mp4" }
+        { id: 1, icon: duotoneIcons[1], file: "/simulations/video-analysis/videos/01-penalty.mp4?v=2" },
+        { id: 2, icon: duotoneIcons[2], file: "/simulations/video-analysis/videos/02-cyclist.mp4" },
+        { id: 3, icon: duotoneIcons[3], file: "/simulations/video-analysis/videos/03-skier.mp4" },
+        { id: 4, icon: duotoneIcons[4], file: "/simulations/video-analysis/videos/04-basketball.mp4?v=5" },
+        { id: 5, icon: duotoneIcons[13], file: "/simulations/video-analysis/videos/04-basketballOLD.mp4" },
+        { id: 6, icon: duotoneIcons[5], file: "/simulations/video-analysis/videos/05-pole-vault.mp4" },
+        { id: 7, icon: duotoneIcons[6], file: "/simulations/video-analysis/videos/06-oscillation.mp4?v=3" },
+        { id: 8, icon: duotoneIcons[7], file: "/simulations/video-analysis/videos/07-pendulum.mp4" },
+        { id: 9, icon: duotoneIcons[8], file: "/simulations/video-analysis/videos/08-lunapark.mp4?v=2" },
+        { id: 10, icon: duotoneIcons[9], file: "/simulations/video-analysis/videos/09-train.mp4?v=4" },
+        { id: 11, icon: duotoneIcons[12], file: "/simulations/video-analysis/videos/12-shinkansen.mp4" },
+        { id: 12, icon: duotoneIcons[10], file: "/simulations/video-analysis/videos/10-diving.mp4" },
+        { id: 13, icon: duotoneIcons[11], file: "/simulations/video-analysis/videos/11-projectile.mp4" }
     ];
 
-    var grid = document.getElementById('videoGrid');
-    grid.innerHTML = '';
-    library.forEach(function(x){
-        var d = document.createElement('div'); d.className='video-card';
-        d.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;margin-bottom:7px;height:34px">'+x.icon+'</div><div style="font-weight:700;font-size:12.5px;color:#1b2a4a">'+x.title+'</div>';
-        d.onclick = function() { PL.loadVideo(x.file, x.title, x.icon); };
-        grid.appendChild(d);
+    function renderVideoGrid() {
+        var grid = document.getElementById('videoGrid');
+        var t = tr();
+        grid.innerHTML = '';
+        library.forEach(function(x){
+            var title = t.videos[x.id] || '';
+            var d = document.createElement('div'); d.className='video-card';
+            d.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;margin-bottom:7px;height:34px">'+x.icon+'</div><div style="font-weight:700;font-size:12.5px;color:#1b2a4a">'+title+'</div>';
+            d.onclick = function() { PL.loadVideo(x.file, title, x.icon, x.id); };
+            grid.appendChild(d);
+        });
+    }
+
+    function applyLang() {
+        var t = tr();
+        document.documentElement.lang = currentLang;
+        var el = function(id) { return document.getElementById(id); };
+        if (el('menuSubtitle')) el('menuSubtitle').textContent = t.menuSubtitle;
+        if (el('uploadBtnText')) el('uploadBtnText').textContent = t.uploadBtn;
+        if (el('btnMiniInfo')) el('btnMiniInfo').title = t.btnMiniInfoTitle;
+        if (el('btnResetTrack')) el('btnResetTrack').innerHTML = ICONS.reset + '<span>' + t.btnReset + '</span>';
+        if (el('btnBackVideos')) el('btnBackVideos').innerHTML = ICONS.back + '<span>' + t.btnBack + '</span>';
+        if (el('btnInfoTool')) el('btnInfoTool').innerHTML = ICONS.info + '<span>' + t.btnInfo + '</span>';
+        if (el('btnPreviewPlay')) el('btnPreviewPlay').innerHTML = ICONS.play;
+        if (el('btnPlay')) el('btnPlay').innerHTML = ICONS.play;
+        if (el('btnPrevFrame')) el('btnPrevFrame').title = (currentLang === 'en') ? 'Previous frame' : 'Προηγούμενο στιγμιότυπο';
+        if (el('btnNextFrame')) el('btnNextFrame').title = (currentLang === 'en') ? 'Next frame' : 'Επόμενο στιγμιότυπο';
+        if (el('btnScale')) el('btnScale').innerHTML = ICONS.ruler + '<span>' + t.btnScale + '</span>';
+        if (el('lblStep')) el('lblStep').textContent = t.lblStep;
+        if (el('btnTrack')) el('btnTrack').innerHTML = ICONS.track + '<span>' + t.btnTrack + '</span>';
+        if (el('btnUndo')) el('btnUndo').innerHTML = ICONS.undo + '<span>' + t.btnUndo + '</span>';
+        if (el('btnFinish')) el('btnFinish').innerHTML = ICONS.finish + '<span>' + t.btnFinish + '</span>';
+        if (el('infoModalTitle')) el('infoModalTitle').innerHTML = '<span style="display:inline-flex;align-items:center;gap:7px;">' + ICONS.book + '<span>' + t.infoTitle + '</span></span>';
+        if (el('infoModalBody')) el('infoModalBody').innerHTML = t.infoHtml;
+        if (el('stageSkeletonPill')) el('stageSkeletonPill').textContent = t.loadingPill;
+        if (el('lblCorrectWrap')) el('lblCorrectWrap').title = t.correctTitle;
+        if (el('lblCorrect')) el('lblCorrect').innerHTML = '<span style="display:inline-flex;align-items:center;gap:5px;">' + ICONS.edit + '<span>' + t.correctLabel + '</span></span>';
+        if (el('opt-smooth')) el('opt-smooth').innerHTML = ICONS.smooth + '<span>' + t.optSmooth + '</span>';
+        if (el('opt-sharp')) el('opt-sharp').innerHTML = ICONS.sharp + '<span>' + t.optSharp + '</span>';
+        if (el('ax-y')) el('ax-y').innerHTML = ICONS.axisY + '<span>Y</span>';
+        if (el('ax-x')) el('ax-x').innerHTML = ICONS.axisX + '<span>X</span>';
+        if (el('ax-both')) el('ax-both').innerHTML = ICONS.axisBoth + '<span>' + t.axBoth + '</span>';
+        if (el('btnClonePos')) el('btnClonePos').title = t.cloneChartTitle;
+        if (el('btnCloneVel')) el('btnCloneVel').title = t.cloneChartTitle;
+        if (el('btnDeletePt')) el('btnDeletePt').title = (currentLang === 'en') ? 'Delete selected point (or Delete / Backspace)' : 'Διαγραφή επιλεγμένου σημείου (ή Delete / Backspace)';
+        if (el('scalePopTitle')) el('scalePopTitle').innerHTML = ICONS.ruler + '<span>' + t.scalePopTitle + '</span>';
+        if (el('scalePopCancel')) el('scalePopCancel').textContent = t.scalePopCancel;
+        PL.updateLockUI();
+        if (PL.currentVideoId && t.videos[PL.currentVideoId]) {
+            PL.currentTitle = t.videos[PL.currentVideoId];
+            document.title = PL.currentTitle + ' — Video Motion Analysis';
+        }
+        if (PL.lastStatusKey && t.status[PL.lastStatusKey]) {
+            PL.msg(t.status[PL.lastStatusKey]);
+        }
+        renderVideoGrid();
+        var tracker = el('trackerScreen');
+        if (tracker && tracker.style.display !== 'none') {
+            PL.redraw();
+            if (PL.chartP || PL.chartV) {
+                PL.rebuildCharts();
+                if (PL.state === 'playback') {
+                    PL.renderPlaybackDots();
+                    PL.scrub(el('timeSlider').value);
+                }
+            }
+        }
+    }
+
+    applyLang();
+
+    window.addEventListener('message', function(e) {
+        if (e.data && e.data.type === 'explainboards-set-lang' && (e.data.lang === 'en' || e.data.lang === 'el')) {
+            if (currentLang !== e.data.lang) {
+                currentLang = e.data.lang;
+                applyLang();
+            }
+        }
     });
 
     // Notify parent of exact content height on Menu, Tracking & Analysis so frame always fits tightly with 0 scroll
@@ -1381,6 +2528,50 @@ document.addEventListener("DOMContentLoaded", function() {
             PL.notifyParentView(isMenu ? 'menu' : 'tracker');
         });
         rootRo.observe(document.getElementById('phys-lab-v73'));
+    }
+
+    var playTimeline = document.getElementById('playTimeline');
+    if (playTimeline) {
+        var draggingTimeline = false;
+        var scrubTimelineAt = function(clientX) {
+            if (PL.state !== 'playback') return;
+            var slots = PL.getPlaybackSlots();
+            if (!slots.length) return;
+            var rect = playTimeline.getBoundingClientRect();
+            var ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+            var slotIdx = Math.round(ratio * Math.max(0, slots.length - 1));
+            var fIdx = slots[slotIdx];
+            var recordedIdx = -1;
+            for (var i = 0; i < PL.dataPoints.length; i++) {
+                if (PL.dataPoints[i].frameIdx === fIdx) { recordedIdx = i; break; }
+            }
+            PL.onPlaybackDotClick(slotIdx + 1, fIdx, recordedIdx);
+        };
+        playTimeline.addEventListener('mousedown', function(e) {
+            if (e.target.classList && e.target.classList.contains('play-dot')) return;
+            e.stopPropagation();
+            draggingTimeline = true;
+            scrubTimelineAt(e.clientX);
+        });
+        window.addEventListener('mousemove', function(e) {
+            if (draggingTimeline) scrubTimelineAt(e.clientX);
+        });
+        window.addEventListener('mouseup', function() { draggingTimeline = false; });
+        playTimeline.addEventListener('touchstart', function(e) {
+            if (e.touches.length >= 2) return;
+            if (e.target.classList && e.target.classList.contains('play-dot')) return;
+            e.stopPropagation();
+            e.preventDefault();
+            draggingTimeline = true;
+            scrubTimelineAt(e.touches[0].clientX);
+        }, { passive: false });
+        playTimeline.addEventListener('touchmove', function(e) {
+            if (!draggingTimeline || e.touches.length >= 2) return;
+            e.stopPropagation();
+            e.preventDefault();
+            scrubTimelineAt(e.touches[0].clientX);
+        }, { passive: false });
+        window.addEventListener('touchend', function() { draggingTimeline = false; });
     }
 
     var c = document.getElementById('cvs');
@@ -1405,6 +2596,17 @@ document.addEventListener("DOMContentLoaded", function() {
     });
     window.addEventListener('touchend', function(){
         if(PL.dragChart) PL.dragChart = false;
+    });
+    window.addEventListener('keydown', function(e) {
+        if (PL.state !== 'playback') return;
+        if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+        var tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (PL.selectedPointIdx >= 0 && PL.selectedPointIdx < PL.dataPoints.length) {
+            e.preventDefault();
+            e.stopPropagation();
+            PL.deleteSelectedPoint();
+        }
     });
 });
 </script>

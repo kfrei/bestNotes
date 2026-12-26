@@ -287,7 +287,7 @@ try { if (window.self !== window.top) document.documentElement.classList.add('is
     <!-- Lattice Controls -->
     <div id="controls-lattice" class="panel dynamic-controls hidden">
       <div class="slider-row">
-        <span>Ηλεκτρικό Πεδίο (E):</span>
+        <span id="label-field">Ηλεκτρικό Πεδίο (E):</span>
         <label class="switch">
           <input type="checkbox" id="chk-field">
           <span class="slider"></span>
@@ -296,9 +296,9 @@ try { if (window.self !== window.top) document.documentElement.classList.add('is
       <div id="lattice-conductor-extras" style="margin-top: 8px;">
         <hr style="border: none; border-top: 1px solid rgba(27, 42, 74, 0.1); margin: 4px 0 8px 0;">
         <div class="slider-row">
-          <span>Ελεύθερα e⁻: <span id="e-count">3</span></span>
+          <span><span id="label-free-e">Ελεύθερα e⁻:</span> <span id="e-count">3</span></span>
           <span style="font-size: 12px; font-weight: 600; color: #475569; display:flex; align-items:center; gap:6px;">
-            Τροχιές
+            <span id="label-trails">Τροχιές</span>
             <label class="switch switch-sm">
               <input type="checkbox" id="chk-trails" checked>
               <span class="slider"></span>
@@ -470,7 +470,78 @@ window.onload = function() {
   const latCondExtras = document.getElementById("lattice-conductor-extras");
   const latInsExtras = document.getElementById("lattice-insulator-extras");
   
+  // i18n (EL / EN)
+  let simLang = new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'el';
+  const I18N = {
+    el: {
+      title: 'Αγωγοί & Μονωτές',
+      tabAtomic: '🔬 Δομή Ατόμου',
+      tabLattice: '🔲 Πλέγμα Υλικού',
+      matConductor: '⚡ Αγωγός (Μέταλλο)',
+      matInsulator: '🚫 Μονωτής (Πλαστικό)',
+      headerAtomicConductor: 'Αγωγός: 5η στοιβάδα με ασθενή έλξη σθενών e⁻!',
+      headerAtomicInsulator: 'Μονωτής: Όλες οι στοιβάδες με ισχυρή έλξη!',
+      headerLatticeConductor: 'Πλέγμα Αγωγού: Ελεύθερα ηλεκτρόνια κινούνται!',
+      headerLatticeInsulator: 'Πλέγμα Μονωτή: Δεν υπάρχουν ελεύθερα ηλεκτρόνια.',
+      btnReset: '🔄 Επαναφορά',
+      btnReleaseCond: '👆 Απελευθέρωση e⁻',
+      btnReleaseIns: '👆 Προσπάθεια e⁻',
+      btnHideForces: '⬅ Απόκρυψη Δυνάμεων',
+      btnShowForces: '➡ Δυνάμεις Έλξης',
+      labelField: 'Ηλεκτρικό Πεδίο (E):',
+      labelFreeE: 'Ελεύθερα e⁻:',
+      labelTrails: 'Τροχιές',
+      insulatorNotice: '🚫 Στους μονωτές δεν υπάρχουν ελεύθερα ηλεκτρόνια! Ρεύμα I = 0.',
+      canvasNucleus: 'Πυρήνας (+)',
+      canvasFreeE: 'Ελεύθερο e⁻',
+      canvasWeakAttr: 'F_ελξ (Ασθενής)',
+      canvasStrongAttr: 'Ισχυρή έλξη! Κανένα e⁻ δεν ξεφεύγει!',
+      canvasNoCurrent: 'I = 0 (Δεν υπάρχει ρεύμα)'
+    },
+    en: {
+      title: 'Conductors & Insulators',
+      tabAtomic: '🔬 Atomic Structure',
+      tabLattice: '🔲 Material Lattice',
+      matConductor: '⚡ Conductor (Metal)',
+      matInsulator: '🚫 Insulator (Plastic)',
+      headerAtomicConductor: 'Conductor: 5th shell with weak attraction on valence e⁻!',
+      headerAtomicInsulator: 'Insulator: All shells are strongly bound!',
+      headerLatticeConductor: 'Conductor Lattice: Free electrons move through the lattice!',
+      headerLatticeInsulator: 'Insulator Lattice: There are no free electrons.',
+      btnReset: '🔄 Reset',
+      btnReleaseCond: '👆 Release e⁻',
+      btnReleaseIns: '👆 Try to release e⁻',
+      btnHideForces: '⬅ Hide Forces',
+      btnShowForces: '➡ Attractive Forces',
+      labelField: 'Electric Field (E):',
+      labelFreeE: 'Free e⁻:',
+      labelTrails: 'Trails',
+      insulatorNotice: '🚫 Insulators have no free electrons! Current I = 0.',
+      canvasNucleus: 'Nucleus (+)',
+      canvasFreeE: 'Free e⁻',
+      canvasWeakAttr: 'F_attr (Weak)',
+      canvasStrongAttr: 'Strong attraction! No e⁻ escapes!',
+      canvasNoCurrent: 'I = 0 (No current)'
+    }
+  };
+  function T(k) { return (I18N[simLang] || I18N.el)[k]; }
+
+  const lblField = document.getElementById("label-field");
+  const lblFreeE = document.getElementById("label-free-e");
+  const lblTrails = document.getElementById("label-trails");
+
   function updateUI() {
+    document.documentElement.lang = simLang;
+    document.title = T('title');
+    tAtomic.innerHTML = T('tabAtomic');
+    tLattice.innerHTML = T('tabLattice');
+    mConductor.innerHTML = T('matConductor');
+    mInsulator.innerHTML = T('matInsulator');
+    if (lblField) lblField.textContent = T('labelField');
+    if (lblFreeE) lblFreeE.textContent = T('labelFreeE');
+    if (lblTrails) lblTrails.textContent = T('labelTrails');
+    latInsExtras.textContent = T('insulatorNotice');
+
     tAtomic.className = "btn" + (stage==='atomic' ? " active-teal" : "");
     tLattice.className = "btn" + (stage==='lattice' ? " active-teal" : "");
     
@@ -482,35 +553,42 @@ window.onload = function() {
       cLattice.classList.add('hidden');
       if(material === 'conductor') {
         header.className = "header conductor";
-        header.innerHTML = "Αγωγός: 5η στοιβάδα με ασθενή έλξη σθενών e⁻!";
-        btnRelease.innerHTML = isReleased ? "🔄 Επαναφορά" : "👆 Απελευθέρωση e⁻";
+        header.innerHTML = T('headerAtomicConductor');
+        btnRelease.innerHTML = isReleased ? T('btnReset') : T('btnReleaseCond');
         btnRelease.style.background = "#1b2a4a";
         btnRelease.style.borderColor = "#1b2a4a";
       } else {
         header.className = "header insulator";
-        header.innerHTML = "Μονωτής: Όλες οι στοιβάδες με ισχυρή έλξη!";
-        btnRelease.innerHTML = isReleased ? "🔄 Επαναφορά" : "👆 Προσπάθεια e⁻";
+        header.innerHTML = T('headerAtomicInsulator');
+        btnRelease.innerHTML = isReleased ? T('btnReset') : T('btnReleaseIns');
         btnRelease.style.background = "#b91c1c";
         btnRelease.style.borderColor = "#b91c1c";
       }
-      btnForces.innerHTML = showForces ? "⬅ Απόκρυψη Δυνάμεων" : "➡ Δυνάμεις Έλξης";
+      btnForces.innerHTML = showForces ? T('btnHideForces') : T('btnShowForces');
       btnForces.className = "btn" + (showForces ? " active-teal" : "");
     } else {
       cAtomic.classList.add('hidden');
       cLattice.classList.remove('hidden');
       if(material === 'conductor') {
         header.className = "header conductor";
-        header.innerHTML = "Πλέγμα Αγωγού: Ελεύθερα ηλεκτρόνια κινούνται!";
+        header.innerHTML = T('headerLatticeConductor');
         latCondExtras.style.display = "block";
         latInsExtras.style.display = "none";
       } else {
         header.className = "header insulator";
-        header.innerHTML = "Πλέγμα Μονωτή: Δεν υπάρχουν ελεύθερα ηλεκτρόνια.";
+        header.innerHTML = T('headerLatticeInsulator');
         latCondExtras.style.display = "none";
         latInsExtras.style.display = "block";
       }
     }
   }
+
+  window.addEventListener('message', function(e) {
+    if (e.data && e.data.type === 'explainboards-set-lang' && (e.data.lang === 'en' || e.data.lang === 'el')) {
+      simLang = e.data.lang;
+      updateUI();
+    }
+  });
   
   tAtomic.onclick = () => { stage = 'atomic'; isReleased=false; freeElectronProgress=0; resetLatticeElectrons(); updateUI(); };
   tLattice.onclick = () => { stage = 'lattice'; isReleased=false; freeElectronProgress=0; resetLatticeElectrons(); updateUI(); };
@@ -748,7 +826,7 @@ window.onload = function() {
       ctx.moveTo(center.x, center.y-9); ctx.lineTo(center.x, center.y+9);
       ctx.strokeStyle = "white"; ctx.lineWidth = 3.5; ctx.lineCap = 'round'; ctx.stroke();
       
-      drawLabel(ctx, "Πυρήνας (+)", center.x - 38, center.y - 42, "#D32F2F", 16, true);
+      drawLabel(ctx, T('canvasNucleus'), center.x - 38, center.y - 42, "#D32F2F", 16, true);
       
       let r1 = 40, r2 = 75, r3 = 110, r4 = 145, r5 = 180;
       
@@ -787,13 +865,13 @@ window.onload = function() {
         let valPos;
         if(isReleased) {
           valPos = (freePos.x===0 && freePos.y===0) ? {x: center.x+210, y: center.y-110} : freePos;
-          drawLabel(ctx, "Ελεύθερο e⁻", valPos.x - 30, valPos.y - 28, "#D32F2F", 16, true);
+          drawLabel(ctx, T('canvasFreeE'), valPos.x - 30, valPos.y - 28, "#D32F2F", 16, true);
         } else {
           let a = atomAngle*0.8;
           valPos = {x: center.x + Math.cos(a)*r5, y: center.y + Math.sin(a)*r5};
           if(showForces) {
             drawForceVector(ctx, valPos, center, "#EF5350", 0.7, 10);
-            drawLabel(ctx, "F_ελξ (Ασθενής)", valPos.x - 38, valPos.y + 16, "#C2185B", 14, true);
+            drawLabel(ctx, T('canvasWeakAttr'), valPos.x - 38, valPos.y + 16, "#C2185B", 14, true);
           }
         }
         drawElectronDot(ctx, valPos.x, valPos.y, valColor);
@@ -802,7 +880,7 @@ window.onload = function() {
         if(isReleased) {
           oShift.x = Math.sin(atomAngle*25)*8 + Math.cos(atomAngle*40)*4;
           oShift.y = Math.cos(atomAngle*25)*8 + Math.sin(atomAngle*40)*4;
-          drawLabel(ctx, "Ισχυρή έλξη! Κανένα e⁻ δεν ξεφεύγει!", center.x - 140, center.y + 160, "#D32F2F", 16, true);
+          drawLabel(ctx, T('canvasStrongAttr'), center.x - 140, center.y + 160, "#D32F2F", 16, true);
         }
         let nc = {x: center.x + oShift.x, y: center.y + oShift.y};
         drawEPair(r5, 4, 0, "#AD1457", 12, 1.5); // use nc for center inside drawEPair, but we defined drawEPair with `center`, let's just do it manually for shift:
@@ -868,7 +946,7 @@ window.onload = function() {
           drawArrow(ctx, tx+15, logicalHeight-14, tx-35, logicalHeight-14, "#000", 2.0);
           drawLabel(ctx, "I > 0", tx+22, logicalHeight-10, "#000", 16, true);
         } else {
-          drawLabel(ctx, "I = 0 (Δεν υπάρχει ρεύμα)", tx-60, logicalHeight-10, "#D32F2F", 15, true);
+          drawLabel(ctx, T('canvasNoCurrent'), tx-60, logicalHeight-10, "#D32F2F", 15, true);
         }
       }
       

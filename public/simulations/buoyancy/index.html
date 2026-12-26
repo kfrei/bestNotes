@@ -187,8 +187,8 @@
 <body>
 <div class="app" id="appRoot">
   <div class="title-block">
-    <h1>Άνωση και δυνάμεις υγρών</h1>
-    <p>Σύρε το σώμα μέσα στο δοχείο για Άνωση, στάθμη (ΔV) &amp; υδροστατική πίεση</p>
+    <h1 id="titleH1">Άνωση και δυνάμεις υγρών</h1>
+    <p id="titleSub">Σύρε το σώμα μέσα στο δοχείο για Άνωση, στάθμη (ΔV) &amp; υδροστατική πίεση</p>
   </div>
 
   <!-- Draggable Warm Liquid Glass Mini-Player -->
@@ -206,7 +206,7 @@
   <div class="stage-card">
     <canvas id="simCanvas"></canvas>
     <div id="infoCard" class="info-card">
-      <div class="info-line info-weight">Βάρος (B): 10.0 N</div>
+      <div id="weightReadout" class="info-line info-weight">Βάρος (B): 10.0 N</div>
       <div id="buoyancyReadout" class="info-line info-buoyancy">Άνωση (A): 0.0 N</div>
       <div id="volumeReadout" class="info-line info-volume">ΔV = 0 mL</div>
     </div>
@@ -223,6 +223,43 @@
   } catch (e) {
     document.documentElement.classList.add('is-embedded');
   }
+
+  let currentLang = new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'el';
+  const I18N = {
+    el: {
+      title: 'Άνωση και δυνάμεις υγρών',
+      subtitle: 'Σύρε το σώμα μέσα στο δοχείο για Άνωση, στάθμη (ΔV) & υδροστατική πίεση',
+      miniDragTitle: 'Σύρε για μετακίνηση',
+      resetTitle: 'Επαναφορά',
+      forcesTitle: 'Εμφάνιση Βάρους (B) & Άνωσης (A)',
+      forcesLabel: 'Βάρος, Άνωση',
+      liquidTitle: 'Εμφάνιση δυνάμεων από το υγρό',
+      liquidLabel: 'Δυνάμεις από Υγρό',
+      weightReadout: 'Βάρος (B): 10.0 N',
+      buoyancyPrefix: 'Άνωση (A): ',
+      vecWeight: 'B',
+      vecBuoyancy: 'A'
+    },
+    en: {
+      title: 'Buoyancy and Fluid Forces',
+      subtitle: 'Drag the block into the beaker for Buoyancy, water level (ΔV) & hydrostatic pressure',
+      miniDragTitle: 'Drag to move',
+      resetTitle: 'Reset',
+      forcesTitle: 'Show Weight (W) & Buoyancy (B)',
+      forcesLabel: 'Weight, Buoyancy',
+      liquidTitle: 'Show fluid pressure forces',
+      liquidLabel: 'Liquid Forces',
+      weightReadout: 'Weight (W): 10.0 N',
+      buoyancyPrefix: 'Buoyancy (B): ',
+      vecWeight: 'W',
+      vecBuoyancy: 'B'
+    }
+  };
+  function tr() { return I18N[currentLang] || I18N.el; }
+
+  const titleH1 = document.getElementById('titleH1');
+  const titleSub = document.getElementById('titleSub');
+  const weightReadout = document.getElementById('weightReadout');
 
   // Logical coordinate box anchored tight below mini-player, with generous bottom clearance so B & bottom arrows NEVER clip
   const LOGICAL_W = 500;
@@ -350,19 +387,33 @@
     ctx.restore();
   }
 
+  function applyStaticLang() {
+    const t = tr();
+    document.documentElement.lang = currentLang;
+    document.title = t.title;
+    if (titleH1) titleH1.textContent = t.title;
+    if (titleSub) titleSub.textContent = t.subtitle;
+    if (miniPlayer) miniPlayer.title = t.miniDragTitle;
+    if (btnReset) btnReset.title = t.resetTitle;
+    if (chkForces) chkForces.title = t.forcesTitle;
+    if (chkLiquid) chkLiquid.title = t.liquidTitle;
+    if (weightReadout) weightReadout.textContent = t.weightReadout;
+  }
+
   function updateControlsUI(ratio) {
+    const t = tr();
     const isImmersed = ratio > 0;
     const displacedMl = Math.round(ratio * 100);
 
     chkForces.classList.toggle('active', showForces);
-    lblForces.textContent = showForces ? '✓ Βάρος, Άνωση' : 'Βάρος, Άνωση';
+    lblForces.textContent = showForces ? ('✓ ' + t.forcesLabel) : t.forcesLabel;
 
     chkLiquid.classList.toggle('active', showLiquidForces);
     chkLiquid.classList.toggle('disabled', !isImmersed);
-    lblLiquid.textContent = showLiquidForces ? '✓ Δυνάμεις από Υγρό' : 'Δυνάμεις από Υγρό';
+    lblLiquid.textContent = showLiquidForces ? ('✓ ' + t.liquidLabel) : t.liquidLabel;
 
     infoCard.classList.toggle('visible', showForces);
-    buoyancyReadout.textContent = 'Άνωση (A): ' + (ratio * 10).toFixed(1) + ' N';
+    buoyancyReadout.textContent = t.buoyancyPrefix + (ratio * 10).toFixed(1) + ' N';
     volumeReadout.textContent = 'ΔV = +' + displacedMl + ' mL (' + (400 + displacedMl) + ' mL)';
 
     dvPill.textContent = 'ΔV = +' + displacedMl + ' mL (' + (400 + displacedMl) + ' mL)';
@@ -623,21 +674,22 @@
       }
     }
 
-    // 7. Main Forces (Weight B & Buoyancy A) — sized to always fit cleanly within LOGICAL_H
+    // 7. Main Forces (Weight & Buoyancy) — sized to always fit cleanly within LOGICAL_H
     if (showForces) {
+      const t = tr();
       const vecLen = 140;
       drawArrow(centerX, blockY, centerX, blockY + vecLen, '#15803d', 5.5, 18);
       ctx.fillStyle = '#15803d';
       ctx.font = 'bold 26px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'alphabetic';
-      ctx.fillText('B', centerX + 16, blockY + vecLen - 4);
+      ctx.fillText(t.vecWeight, centerX + 16, blockY + vecLen - 4);
 
       if (immersedRatio > 0.05) {
         const buoyLen = vecLen * immersedRatio;
         drawArrow(centerX, blockY, centerX, blockY - buoyLen, '#0284c7', 5.5, 18);
         ctx.fillStyle = '#0284c7';
-        ctx.fillText('A', centerX + 16, blockY - buoyLen + 20);
+        ctx.fillText(t.vecBuoyancy, centerX + 16, blockY - buoyLen + 20);
       }
     }
 
@@ -738,6 +790,14 @@
 
   window.addEventListener('message', (e) => {
     if (!e.data) return;
+    if (e.data.type === 'explainboards-set-lang' && (e.data.lang === 'en' || e.data.lang === 'el')) {
+      if (currentLang !== e.data.lang) {
+        currentLang = e.data.lang;
+        applyStaticLang();
+        render();
+      }
+      return;
+    }
     if (e.data.type === 'explainboards-sim-visibility') {
       isPageVisible = Boolean(e.data.visible);
       if (isPageVisible && waveAmp >= 0.08) scheduleWaveLoop();
@@ -766,6 +826,7 @@
   });
 
   window.addEventListener('resize', render);
+  applyStaticLang();
   render();
 
   window.addEventListener('wheel', function(e) {

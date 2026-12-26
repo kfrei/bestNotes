@@ -9,6 +9,8 @@ import { markSimLoopStopped } from "../../utils/perfTelemetry";
 import type { Notebook, NotePage } from "../../types/note";
 import { LanguageSwitcher } from "../../i18n/LanguageSwitcher";
 import { getActiveCanvasLocale } from "../../i18n/canvasLocale";
+import { useI18n } from "../../i18n/I18nContext";
+import { getSimDisplayCategoryLabel, getSimDisplayTitle, getSimLibraryItemById } from "../../simulations/ui/simLibraryCatalog";
 
 const LazyAdminPerfPill = React.lazy(() =>
   import("../AdminPerfPill").then((m) => ({ default: m.AdminPerfPill }))
@@ -29,6 +31,8 @@ export interface EditorNavHeaderCtx {
 }
 
 export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) => {
+  const { locale } = useI18n();
+  const isEn = locale === 'en';
   const [showDeleteAccountModal, setShowDeleteAccountModal] = React.useState(false);
   const {
     activeDrawingPageIndexRef,
@@ -493,6 +497,11 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
           {Array.isArray(openSimTabs) &&
             openSimTabs.map((simTab: { id: string; title: string; categoryLabel?: string }) => {
               const isSimActive = viewMode === 'editor' && activeSimTabId === simTab.id;
+              const catalogMeta = getSimLibraryItemById(simTab.id);
+              const tabTitle = catalogMeta ? getSimDisplayTitle(catalogMeta, locale) : simTab.title;
+              const tabCat = catalogMeta
+                ? getSimDisplayCategoryLabel(catalogMeta, locale)
+                : simTab.categoryLabel || (isEn ? 'Library' : 'Βιβλιοθήκη');
               return (
                 <div
                   key={`sim-tab-${simTab.id}`}
@@ -500,7 +509,7 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                     setActiveSimTabId?.(simTab.id);
                     setViewMode('editor');
                   }}
-                  title={`${simTab.title} (Βιβλιοθήκη Προσομοιώσεων)`}
+                  title={`${tabTitle} (${isEn ? 'Simulation Library' : 'Βιβλιοθήκη Προσομοιώσεων'})`}
                   className={`w-fit shrink-0 max-w-[300px] flex items-center gap-1.5 pl-2.5 pr-2 py-1 rounded-t-lg text-xs font-medium whitespace-nowrap transition cursor-pointer ${
                     isSimActive
                       ? 'bg-[#f4f5f7] text-[#1b2a4a] font-semibold shadow-sm'
@@ -513,9 +522,9 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                         isSimActive ? 'text-[#64748b]' : 'text-slate-300/80'
                       }`}
                     >
-                      🔬 {simTab.categoryLabel || 'Βιβλιοθήκη'}
+                      🔬 {tabCat}
                     </span>
-                    <span className="truncate font-semibold">{simTab.title}</span>
+                    <span className="truncate font-semibold">{tabTitle}</span>
                   </div>
                   <button
                     type="button"
@@ -523,7 +532,7 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                       e.stopPropagation();
                       closeSimLibraryTab?.(simTab.id);
                     }}
-                    title="Κλείσιμο καρτέλας προσομοίωσης"
+                    title={isEn ? 'Close simulation tab' : 'Κλείσιμο καρτέλας προσομοίωσης'}
                     className="shrink-0 ml-0.5 opacity-65 hover:opacity-100 hover:bg-black/10 p-0.5 rounded transition cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />

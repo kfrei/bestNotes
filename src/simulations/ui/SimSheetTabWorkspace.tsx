@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { SimLibraryItem } from './simLibraryCatalog';
+import { buildSimUrl, getSimDisplayTitle, type SimLibraryItem } from './simLibraryCatalog';
+import { useI18n } from '../../i18n/I18nContext';
 
 export const SIM_SHEET_MIN_ZOOM = 0.55;
 export const SIM_SHEET_MAX_ZOOM = 2.2;
@@ -21,11 +22,26 @@ export const SimSheetTabWorkspace: React.FC<SimSheetTabWorkspaceProps> = ({
   onZoomChange,
   onInsertChartImage,
 }) => {
+  const { locale } = useI18n();
   const deskRef = useRef<HTMLDivElement | null>(null);
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const initialLocaleRef = useRef(locale);
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
   const onZoomChangeRef = useRef(onZoomChange);
   onZoomChangeRef.current = onZoomChange;
+
+  // Push live language updates into the simulation iframe without reloading state
+  useEffect(() => {
+    try {
+      iframeRef.current?.contentWindow?.postMessage(
+        { type: 'explainboards-set-lang', lang: locale === 'en' ? 'en' : 'el' },
+        window.location.origin
+      );
+    } catch {
+      // ignore
+    }
+  }, [locale]);
 
   const [baseSize, setBaseSize] = useState<{ w: number; h: number }>({ w: 1060, h: 720 });
 
@@ -138,9 +154,10 @@ export const SimSheetTabWorkspace: React.FC<SimSheetTabWorkspaceProps> = ({
           }}
         >
           <iframe
+            ref={iframeRef}
             key={sim.id}
-            src={sim.url}
-            title={sim.title}
+            src={buildSimUrl(sim.url, initialLocaleRef.current)}
+            title={getSimDisplayTitle(sim, locale)}
             className="w-full h-full border-0 bg-[#f5f3ee]"
             allow="fullscreen"
           />

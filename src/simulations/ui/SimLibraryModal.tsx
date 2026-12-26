@@ -17,9 +17,14 @@ import {
 import {
   SIM_LIBRARY_ITEMS,
   SIM_CATEGORY_META,
+  buildSimUrl,
+  getSimDisplayCategoryLabel,
+  getSimDisplaySubtitle,
+  getSimDisplayTitle,
   type SimLibraryCategory,
   type SimLibraryItem,
 } from './simLibraryCatalog';
+import { useI18n } from '../../i18n/I18nContext';
 
 export type SimOpenMode = 'tab' | 'embed';
 
@@ -54,6 +59,8 @@ export const SimLibraryModal: React.FC<SimLibraryModalProps> = ({
   onEmbedSimInPage,
   onInsertChartImage,
 }) => {
+  const { locale } = useI18n();
+  const isEn = locale === 'en';
   const [selectedCategory, setSelectedCategory] = useState<SimLibraryCategory>('all');
   const [openMode, setOpenMode] = useState<SimOpenMode>('embed');
   const [activeItem, setActiveItem] = useState<SimLibraryItem | null>(null);
@@ -131,7 +138,7 @@ export const SimLibraryModal: React.FC<SimLibraryModalProps> = ({
                 className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#ede8dd] hover:bg-[#e2dacb] text-[#1b2a4a] text-xs font-bold cursor-pointer transition shrink-0"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Βιβλιοθήκη</span>
+                <span>{isEn ? 'Library' : 'Βιβλιοθήκη'}</span>
               </button>
             ) : (
               <div className="w-8 h-8 rounded-lg bg-[#1b2a4a] text-white flex items-center justify-center shrink-0">
@@ -140,11 +147,17 @@ export const SimLibraryModal: React.FC<SimLibraryModalProps> = ({
             )}
             <div className="min-w-0">
               <div className="text-sm font-bold text-[#1b2a4a] truncate">
-                {activeItem ? activeItem.title : 'Βιβλιοθήκη Προσομοιώσεων'}
+                {activeItem
+                  ? getSimDisplayTitle(activeItem, locale)
+                  : isEn
+                  ? 'Simulation Library'
+                  : 'Βιβλιοθήκη Προσομοιώσεων'}
               </div>
               <div className="text-[11px] text-[#64748b] truncate">
                 {activeItem
-                  ? activeItem.subtitle
+                  ? getSimDisplaySubtitle(activeItem, locale)
+                  : isEn
+                  ? 'Interactive Physics, Chemistry & Biology labs'
                   : 'Διαδραστικά εργαστήρια Φυσικής, Χημείας & Βιολογίας'}
               </div>
             </div>
@@ -165,10 +178,10 @@ export const SimLibraryModal: React.FC<SimLibraryModalProps> = ({
                   className={`relative z-10 flex items-center justify-center gap-1.5 py-1 text-[11.5px] font-bold transition-colors cursor-pointer ${
                     openMode === 'tab' ? 'text-[#1b2a4a]' : 'text-[#64748b] hover:text-[#1b2a4a]'
                   }`}
-                  title="Άνοιγμα της προσομοίωσης σε δική της καρτέλα"
+                  title={isEn ? 'Open simulation in its own tab' : 'Άνοιγμα της προσομοίωσης σε δική της καρτέλα'}
                 >
                   <PanelTop className={`w-3.5 h-3.5 ${openMode === 'tab' ? 'text-[#234978]' : ''}`} />
-                  <span>Νέο Tab</span>
+                  <span>{isEn ? 'New Tab' : 'Νέο Tab'}</span>
                 </button>
                 <button
                   type="button"
@@ -176,21 +189,25 @@ export const SimLibraryModal: React.FC<SimLibraryModalProps> = ({
                   className={`relative z-10 flex items-center justify-center gap-1.5 py-1 text-[11.5px] font-bold transition-colors cursor-pointer ${
                     openMode === 'embed' ? 'text-[#1b2a4a]' : 'text-[#64748b] hover:text-[#1b2a4a]'
                   }`}
-                  title="Εισαγωγή της προσομοίωσης ως αντικείμενο μέσα στη σελίδα (με μολύβι, laser & cut/paste)"
+                  title={
+                    isEn
+                      ? 'Embed simulation directly on the current page (supports laser & cut/paste)'
+                      : 'Εισαγωγή της προσομοίωσης ως αντικείμενο μέσα στη σελίδα (με μολύβι, laser & cut/paste)'
+                  }
                 >
                   <FilePlus2 className={`w-3.5 h-3.5 ${openMode === 'embed' ? 'text-[#234978]' : ''}`} />
-                  <span>Στη σελίδα</span>
+                  <span>{isEn ? 'On Page' : 'Στη σελίδα'}</span>
                 </button>
               </div>
             )}
             {activeItem && (
               <>
                 <a
-                  href={activeItem.url}
+                  href={buildSimUrl(activeItem.url, locale)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="p-1.5 rounded-lg bg-[#ede8dd]/80 hover:bg-[#e2dacb] text-[#334155] hover:text-[#1b2a4a] transition"
-                  title="Άνοιγμα σε νέα καρτέλα"
+                  title={isEn ? 'Open in new browser tab' : 'Άνοιγμα σε νέα καρτέλα'}
                 >
                   <ExternalLink className="w-4 h-4" />
                 </a>
@@ -198,7 +215,7 @@ export const SimLibraryModal: React.FC<SimLibraryModalProps> = ({
                   type="button"
                   onClick={() => setIsFullscreen((v) => !v)}
                   className="p-1.5 rounded-lg bg-[#ede8dd]/80 hover:bg-[#e2dacb] text-[#334155] hover:text-[#1b2a4a] cursor-pointer transition"
-                  title={isFullscreen ? 'Κανονικό μέγεθος' : 'Πλήρης οθόνη'}
+                  title={isFullscreen ? (isEn ? 'Normal size' : 'Κανονικό μέγεθος') : (isEn ? 'Fullscreen' : 'Πλήρης οθόνη')}
                 >
                   {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
                 </button>
@@ -208,7 +225,7 @@ export const SimLibraryModal: React.FC<SimLibraryModalProps> = ({
               type="button"
               onClick={onClose}
               className="p-1.5 rounded-lg bg-[#ede8dd]/80 hover:bg-[#e2dacb] text-[#475569] hover:text-[#1b2a4a] cursor-pointer transition"
-              title="Κλείσιμο"
+              title={isEn ? 'Close' : 'Κλείσιμο'}
             >
               <X className="w-4 h-4" />
             </button>
@@ -219,9 +236,9 @@ export const SimLibraryModal: React.FC<SimLibraryModalProps> = ({
         {activeItem ? (
           <div className="flex-1 min-h-0 p-2 bg-[#f5f3ee]">
             <iframe
-              key={activeItem.id}
-              src={activeItem.url}
-              title={activeItem.title}
+              key={`${activeItem.id}-${locale}`}
+              src={buildSimUrl(activeItem.url, locale)}
+              title={getSimDisplayTitle(activeItem, locale)}
               className="w-full h-full border border-[#dfd8cb] rounded-xl bg-[#f5f3ee]"
               allow="fullscreen"
             />
@@ -232,11 +249,11 @@ export const SimLibraryModal: React.FC<SimLibraryModalProps> = ({
             <div className="flex items-center gap-1.5 flex-wrap">
               {(
                 [
-                  { id: 'all', label: `Όλες (${SIM_LIBRARY_ITEMS.length})`, color: '#1b2a4a' },
-                  { id: 'mechanics', label: SIM_CATEGORY_META.mechanics.label, color: SIM_CATEGORY_META.mechanics.color },
-                  { id: 'chemistry', label: SIM_CATEGORY_META.chemistry.label, color: SIM_CATEGORY_META.chemistry.color },
-                  { id: 'electricity', label: SIM_CATEGORY_META.electricity.label, color: SIM_CATEGORY_META.electricity.color },
-                  { id: 'biology', label: SIM_CATEGORY_META.biology.label, color: SIM_CATEGORY_META.biology.color },
+                  { id: 'all', label: `${isEn ? 'All' : 'Όλες'} (${SIM_LIBRARY_ITEMS.length})`, color: '#1b2a4a' },
+                  { id: 'mechanics', label: isEn ? SIM_CATEGORY_META.mechanics.labelEn : SIM_CATEGORY_META.mechanics.label, color: SIM_CATEGORY_META.mechanics.color },
+                  { id: 'chemistry', label: isEn ? SIM_CATEGORY_META.chemistry.labelEn : SIM_CATEGORY_META.chemistry.label, color: SIM_CATEGORY_META.chemistry.color },
+                  { id: 'electricity', label: isEn ? SIM_CATEGORY_META.electricity.labelEn : SIM_CATEGORY_META.electricity.label, color: SIM_CATEGORY_META.electricity.color },
+                  { id: 'biology', label: isEn ? SIM_CATEGORY_META.biology.labelEn : SIM_CATEGORY_META.biology.label, color: SIM_CATEGORY_META.biology.color },
                 ] as const
               ).map((cat) => {
                 const isActive = selectedCategory === cat.id;
@@ -271,7 +288,7 @@ export const SimLibraryModal: React.FC<SimLibraryModalProps> = ({
                   <div className="w-[100px] h-[88px] shrink-0 rounded-lg overflow-hidden border border-[#e3ddd2] bg-[#f8f5ee] flex items-center justify-center relative">
                     <img
                       src={item.thumbnailUrl}
-                      alt={item.title}
+                      alt={getSimDisplayTitle(item, locale)}
                       loading="lazy"
                       className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105"
                     />
@@ -288,7 +305,7 @@ export const SimLibraryModal: React.FC<SimLibraryModalProps> = ({
                         }}
                       >
                         {renderCategoryIcon(item.category, item.accentColor, 'w-3 h-3 shrink-0')}
-                        <span>{item.categoryLabel}</span>
+                        <span>{getSimDisplayCategoryLabel(item, locale)}</span>
                       </span>
                       {item.badgeText && (
                         <span className="px-1.5 py-0.5 rounded-[5px] text-[10px] font-bold bg-[#1b2a4a]/10 text-[#1b2a4a]">
@@ -297,10 +314,10 @@ export const SimLibraryModal: React.FC<SimLibraryModalProps> = ({
                       )}
                     </div>
                     <div className="text-[13px] font-bold text-[#1b2a4a] group-hover:text-[#234978] leading-snug line-clamp-2">
-                      {item.title}
+                      {getSimDisplayTitle(item, locale)}
                     </div>
                     <div className="text-[11px] text-[#64748b] leading-snug line-clamp-2">
-                      {item.subtitle}
+                      {getSimDisplaySubtitle(item, locale)}
                     </div>
                   </div>
                 </button>

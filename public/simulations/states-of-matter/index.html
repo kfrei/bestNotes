@@ -320,8 +320,8 @@
 <div class="app">
   <div class="header-row">
     <div class="title-block">
-      <h1>Καταστάσεις Ύλης</h1>
-      <p>Σύρε τη μπάρα θερμοκρασίας (−30°C έως 130°C) ή διάλεξε κατάσταση για να δεις τη συμπεριφορά των μορίων.</p>
+      <h1 id="titleH1">Καταστάσεις Ύλης</h1>
+      <p id="titleSub">Σύρε τη μπάρα θερμοκρασίας (−30°C έως 130°C) ή διάλεξε κατάσταση για να δεις τη συμπεριφορά των μορίων.</p>
     </div>
     <button id="btnInfo" class="info-btn" type="button">ℹ Θεωρία</button>
   </div>
@@ -338,15 +338,15 @@
 
   <div class="stats-row">
     <div class="stat">
-      <div class="stat-label">Θερμοκρασία</div>
+      <div id="lblTemp" class="stat-label">Θερμοκρασία</div>
       <div class="stat-val" id="statTemp" style="color:#234978;">-20°C</div>
     </div>
     <div class="stat">
-      <div class="stat-label">Κατάσταση</div>
+      <div id="lblState" class="stat-label">Κατάσταση</div>
       <div class="stat-val" id="statState" style="color:#234978;">🧊 Στερεή</div>
     </div>
     <div class="stat">
-      <div class="stat-label">Δεσμοί</div>
+      <div id="lblBonds" class="stat-label">Δεσμοί</div>
       <div class="stat-val" id="statBonds" style="color:#234978;">Ισχυροί</div>
     </div>
   </div>
@@ -355,9 +355,10 @@
 <div id="infoModal" class="modal-backdrop">
   <div class="modal-box">
     <div class="modal-head">
-      <h2>Οι 3 Καταστάσεις της Ύλης</h2>
+      <h2 id="modalTitle">Οι 3 Καταστάσεις της Ύλης</h2>
       <button id="btnCloseInfo" class="modal-close" type="button">✕</button>
     </div>
+    <div id="modalBody">
     <div class="info-card" style="background:rgba(35,73,120,0.07);border-color:#234978;">
       <h3 style="color:#1b2a4a;">🧊 Στερεή Κατάσταση</h3>
       Τα μόρια βρίσκονται σε τακτικές θέσεις (κρυσταλλικό πλέγμα) και ταλαντώνονται γύρω από σταθερές θέσεις ισορροπίας.<br>
@@ -386,6 +387,7 @@
         <tr><td>Απόθεση</td><td>Αέρια → Στερεή</td><td>Ποικίλλει</td><td>Αποβολή</td></tr>
       </tbody>
     </table>
+    </div>
   </div>
 </div>
 
@@ -466,6 +468,81 @@
     }
   })();
 
+  let currentLang = new URLSearchParams(window.location.search).get('lang') === 'en' ? 'en' : 'el';
+  const I18N = {
+    el: {
+      title: 'Καταστάσεις Ύλης',
+      subtitle: 'Σύρε τη μπάρα θερμοκρασίας (−30°C έως 130°C) ή διάλεξε κατάσταση για να δεις τη συμπεριφορά των μορίων.',
+      btnInfo: 'ℹ Θεωρία',
+      chips: ['🧊 Στερεή', '💧 Υγρή', '☁️ Αέρια'],
+      lblTemp: 'Θερμοκρασία',
+      lblState: 'Κατάσταση',
+      lblBonds: 'Δεσμοί',
+      bonds: ['Ισχυροί', 'Μέτριοι', 'Ασθενείς'],
+      modalTitle: 'Οι 3 Καταστάσεις της Ύλης',
+      modalHtml:
+        '<div class="info-card" style="background:rgba(35,73,120,0.07);border-color:#234978;">' +
+          '<h3 style="color:#1b2a4a;">🧊 Στερεή Κατάσταση</h3>' +
+          'Τα μόρια βρίσκονται σε τακτικές θέσεις (κρυσταλλικό πλέγμα) και ταλαντώνονται γύρω από σταθερές θέσεις ισορροπίας.<br>' +
+          '• Σταθερό σχήμα &amp; σταθερός όγκος • Ισχυροί διαμοριακοί δεσμοί' +
+        '</div>' +
+        '<div class="info-card" style="background:rgba(2,132,199,0.07);border-color:#0284c7;">' +
+          '<h3 style="color:#0369a1;">💧 Υγρή Κατάσταση</h3>' +
+          'Τα μόρια κινούνται ελεύθερα αλλά παραμένουν κοντά μεταξύ τους. Ρέουν και παίρνουν το σχήμα του δοχείου.<br>' +
+          '• Μεταβλητό σχήμα, σταθερός όγκος • Μέτριοι διαμοριακοί δεσμοί' +
+        '</div>' +
+        '<div class="info-card" style="background:rgba(217,119,6,0.07);border-color:#d97706;">' +
+          '<h3 style="color:#b45309;">☁️ Αέρια Κατάσταση</h3>' +
+          'Τα μόρια κινούνται γρήγορα και ελεύθερα προς όλες τις κατευθύνσεις, γεμίζοντας ολόκληρο τον διαθέσιμο χώρο.<br>' +
+          '• Μεταβλητό σχήμα &amp; όγκος • Πολύ ασθενείς διαμοριακοί δεσμοί' +
+        '</div>' +
+        '<table><thead><tr><th>Μετάβαση</th><th>Από → Σε</th><th>Θερμ.</th><th>Ενέργεια</th></tr></thead><tbody>' +
+          '<tr><td>Τήξη</td><td>Στερεή → Υγρή</td><td>0°C (νερό)</td><td>Απορρόφηση</td></tr>' +
+          '<tr><td>Πήξη</td><td>Υγρή → Στερεή</td><td>0°C (νερό)</td><td>Αποβολή</td></tr>' +
+          '<tr><td>Βρασμός</td><td>Υγρή → Αέρια</td><td>100°C (νερό)</td><td>Απορρόφηση</td></tr>' +
+          '<tr><td>Υγροποίηση</td><td>Αέρια → Υγρή</td><td>100°C (νερό)</td><td>Αποβολή</td></tr>' +
+          '<tr><td>Εξάχνωση</td><td>Στερεή → Αέρια</td><td>Ποικίλλει</td><td>Απορρόφηση</td></tr>' +
+          '<tr><td>Απόθεση</td><td>Αέρια → Στερεή</td><td>Ποικίλλει</td><td>Αποβολή</td></tr>' +
+        '</tbody></table>'
+    },
+    en: {
+      title: 'States of Matter',
+      subtitle: 'Drag the temperature bar (−30°C to 130°C) or choose a state to observe molecular motion.',
+      btnInfo: 'ℹ Theory',
+      chips: ['🧊 Solid', '💧 Liquid', '☁️ Gas'],
+      lblTemp: 'Temperature',
+      lblState: 'State',
+      lblBonds: 'Bonds',
+      bonds: ['Strong', 'Moderate', 'Weak'],
+      modalTitle: 'The 3 States of Matter',
+      modalHtml:
+        '<div class="info-card" style="background:rgba(35,73,120,0.07);border-color:#234978;">' +
+          '<h3 style="color:#1b2a4a;">🧊 Solid State</h3>' +
+          'Molecules occupy ordered positions in a crystal lattice and vibrate around fixed equilibrium points.<br>' +
+          '• Definite shape &amp; definite volume • Strong intermolecular bonds' +
+        '</div>' +
+        '<div class="info-card" style="background:rgba(2,132,199,0.07);border-color:#0284c7;">' +
+          '<h3 style="color:#0369a1;">💧 Liquid State</h3>' +
+          'Molecules move freely while staying close together. Liquids flow and take the shape of their container.<br>' +
+          '• Variable shape, definite volume • Moderate intermolecular bonds' +
+        '</div>' +
+        '<div class="info-card" style="background:rgba(217,119,6,0.07);border-color:#d97706;">' +
+          '<h3 style="color:#b45309;">☁️ Gas State</h3>' +
+          'Molecules move rapidly and freely in all directions, expanding to fill the entire available volume.<br>' +
+          '• Variable shape &amp; volume • Very weak intermolecular bonds' +
+        '</div>' +
+        '<table><thead><tr><th>Transition</th><th>From → To</th><th>Temp.</th><th>Energy</th></tr></thead><tbody>' +
+          '<tr><td>Melting</td><td>Solid → Liquid</td><td>0°C (water)</td><td>Absorbed</td></tr>' +
+          '<tr><td>Freezing</td><td>Liquid → Solid</td><td>0°C (water)</td><td>Released</td></tr>' +
+          '<tr><td>Boiling</td><td>Liquid → Gas</td><td>100°C (water)</td><td>Absorbed</td></tr>' +
+          '<tr><td>Condensation</td><td>Gas → Liquid</td><td>100°C (water)</td><td>Released</td></tr>' +
+          '<tr><td>Sublimation</td><td>Solid → Gas</td><td>Varies</td><td>Absorbed</td></tr>' +
+          '<tr><td>Deposition</td><td>Gas → Solid</td><td>Varies</td><td>Released</td></tr>' +
+        '</tbody></table>'
+    }
+  };
+  function tr() { return I18N[currentLang] || I18N.el; }
+
   const canvas = document.getElementById('simCanvas');
   const ctx = canvas.getContext('2d');
   const statTemp = document.getElementById('statTemp');
@@ -473,6 +550,32 @@
   const statBonds = document.getElementById('statBonds');
   const chips = Array.from(document.querySelectorAll('.chip'));
   const infoModal = document.getElementById('infoModal');
+
+  function applyStaticLang() {
+    const t = tr();
+    document.documentElement.lang = currentLang;
+    document.title = t.title;
+    const h1 = document.getElementById('titleH1');
+    const sub = document.getElementById('titleSub');
+    const btnInfo = document.getElementById('btnInfo');
+    const lblTemp = document.getElementById('lblTemp');
+    const lblState = document.getElementById('lblState');
+    const lblBonds = document.getElementById('lblBonds');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalBody = document.getElementById('modalBody');
+    if (h1) h1.textContent = t.title;
+    if (sub) sub.textContent = t.subtitle;
+    if (btnInfo) btnInfo.textContent = t.btnInfo;
+    if (lblTemp) lblTemp.textContent = t.lblTemp;
+    if (lblState) lblState.textContent = t.lblState;
+    if (lblBonds) lblBonds.textContent = t.lblBonds;
+    if (modalTitle) modalTitle.textContent = t.modalTitle;
+    if (modalBody) modalBody.innerHTML = t.modalHtml;
+    chips.forEach((c) => {
+      const idx = Number(c.dataset.state);
+      c.textContent = t.chips[idx];
+    });
+  }
 
   function classify(t) {
     if (t < 0) return 0;
@@ -533,13 +636,14 @@
   }
 
   function updateUI() {
+    const t = tr();
     const st = classify(temperature);
     const col = st === 0 ? '#234978' : st === 1 ? '#0284c7' : '#b45309';
     statTemp.textContent = Math.round(temperature) + '°C';
     statTemp.style.color = col;
-    statState.textContent = st === 0 ? '🧊 Στερεή' : st === 1 ? '💧 Υγρή' : '☁️ Αέρια';
+    statState.textContent = t.chips[st];
     statState.style.color = col;
-    statBonds.textContent = st === 0 ? 'Ισχυροί' : st === 1 ? 'Μέτριοι' : 'Ασθενείς';
+    statBonds.textContent = t.bonds[st];
     statBonds.style.color = col;
 
     chips.forEach((c) => {
@@ -891,6 +995,18 @@
     requestAnimationFrame(loop);
   }
 
+  window.addEventListener('message', (e) => {
+    if (e.data && e.data.type === 'explainboards-set-lang' && (e.data.lang === 'en' || e.data.lang === 'el')) {
+      if (currentLang !== e.data.lang) {
+        currentLang = e.data.lang;
+        applyStaticLang();
+        updateUI();
+        render();
+      }
+    }
+  });
+
+  applyStaticLang();
   updateUI();
   requestAnimationFrame(loop);
 

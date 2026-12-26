@@ -17,6 +17,7 @@ import { TutorialVideosStrip } from "./TutorialVideosStrip";
 import { VideoBookmarkBadge } from "./VideoBookmarkBadge";
 import { LivePdfBookmarkBadge } from "./LivePdfBookmarkBadge";
 import { LibraryNoteMiniThumb } from "../../../components/LibraryNoteMiniThumb";
+import { renderSvgSimEmbedsPreview } from "../../../simulations/ui/renderSvgSimEmbedsPreview";
 import { PageHeatSimsThumbCanvas } from "../../../components/PageHeatSimsThumbCanvas";
 import { renderSvgWorksheetBlocksPreview } from "../../worksheets/renderSvgWorksheetBlocksPreview";
 import { buildLibraryFilterChips, formatRecentRelativeLabel } from "../../../utils/libraryUiHelpers";
@@ -694,6 +695,7 @@ export const LibraryGridView: React.FC<{ ctx: LibraryWorkspaceViewCtx; viewCtx: 
                                         height={im.height}
                                       />
                                     ))}
+                                    {renderSvgSimEmbedsPreview(p0.simEmbeds, pW, pH, `grid-${nb.id}`)}
                                     {(p0.strokes || []).map((st) => {
                                       if (!st.points || st.points.length === 0) return null;
                                       if (st.points.length === 1) {
