@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   Sparkles,
@@ -127,6 +128,66 @@ export const LiquidUpgradeModal: React.FC<LiquidUpgradeModalProps> = ({
   onSignInGoogle,
 }) => {
   const [copiedEmail, setCopiedEmail] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number; width: number; maxHeight: number; originX: number }>({
+    top: 68,
+    left: 120,
+    width: 896,
+    maxHeight: 760,
+    originX: 448,
+  });
+  const [entered, setEntered] = useState(false);
+  const [settled, setSettled] = useState(false);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    if (!isOpen || typeof window === 'undefined') return;
+    const updatePos = () => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const width = Math.min(896, vw - 24);
+      const trigger = document.querySelector('[data-popover-trigger="plans"]') as HTMLElement | null;
+      const rect = trigger?.getBoundingClientRect();
+      const hasVisibleTrigger = rect && rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.bottom < vh - 120;
+      const top = hasVisibleTrigger ? Math.round(rect.bottom + 10) : Math.max(20, Math.round((vh - Math.min(680, vh - 40)) / 2));
+      const left = Math.max(12, Math.round((vw - width) / 2));
+      const originX = hasVisibleTrigger
+        ? Math.max(24, Math.min(width - 24, Math.round(rect.left + rect.width / 2 - left)))
+        : Math.round(width / 2);
+      const maxHeight = Math.max(320, vh - top - 16);
+      setPos({ top, left, width, maxHeight, originX });
+    };
+    updatePos();
+    window.addEventListener('resize', updatePos);
+    return () => window.removeEventListener('resize', updatePos);
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setEntered(false);
+      setSettled(false);
+      return;
+    }
+    setEntered(false);
+    setSettled(false);
+    let settleTimer: number | null = null;
+    const rafId = window.requestAnimationFrame(() => {
+      setEntered(true);
+      settleTimer = window.setTimeout(() => setSettled(true), 290);
+    });
+    const onOutside = (e: Event) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (panelRef.current?.contains(target)) return;
+      if (target.closest?.('[data-popover-trigger="plans"]')) return;
+      onClose();
+    };
+    window.addEventListener('pointerdown', onOutside, true);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (settleTimer !== null) window.clearTimeout(settleTimer);
+      window.removeEventListener('pointerdown', onOutside, true);
+    };
+  }, [isOpen, onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -164,17 +225,47 @@ export const LiquidUpgradeModal: React.FC<LiquidUpgradeModalProps> = ({
     }\nΕπιθυμητό πλάνο: PLUS / ULTRA\n\nΕυχαριστώ!`
   );
 
-  return (
-    <div
-      className="fixed inset-0 z-[10050] flex items-center justify-center p-3 sm:p-5 bg-slate-900/45 backdrop-blur-md animate-in fade-in duration-150"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-    >
+  return createPortal(
+    <>
       <div
+        onClick={onClose}
+        style={{
+          backdropFilter: 'blur(5px)',
+          WebkitBackdropFilter: 'blur(5px)',
+          background: 'rgba(251, 249, 244, 0.22)',
+          opacity: entered ? 1 : 0,
+          transition: 'opacity 200ms cubic-bezier(0.22, 1, 0.36, 1)',
+        }}
+        className="fixed inset-0 z-[10049]"
+      />
+      <div
+        ref={panelRef}
+        data-ui-panel="true"
+        data-popover-panel="plans"
+        role="dialog"
+        aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-4xl max-h-[92vh] overflow-y-auto overscroll-contain ipados-liquid-glass bg-[#fdfbf7]/92 backdrop-blur-2xl backdrop-saturate-200 border border-white/90 rounded-3xl shadow-[0_28px_70px_-14px_rgba(15,23,42,0.35),inset_0_1px_1px_rgba(255,255,255,0.95)] ring-1 ring-black/5 p-5 sm:p-7 space-y-5 text-[#1b2a4a]"
+        onPointerDown={(e) => e.stopPropagation()}
+        onWheel={(e) => e.stopPropagation()}
+        style={{
+          top: pos.top,
+          left: pos.left,
+          width: pos.width,
+          maxHeight: pos.maxHeight,
+          transformOrigin: `${pos.originX}px 0px`,
+          backdropFilter: 'blur(24px) saturate(190%)',
+          WebkitBackdropFilter: 'blur(24px) saturate(190%)',
+          opacity: entered ? 1 : 0,
+          transform: settled
+            ? undefined
+            : entered
+              ? 'translate3d(0, 0, 0) scale(1)'
+              : 'translate3d(0, -10px, 0) scale(0.95)',
+          transition: settled
+            ? undefined
+            : 'opacity 190ms cubic-bezier(0.22, 1, 0.36, 1), transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+        }}
+        className="fixed z-[10050] overflow-y-auto overscroll-contain ipados-liquid-glass bg-[#fdfbf7]/36 border border-white/85 rounded-3xl shadow-[0_24px_60px_-14px_rgba(27,42,74,0.26),0_6px_18px_-4px_rgba(27,42,74,0.08),inset_0_1px_1px_rgba(255,255,255,0.95)] ring-1 ring-black/5 p-5 sm:p-7 space-y-5 text-[#1b2a4a]"
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-3">
@@ -517,6 +608,7 @@ export const LiquidUpgradeModal: React.FC<LiquidUpgradeModalProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </>,
+    document.body
   );
 };

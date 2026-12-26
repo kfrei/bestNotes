@@ -43,6 +43,13 @@ export const SimulationHostPanel: React.FC<{ ctx: SimulationHostPanelCtx }> = ({
   const { locale } = useI18n();
   const isEn = locale === 'en';
   const [showSimLibraryModal, setShowSimLibraryModal] = React.useState(false);
+  const [simLibraryAnchorRect, setSimLibraryAnchorRect] = React.useState<{
+    top: number;
+    left: number;
+    right: number;
+    bottom: number;
+  } | null>(null);
+  const simLibraryBtnRef = React.useRef<HTMLButtonElement | null>(null);
   const {
     acceptCircuitCompletionProposal,
     activeCanvasRef,
@@ -269,20 +276,49 @@ export const SimulationHostPanel: React.FC<{ ctx: SimulationHostPanelCtx }> = ({
 
                 {/* Top Standalone Simulations Library Button ("Βιβλιοθήκη") */}
                 <button
+                  ref={simLibraryBtnRef}
                   type="button"
-                  onClick={() => setShowSimLibraryModal(true)}
-                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg bg-[#fdfbf7]/85 hover:bg-white border border-[#d9d1c2] hover:border-[#234978]/50 text-[#1b2a4a] shadow-2xs transition cursor-pointer"
+                  onClick={() => {
+                    if (showSimLibraryModal) {
+                      setShowSimLibraryModal(false);
+                      return;
+                    }
+                    const btn = simLibraryBtnRef.current;
+                    if (btn) {
+                      const bRect = btn.getBoundingClientRect();
+                      const panelEl = btn.closest('[data-ui-panel="true"]') as HTMLElement | null;
+                      const pRect = panelEl ? panelEl.getBoundingClientRect() : bRect;
+                      setSimLibraryAnchorRect({
+                        top: bRect.top,
+                        bottom: bRect.bottom,
+                        left: pRect.left,
+                        right: pRect.right,
+                      });
+                    }
+                    setShowSimLibraryModal(true);
+                  }}
+                  className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg border shadow-2xs transition active:scale-[0.985] cursor-pointer ${
+                    showSimLibraryModal
+                      ? 'bg-[#1b2a4a] text-white border-[#1b2a4a]'
+                      : 'bg-[#fdfbf7]/85 hover:bg-white border-[#d9d1c2] hover:border-[#234978]/50 text-[#1b2a4a]'
+                  }`}
                   title={
                     isEn
                       ? 'Open Interactive Simulations Library (Video Motion Analysis, Electricity, Biology & more)'
                       : 'Άνοιγμα Βιβλιοθήκης Διαδραστικών Προσομοιώσεων (Video Motion Analysis, Ηλεκτρισμός κ.ά.)'
                   }
                 >
-                  <span className="flex items-center gap-2 text-xs font-bold">
-                    <Library className="w-3.5 h-3.5 text-[#234978]" />
+                  <span className="flex items-center gap-2 text-xs font-semibold">
+                    <Library className={`w-3.5 h-3.5 ${showSimLibraryModal ? 'text-white' : 'text-[#234978]'}`} />
                     <span>{isEn ? 'Library' : 'Βιβλιοθήκη'}</span>
                   </span>
-                  <span className="px-1.5 py-0.5 rounded-[5px] text-[10px] font-bold bg-[#234978]/12 text-[#234978]">
+                  <span
+                    className={`px-1.5 py-0.5 rounded-[5px] text-[10px] font-semibold ${
+                      showSimLibraryModal
+                        ? 'bg-white/20 text-white'
+                        : 'bg-[#234978]/12 text-[#234978]'
+                    }`}
+                  >
                     {SIM_LIBRARY_ITEMS.length}
                   </span>
                 </button>
@@ -290,6 +326,7 @@ export const SimulationHostPanel: React.FC<{ ctx: SimulationHostPanelCtx }> = ({
                 {showSimLibraryModal && (
                   <React.Suspense fallback={null}>
                     <LazySimLibraryModal
+                      anchorRect={simLibraryAnchorRect}
                       onClose={() => setShowSimLibraryModal(false)}
                       onOpenSimTab={(item) => {
                         setShowSimLibraryModal(false);
@@ -457,6 +494,15 @@ export const SimulationHostPanel: React.FC<{ ctx: SimulationHostPanelCtx }> = ({
                     }
                     onSavePresetToPage={ctx.saveCurrentGravityPresetToPage}
                     onRemovePresetFromPage={ctx.removeGravityPresetFromPage}
+                    selectedShapePreset={ctx.activeTool === 'shape' ? ctx.shapePreset : null}
+                    onSelectMechanicsObject={(presetId, label) => {
+                      setShapePreset(presetId);
+                      setActiveTool('shape');
+                      if (ctx.lastCreatedShapeIdsRef) {
+                        ctx.lastCreatedShapeIdsRef.current = [];
+                      }
+                      showToast(`⚙️ Έτοιμο για σχεδίαση: ${label}`);
+                    }}
                   />
                 ) : simActiveCategory === 'circuits' ? (
                   <LazyCircuitControlPanel
@@ -467,6 +513,15 @@ export const SimulationHostPanel: React.FC<{ ctx: SimulationHostPanelCtx }> = ({
                       jumpToExternalSim({ ...ext, category: 'circuits' })
                     }
                     selectedStrokeIds={selectedStrokeIds}
+                    selectedShapePreset={ctx.activeTool === 'shape' ? ctx.shapePreset : null}
+                    onSelectCircuitObject={(presetId, label) => {
+                      setShapePreset(presetId);
+                      setActiveTool('shape');
+                      if (ctx.lastCreatedShapeIdsRef) {
+                        ctx.lastCreatedShapeIdsRef.current = [];
+                      }
+                      showToast(`⚡ Έτοιμο για σχεδίαση: ${label}`);
+                    }}
                     isSimulating={isSimulating}
                     simCircuitSwitchClosed={simCircuitSwitchClosed}
                     simShowElectrons={simShowElectrons}

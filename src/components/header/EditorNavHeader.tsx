@@ -1,6 +1,6 @@
 import React from "react";
 import { AUTH_FLAG_STORAGE_KEY, AUTH_UID_STORAGE_KEY, SHOWCASE_ID_PREFIX, UI_SESSION_STORAGE_KEY, USER_EDITED_SESSION_STORAGE_KEY, isShowcaseNotebook } from "../../services/storage";
-import { ChevronLeft, ChevronRight, Cloud, Columns2, Download, ExternalLink, Globe, GraduationCap, Home, LogIn, LogOut, Play, Plus, Redo2, RefreshCw, Share2, ShieldCheck, SlidersHorizontal, Square, Trash2, Undo2, User as UserIcon, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ChevronLeft, ChevronRight, Cloud, Columns2, ExternalLink, Globe, GraduationCap, Hand, Home, LogIn, LogOut, Pen, Play, Plus, Redo2, RefreshCw, Share2, ShieldCheck, SlidersHorizontal, Square, Trash2, Undo2, User as UserIcon, X, ZoomIn, ZoomOut } from "lucide-react";
 import { SplitViewPickerPopover } from "../../features/splitView/SplitViewPickerPopover";
 import { isNotebookPublishedAsLivePdf } from "../../features/livePdf/livePdfCloudService";
 import { loadFirebase } from "../../services/firebaseLazy";
@@ -111,6 +111,7 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
     pageWidth,
     panRef,
     pauseAndReleaseSimulations,
+    pencilOnlyMode,
     performAllNotebooksDrivePdfSync,
     performCloudFirestoreSyncNow,
     performDrivePdfSync,
@@ -143,6 +144,7 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
     setIsSpringPaused,
     setIsSpringSimulating,
     setIsTvReceiverMode,
+    setPencilOnlyMode,
     setLiveTvJustSynced,
     setOpenNotebookIds,
     setPan,
@@ -593,6 +595,31 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
         <div className="flex items-center gap-1.5 pb-1.5">
           {viewMode === 'editor' && notebooks.length > 0 && (
             <>
+              {/* Pencil / Hand (Palm Rejection) toggle — compact dark-navy pill matching Undo/Zoom */}
+              {setPencilOnlyMode && (
+                <button
+                  type="button"
+                  onClick={() => setPencilOnlyMode(!pencilOnlyMode)}
+                  className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap border transition cursor-pointer ${
+                    pencilOnlyMode
+                      ? 'bg-[#263961] text-sky-200 border-sky-400/25 hover:bg-[#31487a]'
+                      : 'bg-white/10 text-slate-200 border-white/15 hover:bg-white/15'
+                  }`}
+                  title={
+                    isEn
+                      ? 'Palm Rejection: Pencil = Apple Pencil only, Hand = finger & touch drawing'
+                      : 'Palm Rejection: Pencil = μόνο Apple Pencil, Hand = γραφή και με το χέρι'
+                  }
+                >
+                  {pencilOnlyMode ? (
+                    <Pen className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <Hand className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  <span className="hidden sm:inline">{pencilOnlyMode ? 'Pencil' : 'Hand'}</span>
+                </button>
+              )}
+
               {/* Undo / Redo just like Goodnotes top-right */}
               <button
                 onClick={handleUndo}
@@ -746,56 +773,6 @@ export const EditorNavHeader: React.FC<{ ctx: EditorNavHeaderCtx }> = ({ ctx }) 
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
-
-              {/* Cloud Firestore & Google Drive PDF Sync Pill */}
-              <button
-                onClick={() => {
-                  const pushed = performCloudFirestoreSyncNow();
-                  if (pushed) {
-                    showToast('☁️ Αποθήκευση αλλαγών στο Cloud…');
-                  }
-                  void performDrivePdfSync(true);
-                }}
-                className={`hidden sm:flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] transition cursor-pointer ${
-                  isDirty || syncStatus === 'dirty'
-                    ? 'bg-amber-500/25 hover:bg-amber-500/35 text-amber-200 border border-amber-400/40'
-                    : 'bg-[#263961] hover:bg-[#31487a] text-sky-200'
-                }`}
-                title={
-                  isDirty || syncStatus === 'dirty'
-                    ? 'Υπάρχουν μη συγχρονισμένες αλλαγές — Πάτησε για άμεσο συγχρονισμό στο Cloud'
-                    : 'Συγχρονισμένο με το Cloud (Πάτησε για άμεσο συγχρονισμό & PDF στο Google Drive)'
-                }
-              >
-                <Cloud
-                  className={`w-3.5 h-3.5 ${
-                    syncStatus === 'syncing'
-                      ? 'text-amber-300 animate-pulse'
-                      : isDirty || syncStatus === 'dirty'
-                      ? 'text-amber-400'
-                      : 'text-emerald-400'
-                  }`}
-                />
-                <span className="hidden md:inline">
-                  {syncStatus === 'syncing'
-                    ? 'Sync…'
-                    : isDirty || syncStatus === 'dirty'
-                    ? 'Εκκρεμεί'
-                    : 'Synced'}
-                </span>
-              </button>
-
-              {/* Download Arrow Button (opens PDF & .bestnotes Download Menu) */}
-              <button
-                type="button"
-                data-popover-trigger="share-menu"
-                onClick={(e) => toggleDownloadMenuForButton(e, activeNotebook.id)}
-                className="hidden sm:flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#263961] hover:bg-[#31487a] text-[11px] font-semibold text-sky-200 hover:text-white transition cursor-pointer"
-                title={`Λήψη PDF (.pdf) ή Πρωτοτύπου (.bestnotes) «${activeNotebook.title}»`}
-              >
-                <Download className="w-3.5 h-3.5 text-emerald-300" />
-                <span className="hidden sm:inline">Λήψη</span>
-              </button>
 
               {/* Live PDF Student View Preview & Link Publishing */}
               <button

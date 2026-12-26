@@ -39,7 +39,10 @@ export type RichTipId =
   | 'tool-ruler'
   | 'tool-calc'
   | 'tool-layers'
-  | 'tool-sim';
+  | 'tool-sim'
+  | 'tool-table'
+  | 'tool-infographic'
+  | 'tool-worksheets';
 
 interface TipDef {
   title: string;
@@ -83,6 +86,9 @@ const TIP_DEFS: Record<RichTipId, TipDef> = {
   'tool-calc': { title: 'Επιστημονική Αριθμομηχανή', subtitle: 'Υπολογισμοί & αντιγραφή αποτελέσματος' },
   'tool-layers': { title: 'Επίπεδα (Layers)', subtitle: 'Οργάνωση, κλείδωμα & ορατότητα επιπέδων' },
   'tool-sim': { title: 'Προσομοιώσεις Φυσικής', subtitle: 'Μηχανική, Κυκλώματα, Ελατήρια, Δυνάμεις, Θερμότητα, Άτομο' },
+  'tool-table': { title: 'Πίνακας', subtitle: 'Εισαγωγή πίνακα (κενός ή με κεφαλίδες, Fill & Resize)' },
+  'tool-infographic': { title: 'AI Infographic & Animation', subtitle: 'Δημιουργία Infographic ή κινούμενου Animation από θέμα' },
+  'tool-worksheets': { title: 'Διδακτικά Σενάρια', subtitle: 'Εργαλειοθήκη Καθηγητή: φύλλα εργασίας & δραστηριότητες' },
 };
 
 function TipAnimationSvg({ id }: { id: RichTipId }) {
@@ -597,6 +603,56 @@ function TipAnimationSvg({ id }: { id: RichTipId }) {
         <g>
           <path d="M 16 16 Q 28 52, 78 46" fill="none" stroke="#1b2a4a" strokeWidth="2.2" strokeLinecap="round" />
           <circle cx="0" cy="0" r="6" fill="#2563eb" style={{ animation: 'rtSimRoll 2.2s linear infinite' }} />
+        </g>
+      )}
+
+      {id === 'tool-table' && (
+        <g>
+          {/* Rounded outer table frame */}
+          <rect x="16" y="10" width="64" height="42" rx="4" fill="#dbeafe" fillOpacity="0.32" stroke="#1b2a4a" strokeWidth="2" />
+          {/* Highlighted header row */}
+          <rect x="17" y="11" width="62" height="12" rx="3" fill="#234978" fillOpacity="0.22" style={{ animation: 'rtPulse 2s ease-in-out infinite' }} />
+          {/* Horizontal dividers */}
+          <line x1="16" y1="23" x2="80" y2="23" stroke="#1b2a4a" strokeWidth="1.6" />
+          <line x1="16" y1="33" x2="80" y2="33" stroke="#64748b" strokeWidth="1.1" />
+          <line x1="16" y1="43" x2="80" y2="43" stroke="#64748b" strokeWidth="1.1" />
+          {/* Vertical dividers */}
+          <line x1="38" y1="10" x2="38" y2="52" stroke="#64748b" strokeWidth="1.1" />
+          <line x1="59" y1="10" x2="59" y2="52" stroke="#64748b" strokeWidth="1.1" />
+        </g>
+      )}
+
+      {id === 'tool-infographic' && (
+        <g>
+          {/* 2 animated infographic cards */}
+          <rect x="14" y="14" width="30" height="36" rx="4" fill="#dbeafe" stroke="#234978" strokeWidth="1.6" />
+          <rect x="19" y="20" width="18" height="3.5" rx="1.5" fill="#234978" />
+          <rect x="19" y="27" width="20" height="2.5" rx="1" fill="#64748b" />
+          <rect x="19" y="33" width="15" height="2.5" rx="1" fill="#64748b" />
+          <rect x="50" y="14" width="32" height="36" rx="4" fill="#fef3c7" stroke="#d97706" strokeWidth="1.6" />
+          <circle cx="66" cy="28" r="6.5" fill="#f59e0b" fillOpacity="0.35" stroke="#d97706" strokeWidth="1.4" />
+          <rect x="56" y="40" width="20" height="3" rx="1.5" fill="#b45309" />
+          {/* Floating sparkle */}
+          <path
+            d="M 48 6 L 50 11 L 55 13 L 50 15 L 48 20 L 46 15 L 41 13 L 46 11 Z"
+            fill="#2563eb"
+            style={{ transformOrigin: '48px 13px', animation: 'rtNodeBounce 1.8s ease-in-out infinite' }}
+          />
+        </g>
+      )}
+
+      {id === 'tool-worksheets' && (
+        <g>
+          {/* Clipboard / scenario page */}
+          <rect x="24" y="10" width="48" height="44" rx="4" fill="#f8fafc" stroke="#1b2a4a" strokeWidth="1.8" />
+          <rect x="38" y="6" width="20" height="7" rx="2.5" fill="#234978" />
+          {/* Animated checklist rows */}
+          <circle cx="33" cy="23" r="3" fill="#16a34a" style={{ animation: 'rtPulse 2s ease-in-out infinite' }} />
+          <line x1="40" y1="23" x2="64" y2="23" stroke="#334155" strokeWidth="2.2" strokeLinecap="round" />
+          <circle cx="33" cy="34" r="3" fill="#2563eb" style={{ animation: 'rtPulse 2s ease-in-out 0.35s infinite' }} />
+          <line x1="40" y1="34" x2="60" y2="34" stroke="#64748b" strokeWidth="2.2" strokeLinecap="round" />
+          <circle cx="33" cy="45" r="3" fill="#d97706" style={{ animation: 'rtPulse 2s ease-in-out 0.7s infinite' }} />
+          <line x1="40" y1="45" x2="64" y2="45" stroke="#64748b" strokeWidth="2.2" strokeLinecap="round" />
         </g>
       )}
 

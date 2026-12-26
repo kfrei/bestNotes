@@ -20,7 +20,9 @@ import { TextFormatSubBar } from "./TextFormatSubBar";
 import { ShapesObjectsSubBar } from "./ShapesObjectsSubBar";
 import { LassoSelectionSubBar } from "./LassoSelectionSubBar";
 import { InfographicToolbarButton } from "./InfographicToolbarButton";
+import { TableToolbarButton } from "./TableToolbarButton";
 import { WorksheetToolbarButton } from "../../features/worksheets/components/WorksheetToolbarButton";
+import { useI18n } from "../../i18n/I18nContext";
 
 const LazyPresentationControlBar = React.lazy(
   () => import("../panels/PresentationControlBar")
@@ -39,6 +41,8 @@ export interface EditorTopToolbarCtx {
 }
 
 export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }) => {
+  const { locale } = useI18n();
+  const isEn = locale === 'en';
   const {
     activeDrawingPageIndexRef,
     activeLayerId,
@@ -242,6 +246,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
   // Fullscreen Presentation (Slideshow) Mode — works for .pptx, .pdf & native notebooks with full PDF tool parity
   const [isPresenting, setIsPresenting] = useState(false);
   const [showFullToolbarInPres, setShowFullToolbarInPres] = useState(false);
+  const [isTablePopoverOpen, setIsTablePopoverOpen] = useState(false);
   const totalSlides = activeNotebook?.pages?.length || 1;
 
   const navigateToSlide = useCallback(
@@ -397,37 +402,9 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
             style={{ touchAction: 'manipulation', zIndex: 100002 }}
             className={`${
               isCleanProjectorMode || isLivePdfMode ? 'hidden' : 'relative z-30 flex pointer-events-auto'
-            } items-center justify-center sm:justify-start min-[900px]:justify-center lg:justify-between px-1 sm:px-1.5 lg:px-2.5 xl:px-4 py-1.5 bg-[#f7f5f0]/38 backdrop-blur-xl backdrop-saturate-180 border-b border-white/60 shadow-[0_6px_22px_-8px_rgba(27,42,74,0.10)] shrink-0 gap-1 sm:gap-1.5 xl:gap-2 overflow-x-auto overscroll-contain`}
+            } w-full items-center justify-center px-2 sm:px-3 lg:px-8 xl:px-10 2xl:px-12 py-1.5 bg-[#f7f5f0]/38 backdrop-blur-xl backdrop-saturate-180 border-b border-white/60 shadow-[0_6px_22px_-8px_rgba(27,42,74,0.10)] shrink-0 overflow-x-auto overscroll-contain`}
           >
-            {/* Left Quick Status: Pencil Only Mode + Tidy Handwriting + Paste */}
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                onClick={() => setPencilOnlyMode(!pencilOnlyMode)}
-                className={`flex items-center gap-1 xl:gap-1.5 px-1.5 sm:px-2 xl:px-2.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-semibold whitespace-nowrap transition cursor-pointer ${
-                  pencilOnlyMode
-                    ? 'bg-[#234978] text-white shadow-xs'
-                    : 'bg-[#fdfbf7] text-[#2c3e50] border border-[#dfd8cb] hover:bg-[#ece7dc]'
-                }`}
-                title="Palm Rejection: Όταν είναι ON, μόνο το Apple Pencil γράφει"
-              >
-                <Pen className="w-3 h-3 shrink-0" />
-                <span className="xl:hidden">{pencilOnlyMode ? 'Pencil' : 'All'}</span>
-                <span className="hidden xl:inline">{pencilOnlyMode ? 'Pencil Only' : 'All Touch'}</span>
-              </button>
-
-              {/*
-                NOTE: "Στρώσιμο" button temporarily hidden until final phase per user request:
-                <button
-                  onClick={_handleBeautifySelected}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-indigo-50 text-indigo-600 border border-indigo-200 text-[11px] font-semibold transition cursor-pointer"
-                  title="Εγγενές Στρώσιμο Ελληνικού Χειρογράφου & Συμβόλων (=, κλάσματα)"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span className="hidden md:inline">Στρώσιμο</span>
-                </button>
-              */}
-            </div>
-
+            <div className="w-full max-w-[1560px] mx-auto flex items-center justify-start sm:justify-center lg:justify-between gap-2 sm:gap-3 xl:gap-6">
       {/* Center: Goodnotes 6 Iconic Pill Toolbar (Lightweight Reader & Highlighter Mode when isLightweightDocMode is true) */}
             <div className="flex items-center gap-0.5 xl:gap-1 bg-[#fdfbf7]/68 backdrop-blur-md px-1 sm:px-1.5 xl:px-2 py-1 rounded-lg shadow-[0_2px_10px_-3px_rgba(27,42,74,0.08),inset_0_1px_0_rgba(255,255,255,0.92)] border border-white/85 shrink-0">
               {[
@@ -449,18 +426,22 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                 )
                 .map((tool) => {
                 const Icon = tool.icon;
-                const isActive =
-                  tool.id === 'align-objects'
-                    ? activeTool === 'lasso' && showAlignSubBar
-                    : tool.id === 'rect-lasso'
-                    ? activeTool === 'lasso' && !showAlignSubBar && lassoMode === 'rect'
-                    : tool.id === 'lasso'
-                    ? activeTool === 'lasso' && !showAlignSubBar && lassoMode === 'freehand'
-                    : activeTool === tool.id;
+                const isActive = isTablePopoverOpen
+                  ? false
+                  : tool.id === 'align-objects'
+                  ? activeTool === 'lasso' && showAlignSubBar
+                  : tool.id === 'rect-lasso'
+                  ? activeTool === 'lasso' && !showAlignSubBar && lassoMode === 'rect'
+                  : tool.id === 'lasso'
+                  ? activeTool === 'lasso' && !showAlignSubBar && lassoMode === 'freehand'
+                  : activeTool === tool.id;
                 return (
-                  <button
-                    key={tool.id}
-                    onClick={() => {
+                  <React.Fragment key={tool.id}>
+                    {tool.id === 'shape' && !isLightweightDocMode && (
+                      <TableToolbarButton ctx={ctx} onOpenChange={setIsTablePopoverOpen} />
+                    )}
+                    <button
+                      onClick={() => {
                       if (tool.id === 'align-objects') {
                         if (activeTool === 'lasso' && showAlignSubBar) {
                           setShowToolSubBar((s: any) => !s);
@@ -619,6 +600,7 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                   >
                     <Icon className="w-4 h-4" />
                   </button>
+                  </React.Fragment>
                 );
               })}
 
@@ -780,10 +762,12 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                   {/* AI Editable Infographic Generator (enabled when a text/title is selected) */}
                   <InfographicToolbarButton ctx={ctx} />
 
-                  {/* Simulation Mode Button (Gear with Play Icon inside) right next to Layers! */}
-                  <button
-                    data-popover-trigger="simulation"
-                    onClick={() => {
+                  {/* Unified Interactive Labs Pill (Option B): Sims + Scenarios inside one warm frosted capsule */}
+                  <div className="inline-flex items-center gap-0.5 xl:gap-1 bg-[#e8e2d5]/90 border border-[#d6cfc2] rounded-lg p-0.5 ml-0.5 shrink-0">
+                    {/* Simulation Mode Button (Gear with Play Icon inside) */}
+                    <button
+                      data-popover-trigger="simulation"
+                      onClick={() => {
                       setShowShapeLibraryPanel(false);
                       setShowWidthPopover(false);
                       setShowColorPopover(false);
@@ -822,19 +806,19 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                         return next;
                       });
                     }}
-                    className={`relative flex items-center justify-center p-1.5 xl:gap-1.5 xl:px-2.5 xl:py-1.5 rounded-lg xl:rounded-xl font-bold text-[11px] transition cursor-pointer ${
+                    className={`relative flex items-center justify-center p-1.5 xl:gap-1.5 xl:px-2.5 xl:py-1 rounded-[6px] font-semibold text-[11.5px] border transition cursor-pointer ${
                       (showSimulationPanel && simActiveCategory !== null) ||
                       (isSimulating && getValidCircuitSims(activePage).length > 0) ||
                       (isSpringSimulating && getValidSpringSims(activePage).length > 0) ||
                       showSimulationPanel
-                        ? 'bg-[#234978] text-white shadow-xs'
-                        : 'text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978] xl:bg-[#efebe3] xl:text-[#2c3e50] xl:hover:bg-[#e4ded2] xl:border xl:border-[#dfd8cb]'
+                        ? 'bg-[#234978] text-white border-[#1b3a60] shadow-xs'
+                        : 'bg-transparent border-transparent text-[#1b2a4a] hover:bg-[#fdfbf7]/85 hover:shadow-2xs'
                     }`}
                     data-rich-tip="tool-sim"
-                    aria-label="Προσομοίωση Φυσικής"
+                    aria-label={isEn ? 'Simulations' : 'Προσομοιώσεις Φυσικής'}
                   >
                     <svg
-                      className="w-4 h-4 shrink-0"
+                      className="w-3.5 h-3.5 shrink-0"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
@@ -849,19 +833,23 @@ export const EditorTopToolbar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                         stroke="none"
                       />
                     </svg>
-                    <span className="hidden xl:inline">Sim</span>
+                    <span className="hidden xl:inline 2xl:hidden">Sims</span>
+                    <span className="hidden 2xl:inline">{isEn ? 'Simulations' : 'Προσομοιώσεις'}</span>
                     {((isSimulating && getValidCircuitSims(activePage).length > 0) ||
                       (isSpringSimulating && getValidSpringSims(activePage).length > 0)) && (
                       <span className="w-2 h-2 rounded-full bg-[#34d399]" />
                     )}
                   </button>
+                  <div className="h-4 w-px bg-[#cfc7b8] shrink-0" />
                   <WorksheetToolbarButton ctx={ctx} />
+                  </div>
                 </>
               )}
               </div>
             </div>
 
             <StrokeAndFillStylePill ctx={ctx} />
+            </div>
           </div>
 
           <ToolbarStylePopovers ctx={ctx} />

@@ -450,14 +450,23 @@ export const LibraryListView: React.FC<{ ctx: LibraryWorkspaceViewCtx; viewCtx: 
                                   {!isLockedShowcaseFolder && (
                                     <button
                                       type="button"
+                                      data-popover-trigger="folder-settings"
                                       onClick={(e) => {
                                         e.stopPropagation();
-                                        openFolderEditorModal(folder);
+                                        const r = e.currentTarget.getBoundingClientRect();
+                                        openFolderEditorModal(folder, {
+                                          top: r.top,
+                                          left: r.left,
+                                          right: r.right,
+                                          bottom: r.bottom,
+                                          width: r.width,
+                                          height: r.height,
+                                        });
                                       }}
                                       className="p-2 rounded-xl bg-slate-100 hover:bg-[#234978] text-slate-700 hover:text-white transition cursor-pointer focus:outline-none"
-                                      title={`Επεξεργασία φακέλου "${folder.name}" (Όνομα, Χρώμα, Εικονίδιο, Θέση)`}
+                                      title={`Ρυθμίσεις φακέλου "${folder.name}" (Όνομα, Χρώμα, Εικονίδιο, Αγαπημένο, Θέση)`}
                                     >
-                                      <Pen className="w-4 h-4" />
+                                      <Settings className="w-4 h-4" />
                                     </button>
                                   )}
                                   {!isLockedShowcaseFolder && !isShowcaseRoot && (

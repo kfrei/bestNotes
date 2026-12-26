@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Star, X, Folder, Home } from 'lucide-react';
 import {
   FOLDER_PRESET_COLORS,
@@ -15,6 +16,7 @@ export interface EditingFolderModalData {
   icon: string;
   favorite: boolean;
   showMoveTree?: boolean;
+  anchorRect?: { top: number; left: number; right: number; bottom: number; width: number; height: number } | null;
 }
 
 export interface FolderNodeInfo {
@@ -38,8 +40,9 @@ export interface FolderEditModalProps {
     parentPath: string,
     color: string,
     icon: string,
-    favorite: boolean
-  ) => void;
+    favorite: boolean,
+    silent?: boolean
+  ) => string | void;
 }
 
 export const FolderEditModal: React.FC<FolderEditModalProps> = ({
@@ -49,19 +52,186 @@ export const FolderEditModal: React.FC<FolderEditModalProps> = ({
   onUpdateModal,
   onSave,
 }) => {
-  if (!editingFolderModal) return null;
+  const [pos, setPos] = useState<{ top: number; left: number; width: number; maxHeight: number; originX: number; originY: number }>({
+    top: 84,
+    left: 200,
+    width: 460,
+    maxHeight: 680,
+    originX: 230,
+    originY: 0,
+  });
+  const [entered, setEntered] = useState(false);
+  const [settled, setSettled] = useState(false);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const latestModalRef = useRef<EditingFolderModalData | null>(editingFolderModal);
+  latestModalRef.current = editingFolderModal;
+  const nameDebounceTimerRef = useRef<number | null>(null);
+
+  const isOpen = Boolean(editingFolderModal);
+  const anchorRect = editingFolderModal?.anchorRect ?? null;
+
+  const commitLiveEdit = (next: EditingFolderModalData) => {
+    if (next.mode === 'create' || !next.originalPath) return;
+    if (nameDebounceTimerRef.current !== null) {
+      window.clearTimeout(nameDebounceTimerRef.current);
+      nameDebounceTimerRef.current = null;
+    }
+    const savedPath = onSave(
+      next.originalPath,
+      next.name,
+      next.parentPath,
+      next.color,
+      next.icon,
+      next.favorite,
+      true
+    );
+    if (typeof savedPath === 'string' && savedPath && savedPath !== next.originalPath) {
+      onUpdateModal((prev) =>
+        prev ? { ...prev, originalPath: savedPath } : null
+      );
+    }
+  };
+
+  const handleCloseWithCommit = () => {
+    const cur = latestModalRef.current;
+    if (cur && cur.mode !== 'create' && cur.originalPath) {
+      if (nameDebounceTimerRef.current !== null) {
+        window.clearTimeout(nameDebounceTimerRef.current);
+        nameDebounceTimerRef.current = null;
+      }
+      onSave(
+        cur.originalPath,
+        cur.name,
+        cur.parentPath,
+        cur.color,
+        cur.icon,
+        cur.favorite,
+        true
+      );
+    }
+    onClose();
+  };
+
+  useLayoutEffect(() => {
+    if (!isOpen || typeof window === 'undefined') return;
+    const computePos = () => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const width = Math.min(460, vw - 24);
+      const estH = Math.min(540, vh - 32);
+
+      let left: number;
+      let top: number;
+      let originX = Math.round(width / 2);
+      let originY = 0;
+
+      if (anchorRect) {
+        // Prefer positioning near the clicked gear button (aligned slightly left of the gear so it opens neatly over/below the folder)
+        const desiredLeft = Math.round(anchorRect.right - width + 18);
+        left = Math.max(12, Math.min(vw - width - 12, desiredLeft));
+        originX = Math.max(20, Math.min(width - 20, Math.round(anchorRect.left + anchorRect.width / 2 - left)));
+
+        const spaceBelow = vh - anchorRect.bottom - 16;
+        const spaceAbove = anchorRect.top - 16;
+        if (spaceBelow >= estH || spaceBelow >= spaceAbove) {
+          top = Math.max(12, Math.min(vh - estH - 12, Math.round(anchorRect.bottom + 8)));
+          originY = 0;
+        } else {
+          top = Math.max(12, Math.round(anchorRect.top - estH - 8));
+          originY = estH;
+        }
+      } else {
+        left = Math.max(12, Math.round((vw - width) / 2));
+        top = Math.max(16, Math.round((vh - estH) / 2));
+      }
+
+      const maxHeight = Math.max(300, vh - top - 16);
+      setPos({ top, left, width, maxHeight, originX, originY });
+    };
+    computePos();
+    window.addEventListener('resize', computePos);
+    return () => window.removeEventListener('resize', computePos);
+  }, [isOpen, anchorRect]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setEntered(false);
+      setSettled(false);
+      return;
+    }
+    setEntered(false);
+    setSettled(false);
+    let settleTimer: number | null = null;
+    const rafId = window.requestAnimationFrame(() => {
+      setEntered(true);
+      settleTimer = window.setTimeout(() => setSettled(true), 290);
+    });
+    const onOutside = (e: Event) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (panelRef.current?.contains(target)) return;
+      handleCloseWithCommit();
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') handleCloseWithCommit();
+    };
+    window.addEventListener('pointerdown', onOutside, true);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (settleTimer !== null) window.clearTimeout(settleTimer);
+      if (nameDebounceTimerRef.current !== null) {
+        window.clearTimeout(nameDebounceTimerRef.current);
+        nameDebounceTimerRef.current = null;
+      }
+      window.removeEventListener('pointerdown', onOutside, true);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isOpen, onClose]);
+
+  if (!editingFolderModal || typeof document === 'undefined') return null;
 
   const isCreateMode =
     editingFolderModal.mode === 'create' || !editingFolderModal.originalPath;
 
-  return (
-    <div
-      onClick={onClose}
-      className="fixed inset-0 z-[220] bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-4"
-    >
+  return createPortal(
+    <>
       <div
+        onClick={handleCloseWithCommit}
+        style={{
+          backdropFilter: 'blur(5px)',
+          WebkitBackdropFilter: 'blur(5px)',
+          background: 'rgba(251, 249, 244, 0.22)',
+          opacity: entered ? 1 : 0,
+          transition: 'opacity 200ms cubic-bezier(0.22, 1, 0.36, 1)',
+        }}
+        className="fixed inset-0 z-[239]"
+      />
+      <div
+        ref={panelRef}
+        data-ui-panel="true"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg max-h-[90vh] overflow-y-auto ipados-liquid-glass bg-[#fdfbf7]/38 backdrop-blur-2xl backdrop-saturate-200 rounded-2xl shadow-[0_24px_60px_-12px_rgba(0,0,0,0.22),inset_0_1px_1px_rgba(255,255,255,0.95)] border border-white/85 ring-1 ring-black/5 p-5 space-y-4 animate-in fade-in zoom-in-95 duration-150 text-[#2c3e50]"
+        onPointerDown={(e) => e.stopPropagation()}
+        onWheel={(e) => e.stopPropagation()}
+        style={{
+          top: pos.top,
+          left: pos.left,
+          width: pos.width,
+          maxHeight: pos.maxHeight,
+          transformOrigin: `${pos.originX}px ${pos.originY}px`,
+          backdropFilter: 'blur(24px) saturate(190%)',
+          WebkitBackdropFilter: 'blur(24px) saturate(190%)',
+          opacity: entered ? 1 : 0,
+          transform: settled
+            ? undefined
+            : entered
+              ? 'translate3d(0, 0, 0) scale(1)'
+              : 'translate3d(0, -8px, 0) scale(0.94)',
+          transition: settled
+            ? undefined
+            : 'opacity 190ms cubic-bezier(0.22, 1, 0.36, 1), transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+        }}
+        className="fixed z-[240] overflow-y-auto ipados-liquid-glass bg-[#fdfbf7]/36 rounded-2xl shadow-[0_22px_54px_-12px_rgba(27,42,74,0.24),0_6px_18px_-4px_rgba(27,42,74,0.08),inset_0_1px_1px_rgba(255,255,255,0.95)] border border-white/85 ring-1 ring-black/5 p-5 space-y-4 text-[#2c3e50]"
       >
         {/* Header with Live Preview + Favorite Star + Close */}
         <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#dfd8cb]">
@@ -100,11 +270,11 @@ export const FolderEditModal: React.FC<FolderEditModalProps> = ({
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() =>
-                onUpdateModal((prev) =>
-                  prev ? { ...prev, favorite: !prev.favorite } : null
-                )
-              }
+              onClick={() => {
+                const next = { ...editingFolderModal, favorite: !editingFolderModal.favorite };
+                onUpdateModal(() => next);
+                commitLiveEdit(next);
+              }}
               className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer focus:outline-none ${
                 editingFolderModal.favorite
                   ? 'bg-amber-50 border-amber-300 text-amber-700'
@@ -123,7 +293,7 @@ export const FolderEditModal: React.FC<FolderEditModalProps> = ({
             </button>
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleCloseWithCommit}
               className="p-1.5 rounded-xl text-[#a8a29e] hover:text-[#234978] hover:bg-[#efebe3] cursor-pointer transition"
             >
               <X className="w-4 h-4" />
@@ -140,11 +310,28 @@ export const FolderEditModal: React.FC<FolderEditModalProps> = ({
             type="text"
             autoFocus
             value={editingFolderModal.name}
-            onChange={(e) =>
-              onUpdateModal((prev) =>
-                prev ? { ...prev, name: e.target.value } : null
-              )
-            }
+            onChange={(e) => {
+              const nextName = e.target.value;
+              const next = { ...editingFolderModal, name: nextName };
+              onUpdateModal(() => next);
+              if (!isCreateMode && nextName.trim()) {
+                if (nameDebounceTimerRef.current !== null) {
+                  window.clearTimeout(nameDebounceTimerRef.current);
+                }
+                nameDebounceTimerRef.current = window.setTimeout(() => {
+                  nameDebounceTimerRef.current = null;
+                  const cur = latestModalRef.current;
+                  if (cur && cur.mode !== 'create' && cur.originalPath && cur.name.trim()) {
+                    commitLiveEdit(cur);
+                  }
+                }, 450);
+              }
+            }}
+            onBlur={() => {
+              if (!isCreateMode && editingFolderModal.name.trim()) {
+                commitLiveEdit(editingFolderModal);
+              }
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault();
@@ -154,11 +341,12 @@ export const FolderEditModal: React.FC<FolderEditModalProps> = ({
                   editingFolderModal.parentPath,
                   editingFolderModal.color,
                   editingFolderModal.icon,
-                  editingFolderModal.favorite
+                  editingFolderModal.favorite,
+                  !isCreateMode
                 );
                 onClose();
               } else if (e.key === 'Escape') {
-                onClose();
+                handleCloseWithCommit();
               }
             }}
             placeholder="Πληκτρολόγησε όνομα φακέλου..."
@@ -179,11 +367,11 @@ export const FolderEditModal: React.FC<FolderEditModalProps> = ({
                 <button
                   key={col.hex}
                   type="button"
-                  onClick={() =>
-                    onUpdateModal((prev) =>
-                      prev ? { ...prev, color: col.hex } : null
-                    )
-                  }
+                  onClick={() => {
+                    const next = { ...editingFolderModal, color: col.hex };
+                    onUpdateModal(() => next);
+                    commitLiveEdit(next);
+                  }}
                   style={{ borderColor: `${col.hex}88` }}
                   className={`relative w-full h-8 rounded-md bg-white border overflow-hidden flex flex-col transition cursor-pointer focus:outline-none ${
                     isSelectedColor
@@ -224,11 +412,11 @@ export const FolderEditModal: React.FC<FolderEditModalProps> = ({
                 <button
                   key={ic.id}
                   type="button"
-                  onClick={() =>
-                    onUpdateModal((prev) =>
-                      prev ? { ...prev, icon: ic.id } : null
-                    )
-                  }
+                  onClick={() => {
+                    const next = { ...editingFolderModal, icon: ic.id };
+                    onUpdateModal(() => next);
+                    commitLiveEdit(next);
+                  }}
                   className={`h-10 rounded-xl border flex items-center justify-center transition cursor-pointer focus:outline-none ${
                     isSelectedIcon
                       ? 'bg-[#efebe3] border-[#234978] ring-2 ring-[#234978]/30 scale-105 shadow-xs'
@@ -334,11 +522,11 @@ export const FolderEditModal: React.FC<FolderEditModalProps> = ({
                   {/* Root Node: Βιβλιοθήκη */}
                   <button
                     type="button"
-                    onClick={() =>
-                      onUpdateModal((prev) =>
-                        prev ? { ...prev, parentPath: '' } : null
-                      )
-                    }
+                    onClick={() => {
+                      const next = { ...editingFolderModal, parentPath: '' };
+                      onUpdateModal(() => next);
+                      commitLiveEdit(next);
+                    }}
                     className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer focus:outline-none ${
                       isRootSelected
                         ? 'bg-[#234978] text-white shadow-2xs'
@@ -372,11 +560,11 @@ export const FolderEditModal: React.FC<FolderEditModalProps> = ({
                       <button
                         key={node.path}
                         type="button"
-                        onClick={() =>
-                          onUpdateModal((prev) =>
-                            prev ? { ...prev, parentPath: node.path } : null
-                          )
-                        }
+                        onClick={() => {
+                          const next = { ...editingFolderModal, parentPath: node.path };
+                          onUpdateModal(() => next);
+                          commitLiveEdit(next);
+                        }}
                         style={{ paddingLeft: `${(node.depth + 1) * 18 + 8}px` }}
                         className={`w-full flex items-center justify-between pr-2.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer focus:outline-none ${
                           isSelectedParent
@@ -418,34 +606,30 @@ export const FolderEditModal: React.FC<FolderEditModalProps> = ({
             })()}
         </div>
 
-        {/* Footer Actions */}
-        <div className="pt-2 grid grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2.5 rounded-xl bg-[#efebe3] hover:bg-[#e4ded2] text-[#2c3e50] border border-[#dfd8cb] text-xs font-bold transition cursor-pointer"
-          >
-            Ακύρωση
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onSave(
-                editingFolderModal.originalPath,
-                editingFolderModal.name,
-                editingFolderModal.parentPath,
-                editingFolderModal.color,
-                editingFolderModal.icon,
-                editingFolderModal.favorite
-              );
-              onClose();
-            }}
-            className="px-4 py-2.5 rounded-xl bg-[#234978] hover:bg-[#1c3c63] text-white text-xs font-bold shadow-xs transition cursor-pointer"
-          >
-            {isCreateMode ? 'Δημιουργία' : 'Αποθήκευση'}
-          </button>
-        </div>
+        {/* Create-mode only primary button (Edit mode auto-saves live to Firebase without Cancel/Save) */}
+        {isCreateMode && (
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                onSave(
+                  editingFolderModal.originalPath,
+                  editingFolderModal.name,
+                  editingFolderModal.parentPath,
+                  editingFolderModal.color,
+                  editingFolderModal.icon,
+                  editingFolderModal.favorite
+                );
+                onClose();
+              }}
+              className="w-full px-4 py-2.5 rounded-xl bg-[#234978] hover:bg-[#1c3c63] text-white text-xs font-bold shadow-xs transition cursor-pointer"
+            >
+              Δημιουργία Φακέλου
+            </button>
+          </div>
+        )}
       </div>
-    </div>
+    </>,
+    document.body
   );
 };

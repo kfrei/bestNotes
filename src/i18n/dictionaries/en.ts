@@ -1,6 +1,7 @@
 import { EN_CORE_AND_MODALS } from './en/coreAndModals';
 import { EN_EDITOR_AND_SIMS } from './en/editorAndSims';
 import { EN_CHEMISTRY_AND_ELEMENTS } from './en/chemistryAndElements';
+import { EN_TEACHER_PORTAL } from './en/teacherPortal.en';
 
 /**
  * English UI translation dictionary for ExplainBoards.
@@ -296,7 +297,26 @@ const EN_BASE_DICT: Readonly<Record<string, string>> = {
   'Layers (Επίπεδα)': 'Layers',
   'Οργάνωση, κλείδωμα & ορατότητα επιπέδων': 'Organize, lock & toggle layer visibility',
   'Προσομοίωση Φυσικής': 'Physics Simulation',
+  'Προσομοιώσεις': 'Simulations',
   'Προσομοιώσεις Φυσικής': 'Physics Simulations',
+  'Πίνακας': 'Table',
+  'Εισαγωγή πίνακα (κενός ή με κεφαλίδες, Fill & Resize)': 'Insert a table (blank or with headers, Fill & Resize)',
+  'Δημιουργία Infographic ή κινούμενου Animation από θέμα': 'Generate an Infographic or animated sketch from a topic',
+  'Διδακτικά Σενάρια': 'Teaching Scenarios',
+  'Εργαλειοθήκη Καθηγητή: φύλλα εργασίας & δραστηριότητες': 'Teacher Toolkit: interactive worksheets & activities',
+  'Ορθογώνιο Παραλληλόγραμμο': 'Rectangle',
+  'Κύκλος / Έλλειψη': 'Circle / Ellipse',
+  'Ισοσκελές Τρίγωνο': 'Isosceles Triangle',
+  'Διαχείριση': 'Manage',
+  'Διαχείριση Τάξης, Μαθητών, Στατιστικών & Κωδικού Καθηγητή': 'Manage Classes, Students, Statistics & Teacher Code',
+  'Κοινότητα': 'Community',
+  'Κοινότητα Καθηγητών & Κοινόχρηστο Υλικό': 'Teacher Community & Shared Resources',
+  'Σώμα (Ορθογώνιο)': 'Block (Rectangle)',
+  'Σφαιρίδιο': 'Sphere / Ball',
+  'Αγωγός / Καλώδιο': 'Wire / Conductor',
+  'Βαρίδιο 0,1 kg': '0.1 kg Hooked Weight',
+  'Εναλλάξ γκρι': 'Zebra 10%',
+  'Κείμενο κελιών': 'Cell texts',
   'Μηχανική, Κυκλώματα, Ελατήρια, Δυνάμεις, Θερμότητα, Άτομο':
     'Mechanics, Circuits, Springs, Forces, Heat, Atom',
   'Play / Stop Όλων': 'Play / Stop All',
@@ -928,6 +948,7 @@ export const EN_UI_DICT: Readonly<Record<string, string>> = {
   ...EN_CORE_AND_MODALS,
   ...EN_EDITOR_AND_SIMS,
   ...EN_CHEMISTRY_AND_ELEMENTS,
+  ...EN_TEACHER_PORTAL,
   ...EN_BASE_DICT,
 };
 
@@ -1173,6 +1194,34 @@ export function translatePatternToEn(raw: string): string | null {
   if (m) return `Remove "${translateSimInstanceToken(m[1])}"`;
   m = s.match(/^Μετονομασία "(.+)"$/);
   if (m) return `Rename "${translateSimInstanceToken(m[1])}"`;
+
+  // Teacher Portal dynamic strings
+  m = s.match(/^σε (\d+) τμήματα?$/);
+  if (m) return `across ${m[1]} ${m[1] === '1' ? 'class' : 'classes'}`;
+  m = s.match(/^από (\d+) προσπάθειες?$/);
+  if (m) return `from ${m[1]} ${m[1] === '1' ? 'attempt' : 'attempts'}`;
+  m = s.match(/^(\d+) εγγραφές$/);
+  if (m) return `${m[1]} entries`;
+  m = s.match(/^(\d+) μαθητές$/);
+  if (m) return `${m[1]} students`;
+  m = s.match(/^(\d+) υποβολές$/);
+  if (m) return `${m[1]} submissions`;
+  m = s.match(/^Πραγματικά \((\d+)\)$/);
+  if (m) return `Real (${m[1]})`;
+  m = s.match(/^Διαθέσιμο \(@(.+)\) ✓$/);
+  if (m) return `Available (@${m[1]}) ✓`;
+  m = s.match(/^Βήμα (\d+)$/);
+  if (m) return `Step ${m[1]}`;
+  m = s.match(/^Τμήμα (.+)$/);
+  if (m) return `Class ${m[1]}`;
+  m = s.match(/^Παρέμβαση (\d+)$/);
+  if (m) return `Intervention ${m[1]}`;
+  m = s.match(/^Μαθητής: (.+)$/);
+  if (m) return `Student: ${m[1]}`;
+  m = s.match(/^📋 Αντιγράφηκε ο κωδικός καθηγητή: (.+)$/);
+  if (m) return `📋 Copied teacher code: ${m[1]}`;
+  m = s.match(/^✅ Το προφίλ καθηγητή \(@(.+)\) αποθηκεύτηκε!$/);
+  if (m) return `✅ Teacher profile (@${m[1]}) saved!`;
 
   return null;
 }

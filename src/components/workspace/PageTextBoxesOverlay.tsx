@@ -268,7 +268,9 @@ export const PageTextBoxesOverlay: React.FC<PageTextBoxesOverlayProps> = ({
                             width:
                               txt.isMath && !isEditingTxt
                                 ? 'max-content'
-                                : isActivelyResizingSide && txt.boxWidth
+                                : (isActivelyResizingSide ||
+                                      (txt.textAlign === 'center' && txt.id.startsWith('txt-tbl-'))) &&
+                                    txt.boxWidth
                                 ? `${txt.boxWidth}px`
                                 : 'fit-content',
                             maxWidth:
@@ -1812,6 +1814,12 @@ export const PageTextBoxesOverlay: React.FC<PageTextBoxesOverlayProps> = ({
                                       aria-hidden="true"
                                       style={{
                                         gridArea: '1 / 1',
+                                        inlineSize:
+                                          txt.textAlign === 'center' &&
+                                          txt.boxWidth &&
+                                          txt.id.startsWith('txt-tbl-')
+                                            ? '100%'
+                                            : undefined,
                                         minInlineSize: '0.5ch',
                                         maxInlineSize: txt.boxWidth
                                           ? `${Math.max(10, txt.boxWidth - 12)}px`
@@ -2307,7 +2315,12 @@ export const PageTextBoxesOverlay: React.FC<PageTextBoxesOverlayProps> = ({
                             <div
                               data-text-content="true"
                               style={{
-                                width: 'fit-content',
+                                width:
+                                  txt.textAlign === 'center' &&
+                                  txt.boxWidth &&
+                                  txt.id.startsWith('txt-tbl-')
+                                    ? '100%'
+                                    : 'fit-content',
                                 maxWidth: txt.boxWidth ? '100%' : undefined,
                                 height: 'auto',
                                 overflow: 'visible',

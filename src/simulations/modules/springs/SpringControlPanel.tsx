@@ -2,9 +2,19 @@ import React from "react";
 import { Plus, RotateCcw, Ruler, X } from "lucide-react";
 import { WarmStudioToggle } from "../../../components/WarmStudioToggle";
 import { SimStepPlaybackCard } from "../../ui/SimStepPlaybackCard";
+import { SimulationObjectRibbon } from "../../ui/SimulationObjectRibbon";
+import type { SimulationObjectItem } from "../../types";
 import { getMonotonicIsoTimestamp } from "../../../services/storage";
 import { getPageLogicalHeight, getPageLogicalWidth } from "../../../types/note";
 import type { SimulationHostPanelCtx } from "../../../components/panels/SimulationHostPanel";
+
+const SPRING_SIMULATION_OBJECTS: readonly SimulationObjectItem[] = [
+  { id: 'spring', nameEl: 'Ελατήριο', category: 'springs', shapePreset: 'spring' },
+  { id: 'pulley', nameEl: 'Τροχαλία', category: 'springs', shapePreset: 'pulley' },
+  { id: 'rectangle', nameEl: 'Σώμα (Ορθογώνιο)', category: 'springs', shapePreset: 'rectangle' },
+  { id: 'ellipse', nameEl: 'Σφαιρίδιο', category: 'springs', shapePreset: 'ellipse' },
+  { id: 'hooked-weight', nameEl: 'Βαρίδιο 0,1 kg', category: 'springs', shapePreset: 'hooked-weight' },
+] as const;
 
 export const SpringControlPanel: React.FC<{ ctx: SimulationHostPanelCtx }> = ({ ctx }) => {
   const {
@@ -359,6 +369,22 @@ export const SpringControlPanel: React.FC<{ ctx: SimulationHostPanelCtx }> = ({ 
                             </div>
                           )}
                         </div>
+
+                        {/* Spring Apparatus Palette (Spring, Pulley, Rectangular Body, Sphere, Hooked Weight) */}
+                        <SimulationObjectRibbon
+                          objects={SPRING_SIMULATION_OBJECTS}
+                          selectedObjectId={ctx.activeTool === 'shape' ? ctx.shapePreset : null}
+                          columns={5}
+                          buttonHeightClass="h-10"
+                          onSelectObject={(obj) => {
+                            setShapePreset(obj.id);
+                            setActiveTool('shape');
+                            if (ctx.lastCreatedShapeIdsRef) {
+                              ctx.lastCreatedShapeIdsRef.current = [];
+                            }
+                            showToast(`🌀 Έτοιμο για σχεδίαση: ${obj.nameEl}`);
+                          }}
+                        />
 
                         {activeSpring && (
                           <>

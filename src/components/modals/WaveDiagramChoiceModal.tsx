@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 export interface WaveDiagramPromptData {
   info: {
@@ -19,17 +20,66 @@ export const WaveDiagramChoiceModal: React.FC<WaveDiagramChoiceModalProps> = ({
   onConfirm,
   onClose,
 }) => {
-  if (!waveDiagramPrompt) return null;
+  const [entered, setEntered] = useState(false);
+  const [settled, setSettled] = useState(false);
+  const panelRef = useRef<HTMLDivElement | null>(null);
 
-  return (
+  useEffect(() => {
+    if (!waveDiagramPrompt) {
+      setEntered(false);
+      setSettled(false);
+      return;
+    }
+    setEntered(false);
+    setSettled(false);
+    let settleTimer: number | null = null;
+    const rafId = window.requestAnimationFrame(() => {
+      setEntered(true);
+      settleTimer = window.setTimeout(() => setSettled(true), 280);
+    });
+    const onOutside = (e: Event) => {
+      const target = e.target as HTMLElement | null;
+      if (!target || panelRef.current?.contains(target)) return;
+      onClose();
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('pointerdown', onOutside, true);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (settleTimer !== null) window.clearTimeout(settleTimer);
+      window.removeEventListener('pointerdown', onOutside, true);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [waveDiagramPrompt, onClose]);
+
+  if (!waveDiagramPrompt || typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-[1050] bg-slate-950/40 backdrop-blur-md flex items-center justify-center p-4"
-      onClick={onClose}
+      ref={panelRef}
+      data-ui-panel="true"
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+      style={{
+        top: '50%',
+        left: '50%',
+        backdropFilter: 'blur(24px) saturate(190%)',
+        WebkitBackdropFilter: 'blur(24px) saturate(190%)',
+        opacity: entered ? 1 : 0,
+        transform: settled
+          ? 'translate3d(-50%, -50%, 0)'
+          : entered
+            ? 'translate3d(-50%, -50%, 0) scale(1)'
+            : 'translate3d(-50%, -52%, 0) scale(0.95)',
+        transition: settled
+          ? undefined
+          : 'opacity 190ms cubic-bezier(0.22, 1, 0.36, 1), transform 250ms cubic-bezier(0.22, 1, 0.36, 1)',
+      }}
+      className="fixed z-[1050] w-[min(448px,calc(100vw-24px))] rounded-2xl ipados-liquid-glass bg-[#fdfbf7]/36 border border-white/85 shadow-[0_24px_60px_-12px_rgba(27,42,74,0.24),0_6px_18px_-4px_rgba(27,42,74,0.08),inset_0_1px_1px_rgba(255,255,255,0.95)] ring-1 ring-black/5 p-5 flex flex-col gap-3.5 text-[#2c3e50]"
     >
-      <div
-        className="w-full max-w-md rounded-2xl ipados-liquid-glass bg-[#fdfbf7]/38 backdrop-blur-2xl backdrop-saturate-200 border border-white/85 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.22),inset_0_1px_1px_rgba(255,255,255,0.95)] ring-1 ring-black/5 p-5 flex flex-col gap-3.5 text-[#2c3e50]"
-        onClick={(e) => e.stopPropagation()}
-      >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 flex items-center justify-center text-lg">
@@ -114,11 +164,11 @@ export const WaveDiagramChoiceModal: React.FC<WaveDiagramChoiceModalProps> = ({
 
         <button
           onClick={onClose}
-          className="w-full py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer"
+          className="w-full py-2 rounded-xl bg-white/75 hover:bg-white text-xs font-semibold text-slate-600 border border-[#dfd8cb] cursor-pointer"
         >
           Ακύρωση
         </button>
-      </div>
-    </div>
+      </div>,
+    document.body
   );
 };

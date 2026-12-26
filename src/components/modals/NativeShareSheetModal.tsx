@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Share2 } from 'lucide-react';
 
 export interface PendingShareFile {
@@ -17,18 +18,67 @@ export const NativeShareSheetModal: React.FC<NativeShareSheetModalProps> = ({
   onClose,
   onToast,
 }) => {
-  if (!pendingShareFile) return null;
+  const [entered, setEntered] = useState(false);
+  const [settled, setSettled] = useState(false);
+  const panelRef = useRef<HTMLDivElement | null>(null);
 
-  return (
+  useEffect(() => {
+    if (!pendingShareFile) {
+      setEntered(false);
+      setSettled(false);
+      return;
+    }
+    setEntered(false);
+    setSettled(false);
+    let settleTimer: number | null = null;
+    const rafId = window.requestAnimationFrame(() => {
+      setEntered(true);
+      settleTimer = window.setTimeout(() => setSettled(true), 280);
+    });
+    const onOutside = (e: Event) => {
+      const target = e.target as HTMLElement | null;
+      if (!target || panelRef.current?.contains(target)) return;
+      onClose();
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('pointerdown', onOutside, true);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (settleTimer !== null) window.clearTimeout(settleTimer);
+      window.removeEventListener('pointerdown', onOutside, true);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [pendingShareFile, onClose]);
+
+  if (!pendingShareFile || typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
-      onClick={onClose}
-      className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-4"
+      ref={panelRef}
+      data-ui-panel="true"
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+      style={{
+        top: 62,
+        right: 16,
+        backdropFilter: 'blur(24px) saturate(190%)',
+        WebkitBackdropFilter: 'blur(24px) saturate(190%)',
+        opacity: entered ? 1 : 0,
+        transformOrigin: 'top right',
+        transform: settled
+          ? undefined
+          : entered
+            ? 'translate3d(0, 0, 0) scale(1)'
+            : 'translate3d(0, -8px, 0) scale(0.95)',
+        transition: settled
+          ? undefined
+          : 'opacity 190ms cubic-bezier(0.22, 1, 0.36, 1), transform 250ms cubic-bezier(0.22, 1, 0.36, 1)',
+      }}
+      className="fixed z-[100040] rounded-2xl ipados-liquid-glass bg-[#fdfbf7]/36 text-[#2c3e50] border border-white/85 p-5 w-[min(360px,calc(100vw-24px))] shadow-[0_22px_54px_-12px_rgba(27,42,74,0.24),0_6px_18px_-4px_rgba(27,42,74,0.08),inset_0_1px_1px_rgba(255,255,255,0.95)] ring-1 ring-black/5 space-y-4 text-center"
     >
-      <div
-        data-ui-panel="true"
-        onClick={(e) => e.stopPropagation()}
-        className="rounded-2xl ipados-liquid-glass bg-[#fdfbf7]/38 backdrop-blur-2xl backdrop-saturate-200 text-[#2c3e50] border border-white/85 p-6 w-full max-w-sm shadow-[0_24px_60px_-12px_rgba(0,0,0,0.22),inset_0_1px_1px_rgba(255,255,255,0.95)] ring-1 ring-black/5 space-y-4 text-center"
-      >
         <div className="w-12 h-12 mx-auto rounded-2xl bg-sky-50 border border-sky-200 flex items-center justify-center text-[#234978]">
           <Share2 className="w-6 h-6" />
         </div>
@@ -70,12 +120,12 @@ export const NativeShareSheetModal: React.FC<NativeShareSheetModalProps> = ({
           </button>
           <button
             onClick={onClose}
-            className="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-600 cursor-pointer"
+            className="w-full py-2 rounded-xl bg-white/75 hover:bg-white text-xs font-semibold text-slate-600 border border-[#dfd8cb] cursor-pointer"
           >
             Ακύρωση
           </button>
         </div>
-      </div>
-    </div>
+      </div>,
+    document.body
   );
 };

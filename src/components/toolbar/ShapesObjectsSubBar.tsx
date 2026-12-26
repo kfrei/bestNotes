@@ -252,6 +252,36 @@ export const ShapesObjectsSubBar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ct
                           ),
                         },
                         {
+                          id: 'rectangle',
+                          title: 'Ορθογώνιο Παραλληλόγραμμο',
+                          isSimItem: false,
+                          icon: (
+                            <svg className="w-7 h-5" viewBox="0 0 32 22" fill="none" stroke="#111827" strokeWidth="1.95" strokeLinecap="round" strokeLinejoin="round">
+                              <rect x="5" y="4.5" width="22" height="13" rx="0.8" />
+                            </svg>
+                          ),
+                        },
+                        {
+                          id: 'ellipse',
+                          title: 'Κύκλος / Έλλειψη',
+                          isSimItem: false,
+                          icon: (
+                            <svg className="w-7 h-5" viewBox="0 0 32 22" fill="none" stroke="#111827" strokeWidth="1.95" strokeLinecap="round" strokeLinejoin="round">
+                              <circle cx="16" cy="11" r="7.5" />
+                            </svg>
+                          ),
+                        },
+                        {
+                          id: 'triangle',
+                          title: 'Ισοσκελές Τρίγωνο',
+                          isSimItem: false,
+                          icon: (
+                            <svg className="w-7 h-5" viewBox="0 0 32 22" fill="none" stroke="#111827" strokeWidth="1.95" strokeLinecap="round" strokeLinejoin="round">
+                              <polygon points="16,3.5 26.5,18.5 5.5,18.5" />
+                            </svg>
+                          ),
+                        },
+                        {
                           id: 'cuboid',
                           title: 'Παραλληλεπίπεδο / Κύβος 3D',
                           icon: (

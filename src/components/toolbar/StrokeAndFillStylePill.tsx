@@ -286,7 +286,10 @@ export const StrokeAndFillStylePill: React.FC<{ ctx: EditorTopToolbarCtx }> = ({
                   '#234978';
                 const [inkR, inkG, inkB] = parseHexColor(activeFillColor);
                 const inkLuminance = (0.299 * inkR + 0.587 * inkG + 0.114 * inkB) / 255;
-                const isLightInkPreview = inkLuminance > 0.72;
+                // Only darken pill backgrounds for near-white / ultra-pale colors (e.g. white, very pale yellow)
+                const isLightInkPreview = inkLuminance > 0.87;
+                // Keep text readable on filled light-colored buttons without altering transparent pill backgrounds
+                const isLightFillForText = inkLuminance > 0.72;
                 const effectiveInkPreviewColor = activeFillColor;
                 const fillAlpha = Math.max(0.08, Math.min(1, (100 - effectiveTrans) / 100));
 
@@ -320,8 +323,8 @@ export const StrokeAndFillStylePill: React.FC<{ ctx: EditorTopToolbarCtx }> = ({
                             } w-7 h-7 rounded-full items-center justify-center transition cursor-pointer ${
                               isLightInkPreview
                                 ? isMatched
-                                  ? 'bg-[#b0a48f]'
-                                  : 'bg-[#c4baaa]/85 hover:bg-[#b0a48f]'
+                                  ? 'bg-[#64748b]'
+                                  : 'bg-[#94a3b8]/75 hover:bg-[#64748b]'
                                 : isMatched
                                 ? 'bg-[#efebe3]'
                                 : 'hover:bg-[#ece7dc]'
@@ -330,7 +333,7 @@ export const StrokeAndFillStylePill: React.FC<{ ctx: EditorTopToolbarCtx }> = ({
                               isMatched
                                 ? {
                                     boxShadow: isLightInkPreview
-                                      ? `0 0 0 2px #9c907b, inset 0 0 0 1.5px ${effectiveInkPreviewColor}`
+                                      ? `0 0 0 2px #475569, inset 0 0 0 1.5px ${effectiveInkPreviewColor}`
                                       : `0 0 0 2px ${effectiveInkPreviewColor}`,
                                   }
                                 : undefined
@@ -357,8 +360,8 @@ export const StrokeAndFillStylePill: React.FC<{ ctx: EditorTopToolbarCtx }> = ({
                         }}
                         className={`inline-flex px-1 sm:px-1.5 py-0.5 rounded-lg text-[10px] font-bold transition cursor-pointer ${
                           isLightInkPreview
-                            ? 'bg-[#b0a48f] hover:bg-[#a39782] shadow-2xs'
-                            : 'bg-[#efebe3] hover:bg-[#e4ded2]'
+                            ? 'bg-[#64748b] hover:bg-[#475569] shadow-2xs'
+                            : 'bg-transparent hover:bg-[#ece7dc]/60'
                         }`}
                         style={{
                           color: effectiveInkPreviewColor,
@@ -376,11 +379,9 @@ export const StrokeAndFillStylePill: React.FC<{ ctx: EditorTopToolbarCtx }> = ({
                         className={`inline-flex w-[32px] sm:w-[42px] xl:w-[58px] h-[24px] ml-0.5 items-center justify-center rounded-lg border transition cursor-pointer ${
                           isLightInkPreview
                             ? effectiveDashed
-                              ? 'bg-[#9e927d] border-[#8c806c] shadow-xs'
-                              : 'bg-[#b0a48f] border-[#9e927d] hover:bg-[#a39782]'
-                            : effectiveDashed
-                            ? 'bg-[#d6cbb8] border-[#c2b59f] shadow-xs'
-                            : 'bg-[#efebe3] border-[#dfd8cb] hover:bg-[#e4ded2]'
+                              ? 'bg-[#475569] border-[#334155] shadow-xs'
+                              : 'bg-[#64748b] border-[#475569] hover:bg-[#475569]'
+                            : 'bg-transparent border-transparent hover:bg-[#ece7dc]/60'
                         }`}
                         style={{ color: effectiveInkPreviewColor }}
                         title={
@@ -519,12 +520,12 @@ export const StrokeAndFillStylePill: React.FC<{ ctx: EditorTopToolbarCtx }> = ({
                             borderColor: activeFillColor,
                             color:
                               effectiveFilled && fillAlpha >= 0.55
-                                ? isLightInkPreview
-                                  ? '#2c2419'
+                                ? isLightFillForText
+                                  ? '#1b2a4a'
                                   : '#ffffff'
                                 : activeFillColor,
                             textShadow:
-                              effectiveFilled && fillAlpha >= 0.55 && !isLightInkPreview
+                              effectiveFilled && fillAlpha >= 0.55 && !isLightFillForText
                                 ? '0 1px 2px rgba(0,0,0,0.45)'
                                 : isLightInkPreview && !(effectiveFilled && fillAlpha >= 0.55)
                                 ? '0 0.5px 1.5px rgba(0,0,0,0.28)'
@@ -532,7 +533,7 @@ export const StrokeAndFillStylePill: React.FC<{ ctx: EditorTopToolbarCtx }> = ({
                           }}
                           className={`relative overflow-hidden px-2 xl:px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap border-[1.5px] transition cursor-pointer ${
                             isLightInkPreview && !(effectiveFilled && fillAlpha >= 0.55)
-                              ? 'bg-[#b0a48f] hover:bg-[#a39782]'
+                              ? 'bg-[#64748b] hover:bg-[#475569]'
                               : 'bg-[#fdfbf7]'
                           }`}
                           title="Εναλλαγή Γεμάτο / Διάφανο (Συντόμευση: F / Φ)"
@@ -554,9 +555,9 @@ export const StrokeAndFillStylePill: React.FC<{ ctx: EditorTopToolbarCtx }> = ({
                           data-popover-trigger="fill-trans"
                           onClick={(e) => {
                             const rect = e.currentTarget.getBoundingClientRect();
-                            const popW = 248;
+                            const popW = 264;
                             const idealLeft = rect.left + rect.width / 2 - popW / 2;
-                            const clampedLeft = Math.max(12, Math.min(window.innerWidth - popW - 12, idealLeft));
+                            const clampedLeft = Math.max(16, Math.min(window.innerWidth - popW - 16, idealLeft));
                             setFillTransPopoverPos({
                               top: Math.round(rect.bottom + 6),
                               left: Math.round(clampedLeft),

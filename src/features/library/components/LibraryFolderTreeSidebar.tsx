@@ -1,6 +1,5 @@
-import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  ChevronDown,
   ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
@@ -71,6 +70,20 @@ const normalizePath = (raw: string) =>
     .filter(Boolean)
     .join('/');
 
+/** Pure CSS grid-row spring accordion (0 RAF when idle, smooth height + opacity reveal) */
+const TreeAccordion: React.FC<{ open: boolean; children: React.ReactNode }> = ({
+  open,
+  children,
+}) => (
+  <div
+    className={`grid transition-[grid-template-rows,opacity] duration-[320ms] ease-[cubic-bezier(0.32,1.06,0.42,1)] ${
+      open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+    }`}
+  >
+    <div className="overflow-hidden">{children}</div>
+  </div>
+);
+
 export const LibraryFolderTreeSidebar: React.FC<LibraryFolderTreeSidebarProps> = React.memo(({
   isOpen,
   asideRef,
@@ -93,6 +106,50 @@ export const LibraryFolderTreeSidebar: React.FC<LibraryFolderTreeSidebarProps> =
   onClearThumbHover,
 }) => {
   const [expandedPaths, setExpandedPaths] = useState<Set<string>>(() => new Set(['__ROOT__']));
+  const [expandCycleMode, setExpandCycleMode] = useState<'collapsed' | 'folders' | 'all'>('collapsed');
+  const [foldersOnlyOverrideNotes, setFoldersOnlyOverrideNotes] = useState<Set<string>>(() => new Set());
+  const [focusedRowKey, setFocusedRowKey] = useState<string>('__ROOT__');
+  const treeScrollRef = useRef<HTMLDivElement | null>(null);
+  const [pillRect, setPillRect] = useState<{ top: number; height: number; visible: boolean }>({
+    top: 0,
+    height: 32,
+    visible: false,
+  });
+
+  // Sync focused gliding pill with active folder / collection
+  useEffect(() => {
+    if (isLivePdfCollectionActive) setFocusedRowKey(LIVE_PDF_LIBRARY_FOLDER_KEY);
+    else if (isWorksheetsCollectionActive) setFocusedRowKey(WORKSHEETS_LIBRARY_FOLDER_KEY);
+    else if (currentFolderPath) setFocusedRowKey(currentFolderPath);
+    else setFocusedRowKey('__ROOT__');
+  }, [currentFolderPath, isLivePdfCollectionActive, isWorksheetsCollectionActive]);
+
+  // Measure active row inside the tree container for the gliding Liquid Glass pill
+  useLayoutEffect(() => {
+    const container = treeScrollRef.current;
+    if (!container) return;
+    const measure = () => {
+      const target = container.querySelector<HTMLElement>(
+        `[data-tree-row-key="${CSS.escape(focusedRowKey)}"]`
+      );
+      if (!target) {
+        setPillRect((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+        return;
+      }
+      const cRect = container.getBoundingClientRect();
+      const tRect = target.getBoundingClientRect();
+      const nextTop = Math.round(tRect.top - cRect.top + container.scrollTop);
+      const nextHeight = Math.round(tRect.height);
+      setPillRect((prev) =>
+        prev.top === nextTop && prev.height === nextHeight && prev.visible
+          ? prev
+          : { top: nextTop, height: nextHeight, visible: true }
+      );
+    };
+    measure();
+    const tId = window.setTimeout(measure, 340);
+    return () => window.clearTimeout(tId);
+  }, [focusedRowKey, expandedPaths, isOpen, notebooks.length, folderMap.size]);
 
   // Ensure that whenever the sidebar mounts/remounts (e.g. returning from Teacher Portal or Community Hub)
   // while `isOpen` is false, it starts cleanly collapsed without waiting for parent App.tsx layout effect.
@@ -184,6 +241,25 @@ export const LibraryFolderTreeSidebar: React.FC<LibraryFolderTreeSidebarProps> =
   }, [draggingLibraryNbId, dragOverFolderName, childrenByParent, expandedPaths]);
 
   const toggleExpand = (pathKey: string) => {
+    if (expandCycleMode === 'folders' && pathKey !== '__ROOT__') {
+      // If user clicks a folder while in folders-only overview, reveal its notes on demand
+      const alreadyShowingNotes = foldersOnlyOverrideNotes.has(pathKey);
+      if (expandedPaths.has(pathKey) && !alreadyShowingNotes) {
+        setFoldersOnlyOverrideNotes((prev) => {
+          const next = new Set(prev);
+          next.add(pathKey);
+          return next;
+        });
+        return;
+      }
+      if (alreadyShowingNotes) {
+        setFoldersOnlyOverrideNotes((prev) => {
+          const next = new Set(prev);
+          next.delete(pathKey);
+          return next;
+        });
+      }
+    }
     setExpandedPaths((prev) => {
       const next = new Set(prev);
       if (next.has(pathKey)) next.delete(pathKey);
@@ -192,14 +268,32 @@ export const LibraryFolderTreeSidebar: React.FC<LibraryFolderTreeSidebarProps> =
     });
   };
 
-  const allExpanded =
-    allFolderPaths.length > 0 && allFolderPaths.every((p) => expandedPaths.has(p));
-
   const handleToggleExpandAll = () => {
-    if (allExpanded) {
-      setExpandedPaths(new Set(['__ROOT__']));
+    if (expandCycleMode === 'collapsed') {
+      // Step 1: Expand ONLY folders & subfolders (hide inner notes for clean hierarchy view)
+      const folderPathsWithSubfolders = allFolderPaths.filter(
+        (p) => (childrenByParent.get(p) || []).length > 0
+      );
+      setExpandedPaths(new Set(['__ROOT__', ...folderPathsWithSubfolders]));
+      setFoldersOnlyOverrideNotes(new Set());
+      setExpandCycleMode('folders');
+    } else if (expandCycleMode === 'folders') {
+      // Step 2: Expand ALL folders, subfolders AND their notes/contents
+      setExpandedPaths(
+        new Set([
+          '__ROOT__',
+          LIVE_PDF_LIBRARY_FOLDER_KEY,
+          WORKSHEETS_LIBRARY_FOLDER_KEY,
+          ...allFolderPaths,
+        ])
+      );
+      setFoldersOnlyOverrideNotes(new Set());
+      setExpandCycleMode('all');
     } else {
-      setExpandedPaths(new Set(['__ROOT__', ...allFolderPaths]));
+      // Step 3: Collapse everything back cleanly
+      setExpandedPaths(new Set(['__ROOT__']));
+      setFoldersOnlyOverrideNotes(new Set());
+      setExpandCycleMode('collapsed');
     }
   };
 
@@ -226,7 +320,7 @@ export const LibraryFolderTreeSidebar: React.FC<LibraryFolderTreeSidebarProps> =
     !currentFolderPath && !isLivePdfCollectionActive && !isWorksheetsCollectionActive;
   const isRootDropHover = dragOverFolderName === '__ROOT__' && Boolean(draggingLibraryNbId);
 
-  const renderNoteRow = (nb: Notebook, depth: number) => {
+  const renderNoteRow = (nb: Notebook, isNested = true) => {
     const spineColor = resolveNotebookSpineColor(nb);
     const isDraggingThis = draggingLibraryNbId === nb.id;
     const isLockedShowcase = isShowcaseNotebook(nb) && !isAdminUser;
@@ -245,11 +339,11 @@ export const LibraryFolderTreeSidebar: React.FC<LibraryFolderTreeSidebarProps> =
           e.stopPropagation();
           onOpenNotebook(nb);
         }}
-        style={{ paddingLeft: `${depth * 14 + 24}px` }}
-        className={`group flex items-center gap-2 pr-2 py-1.5 rounded-xl text-[12px] transition-all select-none [-webkit-touch-callout:none] ${
+        style={{ paddingLeft: isNested ? '10px' : '22px' }}
+        className={`group relative z-[1] flex items-center gap-2 pr-2 py-1.5 rounded-lg text-[12px] transition-all duration-150 active:scale-[0.985] select-none [-webkit-touch-callout:none] ${
           isLockedShowcase
-            ? 'cursor-pointer text-slate-600 hover:bg-[#efebe3]/80'
-            : 'cursor-grab active:cursor-grabbing text-[#1e293b] hover:bg-[#efebe3]/85 hover:text-[#1b2a4a]'
+            ? 'cursor-pointer text-slate-600 hover:bg-white/65'
+            : 'cursor-grab active:cursor-grabbing text-[#1e293b] hover:bg-white/70 hover:text-[#1b2a4a]'
         } ${isDraggingThis ? 'opacity-40 bg-sky-50' : ''}`}
         title={
           isLockedShowcase
@@ -276,7 +370,7 @@ export const LibraryFolderTreeSidebar: React.FC<LibraryFolderTreeSidebarProps> =
 
   const renderFolderNode = (entry: LibraryTreeFolderEntry, depth: number) => {
     const isExpanded = expandedPaths.has(entry.path);
-    const isActive = currentFolderPath === entry.path;
+    const isActive = focusedRowKey === entry.path || currentFolderPath === entry.path;
     const childFolders = childrenByParent.get(entry.path) || [];
     const childNotes = notesByFolder.get(entry.path) || [];
     const hasChildren = childFolders.length > 0 || childNotes.length > 0;
@@ -288,17 +382,21 @@ export const LibraryFolderTreeSidebar: React.FC<LibraryFolderTreeSidebarProps> =
     return (
       <div key={`tree-folder-${entry.path}`}>
         <div
+          data-tree-row-key={entry.path}
           data-library-folder-drop={isLockedShowcase ? undefined : entry.path}
-          onClick={() => toggleExpand(entry.path)}
-          style={{ paddingLeft: `${depth * 14 + 6}px` }}
-          className={`group flex items-center gap-1.5 pr-2 py-1.5 rounded-xl text-[12.5px] cursor-pointer transition-all select-none ${
+          onClick={() => {
+            setFocusedRowKey(entry.path);
+            toggleExpand(entry.path);
+          }}
+          style={{ paddingLeft: depth === 1 ? '14px' : '6px' }}
+          className={`group relative z-[1] flex items-center gap-1.5 pr-2 py-1.5 rounded-lg text-[12.5px] cursor-pointer transition-all duration-150 active:scale-[0.985] select-none ${
             isDropHover
               ? isDragCopyMode
-                ? 'bg-sky-100 text-sky-900 ring-2 ring-sky-500 font-bold shadow-xs'
-                : 'bg-emerald-100 text-emerald-900 ring-2 ring-emerald-500 font-bold shadow-xs'
+                ? 'bg-sky-100/90 text-sky-900 ring-2 ring-sky-500 font-semibold shadow-xs'
+                : 'bg-emerald-100/90 text-emerald-900 ring-2 ring-emerald-500 font-semibold shadow-xs'
               : isActive
-              ? 'bg-[#234978]/12 text-[#1b2a4a] font-bold ring-1 ring-[#234978]/20'
-              : 'text-[#2c3e50] hover:bg-[#efebe3]/80 font-semibold'
+              ? 'text-[#1b2a4a] font-semibold'
+              : 'text-[#2c3e50] hover:bg-white/55 font-medium'
           }`}
           title={`Κλικ: άνοιγμα/κλείσιμο φακέλου «${entry.name}» (${entry.count} αρχεία)`}
         >
@@ -307,28 +405,29 @@ export const LibraryFolderTreeSidebar: React.FC<LibraryFolderTreeSidebarProps> =
             data-no-card-drag="true"
             onClick={(e) => {
               e.stopPropagation();
+              setFocusedRowKey(entry.path);
               toggleExpand(entry.path);
             }}
-            className={`w-5 h-5 flex items-center justify-center rounded-md hover:bg-black/5 shrink-0 transition-colors ${
+            className={`w-5 h-5 flex items-center justify-center rounded-md hover:bg-black/5 shrink-0 transition-transform duration-200 ${
               hasChildren ? 'text-slate-500' : 'text-transparent pointer-events-none'
             }`}
             aria-label={isExpanded ? 'Σύμπτυξη φακέλου' : 'Ανάπτυξη φακέλου'}
           >
-            {isExpanded ? (
-              <ChevronDown className="w-3.5 h-3.5" />
-            ) : (
-              <ChevronRight className="w-3.5 h-3.5" />
-            )}
+            <ChevronRight
+              className={`w-3.5 h-3.5 transition-transform duration-[260ms] ease-[cubic-bezier(0.32,1.15,0.42,1)] ${
+                isExpanded ? 'rotate-90 text-[#1b2a4a]' : 'rotate-0'
+              }`}
+            />
           </button>
 
           {isExpanded ? (
             <FolderOpen
-              className="w-4 h-4 shrink-0"
+              className="w-4 h-4 shrink-0 transition-transform duration-200 group-hover:scale-105"
               style={{ color: folderColor, fill: `${folderColor}30` }}
             />
           ) : (
             <Folder
-              className="w-4 h-4 shrink-0"
+              className="w-4 h-4 shrink-0 transition-transform duration-200 group-hover:scale-105"
               style={{ color: folderColor, fill: `${folderColor}35` }}
             />
           )}
@@ -336,21 +435,31 @@ export const LibraryFolderTreeSidebar: React.FC<LibraryFolderTreeSidebarProps> =
           <span className="truncate flex-1 leading-tight">{entry.name}</span>
 
           <span
-            className={`text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded-md shrink-0 ${
+            className={`text-[10px] font-semibold tabular-nums px-1.5 py-0.5 rounded-[5px] shrink-0 transition-colors ${
               isActive
-                ? 'bg-[#234978]/15 text-[#234978]'
-                : 'bg-slate-200/70 text-slate-500'
+                ? 'bg-[#234978]/12 text-[#234978]'
+                : 'bg-[#ebe5d8]/80 text-slate-500'
             }`}
           >
             {entry.count}
           </span>
         </div>
 
-        {isExpanded && hasChildren && (
-          <div className="mt-0.5 space-y-0.5 relative">
-            {childFolders.map((cf) => renderFolderNode(cf, depth + 1))}
-            {childNotes.map((nb) => renderNoteRow(nb, depth + 1))}
-          </div>
+        {hasChildren && (
+          <TreeAccordion open={isExpanded}>
+            <div
+              className="mt-0.5 space-y-0.5 relative"
+              style={{
+                borderLeft: '1px solid rgba(214, 207, 194, 0.78)',
+                marginLeft: depth === 1 ? '23px' : '15px',
+                paddingLeft: '4px',
+              }}
+            >
+              {childFolders.map((cf) => renderFolderNode(cf, depth + 1))}
+              {(expandCycleMode !== 'folders' || foldersOnlyOverrideNotes.has(entry.path)) &&
+                childNotes.map((nb) => renderNoteRow(nb, true))}
+            </div>
+          </TreeAccordion>
         )}
       </div>
     );
@@ -367,223 +476,278 @@ export const LibraryFolderTreeSidebar: React.FC<LibraryFolderTreeSidebarProps> =
         }`}
       />
 
-      {/* Full-Height Vertical Tree Sidebar — 100% GPU-composited translate3d push/pull slide */}
+      {/* Floating Warm Liquid Glass Overlay Sidebar — glides smoothly OVER library content with frosted blur */}
       <aside
         ref={asideRef}
         aria-label="Δέντρο Φακέλων & Αρχείων"
         aria-hidden={!isOpen}
-        className={`fixed md:absolute inset-y-0 left-0 z-40 md:z-20 w-[288px] max-w-[85vw] md:w-[288px] shrink-0 h-full flex flex-col bg-[#fdfbf7]/98 border-r border-[#dfd8cb] [contain:layout_style] ${
-          isOpen
-            ? 'shadow-[6px_0_24px_rgba(15,23,42,0.08)] md:shadow-[2px_0_14px_rgba(15,23,42,0.05)] pointer-events-auto'
-            : 'shadow-none pointer-events-none'
+        className={`fixed md:absolute inset-y-0 left-0 z-40 w-[292px] max-w-[85vw] shrink-0 h-full p-2.5 flex flex-col ${
+          isOpen ? 'pointer-events-auto' : 'pointer-events-none'
         }`}
       >
-        {/* Top Header */}
-        <div className="flex items-center justify-between gap-2 px-3.5 py-3 border-b border-[#dfd8cb]/85 shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#1b2a4a] truncate">
-              Δέντρο Φακέλων
-            </span>
-          </div>
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={handleToggleExpandAll}
-              className="p-1.5 rounded-lg text-slate-500 hover:text-[#1b2a4a] hover:bg-[#efebe3] transition cursor-pointer"
-              title={allExpanded ? 'Σύμπτυξη όλων των φακέλων' : 'Ανάπτυξη όλων των φακέλων'}
-            >
-              {allExpanded ? (
-                <ChevronsDownUp className="w-4 h-4" />
-              ) : (
-                <ChevronsUpDown className="w-4 h-4" />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-500 hover:text-[#1b2a4a] hover:bg-[#efebe3] transition cursor-pointer"
-              title="Κλείσιμο πλευρικού πίνακα"
-            >
-              <PanelLeftClose className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Scrollable Hierarchical Tree */}
-        <div className="flex-1 overflow-y-auto overscroll-contain px-2.5 py-2.5 space-y-1">
-          {/* Root: Βιβλιοθήκη */}
-          <div>
-            <div
-              data-library-folder-drop="__ROOT__"
-              onClick={() => toggleExpand('__ROOT__')}
-              className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl text-[12.5px] cursor-pointer transition-all select-none ${
-                isRootDropHover
-                  ? isDragCopyMode
-                    ? 'bg-sky-100 text-sky-900 ring-2 ring-sky-500 font-bold shadow-xs'
-                    : 'bg-emerald-100 text-emerald-900 ring-2 ring-emerald-500 font-bold shadow-xs'
-                  : isRootActive
-                  ? 'bg-[#234978]/12 text-[#1b2a4a] font-bold ring-1 ring-[#234978]/20'
-                  : 'text-[#2c3e50] hover:bg-[#efebe3]/80 font-semibold'
-              }`}
-              title="Κλικ: άνοιγμα/κλείσιμο δέντρου Βιβλιοθήκης"
-            >
-              <button
-                type="button"
-                data-no-card-drag="true"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  toggleExpand('__ROOT__');
-                }}
-                className="w-5 h-5 flex items-center justify-center rounded-md hover:bg-black/5 text-slate-500 shrink-0"
-                aria-label={isRootExpanded ? 'Σύμπτυξη Βιβλιοθήκης' : 'Ανάπτυξη Βιβλιοθήκης'}
-              >
-                {isRootExpanded ? (
-                  <ChevronDown className="w-3.5 h-3.5" />
-                ) : (
-                  <ChevronRight className="w-3.5 h-3.5" />
-                )}
-              </button>
-              <Home className="w-4 h-4 text-[#234978] shrink-0" />
-              <span className="truncate flex-1">Βιβλιοθήκη</span>
-              <span className="text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded-md bg-slate-200/70 text-slate-500 shrink-0">
-                {notebooks.length}
+        <div
+          style={{
+            backdropFilter: 'blur(22px) saturate(185%)',
+            WebkitBackdropFilter: 'blur(22px) saturate(185%)',
+          }}
+          className="relative flex-1 min-h-0 flex flex-col rounded-2xl overflow-hidden bg-[#fdfbf7]/44 border border-white/80 shadow-[0_18px_46px_-14px_rgba(27,42,74,0.22),0_0_0_1px_rgba(223,216,203,0.52),inset_0_1px_0_rgba(255,255,255,0.92)]"
+        >
+          {/* Top Header */}
+          <div className="flex items-center justify-between gap-2 px-3.5 py-3 border-b border-white/55 bg-[#fdfbf7]/24 shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#1b2a4a] truncate">
+                ΔΕΝΤΡΟ ΦΑΚΕΛΩΝ
               </span>
             </div>
-
-            {isRootExpanded && (
-              <div className="mt-1 space-y-0.5">
-                {/* Smart Collection: Live PDF (Διαδραστικά Αρχεία Μαθητή) */}
-                {livePdfNotes.length > 0 && (
-                  <div>
-                    <div
-                      onClick={() =>
-                        onSelectFolder(
-                          isLivePdfCollectionActive ? null : LIVE_PDF_LIBRARY_FOLDER_KEY
-                        )
-                      }
-                      style={{ paddingLeft: '20px' }}
-                      className={`group flex items-center gap-1.5 pr-2 py-1.5 rounded-xl text-[12.5px] cursor-pointer transition-all select-none ${
-                        isLivePdfCollectionActive
-                          ? 'bg-emerald-600/14 text-emerald-900 font-bold ring-1 ring-emerald-600/30'
-                          : 'text-[#1b2a4a] hover:bg-emerald-50/80 font-semibold'
-                      }`}
-                      title="Συλλογή Live PDF: Προβολή όλων των διαδραστικών αρχείων με σύνδεσμο μαθητή"
-                    >
-                      <button
-                        type="button"
-                        data-no-card-drag="true"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleExpand(LIVE_PDF_LIBRARY_FOLDER_KEY);
-                        }}
-                        className="w-5 h-5 flex items-center justify-center rounded-md hover:bg-black/5 text-slate-500 shrink-0 transition-colors"
-                        aria-label={isLivePdfExpanded ? 'Σύμπτυξη Live PDF' : 'Ανάπτυξη Live PDF'}
-                      >
-                        {isLivePdfExpanded ? (
-                          <ChevronDown className="w-3.5 h-3.5" />
-                        ) : (
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        )}
-                      </button>
-                      <span className="inline-flex items-center justify-center w-4 h-4 rounded-[4px] bg-emerald-600 text-white shrink-0 shadow-2xs">
-                        <Play className="w-2.5 h-2.5 fill-current translate-x-[0.5px]" />
-                      </span>
-                      <span className="truncate flex-1 leading-tight">Live PDF</span>
-                      <span
-                        className={`text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded-md shrink-0 ${
-                          isLivePdfCollectionActive
-                            ? 'bg-emerald-600 text-white'
-                            : 'bg-emerald-100 text-emerald-800'
-                        }`}
-                      >
-                        {livePdfNotes.length}
-                      </span>
-                    </div>
-                    {isLivePdfExpanded && (
-                      <div className="mt-0.5 space-y-0.5">
-                        {livePdfNotes.map((nb) => renderNoteRow(nb, 2))}
-                      </div>
-                    )}
-                  </div>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={handleToggleExpandAll}
+                className={`p-1.5 rounded-lg transition active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#234978]/35 ${
+                  expandCycleMode === 'folders'
+                    ? 'bg-[#234978]/14 text-[#1b2a4a]'
+                    : expandCycleMode === 'all'
+                    ? 'bg-[#1b2a4a] text-white'
+                    : 'text-slate-600 hover:text-[#1b2a4a] hover:bg-white/70'
+                }`}
+                title={
+                  expandCycleMode === 'collapsed'
+                    ? 'Άνοιγμα όλων των φακέλων & υποφακέλων'
+                    : expandCycleMode === 'folders'
+                    ? 'Εμφάνιση και των περιεχομένων (αρχείων)'
+                    : 'Σύμπτυξη όλων'
+                }
+              >
+                {expandCycleMode === 'all' ? (
+                  <ChevronsDownUp className="w-4 h-4" />
+                ) : (
+                  <ChevronsUpDown className="w-4 h-4" />
                 )}
-
-                {/* Smart Collection: Φύλλα Εργασίας */}
-                {worksheetNotes.length > 0 && (
-                  <div>
-                    <div
-                      onClick={() =>
-                        onSelectFolder(
-                          isWorksheetsCollectionActive ? null : WORKSHEETS_LIBRARY_FOLDER_KEY
-                        )
-                      }
-                      style={{ paddingLeft: '20px' }}
-                      className={`group flex items-center gap-1.5 pr-2 py-1.5 rounded-xl text-[12.5px] cursor-pointer transition-all select-none ${
-                        isWorksheetsCollectionActive
-                          ? 'bg-[#1b2a4a]/12 text-[#1b2a4a] font-bold ring-1 ring-[#1b2a4a]/25'
-                          : 'text-[#1b2a4a] hover:bg-[#eef3f8]/90 font-semibold'
-                      }`}
-                      title="Συλλογή Φύλλων Εργασίας: Προβολή όλων των διαδραστικών φύλλων εργασίας"
-                    >
-                      <button
-                        type="button"
-                        data-no-card-drag="true"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleExpand(WORKSHEETS_LIBRARY_FOLDER_KEY);
-                        }}
-                        className="w-5 h-5 flex items-center justify-center rounded-md hover:bg-black/5 text-slate-500 shrink-0 transition-colors"
-                        aria-label={
-                          isWorksheetsExpanded
-                            ? 'Σύμπτυξη Φύλλων Εργασίας'
-                            : 'Ανάπτυξη Φύλλων Εργασίας'
-                        }
-                      >
-                        {isWorksheetsExpanded ? (
-                          <ChevronDown className="w-3.5 h-3.5" />
-                        ) : (
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        )}
-                      </button>
-                      <span className="inline-flex items-center justify-center w-4 h-4 rounded-[4px] bg-[#1b2a4a] text-white shrink-0 shadow-2xs">
-                        <ClipboardList className="w-2.5 h-2.5" />
-                      </span>
-                      <span className="truncate flex-1 leading-tight">Φύλλα Εργασίας</span>
-                      <span
-                        className={`text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded-md shrink-0 ${
-                          isWorksheetsCollectionActive
-                            ? 'bg-[#1b2a4a] text-white'
-                            : 'bg-[#eef3f8] text-[#1b2a4a]'
-                        }`}
-                      >
-                        {worksheetNotes.length}
-                      </span>
-                    </div>
-                    {isWorksheetsExpanded && (
-                      <div className="mt-0.5 space-y-0.5">
-                        {worksheetNotes.map((nb) => renderNoteRow(nb, 2))}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {rootFolders.map((entry) => renderFolderNode(entry, 1))}
-                {rootNotes.length > 0 && (
-                  <div className="pt-1 mt-1 border-t border-[#dfd8cb]/60 space-y-0.5">
-                    {rootNotes.map((nb) => renderNoteRow(nb, 0))}
-                  </div>
-                )}
-              </div>
-            )}
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-1.5 rounded-lg text-slate-600 hover:text-[#1b2a4a] hover:bg-white/70 transition active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#234978]/35"
+                title="Κλείσιμο πλευρικού πίνακα"
+              >
+                <PanelLeftClose className="w-4 h-4" />
+              </button>
+            </div>
           </div>
-        </div>
 
-        {/* Bottom Drag & Drop + Shift Copy Hint */}
-        <div className="px-3.5 py-2.5 border-t border-[#dfd8cb]/85 bg-[#f7f5f0]/80 shrink-0">
-          <div className="flex items-center justify-between gap-2 text-[10.5px] font-semibold text-slate-500">
-            <span>Σύρε: Μετακίνηση</span>
-            <span className="px-1.5 py-0.5 rounded-md bg-white/90 border border-[#dfd8cb] text-[#1b2a4a] font-bold">
-              + Shift: Αντιγραφή
-            </span>
+          {/* Scrollable Hierarchical Tree with Gliding Liquid Glass Active Pill */}
+          <div
+            ref={treeScrollRef}
+            className="relative flex-1 overflow-y-auto overscroll-contain px-2.5 py-2.5 space-y-1"
+          >
+            {/* Gliding Frosted Active Pill (measured via useLayoutEffect) */}
+            <div
+              aria-hidden="true"
+              style={{
+                transform: `translate3d(0, ${pillRect.top}px, 0)`,
+                height: `${pillRect.height}px`,
+                opacity: pillRect.visible ? 1 : 0,
+              }}
+              className="pointer-events-none absolute left-2.5 right-2.5 top-0 z-0 rounded-lg bg-white/88 border border-white/95 shadow-[0_4px_14px_-5px_rgba(27,42,74,0.16),0_0_0_1px_rgba(223,216,203,0.6),inset_0_1px_0_#ffffff] transition-[transform,height,opacity] duration-[360ms] ease-[cubic-bezier(0.32,1.14,0.42,1)]"
+            />
+
+              {/* Root: Βιβλιοθήκη */}
+              <div>
+                <div
+                  data-tree-row-key="__ROOT__"
+                  data-library-folder-drop="__ROOT__"
+                  onClick={() => {
+                    setFocusedRowKey('__ROOT__');
+                    toggleExpand('__ROOT__');
+                  }}
+                  className={`relative z-[1] flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[12.5px] cursor-pointer transition-all duration-150 active:scale-[0.985] select-none ${
+                    isRootDropHover
+                      ? isDragCopyMode
+                        ? 'bg-sky-100/90 text-sky-900 ring-2 ring-sky-500 font-semibold shadow-xs'
+                        : 'bg-emerald-100/90 text-emerald-900 ring-2 ring-emerald-500 font-semibold shadow-xs'
+                      : isRootActive || focusedRowKey === '__ROOT__'
+                      ? 'text-[#1b2a4a] font-semibold'
+                      : 'text-[#2c3e50] hover:bg-white/55 font-medium'
+                  }`}
+                  title="Κλικ: άνοιγμα/κλείσιμο δέντρου Βιβλιοθήκης"
+                >
+                  <button
+                    type="button"
+                    data-no-card-drag="true"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setFocusedRowKey('__ROOT__');
+                      toggleExpand('__ROOT__');
+                    }}
+                    className="w-5 h-5 flex items-center justify-center rounded-md hover:bg-black/5 text-slate-500 shrink-0"
+                    aria-label={isRootExpanded ? 'Σύμπτυξη Βιβλιοθήκης' : 'Ανάπτυξη Βιβλιοθήκης'}
+                  >
+                    <ChevronRight
+                      className={`w-3.5 h-3.5 transition-transform duration-[260ms] ease-[cubic-bezier(0.32,1.15,0.42,1)] ${
+                        isRootExpanded ? 'rotate-90 text-[#1b2a4a]' : 'rotate-0'
+                      }`}
+                    />
+                  </button>
+                  <Home className="w-4 h-4 text-[#234978] shrink-0" />
+                  <span className="truncate flex-1">Βιβλιοθήκη</span>
+                  <span className="text-[10px] font-semibold tabular-nums px-1.5 py-0.5 rounded-[5px] bg-[#ebe5d8]/80 text-slate-600 shrink-0">
+                    {notebooks.length}
+                  </span>
+                </div>
+
+                <TreeAccordion open={isRootExpanded}>
+                  <div className="mt-1 space-y-0.5">
+                    {/* Smart Collection: Live PDF (Διαδραστικά Αρχεία Μαθητή) */}
+                    {livePdfNotes.length > 0 && (
+                      <div>
+                        <div
+                          data-tree-row-key={LIVE_PDF_LIBRARY_FOLDER_KEY}
+                          onClick={() => {
+                            setFocusedRowKey(LIVE_PDF_LIBRARY_FOLDER_KEY);
+                            onSelectFolder(
+                              isLivePdfCollectionActive ? null : LIVE_PDF_LIBRARY_FOLDER_KEY
+                            );
+                          }}
+                          style={{ paddingLeft: '20px' }}
+                          className={`group relative z-[1] flex items-center gap-1.5 pr-2 py-1.5 rounded-lg text-[12.5px] cursor-pointer transition-all duration-150 active:scale-[0.985] select-none ${
+                            isLivePdfCollectionActive
+                              ? 'text-emerald-900 font-semibold'
+                              : 'text-[#1b2a4a] hover:bg-emerald-50/60 font-medium'
+                          }`}
+                          title="Συλλογή Live PDF: Προβολή όλων των διαδραστικών αρχείων με σύνδεσμο μαθητή"
+                        >
+                          <button
+                            type="button"
+                            data-no-card-drag="true"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setFocusedRowKey(LIVE_PDF_LIBRARY_FOLDER_KEY);
+                              toggleExpand(LIVE_PDF_LIBRARY_FOLDER_KEY);
+                            }}
+                            className="w-5 h-5 flex items-center justify-center rounded-md hover:bg-black/5 text-slate-500 shrink-0 transition-colors"
+                            aria-label={isLivePdfExpanded ? 'Σύμπτυξη Live PDF' : 'Ανάπτυξη Live PDF'}
+                          >
+                            <ChevronRight
+                              className={`w-3.5 h-3.5 transition-transform duration-[260ms] ease-[cubic-bezier(0.32,1.15,0.42,1)] ${
+                                isLivePdfExpanded ? 'rotate-90 text-emerald-700' : 'rotate-0'
+                              }`}
+                            />
+                          </button>
+                          <span className="inline-flex items-center justify-center w-4 h-4 rounded-[4px] bg-emerald-600 text-white shrink-0 shadow-2xs">
+                            <Play className="w-2.5 h-2.5 fill-current translate-x-[0.5px]" />
+                          </span>
+                          <span className="truncate flex-1 leading-tight">Live PDF</span>
+                          <span
+                            className={`text-[10px] font-semibold tabular-nums px-1.5 py-0.5 rounded-[5px] shrink-0 ${
+                              isLivePdfCollectionActive
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-emerald-100/90 text-emerald-800'
+                            }`}
+                          >
+                            {livePdfNotes.length}
+                          </span>
+                        </div>
+                        <TreeAccordion open={isLivePdfExpanded}>
+                          <div
+                            className="mt-0.5 space-y-0.5"
+                            style={{
+                              borderLeft: '1px solid rgba(16, 185, 129, 0.3)',
+                              marginLeft: '29px',
+                            }}
+                          >
+                            {livePdfNotes.map((nb) => renderNoteRow(nb, true))}
+                          </div>
+                        </TreeAccordion>
+                      </div>
+                    )}
+
+                    {/* Smart Collection: Φύλλα Εργασίας */}
+                    {worksheetNotes.length > 0 && (
+                      <div>
+                        <div
+                          data-tree-row-key={WORKSHEETS_LIBRARY_FOLDER_KEY}
+                          onClick={() => {
+                            setFocusedRowKey(WORKSHEETS_LIBRARY_FOLDER_KEY);
+                            onSelectFolder(
+                              isWorksheetsCollectionActive ? null : WORKSHEETS_LIBRARY_FOLDER_KEY
+                            );
+                          }}
+                          style={{ paddingLeft: '20px' }}
+                          className={`group relative z-[1] flex items-center gap-1.5 pr-2 py-1.5 rounded-lg text-[12.5px] cursor-pointer transition-all duration-150 active:scale-[0.985] select-none ${
+                            isWorksheetsCollectionActive
+                              ? 'text-[#1b2a4a] font-semibold'
+                              : 'text-[#1b2a4a] hover:bg-white/55 font-medium'
+                          }`}
+                          title="Συλλογή Φύλλων Εργασίας: Προβολή όλων των διαδραστικών φύλλων εργασίας"
+                        >
+                          <button
+                            type="button"
+                            data-no-card-drag="true"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setFocusedRowKey(WORKSHEETS_LIBRARY_FOLDER_KEY);
+                              toggleExpand(WORKSHEETS_LIBRARY_FOLDER_KEY);
+                            }}
+                            className="w-5 h-5 flex items-center justify-center rounded-md hover:bg-black/5 text-slate-500 shrink-0 transition-colors"
+                            aria-label={
+                              isWorksheetsExpanded
+                                ? 'Σύμπτυξη Φύλλων Εργασίας'
+                                : 'Ανάπτυξη Φύλλων Εργασίας'
+                            }
+                          >
+                            <ChevronRight
+                              className={`w-3.5 h-3.5 transition-transform duration-[260ms] ease-[cubic-bezier(0.32,1.15,0.42,1)] ${
+                                isWorksheetsExpanded ? 'rotate-90 text-[#1b2a4a]' : 'rotate-0'
+                              }`}
+                            />
+                          </button>
+                          <span className="inline-flex items-center justify-center w-4 h-4 rounded-[4px] bg-[#1b2a4a] text-white shrink-0 shadow-2xs">
+                            <ClipboardList className="w-2.5 h-2.5" />
+                          </span>
+                          <span className="truncate flex-1 leading-tight">Φύλλα Εργασίας</span>
+                          <span
+                            className={`text-[10px] font-semibold tabular-nums px-1.5 py-0.5 rounded-[5px] shrink-0 ${
+                              isWorksheetsCollectionActive
+                                ? 'bg-[#1b2a4a] text-white'
+                                : 'bg-[#eef3f8] text-[#1b2a4a]'
+                            }`}
+                          >
+                            {worksheetNotes.length}
+                          </span>
+                        </div>
+                        <TreeAccordion open={isWorksheetsExpanded}>
+                          <div
+                            className="mt-0.5 space-y-0.5"
+                            style={{
+                              borderLeft: '1px solid rgba(27, 42, 74, 0.2)',
+                              marginLeft: '29px',
+                            }}
+                          >
+                            {worksheetNotes.map((nb) => renderNoteRow(nb, true))}
+                          </div>
+                        </TreeAccordion>
+                      </div>
+                    )}
+
+                    {rootFolders.map((entry) => renderFolderNode(entry, 1))}
+                    {rootNotes.length > 0 && (
+                      <div className="pt-1 mt-1 border-t border-[#dfd8cb]/60 space-y-0.5">
+                        {rootNotes.map((nb) => renderNoteRow(nb, false))}
+                      </div>
+                    )}
+                  </div>
+                </TreeAccordion>
+            </div>
+          </div>
+
+          {/* Bottom Drag & Drop + Shift Copy Hint */}
+          <div className="px-3.5 py-2.5 border-t border-white/55 bg-[#f7f5f0]/26 shrink-0">
+            <div className="flex items-center justify-between gap-2 text-[10.5px] font-medium text-slate-600">
+              <span>Σύρε: Μετακίνηση</span>
+              <span className="px-1.5 py-0.5 rounded-[5px] bg-white/80 border border-white/90 text-[#1b2a4a] font-semibold">
+                + Shift: Αντιγραφή
+              </span>
+            </div>
           </div>
         </div>
       </aside>

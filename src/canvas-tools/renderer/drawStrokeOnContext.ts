@@ -1038,7 +1038,8 @@ export function renderStrokeOnContext(
         s.shapeType === 'switch-knob' ||
         s.shapeType === 'banner-body' ||
         s.shapeType === 'banner-accent-shade' ||
-        s.shapeType === 'banner-shade-soft';
+        s.shapeType === 'banner-shade-soft' ||
+        s.shapeType === 'table-cell-bg';
       const shadeColor = isStencilCustomFill
         ? s.fillColor || s.color || '#2563eb'
         : s.color || s.fillColor || '#2563eb';

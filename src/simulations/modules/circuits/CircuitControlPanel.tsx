@@ -1,7 +1,9 @@
 import React from 'react';
 import { Plus, Zap } from 'lucide-react';
 import type { Notebook, NotePage, CircuitSimConfig } from '../../../types/note';
+import type { SimulationObjectItem } from '../../types';
 import { WarmStudioToggle } from '../../../components/WarmStudioToggle';
+import { SimulationObjectRibbon } from '../../ui/SimulationObjectRibbon';
 import { analyzeCircuitForSimulation } from './circuitEngine';
 import {
   getAllNotebookCircuitSims,
@@ -10,6 +12,17 @@ import {
   getNextDefaultCircuitSimName,
   getSimExpandedStrokeSet,
 } from './circuitHelpers';
+
+export const CIRCUIT_SIMULATION_OBJECTS: readonly SimulationObjectItem[] = [
+  { id: 'battery', nameEl: 'Μπαταρία (+ / -)', category: 'electricity', shapePreset: 'battery' },
+  { id: 'voltage-source', nameEl: 'Πηγή Τάσης (+ / -)', category: 'electricity', shapePreset: 'voltage-source' },
+  { id: 'bulb', nameEl: 'Λαμπτήρας', category: 'electricity', shapePreset: 'bulb' },
+  { id: 'resistor', nameEl: 'Αντιστάτης', category: 'electricity', shapePreset: 'resistor' },
+  { id: 'ammeter', nameEl: 'Αμπερόμετρο (A — σε σειρά)', category: 'electricity', shapePreset: 'ammeter' },
+  { id: 'voltmeter', nameEl: 'Βολτόμετρο (V — παράλληλα)', category: 'electricity', shapePreset: 'voltmeter' },
+  { id: 'fan', nameEl: 'Φτερωτή / Κινητήρας', category: 'electricity', shapePreset: 'fan' },
+  { id: 'line', nameEl: 'Αγωγός / Καλώδιο', category: 'electricity', shapePreset: 'line' },
+] as const;
 
 export interface ExternalCircuitSimEntry {
   notebookId: string;
@@ -56,6 +69,8 @@ export interface CircuitControlPanelProps {
   onChangeFlowDirection: (dir: 'electrons' | 'conventional') => void;
   onChangeDarkWireTrack: (checked: boolean) => void;
   onChangeSpeedMultiplier: (val: number) => void;
+  selectedShapePreset?: string | null;
+  onSelectCircuitObject?: (presetId: string, label: string) => void;
 }
 
 export const CircuitControlPanel: React.FC<CircuitControlPanelProps> = ({
@@ -90,6 +105,8 @@ export const CircuitControlPanel: React.FC<CircuitControlPanelProps> = ({
   onChangeFlowDirection,
   onChangeDarkWireTrack,
   onChangeSpeedMultiplier,
+  selectedShapePreset,
+  onSelectCircuitObject,
 }) => {
   const allNotebookSims = React.useMemo(
     () => getAllNotebookCircuitSims(activeNotebook).filter((e) => e.pageId === activePage.id),
@@ -250,6 +267,17 @@ export const CircuitControlPanel: React.FC<CircuitControlPanelProps> = ({
           </div>
         )}
       </div>
+
+      {/* Circuit Components Palette (Battery, Voltage Source, Bulb, Resistor, Ammeter, Voltmeter, Fan, Wire) */}
+      {onSelectCircuitObject && (
+        <SimulationObjectRibbon
+          objects={CIRCUIT_SIMULATION_OBJECTS}
+          selectedObjectId={selectedShapePreset}
+          columns={4}
+          buttonHeightClass="h-10"
+          onSelectObject={(obj) => onSelectCircuitObject(obj.id, obj.nameEl)}
+        />
+      )}
 
       {/* Single-Row Controls: Small Square Play/Pause Button + Simple Warm "Ένωση" & "Ολοκλήρωση" */}
       <div className="flex items-center gap-1.5">

@@ -7,6 +7,7 @@ import { ShapeBooleanDropdown } from "../ShapeBooleanDropdown";
 import { ShapeSliceDropdown } from "../ShapeSliceDropdown";
 import { SelectionAlignDropdown } from "./SelectionAlignDropdown";
 import { ImageCropDropdown } from "./ImageCropDropdown";
+import { FontFamilyDropdown } from "./FontFamilyDropdown";
 import { convertCircuitComponents, getValidCircuitSims, toggleSwitchStrokeGroup } from "../../simulations";
 import { hasExtrude3D, is3DStudioShape, isExtrudable2DShape } from "../../utils/extrude3DRenderer";
 import { isClosedBooleanShape } from "../../utils/shapeBooleanOps";
@@ -554,191 +555,16 @@ export const TextFormatSubBar: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ ctx }
                         Σκιά
                       </button>
 
-                      {/* Greek Font Style Selector: Shows 4 fonts at a time (Καλλιγραφική, Πένα, Fun, Diary) with horizontal swipe/scroll for the rest */}
-                      <div
-                        onWheel={(e) => {
-                          if (e.deltaY !== 0 && !e.deltaX) {
-                            e.preventDefault();
-                            e.currentTarget.scrollLeft += e.deltaY;
-                          }
-                        }}
-                        onTouchStart={(e) => {
-                          e.stopPropagation();
+                      {/* Vertical Liquid Glass Font Style Dropdown (all 11 fonts visible at once) */}
+                      <FontFamilyDropdown
+                        currentFontFamily={currentFontFamily}
+                        currentBold={currentBold}
+                        getTextFontCss={getTextFontCss}
+                        onSelectFont={applyFontFamily}
+                        onDirectTap={() => {
                           lastTextBarDirectTapTimeRef.current = performance.now();
                         }}
-                        onTouchMove={(e) => {
-                          e.stopPropagation();
-                          lastTextBarDirectTapTimeRef.current = performance.now();
-                        }}
-                        ref={(el) => {
-                          if (!el || el.dataset.initScrollDone === '1') return;
-                          el.dataset.initScrollDone = '1';
-                          const savedScroll = fontStripScrollLeftRef.current;
-                          if (savedScroll > 0) {
-                            el.scrollLeft = savedScroll;
-                          }
-                          const activeBtn = el.querySelector('[aria-pressed="true"]') as HTMLElement | null;
-                          if (activeBtn && el.scrollWidth > el.clientWidth + 2) {
-                            const btnLeft = activeBtn.offsetLeft;
-                            const btnRight = btnLeft + activeBtn.offsetWidth;
-                            const viewLeft = el.scrollLeft;
-                            const viewRight = viewLeft + el.clientWidth;
-                            if (btnLeft < viewLeft + 2 || btnRight > viewRight - 2) {
-                              const targetScroll = Math.max(
-                                0,
-                                btnLeft - (el.clientWidth - activeBtn.offsetWidth) / 2
-                              );
-                              el.scrollLeft = targetScroll;
-                              fontStripScrollLeftRef.current = el.scrollLeft;
-                            }
-                          }
-                        }}
-                        onScroll={(e) => {
-                          fontStripScrollLeftRef.current = e.currentTarget.scrollLeft;
-                        }}
-                        onMouseDown={(e) => {
-                          // Prevent losing <textarea> focus while clicking/dragging font strip
-                          e.preventDefault();
-                        }}
-                        onPointerDown={(e) => {
-                          lastTextBarDirectTapTimeRef.current = performance.now();
-                          if (e.pointerType === 'mouse' || e.pointerType === 'pen') {
-                            const el = e.currentTarget;
-                            el.dataset.dragPointerId = String(e.pointerId);
-                            el.dataset.dragStartX = String(e.clientX);
-                            el.dataset.dragScrollLeft = String(el.scrollLeft);
-                            el.dataset.wasDragged = '0';
-                            el.dataset.isDragging = '1';
-                          }
-                        }}
-                        onPointerMove={(e) => {
-                          const el = e.currentTarget;
-                          if (
-                            (e.pointerType === 'mouse' || e.pointerType === 'pen') &&
-                            el.dataset.isDragging === '1' &&
-                            (e.buttons === 1 || e.pressure > 0)
-                          ) {
-                            const startX = Number(el.dataset.dragStartX || 0);
-                            const origScroll = Number(el.dataset.dragScrollLeft || 0);
-                            const dx = e.clientX - startX;
-                            if (Math.abs(dx) > 12) {
-                              if (el.dataset.wasDragged !== '1') {
-                                el.dataset.wasDragged = '1';
-                                try {
-                                  el.setPointerCapture(e.pointerId);
-                                } catch {
-                                  // ignore
-                                }
-                              }
-                              el.scrollLeft = origScroll - dx;
-                            }
-                          }
-                        }}
-                        onPointerUp={(e) => {
-                          lastTextBarDirectTapTimeRef.current = performance.now();
-                          const el = e.currentTarget;
-                          el.dataset.isDragging = '0';
-                          if (el.dataset.wasDragged === '1') {
-                            try {
-                              if (el.hasPointerCapture(e.pointerId)) {
-                                el.releasePointerCapture(e.pointerId);
-                              }
-                            } catch {
-                              // ignore
-                            }
-                            window.setTimeout(() => {
-                              el.dataset.wasDragged = '0';
-                            }, 80);
-                          }
-                        }}
-                        onPointerLeave={(e) => {
-                          const el = e.currentTarget;
-                          if (el.dataset.isDragging === '1' && el.dataset.wasDragged !== '1') {
-                            el.dataset.isDragging = '0';
-                          }
-                        }}
-                        onPointerCancel={(e) => {
-                          const el = e.currentTarget;
-                          el.dataset.isDragging = '0';
-                          el.dataset.wasDragged = '0';
-                          try {
-                            if (el.hasPointerCapture(e.pointerId)) {
-                              el.releasePointerCapture(e.pointerId);
-                            }
-                          } catch {
-                            // ignore
-                          }
-                        }}
-                        style={{
-                          touchAction: 'pan-x',
-                          WebkitOverflowScrolling: 'touch',
-                        }}
-                        className="relative flex items-center gap-0.5 bg-[#ece7dc] p-0.5 rounded-lg border border-[#dfd8cb] max-w-[266px] overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden overscroll-contain touch-pan-x select-none shrink-0"
-                        title="Σύρε για περισσότερες γραμματοσειρές"
-                      >
-                        {(
-                          [
-                            { id: 'calligraphic', label: 'Καλλιγραφική' },
-                            { id: 'marker', label: 'Πένα' },
-                            { id: 'niki', label: 'Νίκη' },
-                            { id: 'akrivi', label: 'Ακριβή' },
-                            { id: 'fun', label: 'Fun' },
-                            { id: 'pop', label: 'Pop' },
-                            { id: 'diary', label: 'Diary' },
-                            { id: 'mansalva', label: 'Μαρκαδόρος' },
-                            { id: 'handwritten', label: 'Χειρόγραφο' },
-                            { id: 'neohellenic', label: 'Ρέουσα' },
-                            { id: 'sans', label: 'Τυπωμένο' },
-                          ] as { id: TextFontStyle; label: string }[]
-                        ).map((fOpt) => {
-                          const isSelectedFont = currentFontFamily === fOpt.id;
-                          return (
-                            <button
-                              key={fOpt.id}
-                              type="button"
-                              aria-pressed={isSelectedFont}
-                              onMouseDown={(e) => {
-                                // Keep <textarea> focus when clicking a font
-                                e.preventDefault();
-                              }}
-                              onClick={(e) => {
-                                const btnEl = e.currentTarget;
-                                const parent = btnEl.parentElement;
-                                if (parent && parent.dataset.wasDragged === '1') {
-                                  parent.dataset.wasDragged = '0';
-                                  return;
-                                }
-                                applyFontFamily(fOpt.id);
-                                // On very narrow screens where the pill overflows horizontally, keep the clicked button visible without jumping away
-                                if (parent && parent.scrollWidth > parent.clientWidth + 2) {
-                                  const parentRect = parent.getBoundingClientRect();
-                                  const btnRect = btnEl.getBoundingClientRect();
-                                  if (btnRect.left < parentRect.left + 2) {
-                                    parent.scrollBy({
-                                      left: btnRect.left - parentRect.left - 6,
-                                      behavior: 'smooth',
-                                    });
-                                  } else if (btnRect.right > parentRect.right - 2) {
-                                    parent.scrollBy({
-                                      left: btnRect.right - parentRect.right + 6,
-                                      behavior: 'smooth',
-                                    });
-                                  }
-                                }
-                              }}
-                              style={{ ...getTextFontCss(fOpt.id, currentBold), lineHeight: 1.15 }}
-                              className={`px-2.5 py-0.5 rounded-lg text-[11px] transition cursor-pointer shrink-0 whitespace-nowrap ${
-                                isSelectedFont
-                                  ? 'bg-[#234978] text-white font-semibold shadow-xs ring-1 ring-[#1b3a60]/25'
-                                  : 'font-medium text-[#475569] hover:bg-[#fdfbf7] hover:text-[#234978]'
-                              }`}
-                              title={`Γραμματοσειρά: ${fOpt.label}`}
-                            >
-                              {fOpt.label}
-                            </button>
-                          );
-                        })}
-                      </div>
+                      />
 
                       <div className="h-4 w-px bg-[#dfd8cb] mx-0.5 shrink-0" />
 

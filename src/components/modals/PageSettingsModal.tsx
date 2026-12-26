@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Pen,
   Eraser,
@@ -56,7 +57,73 @@ const PageSettingsModalInner: React.FC<PageSettingsModalProps> = ({
   onChangeDoubleTapEmptyEraser,
   bezierNodesIcon,
 }) => {
-  if (!open) return null;
+  const [pos, setPos] = useState<{ top: number; left: number; width: number; maxHeight: number; originX: number }>({
+    top: 56,
+    left: 200,
+    width: 432,
+    maxHeight: 820,
+    originX: 400,
+  });
+  const [entered, setEntered] = useState(false);
+  const [settled, setSettled] = useState(false);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    if (!open || typeof window === 'undefined') return;
+    const updatePos = () => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const width = Math.min(432, vw - 24);
+      const trigger = document.querySelector('[data-popover-trigger="settings"]') as HTMLElement | null;
+      const rect = trigger?.getBoundingClientRect();
+      const top = rect ? Math.round(rect.bottom + 10) : 56;
+      const rawLeft = rect ? Math.round(rect.right - width) : vw - width - 16;
+      const left = Math.max(12, Math.min(vw - width - 12, rawLeft));
+      const originX = rect
+        ? Math.max(24, Math.min(width - 18, Math.round(rect.left + rect.width / 2 - left)))
+        : width - 24;
+      const maxHeight = Math.max(280, vh - top - 16);
+      setPos({ top, left, width, maxHeight, originX });
+    };
+    updatePos();
+    window.addEventListener('resize', updatePos);
+    return () => window.removeEventListener('resize', updatePos);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) {
+      setEntered(false);
+      setSettled(false);
+      return;
+    }
+    setEntered(false);
+    setSettled(false);
+    let settleTimer: number | null = null;
+    const rafId = window.requestAnimationFrame(() => {
+      setEntered(true);
+      settleTimer = window.setTimeout(() => setSettled(true), 290);
+    });
+    const onOutside = (e: Event) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (panelRef.current?.contains(target)) return;
+      if (target.closest?.('[data-popover-trigger="settings"]')) return;
+      onClose();
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('pointerdown', onOutside, true);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (settleTimer !== null) window.clearTimeout(settleTimer);
+      window.removeEventListener('pointerdown', onOutside, true);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, onClose]);
+
+  if (!open || typeof document === 'undefined') return null;
 
   const activePaperHex = getEffectivePaperColor(activePage);
   const activePattern: PaperTemplateType =
@@ -250,25 +317,41 @@ const PageSettingsModalInner: React.FC<PageSettingsModalProps> = ({
     },
   ];
 
-  return (
+  return createPortal(
     <div
-      onClick={onClose}
-      className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-4"
+      ref={panelRef}
+      data-ui-panel="true"
+      data-popover-panel="settings"
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+      onWheel={(e) => e.stopPropagation()}
+      style={{
+        top: pos.top,
+        left: pos.left,
+        width: pos.width,
+        maxHeight: pos.maxHeight,
+        transformOrigin: `${pos.originX}px 0px`,
+        backdropFilter: 'blur(24px) saturate(190%)',
+        WebkitBackdropFilter: 'blur(24px) saturate(190%)',
+        opacity: entered ? 1 : 0,
+        transform: settled
+          ? undefined
+          : entered
+            ? 'translate3d(0, 0, 0) scale(1)'
+            : 'translate3d(0, -10px, 0) scale(0.95)',
+        transition: settled
+          ? undefined
+          : 'opacity 190ms cubic-bezier(0.22, 1, 0.36, 1), transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+      }}
+      className="fixed z-[100020] overflow-y-auto rounded-2xl ipados-liquid-glass bg-[#fdfbf7]/36 text-[#2c3e50] border border-white/85 p-4 shadow-[0_22px_54px_-12px_rgba(27,42,74,0.24),0_6px_18px_-4px_rgba(27,42,74,0.08),inset_0_1px_1px_rgba(255,255,255,0.95)] ring-1 ring-black/5 space-y-3"
     >
-      <div
-        data-ui-panel="true"
-        data-popover-panel="settings"
-        onClick={(e) => e.stopPropagation()}
-        onPointerDown={(e) => e.stopPropagation()}
-        className="rounded-2xl ipados-liquid-glass bg-[#fdfbf7]/38 backdrop-blur-2xl backdrop-saturate-200 text-[#2c3e50] border border-white/85 p-6 w-full max-w-md shadow-[0_24px_60px_-12px_rgba(0,0,0,0.22),inset_0_1px_1px_rgba(255,255,255,0.95)] ring-1 ring-black/5 space-y-4"
-      >
         <div className="flex items-center justify-between">
-          <h2 id="settingsDialogTitle" className="text-lg font-bold text-[#234978]">
+          <h2 id="settingsDialogTitle" className="text-[15px] font-bold text-[#234978]">
             Ρυθμίσεις Σελίδας & Apple Pencil
           </h2>
           <button
             onClick={onClose}
-            className="px-2.5 py-1 rounded-lg bg-[#efebe3] border border-[#dfd8cb] text-xs font-semibold text-[#2c3e50] hover:bg-[#e4ded2] transition cursor-pointer"
+            className="px-2.5 py-1 rounded-lg bg-[#fdfbf7]/75 border border-[#dfd8cb] text-xs font-semibold text-[#2c3e50] hover:bg-white transition cursor-pointer"
           >
             Κλείσιμο
           </button>
@@ -572,8 +655,8 @@ const PageSettingsModalInner: React.FC<PageSettingsModalProps> = ({
             ))}
           </div>
         </div>
-      </div>
-    </div>
+      </div>,
+    document.body
   );
 };
 

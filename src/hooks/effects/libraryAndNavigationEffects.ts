@@ -33,138 +33,57 @@ export function runAppEffect_2(fnCtx: Record<string, any> & {
       libraryTreeAnimTimerRef.current = null;
     }
 
-    const SIDEBAR_W = 288;
-    const DURATION_MS = 340;
-    const EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
-    const isDesktop = window.innerWidth >= 768;
+    const DURATION_MS = 380;
+    const EASING = 'cubic-bezier(0.32, 1.08, 0.42, 1)';
     const isFirstMount = libraryTreeMountedElRef.current !== asideEl;
     const prevOpen = libraryTreePrevOpenRef.current;
 
     libraryTreeMountedElRef.current = asideEl;
     libraryTreePrevOpenRef.current = showLibraryTreeSidebar;
 
+    // Pure Floating Liquid Glass Overlay on ALL viewports (zero content push, zero reflow!)
+    paneEl.style.transition = 'none';
+    paneEl.style.willChange = 'auto';
+    paneEl.style.marginLeft = '0px';
+    paneEl.style.transform = '';
+    paneEl.style.transformOrigin = '';
+
     if (isFirstMount || prevOpen === showLibraryTreeSidebar) {
-      // Snap immediately without animating on initial mount / re-entering Library
       asideEl.style.transition = 'none';
       asideEl.style.willChange = 'auto';
-      paneEl.style.transition = 'none';
-      paneEl.style.willChange = 'auto';
-      paneEl.style.transform = '';
       if (showLibraryTreeSidebar) {
         asideEl.style.visibility = 'visible';
-        asideEl.style.transform = 'translate3d(0px, 0, 0)';
-        paneEl.style.marginLeft = isDesktop ? `${SIDEBAR_W}px` : '0px';
+        asideEl.style.transform = '';
       } else {
         asideEl.style.visibility = 'hidden';
-        asideEl.style.transform = 'translate3d(-100%, 0, 0)';
-        paneEl.style.marginLeft = '0px';
+        asideEl.style.transform = 'translate3d(-105%, 0, 0)';
       }
       return;
     }
-
-    if (!isDesktop) {
-      // Mobile (< 768px): pure GPU overlay drawer slide
-      paneEl.style.transition = 'none';
-      paneEl.style.willChange = 'auto';
-      paneEl.style.marginLeft = '0px';
-      paneEl.style.transform = '';
-      if (showLibraryTreeSidebar) {
-        asideEl.style.visibility = 'visible';
-        asideEl.style.transition = 'none';
-        asideEl.style.willChange = 'transform';
-        asideEl.style.transform = 'translate3d(-100%, 0, 0)';
-        void asideEl.offsetWidth;
-        asideEl.style.transition = `transform ${DURATION_MS}ms ${EASING}`;
-        asideEl.style.transform = 'translate3d(0px, 0, 0)';
-        libraryTreeAnimTimerRef.current = window.setTimeout(() => {
-          asideEl.style.willChange = 'auto';
-          libraryTreeAnimTimerRef.current = null;
-        }, DURATION_MS + 20);
-      } else {
-        asideEl.style.willChange = 'transform';
-        asideEl.style.transition = `transform ${DURATION_MS}ms ${EASING}`;
-        asideEl.style.transform = 'translate3d(-100%, 0, 0)';
-        libraryTreeAnimTimerRef.current = window.setTimeout(() => {
-          asideEl.style.visibility = 'hidden';
-          asideEl.style.willChange = 'auto';
-          libraryTreeAnimTimerRef.current = null;
-        }, DURATION_MS + 20);
-      }
-      return;
-    }
-
-    // Desktop & iPad (>= 768px): Synchronized GPU FLIP scaleX + translate3d push/pull
-    // Right edge stays pinned to viewport right (zero clipping, zero end-snap jump, 0 reflows during slide!)
-    const containerW = paneEl.parentElement?.clientWidth || window.innerWidth;
-    const narrowedW = Math.max(320, containerW - SIDEBAR_W);
-    const fullScaleX = containerW / narrowedW;
 
     if (showLibraryTreeSidebar) {
-      // OPENING: settle marginLeft once at frame 0 while GPU scaleX from right-edge keeps visual left at 0px,
-      // then smoothly compress scaleX -> 1 in exact 1:1 lockstep with sidebar translate3d(-288px -> 0px).
       asideEl.style.visibility = 'visible';
       asideEl.style.transition = 'none';
       asideEl.style.willChange = 'transform';
-      asideEl.style.transform = `translate3d(-${SIDEBAR_W}px, 0, 0)`;
-
-      paneEl.style.transition = 'none';
-      paneEl.style.willChange = 'transform';
-      paneEl.style.marginLeft = `${SIDEBAR_W}px`;
-      paneEl.style.transformOrigin = '100% 0%';
-      paneEl.style.transform = `scaleX(${fullScaleX}) translateZ(0)`;
-
+      asideEl.style.transform = 'translate3d(-105%, 0, 0)';
       void asideEl.offsetWidth;
-
-      const gpuTransition = `transform ${DURATION_MS}ms ${EASING}`;
-      asideEl.style.transition = gpuTransition;
-      paneEl.style.transition = gpuTransition;
+      asideEl.style.transition = `transform ${DURATION_MS}ms ${EASING}`;
       asideEl.style.transform = 'translate3d(0px, 0, 0)';
-      paneEl.style.transform = 'scaleX(1) translateZ(0)';
-
       libraryTreeAnimTimerRef.current = window.setTimeout(() => {
-        paneEl.style.transition = 'none';
-        paneEl.style.transform = '';
-        paneEl.style.transformOrigin = '';
-        paneEl.style.willChange = 'auto';
         asideEl.style.transition = 'none';
-        asideEl.style.transform = 'translate3d(0px, 0, 0)';
+        asideEl.style.transform = '';
         asideEl.style.willChange = 'auto';
         libraryTreeAnimTimerRef.current = null;
-      }, DURATION_MS + 16);
+      }, DURATION_MS + 20);
     } else {
-      // CLOSING: mirror of opening — settle marginLeft = 0 once at frame 0 while GPU scaleX(narrowedW/containerW)
-      // from right edge holds visual left at +288px, then smoothly expand scaleX -> 1 in 1:1 lockstep with sidebar.
-      // At 340ms the layout is ALREADY final -> ZERO end-snap jump!
-      const invScaleX = narrowedW / containerW;
-
-      paneEl.style.transition = 'none';
-      paneEl.style.willChange = 'transform';
-      paneEl.style.marginLeft = '0px';
-      paneEl.style.transformOrigin = '100% 0%';
-      paneEl.style.transform = `scaleX(${invScaleX}) translateZ(0)`;
-
-      asideEl.style.transition = 'none';
       asideEl.style.willChange = 'transform';
-      asideEl.style.transform = 'translate3d(0px, 0, 0)';
-
-      void asideEl.offsetWidth;
-
-      const gpuTransition = `transform ${DURATION_MS}ms ${EASING}`;
-      asideEl.style.transition = gpuTransition;
-      paneEl.style.transition = gpuTransition;
-      asideEl.style.transform = `translate3d(-${SIDEBAR_W}px, 0, 0)`;
-      paneEl.style.transform = 'scaleX(1) translateZ(0)';
-
+      asideEl.style.transition = `transform ${Math.round(DURATION_MS * 0.85)}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+      asideEl.style.transform = 'translate3d(-105%, 0, 0)';
       libraryTreeAnimTimerRef.current = window.setTimeout(() => {
-        paneEl.style.transition = 'none';
-        paneEl.style.transform = '';
-        paneEl.style.transformOrigin = '';
-        paneEl.style.willChange = 'auto';
-        asideEl.style.transition = 'none';
         asideEl.style.visibility = 'hidden';
         asideEl.style.willChange = 'auto';
         libraryTreeAnimTimerRef.current = null;
-      }, DURATION_MS + 16);
+      }, Math.round(DURATION_MS * 0.85) + 20);
     }
 
     return () => {

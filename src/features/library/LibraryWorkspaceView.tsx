@@ -201,6 +201,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
     favorite: boolean;
     showMoveTree?: boolean;
     showCopyTree?: boolean;
+    anchorRect?: { top: number; left: number; right: number; bottom: number; width: number; height: number } | null;
   } | null>(null);
   const [isCreatingFolder, setIsCreatingFolder] = useState<boolean>(false);
   const [newFolderNameInput, setNewFolderNameInput] = useState<string>("");
@@ -1036,14 +1037,17 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                 showToast(`📋 Δημιουργήθηκε αντίγραφο «${newNb.title}»${destLabel}!`);
               };
 
-              const openFolderEditorModal = (folder: {
-                path: string;
-                name: string;
-                parentPath: string;
-                color?: string;
-                icon?: string;
-                favorite?: boolean;
-              }) => {
+              const openFolderEditorModal = (
+                folder: {
+                  path: string;
+                  name: string;
+                  parentPath: string;
+                  color?: string;
+                  icon?: string;
+                  favorite?: boolean;
+                },
+                anchorRect?: { top: number; left: number; right: number; bottom: number; width: number; height: number } | null
+              ) => {
                 if (!isAdminUser && isShowcaseFolderPath(folder.path, showcaseFolderName)) {
                   showToast('🔒 Ο φάκελος Demo μπορεί να επεξεργαστεί μόνο από τον Διαχειριστή.');
                   return;
@@ -1055,6 +1059,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                   color: folder.color || '#f59e0b',
                   icon: folder.icon || 'folder',
                   favorite: Boolean(folder.favorite),
+                  anchorRect: anchorRect || null,
                 });
               };
 
@@ -1064,8 +1069,9 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                 newParentPath: string,
                 nextColor?: string,
                 nextIcon?: string,
-                nextFav?: boolean
-              ) => {
+                nextFav?: boolean,
+                silent?: boolean
+              ): string | undefined => {
                 const normOrig = normalizeFolderPath(originalPath);
                 if (!normOrig) {
                   // Create-folder mode from FolderEditModal ("Δημιουργία Φακέλου")
@@ -1207,10 +1213,12 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                       setActiveLibraryFolder(`${newFullPath}${normActive.slice(normOrig.length)}`);
                     }
                   }
-                  showToast(
-                    `🌐 Ενημερώθηκε ο δημόσιος φάκελος Demo «${newFullPath}» για όλους τους χρήστες!`
-                  );
-                  return;
+                  if (!silent) {
+                    showToast(
+                      `🌐 Ενημερώθηκε ο δημόσιος φάκελος Demo «${newFullPath}» για όλους τους χρήστες!`
+                    );
+                  }
+                  return newFullPath;
                 }
 
                 let foundExact = false;
@@ -1388,7 +1396,10 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
 
                 setIsDirty(true);
                 setSyncStatus('dirty');
-                showToast(`✅ Αποθηκεύτηκε ο φάκελος «${newFullPath.replace(/\//g, ' › ')}»!`);
+                if (!silent) {
+                  showToast(`✅ Αποθηκεύτηκε ο φάκελος «${newFullPath.replace(/\//g, ' › ')}»!`);
+                }
+                return newFullPath;
               };
 
               const handleFolderDragOver = (
@@ -1809,9 +1820,10 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                   >
                     <div className="relative z-10 w-full max-w-[1680px] mx-auto p-6 sm:px-8 lg:px-10 space-y-5">
                   <div key={currentFolderPath || 'root'} className="relative z-10 space-y-5">
-                  {/* Top Header Row: Title / Folder Breadcrumb + Create Note / Create Folder / Import Buttons */}
-                  <div className="flex items-center justify-between flex-wrap gap-3 bn-library-cascade-1">
-                    <div>
+                  {/* Top Header Block: Row 1 = Tree + Breadcrumb (left) & GR Language Switcher (far right); Row 2 = Actions aligned far right */}
+                  <div className="flex flex-col gap-3 bn-library-cascade-1">
+                    <div className="flex items-start justify-between gap-3 w-full">
+                      <div className="min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <button
                           type="button"
@@ -1951,9 +1963,14 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                       <p className="text-sm text-slate-500 mt-0.5">
                         Οργάνωσε τις σημειώσεις και τους φακέλους σου (σύρε οποιαδήποτε σημείωση μέσα σε φάκελο)
                       </p>
+                      </div>
+
+                      <div className="shrink-0">
+                        <LanguageSwitcher variant="library" />
+                      </div>
                     </div>
 
-                    <div className="flex gap-1.5 sm:gap-2 flex-wrap items-center w-full sm:w-auto">
+                    <div className="flex gap-1.5 sm:gap-2 flex-wrap items-center justify-start sm:justify-end w-full">
                       {(deletedCloudNotebooks.length > 0 || Boolean(draggingLibraryNbId)) && (
                         <button
                           type="button"
@@ -2019,6 +2036,7 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                           })
                         }
                         className="flex-1 sm:flex-initial flex items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-white hover:bg-purple-50/70 border border-purple-500/80 text-purple-700 text-[11.5px] sm:text-[14px] font-semibold whitespace-nowrap shadow-2xs transition cursor-pointer"
+                        data-popover-trigger="plans"
                         title="Προβολή πλάνου & ορίων"
                       >
                         <svg
@@ -2121,7 +2139,8 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                       {!isAdminViewerMode && (
                       <button
                         type="button"
-                        onClick={() => {
+                        onClick={(e) => {
+                          const r = e.currentTarget.getBoundingClientRect();
                           setIsCreatingFolder(false);
                           setEditingFolderModal({
                             mode: 'create',
@@ -2136,6 +2155,14 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                             icon: 'folder',
                             favorite: false,
                             showMoveTree: false,
+                            anchorRect: {
+                              top: r.top,
+                              left: r.left,
+                              right: r.right,
+                              bottom: r.bottom,
+                              width: r.width,
+                              height: r.height,
+                            },
                           });
                         }}
                         className="flex-1 sm:flex-initial flex items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300/90 text-slate-700 text-[11.5px] sm:text-[14px] font-semibold whitespace-nowrap shadow-2xs transition cursor-pointer"
@@ -2144,8 +2171,6 @@ export const LibraryWorkspaceView: React.FC<{ ctx: LibraryWorkspaceViewCtx }> = 
                         <span>Νέος Φάκελος</span>
                       </button>
                       )}
-
-                      <LanguageSwitcher variant="library" />
                     </div>
                   </div>
 

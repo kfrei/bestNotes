@@ -2,8 +2,15 @@ import React from "react";
 import { Plus, RotateCcw, X } from "lucide-react";
 import { WarmStudioToggle } from "../../../components/WarmStudioToggle";
 import { SimStepPlaybackCard } from "../../ui/SimStepPlaybackCard";
+import { SimulationObjectRibbon } from "../../ui/SimulationObjectRibbon";
+import type { SimulationObjectItem } from "../../types";
 import { getPageLogicalHeight, getPageLogicalWidth, type ForceSimConfig } from "../../../types/note";
 import type { SimulationHostPanelCtx } from "../../../components/panels/SimulationHostPanel";
+
+const FORCE_READY_OBJECTS: readonly SimulationObjectItem[] = [
+  { id: 'inclined-plane', nameEl: 'Κεκλιμένο', category: 'mechanics', shapePreset: 'inclined-plane' },
+  { id: 'pendulum', nameEl: 'Εκκρεμές', category: 'mechanics', shapePreset: 'pendulum' },
+] as const;
 
 export const ForceAndPendulumControlPanel: React.FC<{ ctx: SimulationHostPanelCtx }> = ({ ctx }) => {
   const {
@@ -227,6 +234,25 @@ export const ForceAndPendulumControlPanel: React.FC<{ ctx: SimulationHostPanelCt
                             </button>
                           ))}
                         </div>
+
+                        {/* 1B. Ready-Made Presets: 1-Click Inclined Plane & 1-Click Pendulum (ceiling + string + bob) */}
+                        <SimulationObjectRibbon
+                          objects={FORCE_READY_OBJECTS}
+                          columns={2}
+                          buttonHeightClass="h-10"
+                          showLabels
+                          onSelectObject={(obj) => {
+                            if (obj.id === 'inclined-plane') {
+                              createOrActivateForceSim('incline', true);
+                              wakeSimCanvas?.();
+                              showToast('✨ Προστέθηκε έτοιμο Κεκλιμένο Επίπεδο!');
+                            } else if (obj.id === 'pendulum') {
+                              createOrActivateForceSim('pendulum', true);
+                              wakeSimCanvas?.();
+                              showToast('✨ Προστέθηκε έτοιμο Εκκρεμές!');
+                            }
+                          }}
+                        />
 
                         {/* 2. Active Force Simulations List (εκκρεμές1, κεκλιμένο1, δυνάμεις1, δύναμη1, ...) */}
                         <div className="ipados-liquid-card bg-white/45 backdrop-blur-md rounded-2xl p-2.5 border border-white/80 shadow-2xs space-y-2">

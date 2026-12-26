@@ -114,7 +114,13 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
   const [favoriteAnimations, setFavoriteAnimations] = useState<SavedFavoriteAiAnimation[]>(() =>
     loadFavoriteAiAnimations()
   );
-  const [popoverPos, setPopoverPos] = useState<{ top: number; left: number }>({ top: 96, left: 200 });
+  const [popoverPos, setPopoverPos] = useState<{ top: number; left: number; originX: number }>({
+    top: 96,
+    left: 200,
+    originX: 156,
+  });
+  const [popoverEntered, setPopoverEntered] = useState(false);
+  const [popoverSettled, setPopoverSettled] = useState(false);
 
   const btnRef = useRef<HTMLButtonElement | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);
@@ -186,6 +192,25 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
     };
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen) {
+      setPopoverEntered(false);
+      setPopoverSettled(false);
+      return;
+    }
+    setPopoverEntered(false);
+    setPopoverSettled(false);
+    let settleTimer: number | null = null;
+    const rafId = window.requestAnimationFrame(() => {
+      setPopoverEntered(true);
+      settleTimer = window.setTimeout(() => setPopoverSettled(true), 290);
+    });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (settleTimer !== null) window.clearTimeout(settleTimer);
+    };
+  }, [isOpen]);
+
   const handleTogglePopover = () => {
     if (isGenerating) {
       setIsOpen((v) => !v);
@@ -199,8 +224,9 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
       const rect = btnRef.current?.getBoundingClientRect();
       if (rect) {
         const popW = 312;
-        const left = Math.max(12, Math.min(window.innerWidth - popW - 12, rect.left + rect.width / 2 - popW / 2));
-        setPopoverPos({ top: rect.bottom + 10, left });
+        const left = Math.max(12, Math.min(window.innerWidth - popW - 12, Math.round(rect.left + rect.width / 2 - popW / 2)));
+        const originX = Math.max(20, Math.min(popW - 20, Math.round(rect.left + rect.width / 2 - left)));
+        setPopoverPos({ top: Math.round(rect.bottom + 14), left, originX });
       }
       setShowLayersPanel?.(false);
       setShowShapeLibraryPanel?.(false);
@@ -689,6 +715,7 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
         ref={btnRef}
         type="button"
         data-popover-trigger="infographic"
+        data-rich-tip="tool-infographic"
         onClick={handleTogglePopover}
         className={`p-1.5 xl:p-2 rounded-lg transition cursor-pointer ${
           isOpen || isGenerating || isImportingInfographic
@@ -697,11 +724,6 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
             ? 'text-[#234978] hover:bg-[#ece7dc]'
             : 'text-[#475569] hover:bg-[#ece7dc] hover:text-[#234978]'
         }`}
-        title={
-          isEl
-            ? 'AI Infographic & Διαδραστικό Animation'
-            : 'AI Infographic & Interactive Animation'
-        }
         aria-label={isEl ? 'AI Infographic & Animation' : 'AI Infographic & Animation'}
       >
         {isGenerating || isImportingInfographic ? (
@@ -716,11 +738,29 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
         createPortal(
           <div
             ref={popoverRef}
-            style={{ top: popoverPos.top, left: popoverPos.left }}
-            className="fixed z-[120] w-[312px] rounded-xl bg-[#fdfbf7]/92 backdrop-blur-2xl border border-white/85 shadow-[0_14px_38px_-10px_rgba(27,42,74,0.24),inset_0_1px_0_rgba(255,255,255,0.92)] p-3 text-[#1b2a4a]"
+            data-ui-panel="true"
+            onPointerDown={(e) => e.stopPropagation()}
+            onWheel={(e) => e.stopPropagation()}
+            style={{
+              top: popoverPos.top,
+              left: popoverPos.left,
+              transformOrigin: `${popoverPos.originX}px 0px`,
+              backdropFilter: 'blur(24px) saturate(190%)',
+              WebkitBackdropFilter: 'blur(24px) saturate(190%)',
+              opacity: popoverEntered ? 1 : 0,
+              transform: popoverSettled
+                ? undefined
+                : popoverEntered
+                  ? 'translate3d(0, 0, 0) scale(1)'
+                  : 'translate3d(0, -8px, 0) scale(0.94)',
+              transition: popoverSettled
+                ? undefined
+                : 'opacity 200ms cubic-bezier(0.22, 1, 0.36, 1), transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+            }}
+            className="fixed z-[120] w-[312px] rounded-2xl ipados-liquid-glass bg-[#fdfbf7]/36 border border-white/85 shadow-[0_18px_46px_-10px_rgba(27,42,74,0.22),0_4px_16px_-4px_rgba(27,42,74,0.08),inset_0_1px_1px_rgba(255,255,255,0.95)] ring-1 ring-black/5 p-3 text-[#1b2a4a]"
           >
             {/* 2-Tab Dropdown Switcher: Infographic | Animation */}
-            <div className="grid grid-cols-2 gap-1 p-1 mb-2.5 rounded-lg bg-[#ece7dc]/70 border border-[#dfd8cb]/80">
+            <div className="grid grid-cols-2 gap-1 p-1 mb-2.5 rounded-lg bg-[#ece7dc]/52 border border-white/75">
               <button
                 type="button"
                 onClick={() => setActiveTab('infographic')}
@@ -799,7 +839,7 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
                     : 'e.g. Standing Wave, Oscillation, Boiling...'
                 }
                 disabled={isGenerating}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-white/85 border border-[#dfd8cb] text-xs font-semibold text-[#1b2a4a] focus:outline-none focus:border-[#234978]"
+                className="w-full px-2.5 py-1.5 rounded-lg bg-white/65 border border-white/85 text-xs font-semibold text-[#1b2a4a] focus:bg-white/90 focus:outline-none focus:border-[#234978] shadow-2xs"
               />
             </div>
 
@@ -807,10 +847,10 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
               <>
                 {/* Page Orientation & Pedagogical Archetype Controls */}
                 <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="text-[10px] font-bold tracking-wider text-slate-500">
+                  <span className="text-[10px] font-bold tracking-wider text-slate-600">
                     {isEl ? 'ΣΕΛΙΔΑ & ΔΟΜΗ' : 'PAGE & LAYOUT'}
                   </span>
-                  <div className="grid grid-cols-2 gap-0.5 p-0.5 rounded-md bg-[#ece7dc]/75 border border-[#dfd8cb]/80">
+                  <div className="grid grid-cols-2 gap-0.5 p-0.5 rounded-md bg-[#ece7dc]/55 border border-white/75">
                     <button
                       type="button"
                       disabled={isGenerating}
@@ -856,8 +896,8 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
                         onClick={() => setSelectedArchetype(arch.id)}
                         className={`py-1 px-1 rounded-md border text-[10.5px] font-bold transition cursor-pointer text-center truncate ${
                           active
-                            ? 'bg-[#234978]/12 border-[#234978] text-[#1b2a4a]'
-                            : 'bg-white/65 border-[#dfd8cb]/80 text-[#475569] hover:bg-white/90 hover:text-[#1b2a4a]'
+                            ? 'bg-[#234978]/14 border-[#234978] text-[#1b2a4a]'
+                            : 'bg-white/55 border-white/80 text-[#475569] hover:bg-white/85 hover:text-[#1b2a4a]'
                         }`}
                       >
                         {isEl ? arch.el : arch.en}
@@ -881,8 +921,8 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
                         onClick={() => setSelectedStyle(opt.id)}
                         className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border text-left transition cursor-pointer ${
                           active
-                            ? 'bg-[#234978]/10 border-[#234978] shadow-xs'
-                            : 'bg-white/65 border-[#dfd8cb]/80 hover:bg-white/90'
+                            ? 'bg-[#234978]/12 border-[#234978] shadow-xs'
+                            : 'bg-white/55 border-white/80 hover:bg-white/85'
                         }`}
                       >
                         <div className="min-w-0">
@@ -938,7 +978,7 @@ export const InfographicToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = 
                   type="button"
                   disabled={isGenerating || isImportingInfographic}
                   onClick={() => importInfographicInputRef.current?.click()}
-                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white/80 hover:bg-[#ece7dc]/85 disabled:opacity-50 border border-[#dfd8cb] text-[#1b2a4a] text-xs font-bold transition cursor-pointer shadow-2xs"
+                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white/62 hover:bg-white/90 disabled:opacity-50 border border-white/85 text-[#1b2a4a] text-xs font-bold transition cursor-pointer shadow-2xs"
                   title={
                     isEl
                       ? 'Άνοιξε έτοιμο Infographic (PDF ή Εικόνα) — μετατρέπει τα κείμενα σε επεξεργάσιμα Text boxes (0 AI σε ψηφιακά PDF!)'

@@ -16,6 +16,28 @@ import type { Notebook } from "../../types/note";
 
 import type { createCanvasPointerMoveHandlerCtx } from "./handleCanvasPointerMove";
 
+interface AxisBounds {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+function getStrokeAxisBounds(s: StrokeObject | undefined): AxisBounds | null {
+  if (!s || !s.points || s.points.length < 2) return null;
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const p of s.points) {
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.y > maxY) maxY = p.y;
+  }
+  const w = maxX - minX;
+  const h = maxY - minY;
+  if (!Number.isFinite(w) || !Number.isFinite(h) || w < 2 || h < 2) return null;
+  return { x: minX, y: minY, w, h };
+}
+
 export function createPointerMoveSelectionTransform(ctx: createCanvasPointerMoveHandlerCtx) {
   const {
     activeAngleEditorRef,
@@ -554,6 +576,14 @@ export function createPointerMoveSelectionTransform(ctx: createCanvasPointerMove
             return true;
           }
 
+          const tfAny = tf as any;
+          if (!tfAny.origTextStateMap) {
+            tfAny.origTextStateMap = {};
+            tfAny.cumTextScale = 1;
+          }
+          tfAny.cumTextScale = (tfAny.cumTextScale || 1) * scaleFactor;
+          const cumTextScale: number = tfAny.cumTextScale;
+
           updateActivePage(
             (page) => {
               const selMathGroupIds = new Set(
@@ -631,19 +661,76 @@ export function createPointerMoveSelectionTransform(ctx: createCanvasPointerMove
                             !t.groupId.startsWith('math-graph-grp-') &&
                             selUserGroupIds.has(t.groupId))
                         ) {
-                          const padLeft = 12;
-                          const padTop = 6;
+                          const origMap = tfAny.origTextStateMap as Record<
+                            string,
+                            { x: number; y: number; fontSize: number; boxWidth?: number }
+                          >;
+                          if (!origMap[t.id]) {
+                            origMap[t.id] = {
+                              x: t.x,
+                              y: t.y,
+                              fontSize: t.fontSize,
+                              boxWidth: t.boxWidth,
+                            };
+                          }
+                          const orig = origMap[t.id];
+                          const isTblTxt = t.id.startsWith('txt-tbl-');
+                          // For table texts, compute position, width & fontSize directly from the table's outer frame bounds (0% drift!)
+                          if (isTblTxt && t.groupId) {
+                            const outerStroke = page.strokes.find(
+                              (s) => s.groupId === t.groupId && s.id.endsWith('-outer')
+                            );
+                            const curOuter = getStrokeAxisBounds(outerStroke);
+                            if (curOuter) {
+                              if (!tfAny.origTableOuterMap) tfAny.origTableOuterMap = {};
+                              if (!tfAny.origTableOuterMap[t.groupId]) {
+                                tfAny.origTableOuterMap[t.groupId] = { ...curOuter };
+                              }
+                              const origOuter: AxisBounds = tfAny.origTableOuterMap[t.groupId];
+                              const nextOuter: AxisBounds = {
+                                x: tf.anchorX + (curOuter.x - tf.anchorX) * scaleFactor,
+                                y: tf.anchorY + (curOuter.y - tf.anchorY) * scaleFactor,
+                                w: curOuter.w * scaleFactor,
+                                h: curOuter.h * scaleFactor,
+                              };
+                              const exactSX = nextOuter.w / Math.max(1, origOuter.w);
+                              const exactSY = nextOuter.h / Math.max(1, origOuter.h);
+                              const exactFontScale = Math.min(exactSX, exactSY);
+                              const nextFontSize = Math.max(
+                                6,
+                                Math.min(180, Number((orig.fontSize * exactFontScale).toFixed(2)))
+                              );
+                              const relX = (orig.x - origOuter.x) / Math.max(1, origOuter.w);
+                              const origCenterY = orig.y + orig.fontSize * 0.7;
+                              const relCY = (origCenterY - origOuter.y) / Math.max(1, origOuter.h);
+                              const nextX = nextOuter.x + relX * nextOuter.w;
+                              const nextY = nextOuter.y + relCY * nextOuter.h - nextFontSize * 0.7;
+                              const nextBoxWidth = orig.boxWidth
+                                ? Math.max(16, Number((orig.boxWidth * exactSX).toFixed(1)))
+                                : undefined;
+                              return {
+                                ...t,
+                                x: nextX,
+                                y: nextY,
+                                fontSize: nextFontSize,
+                                boxWidth: nextBoxWidth,
+                                boxHeight: undefined,
+                              };
+                            }
+                          }
+                          const padLeft = isTblTxt ? 0 : 12;
+                          const padTop = isTblTxt ? 0 : 6;
                           const nextFontSize = Math.max(
-                            8,
-                            Math.min(240, Number((t.fontSize * scaleFactor).toFixed(2)))
+                            6,
+                            Math.min(240, Number((orig.fontSize * cumTextScale).toFixed(2)))
                           );
                           return {
                             ...t,
-                            x: tf.anchorX + (t.x + padLeft - tf.anchorX) * scaleFactor - padLeft,
-                            y: tf.anchorY + (t.y + padTop - tf.anchorY) * scaleFactor - padTop,
+                            x: tf.anchorX + (orig.x + padLeft - tf.anchorX) * cumTextScale - padLeft,
+                            y: tf.anchorY + (orig.y + padTop - tf.anchorY) * cumTextScale - padTop,
                             fontSize: nextFontSize,
-                            boxWidth: t.boxWidth
-                              ? Math.max(36, Math.round(t.boxWidth * scaleFactor) + 2)
+                            boxWidth: orig.boxWidth
+                              ? Math.max(16, Number((orig.boxWidth * cumTextScale).toFixed(1)))
                               : undefined,
                             boxHeight: undefined,
                           };
@@ -1092,6 +1179,31 @@ export function createPointerMoveSelectionTransform(ctx: createCanvasPointerMove
             };
           };
 
+          const tfStretchAny = tf as any;
+          if (!tfStretchAny.origStretchTextMap) {
+            tfStretchAny.origStretchTextMap = {};
+            tfStretchAny.cumStretchX = 1;
+            tfStretchAny.cumStretchY = 1;
+          }
+          if (isWholeCircuitSideStretch || tf.mode === 'scale-x') {
+            tfStretchAny.cumStretchX = (tfStretchAny.cumStretchX || 1) * scaleFactor;
+          }
+          if (isWholeCircuitSideStretch || tf.mode === 'scale-y') {
+            tfStretchAny.cumStretchY = (tfStretchAny.cumStretchY || 1) * scaleFactor;
+          }
+          const cumSX: number = tfStretchAny.cumStretchX || 1;
+          const cumSY: number = tfStretchAny.cumStretchY || 1;
+          const stretchPointFromOrig = (px: number, py: number) => {
+            const dx = px - tf.anchorX;
+            const dy = py - tf.anchorY;
+            const lx = (dx * cosF + dy * sinF) * cumSX;
+            const ly = (-dx * sinF + dy * cosF) * cumSY;
+            return {
+              x: tf.anchorX + lx * cosF - ly * sinF,
+              y: tf.anchorY + lx * sinF + ly * cosF,
+            };
+          };
+
           updateActivePage(
             (page) => {
               const selMathGroupIds = new Set(
@@ -1099,6 +1211,16 @@ export function createPointerMoveSelectionTransform(ctx: createCanvasPointerMove
                   .filter(
                     (s) =>
                       expandedSideStretchSet.has(s.id) && s.groupId?.startsWith('math-graph-grp-')
+                  )
+                  .map((s) => s.groupId as string)
+              );
+              const selUserGroupIds = new Set(
+                page.strokes
+                  .filter(
+                    (s) =>
+                      expandedSideStretchSet.has(s.id) &&
+                      s.groupId &&
+                      !s.groupId.startsWith('math-graph-grp-')
                   )
                   .map((s) => s.groupId as string)
               );
@@ -1316,11 +1438,104 @@ export function createPointerMoveSelectionTransform(ctx: createCanvasPointerMove
                       })
                     : page.atomSims,
                 texts:
-                  selMathGroupIds.size > 0
+                  selMathGroupIds.size > 0 ||
+                  selUserGroupIds.size > 0 ||
+                  selectedLassoTextIds.length > 0
                     ? (page.texts || []).map((t) => {
-                        if (!t.groupId || !selMathGroupIds.has(t.groupId)) return t;
-                        const sp = stretchPoint(t.x + 10, t.y + 8);
-                        return { ...t, x: sp.x - 10, y: sp.y - 8 };
+                        if (t.groupId && selMathGroupIds.has(t.groupId)) {
+                          const sp = stretchPoint(t.x + 10, t.y + 8);
+                          return { ...t, x: sp.x - 10, y: sp.y - 8 };
+                        }
+                        if (
+                          selectedLassoTextIds.includes(t.id) ||
+                          (t.groupId &&
+                            !t.groupId.startsWith('math-graph-grp-') &&
+                            selUserGroupIds.has(t.groupId))
+                        ) {
+                          const origMap = tfStretchAny.origStretchTextMap as Record<
+                            string,
+                            { x: number; y: number; fontSize: number; boxWidth?: number }
+                          >;
+                          if (!origMap[t.id]) {
+                            origMap[t.id] = {
+                              x: t.x,
+                              y: t.y,
+                              fontSize: t.fontSize,
+                              boxWidth: t.boxWidth,
+                            };
+                          }
+                          const orig = origMap[t.id];
+                          // For table texts during side-stretch (scale-x / scale-y), sync directly to the stretched outer frame bounds
+                          // and scale fontSize smoothly with Math.min(exactSX, exactSY) so text NEVER overflows or wraps awkwardly!
+                          if (t.id.startsWith('txt-tbl-') && t.groupId) {
+                            const origOuterStroke = page.strokes.find(
+                              (s) => s.groupId === t.groupId && s.id.endsWith('-outer')
+                            );
+                            const stretchedOuterStroke = adaptedStrokes.find(
+                              (s) => s.groupId === t.groupId && s.id.endsWith('-outer')
+                            );
+                            const curOuter = getStrokeAxisBounds(origOuterStroke);
+                            const nextOuter = getStrokeAxisBounds(stretchedOuterStroke);
+                            if (curOuter && nextOuter) {
+                              if (!tfStretchAny.origTableOuterMap) tfStretchAny.origTableOuterMap = {};
+                              if (!tfStretchAny.origTableOuterMap[t.groupId]) {
+                                tfStretchAny.origTableOuterMap[t.groupId] = { ...curOuter };
+                              }
+                              const origOuter: AxisBounds = tfStretchAny.origTableOuterMap[t.groupId];
+                              const exactSX = nextOuter.w / Math.max(1, origOuter.w);
+                              const exactSY = nextOuter.h / Math.max(1, origOuter.h);
+                              const exactFontScale = Math.min(exactSX, exactSY);
+                              const nextFontSize = Math.max(
+                                6,
+                                Math.min(180, Number((orig.fontSize * exactFontScale).toFixed(2)))
+                              );
+                              const relX = (orig.x - origOuter.x) / Math.max(1, origOuter.w);
+                              const origCenterY = orig.y + orig.fontSize * 0.7;
+                              const relCY = (origCenterY - origOuter.y) / Math.max(1, origOuter.h);
+                              const nextX = nextOuter.x + relX * nextOuter.w;
+                              const nextY = nextOuter.y + relCY * nextOuter.h - nextFontSize * 0.7;
+                              const nextBoxWidth = orig.boxWidth
+                                ? Math.max(16, Number((orig.boxWidth * exactSX).toFixed(1)))
+                                : undefined;
+                              return {
+                                ...t,
+                                x: nextX,
+                                y: nextY,
+                                fontSize: nextFontSize,
+                                boxWidth: nextBoxWidth,
+                                boxHeight: undefined,
+                              };
+                            }
+                          }
+                          const halfTextH = orig.fontSize * 0.72;
+                          if (orig.boxWidth) {
+                            const pLeft = stretchPointFromOrig(orig.x, orig.y + halfTextH);
+                            const pRight = stretchPointFromOrig(
+                              orig.x + orig.boxWidth,
+                              orig.y + halfTextH
+                            );
+                            const nextX = Math.min(pLeft.x, pRight.x);
+                            const nextY = (pLeft.y + pRight.y) * 0.5 - halfTextH;
+                            const nextBoxWidth = Math.max(
+                              16,
+                              Number(Math.hypot(pRight.x - pLeft.x, pRight.y - pLeft.y).toFixed(1))
+                            );
+                            return {
+                              ...t,
+                              x: nextX,
+                              y: nextY,
+                              boxWidth: nextBoxWidth,
+                              boxHeight: undefined,
+                            };
+                          }
+                          const sp = stretchPointFromOrig(orig.x + 10, orig.y + halfTextH);
+                          return {
+                            ...t,
+                            x: sp.x - 10,
+                            y: sp.y - halfTextH,
+                          };
+                        }
+                        return t;
                       })
                     : page.texts,
                 images: (page.images || []).map((im) => {

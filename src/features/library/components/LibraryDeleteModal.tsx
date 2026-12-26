@@ -18,7 +18,12 @@ export const LibraryDeleteModal: React.FC<LibraryDeleteModalProps> = ({
   return (
     <div
       onClick={onCancel}
-      className="fixed inset-0 z-[220] bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-4"
+      style={{
+        backdropFilter: 'blur(5px)',
+        WebkitBackdropFilter: 'blur(5px)',
+        background: 'rgba(251, 249, 244, 0.22)',
+      }}
+      className="fixed inset-0 z-[220] flex items-center justify-center p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}

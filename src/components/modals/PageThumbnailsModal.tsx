@@ -1,4 +1,5 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { LayoutGrid, Trash2 } from 'lucide-react';
 import {
   getEffectivePaperColor,
@@ -193,20 +194,102 @@ const PageThumbnailsModalInner: React.FC<PageThumbnailsModalProps> = ({
   const firstVisibleIdx = firstVisibleRow * thumbnailCols;
   const lastVisibleIdx = (lastVisibleRow + 1) * thumbnailCols - 1;
 
-  return (
+  const [pos, setPos] = useState<{ top: number; left: number; width: number; height: number; originX: number }>({
+    top: 56,
+    left: 100,
+    width: 960,
+    height: 620,
+    originX: 600,
+  });
+  const [entered, setEntered] = useState(false);
+  const [settled, setSettled] = useState(false);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    if (!open || typeof window === 'undefined') return;
+    const updatePos = () => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const width = Math.min(1024, vw - 24);
+      const trigger = document.querySelector('[data-popover-trigger="thumbnails"]') as HTMLElement | null;
+      const rect = trigger?.getBoundingClientRect();
+      const top = rect && rect.bottom > 0 ? Math.round(rect.bottom + 10) : 56;
+      const left = Math.max(12, Math.round((vw - width) / 2));
+      const originX = rect
+        ? Math.max(24, Math.min(width - 24, Math.round(rect.left + rect.width / 2 - left)))
+        : Math.round(width / 2);
+      const height = Math.max(320, Math.min(Math.round(vh * 0.82), vh - top - 16));
+      setPos({ top, left, width, height, originX });
+    };
+    updatePos();
+    window.addEventListener('resize', updatePos);
+    return () => window.removeEventListener('resize', updatePos);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) {
+      setEntered(false);
+      setSettled(false);
+      return;
+    }
+    setEntered(false);
+    setSettled(false);
+    let settleTimer: number | null = null;
+    const rafId = window.requestAnimationFrame(() => {
+      setEntered(true);
+      settleTimer = window.setTimeout(() => setSettled(true), 290);
+    });
+    const onOutside = (e: Event) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (panelRef.current?.contains(target)) return;
+      if (target.closest?.('[data-popover-trigger="thumbnails"]')) return;
+      onClose();
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('pointerdown', onOutside, true);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (settleTimer !== null) window.clearTimeout(settleTimer);
+      window.removeEventListener('pointerdown', onOutside, true);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, onClose]);
+
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
-      onClick={onClose}
-      style={{ zIndex: 100050 }}
-      className="fixed inset-0 bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-4"
+      ref={panelRef}
+      data-ui-panel="true"
+      data-popover-panel="thumbnails"
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+      onWheel={(e) => e.stopPropagation()}
+      style={{
+        zIndex: 100050,
+        top: pos.top,
+        left: pos.left,
+        width: pos.width,
+        height: pos.height,
+        transformOrigin: `${pos.originX}px 0px`,
+        backdropFilter: 'blur(24px) saturate(190%)',
+        WebkitBackdropFilter: 'blur(24px) saturate(190%)',
+        opacity: entered ? 1 : 0,
+        transform: settled
+          ? undefined
+          : entered
+            ? 'translate3d(0, 0, 0) scale(1)'
+            : 'translate3d(0, -10px, 0) scale(0.95)',
+        transition: settled
+          ? undefined
+          : 'opacity 190ms cubic-bezier(0.22, 1, 0.36, 1), transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+      }}
+      className="fixed rounded-2xl ipados-liquid-glass bg-[#fdfbf7]/36 text-[#2c3e50] border border-white/85 shadow-[0_24px_60px_-12px_rgba(27,42,74,0.26),0_6px_18px_-4px_rgba(27,42,74,0.08),inset_0_1px_1px_rgba(255,255,255,0.95)] ring-1 ring-black/5 overflow-hidden flex flex-col"
     >
-      <div
-        data-ui-panel="true"
-        data-popover-panel="thumbnails"
-        onClick={(e) => e.stopPropagation()}
-        onPointerDown={(e) => e.stopPropagation()}
-        style={{ width: '94vw', maxWidth: '1024px', height: '85vh' }}
-        className="rounded-2xl ipados-liquid-glass bg-[#fdfbf7]/38 backdrop-blur-2xl backdrop-saturate-200 text-[#2c3e50] border border-white/85 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.22),inset_0_1px_1px_rgba(255,255,255,0.95)] ring-1 ring-black/5 overflow-hidden flex flex-col"
-      >
         {/* Modal Header */}
         <div className="flex items-center justify-between px-5 py-3.5 bg-[#234978] text-white shrink-0 flex-wrap gap-2">
           <div className="flex items-center gap-2.5">
@@ -509,8 +592,8 @@ const PageThumbnailsModalInner: React.FC<PageThumbnailsModalProps> = ({
             })}
           </div>
         </div>
-      </div>
-    </div>
+      </div>,
+    document.body
   );
 };
 

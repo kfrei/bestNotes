@@ -52,6 +52,7 @@ export const WorksheetToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = ({
       <button
         type="button"
         data-popover-trigger="worksheet"
+        data-rich-tip="tool-worksheets"
         onClick={() => {
           ctx.setShowLayersPanel?.(false);
           ctx.setShowShapeLibraryPanel?.(false);
@@ -59,12 +60,11 @@ export const WorksheetToolbarButton: React.FC<{ ctx: EditorTopToolbarCtx }> = ({
           ctx.setShowColorPopover?.(false);
           setIsOpen((v) => !v);
         }}
-        className={`relative flex items-center justify-center p-1.5 xl:gap-1.5 xl:px-2.5 xl:py-1.5 rounded-lg font-bold text-[11px] transition cursor-pointer ${
+        className={`relative flex items-center justify-center p-1.5 xl:gap-1.5 xl:px-2.5 xl:py-1 rounded-[6px] font-semibold text-[11.5px] border transition cursor-pointer ${
           isOpen
-            ? 'bg-[#4a6278] text-white shadow-xs'
-            : 'bg-[#f4efe6]/85 hover:bg-[#e9e3d7] text-[#1b2a4a] border border-[#dfd8cb]'
+            ? 'bg-[#234978] text-white border-[#1b3a60] shadow-xs'
+            : 'bg-transparent border-transparent text-[#1b2a4a] hover:bg-[#fdfbf7]/85 hover:shadow-2xs'
         }`}
-        title={isEl ? 'Διδακτικά Σενάρια (Εργαλειοθήκη Καθηγητή)' : 'Interactive Scenarios Builder'}
         aria-label={isEl ? 'Σενάρια' : 'Scenarios'}
       >
         <ClipboardList className="w-3.5 h-3.5 shrink-0" />

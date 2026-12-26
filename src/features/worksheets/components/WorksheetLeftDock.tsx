@@ -646,9 +646,6 @@ export const WorksheetLeftDock: React.FC<WorksheetLeftDockProps> = ({ ctx, onClo
           <span className="text-[11.5px] font-bold whitespace-nowrap">
             {isEl ? 'Σενάρια' : 'Scenarios'}
           </span>
-          <span className="px-1 py-0.5 rounded-[5px] text-[8.5px] font-bold bg-[#4a6278]/12 text-[#4a6278] border border-[#4a6278]/25 shrink-0">
-            BETA
-          </span>
         </div>
         <button
           type="button"

@@ -247,7 +247,7 @@ export const ToolbarStylePopovers: React.FC<{ ctx: EditorTopToolbarCtx }> = ({ c
                     top: fillTransPopoverPos.top,
                     left: fillTransPopoverPos.left,
                   }}
-                  className="fixed z-[100015] ipados-liquid-glass bg-[#fdfbf7]/38 backdrop-blur-2xl backdrop-saturate-200 rounded-2xl shadow-[0_16px_40px_-8px_rgba(0,0,0,0.14),0_4px_16px_-2px_rgba(0,0,0,0.05),inset_0_1px_1px_rgba(255,255,255,0.95)] border border-white/85 ring-1 ring-black/5 px-3.5 py-3 flex flex-col gap-2.5 w-[258px]"
+                  className="fixed z-[100015] ipados-liquid-glass bg-[#fdfbf7]/38 backdrop-blur-2xl backdrop-saturate-200 rounded-2xl shadow-[0_16px_40px_-8px_rgba(0,0,0,0.14),0_4px_16px_-2px_rgba(0,0,0,0.05),inset_0_1px_1px_rgba(255,255,255,0.95)] border border-white/85 ring-1 ring-black/5 px-3.5 py-3 flex flex-col gap-2.5 w-[258px] max-w-[calc(100vw-24px)]"
                 >
                   {/* 1. Διαφάνεια Γεμίσματος (0% - 95%) */}
                   <div className="flex flex-col gap-1.5">

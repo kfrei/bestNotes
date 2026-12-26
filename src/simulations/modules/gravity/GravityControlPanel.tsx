@@ -3,6 +3,15 @@ import { Play, Pause, RotateCcw, ScanSearch, Bookmark, BookmarkCheck, Trash2 } f
 import type { GravityBodyState, GravityEnergyStats, GravityLabConfig } from './types';
 import { getGravitySpringsForBodies } from './gravitySpringBumpers';
 import { SimStepPlaybackCard } from '../../ui/SimStepPlaybackCard';
+import { SimulationObjectRibbon } from '../../ui/SimulationObjectRibbon';
+import type { SimulationObjectItem } from '../../types';
+
+const GRAVITY_SIMULATION_OBJECTS: readonly SimulationObjectItem[] = [
+  { id: 'spring', nameEl: 'Ελατήριο', category: 'mechanics', shapePreset: 'spring' },
+  { id: 'rectangle', nameEl: 'Σώμα (Ορθογώνιο)', category: 'mechanics', shapePreset: 'rectangle' },
+  { id: 'ellipse', nameEl: 'Σφαιρίδιο', category: 'mechanics', shapePreset: 'ellipse' },
+  { id: 'pulley', nameEl: 'Τροχαλία', category: 'mechanics', shapePreset: 'pulley' },
+] as const;
 
 // Fine 0.02 steps across realistic physics range (0.02..1.00), then rapid high-friction steps up to 20.0 for instant stop
 const FRICTION_MU_STEPS: number[] = [
@@ -53,6 +62,8 @@ interface GravityControlPanelProps {
   savedPresetCount?: number;
   onSavePresetToPage?: (asNew?: boolean) => void;
   onRemovePresetFromPage?: () => void;
+  selectedShapePreset?: string | null;
+  onSelectMechanicsObject?: (presetId: string, label: string) => void;
 }
 
 export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
@@ -78,6 +89,8 @@ export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
   savedPresetCount = 0,
   onSavePresetToPage,
   onRemovePresetFromPage,
+  selectedShapePreset,
+  onSelectMechanicsObject,
 }) => {
   const [editingSpeed, setEditingSpeed] = React.useState(false);
   const [speedDraft, setSpeedDraft] = React.useState('');
@@ -143,6 +156,16 @@ export const GravityControlPanel: React.FC<GravityControlPanelProps> = ({
           </button>
         )}
       </div>
+
+      {onSelectMechanicsObject && (
+        <SimulationObjectRibbon
+          objects={GRAVITY_SIMULATION_OBJECTS}
+          selectedObjectId={selectedShapePreset}
+          columns={4}
+          buttonHeightClass="h-10"
+          onSelectObject={(obj) => onSelectMechanicsObject(obj.id, obj.nameEl)}
+        />
+      )}
 
       {lassoSelectedCount > 0 && (
         <button

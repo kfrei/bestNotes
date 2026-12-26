@@ -289,6 +289,35 @@ export const LibraryGridView: React.FC<{ ctx: LibraryWorkspaceViewCtx; viewCtx: 
                                     </g>
                                   </svg>
 
+                                  {/* Favorite Star Badge directly on the top-left folder tab (no box/border; black on light folders, white on dark folders) */}
+                                  {folder.favorite && (() => {
+                                    const hex = String(folderColor || '#f59e0b').replace('#', '');
+                                    const fullHex = hex.length === 3 ? hex.split('').map((c: string) => c + c).join('') : hex;
+                                    const r = parseInt(fullHex.slice(0, 2), 16) || 0;
+                                    const g = parseInt(fullHex.slice(2, 4), 16) || 0;
+                                    const b = parseInt(fullHex.slice(4, 6), 16) || 0;
+                                    // Tab is 56% folderColor blended over white (#ffffff)
+                                    const br = r * 0.56 + 255 * 0.44;
+                                    const bg = g * 0.56 + 255 * 0.44;
+                                    const bb = b * 0.56 + 255 * 0.44;
+                                    const tabLum = (0.299 * br + 0.587 * bg + 0.114 * bb) / 255;
+                                    const isDarkTab = tabLum < 0.62;
+                                    return (
+                                      <span
+                                        className="absolute top-[7px] left-[12px] z-10 pointer-events-none flex items-center justify-center"
+                                        title={isEn ? 'Favorite folder' : 'Αγαπημένος φάκελος'}
+                                      >
+                                        <Star
+                                          className={`w-4 h-4 ${
+                                            isDarkTab
+                                              ? 'fill-white text-white'
+                                              : 'fill-[#111827] text-[#111827]'
+                                          }`}
+                                        />
+                                      </span>
+                                    );
+                                  })()}
+
                                   <div className="relative z-10 flex items-start justify-between">
                                     {/* Custom Folder Icon directly on the folder pocket (larger & slightly lower) */}
                                     <div
@@ -315,33 +344,6 @@ export const LibraryGridView: React.FC<{ ctx: LibraryWorkspaceViewCtx; viewCtx: 
                                           <span className="text-[10px] font-bold tracking-wide text-slate-700/75 whitespace-nowrap">
                                             {isEn ? 'Public' : 'Δημόσιο'}
                                           </span>
-                                        )}
-                                        {!isLockedShowcaseFolder && (
-                                          <button
-                                            type="button"
-                                            onClick={(e) => {
-                                              e.stopPropagation();
-                                              toggleFolderFavorite(folder.path);
-                                            }}
-                                            className={`p-1.5 rounded-lg border transition cursor-pointer focus:outline-none backdrop-blur-xs ${
-                                              folder.favorite
-                                                ? 'bg-amber-50/95 border-amber-300 text-amber-500 hover:bg-amber-100'
-                                                : 'bg-white/75 border-white/80 text-slate-500 hover:text-amber-500 hover:bg-white'
-                                            }`}
-                                            title={
-                                              folder.favorite
-                                                ? 'Αφαίρεση από τα Αγαπημένα'
-                                                : 'Προσθήκη στα Αγαπημένα'
-                                            }
-                                          >
-                                            <Star
-                                              className={`w-3.5 h-3.5 ${
-                                                folder.favorite
-                                                  ? 'fill-amber-400 text-amber-500'
-                                                  : ''
-                                              }`}
-                                            />
-                                          </button>
                                         )}
                                         {(() => {
                                           if (isLockedShowcaseFolder) return null;
@@ -450,14 +452,27 @@ export const LibraryGridView: React.FC<{ ctx: LibraryWorkspaceViewCtx; viewCtx: 
                                         {!isLockedShowcaseFolder && (
                                           <button
                                             type="button"
+                                            data-popover-trigger="folder-settings"
                                             onClick={(e) => {
                                               e.stopPropagation();
-                                              openFolderEditorModal(folder);
+                                              const r = e.currentTarget.getBoundingClientRect();
+                                              openFolderEditorModal(folder, {
+                                                top: r.top,
+                                                left: r.left,
+                                                right: r.right,
+                                                bottom: r.bottom,
+                                                width: r.width,
+                                                height: r.height,
+                                              });
                                             }}
                                             className="p-1.5 rounded-lg bg-white/75 hover:bg-[#234978] text-slate-700 hover:text-white border border-white/80 transition cursor-pointer focus:outline-none backdrop-blur-xs"
-                                            title={`Επεξεργασία φακέλου "${folder.name}" (Όνομα, Χρώμα, Εικονίδιο, Μετακίνηση)`}
+                                            title={
+                                              isEn
+                                                ? `Folder settings "${folder.name}" (Name, Color, Icon, Favorite, Move)`
+                                                : `Ρυθμίσεις φακέλου "${folder.name}" (Όνομα, Χρώμα, Εικονίδιο, Αγαπημένο, Μετακίνηση)`
+                                            }
                                           >
-                                            <Pen className="w-3.5 h-3.5" />
+                                            <Settings className="w-3.5 h-3.5" />
                                           </button>
                                         )}
                                         {!isLockedShowcaseFolder && !isShowcaseRoot && (
